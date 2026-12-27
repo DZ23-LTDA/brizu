@@ -1,8 +1,12 @@
 import { lerBytesAte } from "@/lib/infra/corpo-limitado";
 import { logger } from "@/lib/infra/logger";
 import { gatewayDaLovablePermitido, lerAmbiente } from "@/lib/config/ambiente.server";
+import { avisarSeRespostaSemModelo } from "@/lib/sofia/ai/modelo-indisponivel.server";
 // SERVER-ONLY. Speech-to-Text via Lovable AI Gateway (pt-BR), com fallback Deepgram.
 // Usa Evolution /chat/getBase64FromMediaMessage para baixar o áudio (criptografado no WhatsApp).
+
+const MODELO_DE_TRANSCRICAO_LOVABLE = "google/gemini-3-flash-preview";
+const MODELO_DE_TRANSCRICAO_DEEPGRAM = "nova-2";
 
 interface MessageKey {
   id?: string;
@@ -137,7 +141,7 @@ async function transcribeWithLovableAi(base64: string, mimetype: string): Promis
     method: "POST",
     headers: { "Lovable-API-Key": key, "Content-Type": "application/json" },
     body: JSON.stringify({
-      model: "google/gemini-3-flash-preview",
+      model: MODELO_DE_TRANSCRICAO_LOVABLE,
       messages: [
         {
           role: "user",
@@ -154,6 +158,7 @@ async function transcribeWithLovableAi(base64: string, mimetype: string): Promis
   });
   if (!res.ok) {
     // sem o corpo da resposta: ele pode repetir o que o cliente disse
+    await avisarSeRespostaSemModelo("lovable", MODELO_DE_TRANSCRICAO_LOVABLE, res);
     logger.warn("[stt] lovable ai falhou", { codigo: "stt_lovable_recusou", status: res.status });
     return null;
   }
@@ -172,7 +177,7 @@ async function transcribeWithDeepgram(base64: string, mimetype: string): Promise
   if (!key) return null;
   const bytes = base64ToBytes(base64);
   const res = await fetch(
-    "https://api.deepgram.com/v1/listen?model=nova-2&language=pt-BR&smart_format=true&punctuate=true&mip_opt_out=true",
+    `https://api.deepgram.com/v1/listen?model=${MODELO_DE_TRANSCRICAO_DEEPGRAM}&language=pt-BR&smart_format=true&punctuate=true&mip_opt_out=true`,
     {
       method: "POST",
       headers: { Authorization: `Token ${key}`, "Content-Type": mimetype || "audio/ogg" },
@@ -180,6 +185,7 @@ async function transcribeWithDeepgram(base64: string, mimetype: string): Promise
     },
   );
   if (!res.ok) {
+    await avisarSeRespostaSemModelo("deepgram", MODELO_DE_TRANSCRICAO_DEEPGRAM, res);
     logger.warn("[stt] deepgram falhou", { codigo: "stt_deepgram_recusou", status: res.status });
     return null;
   }

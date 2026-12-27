@@ -1,7 +1,11 @@
 import { logger } from "@/lib/infra/logger";
 import { gatewayDaLovablePermitido, lerAmbiente } from "@/lib/config/ambiente.server";
-// SERVER-ONLY. Text-to-Speech via Lovable AI Gateway (openai/gpt-4o-mini-tts).
+import { avisarSeRespostaSemModelo } from "@/lib/sofia/ai/modelo-indisponivel.server";
+// SERVER-ONLY. Text-to-Speech pelo gateway local e, na falta dele, pelo Lovable AI Gateway.
 // Retorna o áudio MP3 em base64 — pronto para enviar via Evolution sendWhatsAppAudio.
+
+/** Sai do ar em 06/01/2027 (roteiro de deploy, item 0.9). As substitutas têm outras vozes: trocar exige ouvir. */
+const MODELO_DE_VOZ = "openai/gpt-4o-mini-tts";
 
 interface TtsOptions {
   voice?: string; // alloy | ash | ballad | coral | echo | sage | shimmer | verse | marin | cedar
@@ -87,7 +91,7 @@ export async function generateSpeechBase64(
       signal: AbortSignal.timeout(TTS_PROVEDOR_TIMEOUT_MS),
       headers: { "Lovable-API-Key": key, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "openai/gpt-4o-mini-tts",
+        model: MODELO_DE_VOZ,
         input,
         voice: opts.voice || "alloy",
         response_format: "mp3",
@@ -98,6 +102,7 @@ export async function generateSpeechBase64(
       }),
     });
     if (!res.ok) {
+      await avisarSeRespostaSemModelo("lovable", MODELO_DE_VOZ, res);
       logger.warn("[tts] falhou", { codigo: "tts_lovable_recusou", status: res.status });
       return null;
     }

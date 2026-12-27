@@ -1,5 +1,5 @@
-import { createHash } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { idFixo } from "@/lib/infra/id-fixo.server";
 import { logger } from "@/lib/infra/logger";
 import { checkRateLimit } from "@/lib/infra/rate-limit.server";
 import { AVISO_TETO_DO_MES, mesDoTeto, TETOS_DA_IA, type UsoDaIa } from "@/lib/sofia/teto-da-ia";
@@ -40,18 +40,13 @@ export async function contarUsoDaIa(
   return "estabelecimento";
 }
 
-/** Id fixo do aviso do mês: conversas que passam do teto juntas gravam um aviso só. */
-function idDoAviso(shopId: string, agora: Date): string {
-  const h = createHash("sha256").update(`${AVISO_TETO_DO_MES}:${shopId}:${mesDoTeto(agora)}`);
-  return h.digest("hex").replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12}).*$/, "$1-$2-4$3-8$4-$5");
-}
-
 /** Um aviso por mês, no sino do painel. Falha aqui não muda o atendimento. */
 async function avisarTetoDoMes(shopId: string, agora: Date): Promise<void> {
   try {
     const { error } = await supabaseAdmin.from("platform_notifications").upsert(
       {
-        id: idDoAviso(shopId, agora),
+        // conversas que passam do teto juntas gravam um aviso só
+        id: idFixo(`${AVISO_TETO_DO_MES}:${shopId}:${mesDoTeto(agora)}`),
         kind: AVISO_TETO_DO_MES,
         severity: "warning",
         title: "A Sofia atingiu o limite do mês",

@@ -478,6 +478,71 @@ v2.197.0):
      as faturas que pagou e o PDF abre.
 - **Se der diferente:** BLOQUEADOR para trocar a dona de loja com assinatura. O resto do deploy pode seguir.
 
+### 0.9 Sofia: conversa de prova com os modelos novos (BLOQUEADOR para ligar a Sofia ao público)
+
+- **Por quê:** os testes do repositório simulam o provedor; nenhum fala com o modelo de verdade. Os modelos antigos saíram
+  do ar e os novos usam as ferramentas da agenda de outro jeito.
+- **Quando:** com o app novo no ar e antes de ligar a Sofia para os clientes.
+- **Quem:** a dona, com um celular que **não** seja o do estabelecimento, e quem cuida do servidor ao lado. Leva cerca de 30
+  minutos.
+- **Preparar:**
+  1. crie um estabelecimento só para a prova (por exemplo, "Prova da Sofia"), com um serviço, dois profissionais,
+     os dois atendendo amanhã das 9h às 18h, conecte o WhatsApp dele e ligue a Sofia;
+  2. quem cuida do servidor confere que `OPENAI_API_KEY` e `GEMINI_API_KEY` estão preenchidas e que `OPENAI_MODEL_*` e
+     `GEMINI_MODEL_*` estão **ausentes** (o padrão do código é o que se quer provar);
+  3. anote a hora de início.
+- **Conversar, pelo celular, uma mensagem de cada vez.** Marque ao lado o que aconteceu:
+  1. "Oi, quais profissionais atendem aí, e que horários o primeiro tem amanhã?" A resposta traz nomes e horários que
+     existem mesmo na agenda (são duas consultas seguidas da Sofia);
+  2. "Quero marcar às 10h com ele." Ela manda o resumo; responda "sim". O horário aparece na agenda do painel;
+  3. "Preciso mudar para as 11h." Responda "sim" ao resumo. Na agenda, o das 10h some e o das 11h aparece;
+  4. "Quero cancelar." Responda "sim". O horário sai da agenda;
+  5. no painel, abra o chat da Sofia e pergunte "quem está agendado amanhã?". A resposta bate com a agenda.
+- **Derrubar o principal de propósito, para ver a reserva assumir:**
+  1. quem cuida do servidor cria `OPENAI_MODEL_FAST=modelo-de-prova` e `OPENAI_MODEL_PRIMARY=modelo-de-prova` no
+     Coolify e publica de novo;
+  2. a dona repete a conversa inteira, os cinco passos. Tudo tem de funcionar igual: agora quem responde é o Gemini;
+  3. em Plataforma > Notificações aparece "Provedor de IA recusou o modelo", com o nome `modelo-de-prova`, uma vez por
+     variável ou menos, e não uma por mensagem;
+  4. quem cuida do servidor **apaga as duas variáveis**, publica de novo, e a dona manda mais um "oi" para confirmar a
+     volta. Resolva o aviso.
+- **Quanto custou:** no SQL Editor, trocando a data e a hora de início (o -03 é Brasília):
+
+  ```sql
+  select u.provider, u.model, u.feature, u.status, count(*) as chamadas,
+         sum(u.prompt_tokens) as entrada, sum(u.completion_tokens) as saida,
+         round(sum(coalesce(u.prompt_tokens, 0) * p.entrada + coalesce(u.completion_tokens, 0) * p.saida)
+               / 1000000 * 5.6779, 4) as reais
+    from public.ai_usage_logs u
+    join public.shops s on s.id = u.shop_id
+    left join (values ('gpt-6-luna', 0.10, 0.50), ('gemini-3.5-flash-lite', 0.30, 2.50), ('gemini-3.6-flash', 1.50, 7.50))
+         as p(model, entrada, saida) on p.model = u.model
+   where s.name = 'Prova da Sofia' and u.created_at >= 'AAAA-MM-DD HH:MM-03'
+   group by 1, 2, 3, 4 order by 1, 2, 3, 4;
+  ```
+
+  As linhas `sofia_whatsapp` com `gpt-6-luna` somadas são o custo da primeira conversa; as com Gemini, o da segunda.
+  Anote os dois. Linha sem valor em `reais` é modelo sem preço na lista, não custo zero. Preços em dólar por milhão de
+  tokens, lidos em 27/12/2026 em developers.openai.com/api/docs/pricing e aistudio.google.com/docs/pricing (o do
+  `gemini-3.6-flash` é o que vale a partir de 01/01/2027); dólar a R$ 5,6779, PTAX de venda de 24/12/2026 do Banco
+  Central. A conta ignora o desconto de cache: o valor real é igual ou menor.
+
+- **Esperado:** os cinco passos certos nas duas rodadas, com as respostas inteiras (sem frase cortada), e só as linhas de
+  `modelo-de-prova` com `status = 'error'`.
+- **Se der diferente:** BLOQUEADOR: deixe a Sofia desligada e guarde a hora da mensagem que falhou. Resposta cortada ou
+  vazia, horário errado ou "instabilidade" na conversa são falha, mesmo que a mensagem seguinte funcione.
+- **Capa do blog:** se for usada, gere uma. A OpenAI pode exigir a verificação da organização; sem ela, entra a capa padrão.
+  Não bloqueia.
+- **No fim:** desligue a Sofia no estabelecimento da prova e desconecte o WhatsApp dele.
+- **Modelos com data para sair** (páginas oficiais, consulta de 27/12/2026; rever antes do deploy):
+
+  | Modelo                         | Onde é usado                                 | Sai em               | Fonte                                          |
+  | ------------------------------ | -------------------------------------------- | -------------------- | ---------------------------------------------- |
+  | `openai/gpt-4o-mini-tts`       | voz, só com `AI_ALLOW_LOVABLE_FALLBACK=true` | 06/01/2027           | docs.lovable.dev/features/ai-deprecated-models |
+  | `google/gemini-3.1-flash-lite` | gateway da Lovable, só com a mesma variável  | 07/05/2027 no Google | aistudio.google.com/docs/deprecations          |
+
+  Depois de 06/01/2027, a voz depende só do gateway próprio (`SOFIA_SPEECH_URL`).
+
 ## Etapa 1 — Pré-checagens (só leitura)
 
 Duas fontes, as duas somente leitura:
@@ -3887,6 +3952,7 @@ depois de ler o passo inteiro.
 | 0.4b  | ensaio da volta das migrações pendentes com saída diferente de 0                                                                                                       |
 | 0.5   | sem backup ou restauração para um ponto no tempo                                                                                                                       |
 | 0.6   | confirmação automática do Auth, SAML ligado ou `saml_enabled` ausente (`conferir-auth.mjs` com saída 1)                                                                |
+| 0.9   | conversa de prova da Sofia com os modelos novos não feita ou com falha (bloqueia ligar a Sofia)                                                                        |
 | 1.1   | `inesperada` no pré-voo, linhas nos passos 4 e 5, ou `tem = false` no passo 6                                                                                          |
 | 1.2   | Pix pendente duplicado ainda não conferido na Woovi                                                                                                                    |
 | 1.8   | sem `pg_cron` ou sem `pg_net`                                                                                                                                          |

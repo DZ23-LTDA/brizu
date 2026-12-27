@@ -13,6 +13,7 @@
  * Logs são gravados em `public.ai_usage_logs` (best-effort, nunca quebra a chamada).
  */
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
+import { wrapLanguageModel } from "ai";
 import {
   conferirIaSimulada,
   gatewayDaLovablePermitido,
@@ -20,6 +21,10 @@ import {
   type NomeDoAmbiente,
 } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/infra/logger";
+import {
+  avisarSeModeloSumiu,
+  avisarSeRespostaSemModelo,
+} from "@/lib/sofia/ai/modelo-indisponivel.server";
 import { tipoDoErro } from "@/lib/sofia/registro-de-uso-de-ia.server";
 
 type TaskType = "fast" | "primary" | "reasoning" | "image";
@@ -33,11 +38,18 @@ type ProviderCfg = {
   models: Partial<Record<TaskType, string>>;
 };
 
+export const MODELO_DE_IMAGEM_OPENAI = "gpt-image-2.5-flare";
+export const MODELO_DE_IMAGEM_LOVABLE = "google/gemini-nano-banana-3";
+
 /** Lê pelo esquema: vazio ou só espaços usa o padrão (antes, `NOME=` vazio zerava o valor). */
 function env(name: NomeDoAmbiente, fallback = ""): string {
   return (lerAmbiente(name) ?? fallback).trim();
 }
 
+/**
+ * Modelos padrão conferidos nas páginas oficiais em 27/12/2026. O teste modelos-de-ia.test.ts reprova um padrão que já
+ * esteja desligado; os que têm data marcada para sair estão no roteiro de deploy, item 0.9.
+ */
 function buildProviders(): ProviderCfg[] {
   return [
     {
@@ -59,10 +71,10 @@ function buildProviders(): ProviderCfg[] {
       baseURL: "https://api.openai.com/v1",
       authHeader: "bearer",
       models: {
-        primary: env("OPENAI_MODEL_PRIMARY", "gpt-4.1-mini"),
-        reasoning: env("OPENAI_MODEL_REASONING", "gpt-4.1"),
-        fast: env("OPENAI_MODEL_FAST", "gpt-4.1-nano"),
-        image: "gpt-image-1",
+        primary: env("OPENAI_MODEL_PRIMARY", "gpt-6-luna"),
+        reasoning: env("OPENAI_MODEL_REASONING", "gpt-6-luna"),
+        fast: env("OPENAI_MODEL_FAST", "gpt-6-luna"),
+        image: env("OPENAI_IMAGE_MODEL", MODELO_DE_IMAGEM_OPENAI),
       },
     },
     {
@@ -71,10 +83,10 @@ function buildProviders(): ProviderCfg[] {
       baseURL: "https://generativelanguage.googleapis.com/v1beta/openai",
       authHeader: "bearer",
       models: {
-        primary: "gemini-2.0-flash",
-        reasoning: "gemini-2.5-pro",
-        fast: "gemini-2.0-flash-lite",
-        image: "gemini-2.5-flash-image-preview",
+        primary: env("GEMINI_MODEL_PRIMARY", "gemini-3.6-flash"),
+        reasoning: env("GEMINI_MODEL_REASONING", "gemini-3.8-flash"),
+        fast: env("GEMINI_MODEL_FAST", "gemini-3.5-flash-lite"),
+        image: "gemini-nano-banana-3",
       },
     },
     {
@@ -83,9 +95,9 @@ function buildProviders(): ProviderCfg[] {
       baseURL: "https://api.groq.com/openai/v1",
       authHeader: "bearer",
       models: {
-        primary: "llama-3.3-70b-versatile",
-        reasoning: "llama-3.3-70b-versatile",
-        fast: "llama-3.1-8b-instant",
+        primary: "openai/gpt-oss-120b",
+        reasoning: "openai/gpt-oss-120b",
+        fast: "openai/gpt-oss-20b",
       },
     },
     {
@@ -94,9 +106,9 @@ function buildProviders(): ProviderCfg[] {
       baseURL: "https://api.deepseek.com/v1",
       authHeader: "bearer",
       models: {
-        primary: "deepseek-chat",
-        reasoning: "deepseek-reasoner",
-        fast: "deepseek-chat",
+        primary: "deepseek-flash",
+        reasoning: "deepseek-v4-pro",
+        fast: "deepseek-flash",
       },
     },
     {
@@ -106,9 +118,9 @@ function buildProviders(): ProviderCfg[] {
       authHeader: "lovable",
       models: {
         primary: "google/gemini-3-flash-preview",
-        reasoning: "google/gemini-2.5-pro",
-        fast: "google/gemini-2.5-flash-lite",
-        image: "google/gemini-2.5-flash-image-preview",
+        reasoning: "google/gemini-3.8-flash",
+        fast: "google/gemini-3.1-flash-lite",
+        image: env("LOVABLE_IMAGE_MODEL", MODELO_DE_IMAGEM_LOVABLE),
       },
     },
   ];
@@ -167,6 +179,50 @@ export function getProviderChain(task: TaskType): ProviderCfg[] {
  */
 function semGuardar(p: ProviderCfg, corpo: Record<string, unknown>): Record<string, unknown> {
   return p.id === "openai" ? { ...corpo, store: false } : corpo;
+}
+
+/**
+ * O raciocínio destes modelos vem ligado e conta no limite de saída: com os 220 tokens do WhatsApp, a resposta sairia
+ * cortada ou vazia. Modelo fora da lista (trocado por variável) vai sem ajuste.
+ */
+const RACIOCINIO_DO_MODELO: Record<string, Record<string, unknown>> = {
+  // nesta API, a gpt-6-luna só aceita ferramentas com o raciocínio desligado
+  "gpt-6-luna": { reasoning_effort: "none" },
+  // do Gemini 3 em diante não desliga
+  "gemini-3.6-flash": { reasoning_effort: "low" },
+  "openai/gpt-oss-120b": { reasoning_effort: "low" },
+  "openai/gpt-oss-20b": { reasoning_effort: "low" },
+  "deepseek-flash": { thinking: { type: "disabled" } },
+};
+
+type MensagemComFerramenta = { tool_calls?: Array<Record<string, unknown>> };
+
+/**
+ * O Gemini 3 recusa chamada de ferramenta sem a assinatura do raciocínio dele. As que outro provedor fez, antes de ele
+ * assumir como reserva, não têm: vai o valor que a documentação reserva para isso
+ * (aistudio.google.com/docs/thought-signatures). Em chamadas paralelas, só a primeira é assinada.
+ */
+function comAssinaturas(mensagens: unknown): unknown {
+  if (!Array.isArray(mensagens)) return mensagens;
+  return mensagens.map((m: MensagemComFerramenta) => {
+    const [primeira, ...outras] = m.tool_calls ?? [];
+    if (!primeira || primeira.extra_content) return m;
+    const extra_content = { google: { thought_signature: "skip_thought_signature_validator" } };
+    return { ...m, tool_calls: [{ ...primeira, extra_content }, ...outras] };
+  });
+}
+
+/** O corpo do pedido do jeito que o provedor e o modelo aceitam. */
+function corpoPara(p: ProviderCfg, corpo: Record<string, unknown>): Record<string, unknown> {
+  const { max_tokens: limite, ...resto } = corpo;
+  // OpenAI e Groq: o nome antigo do limite é recusado pelos modelos que raciocinam
+  const campo = p.id === "openai" || p.id === "groq" ? "max_completion_tokens" : "max_tokens";
+  return semGuardar(p, {
+    ...resto,
+    ...(p.id === "gemini" ? { messages: comAssinaturas(corpo.messages) } : {}),
+    ...(limite === undefined ? {} : { [campo]: limite }),
+    ...RACIOCINIO_DO_MODELO[String(corpo.model)],
+  });
 }
 
 function headersFor(p: ProviderCfg): Record<string, string> {
@@ -277,7 +333,7 @@ export async function aiChat(params: AIChatParams): Promise<AIChatResult> {
       const res = await fetch(`${p.baseURL}/chat/completions`, {
         method: "POST",
         headers: headersFor(p),
-        body: JSON.stringify(semGuardar(p, body)),
+        body: JSON.stringify(corpoPara(p, body)),
         signal: ctrl.signal,
       });
       const latencyMs = Date.now() - startedAt;
@@ -296,8 +352,10 @@ export async function aiChat(params: AIChatParams): Promise<AIChatResult> {
           status: "error",
           error_message: lastError,
         });
+        const semModelo = await avisarSeRespostaSemModelo(p.id, model, res);
         // só faz fallback em erros recuperáveis
-        const recoverable = res.status === 429 || res.status >= 500 || res.status === 402;
+        const recoverable =
+          semModelo || res.status === 429 || res.status >= 500 || res.status === 402;
         if (!recoverable) {
           return {
             ok: false,
@@ -374,41 +432,76 @@ export async function aiChat(params: AIChatParams): Promise<AIChatResult> {
   };
 }
 
+function modeloDe(p: ProviderCfg, task: TaskType) {
+  return createOpenAICompatible({
+    // o SDK guarda a assinatura do raciocínio do Gemini sob este nome e só a devolve se ele for "google"; sem ela, o
+    // passo seguinte a uma ferramenta vai incompleto
+    name: p.id === "gemini" ? "google" : `ai-router-${p.id}`,
+    baseURL: p.baseURL,
+    transformRequestBody: (corpo) => corpoPara(p, corpo),
+    headers:
+      p.authHeader === "none"
+        ? {}
+        : p.authHeader === "lovable"
+          ? {
+              "Lovable-API-Key": p.apiKey!,
+              "X-Lovable-AIG-SDK": "vercel-ai-sdk",
+            }
+          : { Authorization: `Bearer ${p.apiKey}` },
+  })(p.models[task]!);
+}
+
 /**
- * Retorna um LanguageModel compatível com AI SDK (generateText / streamText)
- * apontando para o provedor PRINCIPAL para a task pedida.
+ * Modelo para o AI SDK (generateText / streamText).
  *
- * Importante: streaming não roda a cadeia de fallback automaticamente.
- * Quem precisar de fallback robusto deve usar `aiChat` (não-streaming) ou
- * implementar try/catch ao redor de streamText e chamar getModelForTask
- * com `preferProvider` diferente no retry.
+ * Se o provedor disser que o modelo não existe mais, avisa a super administração e, sem `preferProvider`, segue para o
+ * próximo da cadeia; `providerId` e `modelId` passam a ser os de quem respondeu (ler no fim). As outras falhas sobem
+ * para quem chamou: com `preferProvider`, é ele que percorre a cadeia.
  */
 export function getModelForTask(task: TaskType, preferProvider?: ProviderId) {
   const chain = getProviderChain(task);
-  const target = preferProvider ? chain.find((p) => p.id === preferProvider) : chain[0];
-  if (!target) {
+  const alvos = preferProvider ? chain.filter((p) => p.id === preferProvider) : chain;
+  if (!alvos[0]) {
     throw new Error(
       `[ai-router] Nenhum provedor disponível para task=${task} (preferido=${preferProvider ?? "—"})`,
     );
   }
-  const provider = createOpenAICompatible({
-    name: `ai-router-${target.id}`,
-    baseURL: target.baseURL,
-    transformRequestBody: (corpo) => semGuardar(target, corpo),
-    headers:
-      target.authHeader === "none"
-        ? {}
-        : target.authHeader === "lovable"
-          ? {
-              "Lovable-API-Key": target.apiKey!,
-              "X-Lovable-AIG-SDK": "vercel-ai-sdk",
-            }
-          : { Authorization: `Bearer ${target.apiKey}` },
-  });
-  const modelId = target.models[task]!;
-  return {
-    model: provider(modelId),
-    providerId: target.id,
-    modelId,
+  type Modelo = ReturnType<typeof modeloDe>;
+  let atual = 0;
+  let modelo = modeloDe(alvos[0], task);
+
+  async function pedir<T>(chamar: (m: Modelo) => PromiseLike<T>): Promise<T> {
+    for (;;) {
+      try {
+        return await chamar(modelo);
+      } catch (e) {
+        const { statusCode, responseBody } = (e ?? {}) as {
+          statusCode?: number;
+          responseBody?: string;
+        };
+        const { providerId, modelId } = escolhido;
+        const sumiu = await avisarSeModeloSumiu(providerId, modelId, statusCode, responseBody);
+        const proximo = alvos[atual + 1];
+        if (!sumiu || !proximo) throw e;
+        atual++;
+        modelo = modeloDe(proximo, task);
+        escolhido.providerId = proximo.id;
+        escolhido.modelId = proximo.models[task]!;
+      }
+    }
+  }
+
+  const escolhido = {
+    model: wrapLanguageModel({
+      model: modelo,
+      middleware: {
+        specificationVersion: "v3",
+        wrapGenerate: ({ params }) => pedir((m) => m.doGenerate(params)),
+        wrapStream: ({ params }) => pedir((m) => m.doStream(params)),
+      },
+    }),
+    providerId: alvos[0].id,
+    modelId: alvos[0].models[task]!,
   };
+  return escolhido;
 }

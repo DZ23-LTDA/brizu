@@ -39,7 +39,7 @@ describe("roteador de IA: linha vazia vale o padrão", () => {
     vi.stubEnv("OPENAI_MODEL_PRIMARY", "");
     const cadeia = getProviderChain("primary");
     expect(cadeia.map((p) => p.id)).toContain("openai");
-    expect(cadeia.find((p) => p.id === "openai")?.models.primary).toBe("gpt-4.1-mini");
+    expect(cadeia.find((p) => p.id === "openai")?.models.primary).toBe("gpt-6-luna");
   });
 
   it("modelo só com espaços também usa o padrão", () => {
@@ -47,7 +47,7 @@ describe("roteador de IA: linha vazia vale o padrão", () => {
     vi.stubEnv("OPENAI_API_KEY", "sk-teste");
     vi.stubEnv("OPENAI_MODEL_PRIMARY", "   ");
     expect(getProviderChain("primary").find((p) => p.id === "openai")?.models.primary).toBe(
-      "gpt-4.1-mini",
+      "gpt-6-luna",
     );
   });
 

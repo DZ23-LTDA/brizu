@@ -1,5 +1,11 @@
 import { logger } from "@/lib/infra/logger";
 import { RAMOS } from "@/lib/loja/ramos";
+import {
+  aiChat,
+  MODELO_DE_IMAGEM_LOVABLE,
+  MODELO_DE_IMAGEM_OPENAI,
+} from "@/lib/sofia/ai/ai-router.server";
+import { avisarSeRespostaSemModelo } from "@/lib/sofia/ai/modelo-indisponivel.server";
 import { tipoDoErro } from "@/lib/sofia/registro-de-uso-de-ia.server";
 import { gatewayDaLovablePermitido, lerAmbiente } from "@/lib/config/ambiente.server";
 import {
@@ -70,7 +76,6 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
     reading_minutes: number;
   };
   try {
-    const { aiChat } = await import("@/lib/sofia/ai/ai-router.server");
     const aiRes = await aiChat({
       system: "Responda APENAS JSON válido, sem markdown.",
       messages: [{ role: "user", content: prompt }],
@@ -174,7 +179,7 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
   // 1) OpenAI Images API (provedor principal)
   const provider = (lerAmbiente("BLOG_IMAGE_PROVIDER") ?? "openai").toLowerCase();
   const openaiKey = lerAmbiente("OPENAI_API_KEY");
-  const openaiModel = lerAmbiente("OPENAI_IMAGE_MODEL") ?? "gpt-image-1";
+  const openaiModel = lerAmbiente("OPENAI_IMAGE_MODEL") ?? MODELO_DE_IMAGEM_OPENAI;
   let openaiFailReason: string | null = null;
 
   if (provider === "openai" && openaiKey) {
@@ -218,6 +223,7 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
         }
       } else {
         openaiFailReason = `http_${res.status}`;
+        await avisarSeRespostaSemModelo("openai", openaiModel, res);
         await logUsage({
           provider: "openai",
           model: openaiModel,
@@ -243,6 +249,7 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
   // 2) Lovable AI Gateway (fallback opt-in)
   if (!coverUrl && gatewayDaLovablePermitido()) {
     const lovableKey = lerAmbiente("LOVABLE_API_KEY");
+    const lovableModel = lerAmbiente("LOVABLE_IMAGE_MODEL") ?? MODELO_DE_IMAGEM_LOVABLE;
     if (lovableKey) {
       const t0 = Date.now();
       try {
@@ -250,7 +257,7 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
           method: "POST",
           headers: { "Content-Type": "application/json", "Lovable-API-Key": lovableKey },
           body: JSON.stringify({
-            model: "google/gemini-2.5-flash-image-preview",
+            model: lovableModel,
             messages: [{ role: "user", content: imgPrompt }],
             modalities: ["image", "text"],
           }),
@@ -267,7 +274,7 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
             coverUrl = await uploadCover(bytes);
             await logUsage({
               provider: "lovable",
-              model: "google/gemini-2.5-flash-image-preview",
+              model: lovableModel,
               status: "ok",
               latency,
               fallback_from: "openai",
@@ -275,9 +282,10 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
             });
           }
         } else {
+          await avisarSeRespostaSemModelo("lovable", lovableModel, imgRes);
           await logUsage({
             provider: "lovable",
-            model: "google/gemini-2.5-flash-image-preview",
+            model: lovableModel,
             status: "error",
             latency,
             error: `http_${imgRes.status}`,
@@ -288,7 +296,7 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
       } catch (e) {
         await logUsage({
           provider: "lovable",
-          model: "google/gemini-2.5-flash-image-preview",
+          model: lovableModel,
           status: "error",
           latency: Date.now() - t0,
           error: tipoDoErro(e),
