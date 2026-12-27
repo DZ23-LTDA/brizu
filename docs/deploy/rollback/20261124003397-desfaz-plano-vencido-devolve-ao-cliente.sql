@@ -124,57 +124,28 @@ BEGIN
 END;
 $$;
 
-CREATE OR REPLACE FUNCTION public.brizu_ficar_com_o_valor(_estorno_id uuid) RETURNS boolean
-    LANGUAGE plpgsql SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
+-- só a trava sai: o que a 003310 e a 003311 mudaram nesta função fica
+-- troca um trecho da definição em vigor. Trecho ausente ou repetido: para com erro
+CREATE OR REPLACE FUNCTION pg_temp.trocar(_funcao regprocedure, _de text, _para text) RETURNS void
+    LANGUAGE plpgsql AS $$
 DECLARE
-  r public.customer_payment_refunds%ROWTYPE;
-  v_atendimento uuid;
-  o record;
-  v_fora integer;
-  v_cabe integer;
+  v_def text := pg_get_functiondef(_funcao);
 BEGIN
-  SELECT e.* INTO r FROM public.customer_payment_refunds AS e WHERE e.id = _estorno_id;
-  IF NOT FOUND OR public.brizu_dona_da_loja(r.shop_id, auth.uid()) IS NOT TRUE THEN
-    RETURN false;
+  IF (length(v_def) - length(replace(v_def, _de, ''))) <> length(_de) THEN
+    RAISE EXCEPTION 'trecho não encontrado uma única vez em %: %', _funcao, _de;
   END IF;
-  -- a mesma ordem de sempre: atendimento, pagamento, estorno, receita
-  SELECT p.appointment_id INTO v_atendimento FROM public.customer_payments AS p WHERE p.id = r.payment_id;
-  PERFORM 1 FROM public.appointments AS a WHERE a.id = v_atendimento FOR NO KEY UPDATE;
-  IF NOT FOUND THEN
-    -- sem o atendimento, o livro não sabe o que já entrou por ele: nada muda e o aviso continua, para devolver. Nenhum
-    -- caminho do app cria pagamento sem atendimento nem apaga atendimento
-    RETURN false;
-  END IF;
-  PERFORM 1 FROM public.customer_payments AS p WHERE p.id = r.payment_id FOR UPDATE;
-  UPDATE public.customer_payment_refunds AS e SET conferida_em = now(), conferida_por = auth.uid()
-   WHERE e.id = _estorno_id AND e.status IN ('FAILED', 'CANCELED') AND e.conferida_em IS NULL;
-  IF NOT FOUND THEN
-    RETURN false;
-  END IF;
-  SELECT * INTO o FROM private.brizu_online_fora_do_livro(v_atendimento);
-  v_fora := least(r.amount_cents, o.fora_cents);
-  v_cabe := least(v_fora, o.cabe_cents);
-  IF v_cabe > 0 THEN
-    UPDATE public.finance_entries AS f
-       SET pago_online_cents = f.pago_online_cents + v_cabe,
-           payment_method = CASE WHEN f.pago_online_cents + v_cabe = f.amount_cents THEN 'online' ELSE f.payment_method END
-     WHERE f.id = o.receita_id;
-  END IF;
-  IF v_fora > v_cabe THEN
-    INSERT INTO public.finance_entries
-      (shop_id, category_id, kind, amount_cents, pago_online_cents, payment_method, description, entry_date,
-       created_by, appointment_id, external_ref)
-    VALUES
-      (r.shop_id, private.brizu_categoria_do_livro(r.shop_id, 'Sinal retido', 'income', '#f59e0b'), 'income',
-       v_fora - v_cabe, v_fora - v_cabe, 'online', 'Valor online mantido depois de a devolução falhar',
-       private.brizu_dia_da_loja(r.shop_id, statement_timestamp()), auth.uid(),
-       -- sem receita (comanda com 100% de desconto), esta passa a ser a do atendimento: a devolução a acha
-       CASE WHEN o.receita_id IS NULL THEN v_atendimento END, 'ficou:' || r.id);
-  END IF;
-  RETURN true;
+  EXECUTE replace(v_def, _de, _para);
 END;
 $$;
+SELECT pg_temp.trocar('public.brizu_ficar_com_o_valor(uuid)',
+$de$  -- suspenso não decide ficar com dinheiro do cliente; devolver continua livre
+  IF private.brizu_pode_encerrar(r.shop_id) IS NOT TRUE THEN
+    RAISE EXCEPTION 'shop_is_read_only' USING ERRCODE = '42501';
+  END IF;
+  -- a mesma ordem de sempre: atendimento, pagamento, estorno, receita
+$de$,
+$para$  -- a mesma ordem de sempre: atendimento, pagamento, estorno, receita
+$para$);
+DROP FUNCTION pg_temp.trocar(regprocedure, text, text);
 
 COMMIT;
