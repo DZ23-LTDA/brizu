@@ -50,7 +50,9 @@ async function abrirCaixa(page: Page) {
   await dialogo.getByLabel("Valor de abertura (R$)").fill("100,00");
   await dialogo.getByRole("button", { name: "Abrir", exact: true }).click();
   await expect(dialogo).toBeHidden({ timeout: 30_000 });
-  await expect(page.getByRole("button", { name: "Fechar caixa" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Fechar caixa", exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
 }
 
 async function confirmarNaAgenda(page: Page) {
@@ -116,7 +118,7 @@ async function cobrarNaComanda(page: Page) {
 
 async function fecharCaixa(page: Page) {
   await page.goto("/admin/caixa");
-  await page.getByRole("button", { name: "Fechar caixa" }).click();
+  await page.getByRole("button", { name: "Fechar caixa", exact: true }).click();
   const dialogo = page.getByRole("dialog", { name: "Fechar caixa" });
   // troco de R$ 100 + a comanda em dinheiro de R$ 45 (R$ 50 menos R$ 5)
   // contagem às cegas: o campo vem vazio; o esperado só aparece depois de digitar

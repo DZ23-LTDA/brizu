@@ -100,7 +100,7 @@ async function equipeLeSemGravar(page: Page) {
   ).toBe(AVISO);
   await page.goto("/admin/caixa");
   await expect(page.getByRole("button", { name: "Abrir caixa" })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("button", { name: "Fechar caixa" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Fechar caixa", exact: true })).toHaveCount(0);
 }
 
 test("loja só leitura: a equipe lê e não grava, o visitante não agenda", async ({ browser }) => {
