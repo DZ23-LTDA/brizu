@@ -27,11 +27,11 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
   SELECT u, 'em-' || u || '@teste.invalid' FROM unnest(ARRAY[v_dona, v_gerente, v_recepcao, v_prof, v_outra]) u;
-  INSERT INTO public.shops (owner_id, name, slug, legal_name, cnpj)
+  INSERT INTO public.shops (owner_id, name, slug, legal_name, cnpj, ramos)
   VALUES (v_dona, 'Salão da Prova', 'em-' || replace(v_dona::text, '-', ''), 'Maria Souza 123.456.789-09',
-          '11.222.333/0001-81') RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_outra, 'Outra', 'em-' || replace(v_outra::text, '-', '')) RETURNING id INTO v_loja2;
+          '11.222.333/0001-81', ARRAY['barbearia']) RETURNING id INTO v_loja;
+  INSERT INTO public.shops (owner_id, name, slug, ramos)
+  VALUES (v_outra, 'Outra', 'em-' || replace(v_outra::text, '-', ''), ARRAY['barbearia']) RETURNING id INTO v_loja2;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, v_gerente, 'manager'), (v_loja, v_recepcao, 'reception'), (v_loja, v_prof, 'professional'),
     (v_loja2, v_outra, 'reception');

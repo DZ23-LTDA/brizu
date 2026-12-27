@@ -41,8 +41,8 @@ BEGIN
     (v_dona, 'fc-' || v_dona || '@teste.invalid', now()),
     (v_email, 'fc-' || v_email || '@teste.invalid', now()),
     (v_wa, 'wa_11955550006@dz23.local', now());
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Estúdio FC', 'prova-fc-' || replace(v_dona::text, '-', '')) RETURNING id INTO v_loja;
+  INSERT INTO public.shops (owner_id, name, slug, ramos)
+  VALUES (v_dona, 'Estúdio FC', 'prova-fc-' || replace(v_dona::text, '-', ''), ARRAY['barbearia']) RETURNING id INTO v_loja;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja, v_dona, 'owner') ON CONFLICT DO NOTHING;
 
   -- parada há 91 dias

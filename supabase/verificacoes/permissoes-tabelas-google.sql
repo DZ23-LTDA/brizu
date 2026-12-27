@@ -16,7 +16,10 @@ BEGIN
       v_faltando := array_append(v_faltando, 'service_role sem acesso a ' || t);
     END IF;
     IF has_table_privilege('authenticated', 'public.' || t, 'SELECT,INSERT,UPDATE,DELETE')
-       OR has_table_privilege('anon', 'public.' || t, 'SELECT,INSERT,UPDATE,DELETE') THEN
+       OR has_table_privilege('anon', 'public.' || t, 'SELECT,INSERT,UPDATE,DELETE')
+       -- permissão dada só em uma coluna não aparece na conferência da tabela
+       OR has_any_column_privilege('authenticated', 'public.' || t, 'SELECT,INSERT,UPDATE')
+       OR has_any_column_privilege('anon', 'public.' || t, 'SELECT,INSERT,UPDATE') THEN
       v_faltando := array_append(v_faltando, 'navegador enxerga ' || t);
     END IF;
   END LOOP;

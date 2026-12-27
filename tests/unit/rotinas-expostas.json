@@ -551,6 +551,13 @@
       "arquivo": "src/components/agenda/historico-do-atendimento.tsx"
     }
   },
+  "brizu_ha_sessao_pela_equipe": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/sessao-de-pacote.ts"
+    }
+  },
   "brizu_horario_mostra": {
     "papeis": ["authenticated"],
     "chamador": {

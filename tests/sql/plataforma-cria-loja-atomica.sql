@@ -157,7 +157,7 @@ BEGIN
         pg_temp.dados('Prova Sem Ramo') || jsonb_build_object('ramos', v_ruim));
       RAISE EXCEPTION 'FALHOU: iniciou com ramos %', v_ruim;
     EXCEPTION WHEN invalid_parameter_value THEN
-      PERFORM pg_temp.confere(SQLERRM = 'ramo_required', 'ramos ' || v_ruim || ': devia ser ramo_required, veio ' || SQLERRM);
+      PERFORM pg_temp.confere(SQLERRM = 'ramo_required', 'ramos ' || v_ruim::text || ': devia ser ramo_required, veio ' || SQLERRM);
     END;
   END LOOP;
   BEGIN

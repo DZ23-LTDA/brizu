@@ -139,11 +139,20 @@ BEGIN
         AND c.relreplident = 'd'
         AND c.relrowsecurity = true
    )
-      OR NOT pg_catalog.has_table_privilege('authenticated', pg_catalog.format('public.%I', required.table_name), 'SELECT')
-      OR pg_catalog.has_table_privilege('anon', pg_catalog.format('public.%I', required.table_name), 'SELECT');
+      -- appointments é lida por coluna desde a 20261124003460; o Realtime confere coluna a coluna (chave e filtros)
+      OR (required.table_name <> 'appointments'
+          AND NOT pg_catalog.has_table_privilege('authenticated', pg_catalog.format('public.%I', required.table_name), 'SELECT'))
+      OR pg_catalog.has_any_column_privilege('anon', pg_catalog.format('public.%I', required.table_name), 'SELECT');
 
   IF _missing IS NOT NULL THEN
     RAISE EXCEPTION 'invalid realtime table contracts: %', _missing;
+  END IF;
+
+  -- sem uma destas colunas a agenda deixa de se atualizar sozinha; a anotação interna não sai nem pelo aviso
+  IF EXISTS (SELECT 1 FROM unnest(ARRAY['id', 'shop_id', 'professional_id']) AS coluna
+              WHERE NOT pg_catalog.has_column_privilege('authenticated', 'public.appointments', coluna, 'SELECT'))
+     OR pg_catalog.has_column_privilege('authenticated', 'public.appointments', 'notes', 'SELECT') THEN
+    RAISE EXCEPTION 'invalid realtime column contract: appointments';
   END IF;
 
   -- registros internos (20261124003159): fechados ao navegador e FORA do realtime (nada os assina; whatsapp_message_logs

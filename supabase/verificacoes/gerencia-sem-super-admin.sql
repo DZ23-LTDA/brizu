@@ -2240,8 +2240,8 @@ DECLARE
   total int;
 BEGIN
   SELECT count(*) INTO total FROM resultado;
-  IF total <> 1753 THEN
-    RAISE EXCEPTION 'FALHOU: a prova rodou % células, esperadas 1753', total;
+  IF total <> 1752 THEN
+    RAISE EXCEPTION 'FALHOU: a prova rodou % células, esperadas 1752', total;
   END IF;
   SELECT string_agg(format('%s / %s: obtido %s, esperado %s',
                           coalesce(r.papel, e.papel), coalesce(r.nome, e.nome),

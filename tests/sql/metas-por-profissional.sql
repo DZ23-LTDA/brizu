@@ -79,6 +79,8 @@ BEGIN
   INSERT INTO ids VALUES ('loja_b', v);
   INSERT INTO public.professionals (shop_id, name, active) VALUES (v, 'De B', true) RETURNING id INTO v;
   INSERT INTO ids VALUES ('de_b', v);
+  -- outro fuso só existe aqui, dentro da transação da prova
+  ALTER TABLE public.shops DROP CONSTRAINT IF EXISTS shops_timezone_unico_chk;
   INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone)
   VALUES (ARRAY['barbearia'], pg_temp.id('dona'), 'Prova Metas A', 'prova-metas-a-' || replace(pg_temp.id('dona')::text, '-', ''),
           'active', now() + interval '10 days', 'America/Rio_Branco') RETURNING id INTO v_loja;

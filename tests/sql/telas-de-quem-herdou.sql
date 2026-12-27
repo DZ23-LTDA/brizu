@@ -53,8 +53,8 @@ BEGIN
   INSERT INTO auth.users (id, email, email_confirmed_at)
   SELECT u, 'th-' || u || '@teste.invalid', now() FROM unnest(ARRAY[v_dona, v_b]) u;
   INSERT INTO private.brizu_cadastro_prova_canal (user_id, canal, valor) VALUES (v_b, 'phone', '11944443333');
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Estúdio TH', 'prova-th-' || replace(v_dona::text, '-', '')) RETURNING id INTO v_loja;
+  INSERT INTO public.shops (owner_id, name, slug, ramos)
+  VALUES (v_dona, 'Estúdio TH', 'prova-th-' || replace(v_dona::text, '-', ''), ARRAY['barbearia']) RETURNING id INTO v_loja;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja, v_dona, 'owner') ON CONFLICT DO NOTHING;
   INSERT INTO public.professionals (shop_id, name, active) VALUES (v_loja, 'P', true) RETURNING id INTO v_prof;
   INSERT INTO public.services (shop_id, name, price, duration_minutes) VALUES (v_loja, 'Corte', 80, 60)

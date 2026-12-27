@@ -37,11 +37,11 @@ BEGIN
   INSERT INTO auth.users (id, email)
   SELECT u, 'ses-' || u || '@teste.invalid'
     FROM unnest(ARRAY[v_dona, v_socia, v_adm, v_gerencia, v_recepcao, v_profissional, v_cliente, v_estranho, v_ex, v_fora]) u;
-  INSERT INTO public.shops (owner_id, name, slug, plan_status)
-  VALUES (v_dona, 'Estúdio do Pacote', 'prova-sessao-' || replace(v_dona::text, '-', ''), 'active')
+  INSERT INTO public.shops (owner_id, name, slug, plan_status, ramos)
+  VALUES (v_dona, 'Estúdio do Pacote', 'prova-sessao-' || replace(v_dona::text, '-', ''), 'active', ARRAY['barbearia'])
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, plan_status)
-  VALUES (v_fora, 'Outro Estúdio', 'prova-outro-' || replace(v_fora::text, '-', ''), 'active')
+  INSERT INTO public.shops (owner_id, name, slug, plan_status, ramos)
+  VALUES (v_fora, 'Outro Estúdio', 'prova-outro-' || replace(v_fora::text, '-', ''), 'active', ARRAY['barbearia'])
   RETURNING id INTO v_outra;
   INSERT INTO public.shop_members (shop_id, user_id, role)
   SELECT v_outra, v_fora, r::public.member_role FROM unnest(ARRAY['owner']) r;

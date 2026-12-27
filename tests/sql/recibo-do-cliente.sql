@@ -33,8 +33,8 @@ BEGIN
     (v_dona, 'rec-' || v_dona || '@teste.invalid'),
     (v_u1, 'rec-' || v_u1 || '@teste.invalid'),
     (v_herdou, 'rec-' || v_herdou || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug, plan_status)
-  VALUES (v_dona, 'Estúdio do Recibo', 'prova-recibo-' || replace(v_dona::text, '-', ''), 'canceled')
+  INSERT INTO public.shops (owner_id, name, slug, plan_status, ramos)
+  VALUES (v_dona, 'Estúdio do Recibo', 'prova-recibo-' || replace(v_dona::text, '-', ''), 'canceled', ARRAY['barbearia'])
   RETURNING id INTO v_loja;
   INSERT INTO public.professionals (shop_id, name, active) VALUES (v_loja, 'Ana', true) RETURNING id INTO v_prof;
   INSERT INTO public.clients (shop_id, name, phone, auth_user_id, user_id)

@@ -66,7 +66,7 @@ BEGIN
     BEGIN
       PERFORM public.brizu_criar_empresa('Estudio R56', 'estudio-r56-' || v_ramo, ARRAY['academia', v_ramo]);
       RAISE EXCEPTION 'aceitou o ramo %', v_ramo;
-    EXCEPTION WHEN check_violation THEN NULL;
+    EXCEPTION WHEN invalid_parameter_value THEN NULL; -- recusado antes de gravar (20261124003451)
     END;
     IF EXISTS (SELECT 1 FROM public.shops WHERE slug = 'estudio-r56-' || v_ramo) THEN
       RAISE EXCEPTION 'criou loja com o ramo %', v_ramo;
@@ -83,7 +83,7 @@ BEGIN
   BEGIN
     PERFORM public.brizu_criar_empresa('Studio Pilates R56', 'studio-pilates-r56', ARRAY['academia', 'aulas']);
     RAISE EXCEPTION 'a repetição do cadastro gravou aulas';
-  EXCEPTION WHEN check_violation THEN NULL;
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; -- recusado antes de gravar (20261124003451)
   END;
   IF (SELECT ramos FROM public.shops WHERE id = loja) IS DISTINCT FROM ARRAY['academia'] THEN
     RAISE EXCEPTION 'a repetição recusada mudou os ramos da loja';

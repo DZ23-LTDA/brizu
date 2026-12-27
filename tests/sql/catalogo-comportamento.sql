@@ -100,7 +100,7 @@ BEGIN
     RAISE EXCEPTION 'perfil não reivindicado expôs dado além de nome, endereço e ramo: %', row_to_json(r);
   END IF;
   IF r.name IS DISTINCT FROM 'Teste Catalogo Visivel' OR r.city IS DISTINCT FROM 'Cidade Teste Zeta'
-     OR r.state IS DISTINCT FROM 'ZZ' OR r.ramos IS DISTINCT FROM ARRAY['barbearia'] THEN
+     OR r.state IS DISTINCT FROM 'ZZ' OR r.ramos IS DISTINCT FROM '{}'::text[] THEN
     RAISE EXCEPTION 'perfil não reivindicado perdeu nome, cidade, UF ou ramo: %', row_to_json(r);
   END IF;
   -- só mídia de terceiros: sem capa

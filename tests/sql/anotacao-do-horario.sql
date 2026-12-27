@@ -27,9 +27,9 @@ SELECT id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticat
        nome || '-' || id || '@teste.invalid', now()
   FROM ids WHERE nome IN ('dona', 'socia', 'admin', 'gerente', 'recepcao', 'profissional', 'cliente', 'estranho',
                           'dona_de_outro', 'super_admin');
-INSERT INTO public.shops (id, owner_id, name, slug, trial_ends_at, timezone)
+INSERT INTO public.shops (id, owner_id, name, slug, trial_ends_at, timezone, ramos)
 SELECT pg_temp.id(l), pg_temp.id(d), 'Prova anotação', 'prova-anotacao-' || pg_temp.id(l),
-       now() + interval '10 days', 'America/Sao_Paulo'
+       now() + interval '10 days', 'America/Sao_Paulo', ARRAY['barbearia']
   FROM (VALUES ('loja', 'dona'), ('outra_loja', 'dona_de_outro')) AS x(l, d);
 INSERT INTO public.shop_members (shop_id, user_id, role)
 SELECT pg_temp.id(l), pg_temp.id(p), r::public.member_role
