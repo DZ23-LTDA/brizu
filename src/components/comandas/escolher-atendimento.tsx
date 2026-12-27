@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import { formatTimeBR } from "@/lib/comum/format";
 import type { AtendimentoSemComanda } from "@/lib/financeiro/abrir-comanda";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /**
  * "Nova comanda" num dia com atendimentos sem comanda: avisa e oferece ligar a um deles, sem impedir a
@@ -31,6 +32,7 @@ export function EscolherAtendimento({
   onAvulsa: () => void;
   onFechar: () => void;
 }) {
+  const doRamo = useTextoDoRamo();
   return (
     <Dialog open onOpenChange={(aberto) => !aberto && !ocupado && onFechar()}>
       <DialogContent>
@@ -38,7 +40,9 @@ export function EscolherAtendimento({
           <DialogTitle>Esta comanda é de um atendimento de hoje?</DialogTitle>
           <DialogDescription>
             {atendimentos
-              ? "Escolha o atendimento para a comanda já abrir com cliente, profissional e serviço, e para o valor entrar uma vez só no financeiro."
+              ? doRamo(
+                  "Escolha o atendimento para a comanda já abrir com cliente, profissional e serviço, e para o valor entrar uma vez só no financeiro.",
+                )
               : "Não foi possível conferir os atendimentos de hoje. Se esta comanda é de um atendimento, abra por ele em Hoje ou na Agenda, para o valor não entrar duas vezes no financeiro."}
           </DialogDescription>
         </DialogHeader>
@@ -52,7 +56,7 @@ export function EscolherAtendimento({
                   disabled={ocupado}
                   onClick={() => onLigar(a.id)}
                 >
-                  {formatTimeBR(a.starts_at, fuso)}, {a.client?.name ?? "Cliente"} (
+                  {formatTimeBR(a.starts_at, fuso)}, {a.client?.name ?? doRamo("Cliente")} (
                   {a.service?.name ?? "Serviço"})
                 </Button>
               </li>

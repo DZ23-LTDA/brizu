@@ -31,6 +31,7 @@ import {
 import { cn } from "@/lib/utils";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { relogioDaLoja } from "@/lib/shop-clock";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export const Route = createFileRoute("/_authenticated/admin/sofia/$threadId")({
   component: PaginaDaConversaDaSofia,
@@ -41,6 +42,7 @@ function PaginaDaConversaDaSofia() {
 }
 
 function SofiaThreadPage() {
+  const doRamo = useTextoDoRamo();
   const { threadId } = Route.useParams();
   const { contexts } = useUserContexts();
   // sem contexto ativo, só a loja ÚNICA possível (nunca a "primeira" de várias)
@@ -259,8 +261,8 @@ function SofiaThreadPage() {
         )}
         {messages.length === 0 && !initialMessages.isLoading && conversaLiberada && (
           <div className="text-sm text-muted-foreground">
-            Olá! Sou a <strong>Sofia</strong>. Pergunte sobre agenda, clientes, financeiro ou peça
-            sugestões.
+            Olá! Sou a <strong>Sofia</strong>
+            {doRamo(". Pergunte sobre agenda, clientes, financeiro ou peça sugestões.")}
           </div>
         )}
         {messages.map((m) => {
@@ -330,7 +332,7 @@ function SofiaThreadPage() {
       >
         <Input
           ref={inputRef}
-          placeholder="Pergunte algo: 'quais clientes reativar?', 'receita do mês'..."
+          placeholder={doRamo("Pergunte algo: 'quais clientes reativar?', 'receita do mês'...")}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           disabled={isBusy || !accessToken || !envioLiberado}

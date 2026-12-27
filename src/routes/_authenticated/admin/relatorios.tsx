@@ -28,6 +28,7 @@ import {
   somarDias,
   relogioDaLoja,
 } from "@/lib/shop-clock";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export const Route = createFileRoute("/_authenticated/admin/relatorios")({
   head: () => ({ meta: [{ title: "Relatórios — Brizu" }] }),
@@ -44,6 +45,7 @@ function porcento(parte: number, total: number) {
 }
 
 function RelatoriosPage() {
+  const doRamo = useTextoDoRamo();
   const { shop } = useActiveShop({ kind: "admin" });
 
   const idDe = useId();
@@ -140,7 +142,7 @@ function RelatoriosPage() {
           <Tabs defaultValue="overview">
             <TabsList>
               <TabsTrigger value="overview">Visão geral</TabsTrigger>
-              <TabsTrigger value="clients">Clientes</TabsTrigger>
+              <TabsTrigger value="clients">{doRamo("Clientes")}</TabsTrigger>
               <TabsTrigger value="services">Serviços</TabsTrigger>
               <TabsTrigger value="pros">Profissionais</TabsTrigger>
               <TabsTrigger value="finance">Resultado (DRE)</TabsTrigger>
@@ -187,7 +189,9 @@ function RelatoriosPage() {
                   <div className="text-lg font-semibold mt-1">{brl(ticketMedio)}</div>
                 </Card>
                 <Card className="p-4">
-                  <div className="text-xs text-muted-foreground">Gasto médio por cliente</div>
+                  <div className="text-xs text-muted-foreground">
+                    {doRamo("Gasto médio por cliente")}
+                  </div>
                   <div className="text-lg font-semibold mt-1">
                     {brl(data.clientes.gasto_medio_centavos)}
                   </div>
@@ -207,7 +211,8 @@ function RelatoriosPage() {
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <Card className="p-4">
                   <div className="text-xs text-muted-foreground flex items-center gap-1">
-                    <Users className="h-3 w-3" /> Total clientes
+                    <Users className="h-3 w-3" />
+                    {doRamo(" Total clientes")}
                   </div>
                   <div className="text-2xl font-semibold mt-1">{data.clientes.total}</div>
                 </Card>
@@ -222,7 +227,9 @@ function RelatoriosPage() {
                   <div className="text-2xl font-semibold mt-1">{data.clientes.com_historico}</div>
                 </Card>
                 <Card className="p-4">
-                  <div className="text-xs text-muted-foreground">Gasto médio por cliente</div>
+                  <div className="text-xs text-muted-foreground">
+                    {doRamo("Gasto médio por cliente")}
+                  </div>
                   <div className="text-2xl font-semibold mt-1">
                     {brl(data.clientes.gasto_medio_centavos)}
                   </div>
@@ -235,7 +242,7 @@ function RelatoriosPage() {
                 </Card>
                 <Card className="p-4">
                   <div className="text-xs text-muted-foreground">
-                    Clientes perdidos (90 dias sem visita)
+                    {doRamo("Clientes perdidos (90 dias sem visita)")}
                   </div>
                   <div className="text-2xl font-semibold mt-1 text-status-erro-fg">
                     {porcento(data.clientes.perdidos, data.clientes.com_historico)}%

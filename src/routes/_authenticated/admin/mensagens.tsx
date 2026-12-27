@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { createCampaign, listCampaigns, startCampaign } from "@/lib/clientes/campaigns.functions";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export const Route = createFileRoute("/_authenticated/admin/mensagens")({
   head: () => ({ meta: [{ title: "Campanhas WhatsApp — Brizu" }] }),
@@ -50,6 +51,7 @@ function statusBadge(status: string) {
 }
 
 function CampanhasPage() {
+  const doRamo = useTextoDoRamo();
   const { shop } = useActiveShop({ kind: "admin" });
   const qc = useQueryClient();
 
@@ -95,6 +97,7 @@ function CampanhasPage() {
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
+  const quantos = (n: number) => `${n} ${doRamo(n === 1 ? "cliente" : "clientes")}`;
   const start = useMutation({
     mutationFn: (campaignId: string) => startFn({ data: { campaignId } }),
     onSuccess: (r) => {
@@ -102,8 +105,8 @@ function CampanhasPage() {
       // está ativo (nada foi enviado)
       toast.success(
         r.entrouAgora
-          ? `Na fila: ${r.queued} cliente(s) com consentimento de marketing. O envio automático ainda não está ativo.`
-          : `Esta campanha já estava na fila (${r.queued} cliente(s)). O envio automático ainda não está ativo.`,
+          ? `Na fila: ${quantos(r.queued)} com consentimento de marketing. O envio automático ainda não está ativo.`
+          : `Esta campanha já estava na fila (${quantos(r.queued)}). O envio automático ainda não está ativo.`,
       );
       qc.invalidateQueries({ queryKey: ["campaigns", shop?.id] });
     },
@@ -120,7 +123,7 @@ function CampanhasPage() {
           <Megaphone className="h-6 w-6" /> Campanhas WhatsApp
         </h1>
         <p className="text-sm text-muted-foreground">
-          Envie mensagens em massa para todos os seus clientes.
+          {doRamo("Envie mensagens em massa para todos os seus clientes.")}
         </p>
       </div>
 

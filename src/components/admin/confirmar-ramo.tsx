@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useUserContexts } from "@/hooks/use-contexts";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import { supabase } from "@/integrations/supabase/client";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { nomesDosRamos } from "@/lib/loja/ramos";
@@ -16,6 +17,7 @@ import { nomesDosRamos } from "@/lib/loja/ramos";
  * o ramo, mesmo igual, confirma: o banco desliga a marca (20261124003451).
  */
 export function ConfirmarRamo({ shopId }: { shopId: string | undefined }) {
+  const doRamo = useTextoDoRamo();
   const { contexts } = useUserContexts();
   const ehDona = contexts.some(
     (c) => c.kind === "admin" && c.shopId === shopId && c.role === "owner",
@@ -60,7 +62,8 @@ export function ConfirmarRamo({ shopId }: { shopId: string | undefined }) {
       <div>
         <p className="font-semibold">Confirme o ramo do seu estabelecimento</p>
         <p className="text-muted-foreground">
-          Ele está como {nomesDosRamos(data.ramos)}, e é assim que os clientes o encontram na busca.
+          Ele está como {nomesDosRamos(data.ramos)}
+          {doRamo(", e é assim que os clientes o encontram na busca.")}
         </p>
       </div>
       <div className="flex flex-wrap gap-2">

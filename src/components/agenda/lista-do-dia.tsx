@@ -8,6 +8,7 @@ import { vaosEntreAtendimentos } from "@/lib/agenda/vaos-do-dia";
 import { getStatusDef, toUiStatus } from "@/lib/appointment-status";
 import { formatTimeBR } from "@/lib/comum/format";
 import { cn } from "@/lib/utils";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /** O que a lista precisa de cada atendimento (a linha da Agenda tem mais campos). */
 export type AtendimentoDaLista = {
@@ -44,8 +45,9 @@ export function CartaoDeAtendimento({
   fuso: string;
   onAbrir: (id: string) => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const situacao = getStatusDef(toUiStatus(a.status, a.checked_in_at));
-  const nome = a.client?.name ?? "Cliente";
+  const nome = a.client?.name ?? doRamo("Cliente");
   const encerrado = situacao.status === "canceled" || situacao.status === "no_show";
   return (
     <button

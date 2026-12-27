@@ -11,6 +11,7 @@ import {
   definirFeriadosFechados,
   listarFeriadosDaLoja,
 } from "@/lib/agenda/expediente/feriados.functions";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 function mensagem(erro: unknown, padrao: string): string {
   const texto = erro instanceof Error ? erro.message : "";
@@ -26,6 +27,7 @@ function mensagem(erro: unknown, padrao: string): string {
  * dia, que a agenda pública e a Sofia já respeitam. A recepção só vê.
  */
 export function FeriadosDaLoja({ shopId, anoInicial }: { shopId: string; anoInicial?: number }) {
+  const doRamo = useTextoDoRamo();
   const listar = useServerFn(listarFeriadosDaLoja);
   const definir = useServerFn(definirFeriadosFechados);
   // Sem ano escolhido, o servidor usa o ano atual no fuso da LOJA e diz quais anos valem.
@@ -167,8 +169,8 @@ export function FeriadosDaLoja({ shopId, anoInicial }: { shopId: string; anoInic
                   {!f.passado && f.fechado && f.agendamentos > 0 && (
                     <p className="text-xs text-status-aviso-fg">
                       {f.agendamentos === 1
-                        ? "Há 1 agendamento marcado neste dia: confira com o cliente."
-                        : `Há ${f.agendamentos} agendamentos marcados neste dia: confira com os clientes.`}
+                        ? doRamo("Há 1 agendamento marcado neste dia: confira com o cliente.")
+                        : doRamo`Há ${f.agendamentos} agendamentos marcados neste dia: confira com os clientes.`}
                     </p>
                   )}
                 </div>

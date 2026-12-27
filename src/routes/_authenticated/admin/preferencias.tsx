@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export const Route = createFileRoute("/_authenticated/admin/preferencias")({
   head: () => ({ meta: [{ title: "Preferências pessoais — Brizu" }] }),
@@ -42,6 +43,7 @@ const DEFAULTS: Prefs = {
 type ShopOption = { id: string; name: string };
 
 function PreferenciasPage() {
+  const doRamo = useTextoDoRamo();
   const { user } = useAuth();
   const [prefs, setPrefs] = useState<Prefs>(DEFAULTS);
   const [shops, setShops] = useState<ShopOption[]>([]);
@@ -187,7 +189,7 @@ function PreferenciasPage() {
 
         <PrefRow
           title="Novas mensagens no WhatsApp"
-          desc="Receber notificação quando chegar mensagem nova de um cliente."
+          desc={doRamo("Receber notificação quando chegar mensagem nova de um cliente.")}
           checked={prefs.notifyNewMessage}
           onChange={(v) => update("notifyNewMessage", v)}
         />
@@ -199,7 +201,7 @@ function PreferenciasPage() {
         />
         <PrefRow
           title="Novas avaliações"
-          desc="Receber notificação quando um cliente deixar uma avaliação."
+          desc={doRamo("Receber notificação quando um cliente deixar uma avaliação.")}
           checked={prefs.notifyReview}
           onChange={(v) => update("notifyReview", v)}
         />

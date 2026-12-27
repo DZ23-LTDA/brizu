@@ -17,6 +17,7 @@ import { desfazerFalta } from "@/lib/financeiro/revenue-protection.functions";
 import { MOTIVO_MINIMO_DESFAZER, mensagemDoDesfazer } from "@/lib/desfazer-falta";
 import { logger } from "@/lib/infra/logger";
 import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /**
  * "Desfazer falta" no detalhe do atendimento (Agenda). Só a dona ou a gerência
@@ -33,6 +34,7 @@ export function DesfazerFalta({
   descricao: string;
   onDesfeita?: () => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const desfazer = useServerFn(desfazerFalta);
   const [aberto, setAberto] = useState(false);
   const [motivo, setMotivo] = useState("");
@@ -87,7 +89,9 @@ export function DesfazerFalta({
               value={motivo}
               maxLength={500}
               onChange={(e) => setMotivo(e.target.value)}
-              placeholder="Ex.: a cliente estava no estabelecimento, a falta foi marcada por engano."
+              placeholder={doRamo(
+                "Ex.: o cliente estava no estabelecimento, a falta foi marcada por engano.",
+              )}
             />
           </div>
           <AlertDialogFooter>

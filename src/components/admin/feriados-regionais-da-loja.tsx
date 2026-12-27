@@ -17,6 +17,8 @@ import {
   definirDiasFechados,
   listarFeriadosRegionaisDaLoja,
 } from "@/lib/agenda/expediente/feriados.functions";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
+import type { TextoDoRamo } from "@/lib/loja/ramos";
 
 const FONTE_URL = "https://github.com/joaopbini/feriados-brasil";
 
@@ -28,13 +30,13 @@ function mensagem(erro: unknown, padrao: string): string {
     : padrao;
 }
 
-function avisoDeAgendamentos(n: number) {
+function avisoDeAgendamentos(n: number, doRamo: TextoDoRamo) {
   if (n <= 0) return null;
   return (
     <p className="text-xs text-status-aviso-fg">
       {n === 1
-        ? "Há 1 agendamento marcado neste dia: confira com o cliente."
-        : `Há ${n} agendamentos marcados neste dia: confira com os clientes.`}
+        ? doRamo("Há 1 agendamento marcado neste dia: confira com o cliente.")
+        : doRamo`Há ${n} agendamentos marcados neste dia: confira com os clientes.`}
     </p>
   );
 }
@@ -45,6 +47,7 @@ function avisoDeAgendamentos(n: number) {
  * feriado é uma sugestão que a gestão liga. A recepção só vê.
  */
 export function FeriadosRegionaisDaLoja({ shopId }: { shopId: string }) {
+  const doRamo = useTextoDoRamo();
   const listar = useServerFn(listarFeriadosRegionaisDaLoja);
   const definir = useServerFn(definirDiasFechados);
   const idData = useId();
@@ -206,7 +209,7 @@ export function FeriadosRegionaisDaLoja({ shopId }: { shopId: string }) {
                     {rotuloData(f.data)}, {f.tipo === "estadual" ? "estadual" : "municipal"}
                     {f.passado && ", já passou"}
                   </p>
-                  {!f.passado && f.fechado && avisoDeAgendamentos(f.agendamentos)}
+                  {!f.passado && f.fechado && avisoDeAgendamentos(f.agendamentos, doRamo)}
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   <Badge variant={f.fechado ? "destructive" : "outline"}>
@@ -263,7 +266,7 @@ export function FeriadosRegionaisDaLoja({ shopId }: { shopId: string }) {
                     {rotuloData(d.data)}
                     {d.passado && ", já passou"}
                   </p>
-                  {!d.passado && avisoDeAgendamentos(d.agendamentos)}
+                  {!d.passado && avisoDeAgendamentos(d.agendamentos, doRamo)}
                 </div>
                 {podeEditar && !d.passado && (
                   <Button
@@ -308,7 +311,7 @@ export function FeriadosRegionaisDaLoja({ shopId }: { shopId: string }) {
                       {rotuloData(d.data)}
                       {d.passado && ", já passou"}
                     </p>
-                    {!d.passado && avisoDeAgendamentos(d.agendamentos)}
+                    {!d.passado && avisoDeAgendamentos(d.agendamentos, doRamo)}
                   </div>
                   {podeEditar && !d.passado && (
                     <Button

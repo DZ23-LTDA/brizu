@@ -16,6 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 type Group = { id: string; name: string; color: string | null };
 
@@ -32,6 +33,7 @@ export function ClientGroupsDialog({
   clientId: string;
   clientName: string;
 }) {
+  const doRamo = useTextoDoRamo();
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [groups, setGroups] = useState<Group[]>([]);
@@ -116,7 +118,7 @@ export function ClientGroupsDialog({
         <DialogHeader>
           <DialogTitle>Grupos de {clientName}</DialogTitle>
           <DialogDescription>
-            Selecione os grupos aos quais este cliente pertence.
+            {doRamo("Selecione os grupos aos quais este cliente pertence.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -128,7 +130,7 @@ export function ClientGroupsDialog({
           <ListaOcultaAoSuporte />
         ) : groups.length === 0 ? (
           <p className="text-sm text-muted-foreground py-4">
-            Nenhum grupo cadastrado. Crie grupos em Cadastros → Grupos de clientes.
+            {doRamo("Nenhum grupo cadastrado. Crie grupos em Cadastros → Grupos de clientes.")}
           </p>
         ) : (
           <div className="max-h-72 overflow-y-auto space-y-2">

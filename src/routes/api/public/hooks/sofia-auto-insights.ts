@@ -1,5 +1,6 @@
 // Cron hook: gera ações Sofia pendentes para cada shop (executado diariamente).
 // Chamado por pg_cron com header apikey=SUPABASE_PUBLISHABLE_KEY.
+import { textoDoRamo } from "@/lib/loja/ramos";
 import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { hojeNaLoja, instanteNaLoja } from "@/lib/shop-clock";
@@ -30,7 +31,7 @@ export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
 
         const { data: shops, error: shopsErr } = await supabaseAdmin
           .from("shops")
-          .select("id, owner_id, name, timezone");
+          .select("id, owner_id, name, timezone, ramos");
         if (shopsErr) {
           return new Response(JSON.stringify({ error: shopsErr.message }), {
             status: 500,
@@ -44,6 +45,7 @@ export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
         for (const shop of shops ?? []) {
           const skipped: string[] = [];
           let shopCreated = 0;
+          const doRamo = textoDoRamo(shop.ramos);
 
           // 1) Segmentos
           const { data: intel } = await supabaseAdmin
@@ -77,14 +79,14 @@ export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
           if ((seg["dormente"] ?? 0) > 0) {
             suggestions.push({
               kind: "campaign_dormant",
-              title: `Reativar ${seg["dormente"]} clientes dormentes`,
+              title: doRamo`Reativar ${seg["dormente"]} clientes dormentes`,
               message: FAZ_UM_TEMPO,
             });
           }
           if ((seg["em_risco"] ?? 0) > 0) {
             suggestions.push({
               kind: "campaign_at_risk",
-              title: `${seg["em_risco"]} clientes em risco`,
+              title: doRamo`${seg["em_risco"]} clientes em risco`,
               message: FAZ_UM_TEMPO,
             });
           }

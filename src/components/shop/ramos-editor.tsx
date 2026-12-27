@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { EscolhaDeRamos } from "@/components/shop/escolha-de-ramos";
 import { Button } from "@/components/ui/button";
+import { avisarRamosTrocados } from "@/hooks/use-current-shop";
 import { ramosDaEmpresa, type RamoId } from "@/lib/loja/ramos";
 
 /**
@@ -17,11 +18,9 @@ import { ramosDaEmpresa, type RamoId } from "@/lib/loja/ramos";
 export function RamosEditor({
   shopId,
   ramosAtuais,
-  onSalvo,
 }: {
   shopId: string;
   ramosAtuais: readonly unknown[] | null | undefined;
-  onSalvo?: (ramos: RamoId[]) => void;
 }) {
   const [ramos, setRamos] = useState<RamoId[]>(() => ramosDaEmpresa(ramosAtuais).map((r) => r.id));
   const [salvando, setSalvando] = useState(false);
@@ -46,7 +45,7 @@ export function RamosEditor({
       return;
     }
     toast.success("Ramos atualizados.");
-    onSalvo?.(ramos);
+    avisarRamosTrocados(shopId, ramos);
   }
 
   return (

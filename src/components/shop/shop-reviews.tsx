@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import { notifyReviewReply } from "@/lib/clientes/review-notifications.functions";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export type Review = {
   id: string;
@@ -83,6 +84,7 @@ export function OwnerReplyEditor({
   shopId: string;
   onSaved: () => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(review.owner_reply ?? "");
   const [saving, setSaving] = useState(false);
@@ -121,7 +123,7 @@ export function OwnerReplyEditor({
             }),
           ]).finally(() => clearTimeout(prazo));
           if (res && "whatsapp" in res && res.whatsapp === "sent") {
-            toast.success("Cliente notificado no WhatsApp");
+            toast.success(doRamo("Cliente notificado no WhatsApp"));
           }
         } catch {
           // o aviso ao cliente é best-effort: a resposta já está publicada
@@ -304,6 +306,7 @@ export function ShopReviews({
   /** Caminho interno para onde o login devolve quem quer avaliar. */
   voltaParaAvaliar?: string;
 }) {
+  const doRamo = useTextoDoRamo();
   const { user } = useAuth();
   const [reviews, setReviews] = useState<Review[]>([]);
   const [loading, setLoading] = useState(true);
@@ -380,7 +383,7 @@ export function ShopReviews({
       authorName.trim() ||
       (user.user_metadata?.full_name as string | undefined) ||
       user.email?.split("@")[0] ||
-      "Cliente";
+      doRamo("Cliente");
 
     setSaving(true);
     const { error } = await supabase.from("shop_reviews").upsert(
@@ -500,7 +503,7 @@ export function ShopReviews({
             {r.customer_reply && (
               <div className="mt-3 border-l-2 border-muted-foreground/30 bg-muted/20 rounded-r-md p-3">
                 <div className="text-xs font-medium mb-1">
-                  Resposta do cliente
+                  {doRamo("Resposta do cliente")}
                   {r.customer_replied_at && (
                     <span className="text-muted-foreground/70 font-normal">
                       {" "}

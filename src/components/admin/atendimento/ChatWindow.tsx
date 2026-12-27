@@ -48,6 +48,7 @@ import {
 } from "lucide-react";
 import { formatTimeLocal } from "@/lib/comum/datetime";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /*
  * Anexos: o botão do clipe agora envia de verdade.
@@ -215,6 +216,7 @@ export function ChatWindow({
   avisoJaEnviado,
   onAvisoDeMidia,
 }: ChatWindowProps) {
+  const doRamo = useTextoDoRamo();
   // Rolagem. Ao abrir, no fim. Anteriores entram por CIMA e a leitura fica na mesma mensagem.
   // Mensagem nova leva ao fim quem já estava nele, ou quem acabou de enviar; quem lê mais acima
   // fica onde está, com um botão para ir até ela.
@@ -690,7 +692,7 @@ export function ChatWindow({
               </div>
               {msg.direction === "outbound" && msg.status === "failed" && (
                 <div className="mt-2 border-t border-white/20 pt-2 text-xs">
-                  <p>{avisoDeEnvio(msg.error)}</p>
+                  <p>{doRamo(avisoDeEnvio(msg.error))}</p>
                   {/* mídia não se reenvia daqui: o botão mandaria só a legenda como texto. O que
                       pode ter saído também não: a pessoa confere antes */}
                   {messages.some((m) => m.id === idDoReenvio(msg.id)) ? (
@@ -713,7 +715,7 @@ export function ChatWindow({
                 msg.status === "queued" &&
                 msg.error?.startsWith("delivery_confirmation_pending:") && (
                   <p className="mt-2 border-t border-white/20 pt-2 text-xs">
-                    {AVISO_DE_ENVIO_INCERTO}
+                    {doRamo(AVISO_DE_ENVIO_INCERTO)}
                   </p>
                 )}
             </div>
@@ -796,7 +798,7 @@ export function ChatWindow({
                 ) : conteudo?.pedidoId === pendenteAqui.id ? (
                   <>
                     Não confirmamos o envio de “<NomeDoArquivo nome={pendenteAqui.fileName} />
-                    ”. Repetir usa o mesmo pedido: o cliente não recebe duas vezes.
+                    {doRamo("”. Repetir usa o mesmo pedido: o cliente não recebe duas vezes.")}
                   </>
                 ) : (
                   <>

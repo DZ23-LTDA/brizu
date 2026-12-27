@@ -22,6 +22,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { EVENTO_ABRIR_BUSCA } from "@/lib/comum/busca-do-painel";
 import { filtroContemTexto, termoDeBuscaSeguro } from "@/lib/comum/busca-segura";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 type NavLeaf = { to: string; label: string };
 
@@ -34,6 +35,7 @@ export function CommandPalette({
   favorites: string[];
   recents: string[];
 }) {
+  const doRamo = useTextoDoRamo();
   const { shop } = useActiveShop({ kind: "admin" });
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -177,7 +179,7 @@ export function CommandPalette({
   return (
     <CommandDialog open={open} onOpenChange={setOpen}>
       <CommandInput
-        placeholder="Buscar módulos, clientes, profissionais, agendamentos..."
+        placeholder={doRamo("Buscar módulos, clientes, profissionais, agendamentos...")}
         value={query}
         onValueChange={setQuery}
       />

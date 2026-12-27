@@ -11,6 +11,7 @@ import {
 import { formatTimeBR } from "@/lib/comum/format";
 import { acoesDaSituacao, type AcaoDoAtendimento } from "@/lib/agenda/acoes-da-situacao";
 import { cn } from "@/lib/utils";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /**
  * As ações de um atendimento, desenhadas a partir da tabela única (src/lib/agenda/acoes-da-situacao.ts):
@@ -55,6 +56,7 @@ export function AcoesDoAtendimento({
   permitidas?: readonly AcaoDoAtendimento[];
   className?: string;
 }) {
+  const doRamo = useTextoDoRamo();
   const todas = acoesDaSituacao(atendimento);
   const vale = (acao: AcaoDoAtendimento) => !permitidas || permitidas.includes(acao);
   const acoes = {
@@ -63,7 +65,7 @@ export function AcoesDoAtendimento({
     secundarias: todas.secundarias.filter(vale),
     menu: todas.menu.filter(vale),
   };
-  const cliente = atendimento.clientName ?? "Cliente";
+  const cliente = atendimento.clientName ?? doRamo("Cliente");
   const hora = formatTimeBR(atendimento.starts_at, fuso);
   // o nome acessível começa pelo texto visível (WCAG 2.5.3) e diz de quem é o atendimento
   const nome = (acao: AcaoDoAtendimento): string | undefined => {

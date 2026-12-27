@@ -30,6 +30,7 @@ import { motivoDaCobranca } from "@/lib/financeiro/motivo-da-cobranca";
 import { situacaoNaFila } from "@/lib/agenda/situacao-na-fila";
 import { AVISO_CONTA_SO_LEITURA, mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { relogioDaLoja } from "@/lib/shop-clock";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export const Route = createFileRoute("/_authenticated/admin/protecao")({
   component: ProtectionPage,
@@ -79,6 +80,7 @@ type Metrics = {
 };
 
 function ProtectionPage() {
+  const doRamo = useTextoDoRamo();
   const { shop } = useActiveShop({ kind: "admin" });
 
   const fetchPolicy = useServerFn(getCancellationPolicy);
@@ -300,7 +302,7 @@ function ProtectionPage() {
               >
                 <div>
                   <div className="font-medium">
-                    {w.client?.name ?? "Cliente"}, {w.service?.name ?? "Qualquer serviço"}
+                    {w.client?.name ?? doRamo("Cliente")}, {w.service?.name ?? "Qualquer serviço"}
                   </div>
                   <div className="text-xs text-muted-foreground">
                     Janela: {formatDateTimeLocal(w.window_start, relogioDaLoja(shop))} até{" "}
@@ -320,6 +322,7 @@ function ProtectionPage() {
 }
 
 function NoShowEventsCard({ shopId, fuso }: { shopId: string; fuso: string }) {
+  const doRamo = useTextoDoRamo();
   const listFn = useServerFn(listNoShowEvents);
   const conferirFn = useServerFn(conferirFaltaNaStripe);
   const queryClient = useQueryClient();
@@ -353,7 +356,7 @@ function NoShowEventsCard({ shopId, fuso }: { shopId: string; fuso: string }) {
           >
             <div className="min-w-0">
               <div className="font-medium">
-                {e.client?.name ?? "Cliente"}, {formatDateTimeLocal(e.scheduled_at, fuso)}
+                {e.client?.name ?? doRamo("Cliente")}, {formatDateTimeLocal(e.scheduled_at, fuso)}
               </div>
               <div className="text-xs text-muted-foreground">
                 Valor: {formatMoney(Number(e.charge_amount ?? 0))}

@@ -49,6 +49,7 @@ import {
 } from "@/components/ui/select";
 
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export const Route = createFileRoute("/_authenticated/admin/financeiro")({
   head: () => ({ meta: [{ title: "Entradas e saídas — Brizu" }] }),
@@ -82,6 +83,7 @@ function FinancePage() {
 }
 
 function FinanceiroGeral() {
+  const doRamo = useTextoDoRamo();
   const { shop } = useActiveShop({ kind: "admin" });
   const qc = useQueryClient();
 
@@ -266,7 +268,7 @@ function FinanceiroGeral() {
         <TabsList className="flex flex-wrap h-auto gap-1">
           <TabsTrigger value="caixa">Fluxo de Caixa</TabsTrigger>
           <TabsTrigger value="recebimentos" asChild>
-            <Link to="/admin/financeiro/recebimentos">Pagamentos dos clientes</Link>
+            <Link to="/admin/financeiro/recebimentos">{doRamo("Pagamentos dos clientes")}</Link>
           </TabsTrigger>
           {/* o caixa mora numa tela só (/admin/caixa); a aba é o atalho */}
           <TabsTrigger value="sessao" asChild>

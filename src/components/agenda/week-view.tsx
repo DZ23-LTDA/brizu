@@ -33,6 +33,7 @@ import {
 import { ROTULO_SELO } from "@/components/agenda/selos-agendamento";
 import { getStatusDef, toUiStatus } from "@/lib/appointment-status";
 import { cn } from "@/lib/utils";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /**
  * Um movimento da Semana, guardado para repetir depois de um aviso (agenda do Google
@@ -435,6 +436,7 @@ function ApptBlock({
   fuso: string;
   onApptClick?: (appointmentId: string) => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const start = new Date(appt.starts_at);
   const end = new Date(appt.ends_at);
   // início da grade do dia no relógio da loja
@@ -491,7 +493,7 @@ function ApptBlock({
             height < ALTURA_DE_DUAS_LINHAS ? "min-w-0" : "block",
           )}
         >
-          {appt.client?.name ?? "Cliente"}
+          {appt.client?.name ?? doRamo("Cliente")}
           <span className="sr-only">,</span>
         </span>{" "}
         {height >= ALTURA_DE_TRES_LINHAS && (

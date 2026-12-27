@@ -44,7 +44,7 @@ export type Ramo = {
   grupo: GrupoRamo;
   /** Como a Sofia chama o lugar, com o artigo. */
   lugar: string;
-  /** Como a Sofia chama quem é atendido. Ausente = "cliente". */
+  /** Como a Sofia e o painel chamam quem é atendido. Ausente = "cliente". */
   pessoa?: "paciente" | "aluno";
   /**
    * Pode aparecer como cartão ou chip da vitrine pública? Padrão: sim. `false` tira o
@@ -208,13 +208,13 @@ export function ramoPrincipal(valor: readonly unknown[] | null | undefined): Ram
 }
 
 /** A palavra que vale para todos os ramos da empresa; se discordam (ou não há ramo), a neutra. */
-const comum = (palavras: string[], neutra: string): string =>
+const comum = <T extends string>(palavras: T[], neutra: T): T =>
   new Set(palavras).size === 1 ? palavras[0]! : neutra;
 
 /** Como chamar o lugar e quem é atendido: um salão que também é barbearia vira "o estabelecimento". */
 export function vocabularioDaEmpresa(valor: readonly unknown[] | null | undefined): {
   lugar: string;
-  pessoa: string;
+  pessoa: NonNullable<Ramo["pessoa"]> | "cliente";
 } {
   const ramos = ramosDaEmpresa(valor);
   return {
@@ -234,6 +234,42 @@ export function nomesDosRamos(valor: readonly unknown[] | null | undefined): str
   const nomes = ramosDaEmpresa(valor).map((r) => r.nome);
   // Separador "·": nomes como "Pilates e personal" já têm "e" e ficariam ambíguos.
   return nomes.join(" · ");
+}
+
+/** Texto pronto ou template (`doRamo\`…\``). No template, só a parte escrita aqui muda; o valor encaixado, nunca. */
+export type TextoDoRamo = (texto: string | TemplateStringsArray, ...valores: unknown[]) => string;
+
+function comPalavra(palavra: string): TextoDoRamo {
+  // {cliente} é a variável que a dona escreve nas mensagens: fica como está. O caractere de antes entra na busca porque
+  // o Safari anterior ao 16.4 não lê (?<!…) e deixaria de carregar o arquivo inteiro
+  const trocar = (texto: string) =>
+    texto.replace(
+      /(^|[^\p{L}\w{./_-])(c)liente(s?)(?![\p{L}\w}_-])/giu,
+      (_, antes: string, c: string, s: string) =>
+        antes + (c === "C" ? palavra[0]!.toUpperCase() + palavra.slice(1) : palavra) + s,
+    );
+  return (texto, ...valores) =>
+    typeof texto === "string"
+      ? trocar(texto)
+      : texto
+          .map((parte, i) => trocar(parte) + (i < valores.length ? String(valores[i]) : ""))
+          .join("");
+}
+
+const TEXTOS = {
+  cliente: comPalavra("cliente"),
+  paciente: comPalavra("paciente"),
+  aluno: comPalavra("aluno"),
+};
+
+/**
+ * Troca "cliente" pela palavra que vale para todos os ramos marcados: paciente ou aluno; se eles discordam, ou sem ramo,
+ * cliente mesmo.
+ * Escreva a frase com "o cliente": as três palavras aceitam o mesmo artigo e fazem o plural com "s". A mesma palavra
+ * devolve sempre a mesma função, então ela pode entrar na lista de dependências de um efeito.
+ */
+export function textoDoRamo(ramos: readonly unknown[] | null | undefined): TextoDoRamo {
+  return TEXTOS[vocabularioDaEmpresa(ramos).pessoa];
 }
 
 /** Foto de categoria (public/marketing/brizu) para cada ramo que tem uma. */

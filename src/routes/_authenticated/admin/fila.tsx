@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { situacaoNaFila } from "@/lib/agenda/situacao-na-fila";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export const Route = createFileRoute("/_authenticated/admin/fila")({
   component: FilaPage,
@@ -16,6 +17,7 @@ export const Route = createFileRoute("/_authenticated/admin/fila")({
 type Opcao = { id: string; name: string };
 
 function FilaPage() {
+  const doRamo = useTextoDoRamo();
   const { shop } = useActiveShop({ kind: "admin" });
   const [clients, setClients] = useState<Array<{ id: string; name: string; phone: string }>>([]);
   const [servicos, setServicos] = useState<Opcao[]>([]);
@@ -123,7 +125,7 @@ function FilaPage() {
       fields={[
         {
           name: "client_id",
-          label: "Cliente",
+          label: doRamo("Cliente"),
           type: "select",
           required: true,
           options: clientOptions,
@@ -162,9 +164,9 @@ function FilaPage() {
       columns={[
         {
           key: "client_id",
-          label: "Cliente",
+          label: doRamo("Cliente"),
           render: (value) =>
-            clients.find((client) => client.id === value)?.name ?? "Cliente não encontrado",
+            clients.find((client) => client.id === value)?.name ?? doRamo("Cliente não encontrado"),
         },
         {
           key: "status",

@@ -54,6 +54,7 @@ import { useFilaDeConversas } from "@/hooks/use-fila-de-conversas";
 import { useMensagensDaConversa } from "@/hooks/use-mensagens-da-conversa";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { relogioDaLoja } from "@/lib/shop-clock";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export const Route = createFileRoute("/_authenticated/admin/atendimento")({
   validateSearch: buscaDoAtendimento,
@@ -71,6 +72,7 @@ export const Route = createFileRoute("/_authenticated/admin/atendimento")({
 });
 
 function AtendimentoPage() {
+  const doRamo = useTextoDoRamo();
   const searchParams = Route.useSearch();
   const { user } = useAuth();
   const { shop } = useActiveShop({ kind: "admin" });
@@ -543,7 +545,9 @@ function AtendimentoPage() {
               </div>
               <h3 className="text-xl font-semibold">Nenhuma conversa selecionada</h3>
               <p className="max-w-xs mx-auto">
-                Selecione um cliente na lista ao lado para iniciar o atendimento ou auditar a Sofia.
+                {doRamo(
+                  "Selecione um cliente na lista ao lado para iniciar o atendimento ou auditar a Sofia.",
+                )}
               </p>
             </div>
           )}

@@ -20,6 +20,7 @@ import { useActiveShop } from "@/hooks/use-active-shop";
 import { AvisoDoPrazoDosTermos } from "@/components/pagamentos/aviso-do-prazo-dos-termos";
 import { SinalViaPix } from "@/components/pagamentos/sinal-via-pix";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export const Route = createFileRoute("/_authenticated/admin/configuracoes/recebimentos")({
   head: () => ({ meta: [{ title: "Como receber — Configurações" }] }),
@@ -76,6 +77,7 @@ function urlDaStripe(url: string): boolean {
 }
 
 function RecebimentosPage() {
+  const doRamo = useTextoDoRamo();
   const { shop, loading: shopLoading, error: shopError } = useActiveShop({ kind: "admin" });
 
   const settings = useQuery({
@@ -134,8 +136,9 @@ function RecebimentosPage() {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Como receber</h1>
         <p className="text-muted-foreground mt-1">
-          Os pagamentos dos seus clientes caem na conta Stripe da sua empresa, por cartão ou Pix. O
-          valor, o destino e a comissão são sempre definidos pelo servidor, nunca pelo navegador.
+          {doRamo(
+            "Os pagamentos dos seus clientes caem na conta Stripe da sua empresa, por cartão ou Pix. O valor, o destino e a comissão são sempre definidos pelo servidor, nunca pelo navegador.",
+          )}
         </p>
       </div>
 

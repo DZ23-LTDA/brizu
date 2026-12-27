@@ -43,6 +43,7 @@ import { useOnline } from "@/lib/comum/conexao";
 import { formatPhone } from "@/lib/comum/format";
 import { AVISO_SEM_CONEXAO, mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { diaNaLoja, hojeNaLoja, horarioNaLoja } from "@/lib/shop-clock";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 const MESES = [
   "Janeiro",
@@ -103,6 +104,7 @@ export function FichaDoClienteDialog({
   /** a ficha foi gravada (a agenda relê a grade) */
   onSalva?: () => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const qc = useQueryClient();
   const id = useId();
   const online = useOnline();
@@ -215,9 +217,11 @@ export function FichaDoClienteDialog({
     <Dialog open={fichaId !== null} onOpenChange={fechar}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Ficha do cliente</DialogTitle>
+          <DialogTitle>{doRamo("Ficha do cliente")}</DialogTitle>
           <DialogDescription>
-            {dados ? `${dados.name}, ${formatPhone(dados.phone)}` : "Dados e histórico do cliente."}
+            {dados
+              ? `${dados.name}, ${formatPhone(dados.phone)}`
+              : doRamo("Dados e histórico do cliente.")}
           </DialogDescription>
         </DialogHeader>
 
@@ -313,7 +317,9 @@ export function FichaDoClienteDialog({
                     />
                     {dados.temConta && (
                       <p id={`${id}-email-ajuda`} className="text-xs text-muted-foreground">
-                        Este cliente tem conta no Brizu. O e-mail é o da conta e só ele troca.
+                        {doRamo(
+                          "Este cliente tem conta no Brizu. O e-mail é o da conta e só ele troca.",
+                        )}
                       </p>
                     )}
                     {erros.email && (
@@ -403,8 +409,9 @@ export function FichaDoClienteDialog({
                         onChange={(e) => mudar("observacoes", e.target.value)}
                       />
                       <p id={`${id}-observacoes-ajuda`} className="text-xs text-muted-foreground">
-                        Não anote alergia nem condição de saúde aqui. Escreva com respeito: o
-                        cliente pode pedir acesso aos dados dele.{" "}
+                        {doRamo(
+                          "Não anote alergia nem condição de saúde aqui. Escreva com respeito: o cliente pode pedir acesso aos dados dele.",
+                        )}{" "}
                         <span className="tabular-nums">
                           {form.observacoes.length} de {LIMITE_DAS_OBSERVACOES}
                         </span>

@@ -38,6 +38,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /** Classe do aviso crítico, que o CSS esconde atrás de diálogos no celular. */
 const AVISO_CRITICO_CLASSE = "aviso-critico";
@@ -150,6 +151,7 @@ function levelOf(mins: number): "new" | "warn" | "critical" {
 }
 
 export function HumanAlertCenter() {
+  const doRamo = useTextoDoRamo();
   const { user } = useAuth();
   const { shop } = useActiveShop({ kind: "admin" });
   const shopId = shop?.id ?? null;
@@ -314,7 +316,7 @@ export function HumanAlertCenter() {
         if (voiceOn) speak(`${aviso.quantos} pedidos de atendimento humano aguardando.`);
       } else if (aviso.tipo === "individuais") {
         for (const p of aviso.itens) {
-          const who = p.contact_name || p.phone || "Cliente";
+          const who = p.contact_name || p.phone || doRamo("Cliente");
           toast.warning(`🔔 ${who} solicitou atendimento humano`, {
             id: `human-${p.id}`,
             duration: 12_000,
@@ -327,7 +329,7 @@ export function HumanAlertCenter() {
         }
       }
     },
-    [soundOn, voiceOn],
+    [soundOn, voiceOn, doRamo],
   );
 
   // Detecta novas solicitações
@@ -412,16 +414,16 @@ export function HumanAlertCenter() {
         if (aviso.tipo === "resumo") {
           const n = aviso.quantos;
           if (level === 0) {
-            if (voiceOn) speak(`${n} clientes aguardam atendimento há 1 minuto.`);
+            if (voiceOn) speak(doRamo`${n} clientes aguardam atendimento há 1 minuto.`);
           } else if (level === 1) {
-            if (voiceOn) speak(`Atenção: ${n} clientes aguardam há 3 minutos.`);
-            toast.warning(`⏰ ${n} clientes aguardam há 3 min ou mais`, {
+            if (voiceOn) speak(doRamo`Atenção: ${n} clientes aguardam há 3 minutos.`);
+            toast.warning(doRamo`⏰ ${n} clientes aguardam há 3 min ou mais`, {
               id: "human-esc-resumo",
             });
           } else {
             if (voiceOn)
-              speak(`Alerta crítico! ${n} clientes aguardam há 5 minutos sem atendimento.`);
-            toast.error(`🚨 CRÍTICO — ${n} clientes há 5 min ou mais sem atendimento`, {
+              speak(doRamo`Alerta crítico! ${n} clientes aguardam há 5 minutos sem atendimento.`);
+            toast.error(doRamo`🚨 CRÍTICO — ${n} clientes há 5 min ou mais sem atendimento`, {
               id: "human-crit-resumo",
               duration: Infinity,
               className: AVISO_CRITICO_CLASSE,
@@ -431,7 +433,7 @@ export function HumanAlertCenter() {
         }
         for (const p of aviso.itens) {
           const m = minutesSince(p.human_requested_at);
-          const who = p.contact_name || p.phone || "Cliente";
+          const who = p.contact_name || p.phone || doRamo("Cliente");
           if (level === 0) {
             if (voiceOn) speak(`${who} aguarda há ${m} minuto.`);
           } else if (level === 1) {
@@ -453,7 +455,7 @@ export function HumanAlertCenter() {
     tick();
     const t = setInterval(tick, 30_000);
     return () => clearInterval(t);
-  }, [pending, count, soundOn, voiceOn]);
+  }, [pending, count, soundOn, voiceOn, doRamo]);
 
   // fila vazia: os avisos-resumo (que não são de uma conversa só) saem também
   useEffect(() => {
@@ -561,7 +563,7 @@ export function HumanAlertCenter() {
               ? "bg-status-aviso-bg text-status-aviso-fg hover:bg-status-aviso-bg/80"
               : "bg-muted text-muted-foreground hover:bg-muted/80",
         )}
-        title="Clientes pedindo para falar com alguém da equipe"
+        title={doRamo("Clientes pedindo para falar com alguém da equipe")}
         aria-label={count > 0 ? `Pedidos de atendente: ${count}` : "Pedidos de atendente"}
         aria-describedby={falhou ? "human-alert-falha" : undefined}
       >

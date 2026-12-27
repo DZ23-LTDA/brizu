@@ -24,15 +24,17 @@ import {
   type Comprovante,
   type LeituraDoComprovante,
 } from "@/lib/cliente/comprovante";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
+import type { TextoDoRamo } from "@/lib/loja/ramos";
 
-async function compartilhar(comprovantes: Comprovante[]) {
+async function compartilhar(comprovantes: Comprovante[], doRamo: TextoDoRamo) {
   const text = textoDoComprovante(comprovantes);
   try {
     if (typeof navigator.share === "function") {
       await navigator.share({ title: "Comprovante do pagamento", text });
     } else {
       await navigator.clipboard.writeText(text);
-      toast.success("Comprovante copiado. Cole na mensagem para o cliente.");
+      toast.success(doRamo("Comprovante copiado. Cole na mensagem para o cliente."));
     }
   } catch (erro) {
     // fechar a janela de compartilhar não é erro
@@ -49,6 +51,7 @@ export function ComprovanteDaEquipe({
   /** na comanda fechada: diz por que não há comprovante quando o pagamento foi no local */
   avisarSemOnline?: boolean;
 }) {
+  const doRamo = useTextoDoRamo();
   const [leitura, setLeitura] = useState<LeituraDoComprovante | null>(null);
   const [aberto, setAberto] = useState(false);
   const geracao = useRef(0);
@@ -109,7 +112,7 @@ export function ComprovanteDaEquipe({
           <EstiloDeImpressaoDoComprovante />
           <DialogHeader className="nao-imprimir">
             <DialogTitle>Comprovante do pagamento</DialogTitle>
-            <DialogDescription>Imprima ou envie ao cliente.</DialogDescription>
+            <DialogDescription>{doRamo("Imprima ou envie ao cliente.")}</DialogDescription>
           </DialogHeader>
           <ConteudoDoComprovante comprovantes={comprovantes} />
           <Button
@@ -117,7 +120,7 @@ export function ComprovanteDaEquipe({
             variant="outline"
             size="sm"
             className="nao-imprimir justify-self-start"
-            onClick={() => void compartilhar(comprovantes)}
+            onClick={() => void compartilhar(comprovantes, doRamo)}
           >
             <Share2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             Compartilhar

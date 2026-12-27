@@ -22,6 +22,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export const Route = createFileRoute("/_authenticated/admin/automacoes")({
   head: () => ({
@@ -112,6 +113,7 @@ const SEM_EXECUTOR: ExecutorItem[] = [
 ];
 
 function AutomacoesPage() {
+  const doRamo = useTextoDoRamo();
   const { shop } = useActiveShop({ kind: "admin" });
   const [loading, setLoading] = useState(true);
   const [healthScore, setHealthScore] = useState<number | null>(null);
@@ -196,8 +198,9 @@ function AutomacoesPage() {
               </div>
             </div>
             <p className="text-xs text-muted-foreground mt-1 max-w-[220px]">
-              Índice interno com fórmula fixa do sistema, sobre receita 30d, atendimentos,
-              avaliações e clientes ativos 90d.
+              {doRamo(
+                "Índice interno com fórmula fixa do sistema, sobre receita 30d, atendimentos, avaliações e clientes ativos 90d.",
+              )}
             </p>
           </Card>
         )}
@@ -241,14 +244,14 @@ function AutomacoesPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-semibold">{item.title}</h3>
+                      <h3 className="font-semibold">{doRamo(item.title)}</h3>
                       <Badge variant="default" className="text-xs shrink-0">
                         Ativa
                       </Badge>
                     </div>
-                    <p className="text-xs text-muted-foreground mt-1">{item.desc}</p>
+                    <p className="text-xs text-muted-foreground mt-1">{doRamo(item.desc)}</p>
                     <p className="text-xs text-muted-foreground mt-2">
-                      <span className="font-medium">Executor:</span> {item.executor}
+                      <span className="font-medium">Executor:</span> {doRamo(item.executor)}
                     </p>
                   </div>
                 </div>
@@ -268,9 +271,9 @@ function AutomacoesPage() {
             <div className="max-w-xl">
               <h3 className="font-semibold">Campanhas manuais por WhatsApp</h3>
               <p className="text-xs text-muted-foreground mt-1">
-                Você escreve a mensagem e dispara. Entram na fila só os clientes com consentimento
-                de marketing ativo. O envio automático da fila ainda não está ativo: por enquanto,
-                nada sai sozinho.
+                {doRamo(
+                  "Você escreve a mensagem e dispara. Entram na fila só os clientes com consentimento de marketing ativo. O envio automático da fila ainda não está ativo: por enquanto, nada sai sozinho.",
+                )}
               </p>
             </div>
             <Button asChild size="sm">
@@ -302,15 +305,15 @@ function AutomacoesPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-semibold text-muted-foreground">{item.title}</h3>
+                      <h3 className="font-semibold text-muted-foreground">{doRamo(item.title)}</h3>
                       <Badge variant="outline" className="text-xs shrink-0">
                         Sem executor
                       </Badge>
                     </div>
-                    <p className="text-xs text-muted-foreground mt-1">{item.desc}</p>
+                    <p className="text-xs text-muted-foreground mt-1">{doRamo(item.desc)}</p>
                     <p className="text-xs text-muted-foreground mt-2">
                       <span className="font-medium">Por que está desabilitado:</span>{" "}
-                      {item.executor}
+                      {doRamo(item.executor)}
                     </p>
                   </div>
                 </div>

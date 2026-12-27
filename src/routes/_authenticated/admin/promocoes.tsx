@@ -9,7 +9,7 @@ function PromocoesPage() {
   return (
     <SimpleCrud
       title="Notícias / Promoções"
-      description="Anúncios visíveis no app cliente e no site público."
+      description="Anúncios visíveis no aplicativo e no site público."
       table="shop_news"
       fields={[
         { name: "title", label: "Título", type: "text", required: true },

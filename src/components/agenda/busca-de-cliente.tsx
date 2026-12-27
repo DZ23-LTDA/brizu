@@ -6,6 +6,7 @@ import { Command, CommandInput, CommandItem, CommandList } from "@/components/ui
 import { TAMANHO_DA_BUSCA, type ClienteAchado } from "@/lib/clientes/busca-de-cliente";
 import { mascararTelefone } from "@/lib/comum/phone";
 import { cn } from "@/lib/utils";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /** O que a lista precisa saber da busca, venha ela de onde vier. */
 type EstadoDaBusca<T> = {
@@ -39,11 +40,12 @@ export function BuscaDeCliente<T extends ClienteAchado>({
   /** Com a busca vazia, oferece cadastrar (recebe o que foi digitado). */
   onCadastrar?: (termo: string) => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const { clientes, buscando, erro, mais, termo, setTermo } = busca;
   return (
     <div className="space-y-1">
       <Command
-        label="Cliente"
+        label={doRamo("Cliente")}
         shouldFilter={false}
         className="h-auto rounded-md border border-input"
       >
@@ -54,7 +56,7 @@ export function BuscaDeCliente<T extends ClienteAchado>({
           placeholder="Buscar por nome ou telefone"
           maxLength={TAMANHO_DA_BUSCA}
         />
-        <CommandList label="Clientes encontrados" className="max-h-40">
+        <CommandList label={doRamo("Clientes encontrados")} className="max-h-40">
           {clientes.map((c) => (
             <CommandItem key={c.id} value={c.id} onSelect={() => onEscolher(c)} className="group">
               <Check
@@ -80,10 +82,10 @@ export function BuscaDeCliente<T extends ClienteAchado>({
             ? ""
             : clientes.length === 0
               ? termo
-                ? "Nenhum cliente encontrado."
-                : "Nenhum cliente cadastrado."
+                ? doRamo("Nenhum cliente encontrado.")
+                : doRamo("Nenhum cliente cadastrado.")
               : mais
-                ? "Há mais clientes: continue digitando para achar."
+                ? doRamo("Há mais clientes: continue digitando para achar.")
                 : ""}
       </p>
       {onCadastrar && !buscando && !erro && clientes.length === 0 ? (
@@ -93,7 +95,7 @@ export function BuscaDeCliente<T extends ClienteAchado>({
           className="min-h-11 w-full"
           onClick={() => onCadastrar(termo.trim())}
         >
-          Cadastrar novo cliente
+          {doRamo("Cadastrar novo cliente")}
         </Button>
       ) : null}
       {escolhido ? (

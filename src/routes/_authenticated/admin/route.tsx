@@ -24,6 +24,8 @@ import { useEstadoDoPlano } from "@/hooks/use-estado-do-plano";
 import { useAuth } from "@/hooks/use-auth";
 import { useRoles } from "@/hooks/use-role";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { RamosDaTelaProvider } from "@/hooks/use-texto-do-ramo";
+import { textoDoRamo } from "@/lib/loja/ramos";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +40,7 @@ import { CommandPalette } from "@/components/command-palette";
 import { abrirBuscaDoPainel } from "@/lib/comum/busca-do-painel";
 import { useFavorites, useRecents, useSidebarCollapsed } from "@/components/admin-nav-state";
 import {
+  menuDoRamo,
   NAV,
   isGroup,
   filtrarNavPorAcesso,
@@ -201,7 +204,8 @@ function AdminLayout() {
   const montaSemLoja = rbacCheck?.ok === true && rotaSoDaPlataforma(pathname);
 
   // menu = o que a trava deixa abrir para os papéis deste contexto (uma regra só)
-  const visibleNav = filtrarNavPorAcesso(NAV, contextualRoles);
+  const doRamo = textoDoRamo(shop?.ramos);
+  const visibleNav = menuDoRamo(filtrarNavPorAcesso(NAV, contextualRoles), doRamo);
   const flatNav = useMemo(() => flatten(visibleNav), [visibleNav]);
 
   async function handleLogout() {
@@ -248,208 +252,210 @@ function AdminLayout() {
   }
 
   return (
-    <TooltipProvider delayDuration={200}>
-      <div className="min-h-screen bg-background flex">
-        <aside
-          className={[
-            "hidden md:flex md:flex-col md:sticky md:top-0 md:h-screen border-r border-border bg-sidebar transition-[color,background-color,border-color,box-shadow,opacity,transform]",
-            collapsed ? "md:w-16" : "md:w-64",
-          ].join(" ")}
-        >
-          <SidebarBody
-            shopName={shopName}
-            nav={visibleNav}
-            flatNav={flatNav}
-            favorites={favs}
-            isFav={isFav}
-            toggleFav={toggle}
-            collapsed={collapsed}
-            onLogout={handleLogout}
-          />
-        </aside>
-
-        <div className="flex-1 min-w-0 flex flex-col">
-          {/* uma linha só a partir de lg: no tablet, ao lado do menu, os botões encolhiam para 16 px */}
-          <header
-            ref={cabecalhoRef}
-            className="min-h-14 h-auto lg:h-14 border-b border-border bg-background sticky top-0 z-20 flex flex-wrap lg:flex-nowrap items-center px-3 py-2 md:px-5 lg:py-0 gap-2"
+    <RamosDaTelaProvider value={shop?.ramos}>
+      <TooltipProvider delayDuration={200}>
+        <div className="min-h-screen bg-background flex">
+          <aside
+            className={[
+              "hidden md:flex md:flex-col md:sticky md:top-0 md:h-screen border-r border-border bg-sidebar transition-[color,background-color,border-color,box-shadow,opacity,transform]",
+              collapsed ? "md:w-16" : "md:w-64",
+            ].join(" ")}
           >
-            <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-              <SheetTrigger asChild>
+            <SidebarBody
+              shopName={shopName}
+              nav={visibleNav}
+              flatNav={flatNav}
+              favorites={favs}
+              isFav={isFav}
+              toggleFav={toggle}
+              collapsed={collapsed}
+              onLogout={handleLogout}
+            />
+          </aside>
+
+          <div className="flex-1 min-w-0 flex flex-col">
+            {/* uma linha só a partir de lg: no tablet, ao lado do menu, os botões encolhiam para 16 px */}
+            <header
+              ref={cabecalhoRef}
+              className="min-h-14 h-auto lg:h-14 border-b border-border bg-background sticky top-0 z-20 flex flex-wrap lg:flex-nowrap items-center px-3 py-2 md:px-5 lg:py-0 gap-2"
+            >
+              <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+                <SheetTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="md:hidden"
+                    aria-label="Abrir menu de navegação"
+                  >
+                    <Menu className="h-5 w-5" aria-hidden="true" />
+                  </Button>
+                </SheetTrigger>
+                <SheetContent side="left" className="p-0 w-72">
+                  <SidebarBody
+                    shopName={shopName}
+                    nav={visibleNav}
+                    flatNav={flatNav}
+                    favorites={favs}
+                    isFav={isFav}
+                    toggleFav={toggle}
+                    collapsed={false}
+                    onNavigate={() => setMobileOpen(false)}
+                    onLogout={handleLogout}
+                  />
+                </SheetContent>
+              </Sheet>
+
+              <Button
+                variant="ghost"
+                size="icon"
+                className="hidden md:inline-flex"
+                onClick={() => setCollapsed(!collapsed)}
+                title={collapsed ? "Expandir menu" : "Recolher menu"}
+              >
+                {collapsed ? (
+                  <PanelLeftOpen className="h-4 w-4" />
+                ) : (
+                  <PanelLeftClose className="h-4 w-4" />
+                )}
+              </Button>
+
+              <div className="flex flex-1 md:flex-initial items-center gap-2 min-w-0">
+                <Scissors className="h-4 w-4 text-primary shrink-0" />
+                <span className="font-medium truncate">{shopName}</span>
+                {seloPlano && (
+                  <Badge
+                    variant={seloPlano.alerta ? "destructive" : "secondary"}
+                    className="ml-1 shrink-0"
+                  >
+                    {seloPlano.texto}
+                  </Badge>
+                )}
+              </div>
+
+              <Button
+                variant="outline"
+                size="sm"
+                className="ml-2 hidden md:inline-flex gap-2 text-xs text-muted-foreground"
+                onClick={abrirBuscaDoPainel}
+              >
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Buscar...</span>
+                <kbd className="ml-2 rounded border bg-muted px-1.5 py-0.5 text-xs">Ctrl K</kbd>
+              </Button>
+
+              <div className="ml-auto flex w-full lg:w-auto min-w-0 flex-nowrap max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&>*]:shrink-0 max-md:[&>[data-ctx]]:shrink md:flex-wrap lg:flex-nowrap max-md:justify-start max-md:[&>:first-child]:ml-auto md:justify-end items-center gap-1 max-[359px]:gap-0">
+                {/* F3: no celular a busca some junto com o botão largo; fica o ícone */}
                 <Button
                   variant="ghost"
                   size="icon"
                   className="md:hidden"
-                  aria-label="Abrir menu de navegação"
+                  aria-label="Buscar no painel"
+                  onClick={abrirBuscaDoPainel}
                 >
-                  <Menu className="h-5 w-5" aria-hidden="true" />
+                  <Search className="h-4 w-4" aria-hidden="true" />
                 </Button>
-              </SheetTrigger>
-              <SheetContent side="left" className="p-0 w-72">
-                <SidebarBody
-                  shopName={shopName}
-                  nav={visibleNav}
-                  flatNav={flatNav}
-                  favorites={favs}
-                  isFav={isFav}
-                  toggleFav={toggle}
-                  collapsed={false}
-                  onNavigate={() => setMobileOpen(false)}
-                  onLogout={handleLogout}
-                />
-              </SheetContent>
-            </Sheet>
-
-            <Button
-              variant="ghost"
-              size="icon"
-              className="hidden md:inline-flex"
-              onClick={() => setCollapsed(!collapsed)}
-              title={collapsed ? "Expandir menu" : "Recolher menu"}
-            >
-              {collapsed ? (
-                <PanelLeftOpen className="h-4 w-4" />
-              ) : (
-                <PanelLeftClose className="h-4 w-4" />
-              )}
-            </Button>
-
-            <div className="flex flex-1 md:flex-initial items-center gap-2 min-w-0">
-              <Scissors className="h-4 w-4 text-primary shrink-0" />
-              <span className="font-medium truncate">{shopName}</span>
-              {seloPlano && (
-                <Badge
-                  variant={seloPlano.alerta ? "destructive" : "secondary"}
-                  className="ml-1 shrink-0"
+                <ContextSwitcher compact soIconeNoEstreito />
+                {/* F3: havia dois atalhos (Inbox e Bot) para a mesma /admin/atendimento */}
+                <Button
+                  asChild
+                  size="sm"
+                  variant="ghost"
+                  aria-label="Conversas"
+                  title="Conversas"
+                  className="any-pointer-coarse:min-w-11"
                 >
-                  {seloPlano.texto}
-                </Badge>
-              )}
-            </div>
-
-            <Button
-              variant="outline"
-              size="sm"
-              className="ml-2 hidden md:inline-flex gap-2 text-xs text-muted-foreground"
-              onClick={abrirBuscaDoPainel}
-            >
-              <Search className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Buscar...</span>
-              <kbd className="ml-2 rounded border bg-muted px-1.5 py-0.5 text-xs">Ctrl K</kbd>
-            </Button>
-
-            <div className="ml-auto flex w-full lg:w-auto min-w-0 flex-nowrap max-md:overflow-x-auto max-md:[scrollbar-width:none] max-md:[&>*]:shrink-0 max-md:[&>[data-ctx]]:shrink md:flex-wrap lg:flex-nowrap max-md:justify-start max-md:[&>:first-child]:ml-auto md:justify-end items-center gap-1 max-[359px]:gap-0">
-              {/* F3: no celular a busca some junto com o botão largo; fica o ícone */}
-              <Button
-                variant="ghost"
-                size="icon"
-                className="md:hidden"
-                aria-label="Buscar no painel"
-                onClick={abrirBuscaDoPainel}
-              >
-                <Search className="h-4 w-4" aria-hidden="true" />
-              </Button>
-              <ContextSwitcher compact soIconeNoEstreito />
-              {/* F3: havia dois atalhos (Inbox e Bot) para a mesma /admin/atendimento */}
-              <Button
-                asChild
-                size="sm"
-                variant="ghost"
-                aria-label="Conversas"
-                title="Conversas"
-                className="any-pointer-coarse:min-w-11"
-              >
-                <Link to="/admin/atendimento">
-                  <Inbox className="h-4 w-4" aria-hidden="true" />
-                </Link>
-              </Button>
-              <EnablePushButton shopId={shop?.id} size="icon" variant="ghost" />
-              {/* central humana: só com a loja resolvida (no estado "escolha a loja" nada de loja roda) */}
-              <CentralHumanaDoCabecalho shopId={shop?.id} />
-              <NotificationCenter />
-            </div>
-          </header>
-
-          <main id={ID_DO_CONTEUDO} tabIndex={-1} className="flex-1 min-w-0 outline-none">
-            <div className="p-4 pb-24 md:p-6 max-w-7xl mx-auto w-full">
-              <ComunicadosDoPainel shopId={shop?.id} fuso={relogioDaLoja(shop)} />
-              <AvisoForaDoAr shopId={shop?.id} falaComOSuporte={donaOuSocia}>
-                {shop && (
-                  <TrialBanner
-                    shopId={shop.id}
-                    fuso={shop.timezone}
-                    podeEscolherPlano={podeEscolherPlano}
-                  />
-                )}
-                {shop && <AvisoDoPerfil shopId={shop.id} />}
-                {donaOuSocia && shop && <AvisoDeExcesso shopId={shop.id} fuso={shop.timezone} />}
-                {podeEscolherPlano && estadoDoPlano?.access === "RESTRICTED" && (
-                  <Suspense fallback={null}>
-                    <RegularizarNosAvisos />
-                  </Suspense>
-                )}
-              </AvisoForaDoAr>
-              {/* As telas de loja só montam com a loja admin resolvida: nada consulta
-                  ou grava sem loja (nem durante o carregamento, nem sem escolha). */}
-              {montaSemLoja ? (
-                <Outlet />
-              ) : precisaEscolher ? (
-                // mais de uma loja e nenhuma escolhida: o painel não adivinha a loja
-                // (antes caía na "primeira"); a pessoa escolhe no seletor
-                <div className="mb-4 flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted px-4 py-3 text-sm">
-                  <span role="status">
-                    Você tem acesso a mais de um estabelecimento. Escolha o estabelecimento para
-                    continuar:
-                  </span>
-                  <ContextSwitcher compact />
-                </div>
-              ) : shop?.id ? (
-                <Outlet />
-              ) : erroDaLoja ? (
-                // falha ao ler a loja não é "sem loja": nunca oferecer cadastrar outra
-                <div
-                  role="alert"
-                  className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm"
-                >
-                  Não foi possível carregar o estabelecimento agora.{" "}
-                  <button
-                    type="button"
-                    className="underline"
-                    onClick={() => window.location.reload()}
-                  >
-                    Tentar de novo
-                  </button>
-                </div>
-              ) : loading ? (
-                <div className="flex justify-center py-12">
-                  <Loader2
-                    className="h-6 w-6 animate-spin text-muted-foreground"
-                    aria-label="Carregando o estabelecimento"
-                  />
-                </div>
-              ) : (
-                <div
-                  role="status"
-                  className="rounded-md border border-border bg-muted px-4 py-3 text-sm"
-                >
-                  Nenhum estabelecimento encontrado para a sua conta.{" "}
-                  <Link
-                    to="/configurar"
-                    search={{ passo: undefined, gcal: undefined }}
-                    className="underline"
-                  >
-                    Cadastrar um estabelecimento
+                  <Link to="/admin/atendimento">
+                    <Inbox className="h-4 w-4" aria-hidden="true" />
                   </Link>
-                </div>
-              )}
-            </div>
-          </main>
-        </div>
+                </Button>
+                <EnablePushButton shopId={shop?.id} size="icon" variant="ghost" />
+                {/* central humana: só com a loja resolvida (no estado "escolha a loja" nada de loja roda) */}
+                <CentralHumanaDoCabecalho shopId={shop?.id} />
+                <NotificationCenter />
+              </div>
+            </header>
 
-        <AnuncioDeTela tela={rotuloDaTela(pathname)} />
-        <CommandPalette flatNav={flatNav} favorites={favs} recents={recents} />
-      </div>
-    </TooltipProvider>
+            <main id={ID_DO_CONTEUDO} tabIndex={-1} className="flex-1 min-w-0 outline-none">
+              <div className="p-4 pb-24 md:p-6 max-w-7xl mx-auto w-full">
+                <ComunicadosDoPainel shopId={shop?.id} fuso={relogioDaLoja(shop)} />
+                <AvisoForaDoAr shopId={shop?.id} falaComOSuporte={donaOuSocia}>
+                  {shop && (
+                    <TrialBanner
+                      shopId={shop.id}
+                      fuso={shop.timezone}
+                      podeEscolherPlano={podeEscolherPlano}
+                    />
+                  )}
+                  {shop && <AvisoDoPerfil shopId={shop.id} />}
+                  {donaOuSocia && shop && <AvisoDeExcesso shopId={shop.id} fuso={shop.timezone} />}
+                  {podeEscolherPlano && estadoDoPlano?.access === "RESTRICTED" && (
+                    <Suspense fallback={null}>
+                      <RegularizarNosAvisos />
+                    </Suspense>
+                  )}
+                </AvisoForaDoAr>
+                {/* As telas de loja só montam com a loja admin resolvida: nada consulta
+                  ou grava sem loja (nem durante o carregamento, nem sem escolha). */}
+                {montaSemLoja ? (
+                  <Outlet />
+                ) : precisaEscolher ? (
+                  // mais de uma loja e nenhuma escolhida: o painel não adivinha a loja
+                  // (antes caía na "primeira"); a pessoa escolhe no seletor
+                  <div className="mb-4 flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted px-4 py-3 text-sm">
+                    <span role="status">
+                      Você tem acesso a mais de um estabelecimento. Escolha o estabelecimento para
+                      continuar:
+                    </span>
+                    <ContextSwitcher compact />
+                  </div>
+                ) : shop?.id ? (
+                  <Outlet />
+                ) : erroDaLoja ? (
+                  // falha ao ler a loja não é "sem loja": nunca oferecer cadastrar outra
+                  <div
+                    role="alert"
+                    className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm"
+                  >
+                    Não foi possível carregar o estabelecimento agora.{" "}
+                    <button
+                      type="button"
+                      className="underline"
+                      onClick={() => window.location.reload()}
+                    >
+                      Tentar de novo
+                    </button>
+                  </div>
+                ) : loading ? (
+                  <div className="flex justify-center py-12">
+                    <Loader2
+                      className="h-6 w-6 animate-spin text-muted-foreground"
+                      aria-label="Carregando o estabelecimento"
+                    />
+                  </div>
+                ) : (
+                  <div
+                    role="status"
+                    className="rounded-md border border-border bg-muted px-4 py-3 text-sm"
+                  >
+                    Nenhum estabelecimento encontrado para a sua conta.{" "}
+                    <Link
+                      to="/configurar"
+                      search={{ passo: undefined, gcal: undefined }}
+                      className="underline"
+                    >
+                      Cadastrar um estabelecimento
+                    </Link>
+                  </div>
+                )}
+              </div>
+            </main>
+          </div>
+
+          <AnuncioDeTela tela={doRamo(rotuloDaTela(pathname))} />
+          <CommandPalette flatNav={flatNav} favorites={favs} recents={recents} />
+        </div>
+      </TooltipProvider>
+    </RamosDaTelaProvider>
   );
 }
 

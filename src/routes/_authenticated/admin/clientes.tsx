@@ -34,6 +34,8 @@ import {
   type Segmento,
 } from "@/lib/clientes/clientes-da-loja";
 import { relogioDaLoja } from "@/lib/shop-clock";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
+import type { TextoDoRamo } from "@/lib/loja/ramos";
 
 export const Route = createFileRoute("/_authenticated/admin/clientes")({
   component: ClientsPage,
@@ -87,10 +89,14 @@ type LinhaCliente = {
   temCadastro: boolean;
 };
 
-function montarLinha(c: FichaDaLista | undefined, i: IndicadorDoCliente | undefined): LinhaCliente {
+function montarLinha(
+  c: FichaDaLista | undefined,
+  i: IndicadorDoCliente | undefined,
+  doRamo: TextoDoRamo,
+): LinhaCliente {
   return {
     id: c?.id ?? i?.client_id ?? "",
-    name: c?.name ?? i?.name ?? "Cliente",
+    name: c?.name ?? i?.name ?? doRamo("Cliente"),
     phone: c?.phone ?? i?.phone ?? "",
     email: c?.email ?? null,
     segment: i?.segment ?? null,
@@ -163,6 +169,7 @@ function SeloTelefone({
 }
 
 function ClientsPage() {
+  const doRamo = useTextoDoRamo();
   const { shop, loading: carregandoLoja } = useActiveShop({ kind: "admin" });
   const shopId = shop?.id ?? null;
   const qc = useQueryClient();
@@ -258,13 +265,13 @@ function ClientsPage() {
       const fichaPorId = new Map(p.fichas.map((c) => [c.id, c]));
       const indicadorPorId = new Map(p.indicadores.map((i) => [i.client_id, i]));
       return segmento
-        ? p.indicadores.map((i) => montarLinha(fichaPorId.get(i.client_id ?? ""), i))
-        : p.fichas.map((c) => montarLinha(c, indicadorPorId.get(c.id)));
+        ? p.indicadores.map((i) => montarLinha(fichaPorId.get(i.client_id ?? ""), i, doRamo))
+        : p.fichas.map((c) => montarLinha(c, indicadorPorId.get(c.id), doRamo));
     });
     // o cliente cujo gasto mudou entre duas páginas não aparece duas vezes
     const vistos = new Set<string>();
     return todas.filter((l) => !vistos.has(l.id) && vistos.add(l.id));
-  }, [lista.data, segmento]);
+  }, [lista.data, segmento, doRamo]);
 
   const indicadoresFalharam = (lista.data?.pages ?? []).some((p) => p.indicadoresFalharam);
   const semLoja = !shop && !carregandoLoja;
@@ -282,9 +289,9 @@ function ClientsPage() {
     <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl md:text-3xl font-bold">Clientes</h1>
+          <h1 className="text-2xl md:text-3xl font-bold">{doRamo("Clientes")}</h1>
           <p className="text-sm text-muted-foreground">
-            Seus clientes, quanto cada um já gastou e quem precisa de atenção.
+            {doRamo("Seus clientes, quanto cada um já gastou e quem precisa de atenção.")}
           </p>
         </div>
         {shop && (
@@ -312,7 +319,7 @@ function ClientsPage() {
                   : "border-transparent text-muted-foreground hover:text-foreground",
               )}
             >
-              {rotulo}
+              {doRamo(rotulo)}
               {valor === "duplicadas" && duplicadas.data ? ` (${duplicadas.data})` : ""}
             </button>
           ))}
@@ -376,7 +383,7 @@ function ClientsPage() {
       {/* Chips de segmento com contagem (v1 4.4): roláveis na própria faixa no celular */}
       <div
         role="group"
-        aria-label="Segmentos de clientes"
+        aria-label={doRamo("Segmentos de clientes")}
         className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0"
       >
         {(["all", ...SEGMENTOS] as const).map((s) => {
@@ -405,7 +412,7 @@ function ClientsPage() {
 
       <Input
         placeholder="Nome ou telefone"
-        aria-label="Buscar cliente por nome ou telefone"
+        aria-label={doRamo("Buscar cliente por nome ou telefone")}
         value={q}
         onChange={(e) => setQ(e.target.value)}
         className="max-w-sm"
@@ -455,12 +462,16 @@ function ClientsPage() {
       )}
 
       {semLoja ? null : carregando ? (
-        <div className="flex justify-center p-12" role="status" aria-label="Carregando clientes">
+        <div
+          className="flex justify-center p-12"
+          role="status"
+          aria-label={doRamo("Carregando clientes")}
+        >
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
         </div>
       ) : erroLista ? (
         <div role="alert" className="py-12 text-center text-sm text-muted-foreground">
-          <p>Não foi possível carregar os clientes.</p>
+          <p>{doRamo("Não foi possível carregar os clientes.")}</p>
           <Button
             type="button"
             variant="outline"
@@ -477,17 +488,19 @@ function ClientsPage() {
           data-testid="clientes-vazio"
         >
           {busca
-            ? `Nenhum cliente com "${busca}".`
+            ? doRamo`Nenhum cliente com "${busca}".`
             : segmento
-              ? "Nenhum cliente neste segmento."
-              : "Nenhum cliente ainda. Eles aparecem aqui quando agendam ou quando você cadastra."}
+              ? doRamo("Nenhum cliente neste segmento.")
+              : doRamo(
+                  "Nenhum cliente ainda. Eles aparecem aqui quando agendam ou quando você cadastra.",
+                )}
         </div>
       ) : (
         <>
           <p className="text-xs text-muted-foreground" aria-live="polite">
             {total.data !== undefined
-              ? `Mostrando ${linhas.length} de ${total.data} ${total.data === 1 ? "cliente" : "clientes"}.`
-              : `Mostrando ${linhas.length} clientes.`}
+              ? `Mostrando ${linhas.length} de ${total.data} ${doRamo(total.data === 1 ? "cliente" : "clientes")}.`
+              : doRamo`Mostrando ${linhas.length} clientes.`}
           </p>
 
           {/* Desktop: tabela de largura total, só linhas horizontais, sem cartão em volta */}
@@ -497,7 +510,7 @@ function ClientsPage() {
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                  <th className="py-2 pr-4 font-medium">Cliente</th>
+                  <th className="py-2 pr-4 font-medium">{doRamo("Cliente")}</th>
                   <th className="py-2 pr-4 font-medium">Segmento</th>
                   <th className="py-2 pr-4 text-right font-medium">Pontuação</th>
                   <th className="py-2 pr-4 text-right font-medium">Visitas</th>
@@ -695,7 +708,7 @@ function ClientsPage() {
 
           {lista.isFetchNextPageError && (
             <div role="alert" className="text-center text-sm text-destructive">
-              Não foi possível carregar mais clientes.
+              {doRamo("Não foi possível carregar mais clientes.")}
             </div>
           )}
           {lista.hasNextPage && (

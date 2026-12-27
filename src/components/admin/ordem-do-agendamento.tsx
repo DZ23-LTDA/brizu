@@ -8,8 +8,10 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/infra/logger";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export function OrdemDoAgendamento({ shopId }: { shopId: string }) {
+  const doRamo = useTextoDoRamo();
   // null: ainda não sabemos, ou a pessoa não pode mudar; nos dois casos nada aparece
   const [ligado, setLigado] = useState<boolean | null>(null);
   const [gravando, setGravando] = useState(false);
@@ -58,7 +60,9 @@ export function OrdemDoAgendamento({ shopId }: { shopId: string }) {
   return (
     <div className="flex items-center justify-between gap-4">
       <div>
-        <Label htmlFor="profissional-primeiro">Clientes escolhem primeiro o profissional</Label>
+        <Label htmlFor="profissional-primeiro">
+          {doRamo("Clientes escolhem primeiro o profissional")}
+        </Label>
         <p className="text-xs text-muted-foreground">
           No link de agendamento, a pessoa escolhe quem atende e depois o serviço. Vale com dois
           profissionais ou mais. Salva na hora.

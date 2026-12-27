@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { sendPostServiceSurvey } from "@/lib/barber-notifications.functions";
 import { formatDateBR, formatTimeBR } from "@/lib/comum/format";
 import { desfechoDoPedido, textoDoErroDoPedido } from "@/lib/agenda/pedir-avaliacao-de-novo";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /**
  * Pedido de avaliação no detalhe do atendimento CONCLUÍDO. Todo papel que vê o detalhe lê "Pedido de
@@ -40,6 +41,7 @@ export function PedidoDeAvaliacao({
   /** o pedido mudou a marca: a tela relê o atendimento */
   onPedido?: () => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const pedir = useServerFn(sendPostServiceSurvey);
   const [confirmando, setConfirmando] = useState(false);
   const [enviando, setEnviando] = useState(false);
@@ -55,9 +57,9 @@ export function PedidoDeAvaliacao({
     try {
       const resposta = await pedir({ data: { appointmentId, reenviar: true } });
       const desfecho = desfechoDoPedido(resposta as { sent?: boolean; skipped?: string });
-      if (desfecho.tipo === "enviado") toast.success(desfecho.texto);
-      else if (desfecho.tipo === "incerto") toast.warning(desfecho.texto);
-      else toast.error(desfecho.texto);
+      if (desfecho.tipo === "enviado") toast.success(doRamo(desfecho.texto));
+      else if (desfecho.tipo === "incerto") toast.warning(doRamo(desfecho.texto));
+      else toast.error(doRamo(desfecho.texto));
     } catch (erro) {
       toast.error(textoDoErroDoPedido(erro));
     } finally {
@@ -93,8 +95,9 @@ export function PedidoDeAvaliacao({
               <AlertDialogHeader>
                 <AlertDialogTitle>Pedir a avaliação de novo?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  O cliente pode já ter recebido o pedido de avaliação. Se pedir de novo, ele recebe
-                  outra mensagem.
+                  {doRamo(
+                    "O cliente pode já ter recebido o pedido de avaliação. Se pedir de novo, ele recebe outra mensagem.",
+                  )}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/infra/logger";
 import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { textoDoHistorico, type LinhaDoHistorico } from "@/lib/agenda/historico-texto";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /**
  * "Histórico" do atendimento (quem confirmou, quem registrou a chegada, quem marcou ou desfez a falta). Vem de
@@ -22,6 +23,7 @@ export function HistoricoDoAtendimento({
   /** Fuso da loja (shops.timezone) para a hora de cada linha. */
   fuso: string;
 }) {
+  const doRamo = useTextoDoRamo();
   const [estado, setEstado] = useState<
     | { id: string; tipo: "lendo" }
     | { id: string; tipo: "erro" }
@@ -96,7 +98,7 @@ export function HistoricoDoAtendimento({
           )}
           <ol className="space-y-1 text-sm">
             {atual.linhas.map((l, i) => (
-              <li key={`${l.criado_em}-${i}`}>{textoDoHistorico(l, fuso)}</li>
+              <li key={`${l.criado_em}-${i}`}>{textoDoHistorico(l, fuso, undefined, doRamo)}</li>
             ))}
           </ol>
         </>

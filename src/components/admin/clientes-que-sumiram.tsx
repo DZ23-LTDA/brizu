@@ -25,6 +25,7 @@ import {
   type CursorDeSumidos,
 } from "@/lib/clientes/clientes-que-sumiram";
 import { formatPhone } from "@/lib/comum/format";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 async function copiar(mensagem: string) {
   try {
@@ -37,6 +38,7 @@ async function copiar(mensagem: string) {
 
 /** Lista de quem passou do ciclo de volta. Só montar para quem gerencia a loja. */
 export function ClientesQueSumiram({ loja }: { loja: { id: string; name: string; slug: string } }) {
+  const doRamo = useTextoDoRamo();
   const lista = useInfiniteQuery({
     queryKey: ["clientes-sumidos", loja.id],
     initialPageParam: null as CursorDeSumidos | null,
@@ -60,7 +62,7 @@ export function ClientesQueSumiram({ loja }: { loja: { id: string; name: string;
       <div
         className="flex justify-center p-12"
         role="status"
-        aria-label="Carregando clientes que sumiram"
+        aria-label={doRamo("Carregando clientes que sumiram")}
       >
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
       </div>
@@ -69,7 +71,7 @@ export function ClientesQueSumiram({ loja }: { loja: { id: string; name: string;
   if (!lista.data) {
     return (
       <div role="alert" className="py-12 text-center text-sm text-muted-foreground">
-        <p>Não foi possível carregar os clientes que sumiram.</p>
+        <p>{doRamo("Não foi possível carregar os clientes que sumiram.")}</p>
         <Button
           type="button"
           variant="outline"
@@ -165,7 +167,7 @@ export function ClientesQueSumiram({ loja }: { loja: { id: string; name: string;
 
       {lista.isFetchNextPageError && (
         <p role="alert" className="text-center text-sm text-destructive">
-          Não foi possível carregar mais clientes.
+          {doRamo("Não foi possível carregar mais clientes.")}
         </p>
       )}
       {lista.hasNextPage && (

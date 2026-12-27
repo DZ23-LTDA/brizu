@@ -1,14 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SimpleCrud } from "@/components/admin/simple-crud";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export const Route = createFileRoute("/_authenticated/admin/grupos")({
   component: GruposPage,
 });
 
 function GruposPage() {
+  const doRamo = useTextoDoRamo();
   return (
     <SimpleCrud
-      title="Grupos de clientes"
+      title={doRamo("Grupos de clientes")}
       description="Crie segmentações (VIP, inativos, aniversariantes do mês) para campanhas."
       table="client_groups"
       ocultaAoSuporte

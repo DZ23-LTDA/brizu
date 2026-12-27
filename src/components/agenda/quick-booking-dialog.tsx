@@ -44,6 +44,7 @@ import { useBuscaDeClientes } from "@/hooks/use-busca-de-clientes";
 import { formatPhone, normalizePhone } from "@/lib/comum/format";
 import { MENSAGEM_TELEFONE_INVALIDO, telefoneNacional } from "@/lib/comum/phone";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 type ClientLite = { id: string; name: string };
 /** Um agendamento rápido já validado, do jeito que vai ao banco (e se repete igual). */
@@ -122,6 +123,7 @@ export function QuickBookingDialog({
   /** Com isto, o diálogo deixa escolher o dia (onde a tela não mostra um dia por vez). */
   onDateChange?: (dia: string) => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const [services, setServices] = useState<ServiceLite[]>([]);
   const [proprios, setProprios] = useState<
     Array<{ service_id: string; professional_id: string } & ValorProprio>
@@ -355,13 +357,13 @@ export function QuickBookingDialog({
         setNewClientMode(false);
       } catch (e) {
         setSaving(false);
-        toast.error(mensagemDeErroParaTela(e));
+        toast.error(doRamo(mensagemDeErroParaTela(e)));
         return;
       }
     }
     if (!effectiveClientId) {
       setSaving(false);
-      toast.error("Selecione ou cadastre um cliente.");
+      toast.error(doRamo("Selecione ou cadastre um cliente."));
       return;
     }
     const svc = servicosComValor.find((s) => s.id === serviceId);
@@ -567,9 +569,9 @@ export function QuickBookingDialog({
           <AvisoDeErro
             mensagem={`Não foi possível carregar ${
               erroListas.clientes && erroListas.servicos
-                ? "os clientes e os serviços"
+                ? doRamo("os clientes e os serviços")
                 : erroListas.clientes
-                  ? "os clientes"
+                  ? doRamo("os clientes")
                   : "os serviços"
             } do estabelecimento.`}
             onTentar={() => {
@@ -645,7 +647,7 @@ export function QuickBookingDialog({
             <div className="flex items-center justify-between">
               {/* o nome acessível vem do primitivo, que também define o id do campo:
                   por isso o clique no rótulo leva o foco por aqui, como um <label> */}
-              <Label onClick={() => campoDaBusca.current?.focus()}>Cliente</Label>
+              <Label onClick={() => campoDaBusca.current?.focus()}>{doRamo("Cliente")}</Label>
               <Button
                 type="button"
                 variant="ghost"

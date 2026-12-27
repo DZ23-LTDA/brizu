@@ -5,6 +5,7 @@ import { Loader2, Play } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { buscarAudioRecebido } from "@/lib/atendimento/audio-recebido.functions";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /** O áudio que o cliente mandou: ouvir na própria conversa e, sem transcrição, o porquê. */
 export function AudioRecebido({
@@ -18,6 +19,7 @@ export function AudioRecebido({
   messageId: string;
   transcrito: boolean;
 }) {
+  const doRamo = useTextoDoRamo();
   const buscar = useServerFn(buscarAudioRecebido);
   const [endereco, setEndereco] = useState<string | null>(null);
   const [buscando, setBuscando] = useState(false);
@@ -62,7 +64,7 @@ export function AudioRecebido({
           controls
           autoPlay
           src={endereco}
-          aria-label="Áudio do cliente"
+          aria-label={doRamo("Áudio do cliente")}
           className="w-64 max-w-full"
         />
       ) : (

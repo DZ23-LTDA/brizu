@@ -51,6 +51,7 @@ import { createOptimizedSignedImageUrl } from "@/lib/media/storage-image-deliver
 import { HorarioDaSemana } from "@/components/admin/horario-da-semana";
 import { erroDoDia, type DiaEditavel } from "@/lib/agenda/expediente/expediente-da-semana";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 type VoiceMode = "auto" | "audio_only" | "text_only" | "audio_plus_text";
 type VoiceProfile = "premium" | "moderna" | "tradicional";
@@ -143,6 +144,7 @@ function SettingsPage() {
 }
 
 function ConfiguracoesGerais() {
+  const doRamo = useTextoDoRamo();
   // confere de novo aqui: a busca pode chegar sem passar pela validação (ex.: na
   // hidratação), e uma aba que não existe deixaria nenhuma aba selecionada
   const { aba } = Route.useSearch();
@@ -1100,7 +1102,9 @@ function ConfiguracoesGerais() {
                 <div>
                   <Label>Como receber</Label>
                   <p className="text-xs text-muted-foreground mt-1">
-                    Gerencie como você recebe dos seus clientes (Cartão, PIX, Presencial).
+                    {doRamo(
+                      "Gerencie como você recebe dos seus clientes (Cartão, PIX, Presencial).",
+                    )}
                   </p>
                 </div>
                 <Button variant="outline" size="sm" asChild>
@@ -1112,7 +1116,9 @@ function ConfiguracoesGerais() {
             <div className="space-y-2 pt-4 border-t">
               <Label>Informações no Perfil Público</Label>
               <p className="text-xs text-muted-foreground">
-                Destaque as formas de pagamento que o cliente visualiza ao pesquisar sua empresa.
+                {doRamo(
+                  "Destaque as formas de pagamento que o cliente visualiza ao pesquisar sua empresa.",
+                )}
               </p>
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
                 {PAYMENT_OPTIONS.map((opt) => {
@@ -1297,8 +1303,9 @@ function ConfiguracoesGerais() {
           <Card className="p-6 space-y-4">
             <h2 className="font-semibold">Voz da Sofia</h2>
             <p className="text-sm text-muted-foreground">
-              Configure como a Sofia responde no WhatsApp: somente texto, somente áudio, ambos ou
-              modo automático (responde em áudio quando o cliente envia áudio ou em modo inclusivo).
+              {doRamo(
+                "Configure como a Sofia responde no WhatsApp: somente texto, somente áudio, ambos ou modo automático (responde em áudio quando o cliente envia áudio ou em modo inclusivo).",
+              )}
             </p>
 
             <div className="grid md:grid-cols-2 gap-4">
@@ -1385,7 +1392,7 @@ function ConfiguracoesGerais() {
                   id="simulate-audio-test"
                 />
                 <Label htmlFor="simulate-audio-test" className="cursor-pointer">
-                  Simular cliente enviando áudio
+                  {doRamo("Simular cliente enviando áudio")}
                 </Label>
               </div>
             </div>

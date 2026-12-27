@@ -4,6 +4,7 @@ import { CalendarX } from "lucide-react";
 import { toast } from "sonner";
 
 import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
@@ -17,6 +18,7 @@ type Conexao = { professional_id: string; nome: string; ativo: boolean };
  * sozinho. Sem nenhuma, não aparece.
  */
 export function GoogleDeQuemSaiu({ shopId }: { shopId: string }) {
+  const doRamo = useTextoDoRamo();
   const qc = useQueryClient();
   const [aDesligar, setADesligar] = useState<Conexao | null>(null);
   const chave = ["google-sem-acesso", shopId];
@@ -54,8 +56,9 @@ export function GoogleDeQuemSaiu({ shopId }: { shopId: string }) {
       <div>
         <h2 className="font-semibold">Google conectado sem acesso ao painel</h2>
         <p className="text-sm text-muted-foreground">
-          Estas pessoas não entram no painel, mas recebem os agendamentos no Google delas, com nome
-          e telefone dos clientes. Se alguém já saiu da equipe, desligue.
+          {doRamo(
+            "Estas pessoas não entram no painel, mas recebem os agendamentos no Google delas, com nome e telefone dos clientes. Se alguém já saiu da equipe, desligue.",
+          )}
         </p>
       </div>
       <ul className="divide-y">

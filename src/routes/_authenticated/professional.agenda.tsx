@@ -48,6 +48,9 @@ import {
   relogioDaLoja,
 } from "@/lib/shop-clock";
 
+import { RamosDaTelaProvider } from "@/hooks/use-texto-do-ramo";
+import { textoDoRamo } from "@/lib/loja/ramos";
+
 export const Route = createFileRoute("/_authenticated/professional/agenda")({
   validateSearch: (s: Record<string, unknown>): { aviso?: string } =>
     lerHorarioDoAviso(s.aviso) ? { aviso: String(s.aviso) } : {},
@@ -143,6 +146,7 @@ function ProAgenda() {
     precisaEscolher,
     loading: lojaCarregando,
   } = useActiveShop({ kind: "professional" });
+  const doRamo = textoDoRamo(shop?.ramos);
   // terminou sem loja resolvida e sem escolha pendente: não há loja de profissional (não fica
   // "carregando"). Usa a loja RESOLVIDA, não a carregada: logo após uma troca válida o
   // objeto da loja nova ainda não chegou, e isso não é "sem loja".
@@ -362,7 +366,7 @@ function ProAgenda() {
         toast.error(
           result.code === "DAY_NOT_REACHED"
             ? mensagemAntesDoDia(a?.starts_at, relogioDaLoja(shop))
-            : mensagemDoStatus(result.code),
+            : doRamo(mensagemDoStatus(result.code)),
         );
         setTick((t) => t + 1);
         return;
@@ -387,7 +391,7 @@ function ProAgenda() {
     try {
       const result = await statusFn({ data: { shopId: shop.id, appointmentId, status } });
       if (result.ok) toast.success("Atendimento confirmado.");
-      else toast.error(mensagemDoStatus(result.code));
+      else toast.error(doRamo(mensagemDoStatus(result.code)));
     } catch {
       toast.error("Não foi possível confirmar o atendimento. Tente novamente.");
     } finally {
@@ -402,7 +406,7 @@ function ProAgenda() {
     const r = await marcarFalta({ gravarStatus: statusFn }, alvo.shopId, alvo.appointmentId);
     if (r.tipo === "status_falhou")
       toast.error("Não foi possível marcar a falta. Confira a conexão e tente de novo.");
-    else if (r.tipo === "status_recusado") toast.error(mensagemDoStatus(r.code));
+    else if (r.tipo === "status_recusado") toast.error(doRamo(mensagemDoStatus(r.code)));
     else if (r.tipo === "sem_confirmacao") toast.warning(MENSAGEM_FALTA_SEM_CONFIRMACAO);
     else toast.success(mensagemDaFaltaRegistrada(r.valorGravado));
     setTick((t) => t + 1);
@@ -427,7 +431,9 @@ function ProAgenda() {
   }
 
   function nomeDoCliente(a: Appt): string {
-    return a.client_id ? (names[`c:${a.client_id}`] ?? "Cliente") : (a.atendido_nome ?? "Cliente");
+    return a.client_id
+      ? (names[`c:${a.client_id}`] ?? doRamo("Cliente"))
+      : (a.atendido_nome ?? doRamo("Cliente"));
   }
 
   // o dia e a hora são os da loja, em qualquer fuso do aparelho
@@ -439,173 +445,176 @@ function ProAgenda() {
   }
 
   return (
-    <div className="space-y-6">
-      {precisaEscolher && (
-        // você atende em mais de uma loja e nenhuma está escolhida: a tela não adivinha
-        <Card className="flex flex-wrap items-center gap-3 p-4 text-sm">
-          <span role="status">
-            Você atende em mais de um estabelecimento. Escolha o estabelecimento para continuar:
-          </span>
-          <ContextSwitcher compact />
-        </Card>
-      )}
-      {semLoja && (
-        <Card role="status" className="p-4 text-sm">
-          Nenhum estabelecimento encontrado para o seu perfil de profissional.
-        </Card>
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">Minha agenda</h1>
-          <p className="text-sm text-muted-foreground">Próximos 14 dias</p>
+    <RamosDaTelaProvider value={shop?.ramos}>
+      <div className="space-y-6">
+        {precisaEscolher && (
+          // você atende em mais de uma loja e nenhuma está escolhida: a tela não adivinha
+          <Card className="flex flex-wrap items-center gap-3 p-4 text-sm">
+            <span role="status">
+              Você atende em mais de um estabelecimento. Escolha o estabelecimento para continuar:
+            </span>
+            <ContextSwitcher compact />
+          </Card>
+        )}
+        {semLoja && (
+          <Card role="status" className="p-4 text-sm">
+            Nenhum estabelecimento encontrado para o seu perfil de profissional.
+          </Card>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold">Minha agenda</h1>
+            <p className="text-sm text-muted-foreground">Próximos 14 dias</p>
+          </div>
+          {carregado && !falhou && profId && chaves?.profissional_atende_sem_hora && (
+            <AtenderAgora
+              key={profId}
+              shopId={shop!.id}
+              professionalId={profId}
+              onAtendido={() => setTick((t) => t + 1)}
+            />
+          )}
         </div>
-        {carregado && !falhou && profId && chaves?.profissional_atende_sem_hora && (
-          <AtenderAgora
-            key={profId}
-            shopId={shop!.id}
-            professionalId={profId}
-            onAtendido={() => setTick((t) => t + 1)}
+        <HorarioDoAviso
+          aviso={aviso}
+          shopId={shop?.id ?? null}
+          fuso={relogioDaLoja(shop)}
+          lista={listaDoDia(relogioDaLoja(shop))}
+          aoFechar={() => void navegar({ to: "/professional/agenda", search: {}, replace: true })}
+        />
+
+        {/* só com o cadastro DESTA loja lido: na troca, o da anterior ainda está no estado */}
+        {carregado && !falhou && profId && shop && (
+          <Ausencias
+            key={`a-${profId}`}
+            shopId={shop.id}
+            fuso={relogioDaLoja(shop)}
+            propria={profId}
           />
         )}
-      </div>
-      <HorarioDoAviso
-        aviso={aviso}
-        shopId={shop?.id ?? null}
-        fuso={relogioDaLoja(shop)}
-        lista={listaDoDia(relogioDaLoja(shop))}
-        aoFechar={() => void navegar({ to: "/professional/agenda", search: {}, replace: true })}
-      />
 
-      {/* só com o cadastro DESTA loja lido: na troca, o da anterior ainda está no estado */}
-      {carregado && !falhou && profId && shop && (
-        <Ausencias
-          key={`a-${profId}`}
-          shopId={shop.id}
-          fuso={relogioDaLoja(shop)}
-          propria={profId}
-        />
-      )}
+        {carregado && !falhou && profId && (
+          <MeusBloqueios
+            key={profId}
+            professionalId={profId}
+            fuso={relogioDaLoja(shop)}
+            pausa={chaves?.profissional_pausa}
+            folga={chaves?.profissional_folga}
+          />
+        )}
 
-      {carregado && !falhou && profId && (
-        <MeusBloqueios
-          key={profId}
-          professionalId={profId}
-          fuso={relogioDaLoja(shop)}
-          pausa={chaves?.profissional_pausa}
-          folga={chaves?.profissional_folga}
-        />
-      )}
-
-      {precisaEscolher || semLoja ? null : falhou ? (
-        <Card role="alert" className="flex flex-wrap items-center gap-3 p-6 text-sm">
-          <span>Não foi possível carregar a sua agenda. Confira a conexão.</span>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              // o alerta (e o botão) somem já: duplo clique não dispara duas cargas
-              setLojaComFalha(null);
-              setLoading(true);
-              setTick((t) => t + 1);
+        {precisaEscolher || semLoja ? null : falhou ? (
+          <Card role="alert" className="flex flex-wrap items-center gap-3 p-6 text-sm">
+            <span>Não foi possível carregar a sua agenda. Confira a conexão.</span>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                // o alerta (e o botão) somem já: duplo clique não dispara duas cargas
+                setLojaComFalha(null);
+                setLoading(true);
+                setTick((t) => t + 1);
+              }}
+            >
+              Tentar de novo
+            </Button>
+          </Card>
+        ) : loading || !carregado ? (
+          <Card className="p-6 text-sm text-muted-foreground">Carregando…</Card>
+        ) : appts.length === 0 ? (
+          <Card className="p-6 text-sm text-muted-foreground">Sem atendimentos agendados.</Card>
+        ) : (
+          <div className="space-y-4">
+            {Object.entries(grouped).map(([day, list]) => {
+              return (
+                <Card key={day} className="p-0 overflow-hidden">
+                  <div className="px-5 py-2 border-b bg-muted/30 text-sm font-medium first-letter:uppercase">
+                    {rotuloDia(day, { weekday: "long", day: "numeric", month: "long" })}
+                  </div>
+                  <ul className="divide-y">
+                    {list.map((a) => (
+                      <li key={a.id} className="px-5 py-3">
+                        <div className="flex items-center justify-between">
+                          <div className="text-sm">
+                            <div className="font-medium">
+                              {horario(a.starts_at)} às {horario(a.ends_at)}
+                            </div>
+                            <div className="text-muted-foreground">
+                              {a.client_id || a.atendido_nome ? nomeDoCliente(a) : "—"}
+                              {a.service_id ? ` • ${names[`s:${a.service_id}`] ?? "Serviço"}` : ""}
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            {a.price != null && (
+                              <span className="text-sm">{precoDoAtendimento(a)}</span>
+                            )}
+                            <AcoesDoAtendimento
+                              fuso={relogioDaLoja(shop)}
+                              atendimento={{
+                                status: a.status,
+                                checked_in_at: a.checked_in_at,
+                                starts_at: a.starts_at,
+                                clientName: nomeDoCliente(a),
+                              }}
+                              permitidas={
+                                // a falta só depois do horário marcado mais a tolerância e nunca numa falta já desfeita (o banco confere de novo)
+                                !faltaDesfeita.has(a.id) &&
+                                new Date(a.starts_at).getTime() +
+                                  TOLERANCIA_DA_FALTA_MIN * 60_000 <=
+                                  Date.now()
+                                  ? ACOES_DO_PROFISSIONAL
+                                  : ACOES_ANTES_DO_HORARIO
+                              }
+                              onAcao={(acao) => aoEscolherAcao(a, acao)}
+                            />
+                            <Badge variant="secondary">{STATUS_LABEL[a.status] ?? a.status}</Badge>
+                          </div>
+                        </div>
+                        <RetornoSugerido
+                          appointmentId={a.id}
+                          status={a.status}
+                          descricao={`${nomeDoCliente(a)} às ${horario(a.starts_at)}`}
+                        />
+                        <HistoricoSobDemanda
+                          appointmentId={a.id}
+                          descricao={`${nomeDoCliente(a)} às ${horario(a.starts_at)}`}
+                          fuso={relogioDaLoja(shop)}
+                        />
+                      </li>
+                    ))}
+                  </ul>
+                </Card>
+              );
+            })}
+          </div>
+        )}
+        {valorVisivel && (
+          <FixarValorFinal
+            key={valorVisivel.appointmentId}
+            alvo={valorVisivel}
+            onFechar={() => setValorPara(null)}
+            onFixado={(alvo, concluir) => {
+              setValorPara(null);
+              if (concluir) void completeAppointment(alvo.appointmentId);
+              else {
+                toast.success("Valor final gravado.");
+                setTick((t) => t + 1);
+              }
             }}
-          >
-            Tentar de novo
-          </Button>
-        </Card>
-      ) : loading || !carregado ? (
-        <Card className="p-6 text-sm text-muted-foreground">Carregando…</Card>
-      ) : appts.length === 0 ? (
-        <Card className="p-6 text-sm text-muted-foreground">Sem atendimentos agendados.</Card>
-      ) : (
-        <div className="space-y-4">
-          {Object.entries(grouped).map(([day, list]) => {
-            return (
-              <Card key={day} className="p-0 overflow-hidden">
-                <div className="px-5 py-2 border-b bg-muted/30 text-sm font-medium first-letter:uppercase">
-                  {rotuloDia(day, { weekday: "long", day: "numeric", month: "long" })}
-                </div>
-                <ul className="divide-y">
-                  {list.map((a) => (
-                    <li key={a.id} className="px-5 py-3">
-                      <div className="flex items-center justify-between">
-                        <div className="text-sm">
-                          <div className="font-medium">
-                            {horario(a.starts_at)} às {horario(a.ends_at)}
-                          </div>
-                          <div className="text-muted-foreground">
-                            {a.client_id || a.atendido_nome ? nomeDoCliente(a) : "—"}
-                            {a.service_id ? ` • ${names[`s:${a.service_id}`] ?? "Serviço"}` : ""}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-3">
-                          {a.price != null && (
-                            <span className="text-sm">{precoDoAtendimento(a)}</span>
-                          )}
-                          <AcoesDoAtendimento
-                            fuso={relogioDaLoja(shop)}
-                            atendimento={{
-                              status: a.status,
-                              checked_in_at: a.checked_in_at,
-                              starts_at: a.starts_at,
-                              clientName: nomeDoCliente(a),
-                            }}
-                            permitidas={
-                              // a falta só depois do horário marcado mais a tolerância e nunca numa falta já desfeita (o banco confere de novo)
-                              !faltaDesfeita.has(a.id) &&
-                              new Date(a.starts_at).getTime() + TOLERANCIA_DA_FALTA_MIN * 60_000 <=
-                                Date.now()
-                                ? ACOES_DO_PROFISSIONAL
-                                : ACOES_ANTES_DO_HORARIO
-                            }
-                            onAcao={(acao) => aoEscolherAcao(a, acao)}
-                          />
-                          <Badge variant="secondary">{STATUS_LABEL[a.status] ?? a.status}</Badge>
-                        </div>
-                      </div>
-                      <RetornoSugerido
-                        appointmentId={a.id}
-                        status={a.status}
-                        descricao={`${nomeDoCliente(a)} às ${horario(a.starts_at)}`}
-                      />
-                      <HistoricoSobDemanda
-                        appointmentId={a.id}
-                        descricao={`${nomeDoCliente(a)} às ${horario(a.starts_at)}`}
-                        fuso={relogioDaLoja(shop)}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </Card>
-            );
-          })}
-        </div>
-      )}
-      {valorVisivel && (
-        <FixarValorFinal
-          key={valorVisivel.appointmentId}
-          alvo={valorVisivel}
-          onFechar={() => setValorPara(null)}
-          onFixado={(alvo, concluir) => {
-            setValorPara(null);
-            if (concluir) void completeAppointment(alvo.appointmentId);
-            else {
-              toast.success("Valor final gravado.");
-              setTick((t) => t + 1);
-            }
-          }}
+          />
+        )}
+        <AdiantarConclusao
+          alvo={adiantarVisivel}
+          fuso={relogioDaLoja(shop)}
+          onFechar={() => setAdiantarPara(null)}
+          onConfirmar={(alvo) => void completeAppointment(alvo.appointmentId, true)}
         />
-      )}
-      <AdiantarConclusao
-        alvo={adiantarVisivel}
-        fuso={relogioDaLoja(shop)}
-        onFechar={() => setAdiantarPara(null)}
-        onConfirmar={(alvo) => void completeAppointment(alvo.appointmentId, true)}
-      />
-      <ConfirmarFalta
-        alvo={faltaVisivel}
-        onCancelar={() => setFaltaPara(null)}
-        onConfirmar={(alvo) => void confirmarFalta(alvo)}
-      />
-    </div>
+        <ConfirmarFalta
+          alvo={faltaVisivel}
+          onCancelar={() => setFaltaPara(null)}
+          onConfirmar={(alvo) => void confirmarFalta(alvo)}
+        />
+      </div>
+    </RamosDaTelaProvider>
   );
 }

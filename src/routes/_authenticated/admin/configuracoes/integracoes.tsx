@@ -30,6 +30,7 @@ import { lerSituacaoDosContatos } from "@/lib/clientes/google-contatos-situacao.
 import type { SituacaoDosContatos } from "@/lib/clientes/google-contatos-situacao";
 import { cn } from "@/lib/utils";
 import { relogioDaLoja } from "@/lib/shop-clock";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export const Route = createFileRoute("/_authenticated/admin/configuracoes/integracoes")({
   component: IntegrationCenterPage,
@@ -77,6 +78,7 @@ function formatChecked(iso: string | null, fuso: string): string {
 }
 
 function IntegrationCenterPage() {
+  const doRamo = useTextoDoRamo();
   const { shop, loading: shopLoading, error: shopError } = useActiveShop({ kind: "admin" });
   const fetchProviders = useServerFn(listProviders);
   const lerContatos = useServerFn(lerSituacaoDosContatos);
@@ -206,7 +208,9 @@ function IntegrationCenterPage() {
           fuso={relogioDaLoja(shop)}
           icon={<Contact className="h-5 w-5" aria-hidden="true" />}
           name="Google Contatos"
-          description="Cada cliente novo vira um contato na conta Google do dono do estabelecimento, com nome e telefone."
+          description={doRamo(
+            "Cada cliente novo vira um contato na conta Google do dono do estabelecimento, com nome e telefone.",
+          )}
           state={googleContacts}
           action={<Link to="/admin/profissionais">Conectar em Profissionais</Link>}
         />
@@ -404,6 +408,7 @@ function IntegrationCard({
   /** `Link` literal para que o TypeScript valide a rota de destino. */
   action: React.ReactNode;
 }) {
+  const doRamo = useTextoDoRamo();
   const ui = STATUS_UI[state.kind];
   const StatusIcon = ui.icon;
 
@@ -428,7 +433,7 @@ function IntegrationCard({
       <CardContent className="pt-0 mt-auto space-y-4">
         <div className="text-xs text-muted-foreground font-bold tracking-tighter min-h-[16px]">
           {(state.kind === "connected" || state.kind === "degraded") && state.detail ? (
-            <span className="normal-case">{state.detail}</span>
+            <span className="normal-case">{doRamo(state.detail)}</span>
           ) : null}
           {(state.kind === "connected" || state.kind === "degraded") && !state.detail && (
             <span className="flex items-center gap-1.5">

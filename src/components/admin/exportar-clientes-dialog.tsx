@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { Download, Loader2 } from "lucide-react";
@@ -32,10 +33,11 @@ const FILTROS = [
   { soAtivos: false, rotulo: "Todos, com os arquivados" },
 ] as const;
 
-const quantos = (n: number) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "cliente" : "clientes"}`;
-
 /** Botão e janela de exportar clientes. Só para a dona e a sócia: quem confere é o banco. */
 export function ExportarClientesDialog({ shopId, fuso }: { shopId: string; fuso: string }) {
+  const doRamo = useTextoDoRamo();
+  const quantos = (n: number) =>
+    `${n.toLocaleString("pt-BR")} ${doRamo(n === 1 ? "cliente" : "clientes")}`;
   const [aberto, setAberto] = useState(false);
   const [soAtivos, setSoAtivos] = useState(true);
   const [gerando, setGerando] = useState(false);
@@ -57,7 +59,7 @@ export function ExportarClientesDialog({ shopId, fuso }: { shopId: string; fuso:
     try {
       const clientes = await lerClientesParaExportar(shopId, soAtivos);
       if (clientes.length === 0) {
-        setErro("Não há clientes para exportar com esta escolha.");
+        setErro(doRamo("Não há clientes para exportar com esta escolha."));
         return;
       }
       baixarCsv(nomeDoArquivoDeClientes(fuso), csvDeClientes(clientes, fuso));
@@ -86,16 +88,16 @@ export function ExportarClientesDialog({ shopId, fuso }: { shopId: string; fuso:
       </DialogTrigger>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Exportar clientes</DialogTitle>
+          <DialogTitle>{doRamo("Exportar clientes")}</DialogTitle>
           <DialogDescription>
-            O arquivo abre no Excel e no Google Planilhas, com nome, telefone, e-mail, aniversário,
-            desde quando é cliente e se aceita ofertas. As observações da equipe não vão. A dona
-            recebe um e-mail quando outra pessoa exporta.
+            {doRamo(
+              "O arquivo abre no Excel e no Google Planilhas, com nome, telefone, e-mail, aniversário, desde quando é cliente e se aceita ofertas. As observações da equipe não vão. A dona recebe um e-mail quando outra pessoa exporta.",
+            )}
           </DialogDescription>
         </DialogHeader>
 
         <fieldset className="space-y-2" disabled={gerando}>
-          <legend className="text-sm font-medium">Quais clientes</legend>
+          <legend className="text-sm font-medium">{doRamo("Quais clientes")}</legend>
           <div className="flex flex-wrap gap-2">
             {FILTROS.map((f) => (
               <label
@@ -152,7 +154,9 @@ export function ExportarClientesDialog({ shopId, fuso }: { shopId: string; fuso:
               </Button>
             </div>
           ) : feitas.data.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Ninguém exportou clientes ainda.</p>
+            <p className="text-sm text-muted-foreground">
+              {doRamo("Ninguém exportou clientes ainda.")}
+            </p>
           ) : (
             <ul className="max-h-40 space-y-1 overflow-y-auto text-sm" tabIndex={0}>
               {feitas.data.map((x) => (

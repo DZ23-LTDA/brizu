@@ -15,6 +15,7 @@ import {
 import { formatPhone, normalizePhone } from "@/lib/comum/format";
 import { findOrCreateClientByPhone } from "@/lib/clientes/clients-quick-create";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export function NewClientDialog({
   shopId,
@@ -25,6 +26,7 @@ export function NewClientDialog({
   onCreated?: (client: { id: string; name: string; phone: string; reused: boolean }) => void;
   trigger?: React.ReactNode;
 }) {
+  const doRamo = useTextoDoRamo();
   const [open, setOpen] = useState(false);
   const idCampo = useId();
   const [name, setName] = useState("");
@@ -35,14 +37,14 @@ export function NewClientDialog({
     setSaving(true);
     try {
       const res = await findOrCreateClientByPhone({ shopId, name, phone });
-      if (res.reused) toast.info("Cliente já existia e foi reutilizado.");
-      else toast.success("Cliente cadastrado.");
+      if (res.reused) toast.info(doRamo("Cliente já existia e foi reutilizado."));
+      else toast.success(doRamo("Cliente cadastrado."));
       onCreated?.(res);
       setOpen(false);
       setName("");
       setPhone("");
     } catch (e) {
-      toast.error(mensagemDeErroParaTela(e));
+      toast.error(doRamo(mensagemDeErroParaTela(e)));
     } finally {
       setSaving(false);
     }
@@ -50,10 +52,12 @@ export function NewClientDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>{trigger ?? <Button>+ Novo cliente</Button>}</DialogTrigger>
+      <DialogTrigger asChild>
+        {trigger ?? <Button>{doRamo("+ Novo cliente")}</Button>}
+      </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Cadastrar cliente</DialogTitle>
+          <DialogTitle>{doRamo("Cadastrar cliente")}</DialogTitle>
         </DialogHeader>
         <div className="space-y-3">
           <div className="grid gap-1.5">

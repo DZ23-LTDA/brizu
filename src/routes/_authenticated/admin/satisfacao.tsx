@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { emSuporte } from "@/lib/conta/aba-do-suporte";
 import { lazy, Suspense } from "react";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 // recharts fica atrás de lazy(): import de módulo aqui entraria no grafo da
 // entrada e a home pública baixaria 380 KiB de biblioteca de gráfico.
@@ -20,6 +21,7 @@ export const Route = createFileRoute("/_authenticated/admin/satisfacao")({
 type Resp = { score: number; created_at: string };
 
 function SatisfacaoPage() {
+  const doRamo = useTextoDoRamo();
   const { shop } = useActiveShop({ kind: "admin" });
   const [data, setData] = useState<Resp[]>([]);
 
@@ -91,7 +93,7 @@ function SatisfacaoPage() {
 
       <SimpleCrud
         title="Respostas NPS"
-        description="Notas e comentários dos clientes (0–10)."
+        description={doRamo("Notas e comentários dos clientes (0–10).")}
         table="nps_responses"
         readOnly
         fields={[

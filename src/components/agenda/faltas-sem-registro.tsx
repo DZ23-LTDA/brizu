@@ -20,6 +20,7 @@ import { formatDateBR, formatTimeBR } from "@/lib/comum/format";
 import { logger } from "@/lib/infra/logger";
 import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { ID_DO_CONTEUDO } from "@/components/pular-para-conteudo";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 type FaltaPendente = { id: string; starts_at: string; cliente: string | null };
 
@@ -60,6 +61,7 @@ export function FaltasSemRegistro({
   atualizacao?: unknown;
   variante?: "faixa" | "chip";
 }) {
+  const doRamo = useTextoDoRamo();
   // no chip, os avisos de erro e de teto ocupam a linha inteira do cabeçalho
   const cheio = variante === "chip" ? "basis-full " : "";
   const ler = useServerFn(faltasSemRegistro);
@@ -203,7 +205,7 @@ export function FaltasSemRegistro({
       </p>
       <ul className="space-y-1">
         {pendentes.map((f) => {
-          const quem = `${f.cliente || "cliente"} em ${formatDateBR(f.starts_at, fuso)} às ${formatTimeBR(f.starts_at, fuso)}`;
+          const quem = `${f.cliente || doRamo("cliente")} em ${formatDateBR(f.starts_at, fuso)} às ${formatTimeBR(f.starts_at, fuso)}`;
           return (
             <li key={f.id} className="flex items-center justify-between gap-2">
               <span>{quem}</span>

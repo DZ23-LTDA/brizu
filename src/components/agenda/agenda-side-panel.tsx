@@ -12,6 +12,7 @@ import { formatDateBR } from "@/lib/comum/format";
 import { getPublicAvailability } from "@/lib/availability.functions";
 import { NOTA_DE_DEPENDENCIA, NOTA_DE_LIMITE } from "@/lib/disponibilidade-estado";
 import type { TimelineAppt } from "./timeline-day";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 type WaitingItem = {
   id: string;
@@ -34,6 +35,7 @@ export function AgendaSidePanel({
   setDate: (d: string) => void;
   appointments: TimelineAppt[];
 }) {
+  const doRamo = useTextoDoRamo();
   const selected = new Date(`${date}T00:00:00`);
   const [waiting, setWaiting] = useState<WaitingItem[]>([]);
   const [free, setFree] = useState<string[]>([]);
@@ -184,7 +186,7 @@ export function AgendaSidePanel({
             {emSuporte() && <li className="text-xs text-muted-foreground">{OBSERVACAO_OCULTA}</li>}
             {waiting.map((w) => (
               <li key={w.id} className="border-b border-border/50 pb-2 last:border-0">
-                <div className="font-medium">{w.client?.name ?? "Cliente"}</div>
+                <div className="font-medium">{w.client?.name ?? doRamo("Cliente")}</div>
                 {w.window_start && (
                   <div className="text-xs text-muted-foreground">
                     Preferência: {formatDateBR(w.window_start, fuso)}

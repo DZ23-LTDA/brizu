@@ -19,6 +19,13 @@ const SHOP_SAFE_COLUMNS =
   "claim_status, claimed_at, has_real_photos, photo_status, primary_image_type, whatsapp, " +
   "description, neighborhood, rating, bookings_enabled, ramos";
 
+const EVENTO_RAMOS = "brizu:ramos-trocados";
+
+/** Avisa as telas abertas que os ramos gravados mudaram. */
+export function avisarRamosTrocados(shopId: string, ramos: string[]) {
+  window.dispatchEvent(new CustomEvent(EVENTO_RAMOS, { detail: { shopId, ramos } }));
+}
+
 /**
  * Lê a loja `activeShopId` para a pessoa `userId`, conferindo o vínculo em
  * shop_members (sem vínculo: shop=null e erro explícito).
@@ -45,6 +52,16 @@ export function useCurrentShop(userId: string | null | undefined, activeShopId: 
       return;
     }
     let cancelled = false;
+    // trocou o ramo em Ajustes: cada leitura desta loja acompanha, sem buscar nada de novo. A resposta que já vinha a
+    // caminho traz o ramo antigo, e o trocado vale por cima dela
+    let trocados: Partial<Pick<Shop, "ramos">> = {};
+    const aoTrocar = (e: Event) => {
+      const { shopId, ramos } = (e as CustomEvent<{ shopId: string; ramos: string[] }>).detail;
+      if (shopId !== activeShopId) return;
+      trocados = { ramos };
+      setShop((s) => s && { ...s, ramos });
+    };
+    window.addEventListener(EVENTO_RAMOS, aoTrocar);
     setLoading(true);
     setError(null);
     (async () => {
@@ -76,7 +93,7 @@ export function useCurrentShop(userId: string | null | undefined, activeShopId: 
         .eq("business_type", MOTOR_DE_AGENDA)
         .maybeSingle();
       if (cancelled) return;
-      setShop((s as unknown as Shop | null) ?? null);
+      setShop(s ? { ...(s as unknown as Shop), ...trocados } : null);
       setError(
         sErr ? mensagemDeErroParaTela(sErr, "Não foi possível carregar o estabelecimento.") : null,
       );
@@ -84,6 +101,7 @@ export function useCurrentShop(userId: string | null | undefined, activeShopId: 
     })();
     return () => {
       cancelled = true;
+      window.removeEventListener(EVENTO_RAMOS, aoTrocar);
     };
   }, [userId, activeShopId]);
 

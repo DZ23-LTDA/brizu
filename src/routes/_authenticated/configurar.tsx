@@ -53,6 +53,7 @@ import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/financeiro/dinheiro";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { RamosDaTelaProvider, useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /**
  * Assistente "Configure sua loja": depois de criar a empresa (/comecar), o
@@ -193,111 +194,113 @@ function ConfigurarPage() {
   const atual = PASSOS[passo];
 
   return (
-    <div className="min-h-screen bg-background px-4 py-6 sm:py-10">
-      <div className="mx-auto w-full max-w-xl space-y-5">
-        <header className="space-y-3">
-          <p className="text-sm text-muted-foreground">
-            Passo {passo + 1} de {PASSOS.length} · {shop.name}
-          </p>
-          <Progress value={((passo + 1) / PASSOS.length) * 100} aria-label="Progresso" />
-          <ol className="flex justify-between gap-1" aria-label="Passos">
-            {PASSOS.map((p, i) => {
-              const Icone = p.icone;
-              const feito = i < passo;
-              return (
-                <li key={p.id} className="flex flex-1 flex-col items-center gap-1 text-center">
-                  <span
-                    className={`flex h-8 w-8 items-center justify-center rounded-full border ${
-                      i === passo
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : feito
-                          ? "border-primary text-primary"
-                          : "border-border text-muted-foreground"
-                    }`}
-                    aria-current={i === passo ? "step" : undefined}
-                  >
-                    {feito ? <Check className="h-4 w-4" /> : <Icone className="h-4 w-4" />}
-                  </span>
-                  <span className="hidden text-xs leading-tight text-muted-foreground sm:block">
-                    {p.titulo}
-                  </span>
-                </li>
-              );
-            })}
-          </ol>
-        </header>
+    <RamosDaTelaProvider value={shop?.ramos}>
+      <div className="min-h-screen bg-background px-4 py-6 sm:py-10">
+        <div className="mx-auto w-full max-w-xl space-y-5">
+          <header className="space-y-3">
+            <p className="text-sm text-muted-foreground">
+              Passo {passo + 1} de {PASSOS.length} · {shop.name}
+            </p>
+            <Progress value={((passo + 1) / PASSOS.length) * 100} aria-label="Progresso" />
+            <ol className="flex justify-between gap-1" aria-label="Passos">
+              {PASSOS.map((p, i) => {
+                const Icone = p.icone;
+                const feito = i < passo;
+                return (
+                  <li key={p.id} className="flex flex-1 flex-col items-center gap-1 text-center">
+                    <span
+                      className={`flex h-8 w-8 items-center justify-center rounded-full border ${
+                        i === passo
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : feito
+                            ? "border-primary text-primary"
+                            : "border-border text-muted-foreground"
+                      }`}
+                      aria-current={i === passo ? "step" : undefined}
+                    >
+                      {feito ? <Check className="h-4 w-4" /> : <Icone className="h-4 w-4" />}
+                    </span>
+                    <span className="hidden text-xs leading-tight text-muted-foreground sm:block">
+                      {p.titulo}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </header>
 
-        {/* key = loja: trocar de loja com a tela aberta recria todos os passos do
+          {/* key = loja: trocar de loja com a tela aberta recria todos os passos do
             zero (nada da loja anterior vaza para a nova). */}
-        <Card key={shop.id} className="p-5 sm:p-6">
-          {atual.id === "horario" && (
-            <div className="space-y-6">
-              <FusoDaLoja
+          <Card key={shop.id} className="p-5 sm:p-6">
+            {atual.id === "horario" && (
+              <div className="space-y-6">
+                <FusoDaLoja
+                  shopId={shop.id}
+                  codigoIbge={shop.codigo_ibge}
+                  emUso={shop.timezone}
+                  resposta={{
+                    escolhido: shop.fuso_escolhido,
+                    confirmadoEm: shop.fuso_confirmado_em,
+                  }}
+                  onResposta={(r) =>
+                    setShop((atual) =>
+                      atual?.id === shop.id
+                        ? {
+                            ...atual,
+                            fuso_escolhido: r.escolhido,
+                            fuso_confirmado_em: r.confirmadoEm,
+                          }
+                        : atual,
+                    )
+                  }
+                />
+                <PassoHorario shopId={shop.id} onPronto={avancar} />
+              </div>
+            )}
+            {atual.id === "servicos" && (
+              <PassoServicos shopId={shop.id} ramos={shop.ramos ?? []} onPronto={avancar} />
+            )}
+            {atual.id === "equipe" && (
+              <PassoEquipe
                 shopId={shop.id}
-                codigoIbge={shop.codigo_ibge}
-                emUso={shop.timezone}
-                resposta={{
-                  escolhido: shop.fuso_escolhido,
-                  confirmadoEm: shop.fuso_confirmado_em,
-                }}
-                onResposta={(r) =>
-                  setShop((atual) =>
-                    atual?.id === shop.id
-                      ? {
-                          ...atual,
-                          fuso_escolhido: r.escolhido,
-                          fuso_confirmado_em: r.confirmadoEm,
-                        }
-                      : atual,
-                  )
+                nomeSugerido={
+                  (user?.user_metadata?.full_name as string | undefined) ||
+                  (user?.user_metadata?.name as string | undefined) ||
+                  ""
                 }
+                onPronto={avancar}
               />
-              <PassoHorario shopId={shop.id} onPronto={avancar} />
-            </div>
-          )}
-          {atual.id === "servicos" && (
-            <PassoServicos shopId={shop.id} ramos={shop.ramos ?? []} onPronto={avancar} />
-          )}
-          {atual.id === "equipe" && (
-            <PassoEquipe
-              shopId={shop.id}
-              nomeSugerido={
-                (user?.user_metadata?.full_name as string | undefined) ||
-                (user?.user_metadata?.name as string | undefined) ||
-                ""
-              }
-              onPronto={avancar}
-            />
-          )}
-          {atual.id === "fotos" && (
-            <PassoFotos
-              shop={shop}
-              onPronto={(salvo) => {
-                // A loja da tela passa a ter o que acabou de ser gravado: voltar a
-                // este passo mostra (e regrava) os valores novos, não os antigos.
-                setShop((atual) => (atual ? { ...atual, ...salvo } : atual));
-                avancar();
-              }}
-            />
-          )}
-          {atual.id === "google" && (
-            <PassoGoogle shopId={shop.id} retorno={busca.gcal} onPronto={avancar} />
-          )}
-          {atual.id === "whatsapp" && <PassoWhatsapp shop={shop} onPronto={avancar} />}
-          {atual.id === "pronto" && <PassoPronto shopId={shop.id} slug={shop.slug} />}
-        </Card>
+            )}
+            {atual.id === "fotos" && (
+              <PassoFotos
+                shop={shop}
+                onPronto={(salvo) => {
+                  // A loja da tela passa a ter o que acabou de ser gravado: voltar a
+                  // este passo mostra (e regrava) os valores novos, não os antigos.
+                  setShop((atual) => (atual ? { ...atual, ...salvo } : atual));
+                  avancar();
+                }}
+              />
+            )}
+            {atual.id === "google" && (
+              <PassoGoogle shopId={shop.id} retorno={busca.gcal} onPronto={avancar} />
+            )}
+            {atual.id === "whatsapp" && <PassoWhatsapp shop={shop} onPronto={avancar} />}
+            {atual.id === "pronto" && <PassoPronto shopId={shop.id} slug={shop.slug} />}
+          </Card>
 
-        {passo > 0 && atual.id !== "pronto" && (
-          <button
-            type="button"
-            onClick={voltar}
-            className="text-sm text-muted-foreground hover:text-foreground"
-          >
-            ← Voltar
-          </button>
-        )}
+          {passo > 0 && atual.id !== "pronto" && (
+            <button
+              type="button"
+              onClick={voltar}
+              className="text-sm text-muted-foreground hover:text-foreground"
+            >
+              ← Voltar
+            </button>
+          )}
+        </div>
       </div>
-    </div>
+    </RamosDaTelaProvider>
   );
 }
 
@@ -610,6 +613,7 @@ function PassoEquipe({
   nomeSugerido: string;
   onPronto: () => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const montar = useServerFn(montarEquipeInicial);
   const [euAtendo, setEuAtendo] = useState(true);
   const [nomeDono, setNomeDono] = useState(nomeSugerido);
@@ -619,7 +623,7 @@ function PassoEquipe({
   async function salvar() {
     const nomesOutros = outros.map((n) => n.trim()).filter((n) => n.length >= 2);
     if (euAtendo && nomeDono.trim().length < 2) {
-      toast.error("Escreva seu nome como vai aparecer para o cliente.");
+      toast.error(doRamo("Escreva seu nome como vai aparecer para o cliente."));
       return;
     }
     if (!euAtendo && !nomesOutros.length) {
@@ -649,7 +653,7 @@ function PassoEquipe({
     <section className="space-y-4" aria-labelledby="t-equipe">
       <div>
         <h1 id="t-equipe" className="text-xl font-semibold">
-          Quem atende os clientes?
+          {doRamo("Quem atende os clientes?")}
         </h1>
         <p className="text-sm text-muted-foreground">
           Cada pessoa tem a própria agenda. Elas não precisam ter login no Brizu.
@@ -663,7 +667,7 @@ function PassoEquipe({
       </div>
       {euAtendo && (
         <div className="space-y-1">
-          <Label htmlFor="nome-dono">Seu nome para os clientes</Label>
+          <Label htmlFor="nome-dono">{doRamo("Seu nome para os clientes")}</Label>
           <Input
             id="nome-dono"
             value={nomeDono}
@@ -737,6 +741,7 @@ function PassoFotos({
   shop: LojaBasica;
   onPronto: (salvo: ContatoSalvo) => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const [telefone, setTelefone] = useState(shop.phone ?? "");
   const [endereco, setEndereco] = useState(shop.address ?? "");
   const [cidade, setCidade] = useState(shop.city ?? "");
@@ -809,7 +814,7 @@ function PassoFotos({
         msg:
           campo === "tel"
             ? "Informe o telefone ou WhatsApp do estabelecimento com DDD."
-            : "Informe endereço, cidade e UF: o cliente precisa saber onde ir.",
+            : doRamo("Informe endereço, cidade e UF: o cliente precisa saber onde ir."),
       });
       document.getElementById(campo)?.focus();
       return;
@@ -958,6 +963,7 @@ function PassoGoogle({
   retorno: "ok" | "error" | undefined;
   onPronto: () => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const { user } = useAuth();
   const [profissionalId, setProfissionalId] = useState<string | null | undefined>(undefined);
   const [conectado, setConectado] = useState<string | null>(null);
@@ -1008,8 +1014,9 @@ function PassoGoogle({
           Agenda e contatos do Google
         </h1>
         <p className="text-sm text-muted-foreground">
-          Com um clique, cada horário marcado no Brizu aparece na sua Agenda do Google e cada
-          cliente novo fica salvo nos seus Contatos. Nada para configurar depois.
+          {doRamo(
+            "Com um clique, cada horário marcado no Brizu aparece na sua Agenda do Google e cada cliente novo fica salvo nos seus Contatos. Nada para configurar depois.",
+          )}
         </p>
       </div>
 
@@ -1064,6 +1071,7 @@ function PassoGoogle({
 /* --------------------------------------------------------------- WhatsApp */
 
 function PassoWhatsapp({ shop, onPronto }: { shop: LojaBasica; onPronto: () => void }) {
+  const doRamo = useTextoDoRamo();
   return (
     <section className="space-y-4" aria-labelledby="t-whats">
       <div>
@@ -1071,9 +1079,9 @@ function PassoWhatsapp({ shop, onPronto }: { shop: LojaBasica; onPronto: () => v
           Conecte seu WhatsApp
         </h1>
         <p className="text-sm text-muted-foreground">
-          Assim o Brizu confirma os horários e lembra seus clientes, e a assistente responde quem
-          quiser agendar pelo WhatsApp. No celular: WhatsApp → Aparelhos conectados → Conectar um
-          aparelho, e aponte para o código.
+          {doRamo(
+            "Assim o Brizu confirma os horários e lembra seus clientes, e a assistente responde quem quiser agendar pelo WhatsApp. No celular: WhatsApp → Aparelhos conectados → Conectar um aparelho, e aponte para o código.",
+          )}
         </p>
       </div>
       <EvolutionConnector
@@ -1126,6 +1134,7 @@ const ROTULO_PENDENCIA: Record<string, { rotulo: string; to: string }> = {
 };
 
 function PassoPronto({ shopId, slug }: { shopId: string; slug: string }) {
+  const doRamo = useTextoDoRamo();
   const navigate = useNavigate();
   const ligar = useServerFn(ligarAgendamentoOnline);
   const estado = useServerFn(getOnboardingState);
@@ -1231,10 +1240,12 @@ function PassoPronto({ shopId, slug }: { shopId: string; slug: string }) {
         </h1>
         <p className="text-sm text-muted-foreground">
           {pronta
-            ? "Divulgue o link ou o QR code: o cliente escolhe o serviço, o horário e pronto."
+            ? doRamo(
+                "Divulgue o link ou o QR code: o cliente escolhe o serviço, o horário e pronto.",
+              )
             : erroPublicar
               ? "A conexão falhou. Sua configuração está salva; tente publicar de novo."
-              : "Falta pouco para o cliente conseguir agendar:"}
+              : doRamo("Falta pouco para o cliente conseguir agendar:")}
         </p>
       </div>
 

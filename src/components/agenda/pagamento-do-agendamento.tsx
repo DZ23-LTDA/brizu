@@ -23,6 +23,7 @@ import {
   type LinhaDePagamento,
 } from "@/lib/financeiro/pagamento-agendamento";
 import { paymentsClient } from "@/lib/financeiro/payments-api";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /*
  * B11.4 — status do pagamento online no agendamento (painel da loja).
@@ -83,6 +84,7 @@ export function PagamentoDoAgendamento({
   situacao?: string | null;
   aoEstornar?: () => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const [linha, setLinha] = useState<Linha | null>(null);
   // o cliente vê todos os pagamentos recebidos: a loja também tem os números de todos
   const [numeros, setNumeros] = useState<string[]>([]);
@@ -175,7 +177,7 @@ export function PagamentoDoAgendamento({
       if (atual.current !== alvo) return;
       toast.success(
         r.status === "REFUNDED"
-          ? "Estorno feito. O valor volta para o cliente pelo mesmo meio de pagamento."
+          ? doRamo("Estorno feito. O valor volta para o cliente pelo mesmo meio de pagamento.")
           : "Estorno pedido. A confirmação da Stripe chega em instantes.",
       );
       // nos dois casos o botão some até a releitura mostrar o saldo atualizado
@@ -227,7 +229,7 @@ export function PagamentoDoAgendamento({
       )}
       {repasse.peloBrizu > 0 && (
         <span className="text-muted-foreground">
-          O Brizu devolveu {formatMoney(repasse.peloBrizu / 100)} ao cliente
+          O Brizu devolveu {formatMoney(repasse.peloBrizu / 100)} {doRamo("ao cliente")}
           {repasse.saiuDoEstabelecimento > 0
             ? `. Saiu ${formatMoney(repasse.saiuDoEstabelecimento / 100)} do seu Financeiro.`
             : " com dinheiro próprio. Nada saiu do seu Financeiro."}
@@ -252,10 +254,13 @@ export function PagamentoDoAgendamento({
           <AlertDialogHeader>
             <AlertDialogTitle>Estornar {formatMoney(saldo / 100)}?</AlertDialogTitle>
             <AlertDialogDescription>
-              O valor volta para o cliente pelo mesmo meio de pagamento. O estorno não pode ser
-              desfeito e o agendamento não é cancelado automaticamente.
+              {doRamo(
+                "O valor volta para o cliente pelo mesmo meio de pagamento. O estorno não pode ser desfeito e o agendamento não é cancelado automaticamente.",
+              )}
               {situacao === "no_show"
-                ? " O cliente faltou: se houver cobrança da falta, ela continua com o valor já calculado e não aumenta com esta devolução."
+                ? doRamo(
+                    " O cliente faltou: se houver cobrança da falta, ela continua com o valor já calculado e não aumenta com esta devolução.",
+                  )
                 : ""}
             </AlertDialogDescription>
           </AlertDialogHeader>

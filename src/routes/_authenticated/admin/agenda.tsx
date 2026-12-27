@@ -147,6 +147,7 @@ import { ComprovanteDaEquipe } from "@/components/agenda/comprovante-da-equipe";
 import { SessaoDaEquipe } from "@/components/agenda/sessao-da-equipe";
 import { PedidoDeAvaliacao } from "@/components/agenda/pedido-de-avaliacao";
 import { RetornoSugerido } from "@/components/agenda/retorno-sugerido";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /**
  * Um movimento da grade do Dia, guardado para repetir depois de um aviso (agenda do
@@ -268,6 +269,7 @@ const KANBAN_COLUMNS: { status: UiAppointmentStatus; label: string }[] = (
 ).map((status) => ({ status, label: getStatusDef(status).label }));
 
 function AgendaPage() {
+  const doRamo = useTextoDoRamo();
   const { shop } = useActiveShop({ kind: "admin" });
   // desfazer falta e desfazer chegada: só a gerência (brizu_desfazer_falta e
   // brizu_desfazer_chegada conferem brizu_gerencia_da_loja); a recepção não vê os botões
@@ -906,7 +908,7 @@ function AgendaPage() {
               : r.code === "ABSENT"
                 ? MENSAGEM_PROFISSIONAL_AUSENTE
                 : r.code === "ARRIVED"
-                  ? MENSAGEM_CLIENTE_JA_CHEGOU
+                  ? doRamo(MENSAGEM_CLIENTE_JA_CHEGOU)
                   : r.code === "SESSION_EXPIRED"
                     ? MENSAGEM_SESSAO_EXPIRADA
                     : "Não foi possível marcar a falta.",
@@ -933,7 +935,7 @@ function AgendaPage() {
         shopId: lojaDaAcao,
         appointmentId: id,
         descricao: apt
-          ? `${apt.client?.name ?? "Cliente"} às ${formatTimeBR(apt.starts_at, fuso)}${
+          ? `${apt.client?.name ?? doRamo("Cliente")} às ${formatTimeBR(apt.starts_at, fuso)}${
               apt.service?.name ? ` (${apt.service.name})` : ""
             }`
           : "Atendimento selecionado",
@@ -946,7 +948,7 @@ function AgendaPage() {
         shopId: lojaDaAcao,
         appointmentId: id,
         descricao: apt
-          ? `${apt.client?.name ?? "Cliente"} às ${formatTimeBR(apt.starts_at, fuso)}${
+          ? `${apt.client?.name ?? doRamo("Cliente")} às ${formatTimeBR(apt.starts_at, fuso)}${
               apt.service?.name ? ` (${apt.service.name})` : ""
             }`
           : "Atendimento selecionado",
@@ -974,7 +976,7 @@ function AgendaPage() {
       shopId: shop.id,
       appointmentId: id,
       descricao: apt
-        ? `${apt.client?.name ?? "Cliente"} às ${formatTimeBR(apt.starts_at, fuso)}${
+        ? `${apt.client?.name ?? doRamo("Cliente")} às ${formatTimeBR(apt.starts_at, fuso)}${
             apt.service?.name ? ` (${apt.service.name})` : ""
           }`
         : "Atendimento selecionado",
@@ -1036,7 +1038,7 @@ function AgendaPage() {
                     : result.code === "ABSENT"
                       ? MENSAGEM_PROFISSIONAL_AUSENTE
                       : result.code === "ARRIVED"
-                        ? MENSAGEM_CLIENTE_JA_CHEGOU
+                        ? doRamo(MENSAGEM_CLIENTE_JA_CHEGOU)
                         : result.code === "SESSION_EXPIRED"
                           ? MENSAGEM_SESSAO_EXPIRADA
                           : result.code === "PAYMENT_CHANGED"
@@ -1057,7 +1059,7 @@ function AgendaPage() {
           ? "Atendimento já estava concluído."
           : `Atendimento concluído com ${result.consumptionsCreated} baixa(s) de insumo.`
         : status === "confirmed"
-          ? `Agendamento de ${apt?.client?.name ?? "Cliente"} confirmado`
+          ? `Agendamento de ${apt?.client?.name ?? doRamo("Cliente")} confirmado`
           : "Atualizado",
     );
     avisarComandaAberta(result);
@@ -1266,7 +1268,7 @@ function AgendaPage() {
         <Button
           type="button"
           variant="outline"
-          aria-label={`Abrir ficha de ${selectedAppointment.client?.name ?? "Cliente"}`}
+          aria-label={`Abrir ficha de ${selectedAppointment.client?.name ?? doRamo("Cliente")}`}
           onClick={() => setFichaAberta({ id: idDaFicha, loja: shop.id })}
         >
           Abrir ficha
@@ -1885,6 +1887,7 @@ function KanbanView({
   onUpdate: (id: string, s: AppointmentStatus) => void;
   onChegou: (id: string) => void | Promise<void>;
 }) {
+  const doRamo = useTextoDoRamo();
   return (
     <div className="grid gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
       {KANBAN_COLUMNS.map((col) => {
@@ -1901,12 +1904,12 @@ function KanbanView({
                   key={a.id}
                   className="p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   role="group"
-                  aria-label={`${formatTimeBR(a.starts_at, fuso)}, ${a.client?.name ?? "Cliente"}, ${col.label}`}
+                  aria-label={`${formatTimeBR(a.starts_at, fuso)}, ${a.client?.name ?? doRamo("Cliente")}, ${col.label}`}
                   data-atendimento={a.id}
                   tabIndex={-1}
                 >
                   <div className="font-medium">
-                    {formatTimeBR(a.starts_at, fuso)}, {a.client?.name ?? "Cliente"}
+                    {formatTimeBR(a.starts_at, fuso)}, {a.client?.name ?? doRamo("Cliente")}
                   </div>
                   <div className="text-xs text-muted-foreground">
                     {a.service?.name}, {precoDoAtendimento(a)}
@@ -1978,7 +1981,8 @@ function ApptCard({
   onMarcarRetorno?: (dia: string) => void;
   lojaId?: string;
 }) {
-  const descricao = `${a.client?.name ?? "Cliente"} às ${formatTimeBR(a.starts_at, fuso)}${
+  const doRamo = useTextoDoRamo();
+  const descricao = `${a.client?.name ?? doRamo("Cliente")} às ${formatTimeBR(a.starts_at, fuso)}${
     a.service?.name ? ` (${a.service.name})` : ""
   }`;
   return (
@@ -1990,7 +1994,7 @@ function ApptCard({
             {a.service?.name ?? "Serviço"}
           </div>
           <div className="text-sm text-muted-foreground">
-            {a.client?.name ?? "Cliente"}, {a.client?.phone ?? ""}
+            {a.client?.name ?? doRamo("Cliente")}, {a.client?.phone ?? ""}
           </div>
           <AtendidoDoHorario
             nome={a.atendido_nome}
@@ -2096,7 +2100,7 @@ function ApptCard({
                   <AbrirComanda
                     shopId={lojaId}
                     appointmentId={a.id}
-                    descricao={`${a.client?.name ?? "cliente"} às ${formatTimeBR(a.starts_at, fuso)}`}
+                    descricao={`${a.client?.name ?? doRamo("cliente")} às ${formatTimeBR(a.starts_at, fuso)}`}
                     onFaltaValorFinal={onFaltaValorFinal}
                   />
                 ) : null;

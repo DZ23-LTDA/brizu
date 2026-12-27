@@ -17,6 +17,7 @@ import { desfazerChegada } from "@/lib/agenda-v2.functions";
 import { MOTIVO_MINIMO_DESFAZER_CHEGADA, mensagemDoDesfazerChegada } from "@/lib/agenda-acoes";
 import { logger } from "@/lib/infra/logger";
 import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /**
  * "Desfazer chegada" no detalhe do atendimento (Agenda): para um "Chegou" registrado por
@@ -33,6 +34,7 @@ export function DesfazerChegada({
   descricao: string;
   onDesfeita?: () => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const desfazer = useServerFn(desfazerChegada);
   const [aberto, setAberto] = useState(false);
   const [motivo, setMotivo] = useState("");
@@ -87,7 +89,7 @@ export function DesfazerChegada({
               value={motivo}
               maxLength={500}
               onChange={(e) => setMotivo(e.target.value)}
-              placeholder="Ex.: o 'Chegou' foi marcado no cliente errado."
+              placeholder={doRamo("Ex.: o 'Chegou' foi marcado no cliente errado.")}
             />
           </div>
           <AlertDialogFooter>

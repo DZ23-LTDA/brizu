@@ -57,6 +57,7 @@ import { chaveDoEnvioGuardada, esquecerChaveDoEnvio } from "@/lib/comum/chave-de
 import { rotulo, PACOTE_VENDIDO } from "@/lib/comum/rotulos";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { relogioDaLoja } from "@/lib/shop-clock";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /**
  * O pedido de venda leva a mesma chave até o servidor responder que ela terminou, mesmo saindo da tela
@@ -114,6 +115,7 @@ type DadosDosPacotes = { sold: Sold[]; packages: Pkg[] };
 const SEM_PACOTES: DadosDosPacotes = { sold: [], packages: [] };
 
 function PacotesVendidosPage() {
+  const doRamo = useTextoDoRamo();
   const { shop } = useActiveShop({ kind: "admin" });
   const list = useServerFn(listClientPackages);
   const listPkgs = useServerFn(listShopPackages);
@@ -194,7 +196,7 @@ function PacotesVendidosPage() {
 
   async function handlePurchase() {
     if (!shop || !form.clientId || !form.packageId) {
-      toast.error("Selecione cliente e pacote");
+      toast.error(doRamo("Selecione cliente e pacote"));
       return;
     }
     if (!form.paymentMethod && !form.partes) {
@@ -275,7 +277,7 @@ function PacotesVendidosPage() {
             <Package className="h-6 w-6 text-primary" /> Pacotes Vendidos
           </h1>
           <p className="text-muted-foreground text-sm">
-            Registre vendas de pacotes e consuma sessões dos clientes.
+            {doRamo("Registre vendas de pacotes e consuma sessões dos clientes.")}
           </p>
           <p className="text-muted-foreground text-sm">
             A sessão usada gera comissão para quem atendeu, com a regra que está em Comissões.
@@ -294,10 +296,10 @@ function PacotesVendidosPage() {
             </DialogHeader>
             <div className="space-y-4">
               <div>
-                <Label>Cliente</Label>
+                <Label>{doRamo("Cliente")}</Label>
                 {busca.erro ? (
                   <AvisoDeErro
-                    mensagem="Não foi possível buscar os clientes."
+                    mensagem={doRamo("Não foi possível buscar os clientes.")}
                     onTentar={() => setReleitura((n) => n + 1)}
                     tentando={busca.lendo}
                   />
@@ -443,7 +445,8 @@ function PacotesVendidosPage() {
                 <div className="space-y-1">
                   <div className="font-medium">{s.service_packages?.name ?? "Pacote"}</div>
                   <div className="text-sm text-muted-foreground">
-                    Cliente: {s.clients?.name ?? "-"}, Comprado em{" "}
+                    {doRamo("Cliente: ")}
+                    {s.clients?.name ?? "-"}, Comprado em{" "}
                     {formatDateBR(s.purchased_at, relogioDaLoja(shop))}
                     {s.expires_at && `, Vence ${formatDateBR(s.expires_at, relogioDaLoja(shop))}`}
                   </div>
@@ -486,7 +489,7 @@ function PacotesVendidosPage() {
           pacote={{
             id: paraUsar.id,
             nome: paraUsar.service_packages?.name ?? "Pacote",
-            cliente: paraUsar.clients?.name ?? "cliente",
+            cliente: paraUsar.clients?.name ?? doRamo("cliente"),
             servicos: paraUsar.service_packages?.service_ids ?? [],
             semValor: paraUsar.price_paid_cents === 0,
           }}
@@ -515,7 +518,7 @@ function PacotesVendidosPage() {
         titulo="Cancelar este pacote?"
         descricao={
           paraCancelar &&
-          `O pacote “${paraCancelar.service_packages?.name ?? "Pacote"}” de ${paraCancelar.clients?.name ?? "um cliente"} será cancelado. Sobram ${paraCancelar.total_sessions - paraCancelar.sessions_used} de ${paraCancelar.total_sessions} sessões, que deixam de poder ser usadas.${paraCancelar.price_paid_cents > 0 ? " Cancelar não devolve o valor: para devolver, use “Pagamento”." : ""}`
+          `O pacote “${paraCancelar.service_packages?.name ?? "Pacote"}” de ${paraCancelar.clients?.name ?? doRamo("um cliente")} será cancelado. Sobram ${paraCancelar.total_sessions - paraCancelar.sessions_used} de ${paraCancelar.total_sessions} sessões, que deixam de poder ser usadas.${paraCancelar.price_paid_cents > 0 ? " Cancelar não devolve o valor: para devolver, use “Pagamento”." : ""}`
         }
         rotuloConfirmar="Cancelar pacote"
         rotuloCancelar="Voltar"

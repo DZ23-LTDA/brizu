@@ -3,6 +3,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
 import { formatCents, formatDateBR, formatTimeBR } from "@/lib/comum/format";
 import {
@@ -28,17 +29,18 @@ export function ListaDeDevolucoes({
   /** o que mais muda ao desfazer, além do dinheiro */
   avisoAoDesfazer?: string;
 }) {
+  const doRamo = useTextoDoRamo();
   const [desfazendo, setDesfazendo] = useState<Devolucao | null>(null);
   if (devolucoes.length === 0) return null;
   return (
     <>
-      <h3 className="text-sm font-medium">Devoluções ao cliente</h3>
+      <h3 className="text-sm font-medium">{doRamo("Devoluções ao cliente")}</h3>
       <ul className="divide-y">
         {devolucoes.map((d) => (
           <li key={d.id} className="flex items-start justify-between gap-3 py-3 text-sm">
             <div className="min-w-0 space-y-1">
               <p className="font-medium [overflow-wrap:anywhere]">
-                {d.motivo ?? "Motivo removido a pedido do cliente"}
+                {d.motivo ?? doRamo("Motivo removido a pedido do cliente")}
               </p>
               <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                 {d.feitaPor ?? "Pessoa sem nome no cadastro"}, {formatDateBR(d.feitaEm, fuso)} às{" "}

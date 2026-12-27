@@ -48,6 +48,7 @@ import {
 } from "lucide-react";
 import type { AppRoleStr } from "@/lib/plataforma/rbac.functions";
 import { podeAbrirRotaAdmin } from "@/lib/plataforma/rbac-matrix";
+import type { TextoDoRamo } from "@/lib/loja/ramos";
 
 export type NavLeaf = { to: string; label: string; icon: typeof LayoutDashboard; exact?: boolean };
 type NavGroup = {
@@ -130,6 +131,17 @@ export function filtrarNavPorAcesso(nav: NavEntry[], roles: AppRoleStr[]): NavEn
       return children.length ? { ...entry, children } : null;
     })
     .filter((entry): entry is NavEntry => entry !== null);
+}
+
+/** O menu com os nomes na palavra do ramo ("Pacientes" numa clínica). */
+export function menuDoRamo(nav: NavEntry[], doRamo: TextoDoRamo): NavEntry[] {
+  const rotulo = <T extends { label: string }>(item: T): T => ({
+    ...item,
+    label: doRamo(item.label),
+  });
+  return nav.map((e) =>
+    isGroup(e) ? { ...rotulo(e), children: e.children.map(rotulo) } : rotulo(e),
+  );
 }
 
 /**

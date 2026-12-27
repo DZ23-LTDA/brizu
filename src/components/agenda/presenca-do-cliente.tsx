@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { formatDateBR, formatTimeBR } from "@/lib/comum/format";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /**
  * O que o cliente disse sobre vir (resposta ao lembrete). Não é o status da
@@ -16,8 +17,9 @@ export function PresencaDoCliente({
   lembradoEm: string | null | undefined;
   inicio: string;
 }) {
+  const doRamo = useTextoDoRamo();
   if (encerrado) return null;
-  if (confirmadoEm) return <Badge variant="secondary">Cliente confirmou</Badge>;
+  if (confirmadoEm) return <Badge variant="secondary">{doRamo("Cliente confirmou")}</Badge>;
   if (!lembradoEm || new Date(inicio) <= new Date()) return null;
   return <Badge variant="outline">Sem resposta ao lembrete</Badge>;
 }
@@ -38,12 +40,13 @@ export function CanceladoPeloCliente({
   /** Fuso da loja (shops.timezone). */
   fuso: string;
 }) {
+  const doRamo = useTextoDoRamo();
   const canal = motivo && Object.hasOwn(CANAL, motivo) ? CANAL[motivo] : undefined;
   if (status !== "canceled" || !canal) return null;
   return (
     <span className="text-xs text-muted-foreground">
-      Cancelado pelo cliente ({canal})
-      {em ? `, ${formatDateBR(em, fuso)} às ${formatTimeBR(em, fuso)}` : ""}
+      {doRamo("Cancelado pelo cliente (")}
+      {canal}){em ? `, ${formatDateBR(em, fuso)} às ${formatTimeBR(em, fuso)}` : ""}
     </span>
   );
 }
@@ -61,10 +64,12 @@ export function RemarcadoPeloCliente({
   /** Fuso da loja (shops.timezone). */
   fuso: string;
 }) {
+  const doRamo = useTextoDoRamo();
   if (status === "canceled" || !em || por) return null;
   return (
     <span className="text-xs text-muted-foreground">
-      Remarcado pelo cliente, {formatDateBR(em, fuso)} às {formatTimeBR(em, fuso)}
+      {doRamo("Remarcado pelo cliente, ")}
+      {formatDateBR(em, fuso)} às {formatTimeBR(em, fuso)}
     </span>
   );
 }

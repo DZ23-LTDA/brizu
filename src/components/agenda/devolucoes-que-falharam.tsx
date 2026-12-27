@@ -5,6 +5,7 @@ import { PagamentoDoAgendamento } from "@/components/agenda/pagamento-do-agendam
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Button } from "@/components/ui/button";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { formatDateBR, formatTimeBR } from "@/lib/comum/format";
@@ -33,6 +34,7 @@ export function DevolucoesQueFalharam({
   /** Qualquer valor que muda quando a tela recarrega: relê o aviso. */
   atualizacao?: unknown;
 }) {
+  const doRamo = useTextoDoRamo();
   const { dados: falhas, iniciar } = useDadosDaLoja<Falha[]>(shopId, NENHUMA);
   const [erroEm, setErroEm] = useState<string | null>(null);
   const [versao, setVersao] = useState(0);
@@ -89,7 +91,7 @@ export function DevolucoesQueFalharam({
       </p>
       <ul className="space-y-3">
         {falhas.map((f) => {
-          const quem = `${f.cliente ?? "cliente"}${f.inicio ? `, ${formatDateBR(f.inicio, fuso)} às ${formatTimeBR(f.inicio, fuso)}` : ""}`;
+          const quem = `${f.cliente ?? doRamo("cliente")}${f.inicio ? `, ${formatDateBR(f.inicio, fuso)} às ${formatTimeBR(f.inicio, fuso)}` : ""}`;
           return (
             <li key={f.estorno_id} className="space-y-2">
               <p>
@@ -100,14 +102,17 @@ export function DevolucoesQueFalharam({
               </p>
               {f.contestacao === "aberta" ? (
                 <p className="text-muted-foreground">
-                  Aguarde: o cliente contestou este pagamento no banco. Você decide aqui quando o
-                  banco responder.
+                  {doRamo(
+                    "Aguarde: o cliente contestou este pagamento no banco. Você decide aqui quando o banco responder.",
+                  )}
                 </p>
               ) : f.pode_devolver ? (
                 <div className="flex flex-wrap items-center gap-2">
                   {f.contestacao === "perdida" ? (
                     <p className="w-full">
-                      O banco já devolveu este valor ao cliente. Não é preciso devolver de novo.
+                      {doRamo(
+                        "O banco já devolveu este valor ao cliente. Não é preciso devolver de novo.",
+                      )}
                     </p>
                   ) : (
                     <PagamentoDoAgendamento

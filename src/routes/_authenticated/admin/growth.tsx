@@ -30,6 +30,7 @@ import {
   somarDias,
   relogioDaLoja,
 } from "@/lib/shop-clock";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export const Route = createFileRoute("/_authenticated/admin/growth")({
   head: () => ({
@@ -115,6 +116,7 @@ function openMinutesForWeekday(rows: BusinessHourRow[], weekday: number): number
 }
 
 function GrowthAdvisorPage() {
+  const doRamo = useTextoDoRamo();
   const { shop } = useActiveShop({ kind: "admin" });
   const fuso = relogioDaLoja(shop);
   const [loading, setLoading] = useState(true);
@@ -353,7 +355,7 @@ function GrowthAdvisorPage() {
     if (kpis.atRisk > 0)
       out.push({
         tone: "warn",
-        text: `Você tem ${kpis.atRisk} clientes em risco: eles têm 2 ou mais visitas no histórico e nenhuma há mais de ${AT_RISK_DAYS} dias.`,
+        text: doRamo`Você tem ${kpis.atRisk} clientes em risco: eles têm 2 ou mais visitas no histórico e nenhuma há mais de ${AT_RISK_DAYS} dias.`,
       });
     if (kpis.potential > 100)
       out.push({
@@ -370,7 +372,7 @@ function GrowthAdvisorPage() {
     if (kpis.avgRating > 0 && kpis.avgRating < 4)
       out.push({
         tone: "warn",
-        text: `Avaliação média ${kpis.avgRating.toFixed(1)}★ nos últimos ${WINDOW_HISTORY_DAYS} dias; atenção à experiência do cliente.`,
+        text: doRamo`Avaliação média ${kpis.avgRating.toFixed(1)}★ nos últimos ${WINDOW_HISTORY_DAYS} dias; atenção à experiência do cliente.`,
       });
     if (kpis.mpConv > 0)
       out.push({
@@ -378,7 +380,7 @@ function GrowthAdvisorPage() {
         text: `Conversão no marketplace: ${kpis.mpConv.toFixed(1)}% (visualizações → agendamento, ${WINDOW_KPI_DAYS} dias).`,
       });
     return out;
-  }, [kpis]);
+  }, [kpis, doRamo]);
 
   // números de outra loja (troca em andamento) não aparecem: fica carregando
   if (loading || !shop || lojaDosDados !== shop.id) {
@@ -436,8 +438,9 @@ function GrowthAdvisorPage() {
           {/* O índice é uma régua interna com pesos escolhidos pelo produto.
               Sem essa nota, o número passa por medida objetiva de mercado. */}
           <p className="text-xs text-muted-foreground mt-2 max-w-[260px]">
-            Índice interno Brizu, pesos fixos: ocupação 30%, clientes recorrentes 20%, avaliação
-            20%, conversão da vitrine 15%, faturamento 15% (referência de R${" "}
+            {doRamo(
+              "Índice interno Brizu, pesos fixos: ocupação 30%, clientes recorrentes 20%, avaliação 20%, conversão da vitrine 15%, faturamento 15% (referência de R$",
+            )}{" "}
             {REVENUE_SCORE_TARGET.toLocaleString("pt-BR")}/mês). Não é comparação de mercado.
           </p>
         </Card>
@@ -467,13 +470,13 @@ function GrowthAdvisorPage() {
         />
         <Kpi
           icon={Users}
-          label="Clientes recorrentes"
+          label={doRamo("Clientes recorrentes")}
           value={String(kpis.recurring)}
           hint={`3+ visitas nos últimos ${WINDOW_HISTORY_DAYS} dias.`}
         />
         <Kpi
           icon={AlertTriangle}
-          label="Clientes em risco"
+          label={doRamo("Clientes em risco")}
           value={String(kpis.atRisk)}
           hint={`Sem visita há mais de ${AT_RISK_DAYS} dias.`}
         />

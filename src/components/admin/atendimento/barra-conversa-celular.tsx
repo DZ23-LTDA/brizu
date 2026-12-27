@@ -3,6 +3,7 @@ import { ArrowLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 import type { PainelNoCelular } from "./colunas-no-celular";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /** F11: barra do celular com conversa aberta: voltar à lista e trocar conversa/ficha. */
 export function BarraConversaNoCelular({
@@ -18,6 +19,7 @@ export function BarraConversaNoCelular({
   onVoltar: () => void;
   onTrocarPainel: (painel: PainelNoCelular) => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const vendoFicha = podeVerFicha && painel === "ficha";
   return (
     <div
@@ -37,7 +39,7 @@ export function BarraConversaNoCelular({
           size="sm"
           onClick={() => onTrocarPainel(vendoFicha ? "conversa" : "ficha")}
         >
-          {vendoFicha ? "Ver conversa" : "Ficha do cliente"}
+          {vendoFicha ? "Ver conversa" : doRamo("Ficha do cliente")}
         </Button>
       )}
     </div>

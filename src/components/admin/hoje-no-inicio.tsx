@@ -16,6 +16,7 @@ import {
 } from "@/lib/loja/inicio-hoje";
 import { horarioNaLoja, rotuloDia } from "@/lib/shop-clock";
 import { cn } from "@/lib/utils";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export function HojeNoInicio({
   agora,
@@ -125,6 +126,7 @@ function MarcaDeAgora({ agora, fuso }: { agora: Date; fuso: string }) {
 }
 
 function Linha({ atendimento: a, fuso }: { atendimento: AtendimentoDeHoje; fuso: string }) {
+  const doRamo = useTextoDoRamo();
   const def = getStatusDef(toUiStatus(a.status, a.checked_in_at));
   const Icone = def.icon;
   return (
@@ -132,7 +134,7 @@ function Linha({ atendimento: a, fuso }: { atendimento: AtendimentoDeHoje; fuso:
       <span className="shrink-0 font-bold tabular-nums">{horarioNaLoja(a.starts_at, fuso)}</span>
       <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <div className="min-w-0">
-          <p className="font-semibold break-words">{a.client?.name ?? "Cliente"}</p>
+          <p className="font-semibold break-words">{a.client?.name ?? doRamo("Cliente")}</p>
           <p className="text-xs break-words text-muted-foreground">
             {a.service?.name ?? "Serviço"}
           </p>

@@ -31,6 +31,7 @@ import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { baixarCsv, gerarCsv } from "@/lib/comum/csv";
 import { listCustomerReceipts, type CustomerReceipt } from "@/lib/financeiro/receivables.functions";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export const Route = createFileRoute("/_authenticated/admin/financeiro/recebimentos")({
   head: () => ({ meta: [{ title: "Pagamentos dos clientes — Brizu" }] }),
@@ -59,6 +60,7 @@ function csvDosRecebimentos(rows: CustomerReceipt[]): string {
 }
 
 function AdminRecebimentosPage() {
+  const doRamo = useTextoDoRamo();
   const { shop, loading: shopLoading, error: shopError } = useActiveShop({ kind: "admin" });
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<StatusFilter>("ALL");
@@ -92,7 +94,7 @@ function AdminRecebimentosPage() {
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-2">
           <DollarSign className="h-6 w-6 text-primary" aria-hidden="true" />
-          <h1 className="text-2xl font-bold">Pagamentos dos clientes</h1>
+          <h1 className="text-2xl font-bold">{doRamo("Pagamentos dos clientes")}</h1>
         </div>
         <Button
           variant="outline"
@@ -146,9 +148,9 @@ function AdminRecebimentosPage() {
                 aria-hidden="true"
               />
               <Input
-                placeholder="Buscar cliente ou método..."
+                placeholder={doRamo("Buscar cliente ou método...")}
                 className="pl-9"
-                aria-label="Buscar recebimentos por cliente ou método de pagamento"
+                aria-label={doRamo("Buscar recebimentos por cliente ou método de pagamento")}
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -196,9 +198,13 @@ function AdminRecebimentosPage() {
                 antes do fim dos 90 dias (PLANO-BRIZU 2.3h) */}
             <p className="text-sm text-muted-foreground" role="status">
               {query.data?.truncatedBy === "scan"
-                ? "A busca parou antes de percorrer os 90 dias e não achou nada até ali. Refine a busca (por exemplo, pelo nome do cliente) para procurar o restante."
+                ? doRamo(
+                    "A busca parou antes de percorrer os 90 dias e não achou nada até ali. Refine a busca (por exemplo, pelo nome do cliente) para procurar o restante.",
+                  )
                 : query.data?.truncatedBy === "limit"
-                  ? "Nenhum recebimento com esse filtro entre os 100 mais recentes. Refine a busca pelo nome do cliente ou pelo método para procurar nos 90 dias."
+                  ? doRamo(
+                      "Nenhum recebimento com esse filtro entre os 100 mais recentes. Refine a busca pelo nome do cliente ou pelo método para procurar nos 90 dias.",
+                    )
                   : "Nenhum recebimento encontrado nos últimos 90 dias com os filtros atuais."}
             </p>
           </div>
@@ -227,7 +233,7 @@ function AdminRecebimentosPage() {
                   </div>
                   <div className="min-w-0">
                     <div className="font-semibold text-sm truncate">
-                      {p.customer ?? "Cliente não identificado"}
+                      {p.customer ?? doRamo("Cliente não identificado")}
                     </div>
                     <div className="text-xs text-muted-foreground truncate">
                       {formatDateTimeLocal(p.date, relogioDaLoja(shop))}

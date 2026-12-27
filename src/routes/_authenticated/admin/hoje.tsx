@@ -58,6 +58,8 @@ import { SaidasPedidas } from "@/components/admin/saidas-pedidas";
 import { DevolucoesQueFalharam } from "@/components/agenda/devolucoes-que-falharam";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { AVISO_SESSAO_VENCIDA, mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
+import type { TextoDoRamo } from "@/lib/loja/ramos";
 
 export const Route = createFileRoute("/_authenticated/admin/hoje")({
   component: TodayOperationalPage,
@@ -80,6 +82,7 @@ type ApptRow = {
 const SEM_AGENDAMENTOS: ApptRow[] = [];
 
 function TodayOperationalPage() {
+  const doRamo = useTextoDoRamo();
   const { shop } = useActiveShop({ kind: "admin" });
   const fuso = relogioDaLoja(shop);
   // o dia é o da loja (não o do navegador nem o de Brasília) e vira sozinho à meia-noite dela:
@@ -126,7 +129,7 @@ function TodayOperationalPage() {
     const r = await marcarFalta({ gravarStatus: statusFn }, alvo.shopId, alvo.appointmentId);
     if (r.tipo === "status_falhou")
       toast.error("Não foi possível marcar a falta. Confira a conexão e tente de novo.");
-    else if (r.tipo === "status_recusado") toast.error(mensagemDoStatus(r.code));
+    else if (r.tipo === "status_recusado") toast.error(mensagemDoStatus(r.code, doRamo));
     else if (r.tipo === "sem_confirmacao") toast.warning(MENSAGEM_FALTA_SEM_CONFIRMACAO);
     else toast.success(mensagemDaFaltaRegistrada(r.valorGravado));
     void load();
@@ -179,7 +182,7 @@ function TodayOperationalPage() {
         shopId: shop.id,
         appointmentId: id,
         descricao: appt
-          ? `${appt.client?.name || "Cliente"} às ${formatTimeBR(appt.starts_at, fuso)}${
+          ? `${appt.client?.name || doRamo("Cliente")} às ${formatTimeBR(appt.starts_at, fuso)}${
               appt.service?.name ? ` (${appt.service.name})` : ""
             }`
           : "Atendimento selecionado",
@@ -192,7 +195,7 @@ function TodayOperationalPage() {
         shopId: shop.id,
         appointmentId: id,
         descricao: appt
-          ? `${appt.client?.name || "Cliente"} às ${formatTimeBR(appt.starts_at, fuso)}${
+          ? `${appt.client?.name || doRamo("Cliente")} às ${formatTimeBR(appt.starts_at, fuso)}${
               appt.service?.name ? ` (${appt.service.name})` : ""
             }`
           : "Atendimento selecionado",
@@ -220,7 +223,7 @@ function TodayOperationalPage() {
       shopId: shop.id,
       appointmentId: id,
       descricao: appt
-        ? `${appt.client?.name || "Cliente"} às ${formatTimeBR(appt.starts_at, fuso)}${
+        ? `${appt.client?.name || doRamo("Cliente")} às ${formatTimeBR(appt.starts_at, fuso)}${
             appt.service?.name ? ` (${appt.service.name})` : ""
           }`
         : "Atendimento selecionado",
@@ -247,7 +250,7 @@ function TodayOperationalPage() {
       return result;
     }
     if (!result.ok) {
-      toast.error(mensagemDoStatus(result.code));
+      toast.error(mensagemDoStatus(result.code, doRamo));
       void load();
       return result;
     }
@@ -429,7 +432,7 @@ function TodayOperationalPage() {
   );
 }
 
-function mensagemDoStatus(code: string): string {
+function mensagemDoStatus(code: string, doRamo: TextoDoRamo): string {
   return code === "INSUFFICIENT_STOCK"
     ? "Estoque insuficiente. Reponha o insumo antes de concluir o atendimento."
     : code === "LEGACY_COMPLETED"
@@ -445,7 +448,7 @@ function mensagemDoStatus(code: string): string {
               : code === "ABSENT"
                 ? MENSAGEM_PROFISSIONAL_AUSENTE
                 : code === "ARRIVED"
-                  ? MENSAGEM_CLIENTE_JA_CHEGOU
+                  ? doRamo(MENSAGEM_CLIENTE_JA_CHEGOU)
                   : code === "SESSION_EXPIRED"
                     ? MENSAGEM_SESSAO_EXPIRADA
                     : code === "PAYMENT_CHANGED"
@@ -473,6 +476,7 @@ function ApptOperationalCard({
   onFaltaValorFinal: (appointmentId: string) => void;
   onCheckIn: (id: string) => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const uiStatus = toUiStatus(appt.status, appt.checked_in_at);
   const statusDef = getStatusDef(uiStatus);
   const StatusIcon = statusDef.icon;
@@ -499,7 +503,9 @@ function ApptOperationalCard({
           {/* Main Info */}
           <div className="flex-1 p-4 flex flex-col justify-center min-w-0">
             <div className="flex items-start justify-between gap-2 mb-1">
-              <h3 className="font-bold text-lg truncate">{appt.client?.name || "Cliente Final"}</h3>
+              <h3 className="font-bold text-lg truncate">
+                {appt.client?.name || doRamo("Cliente")}
+              </h3>
               <div
                 className={cn(
                   "flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-bold border",
@@ -528,7 +534,7 @@ function ApptOperationalCard({
                 status: appt.status,
                 checked_in_at: appt.checked_in_at,
                 starts_at: appt.starts_at,
-                clientName: appt.client?.name || "cliente",
+                clientName: appt.client?.name || doRamo("cliente"),
               }}
               onAcao={(acao) => {
                 if (acao === "confirmar") onUpdate(appt.id, "confirmed");
@@ -542,7 +548,7 @@ function ApptOperationalCard({
                   <AbrirComanda
                     shopId={shopId}
                     appointmentId={appt.id}
-                    descricao={`${appt.client?.name || "cliente"} às ${formatTimeBR(appt.starts_at, fuso)}`}
+                    descricao={`${appt.client?.name || doRamo("cliente")} às ${formatTimeBR(appt.starts_at, fuso)}`}
                     onFaltaValorFinal={onFaltaValorFinal}
                   />
                 ) : null
@@ -554,7 +560,7 @@ function ApptOperationalCard({
           <HistoricoSobDemanda
             appointmentId={appt.id}
             fuso={fuso}
-            descricao={`${appt.client?.name || "cliente"} às ${formatTimeBR(appt.starts_at, fuso)}`}
+            descricao={`${appt.client?.name || doRamo("cliente")} às ${formatTimeBR(appt.starts_at, fuso)}`}
           />
         </div>
       </CardContent>

@@ -615,6 +615,10 @@ function PricingCard({
 
 const FAQ_ITEMS = [
   {
+    q: "Dá para usar com aulas em turma, como pilates e personal?",
+    a: "Não. Pilates e personal usam o Brizu para atendimento individual, com hora marcada, sem turmas nem matrículas.",
+  },
+  {
     q: "O Brizu é realmente grátis para testar?",
     a: `Sim. Você tem ${TRIAL_LABEL} de acesso total à plataforma, com todos os recursos liberados, sem precisar cadastrar cartão de crédito.`,
   },

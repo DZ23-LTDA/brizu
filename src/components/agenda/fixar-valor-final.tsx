@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -38,6 +39,7 @@ export function FixarValorFinal({
   onFixado: (alvo: AlvoDoValorFinal, concluir: boolean) => void;
 }) {
   const id = useId();
+  const doRamo = useTextoDoRamo();
   const confirmar = useServerFn(confirmarPrecoDoAtendimento);
   const [texto, setTexto] = useState(
     alvo.anunciado > 0 ? alvo.anunciado.toFixed(2).replace(".", ",") : "",
@@ -83,7 +85,7 @@ export function FixarValorFinal({
             <DialogDescription>
               {alvo.descricao}.{" "}
               {alvo.anunciado > 0
-                ? `O cliente viu "a partir de ${formatMoney(alvo.anunciado)}".`
+                ? doRamo`O cliente viu "a partir de ${formatMoney(alvo.anunciado)}".`
                 : "O preço ficou a combinar."}{" "}
               Depois de gravado, o valor não muda.
             </DialogDescription>

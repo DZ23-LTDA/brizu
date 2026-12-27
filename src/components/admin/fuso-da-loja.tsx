@@ -7,6 +7,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { mesmoRelogio, nomeDoFuso, relogiosParaEscolher } from "@/lib/loja/fuso-da-loja";
 import { horarioNaLoja } from "@/lib/shop-clock";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export type RespostaDoFuso = { escolhido: string | null; confirmadoEm: string | null };
 
@@ -30,6 +31,7 @@ export function FusoDaLoja({
   resposta: RespostaDoFuso;
   onResposta: (resposta: RespostaDoFuso) => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const id = useId();
   const [agora, setAgora] = useState(() => new Date());
   const [doMunicipio, setDoMunicipio] = useState<{ codigo: number; fuso: string } | null>(null);
@@ -151,7 +153,7 @@ export function FusoDaLoja({
           )}
         </p>
         <p className="text-sm text-muted-foreground">
-          É por este relógio que os clientes vão marcar horário.
+          {doRamo("É por este relógio que os clientes vão marcar horário.")}
         </p>
       </div>
       {lista ? (

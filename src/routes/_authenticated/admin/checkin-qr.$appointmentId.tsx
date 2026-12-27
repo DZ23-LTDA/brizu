@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ERRO_DO_CODIGO, SEM_CODIGO, lerEnderecoDoCheckin } from "@/lib/agenda/codigo-do-checkin";
 import { CODIGO_OCULTO, emSuporte } from "@/lib/conta/aba-do-suporte";
 import { relogioDaLoja } from "@/lib/shop-clock";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export const Route = createFileRoute("/_authenticated/admin/checkin-qr/$appointmentId")({
   component: CheckinQrPage,
@@ -24,6 +25,7 @@ type AppointmentInfo = {
 };
 
 function CheckinQrPage() {
+  const doRamo = useTextoDoRamo();
   const { appointmentId } = Route.useParams();
   // só agendamento da loja do CONTEXTO ATIVO: quem é da equipe de duas lojas, ativa na B,
   // não vê pelo id um agendamento da loja A (o RLS deixaria, por ser membro das duas)
@@ -136,7 +138,7 @@ function CheckinQrPage() {
           </div>
 
           <div className="space-y-1">
-            <div className="text-3xl font-bold">{apt.clients?.name ?? "Cliente"}</div>
+            <div className="text-3xl font-bold">{apt.clients?.name ?? doRamo("Cliente")}</div>
             <div className="text-lg text-status-neutro">{apt.services?.name ?? ""}</div>
             <div className="text-lg font-semibold">{when}</div>
           </div>

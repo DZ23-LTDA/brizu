@@ -4,6 +4,7 @@ import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { formatCents } from "@/lib/comum/format";
 import { reaisParaCentavos } from "@/lib/financeiro/dinheiro";
 import { createFileRoute } from "@tanstack/react-router";
+import { exemploDePremio } from "@/lib/loja/servicos-sugeridos";
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -61,6 +62,7 @@ import {
   type Nivel,
 } from "@/lib/clientes/loyalty-mensagens";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { useRamosDaTela, useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export const Route = createFileRoute("/_authenticated/admin/fidelidade")({
   head: () => ({ meta: [{ title: "Fidelidade — Brizu" }] }),
@@ -96,6 +98,7 @@ type Recompensa = {
 };
 
 function LoyaltyPage() {
+  const doRamo = useTextoDoRamo();
   const { shop } = useActiveShop({ kind: "admin" });
   const qc = useQueryClient();
   const setTierFn = useServerFn(setRewardMinTier);
@@ -122,7 +125,7 @@ function LoyaltyPage() {
     mutationFn: (v: { rewardId: string; minTier: Nivel }) =>
       setTierFn({ data: { shopId: shop!.id, rewardId: v.rewardId, minTier: v.minTier } }),
     onSuccess: () => {
-      toast.success("Recompensa liberada para todos os clientes.");
+      toast.success(doRamo("Recompensa liberada para todos os clientes."));
       qc.invalidateQueries({ queryKey: ["loyalty-rewards", shop?.id] });
     },
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
@@ -137,7 +140,7 @@ function LoyaltyPage() {
 
       <Tabs defaultValue="clientes">
         <TabsList>
-          <TabsTrigger value="clientes">Clientes</TabsTrigger>
+          <TabsTrigger value="clientes">{doRamo("Clientes")}</TabsTrigger>
           <TabsTrigger value="recompensas">Recompensas</TabsTrigger>
           <TabsTrigger value="resgates">Resgates</TabsTrigger>
         </TabsList>
@@ -145,7 +148,7 @@ function LoyaltyPage() {
         <TabsContent value="clientes" className="mt-4">
           <Input
             className="mb-3 max-w-sm"
-            aria-label="Buscar cliente por nome ou telefone"
+            aria-label={doRamo("Buscar cliente por nome ou telefone")}
             placeholder="Buscar por nome ou telefone"
             maxLength={TAMANHO_DA_BUSCA}
             value={contas.termo}
@@ -154,7 +157,7 @@ function LoyaltyPage() {
           {contas.erro ? (
             <AvisoDeErro
               className="mb-3"
-              mensagem="Não foi possível carregar os clientes da fidelidade."
+              mensagem={doRamo("Não foi possível carregar os clientes da fidelidade.")}
               onTentar={contas.tentar}
               tentando={contas.buscando}
             />
@@ -173,8 +176,8 @@ function LoyaltyPage() {
             {!contas.buscando && !contas.erro && contas.clientes.length === 0 && (
               <div className="p-8 text-center text-sm text-muted-foreground" role="status">
                 {contas.termo
-                  ? "Nenhum cliente encontrado."
-                  : "Nenhum cliente com saldo de pontos ainda."}
+                  ? doRamo("Nenhum cliente encontrado.")
+                  : doRamo("Nenhum cliente com saldo de pontos ainda.")}
               </div>
             )}
             <div className="divide-y divide-border">
@@ -198,7 +201,7 @@ function LoyaltyPage() {
             {contas.mais && (
               <p className="border-t border-border p-3 text-xs text-muted-foreground">
                 {contas.termo
-                  ? "Há mais clientes: continue digitando para achar."
+                  ? doRamo("Há mais clientes: continue digitando para achar.")
                   : `Mostrando ${CONTAS_NA_LISTA}, por pontos. Busque pelo nome ou telefone para achar os demais.`}
               </p>
             )}
@@ -236,7 +239,7 @@ function LoyaltyPage() {
                               variant="outline"
                               className="h-8"
                               disabled={mudarNivel.isPending}
-                              aria-label={`Liberar ${r.name} para todos os clientes (nível Bronze)`}
+                              aria-label={doRamo`Liberar ${r.name} para todos os clientes (nível Bronze)`}
                             >
                               Liberar para todos
                             </Button>
@@ -245,9 +248,10 @@ function LoyaltyPage() {
                             <AlertDialogHeader>
                               <AlertDialogTitle>Liberar “{r.name}” para todos?</AlertDialogTitle>
                               <AlertDialogDescription>
-                                O nível mínimo passa de {nomeDoNivel(r.min_tier)} para Bronze: a
-                                recompensa passa a valer para todos os clientes, com o mesmo custo.
-                                Esta tela não volta ao nível anterior.
+                                O nível mínimo passa de {nomeDoNivel(r.min_tier)}
+                                {doRamo(
+                                  " para Bronze: a recompensa passa a valer para todos os clientes, com o mesmo custo. Esta tela não volta ao nível anterior.",
+                                )}
                               </AlertDialogDescription>
                             </AlertDialogHeader>
                             <AlertDialogFooter>
@@ -358,6 +362,8 @@ function valorDeCashbackAceito(c: number): boolean {
 }
 
 function NovaRecompensaForm({ shopId }: { shopId: string }) {
+  const exemplo = exemploDePremio(useRamosDaTela());
+  const doRamo = useTextoDoRamo();
   const qc = useQueryClient();
   const createFn = useServerFn(createLoyaltyReward);
   const [kind, setKind] = useState<TipoDeRecompensa>("discount");
@@ -449,7 +455,7 @@ function NovaRecompensaForm({ shopId }: { shopId: string }) {
 
   return (
     <Card className="p-4 space-y-3">
-      <p className="text-sm text-muted-foreground">{NIVEIS_AINDA_NAO_SOBEM}</p>
+      <p className="text-sm text-muted-foreground">{doRamo(NIVEIS_AINDA_NAO_SOBEM)}</p>
       {/* travado enquanto a criação está em voo: a resposta não apaga um rascunho novo */}
       <fieldset disabled={criar.isPending} className="contents">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
@@ -459,7 +465,7 @@ function NovaRecompensaForm({ shopId }: { shopId: string }) {
               id="recompensa-nome"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="10% no próximo atendimento"
+              placeholder={exemplo}
             />
           </div>
           <div>
@@ -563,10 +569,12 @@ function NovaRecompensaForm({ shopId }: { shopId: string }) {
       </fieldset>
       <p className="text-xs text-muted-foreground">
         {kind === "discount" || kind === "service"
-          ? "Desconto e serviço de brinde só valem aplicados a um agendamento ativo do cliente."
+          ? doRamo(
+              "Desconto e serviço de brinde só valem aplicados a um agendamento ativo do cliente.",
+            )
           : kind === "product"
             ? "Produto ou brinde entregue no balcão."
-            : "O cliente usa o saldo de cashback dele."}
+            : doRamo("O cliente usa o saldo de cashback dele.")}
       </p>
     </Card>
   );
@@ -601,6 +609,7 @@ function RedeemPanel({
     >
   >;
 }) {
+  const doRamo = useTextoDoRamo();
   const qc = useQueryClient();
   const redeemFn = useServerFn(redeemReward);
   const listFn = useServerFn(listRedemptions);
@@ -671,7 +680,7 @@ function RedeemPanel({
       // o resgate muda o valor do agendamento: a lista é relida
       qc.invalidateQueries({ queryKey: ["loyalty-agendamentos", shopId] });
     },
-    onError: (e: Error) => toast.error(mensagemDeResgate(e.message)),
+    onError: (e: Error) => toast.error(doRamo(mensagemDeResgate(e.message))),
   });
 
   const podeResgatar =
@@ -682,7 +691,7 @@ function RedeemPanel({
       <Card className="p-4 space-y-3">
         <div className="grid grid-cols-1 md:grid-cols-[1fr_1fr_auto] gap-2">
           <div>
-            <Label onClick={() => campoDaBusca.current?.focus()}>Cliente</Label>
+            <Label onClick={() => campoDaBusca.current?.focus()}>{doRamo("Cliente")}</Label>
             <BuscaDeCliente
               busca={contas}
               campoRef={campoDaBusca}
@@ -697,7 +706,7 @@ function RedeemPanel({
             />
             {contas.erro ? (
               <AvisoDeErro
-                mensagem="Não foi possível carregar os clientes da fidelidade."
+                mensagem={doRamo("Não foi possível carregar os clientes da fidelidade.")}
                 onTentar={contas.tentar}
                 tentando={contas.buscando}
               />
@@ -742,21 +751,26 @@ function RedeemPanel({
           <div>
             <Label>Agendamento</Label>
             <p className="mb-1 text-xs text-muted-foreground">
-              Desconto e serviço de brinde só valem aplicados a um agendamento ativo do cliente
+              {doRamo(
+                "Desconto e serviço de brinde só valem aplicados a um agendamento ativo do cliente",
+              )}
               {recompensa?.kind === "service" ? ", do mesmo serviço da recompensa" : ""}.
             </p>
             {!clientId ? (
-              <p className="text-sm text-muted-foreground">Escolha o cliente primeiro.</p>
+              <p className="text-sm text-muted-foreground">
+                {doRamo("Escolha o cliente primeiro.")}
+              </p>
             ) : agendamentos.isLoading ? (
               <Loader2 className="h-4 w-4 animate-spin" aria-label="Carregando agendamentos" />
             ) : agendamentos.isError ? (
               <p role="alert" className="text-sm text-destructive">
-                Não foi possível carregar os agendamentos do cliente.
+                {doRamo("Não foi possível carregar os agendamentos do cliente.")}
               </p>
             ) : opcoes.length === 0 ? (
               <p role="status" className="text-sm">
-                O cliente não tem agendamento ativo que aceite esta recompensa. Agende antes de
-                resgatar.
+                {doRamo(
+                  "O cliente não tem agendamento ativo que aceite esta recompensa. Agende antes de resgatar.",
+                )}
               </p>
             ) : (
               <Select

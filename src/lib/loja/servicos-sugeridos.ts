@@ -3,7 +3,7 @@
  *
  * Só nome e duração: o preço é de quem atende, e nada é criado sem a escolha da pessoa.
  */
-import type { RamoId } from "@/lib/loja/ramos";
+import { ramoPrincipal, type RamoId } from "@/lib/loja/ramos";
 
 export type ServicoSugerido = {
   nome: string;
@@ -143,4 +143,12 @@ export function sugestoesParaRamos(ramos: readonly string[]): ServicoSugerido[] 
     }
   }
   return lista;
+}
+
+/** Exemplo de prêmio da fidelidade, com um serviço do ramo principal; sem ramo, um texto que serve a todos. */
+export function exemploDePremio(ramos: readonly unknown[] | null | undefined): string {
+  const principal = ramoPrincipal(ramos);
+  return principal
+    ? `10% em ${SERVICOS_SUGERIDOS[principal.id][0]!.nome}`
+    : "10% no próximo atendimento";
 }

@@ -3,6 +3,7 @@ import { ShieldAlert } from "lucide-react";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Button } from "@/components/ui/button";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { linkWhatsappHumano } from "@/lib/atendimento/whatsapp-humano";
@@ -73,6 +74,7 @@ export function ContestacoesDePagamento({
   /** Qualquer valor que muda quando a tela recarrega: relê o aviso. */
   atualizacao?: unknown;
 }) {
+  const doRamo = useTextoDoRamo();
   const { dados, iniciar } = useDadosDaLoja<Leitura>(shopId, NADA);
   const [erroEm, setErroEm] = useState<string | null>(null);
   const [versao, setVersao] = useState(0);
@@ -119,19 +121,19 @@ export function ContestacoesDePagamento({
       {saldo ? <p>{textoDoSaldo(saldo, fuso)}</p> : null}
       <ul className="space-y-3">
         {contestacoes.map((c) => {
-          const quem = `${c.cliente ?? "cliente"}${c.inicio ? `, ${formatDateBR(c.inicio, fuso)} às ${formatTimeBR(c.inicio, fuso)}` : ""}`;
+          const quem = `${c.cliente ?? doRamo("cliente")}${c.inicio ? `, ${formatDateBR(c.inicio, fuso)} às ${formatTimeBR(c.inicio, fuso)}` : ""}`;
           return (
             <li key={c.contestacao_id} className="space-y-2">
               <p>
-                {formatarReais(c.valor_cents)} de {quem}. {textoDa(c)}
+                {formatarReais(c.valor_cents)} de {quem}. {doRamo(textoDa(c))}
               </p>
               {c.pede_provas && c.provas_ate ? (
                 <>
                   <p>
-                    Mande ao Brizu até {formatDateBR(c.provas_ate, fuso)} o que comprova o
-                    atendimento: conversa, confirmação do horário ou, se o cliente autorizou, foto
-                    do serviço. Não mande ficha de saúde. Sem resposta, a chance de perder a
-                    contestação é maior.
+                    Mande ao Brizu até {formatDateBR(c.provas_ate, fuso)}{" "}
+                    {doRamo(
+                      "o que comprova o atendimento: conversa, confirmação do horário ou, se o cliente autorizou, foto do serviço. Não mande ficha de saúde. Sem resposta, a chance de perder a contestação é maior.",
+                    )}
                   </p>
                   <Button asChild size="sm" variant="outline">
                     <a

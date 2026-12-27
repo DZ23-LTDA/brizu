@@ -51,6 +51,7 @@ import { useAtendimentosDeHoje } from "@/hooks/use-atendimentos-de-hoje";
 import { SeletorDePeriodo, type Periodo } from "@/components/admin/seletor-de-periodo";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { relogioDaLoja } from "@/lib/shop-clock";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /** Quanto o resto do Início espera o bloco Hoje antes de aparecer mesmo assim. */
 const ESPERA_MAXIMA_DO_HOJE_MS = 4000;
@@ -60,6 +61,7 @@ export const Route = createFileRoute("/_authenticated/admin/")({
 });
 
 function AdminDashboard() {
+  const doRamo = useTextoDoRamo();
   const { user } = useAuth();
   // PH-08: o nome do perfil (ou do cadastro); sem nome, "Olá!", nunca o e-mail
   const nomeDoPerfil = useQuery({
@@ -165,7 +167,7 @@ function AdminDashboard() {
 
         if (cancelled) return;
 
-        if (clients.error) throw new Error("Erro ao carregar clientes");
+        if (clients.error) throw new Error(doRamo("Erro ao carregar clientes"));
 
         const noShowRate = taxaDeFaltas(periodList);
 
@@ -199,7 +201,7 @@ function AdminDashboard() {
     return () => {
       cancelled = true;
     };
-  }, [shop, loadingShop, carregandoContextos, veFaturamento, period, tentativa]);
+  }, [shop, loadingShop, carregandoContextos, veFaturamento, period, tentativa, doRamo]);
 
   if (!loadingShop && !shop) {
     return (
@@ -359,7 +361,8 @@ function AdminDashboard() {
             <Card className="border-gold/5 overflow-hidden">
               <CardHeader className="pb-2 border-b border-border/50 bg-muted/20">
                 <CardTitle className="titulo-cartao flex items-center gap-2">
-                  <Brain className="h-4 w-4 text-gold-ink" /> Clientes e faltas
+                  <Brain className="h-4 w-4 text-gold-ink" />
+                  {doRamo(" Clientes e faltas")}
                 </CardTitle>
               </CardHeader>
               <CardContent className="pt-6 space-y-4">
@@ -374,7 +377,9 @@ function AdminDashboard() {
                     </p>
                   </div>
                   <div className="space-y-1">
-                    <p className="text-xs text-muted-foreground font-bold">Clientes cadastrados</p>
+                    <p className="text-xs text-muted-foreground font-bold">
+                      {doRamo("Clientes cadastrados")}
+                    </p>
                     <p className="text-xl font-bold">{indicador((s) => String(s.clientsCount))}</p>
                   </div>
                 </div>
@@ -404,7 +409,9 @@ function AdminDashboard() {
                   Vitrine digital e agendamento
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  Seu link exclusivo para clientes agendarem direto pelo WhatsApp ou Instagram.
+                  {doRamo(
+                    "Seu link exclusivo para clientes agendarem direto pelo WhatsApp ou Instagram.",
+                  )}
                 </p>
               </div>
               {/* largura mínima só do md para cima: a 390 px sobravam ~310 px úteis (PLANO-BRIZU 2.3e) */}
@@ -494,6 +501,7 @@ function IntegrationHealthItem({
 }
 
 function QuickAccess() {
+  const doRamo = useTextoDoRamo();
   const { user } = useAuth();
   const { favs, reorder } = useFavorites(user?.id);
   const [dragIdx, setDragIdx] = useState<number | null>(null);
@@ -594,7 +602,9 @@ function QuickAccess() {
             >
               <Link to={to} className="flex flex-col items-center gap-1.5 px-2 py-3 text-center">
                 <Icon className="h-5 w-5 text-primary" />
-                <span className="text-xs font-medium leading-tight line-clamp-2">{leaf.label}</span>
+                <span className="text-xs font-medium leading-tight line-clamp-2">
+                  {doRamo(leaf.label)}
+                </span>
               </Link>
               <GripVertical className="absolute top-1 right-1 h-3 w-3 text-muted-foreground/40 opacity-0 group-hover:opacity-100 pointer-events-none" />
             </div>

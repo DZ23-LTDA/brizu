@@ -23,6 +23,7 @@ import {
   respostasDoFormulario,
 } from "@/lib/clientes/ficha-saude-formulario";
 import { gravarFichaDeSaude, lerFichaDeSaude } from "@/lib/clientes/ficha-saude-rpc";
+import { textoDoRamo } from "@/lib/loja/ramos";
 import { useOnline } from "@/lib/comum/conexao";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import {
@@ -154,6 +155,7 @@ export function FichaDeSaude({
   onPendente: (pendente: boolean) => void;
 }) {
   const online = useOnline();
+  const doRamo = textoDoRamo(ramos);
   const blocos = blocosDaEmpresa(ramos);
   // `base` é a versão que deu origem ao que está na tela
   const [rascunho, setRascunho] = useState<{ base: string | null; form: FormularioDeSaude } | null>(
@@ -313,7 +315,7 @@ export function FichaDeSaude({
       {vigente && (
         <p className="text-xs text-muted-foreground">
           Atualizada em {quando(vigente.preenchidaEm, fuso)}
-          {vigente.origem === "cliente" ? ", pelo cliente" : ""}.
+          {vigente.origem === "cliente" ? doRamo(", pelo cliente") : ""}.
         </p>
       )}
       {vigente?.legado && (
@@ -432,7 +434,7 @@ export function FichaDeSaude({
                   onClick={() => setAntiga((a) => (a === v.id ? null : v.id))}
                 >
                   {quando(v.preenchidaEm, fuso)}
-                  {v.origem === "cliente" ? ", pelo cliente" : ""}
+                  {v.origem === "cliente" ? doRamo(", pelo cliente") : ""}
                 </button>
                 {antiga === v.id && (
                   <p role="status" className="pb-2 text-sm text-muted-foreground">

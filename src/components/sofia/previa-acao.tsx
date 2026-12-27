@@ -13,6 +13,8 @@ import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { cancelarAcaoSofiaFn, confirmarAcaoSofia } from "@/lib/sofia/sofia-acao-agenda.functions";
 import { TEXTOS_DO_PAGO } from "@/lib/financeiro/pago-no-cancelamento";
 import type { AcaoAgenda, PreviaAcao } from "./previa-acao-dados";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
+import type { TextoDoRamo } from "@/lib/loja/ramos";
 
 const TITULO: Record<AcaoAgenda, string> = {
   agendar: "Agendar",
@@ -67,7 +69,7 @@ const MOTIVOS: Record<string, string> = {
   conferencia_indisponivel:
     "Não foi possível conferir o pedido agora. Nada foi feito; peça à Sofia de novo.",
   cancelamento_pelo_cliente_indisponivel:
-    "O cancelamento pelo cliente é feito na área do cliente, com a política do estabelecimento. Nada foi feito.",
+    "O cancelamento pelo cliente é feito no aplicativo, com a política do estabelecimento. Nada foi feito.",
 };
 
 function hora(iso: unknown, fuso: string): string {
@@ -77,14 +79,14 @@ function hora(iso: unknown, fuso: string): string {
   return formatDateTimeLocal(new Date(t), fuso);
 }
 
-function linhas(p: PreviaAcao, fuso: string): string[] {
+function linhas(p: PreviaAcao, fuso: string, doRamo: TextoDoRamo): string[] {
   const r = p.resumo;
   const quando = (iso: unknown) => hora(iso, fuso);
   const txt = (v: unknown) => (typeof v === "string" && v ? v : null);
   const saida: string[] = [];
   if (txt(r.servico)) saida.push(`Serviço: ${r.servico}`);
   if (txt(r.profissional)) saida.push(`Profissional: ${r.profissional}`);
-  if (txt(r.cliente)) saida.push(`Cliente: ${r.cliente}`);
+  if (txt(r.cliente)) saida.push(doRamo`Cliente: ${r.cliente}`);
   if (p.acao === "remarcar") {
     if (quando(r.de)) saida.push(`De: ${quando(r.de)}`);
     if (quando(r.para)) saida.push(`Para: ${quando(r.para)}`);
@@ -115,6 +117,7 @@ export function CartaoPreviaAcao({
   fuso: string;
   threadId: string;
 }) {
+  const doRamo = useTextoDoRamo();
   const confirmar = useServerFn(confirmarAcaoSofia);
   const cancelar = useServerFn(cancelarAcaoSofiaFn);
   const [estado, setEstado] = useState<
@@ -203,7 +206,7 @@ export function CartaoPreviaAcao({
         <CalendarCheck className="h-3.5 w-3.5" /> {TITULO[previa.acao]}
       </div>
       <ul className="mb-2 space-y-0.5">
-        {linhas(previa, fuso).map((l) => (
+        {linhas(previa, fuso, doRamo).map((l) => (
           <li key={l}>{l}</li>
         ))}
       </ul>
@@ -245,7 +248,7 @@ export function CartaoPreviaAcao({
             <> Não peça de novo: confira na Agenda (o registro desta confirmação falhou).</>
           )}
           {estado.fase === "cancelado" && "Prévia descartada. Nada foi feito."}
-          {estado.fase === "recusado" && estado.texto}
+          {estado.fase === "recusado" && doRamo(estado.texto)}
         </div>
       )}
     </div>

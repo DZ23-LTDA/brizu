@@ -18,6 +18,7 @@ import {
   ehConflitoDeGravacao,
   mensagemDaConciliacao,
 } from "@/lib/clientes/conciliacao-de-telefones";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import { formatPhone } from "@/lib/comum/format";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { MENSAGEM_TELEFONE_INVALIDO, telefoneNacional } from "@/lib/comum/phone";
@@ -32,6 +33,7 @@ export function CorrigirTelefoneDialog({
   cliente: { id: string; name: string; phone: string } | null;
   onOpenChange: (aberto: boolean) => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const qc = useQueryClient();
   const idCampo = useId();
   const [telefone, setTelefone] = useState("");
@@ -70,8 +72,10 @@ export function CorrigirTelefoneDialog({
         void qc.invalidateQueries({ queryKey: ["clientes", shopId] });
       }
       setErro(
-        mensagemDaConciliacao(e) ??
-          mensagemDeErroParaTela(e, "Não foi possível corrigir o telefone. Tente de novo."),
+        doRamo(
+          mensagemDaConciliacao(e) ??
+            mensagemDeErroParaTela(e, "Não foi possível corrigir o telefone. Tente de novo."),
+        ),
       );
     } finally {
       setSalvando(false);

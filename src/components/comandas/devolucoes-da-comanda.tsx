@@ -37,6 +37,7 @@ import { centavosDoCampo, centavosParaTexto } from "@/lib/financeiro/dinheiro";
 import { FORMAS_DO_BALCAO } from "@/lib/financeiro/formas-de-pagamento";
 import { devolverGorjeta, TEXTOS_DA_GORJETA } from "@/lib/financeiro/gorjetas";
 import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /**
  * A leitura da contestação, feita toda vez que a janela abre: a da tela pode ser antiga. Confirmar espera por ela;
@@ -77,6 +78,7 @@ export function DevolucoesDaComanda({
   /** pessoa e papel de quem lê: entra na chave do cache */
   acesso: string;
 }) {
+  const doRamo = useTextoDoRamo();
   const qc = useQueryClient();
   const chaveDoCache = ["comanda-devolucoes", shopId, comandaId, acesso];
   const leitura = useQuery({ queryKey: chaveDoCache, queryFn: () => lerDevolucoes(comandaId) });
@@ -203,7 +205,7 @@ export function DevolucoesDaComanda({
   return (
     <>
       {listaDeGorjetas}
-      <section aria-label="Devoluções ao cliente" className="space-y-3 border-t pt-4">
+      <section aria-label={doRamo("Devoluções ao cliente")} className="space-y-3 border-t pt-4">
         <ListaDeDevolucoes
           devolucoes={devolucoes}
           podeDevolver={podeDevolver}
@@ -223,14 +225,15 @@ export function DevolucoesDaComanda({
 
         {temSaldo ? (
           <Button variant="outline" onClick={abrir}>
-            <Undo2 className="mr-1 h-4 w-4" aria-hidden="true" /> Devolver ao cliente
+            <Undo2 className="mr-1 h-4 w-4" aria-hidden="true" />
+            {doRamo(" Devolver ao cliente")}
           </Button>
         ) : null}
 
         <Dialog open={aberto} onOpenChange={(v) => !enviando && setAberto(v)}>
           <DialogContent>
             <DialogHeader>
-              <DialogTitle>Devolver ao cliente</DialogTitle>
+              <DialogTitle>{doRamo("Devolver ao cliente")}</DialogTitle>
               <DialogDescription>
                 É possível devolver até {formatCents(saldo)}. A saída entra hoje no Financeiro, e a
                 venda continua no dia dela.

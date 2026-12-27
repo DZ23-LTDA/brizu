@@ -23,6 +23,7 @@ import {
   type ClienteDoCartao,
   type Selo,
 } from "@/components/agenda/selos-agendamento";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export type TimelineAppt = {
   id: string;
@@ -117,6 +118,7 @@ export function TimelineDay({
   /** atendimento aberto por um link: ganha um contorno */
   destacadoId?: string | null;
 }) {
+  const doRamo = useTextoDoRamo();
   const agora = useAgora();
   const arrasta = useArrastoNaAgenda();
   const linhaAgora = posicaoDoAgora(agora, date, startHour, endHour, fuso);
@@ -356,7 +358,7 @@ export function TimelineDay({
                       const ocupado = cobre !== null;
                       const ehAtiva = ativa.col === prof.id && ativa.i === i;
                       const nome = ocupado
-                        ? `${prof.name}, ${t}, ocupado: ${cobre.client?.name ?? "Cliente"}${
+                        ? `${prof.name}, ${t}, ocupado: ${cobre.client?.name ?? doRamo("Cliente")}${
                             cobre.service?.name ? ` (${cobre.service.name})` : ""
                           }`
                         : `${prof.name}, ${t}, livre`;
@@ -530,24 +532,27 @@ function CartaoConteudo({
   clubeLigado: boolean;
   lojaId: string | null;
 }) {
+  const doRamo = useTextoDoRamo();
   const selos = selosDoCliente(a.client, dia, clubeLigado, new Date(), lojaId);
   const duracao = rotuloDuracao(a.starts_at, a.ends_at);
   const texto = STATUS_TEXT[a.status];
   return (
     <>
       <div className="flex items-center gap-1">
-        <span className={cn("truncate font-semibold", texto)}>{a.client?.name ?? "Cliente"}</span>
+        <span className={cn("truncate font-semibold", texto)}>
+          {a.client?.name ?? doRamo("Cliente")}
+        </span>
         {selos.map((s) => {
           const Icone = ICONE_SELO[s];
           return (
             <span
               key={s}
-              title={ROTULO_SELO[s]}
+              title={doRamo(ROTULO_SELO[s])}
               data-selo={s}
               className={cn("inline-flex shrink-0", texto)}
             >
               <Icone className="h-3 w-3" aria-hidden="true" />
-              <span className="sr-only">{ROTULO_SELO[s]}</span>
+              <span className="sr-only">{doRamo(ROTULO_SELO[s])}</span>
             </span>
           );
         })}

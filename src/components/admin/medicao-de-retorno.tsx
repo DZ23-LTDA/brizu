@@ -10,8 +10,10 @@ import {
   PASSOS_DO_AGENDAMENTO,
   type Medicao,
 } from "@/lib/clientes/medicao-de-retorno";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 function Volta({ medicao }: { medicao: Medicao }) {
+  const doRamo = useTextoDoRamo();
   const { clientes, voltaram } = medicao;
   return (
     <section aria-labelledby="medicao-volta" className="space-y-1">
@@ -26,11 +28,12 @@ function Volta({ medicao }: { medicao: Medicao }) {
         <>
           <p className="text-xl font-bold">{Math.round((voltaram / clientes) * 100)}%</p>
           <p className="text-sm">
-            {voltaram} de {clientes} {clientes === 1 ? "cliente voltou" : "clientes voltaram"}.
+            {voltaram} de {clientes}{" "}
+            {clientes === 1 ? doRamo("cliente voltou") : doRamo("clientes voltaram")}.
           </p>
           {clientes < AMOSTRA_MINIMA && (
             <p className="text-xs text-muted-foreground">
-              Poucos clientes: a porcentagem ainda muda muito.
+              {doRamo("Poucos clientes: a porcentagem ainda muda muito.")}
             </p>
           )}
         </>

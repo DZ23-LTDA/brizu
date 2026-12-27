@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { RefreshCw, Loader2, Trophy, Brain } from "lucide-react";
 import { Conv } from "./types";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 interface Customer360Props {
   conv: Conv;
@@ -68,6 +69,7 @@ function useStatusCrm(clientId: string | null, shopId: string) {
 }
 
 export function Customer360({ conv, shopId, onAnalyze, analyzing }: Customer360Props) {
+  const doRamo = useTextoDoRamo();
   const temp = conv.ai_temperature ? TEMP_META[conv.ai_temperature] : null;
   const crm = useStatusCrm(conv.client_id, shopId);
 
@@ -131,7 +133,7 @@ export function Customer360({ conv, shopId, onAnalyze, analyzing }: Customer360P
         <h4 className="text-xs font-bold text-muted-foreground">Status CRM</h4>
         {!conv.client_id ? (
           <p className="text-xs text-muted-foreground">
-            Contato ainda sem cadastro de cliente neste estabelecimento.
+            {doRamo("Contato ainda sem cadastro de cliente neste estabelecimento.")}
           </p>
         ) : crm.isLoading ? (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -141,7 +143,9 @@ export function Customer360({ conv, shopId, onAnalyze, analyzing }: Customer360P
           <p className="text-xs text-status-faltou-fg">Não foi possível carregar o histórico.</p>
         ) : !crm.data ? (
           <p className="text-xs text-muted-foreground">
-            O histórico do cliente fica visível para a administração, a gerência e a recepção.
+            {doRamo(
+              "O histórico do cliente fica visível para a administração, a gerência e a recepção.",
+            )}
           </p>
         ) : (
           <div className="space-y-2">
