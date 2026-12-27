@@ -182,7 +182,7 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
           supabaseAdmin.rpc as unknown as (
             nome: string,
             args: Record<string, unknown>,
-          ) => ReturnType<typeof supabaseAdmin.rpc>
+          ) => PromiseLike<{ data: unknown; error: { message: string; code?: string } | null }>
         )("book_appointment_whatsapp", {
           ...paramsConvidado,
           // a mesma forma canônica usada na chave e na checagem durável

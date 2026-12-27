@@ -164,10 +164,12 @@ export const excluirMinhaConta = createServerFn({ method: "POST" })
     // conta e SÓ ENTÃO apaga as fotos. Se a conta não sair (vínculo criado no
     // meio, falha), o registro é cancelado e as fotos ficam como estavam.
     // .bind: a função solta perde o this do cliente (supabase-js usa this.rest)
-    const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
-      nome: string,
-      args: Record<string, unknown>,
-    ) => Promise<{ data: unknown; error: { message: string } | null }>;
+    const rpc = (
+      supabaseAdmin.rpc as unknown as (
+        nome: string,
+        args: Record<string, unknown>,
+      ) => Promise<{ data: unknown; error: { message: string } | null }>
+    ).bind(supabaseAdmin);
     // a reserva das fotos vale da conferência até a conta sair: nenhum envio
     // de foto entra no meio (uma foto nova ficaria no ar com a conta apagada)
     const reserva = await reservarFotos(userId);

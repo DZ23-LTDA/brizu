@@ -6,8 +6,9 @@ type Rpc = (
   nome: string,
   args: Record<string, unknown>,
 ) => Promise<{ data: unknown; error: { message: string } | null }>;
-// .bind: a função solta perde o this do cliente (supabase-js usa this.rest)
-const rpc = () => supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as Rpc;
+// .bind: a função solta perde o this do cliente (supabase-js usa this.rest). O tipo troca antes: com tantas funções no banco,
+// o do bind passa do limite do TypeScript (TS2589)
+const rpc = () => (supabaseAdmin.rpc as unknown as Rpc).bind(supabaseAdmin);
 
 const COLUNA_CAMINHO: Record<TipoDeFoto, "foto_profissional_caminho" | "foto_cliente_caminho"> = {
   profissional: "foto_profissional_caminho",

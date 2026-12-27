@@ -158,10 +158,12 @@ export const platformConcluirPedidoDeExclusao = createServerFn({ method: "POST" 
     }
 
     // .bind: a função solta perde o this do cliente (supabase-js usa this.rest)
-    const rpc = supabaseAdmin.rpc.bind(supabaseAdmin) as unknown as (
-      nome: string,
-      args: Record<string, unknown>,
-    ) => Promise<{ data: unknown; error: { message: string } | null }>;
+    const rpc = (
+      supabaseAdmin.rpc as unknown as (
+        nome: string,
+        args: Record<string, unknown>,
+      ) => Promise<{ data: unknown; error: { message: string } | null }>
+    ).bind(supabaseAdmin);
     const args = {
       _pedido_id: data.id,
       // a auditoria é gravada pela própria função, na mesma transação
