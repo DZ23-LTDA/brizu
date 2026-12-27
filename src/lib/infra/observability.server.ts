@@ -1,6 +1,6 @@
 // Server-only observability helper: structured error logging + DB persistence.
 // Use in catch blocks of payments, webhooks, agenda. Best-effort: never throws.
-import { limparTexto } from "@/lib/infra/limpar-dado-pessoal";
+import { limparTexto, nomeDeCampoSensivel } from "@/lib/infra/limpar-dado-pessoal";
 import { logger as baseLogger } from "@/lib/infra/logger";
 
 const SENSITIVE_KEYS =
@@ -65,7 +65,7 @@ function maskValue(v: unknown): unknown {
 function maskObject(obj: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(obj)) {
-    out[k] = SENSITIVE_KEYS.test(k) ? "[REDACTED]" : maskValue(v);
+    out[k] = SENSITIVE_KEYS.test(k) || nomeDeCampoSensivel(k) ? "[REDACTED]" : maskValue(v);
   }
   return out;
 }

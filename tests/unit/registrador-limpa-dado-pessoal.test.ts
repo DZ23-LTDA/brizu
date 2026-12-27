@@ -283,3 +283,14 @@ it("100 mil caracteres de dígitos, espaços e parênteses não travam a limpeza
     expect(performance.now() - inicio).toBeLessThan(2000);
   }
 });
+
+it("o contexto guardado em error_logs oculta os mesmos nomes de campo que o registrador", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  await reportError("qa-contexto", new Error("falhou"), {
+    extra: { customerName: "Pessoa Exemplo", phone_number: 5511999999999, credential: "opaca-123" },
+  });
+
+  const texto = JSON.stringify(gravados.at(-1));
+  expect(texto).toContain("qa-contexto");
+  expect(texto).not.toMatch(/Pessoa Exemplo|5511999999999|opaca-123/);
+});

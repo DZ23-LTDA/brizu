@@ -16,7 +16,9 @@ const NO_ENDERECO =
   /([?&#](?:token|access_token|refresh_token|apikey|key|code|secret|client_secret|session|t|state|sig|signature)=|\b(?:password|senha|secret|api[_-]?key)=|\/(?:sair|convite|horario|ativar|checkin)\/)[\w.~%+/=-]{6,}/gi;
 /** campo cujo nome já diz que o valor não se grava, tenha o formato que tiver */
 const CHAVE_SECRETA =
-  /^(authorization|cookie|cpf|cnpj|card|cvv|cvc|nome|(full|first|last|client|customer|user|display)_?name|birth_?date|mobile(_?number)?|phone|telefone|whatsapp|birthday|email)$|(secret|token|password|senha|api[_-]?key|service[_-]?role[_-]?key)$/i;
+  /^(authorization|cookie|cpf|cnpj|card|cvv|cvc|nome|(full|first|last|client|customer|user|display)_?name|birth_?date|mobile(_?number)?|phone(_?number)?|credential|telefone|whatsapp|birthday|email)$|(secret|token|password|senha|api[_-]?key|service[_-]?role[_-]?key)$/i;
+/** o mesmo critério para quem mascara por conta própria (o que vai para error_logs) */
+export const nomeDeCampoSensivel = (nome: string): boolean => CHAVE_SECRETA.test(nome);
 /** `Key (colunas)=(valores)` e `Failing row contains (valores)`: as colunas ficam */
 const CITADO_PELO_BANCO = /(\)=|contains )\((?:[^()]|\([^()]*\))*\)/g;
 /** id e data ou hora vêm primeiro na alternância para não serem lidos como número */
