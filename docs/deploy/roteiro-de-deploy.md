@@ -3451,15 +3451,17 @@ Foto pequena era guardada como saiu do celular, com o lugar onde foi tirada dent
 capa, qualquer pessoa podia ler: para quem atende em casa, era o endereço. Agora o servidor corta esses dados de toda
 foto antes de guardar, e a migração impede o envio direto ao Storage, que passaria por fora.
 
-- **Ordem:** na janela, com o app parado, como as outras. Fora dela, app novo antes: com a migração e o app antigo, o envio
-  de foto falha.
-- **Abas antigas:** quem estiver com o painel aberto desde antes precisa recarregar a página para enviar foto.
+- **Ordem:** app novo e migração sobem juntos, na janela com o app parado. Se só a migração entrar, o app antigo não
+  consegue mais enviar foto e a frase dele engana: Galeria e Configurações dizem "Você não tem permissão para fazer isso
+  nesta loja."; o assistente diz "Envie uma foto JPEG, PNG ou WebP de até 10 MB.".
+- **Abas antigas:** quem estiver com o painel aberto desde antes vê essas mesmas frases até recarregar a página.
 - **Depois da migração:** o passo 178 do `pos-voo-migracoes.sql` responde `ok`.
 - **Fotos que já existem, uma vez só, depois da migração:** com `SUPABASE_URL` e `SUPABASE_SERVICE_ROLE_KEY` no ambiente e um
   backup recente do Storage, rode `node scripts/cutover/limpar-fotos-antigas.mjs` (só mostra) e, conferida a lista, de novo com
   `--aplicar`. As linhas `SEM USO` são fotos que nenhum estabelecimento usa mais: ele limpa, mas não apaga.
   Cada linha `NÃO LIMPA` (AVIF, arquivo danificado) pede enviar a foto de novo ou apagar. Rode outra vez: tem de dizer
   `0 com metadados`. Cópias em cache somem quando o prazo delas vence.
+- **Limite conhecido:** PDF enviado pelo WhatsApp sai como está e pode revelar o autor e o programa que o criou.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003438-desfaz-fotos-so-pelo-servidor.sql`. As fotos limpas continuam limpas.
 
 ### 1.70 Devolução no livro, valor retido e "Cancelar e devolver" numa transação (migração 003156)
