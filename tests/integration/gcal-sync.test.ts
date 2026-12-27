@@ -171,8 +171,25 @@ describe("Google Calendar Appointment Sync", () => {
     const corpo = JSON.parse(String((vi.mocked(fetch).mock.calls[1]![1] as RequestInit).body));
     expect(corpo).toMatchObject({
       status: "confirmed",
-      extendedProperties: { private: { brizu_agendamento: "apt-a" } },
+      extendedProperties: {
+        private: { brizu_agendamento: "apt-a", brizu_profissional: "prof-123" },
+      },
     });
+  });
+  it("as marcas cabem nos limites do Google, que descarta a chave longa e corta o valor sem avisar", async () => {
+    const ID = "11111111-1111-4111-8111-111111111111";
+    montar([agendamento({ id: ID, professional_id: ID })]);
+    vi.mocked(fetch).mockResolvedValueOnce(
+      new Response(JSON.stringify({ id: "evt-novo" }), { status: 200 }),
+    );
+    await upsertEventForAppointment(ID, "shop-a");
+    const corpo = JSON.parse(String((vi.mocked(fetch).mock.calls[0]![1] as RequestInit).body));
+    const marcas = Object.entries<string>(corpo.extendedProperties.private);
+    expect(marcas).toHaveLength(2);
+    for (const [chave, valor] of marcas) {
+      expect(chave.length).toBeLessThanOrEqual(44);
+      expect(valor.length).toBeLessThanOrEqual(1024);
+    }
   });
   it("cancelado ENQUANTO o evento nascia: o evento recém-criado é apagado", async () => {
     vi.mocked(fetch)

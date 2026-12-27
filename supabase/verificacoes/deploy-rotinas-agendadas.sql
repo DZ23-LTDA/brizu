@@ -18,6 +18,7 @@
 --   select public.brizu_agendar_bloqueios_semanais(); -- tem de devolver true
 --   select public.brizu_agendar_reconciliar_evolution();   -- tem de devolver true
 --   select public.brizu_agendar_renovacao_google(); -- tem de devolver true
+--   select public.brizu_agendar_encerramento_google(); -- tem de devolver true
 --   select public.brizu_agendar_rotina_cobranca();  -- tem de devolver true
 --   select public.brizu_agendar_expiracao_pedidos_de_midia(); -- tem de devolver true
 --   select public.brizu_agendar_conferencia_faltas(); -- tem de devolver true
@@ -280,6 +281,20 @@ BEGIN
     v_faltando := array_append(v_faltando, 'rotina brizu-renovar-canais-google ativa e correta (chame brizu_agendar_renovacao_google())');
   END IF;
 
+  -- Google de quem saiu da equipe: sem a rotina, os dados dos clientes ficam na agenda dela.
+  IF to_regclass('cron.job') IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM cron.job
+       WHERE jobname = 'brizu-encerrar-google'
+         AND active
+         AND schedule = '*/10 * * * *'
+         AND command LIKE '%/api/public/hooks/google-encerrar%'
+         AND command LIKE '%BARBER_HOOK_BASE_URL%'
+         AND command LIKE '%CRON_SECRET%'
+     ) THEN
+    v_faltando := array_append(v_faltando, 'rotina brizu-encerrar-google ativa e correta (chame brizu_agendar_encerramento_google())');
+  END IF;
+
   -- Cobrança (09:00 e 10:00): registra o atraso após a carência e envia os lembretes (2 dias antes
   -- e nos 3 dias de carência).
   IF to_regclass('cron.job') IS NULL
@@ -337,6 +352,8 @@ BEGIN
       -- cobrança de quem deixou de ser a dona (20261124003327)
       ('brizu-encerrar-cobrancas', '*/10 * * * *', '8c9325249aa4bbf05c838616e55fb758'),
       -- compensações pendentes da Evolution (20261124002090)
+      -- limpeza do Google de quem saiu da equipe (20261124003390)
+      ('brizu-encerrar-google', '*/10 * * * *', '6ea77b75b1aed59e60acc4a04dbbdf38'),
       ('brizu-evolution-compensacoes', '*/5 * * * *', '70cbc77169c413ed974479aebcea3d26'),
       ('brizu-faxina-fotos-assistente', '30 4 * * *', 'abae848a574a1a9066f8e72d50d6e67c'),
       ('brizu-importar-contatos-google', '*/2 * * * *', 'c9a64b682910e307785ce2305b78869d'),

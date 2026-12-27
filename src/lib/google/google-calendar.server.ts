@@ -104,6 +104,11 @@ type GCalEvent = {
  * atendimento deste profissional.
  */
 const MARCA_DO_ATENDIMENTO = "brizu_agendamento";
+/**
+ * De qual ficha é o evento, enquanto ele mostra dado de cliente. É por ela que a saída da equipe acha, na agenda de quem
+ * saiu, os eventos a limpar (google-encerrar.server.ts), inclusive os que o banco não ligou a atendimento nenhum.
+ */
+export const MARCA_DO_PROFISSIONAL = "brizu_profissional";
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u;
 
 type ResultadoDoEvento = { ok: boolean; eventId?: string; reason?: string };
@@ -185,7 +190,12 @@ async function espelharAtendimento(
     end: { dateTime: (apt as { ends_at: string }).ends_at },
     // evento apagado no Google que ainda aceita alteração volta a valer
     status: "confirmed",
-    extendedProperties: { private: { [MARCA_DO_ATENDIMENTO]: appointmentId } },
+    extendedProperties: {
+      private: {
+        [MARCA_DO_ATENDIMENTO]: appointmentId,
+        [MARCA_DO_PROFISSIONAL]: (apt as { professional_id: string }).professional_id,
+      },
+    },
   };
 
   const url = existing
@@ -392,7 +402,7 @@ export async function deleteEventForAppointment(
  * sem registro, o receptor recusa os avisos dele (canal desconhecido) e ele
  * expira sozinho em até 7 dias.
  */
-async function pararCanal(token: string, channelId: string, resourceId: string | null) {
+export async function pararCanal(token: string, channelId: string, resourceId: string | null) {
   if (!resourceId) {
     logger.warn("[gcal] canal sem resourceId nao pode ser cancelado; expira sozinho", {
       extra: { channelId },

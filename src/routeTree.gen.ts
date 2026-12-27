@@ -191,6 +191,7 @@ import { Route as ApiPublicHooksFaltasConferenciaRouteImport } from './routes/ap
 import { Route as ApiPublicHooksFaxinaFotosRouteImport } from './routes/api/public/hooks/faxina-fotos'
 import { Route as ApiPublicHooksGoogleAgendaRenovarRouteImport } from './routes/api/public/hooks/google-agenda-renovar'
 import { Route as ApiPublicHooksGoogleCalendarWebhookRouteImport } from './routes/api/public/hooks/google-calendar-webhook'
+import { Route as ApiPublicHooksGoogleEncerrarRouteImport } from './routes/api/public/hooks/google-encerrar'
 import { Route as ApiPublicHooksLgpdArquivosRouteImport } from './routes/api/public/hooks/lgpd-arquivos'
 import { Route as ApiPublicHooksLimpezaFotosPerfilRouteImport } from './routes/api/public/hooks/limpeza-fotos-perfil'
 import { Route as ApiPublicHooksPlatformCleanupRouteImport } from './routes/api/public/hooks/platform-cleanup'
@@ -1245,6 +1246,12 @@ const ApiPublicHooksGoogleCalendarWebhookRoute =
     path: '/api/public/hooks/google-calendar-webhook',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksGoogleEncerrarRoute =
+  ApiPublicHooksGoogleEncerrarRouteImport.update({
+    id: '/api/public/hooks/google-encerrar',
+    path: '/api/public/hooks/google-encerrar',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksLgpdArquivosRoute =
   ApiPublicHooksLgpdArquivosRouteImport.update({
     id: '/api/public/hooks/lgpd-arquivos',
@@ -1696,6 +1703,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/faxina-fotos': typeof ApiPublicHooksFaxinaFotosRoute
   '/api/public/hooks/google-agenda-renovar': typeof ApiPublicHooksGoogleAgendaRenovarRoute
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
+  '/api/public/hooks/google-encerrar': typeof ApiPublicHooksGoogleEncerrarRoute
   '/api/public/hooks/lgpd-arquivos': typeof ApiPublicHooksLgpdArquivosRoute
   '/api/public/hooks/limpeza-fotos-perfil': typeof ApiPublicHooksLimpezaFotosPerfilRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
@@ -1919,6 +1927,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/faxina-fotos': typeof ApiPublicHooksFaxinaFotosRoute
   '/api/public/hooks/google-agenda-renovar': typeof ApiPublicHooksGoogleAgendaRenovarRoute
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
+  '/api/public/hooks/google-encerrar': typeof ApiPublicHooksGoogleEncerrarRoute
   '/api/public/hooks/lgpd-arquivos': typeof ApiPublicHooksLgpdArquivosRoute
   '/api/public/hooks/limpeza-fotos-perfil': typeof ApiPublicHooksLimpezaFotosPerfilRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
@@ -2150,6 +2159,7 @@ export interface FileRoutesById {
   '/api/public/hooks/faxina-fotos': typeof ApiPublicHooksFaxinaFotosRoute
   '/api/public/hooks/google-agenda-renovar': typeof ApiPublicHooksGoogleAgendaRenovarRoute
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
+  '/api/public/hooks/google-encerrar': typeof ApiPublicHooksGoogleEncerrarRoute
   '/api/public/hooks/lgpd-arquivos': typeof ApiPublicHooksLgpdArquivosRoute
   '/api/public/hooks/limpeza-fotos-perfil': typeof ApiPublicHooksLimpezaFotosPerfilRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
@@ -2381,6 +2391,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/faxina-fotos'
     | '/api/public/hooks/google-agenda-renovar'
     | '/api/public/hooks/google-calendar-webhook'
+    | '/api/public/hooks/google-encerrar'
     | '/api/public/hooks/lgpd-arquivos'
     | '/api/public/hooks/limpeza-fotos-perfil'
     | '/api/public/hooks/platform-cleanup'
@@ -2604,6 +2615,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/faxina-fotos'
     | '/api/public/hooks/google-agenda-renovar'
     | '/api/public/hooks/google-calendar-webhook'
+    | '/api/public/hooks/google-encerrar'
     | '/api/public/hooks/lgpd-arquivos'
     | '/api/public/hooks/limpeza-fotos-perfil'
     | '/api/public/hooks/platform-cleanup'
@@ -2834,6 +2846,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/faxina-fotos'
     | '/api/public/hooks/google-agenda-renovar'
     | '/api/public/hooks/google-calendar-webhook'
+    | '/api/public/hooks/google-encerrar'
     | '/api/public/hooks/lgpd-arquivos'
     | '/api/public/hooks/limpeza-fotos-perfil'
     | '/api/public/hooks/platform-cleanup'
@@ -2965,6 +2978,7 @@ export interface RootRouteChildren {
   ApiPublicHooksFaxinaFotosRoute: typeof ApiPublicHooksFaxinaFotosRoute
   ApiPublicHooksGoogleAgendaRenovarRoute: typeof ApiPublicHooksGoogleAgendaRenovarRoute
   ApiPublicHooksGoogleCalendarWebhookRoute: typeof ApiPublicHooksGoogleCalendarWebhookRoute
+  ApiPublicHooksGoogleEncerrarRoute: typeof ApiPublicHooksGoogleEncerrarRoute
   ApiPublicHooksLgpdArquivosRoute: typeof ApiPublicHooksLgpdArquivosRoute
   ApiPublicHooksLimpezaFotosPerfilRoute: typeof ApiPublicHooksLimpezaFotosPerfilRoute
   ApiPublicHooksPlatformCleanupRoute: typeof ApiPublicHooksPlatformCleanupRoute
@@ -4289,6 +4303,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksGoogleCalendarWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/google-encerrar': {
+      id: '/api/public/hooks/google-encerrar'
+      path: '/api/public/hooks/google-encerrar'
+      fullPath: '/api/public/hooks/google-encerrar'
+      preLoaderRoute: typeof ApiPublicHooksGoogleEncerrarRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/lgpd-arquivos': {
       id: '/api/public/hooks/lgpd-arquivos'
       path: '/api/public/hooks/lgpd-arquivos'
@@ -5061,6 +5082,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksGoogleAgendaRenovarRoute,
   ApiPublicHooksGoogleCalendarWebhookRoute:
     ApiPublicHooksGoogleCalendarWebhookRoute,
+  ApiPublicHooksGoogleEncerrarRoute:
+    ApiPublicHooksGoogleEncerrarRoute,
   ApiPublicHooksLgpdArquivosRoute: ApiPublicHooksLgpdArquivosRoute,
   ApiPublicHooksLimpezaFotosPerfilRoute: ApiPublicHooksLimpezaFotosPerfilRoute,
   ApiPublicHooksPlatformCleanupRoute: ApiPublicHooksPlatformCleanupRoute,

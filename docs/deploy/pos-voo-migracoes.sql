@@ -1084,6 +1084,27 @@ select case
      where a.attrelid = 'public.whatsapp_media_pedidos'::regclass and a.attnum > 0 and not a.attisdropped
   ) passo114;
 
+-- 120) TRAVA: quem sai da equipe para de receber no Google (20261124003390). Dá ERRO se falta um dos dois gatilhos, se a fila
+--      com as chaves é lida pela API ou se a rotina que escreve no Google está ligada sem existir quem apague os contatos
+--      (a chave ficaria guardada para sempre). Tudo certo = uma linha "ok".
+select case
+         when gatilhos = 2 and not fila_aberta and not ligada_sem_contatos then 'ok: a saída da equipe corta o Google'
+         else ('BLOQUEADOR saída da equipe: gatilhos=' || gatilhos || ' fila_aberta=' || fila_aberta
+               || ' ligada_sem_contatos=' || ligada_sem_contatos)::int::text
+       end as resultado
+  from (
+    select (select count(*) from pg_trigger
+             where tgrelid = 'public.professionals'::regclass and tgenabled = 'O'
+               and tgname in ('zz_saida_corta_google', 'zz_exclusao_corta_google')) as gatilhos,
+           (select bool_or(has_table_privilege(r, t, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE'))
+              from unnest(array['anon', 'authenticated', 'service_role']) r,
+                   unnest(array['private.brizu_google_a_encerrar', 'private.brizu_google_contatos_a_apagar',
+                                'private.brizu_google_eventos_a_limpar',
+                                'private.brizu_apagar_em_terceiros']) t) as fila_aberta,
+           exists (select 1 from private.brizu_apagar_em_terceiros where ligada)
+             and not private.brizu_apaga_contatos_do_google() as ligada_sem_contatos
+  ) passo120;
+
 -- 75) TRAVA: ninguém entra na equipe sem aceitar, e fotos só da gestão (20261124003370, roteiro item 1.75). Dá ERRO se
 --     a API ainda grava em shop_members ou enxerga convite, se sobrou papel global sem vínculo, ou se a gravação em
 --     shop_photos e shop-assets ainda aceita a equipe inteira. Tudo certo = uma linha "ok".

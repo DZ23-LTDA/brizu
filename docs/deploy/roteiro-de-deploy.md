@@ -2628,6 +2628,36 @@ agendamento continua protegido, como hoje.
   /platform/billing.
 - **Volta:** `docs/deploy/rollback/20261124003327-desfaz-cobranca-da-dona-anterior.sql`, com o app antigo no ar.
 
+### 1.120 Quem sai da equipe para de receber no Google (migração 003390, R64)
+
+A conexão do Google é da ficha do profissional, e nada a desligava na saída: quem saiu continuava recebendo o nome, o telefone e
+as observações de cada cliente novo. Agora a conexão sai da ficha na mesma transação em que a pessoa perde o acesso, a ficha é
+desativada ou é apagada. A ficha da dona desativada não perde a conexão.
+
+São duas partes, e só a primeira vale na hora:
+
+1. **O corte**, no banco: nada novo vai para o Google de quem saiu.
+2. **A limpeza**, na rotina `brizu-encerrar-google` (a cada 10 min): tira os dados de cliente dos eventos que já estavam lá e
+   devolve o acesso ao Google. Nasce **desligada**, porque escreve na agenda da pessoa e não tem volta.
+
+- **Antes:** o passo 120 do `pre-voo-migracoes.sql` lista as fichas sem acesso com Google conectado. A migração não mexe nelas:
+  a dona decide em Profissionais.
+- **Ordem:** a migração ANTES do app (as telas chamam as funções novas).
+- **Depois da migração:** o passo 120 do `pos-voo-migracoes.sql` responde "ok".
+- **Ligar a limpeza:** só depois da migração que apaga os contatos (próxima fatia). Antes dela, a rotina ligada se recusa a rodar
+  (503, `falta_quem_apaga_os_contatos`) e o passo 120 reprova. Com ela e o app no ar, use uma conta Google de teste: conecte, marque um horário futuro e um passado, revogue
+  o acesso e rode
+  `update private.brizu_apagar_em_terceiros set ligada = true, mudou_em = now() where rotina = 'google_saida_da_equipe';`.
+  Em até 10 minutos o futuro some, o passado vira "Atendimento", sem nome nem telefone, e o Brizu sai da lista de acessos da conta
+  Google. Se não for assim, volte para `false`: nada se perde, a fila espera.
+- **Acompanhar:** `select * from public.brizu_situacao_encerramento_google();`. `presas` acima de zero faz a rotina responder 503.
+  `sem_acesso` conta quem retirou o acesso do Brizu antes da limpeza: os eventos antigos ficaram na agenda dela, e só ela apaga.
+- **Contatos:** se a conta retirada era a da dona anterior, os contatos salvos continuam nela, e a chave fica guardada, cifrada,
+  até a rotina que os apaga (próxima fatia).
+- **ACL do corte:** muda (nove funções novas); o `reconciliar-acl-funcoes.sql` deste commit já as traz.
+- **Voltar atrás:** primeiro o app, depois
+  `docs/deploy/rollback/20261124003390-desfaz-saida-da-equipe-corta-google.sql`, que PARA se ainda houver conexão na fila.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo
@@ -2999,6 +3029,7 @@ opção aparecer ligada (item "Opções no lançamento"; a nota de saúde cai).
      - `select public.brizu_agendar_lgpd_arquivos();`
      - `select public.brizu_agendar_reconciliar_evolution();`
      - `select public.brizu_agendar_renovacao_google();`
+     - `select public.brizu_agendar_encerramento_google();`
      - `select public.brizu_agendar_rotina_cobranca();`
      - `select public.brizu_agendar_conferencia_faltas();`
      - `select public.brizu_agendar_varredura_cobranca_cliente();`

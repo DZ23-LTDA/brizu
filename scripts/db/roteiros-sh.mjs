@@ -53,6 +53,8 @@ export const SH_PERMITIDOS = new Map([
   ],
   // a gerente que saiu da equipe durante a espera, e a trava que a inclusão direta divide (20261124003388)
   ["tests/sql/gerencia-ativa-concorrencia.sh", "ok: gerente ativa profissional concorrência"],
+  // o retorno do Google chegando junto com a saída da equipe (20261124003390)
+  ["tests/sql/saida-corta-google-concorrencia.sh", "ok: saída corta o Google concorrência"],
   ["tests/sql/google-bloqueio-concorrencia.sh", "ok: google bloqueio concorrência"],
   ["tests/sql/google-contatos-concorrencia.sh", "ok: contatos concorrência"],
   // dois super_admins tiram o papel um do outro ao mesmo tempo (20261124003380)

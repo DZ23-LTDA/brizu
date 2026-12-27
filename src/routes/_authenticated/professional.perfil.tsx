@@ -1,5 +1,6 @@
 import { CartaoBaixarMeusDados } from "@/components/conta/cartao-baixar-meus-dados";
 import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
+import { CartaoSairDaEquipe } from "@/components/conta/cartao-sair-da-equipe";
 import { CartaoPasskeys } from "@/components/conta/cartao-passkeys";
 import { FotoDePerfil } from "@/components/perfil/foto-de-perfil";
 import { createFileRoute, useSearch } from "@tanstack/react-router";
@@ -130,6 +131,7 @@ function ProPerfil() {
 
       <CartaoPasskeys />
       <CartaoBaixarMeusDados />
+      <CartaoSairDaEquipe tela="professional" />
       <CartaoExcluirConta />
     </div>
   );

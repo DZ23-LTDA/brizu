@@ -702,7 +702,7 @@ async function esperarEnviosGoogle(professionalId: string): Promise<void> {
   throw new ErroRevogacaoGoogle("envios_em_andamento");
 }
 
-async function revogarNoGoogle(token: string): Promise<void> {
+export async function revogarNoGoogle(token: string): Promise<void> {
   let res: Response;
   try {
     res = await fetch("https://oauth2.googleapis.com/revoke", {

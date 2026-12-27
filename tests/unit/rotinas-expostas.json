@@ -316,6 +316,13 @@
       "arquivo": "src/lib/financeiro/comissoes.ts"
     }
   },
+  "brizu_desligar_google_sem_acesso": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/google-de-quem-saiu.tsx"
+    }
+  },
   "brizu_devolucoes_da_comanda": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -414,6 +421,13 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/loja/fora-do-ar.ts"
+    }
+  },
+  "brizu_google_sem_acesso": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/google-de-quem-saiu.tsx"
     }
   },
   "brizu_historico_do_atendimento": {
@@ -569,6 +583,13 @@
       "arquivo": "supabase/migrations/20261124003115_brizu_busca_sem_acento.sql",
       "objeto": "FUNCTION",
       "nome": "search_barber_catalog"
+    }
+  },
+  "brizu_sair_da_equipe": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/conta/cartao-sair-da-equipe.tsx"
     }
   },
   "brizu_salvar_ficha": {

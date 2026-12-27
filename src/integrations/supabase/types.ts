@@ -16542,6 +16542,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      brizu_agendar_encerramento_google: {
+        Args: never
+        Returns: boolean
+      }
       brizu_agendar_expiracao_pedidos_de_midia: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -16774,6 +16778,15 @@ export type Database = {
         }
         Returns: boolean
       }
+      brizu_concluir_encerramento_google: {
+        Args: {
+          _erro?: string
+          _id: string
+          _reserva: string
+          _resultado: string
+        }
+        Returns: boolean
+      }
       brizu_criar_bloqueio_semanal: {
         Args: {
           _detalhe?: string
@@ -16788,11 +16801,23 @@ export type Database = {
         }
         Returns: Json
       }
+      brizu_desligar_google_sem_acesso: {
+        Args: { _professional_id: string; _shop_id: string }
+        Returns: undefined
+      }
+      brizu_destino_da_chave_google: {
+        Args: { _id: string; _reserva: string }
+        Returns: string
+      }
       brizu_encerrar_bloqueio_semanal: {
         Args: {
           _serie_id: string
         }
         Returns: Json
+      }
+      brizu_eventos_do_encerramento_google: {
+        Args: { _feitos?: string[]; _id: string; _reserva: string }
+        Returns: string[]
       }
       brizu_ficar_com_o_valor: {
         Args: { _estorno_id: string }
@@ -16804,6 +16829,14 @@ export type Database = {
         Returns: undefined
       }
       brizu_ja_usei_o_teste_gratis: { Args: never; Returns: boolean }
+      brizu_google_sem_acesso: {
+        Args: { _shop_id: string }
+        Returns: {
+          ativo: boolean
+          nome: string
+          professional_id: string
+        }[]
+      }
       brizu_limpar_baldes_vencidos: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -16895,6 +16928,21 @@ export type Database = {
       brizu_horarios_a_conferir: {
         Args: { _appointment_ids: string[] }
         Returns: string[]
+      }
+      brizu_reservar_encerramento_google: {
+        Args: { _limite?: number }
+        Returns: {
+          access_expira_em: string
+          access_token_enc: string
+          calendar_id: string
+          canal_id: string
+          canal_recurso: string
+          criado_em: string
+          id: string
+          professional_id: string
+          refresh_token_enc: string
+          reserva: string
+        }[]
       }
       brizu_resposta_a_conferir: {
         Args: { _conversation_id: string; _shop_id: string; _telefone: string }
@@ -17023,6 +17071,10 @@ export type Database = {
           tipo: string
         }[]
       }
+      brizu_sair_da_equipe: {
+        Args: { _shop_id: string }
+        Returns: undefined
+      }
       brizu_sair_das_ofertas: {
         Args: { _shop_id: string; _telefone: string }
         Returns: Json
@@ -17042,6 +17094,16 @@ export type Database = {
       brizu_situacao_do_teste_gratis: {
         Args: { _shop_id: string }
         Returns: string | null
+      }
+      brizu_situacao_encerramento_google: {
+        Args: never
+        Returns: {
+          guardadas: number
+          ligada: boolean
+          pendentes: number
+          presas: number
+          sem_acesso: number
+        }[]
       }
       brizu_uso_das_licencas: {
         Args: { _desde: string }

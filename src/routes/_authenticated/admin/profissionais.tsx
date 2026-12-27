@@ -17,6 +17,8 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { DescricaoDeDesativar } from "@/components/admin/descricao-de-desativar";
+import { GoogleDeQuemSaiu } from "@/components/admin/google-de-quem-saiu";
 import { AcessoDoProfissional } from "@/components/admin/acesso-do-profissional";
 import { ProfessionalGoogleCalendar } from "@/components/admin/professional-google-calendar";
 
@@ -273,6 +275,8 @@ function ProfessionalsPage() {
         </Dialog>
       </div>
 
+      {donaOuSocia && shop && <GoogleDeQuemSaiu shopId={shop.id} />}
+
       {loading || lendoLoja ? (
         <div className="flex justify-center p-12">
           <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -377,7 +381,9 @@ function ProfessionalsPage() {
         aberto={aDesativar !== null}
         onFechar={() => setADesativar(null)}
         titulo={`Desativar ${aDesativar?.profissional.name ?? "o profissional"}?`}
-        descricao={`O histórico será preservado.${aDesativar?.aviso ? ` ${aDesativar.aviso}` : ""}`}
+        descricao={
+          <DescricaoDeDesativar aviso={aDesativar?.aviso} abreAcessos={papel === "owner"} />
+        }
         rotuloConfirmar="Desativar profissional"
         onConfirmar={() => desativar(aDesativar!.profissional)}
       />
