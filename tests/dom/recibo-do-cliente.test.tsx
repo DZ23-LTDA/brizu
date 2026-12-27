@@ -61,6 +61,28 @@ describe("recibo na conta do cliente", () => {
     expect(t).toContain("Não é nota fiscal.");
   });
 
+  it("duas formas: R$ 30 pela internet e R$ 60 em dinheiro somam R$ 90, cada um na sua linha", async () => {
+    banco.rpc.mockResolvedValue({
+      data: {
+        ...RESPOSTA,
+        comanda: {
+          ...RESPOSTA.comanda,
+          total_cents: 9000,
+          pago_online_cents: 3000,
+          payment_method: "cash",
+        },
+        itens: [{ name: "Corte e barba", quantity: 1, total_cents: 9000 }],
+        devolucoes: [],
+      },
+      error: null,
+    });
+    abrir();
+    await within(await screen.findByRole("dialog")).findByText("Total");
+    expect(texto()).toContain(
+      "TotalR$ 90,00Pago pela internetR$ 30,00Pago no local (Dinheiro)R$ 60,00",
+    );
+  });
+
   it("sem recibo para esta conta: diz isso, sem inventar valores", async () => {
     banco.rpc.mockResolvedValue({ data: null, error: null });
     abrir();

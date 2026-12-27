@@ -92,6 +92,19 @@ describe("recibo da comanda", () => {
     expect(t).toContain("Estornado pela internetR$ 5,00Devolução pela internet pedidaR$ 3,00");
   });
 
+  it("devolução parcial depois desfeita: some do recibo e as somas voltam às de antes", async () => {
+    banco.devolucoes.mockResolvedValue({
+      devolucoes: [devolucao(700, "2026-12-21T10:00:00Z")],
+    });
+    abrir();
+    await within(await screen.findByRole("dialog")).findByText("Total");
+    const t = texto();
+    expect(t).not.toContain("Devolvido");
+    expect(t).toContain(
+      "TotalR$ 50,00Pago pela internetR$ 20,00Pago no local (PIX)R$ 30,00Emitido em",
+    );
+  });
+
   it("sem conseguir ler as devoluções, não há recibo", async () => {
     banco.devolucoes.mockRejectedValue(new Error("rede"));
     abrir();
