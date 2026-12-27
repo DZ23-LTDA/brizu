@@ -2667,6 +2667,10 @@ tudo em **Contestações** (`/platform/contestacoes`).
     cheio, e é o cheio que o novo repasse devolve;
   - depois de um repasse refeito, "Estornar" de novo no mesmo pagamento: a Stripe pode recusar, porque o repasse novo não
     pertence à cobrança original. Se recusar, a devolução é feita pela plataforma e o caso volta para o responsável.
+- **BLOQUEIA as duas chaves: conta do estabelecimento desligada da Stripe.** Na conta de TESTE, desligue a conta conectada
+  depois de uma venda e perca a contestação dela; repita com um repasse a refazer. Anote onde o valor ficou, o que a Stripe
+  respondeu e o que a tela Contestações mostrou. Hoje isso só foi lido na documentação. Sem essa prova feita e anotada aqui,
+  NÃO ligue nenhuma das duas chaves abaixo.
 - **Ligar a regra da contestação** só com os termos aprovados pela dona e o aceite no ar. Troque N pela versão que traz a
   cláusula. Vale para contestação perdida daí em diante, em venda que já tinha aquela versão aceita:
 
