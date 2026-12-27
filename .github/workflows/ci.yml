@@ -254,6 +254,7 @@ jobs:
       # A Evolution simulada, os segredos de TESTE do job (mascarados) e o app
       # servido na porta 3100
       - name: Start built app against the disposable Supabase
+        id: app-e2e
         # até 160 s esperando Auth e API, mais até 120 s esperando o app
         timeout-minutes: 8
         uses: ./.github/actions/banco-descartavel-pronto
@@ -266,6 +267,8 @@ jobs:
       # para a recepção). Fixture própria com IDs fixos, apagada no fim pelo
       # executor; o executor confere no banco o conjunto exato do que foi gravado.
       - name: Agenda e2e (business hours, Google conflict, owner and reception)
+        # roda mesmo se outro e2e deste job falhou, para uma rodada só mostrar todas as falhas; o job continua vermelho
+        if: ${{ !cancelled() && steps.app-e2e.outcome == 'success' }}
         # 19 casos seriais (10 em 1280, com a Semana, e 9 em 390): ~8 min no PC
         timeout-minutes: 25
         env:
@@ -280,6 +283,7 @@ jobs:
       # Fixture própria com IDs fixos, apagada no fim pelo executor, que confere no
       # banco as repetições exatas, a marca da série e um push por série.
       - name: Repeat appointment e2e (preview per date, one notice per series)
+        if: ${{ !cancelled() && steps.app-e2e.outcome == 'success' }}
         timeout-minutes: 15
         env:
           E2E_BASE_URL: http://127.0.0.1:3100
@@ -294,6 +298,7 @@ jobs:
       # e3d00000-…, apagada no fim pelo executor, que confere no banco o estado
       # exato (agendamento, comanda, lançamento da sessão e caixa).
       - name: Owner operation e2e (confirm, check-in, comanda, cash register)
+        if: ${{ !cancelled() && steps.app-e2e.outcome == 'success' }}
         # um caso só: ~2 min no PC; até 5,5 min a mais se cair perto da meia-noite
         # na loja (o executor espera a virada: o agendamento é de hoje)
         timeout-minutes: 15
@@ -310,6 +315,7 @@ jobs:
       # e só o hash vai ao banco), apagada no fim pelo executor, que confere no
       # banco o agendamento cancelado no dia novo às 15:00 e a remarcação contada.
       - name: Appointment link e2e (reschedule, cancel, old link refused)
+        if: ${{ !cancelled() && steps.app-e2e.outcome == 'success' }}
         # um caso só: ~15 s no PC
         timeout-minutes: 10
         env:
@@ -326,6 +332,7 @@ jobs:
       # fixos e3f00000-…, apagada no fim pelo executor. CRON_SECRET e
       # EVOLUTION_SIMULADA_LOG vêm do GITHUB_ENV do passo que sobe o app.
       - name: Booking confirmation e2e (simulated WhatsApp, link, sent once)
+        if: ${{ !cancelled() && steps.app-e2e.outcome == 'success' }}
         # um caso só: ~30 s no PC
         timeout-minutes: 10
         env:
@@ -343,6 +350,7 @@ jobs:
       # CRON_SECRET, EVOLUTION_SIMULADA_LOG e IA_SIMULADA_LOG vêm do GITHUB_ENV do
       # passo que sobe o app.
       - name: Sofia WhatsApp e2e (simulated Evolution and AI, database state)
+        if: ${{ !cancelled() && steps.app-e2e.outcome == 'success' }}
         timeout-minutes: 10
         env:
           E2E_BASE_URL: http://127.0.0.1:3100
@@ -357,6 +365,7 @@ jobs:
       # 10:00 com o profissional e o serviço. Fixture própria com IDs fixos,
       # apagada no fim pelo executor.
       - name: Front desk phone booking e2e (new client, agenda cell, slot taken)
+        if: ${{ !cancelled() && steps.app-e2e.outcome == 'success' }}
         # um caso só: ~40 s no PC
         timeout-minutes: 10
         env:
@@ -372,6 +381,7 @@ jobs:
       # confere no banco que nada gravou. Fixture própria com IDs fixos, apagada no
       # fim pelo executor.
       - name: Read-only shop e2e (team reads, writes refused, no public booking)
+        if: ${{ !cancelled() && steps.app-e2e.outcome == 'success' }}
         # um caso só, dois papéis: ~60 s no PC
         timeout-minutes: 10
         env:
@@ -387,6 +397,7 @@ jobs:
       # essa correção gravou. Fixture própria com IDs fixos, apagada no fim pelo
       # executor.
       - name: Phone reconciliation e2e (duplicates tab, fix a phone, group leaves)
+        if: ${{ !cancelled() && steps.app-e2e.outcome == 'success' }}
         # um caso só, dois papéis: ~60 s no PC
         timeout-minutes: 10
         env:
@@ -402,6 +413,7 @@ jobs:
       # concluído com a comissão do A e o do B intacto. Fixture própria com IDs
       # fixos, apagada no fim pelo executor.
       - name: Professional isolation e2e (own agenda and commissions, completes)
+        if: ${{ !cancelled() && steps.app-e2e.outcome == 'success' }}
         # um caso só: ~40 s no PC
         timeout-minutes: 10
         env:
@@ -417,6 +429,7 @@ jobs:
       # cobrindo o dia local, e nenhum agendamento. Fixture própria com IDs fixos
       # (e o feriado de teste), apagada no fim pelo executor.
       - name: Municipal holiday e2e (owner closes the day, no public booking)
+        if: ${{ !cancelled() && steps.app-e2e.outcome == 'success' }}
         # um caso só: ~40 s no PC
         timeout-minutes: 10
         env:
@@ -433,6 +446,7 @@ jobs:
       # dona vê "Pagamento não concluído" no detalhe da Agenda. O pago e o estorno
       # (que consultam a API da Stripe) ficam fora. Fixture própria, apagada no fim.
       - name: Online payment e2e (signed webhook, forged refused, expiry, mismatch alert)
+        if: ${{ !cancelled() && steps.app-e2e.outcome == 'success' }}
         # dois testes curtos e quatro chamadas ao webhook: ~1 min no PC
         timeout-minutes: 5
         env:
@@ -465,6 +479,7 @@ jobs:
       # do estorno se perde (500 depois de criar) e a cobrança segue paga até o
       # segundo clique, que, com a mesma chave, conclui o MESMO estorno, sem outro.
       - name: Online payment paid and refunded e2e (simulated Stripe, second app instance)
+        if: ${{ !cancelled() && steps.app-e2e.outcome == 'success' }}
         # sobe a simulada e a segunda instância (até 2 min) e roda a J6-B (três testes
         # curtos, quatro chamadas ao webhook, ~1,5 min no PC) e a J6-C (dois testes,
         # ~30 s no PC) e a J6-D (dois testes, ~1 min no PC); 8 -> 12 min com a J6-C
@@ -519,6 +534,7 @@ jobs:
       # comerciais), apagada no fim pelo executor, que confere no banco o pedido
       # exato (sem contato) e o outro perfil intocado.
       - name: Catalog removal e2e (unclaimed profile, 15-day notice, axe)
+        if: ${{ !cancelled() && steps.app-e2e.outcome == 'success' }}
         timeout-minutes: 15
         env:
           E2E_BASE_URL: http://127.0.0.1:3100
@@ -535,6 +551,7 @@ jobs:
       # de 6 dígitos e o e2e confere "Pular para o conteúdo" e o axe nas 20 telas no
       # desktop e em 3 no celular, nos dois temas.
       - name: Platform e2e (second factor, skip link, axe on every screen)
+        if: ${{ !cancelled() && steps.app-e2e.outcome == 'success' }}
         timeout-minutes: 15
         env:
           E2E_BASE_URL: http://127.0.0.1:3100
