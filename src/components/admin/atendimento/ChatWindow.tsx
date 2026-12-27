@@ -26,8 +26,10 @@ import { AVISO_DE_ENVIO_INCERTO, avisoDeEnvio } from "@/lib/atendimento/aviso-de
 import { idDoReenvio } from "@/lib/atendimento/id-do-reenvio";
 import { MIDIA_RECUSADA_PELA_FILA } from "@/lib/atendimento/whatsapp-media-fila-erros";
 import { AudioRecebido } from "./audio-recebido";
+import { MidiaDaConversa } from "./midia-da-conversa";
 import { NomeDoArquivo } from "./nome-de-arquivo";
 import { ReenviarMensagem } from "./reenviar-mensagem";
+import { conteudoDaMensagem } from "./texto-da-mensagem";
 import type { AvisoDeMidia } from "./avisos-de-midia";
 import {
   WHATSAPP_MEDIA_MIME_TYPES,
@@ -81,20 +83,24 @@ function mediaKindFor(mime: WhatsAppMediaMimeType): WhatsAppMediaKind {
   return "document";
 }
 
-/** Rótulo para bolhas de mídia sem legenda — evita balão vazio na conversa. */
-function mediaLabel(mediaType: string | null): string {
-  switch (mediaType) {
-    case "image":
-      return "[imagem]";
-    case "video":
-      return "[vídeo]";
-    case "audio":
-      return "[áudio]";
-    case "document":
-      return "[documento]";
-    default:
-      return "[anexo]";
-  }
+function ConteudoDaMensagem({
+  msg,
+  shopId,
+  conversationId,
+}: {
+  msg: Message;
+  shopId: string;
+  conversationId: string;
+}) {
+  const { arquivo, texto } = conteudoDaMensagem(msg);
+  return (
+    <>
+      {arquivo ? (
+        <MidiaDaConversa shopId={shopId} conversationId={conversationId} mensagem={msg} />
+      ) : null}
+      {texto}
+    </>
+  );
 }
 
 /** O pedido de mídia aberto desta pessoa nesta conversa, como o banco o guarda. */
@@ -633,7 +639,7 @@ export function ChatWindow({
           >
             <div
               className={cn(
-                "max-w-[80%] rounded-2xl px-4 py-2 shadow-sm text-sm relative",
+                "max-w-[80%] rounded-2xl px-4 py-2 shadow-sm text-sm relative [overflow-wrap:anywhere]",
                 msg.direction === "inbound"
                   ? "bg-card border border-gold/5 text-foreground rounded-tl-none"
                   : msg.status === "failed"
@@ -644,13 +650,14 @@ export function ChatWindow({
               {msg.apagada_em ? (
                 <span className="italic opacity-80">Mensagem apagada</span>
               ) : (
-                (msg.body ?? (msg.media_type ? mediaLabel(msg.media_type) : ""))
+                <ConteudoDaMensagem msg={msg} shopId={shopId} conversationId={selectedConv.id} />
               )}
-              {!msg.apagada_em && msg.direction === "inbound" && msg.media_type === "audio" ? (
+              {!msg.apagada_em && msg.media_type === "audio" ? (
                 <AudioRecebido
                   shopId={shopId}
                   conversationId={selectedConv.id}
                   messageId={msg.id}
+                  enviado={msg.direction === "outbound"}
                   transcrito={!!msg.body?.startsWith("🎙️")}
                 />
               ) : null}

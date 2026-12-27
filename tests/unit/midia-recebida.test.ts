@@ -26,6 +26,7 @@ const AUDIO_DA_OUTRA = "00000000-0000-4000-8000-000000000004";
 const VIDEO = "00000000-0000-4000-8000-000000000005";
 const DOCUMENTO = "00000000-0000-4000-8000-000000000006";
 const FIGURINHA = "00000000-0000-4000-8000-000000000007";
+const ENVIADO_DO_CELULAR = "00000000-0000-4000-8000-000000000009";
 const TEXTO = "00000000-0000-4000-8000-000000000008";
 
 const estado = vi.hoisted(() => ({
@@ -67,8 +68,11 @@ import {
 } from "@/lib/atendimento/midia-recebida.functions";
 import { logger } from "@/lib/infra/logger";
 import { instanceNameForShop } from "@/lib/atendimento/instancia-da-loja.server";
+import { createWhatsAppStorageReference } from "@/lib/atendimento/whatsapp-media-reference";
 import { RECUSA_OUTRA_LOJA, RECUSA_SEM_EQUIPE } from "@/lib/atendimento/whatsapp-conversa-da-loja";
 
+const referencia = (shopId: string, conversa: string) =>
+  createWhatsAppStorageReference({ shopId, path: `${shopId}/${conversa}/arquivo` });
 const EQUIPE = ["owner", "admin", "manager", "receptionist"];
 const pedir = (muda: Record<string, string> = {}) =>
   (buscarMidiaRecebida as unknown as (d: unknown) => Promise<unknown>)({
@@ -114,7 +118,11 @@ beforeEach(() => {
     ],
     whatsapp_messages: [
       msg(AUDIO, CONV, LOJA, "inbound", "audio"),
-      msg(ENVIADO, CONV, LOJA, "outbound", "audio"),
+      {
+        ...msg(ENVIADO, CONV, LOJA, "outbound", "image"),
+        media_url: referencia(LOJA, CONV),
+      },
+      msg(ENVIADO_DO_CELULAR, CONV, LOJA, "outbound", "image"),
       msg(FOTO, CONV, LOJA, "inbound", "image"),
       msg(VIDEO, CONV, LOJA, "inbound", "video"),
       msg(DOCUMENTO, CONV, LOJA, "inbound", "document"),
@@ -197,7 +205,6 @@ describe("ouvir o áudio recebido", () => {
 
   it.each([
     ["mensagem de outra conversa", AUDIO_DA_OUTRA],
-    ["áudio que o estabelecimento mandou", ENVIADO],
     ["mensagem de texto", TEXTO],
   ])("%s: nada é buscado", async (_caso, messageId) => {
     await expect(pedir({ messageId })).rejects.toThrow(MIDIA_INDISPONIVEL);
@@ -254,7 +261,67 @@ const gif = (lado: number) => {
   return juntar(ascii("GIF89a"), l, l, [0, 0, 0], quadro, [0x3b]);
 };
 
+describe("o que o estabelecimento enviou", () => {
+  const baixar = vi.fn();
+  beforeEach(() => {
+    baixar.mockReset().mockResolvedValue({ data: new Blob(["x"], { type: "image/jpeg" }) });
+    Object.assign(estado.sb!, { storage: { from: () => ({ download: baixar }) } });
+  });
+  const enviada = () =>
+    estado.sb!.tabelas.whatsapp_messages!.find((m) => m.id === ENVIADO) as Record<string, unknown>;
+
+  it("pelo painel: sai do nosso arquivo privado, sem ir ao WhatsApp nem mostrar o endereço", async () => {
+    const r = await pedir({ messageId: ENVIADO });
+    expect(r).toEqual({
+      situacao: "aberta",
+      tipo: "foto",
+      base64: "eA==",
+      mimeType: "image/jpeg",
+    });
+    expect(baixar).toHaveBeenCalledExactlyOnceWith(`${LOJA}/${CONV}/arquivo`);
+    expect(estado.provedor).not.toHaveBeenCalled();
+  });
+
+  it("pelo celular do estabelecimento: vem do WhatsApp, como enviada", async () => {
+    chega(jpeg(6), "image/jpeg");
+    await expect(pedir({ messageId: ENVIADO_DO_CELULAR })).resolves.toMatchObject({ tipo: "foto" });
+    const corpo = JSON.parse(estado.provedor.mock.calls[0]![1].body);
+    expect(corpo.message.key.fromMe).toBe(true);
+    expect(baixar).not.toHaveBeenCalled();
+  });
+
+  it.each(["professional", null])("%s não abre", async (papel) => {
+    estado.papel = papel;
+    await expect(pedir({ messageId: ENVIADO })).rejects.toThrow(RECUSA_SEM_EQUIPE);
+    expect(baixar).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["de outro estabelecimento", () => referencia(OUTRA, CONV_DA_OUTRA)],
+    ["de outra conversa", () => referencia(LOJA, CONV_DA_OUTRA)],
+  ])("arquivo %s gravado na mensagem não é lido", async (_caso, outra) => {
+    enviada().media_url = outra();
+    chega(jpeg(6), "image/jpeg");
+    await pedir({ messageId: ENVIADO });
+    expect(baixar).not.toHaveBeenCalled();
+  });
+
+  it("apagado pelo prazo de guarda: não está mais disponível; outra falha deixa tentar de novo", async () => {
+    baixar.mockResolvedValue({ data: null, error: { message: "Object not found" } });
+    await expect(pedir({ messageId: ENVIADO })).resolves.toEqual({ situacao: "nao_entregue" });
+    baixar.mockResolvedValue({ data: null, error: { message: "fetch failed" } });
+    await expect(pedir({ messageId: ENVIADO })).rejects.toThrow(MIDIA_INDISPONIVEL);
+  });
+});
+
 describe("foto, figurinha, vídeo e documento", () => {
+  it("visualização única não é reaberta", async () => {
+    const m = estado.sb!.tabelas.whatsapp_messages!.find((x) => x.id === FOTO)!;
+    Object.assign(m, { body: "[visualização única]" });
+    await expect(pedir({ messageId: FOTO })).resolves.toEqual({ situacao: "nao_mostramos" });
+    expect(estado.provedor).not.toHaveBeenCalled();
+  });
+
   it("a foto e o vídeo chegam à tela sem localização nem aparelho", async () => {
     chega(jpeg(6), "image/jpeg");
     const foto = await abrir(FOTO);

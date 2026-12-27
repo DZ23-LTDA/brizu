@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   countWebhookMessages,
   extractBody,
+  VISUALIZACAO_UNICA,
   extractPhone,
   extractPhoneFromJid,
   telefoneDoContato,
@@ -126,6 +127,43 @@ describe("extractBody", () => {
   });
   it("documento usa fileName", () => {
     expect(extractBody({ documentMessage: { fileName: "a.pdf", url: "u" } }).body).toBe("a.pdf");
+  });
+  it("documento com legenda, solto ou embrulhado, e mensagem temporária", () => {
+    const documentMessage = { fileName: "a.pdf", caption: "segue", url: "u" };
+    const r = { body: "a.pdf\nsegue", media_type: "document", media_url: "u" };
+    expect(extractBody({ documentMessage })).toEqual(r);
+    expect(extractBody({ documentWithCaptionMessage: { message: { documentMessage } } })).toEqual(
+      r,
+    );
+    // o WhatsApp repete o nome na legenda quando não há uma
+    expect(extractBody({ documentMessage: { fileName: "a.pdf", caption: "a.pdf" } }).body).toBe(
+      "a.pdf",
+    );
+    expect(extractBody({ ephemeralMessage: { message: { conversation: "oi" } } }).body).toBe("oi");
+    expect(extractBody({ ptvMessage: { url: "u" } }).media_type).toBe("video");
+  });
+  it.each(["viewOnceMessage", "viewOnceMessageV2", "viewOnceMessageV2Extension"])(
+    "%s: diz que chegou, sem legenda nem endereço",
+    (tipo) => {
+      const message = { imageMessage: { caption: "só você", url: "u" } };
+      expect(extractBody({ [tipo]: { message } })).toEqual({
+        body: VISUALIZACAO_UNICA,
+        media_type: "image",
+        media_url: null,
+      });
+    },
+  );
+  it("áudio de visualização única não chega como áudio, que seria transcrito", () => {
+    expect(
+      extractBody({ viewOnceMessageV2: { message: { audioMessage: { url: "u" } } } }).media_type,
+    ).toBe("document");
+    // sem arquivo conhecido dentro, vale o aviso geral
+    expect(extractBody({ viewOnceMessage: { message: {} } }).body).toBeNull();
+  });
+  it("embrulho sem fim não derruba o webhook", () => {
+    let m: Parameters<typeof extractBody>[0] = { conversation: "oi" };
+    for (let i = 0; i < 50_000; i++) m = { ephemeralMessage: { message: m } };
+    expect(extractBody(m).body).toBeNull();
   });
   it("mensagem vazia", () => {
     expect(extractBody(undefined)).toEqual({ body: null, media_type: null, media_url: null });

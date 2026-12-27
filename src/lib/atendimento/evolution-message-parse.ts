@@ -12,15 +12,28 @@ export type MessageKey = {
   fromMe?: boolean;
 };
 
+type Embrulho = { message?: EvolutionMessageContent };
+
 export type EvolutionMessageContent = {
   conversation?: string;
   extendedTextMessage?: { text?: string };
   imageMessage?: { caption?: string; url?: string };
   videoMessage?: { caption?: string; url?: string };
   audioMessage?: { url?: string };
-  documentMessage?: { fileName?: string; url?: string };
+  /** o vídeo redondo */
+  ptvMessage?: { url?: string };
+  documentMessage?: { fileName?: string; caption?: string; url?: string };
   stickerMessage?: { url?: string };
+  // o conteúdo vem um nível abaixo (nomes do protocolo do WhatsApp; conferir com mensagem real)
+  ephemeralMessage?: Embrulho;
+  documentWithCaptionMessage?: Embrulho;
+  viewOnceMessage?: Embrulho;
+  viewOnceMessageV2?: Embrulho;
+  viewOnceMessageV2Extension?: Embrulho;
 };
+
+/** O cliente pediu que fosse vista uma vez: a conversa diz que chegou, mas não reabre o arquivo. */
+export const VISUALIZACAO_UNICA = "[visualização única]";
 
 /**
  * Telefone de um JID. Grupo, broadcast e `@lid` não têm telefone: o LID é um
@@ -77,12 +90,28 @@ export function telefoneDoContato(c: {
   return extractPhoneFromJid(c.remoteJid);
 }
 
-export function extractBody(msg: EvolutionMessageContent | undefined): {
+export function extractBody(
+  msg: EvolutionMessageContent | undefined,
+  nivel = 0,
+): {
   body: string | null;
   media_type: string | null;
   media_url: string | null;
 } {
-  if (!msg) return { body: null, media_type: null, media_url: null };
+  // o conteúdo vem de fora: embrulho dentro de embrulho tem limite
+  if (!msg || nivel > 4) return { body: null, media_type: null, media_url: null };
+  const dentro = msg.ephemeralMessage?.message ?? msg.documentWithCaptionMessage?.message;
+  if (dentro) return extractBody(dentro, nivel + 1);
+  const umaVez =
+    msg.viewOnceMessage?.message ??
+    msg.viewOnceMessageV2?.message ??
+    msg.viewOnceMessageV2Extension?.message;
+  if (umaVez) {
+    const { media_type } = extractBody(umaVez, nivel + 1);
+    // áudio seria transcrito: como documento, vai direto para a equipe
+    const tipo = media_type === "audio" ? "document" : media_type;
+    return { body: tipo && VISUALIZACAO_UNICA, media_type: tipo, media_url: null };
+  }
   if (msg.conversation) return { body: msg.conversation, media_type: null, media_url: null };
   if (msg.extendedTextMessage?.text)
     return { body: msg.extendedTextMessage.text, media_type: null, media_url: null };
@@ -98,16 +127,24 @@ export function extractBody(msg: EvolutionMessageContent | undefined): {
       media_type: "video",
       media_url: msg.videoMessage.url ?? null,
     };
+  if (msg.ptvMessage)
+    return { body: "[vídeo]", media_type: "video", media_url: msg.ptvMessage.url ?? null };
   if (msg.audioMessage)
     return { body: "[áudio]", media_type: "audio", media_url: msg.audioMessage.url ?? null };
-  if (msg.documentMessage)
+  if (msg.documentMessage) {
+    const { fileName = "[documento]", caption, url } = msg.documentMessage;
     return {
-      body: msg.documentMessage.fileName ?? "[documento]",
+      body: caption && caption !== fileName ? `${fileName}\n${caption}` : fileName,
       media_type: "document",
-      media_url: msg.documentMessage.url ?? null,
+      media_url: url ?? null,
     };
+  }
   if (msg.stickerMessage)
-    return { body: "[sticker]", media_type: "sticker", media_url: msg.stickerMessage.url ?? null };
+    return {
+      body: "[figurinha]",
+      media_type: "sticker",
+      media_url: msg.stickerMessage.url ?? null,
+    };
   return { body: null, media_type: null, media_url: null };
 }
 

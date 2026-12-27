@@ -12,16 +12,19 @@ const AUDIO_NAO_ENTREGUE =
 const AUDIO_INDISPONIVEL =
   "Não foi possível buscar este áudio. Ouça no WhatsApp do estabelecimento.";
 
-/** O áudio que o cliente mandou: ouvir na própria conversa e, sem transcrição, o porquê. */
+/** O áudio da conversa: ouvir ali mesmo e, no do cliente sem transcrição, o porquê. */
 export function AudioRecebido({
   shopId,
   conversationId,
   messageId,
+  enviado = false,
   transcrito,
 }: {
   shopId: string;
   conversationId: string;
   messageId: string;
+  /** foi o estabelecimento que mandou */
+  enviado?: boolean;
   transcrito: boolean;
 }) {
   const doRamo = useTextoDoRamo();
@@ -51,7 +54,8 @@ export function AudioRecebido({
       const audio = await buscar({ data: { shopId, conversationId, messageId } });
       if (!naTela.current) return;
       if (audio.situacao !== "aberta") {
-        setErro(audio.situacao === "nao_entregue" ? AUDIO_NAO_ENTREGUE : AUDIO_INDISPONIVEL);
+        if (audio.situacao !== "nao_entregue") setErro(AUDIO_INDISPONIVEL);
+        else setErro(enviado ? "Este áudio não está mais disponível." : AUDIO_NAO_ENTREGUE);
         return;
       }
       const bytes = Uint8Array.from(atob(audio.base64), (c) => c.charCodeAt(0));
@@ -73,13 +77,13 @@ export function AudioRecebido({
           controls
           autoPlay
           src={endereco}
-          aria-label={doRamo("Áudio do cliente")}
+          aria-label={enviado ? "Áudio enviado" : doRamo("Áudio do cliente")}
           className="w-64 max-w-full"
         />
       ) : (
         <Button
           variant="outline"
-          className="min-h-11"
+          className="min-h-11 text-foreground"
           onClick={() => void ouvir()}
           disabled={buscando}
         >
@@ -96,7 +100,7 @@ export function AudioRecebido({
           {erro}
         </p>
       ) : null}
-      {transcrito ? null : (
+      {transcrito || enviado ? null : (
         <p className="text-xs text-muted-foreground">
           Sem transcrição. Acontece com a Sofia desligada ou pausada, no limite de uso ou quando a
           transcrição falha.

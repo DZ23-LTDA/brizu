@@ -1,8 +1,11 @@
-// Server function: o que o cliente mandou pelo WhatsApp (áudio, foto, figurinha, vídeo ou documento), para a equipe abrir na conversa.
+// Server function: áudio, foto, figurinha, vídeo ou documento da conversa do WhatsApp, recebido ou enviado, para a equipe abrir.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logger } from "@/lib/infra/logger";
+import { VISUALIZACAO_UNICA } from "@/lib/atendimento/evolution-message-parse";
+import { WHATSAPP_MEDIA_MIME_TYPES } from "@/lib/atendimento/whatsapp-media-content";
+import { parseWhatsAppMediaReference } from "@/lib/atendimento/whatsapp-media-reference";
 import { conversaDaLoja } from "@/lib/atendimento/whatsapp-conversa-da-loja";
 
 const MB = 1024 * 1024;
@@ -22,6 +25,31 @@ export const MIDIA_INDISPONIVEL =
   "Não foi possível buscar este arquivo. Tente de novo ou veja no WhatsApp do estabelecimento.";
 export const MIDIA_MUITAS_VEZES = "Muitos arquivos em sequência. Aguarde um instante.";
 
+/** O caminho do arquivo que o painel enviou, só dentro da pasta desta conversa. */
+function arquivoGuardado(referencia: string | null | undefined, shopId: string, convId: string) {
+  const lida = parseWhatsAppMediaReference(referencia);
+  if (lida.kind !== "storage" || lida.reference.shopId !== shopId) return null;
+  return lida.reference.path.startsWith(`${shopId}/${convId}/`) ? lida.reference.path : null;
+}
+
+/** Tipo e localização já foram conferidos no envio. Passado o prazo de guarda (14 a 90 dias), não existe mais. */
+async function abrirGuardado(caminho: string): Promise<MidiaRecebida> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data, error } = await supabaseAdmin.storage.from("whatsapp-media").download(caminho);
+  if (error || !data) {
+    if (/object not found/i.test(error?.message ?? "")) return { situacao: "nao_entregue" };
+    logger.error("[midia-recebida] arquivo enviado não lido", { motivo: error?.message });
+    throw new Error(MIDIA_INDISPONIVEL);
+  }
+  const mimeType = WHATSAPP_MEDIA_MIME_TYPES.find((m) => m === data.type);
+  if (!mimeType) return { situacao: "nao_mostramos" };
+  const tipo = ({ image: "foto", video: "video", audio: "audio", application: "pdf" } as const)[
+    mimeType.split("/")[0] as "image" | "video" | "audio" | "application"
+  ];
+  const base64 = Buffer.from(await data.arrayBuffer()).toString("base64");
+  return { situacao: "aberta", tipo, base64, mimeType };
+}
+
 function muitasVezes(limite: string, shopId: string) {
   logger.warn("[midia-recebida] recusado pelo limite", { limite, shopId });
   return new Error(MIDIA_MUITAS_VEZES);
@@ -40,7 +68,7 @@ export type MidiaRecebida =
   | { situacao: "nao_mostramos" };
 
 /**
- * Busca no provedor, na hora, o arquivo de UMA mensagem recebida: nada é guardado e
+ * Busca, na hora, o arquivo de UMA mensagem (no WhatsApp; o enviado pelo painel, no nosso Storage): nada é guardado e
  * nenhuma IA é chamada. A chave da mensagem vem do banco, nunca da tela, e só da
  * conversa já conferida com o estabelecimento e a equipe de quem pede. A conversa e a
  * mensagem são lidas com a SESSÃO da pessoa: quem o banco não deixa ler não abre. Mensagem
@@ -72,11 +100,10 @@ export const buscarMidiaRecebida = createServerFn({ method: "POST" })
     const [mensagem, loja] = await Promise.all([
       supabase
         .from("whatsapp_messages")
-        .select("external_id, media_type, apagada_em")
+        .select("external_id, media_type, media_url, direction, body, apagada_em")
         .eq("id", data.messageId)
         .eq("conversation_id", conversa.id)
         .eq("shop_id", conversa.shop_id)
-        .eq("direction", "inbound")
         .maybeSingle(),
       supabaseAdmin
         .from("shops")
@@ -92,13 +119,18 @@ export const buscarMidiaRecebida = createServerFn({ method: "POST" })
       throw new Error(MIDIA_INDISPONIVEL);
     }
     // apagada para todos: o arquivo não volta, mesmo que o WhatsApp ainda o entregue
+    if (mensagem.data?.body === VISUALIZACAO_UNICA) return { situacao: "nao_mostramos" };
     const chave = mensagem.data?.apagada_em ? null : mensagem.data?.external_id;
     const dizSer = mensagem.data?.media_type ?? "";
     const bytes = TETO.get(dizSer);
     // só a conexão do próprio estabelecimento: o nome gravado sozinho não autoriza nada
     const { instanciaDaLoja } = await import("@/lib/atendimento/instancia-da-loja.server");
     const conexao = instanciaDaLoja(conversa.shop_id, loja.data?.whatsapp_instance_name);
-    if (!chave || !bytes || !conexao) throw new Error(MIDIA_INDISPONIVEL);
+    const enviado = mensagem.data?.direction === "outbound";
+    const guardado = enviado
+      ? arquivoGuardado(mensagem.data?.media_url, conversa.shop_id, conversa.id)
+      : null;
+    if (!bytes || !(guardado || (chave && conexao))) throw new Error(MIDIA_INDISPONIVEL);
 
     // conta separada: uma conversa cheia de fotos não tira a vez de quem quer ouvir um áudio
     const ehAudio = dizSer === "audio";
@@ -112,9 +144,11 @@ export const buscarMidiaRecebida = createServerFn({ method: "POST" })
     const { abrirArquivoRecebido } = await import("@/lib/atendimento/tipo-do-arquivo-recebido");
     const { vagaParaAbrirArquivo } = await import("@/lib/infra/vagas.server");
     const resultado = await vagaParaAbrirArquivo(userId, async (): Promise<MidiaRecebida> => {
+      if (guardado) return abrirGuardado(guardado);
+      if (!chave || !conexao) throw new Error(MIDIA_INDISPONIVEL);
       const midia = await baixarMidiaDoWhatsApp(
         conexao,
-        { id: chave, remoteJid: `${conversa.phone}@s.whatsapp.net`, fromMe: false },
+        { id: chave, remoteJid: `${conversa.phone}@s.whatsapp.net`, fromMe: enviado },
         ehAudio ? "audio/ogg" : "application/octet-stream",
         { ms: PRAZO_MS, bytes },
       );

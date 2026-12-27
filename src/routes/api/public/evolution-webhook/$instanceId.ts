@@ -22,6 +22,7 @@ import {
   extractPhone as parseExtractPhone,
   extractPhoneFromJid as parseExtractPhoneFromJid,
   normalizeTextForIntent as parseNormalizeTextForIntent,
+  type EvolutionMessageContent,
 } from "@/lib/atendimento/evolution-message-parse";
 
 /**
@@ -53,15 +54,7 @@ type EvolutionMessage = {
   key?: MessageKey;
   pushName?: string;
   messageTimestamp?: number | string;
-  message?: {
-    conversation?: string;
-    extendedTextMessage?: { text?: string };
-    imageMessage?: { caption?: string; url?: string };
-    videoMessage?: { caption?: string; url?: string };
-    audioMessage?: { url?: string };
-    documentMessage?: { fileName?: string; url?: string };
-    stickerMessage?: { url?: string };
-  };
+  message?: EvolutionMessageContent;
 };
 
 export const EVOLUTION_WEBHOOK_MAX_BYTES = 512 * 1024;

@@ -285,7 +285,7 @@ describe("a janela da conversa com anteriores", () => {
     expect(screen.queryByRole("button", { name: /tentar novamente/i })).toBeNull();
   });
 
-  it("o áudio recebido se ouve na conversa; o enviado, não", () => {
+  it("o áudio recebido e o enviado se ouvem na conversa; falta de transcrição, só no recebido", () => {
     const audio = { ...msg(1), media_type: "audio", body: "[áudio]" } as Message;
     const { rerender } = render(janela([audio]));
     expect(screen.getByRole("button", { name: "Ouvir áudio" })).toBeTruthy();
@@ -293,7 +293,8 @@ describe("a janela da conversa com anteriores", () => {
     rerender(janela([{ ...audio, body: "🎙️ quero um corte" }]));
     expect(screen.queryByText(/Sem transcrição/)).toBeNull();
     rerender(janela([{ ...audio, direction: "outbound" }]));
-    expect(screen.queryByRole("button", { name: "Ouvir áudio" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Ouvir áudio" })).toBeTruthy();
+    expect(screen.queryByText(/Sem transcrição/)).toBeNull();
   });
 
   it("o botão carrega, trava enquanto carrega, avisa a falha e some no começo da conversa", () => {

@@ -5676,3 +5676,12 @@ O que a troca faz com cada data e hora do banco:
   e como apagar junto. O Brizu apaga só o que está no próprio banco.
 - Tetos: foto 10 MB, vídeo e PDF 16 MB; por pessoa, 60 arquivos e 30 áudios por minuto. No servidor todo, 3 arquivos ou áudios por vez (2 por
   pessoa); os outros esperam. Um vídeo de 16 MB passa de 100 MB de memória enquanto é limpo: acompanhar nos primeiros dias.
+
+### 1.181 Foto, vídeo e PDF na conversa do atendimento (sem migração)
+
+- Foto e figurinha aparecem na conversa e ampliam ao toque; vídeo toca ali; PDF só é baixado, nunca abre na página. Vale para o que o
+  cliente mandou e para o que o estabelecimento enviou. O enviado pelo painel some no prazo de guarda (14 a 90 dias).
+- Visualização única não reabre: a conversa só avisa que chegou. Mensagem sem texto nem tipo conhecido mostra um aviso, não um balão vazio.
+- **Testar com WhatsApp e aparelho de verdade** (o formato que a Evolution manda nestes casos é hipótese): PDF com legenda; mensagem
+  temporária; foto de visualização única; vídeo redondo; figurinha animada; vídeo gravado em iPhone; baixar o PDF no app Android e no iPhone;
+  arquivo de contato que chega com identificador anônimo (`@lid`): a busca usa o id da mensagem e o telefone, não o `@lid`.
