@@ -178,7 +178,8 @@ describe("Stripe", () => {
     expect(await rodar()).toEqual([["repetir", "resource_missing"]]);
   });
 
-  it.each([
+  type Recusa = [caso: string, apagar: () => unknown, motivo: string];
+  it.each<Recusa>([
     ["responde sem confirmar", () => ({ id: "cus_1" }), "nao_confirmado"],
     [
       "cai no meio",
@@ -187,6 +188,15 @@ describe("Stripe", () => {
       },
       "StripeConnectionError",
     ],
+    ...["StripeAuthenticationError", "StripePermissionError"].map(
+      (type): Recusa => [
+        `recusa a chave (${type})`,
+        () => {
+          throw Object.assign(new Error("x"), { type, code: "api_key_expired" });
+        },
+        "stripe_acesso_recusado",
+      ],
+    ),
   ])("ATAQUE: a Stripe %s: não conta como apagado", async (_caso, apagar, motivo) => {
     m.apagar = apagar;
     expect(await rodar()).toEqual([["repetir", motivo]]);

@@ -116,6 +116,11 @@ it.each([
     "cobrancas_demais",
     /Entre na Stripe: se não houver nada em aberto, apague o cadastro por lá/,
   ],
+  [
+    "stripe_ficha",
+    "stripe_acesso_recusado",
+    /a Stripe recusou o acesso: a conexão precisa ser refeita\. O Brizu tenta de novo\.\s*$/,
+  ],
   ["google_contato", "contato_403", /peça à pessoa para conectar o Google outra vez/],
   ["google_equipe", "agenda_403", /recusou o acesso\. O Brizu tenta de novo\.\s*$/],
   ["google_evento", null, /o serviço não confirmou/],

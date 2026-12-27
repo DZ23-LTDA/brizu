@@ -22,6 +22,8 @@ const O_QUE_E: Record<string, string> = {
 /** O que houve e o que fazer. O código do erro fica só no registro técnico. */
 function porQue({ tipo, motivo }: FalhaDeFora) {
   if (motivo === "resource_missing") return "a Stripe não encontra este cadastro.";
+  if (motivo === "stripe_acesso_recusado")
+    return "a Stripe recusou o acesso: a conexão precisa ser refeita. O Brizu tenta de novo.";
   if (motivo === "cadastro_nao_confere")
     return "o cadastro na Stripe está ligado a outra ficha de cliente.";
   if (motivo === "cobrancas_demais")

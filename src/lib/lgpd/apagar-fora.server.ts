@@ -153,6 +153,11 @@ async function apagar(l: Linha): Promise<Desfecho> {
   } catch (e) {
     // só código: a mensagem de fora pode citar dado de quem paga
     const { code, type, name } = e as { code?: string; type?: string; name?: string };
+    // a chave da Stripe foi trocada, venceu ou perdeu a permissão: continua tentando, porque volta sozinho quando for refeita
+    if (type === "StripeAuthenticationError" || type === "StripePermissionError") {
+      logger.warn("[apagar-fora] Stripe recusou o acesso", { codigo: code ?? type });
+      return repetir("stripe_acesso_recusado");
+    }
     return repetir(code ?? type ?? name ?? "falha");
   }
 }
