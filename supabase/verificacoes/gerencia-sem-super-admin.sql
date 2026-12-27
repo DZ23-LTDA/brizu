@@ -2240,6 +2240,7 @@ DECLARE
   total int;
 BEGIN
   SELECT count(*) INTO total FROM resultado;
+  -- eram 1753: create_shop_with_owner saiu do public na 20261124003451 (hoje private, fechada a quem entra)
   IF total <> 1752 THEN
     RAISE EXCEPTION 'FALHOU: a prova rodou % células, esperadas 1752', total;
   END IF;
