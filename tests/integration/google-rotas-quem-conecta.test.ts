@@ -59,6 +59,7 @@ vi.mock(
 const PRO = "11111111-1111-4111-8111-111111111111";
 const CONVITE = "33333333-3333-4333-8333-333333333333";
 const LOJA = "loja-a";
+const OUTRA_LOJA = "loja-b";
 const PERSONAS = {
   proprio: "u-proprio",
   dona: "u-dona",
@@ -66,6 +67,7 @@ const PERSONAS = {
   gerente: "u-gerente",
   recepcao: "u-recepcao",
   colega: "u-colega",
+  donaDeOutra: "u-dona-b",
 } as const;
 type Persona = keyof typeof PERSONAS;
 
@@ -85,7 +87,10 @@ function montarBanco() {
         is_shop_owner: (args) => {
           const a = args as { _shop_id: string; _user_id: string };
           return (
-            a._shop_id === LOJA && [PERSONAS.dona, PERSONAS.admin].includes(a._user_id as never)
+            (a._shop_id === LOJA &&
+              [PERSONAS.dona, PERSONAS.admin].includes(a._user_id as never)) ||
+            // dona de verdade, mas de outro estabelecimento
+            (a._shop_id === OUTRA_LOJA && a._user_id === PERSONAS.donaDeOutra)
           );
         },
         // a gerência inteira (dono, admin, gerente) e qualquer membro: não podem decidir
@@ -171,7 +176,7 @@ const chamadasAoGoogle = () => [...google.values()].reduce((n, fn) => n + fn.moc
 
 describe("quem conecta o Google Agenda de um profissional (8 rotas)", () => {
   describe.each(ROTAS)("%s %s", (_nome, metodo, carregar) => {
-    it.each(["gerente", "recepcao", "colega"] as const)(
+    it.each(["gerente", "recepcao", "colega", "donaDeOutra"] as const)(
       "%s: 403 e nada chega ao Google",
       async (persona) => {
         const r = await chamar(carregar, metodo, persona);
@@ -220,7 +225,7 @@ describe("quem conecta o Google Agenda de um profissional (8 rotas)", () => {
       });
     };
 
-    it.each(["gerente", "recepcao", "colega"] as const)(
+    it.each(["gerente", "recepcao", "colega", "donaDeOutra"] as const)(
       "%s: 403 e o convite não é revogado",
       async (persona) => {
         const r = await revogar(persona);
