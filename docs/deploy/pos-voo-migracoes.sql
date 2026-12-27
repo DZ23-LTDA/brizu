@@ -1105,6 +1105,27 @@ select case
              and not private.brizu_apaga_contatos_do_google() as ligada_sem_contatos
   ) passo120;
 
+-- 121) TRAVA: o que foi apagado aqui entra na fila da Stripe e do Google (20261124003391). Dá ERRO se falta um dos quatro
+--      gatilhos ou uma das três chaves gerais, ou se a fila é lida pela API. Tudo certo = uma linha "ok", que diz também
+--      quais rotinas estão ligadas.
+select case
+         when gatilhos = 4 and chaves = 3 and not fila_aberta then 'ok: o que é apagado aqui vai para a fila de fora; ligadas: ' || ligadas
+         else ('BLOQUEADOR apagar fora: gatilhos=' || gatilhos || ' chaves=' || chaves || ' fila_aberta=' || fila_aberta)::int::text
+       end as resultado
+  from (
+    select (select count(*) from pg_trigger
+             where tgenabled = 'O'
+               and (tgrelid, tgname) in (('public.lgpd_pedidos_titular'::regclass, 'zz_anonimizada_apaga_fora'),
+                                         ('public.stripe_subscriptions'::regclass, 'zz_conta_excluida_apaga_fora'),
+                                         ('private.brizu_google_a_encerrar'::regclass, 'corte_assume_os_eventos'),
+                                         ('private.brizu_google_a_encerrar'::regclass, 'limpeza_solta_os_eventos'))) as gatilhos,
+           (select bool_or(has_table_privilege(r, 'private.brizu_fora_a_apagar', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE'))
+              from unnest(array['anon', 'authenticated', 'service_role']) r) as fila_aberta,
+           (select count(*) from private.brizu_apagar_em_terceiros) as chaves,
+           (select coalesce(string_agg(rotina, ', ' order by rotina), 'nenhuma')
+              from private.brizu_apagar_em_terceiros where ligada) as ligadas
+  ) passo121;
+
 -- 75) TRAVA: ninguém entra na equipe sem aceitar, e fotos só da gestão (20261124003370, roteiro item 1.75). Dá ERRO se
 --     a API ainda grava em shop_members ou enxerga convite, se sobrou papel global sem vínculo, ou se a gravação em
 --     shop_photos e shop-assets ainda aceita a equipe inteira. Tudo certo = uma linha "ok".

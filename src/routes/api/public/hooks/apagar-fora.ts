@@ -1,0 +1,53 @@
+/**
+ * Apaga na Stripe e no Google o que já foi apagado no Brizu.
+ *
+ * POST /api/public/hooks/apagar-fora
+ * Chamado pelo pg_cron a cada 10 min (migração 20261124003391, rotina brizu-apagar-fora) com Bearer CRON_SECRET. Desligada em
+ * private.brizu_apagar_em_terceiros, não faz nada e responde 200. O que falha cinco vezes seguidas responde 503 (alerta no
+ * monitoramento). Falha fechada: sem segredo configurado, não roda.
+ */
+import { lerAmbiente } from "@/lib/config/ambiente.server";
+import { createFileRoute } from "@tanstack/react-router";
+import { logger } from "@/lib/infra/logger";
+import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
+import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
+
+export const Route = createFileRoute("/api/public/hooks/apagar-fora")({
+  server: {
+    handlers: {
+      POST: async ({ request }) => {
+        const segredo = conferirSegredoDoPedido(
+          request,
+          "authorization",
+          lerAmbiente("CRON_SECRET"),
+          { aparar: true },
+        );
+        if (segredo === "sem_segredo") {
+          return new Response("Cron secret not configured", { status: 503 });
+        }
+        if (segredo !== "ok") {
+          const negado = await checkRateLimit(`apagar-fora:unauth:${getClientIp(request)}`, 10, 60);
+          if (!negado.allowed) return tooManyRequests(negado.retryAfter);
+          return new Response("Unauthorized", { status: 401 });
+        }
+        const rl = await checkRateLimit("apagar-fora:global", 12, 3600);
+        if (!rl.allowed) return tooManyRequests(rl.retryAfter);
+
+        try {
+          const { apagarForaDoBrizu } = await import("@/lib/lgpd/apagar-fora.server");
+          const r = await apagarForaDoBrizu();
+          logger.info("[apagar-fora] rodada concluída", r);
+          return Response.json(
+            { ok: r.com_falha === 0, ...r },
+            { status: r.com_falha === 0 ? 200 : 503 },
+          );
+        } catch (erro) {
+          logger.warn("[apagar-fora] falhou", {
+            erro: erro instanceof Error ? erro.message : "desconhecido",
+          });
+          return Response.json({ ok: false }, { status: 503 });
+        }
+      },
+    },
+  },
+});

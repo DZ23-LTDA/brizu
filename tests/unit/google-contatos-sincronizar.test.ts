@@ -251,6 +251,16 @@ describe("sincronizarClienteNoGoogle", () => {
     expect(vinculo()).toMatchObject({ resource_name: "people/c7" });
   });
 
+  it("ATAQUE: a lista do Google chega cortada: não vale como 'não existe', e nada é criado", async () => {
+    estado.reserva = "reconciliar";
+    respostas.push((c) =>
+      c.url.includes("people/me/connections") ? new Response('{"connections":[{"res') : null,
+    );
+    const { sincronizarClienteNoGoogle } = await import("@/lib/clientes/google-contatos.server");
+    await expect(sincronizarClienteNoGoogle("c1", "p1", "loja-1")).rejects.toThrow();
+    expect(chamadas.some((c) => c.url.includes("createContact"))).toBe(false);
+  });
+
   it("reconciliar sem marcador encontrado: aí sim cria", async () => {
     estado.reserva = "reconciliar";
     respostas.push((c) => (c.url.includes("connections") ? json({ connections: [] }) : null));

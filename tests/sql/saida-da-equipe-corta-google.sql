@@ -244,7 +244,7 @@ BEGIN
   UPDATE public.professionals SET user_id = NULL WHERE id = f_dona;
 
   CREATE TEMP TABLE reservados ON COMMIT DROP AS SELECT * FROM public.brizu_reservar_encerramento_google(20);
-  IF EXISTS (SELECT 1 FROM reservados WHERE professional_id IN (f_ana, f_volta)) THEN RAISE EXCEPTION 'limparia a agenda de quem voltou'; END IF;
+  IF EXISTS (SELECT 1 FROM reservados WHERE professional_id = f_ana OR (professional_id = f_volta AND NOT so_contatos)) THEN RAISE EXCEPTION 'limparia a agenda de quem voltou'; END IF;
   IF EXISTS (SELECT 1 FROM private.brizu_google_a_encerrar WHERE professional_id = f_ana) THEN RAISE EXCEPTION 'a chave antiga de quem voltou ficou guardada à toa'; END IF;
   IF NOT EXISTS (SELECT 1 FROM private.brizu_google_a_encerrar e JOIN private.brizu_google_contatos_a_apagar c ON c.encerramento_id = e.id
                   WHERE e.professional_id = f_volta AND e.refresh_token_enc IS NOT NULL) THEN
@@ -256,7 +256,7 @@ BEGIN
     SELECT r.id, r.reserva, e.conta, public.brizu_destino_da_chave_google(r.id, r.reserva) AS destino
       FROM reservados r JOIN private.brizu_google_a_encerrar e ON e.id = r.id
   LOOP
-    IF v_item.destino <> (CASE v_item.conta WHEN 'dona@prova.invalid' THEN 'guardar' WHEN 'bia2@prova.invalid' THEN 'descartar'
+    IF v_item.destino <> (CASE v_item.conta WHEN 'dona@prova.invalid' THEN 'guardar' WHEN 'volta@prova.invalid' THEN 'guardar' WHEN 'bia2@prova.invalid' THEN 'descartar'
                                            WHEN 'sem@prova.invalid' THEN 'descartar' ELSE 'revogar' END) THEN
       RAISE EXCEPTION 'destino errado para %: %', v_item.conta, v_item.destino;
     END IF;

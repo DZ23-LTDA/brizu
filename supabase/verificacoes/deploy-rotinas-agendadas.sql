@@ -295,6 +295,20 @@ BEGIN
     v_faltando := array_append(v_faltando, 'rotina brizu-encerrar-google ativa e correta (chame brizu_agendar_encerramento_google())');
   END IF;
 
+  -- Stripe e Google: sem a rotina, o que foi apagado no Brizu segue gravado lá fora.
+  IF to_regclass('cron.job') IS NULL
+     OR NOT EXISTS (
+       SELECT 1 FROM cron.job
+       WHERE jobname = 'brizu-apagar-fora'
+         AND active
+         AND schedule = '*/10 * * * *'
+         AND command LIKE '%/api/public/hooks/apagar-fora%'
+         AND command LIKE '%BARBER_HOOK_BASE_URL%'
+         AND command LIKE '%CRON_SECRET%'
+     ) THEN
+    v_faltando := array_append(v_faltando, 'rotina brizu-apagar-fora ativa e correta (chame brizu_agendar_apagar_fora())');
+  END IF;
+
   -- Cobrança (09:00 e 10:00): registra o atraso após a carência e envia os lembretes (2 dias antes
   -- e nos 3 dias de carência).
   IF to_regclass('cron.job') IS NULL
@@ -353,6 +367,7 @@ BEGIN
       ('brizu-encerrar-cobrancas', '*/10 * * * *', '8c9325249aa4bbf05c838616e55fb758'),
       -- compensações pendentes da Evolution (20261124002090)
       -- limpeza do Google de quem saiu da equipe (20261124003390)
+      ('brizu-apagar-fora', '*/10 * * * *', '30e45f36d5e039afeed3c98868a59d71'),
       ('brizu-encerrar-google', '*/10 * * * *', '6ea77b75b1aed59e60acc4a04dbbdf38'),
       ('brizu-evolution-compensacoes', '*/5 * * * *', '70cbc77169c413ed974479aebcea3d26'),
       ('brizu-faxina-fotos-assistente', '30 4 * * *', 'abae848a574a1a9066f8e72d50d6e67c'),

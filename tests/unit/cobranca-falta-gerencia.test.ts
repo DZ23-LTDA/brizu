@@ -18,6 +18,7 @@ const estado = vi.hoisted(() => ({
   chaves: [] as Array<string | undefined>,
   gravacoes: [] as Array<{ tabela: string; valores: unknown }>,
   rpcs: [] as string[],
+  naoGravado: null as unknown,
   evento: { status: "registered" as string, erro: null as string | null },
   erroPI: null as null | Record<string, unknown>,
   falhaAoGravarCobranca: false,
@@ -264,6 +265,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     // a regra de gerência é conferida pelo servidor (brizu_gerencia_da_loja)
     rpc: async (nome: string, args?: unknown) => {
       estado.rpcs.push(nome);
+      if (nome === "brizu_cadastro_da_stripe_nao_gravado") estado.naoGravado = args;
       if (nome === "brizu_falta_parada_ha") {
         // relógio do "banco": parada há pelo menos _segundos desde atualizadoEm
         const segundos = (args as { _segundos: number })._segundos;
@@ -307,6 +309,7 @@ beforeEach(() => {
   estado.chaves = [];
   estado.gravacoes = [];
   estado.rpcs = [];
+  estado.naoGravado = null;
   estado.evento = { status: "registered", erro: null };
   estado.erroPI = null;
   estado.falhaAoGravarCobranca = false;
@@ -825,7 +828,7 @@ describe("cadastro do cartão: o cartão é do cliente e o vínculo fica gravado
     expect(estado.stripe).not.toHaveBeenCalledWith("setup");
   });
 
-  it("customer criado e não gravado: não abre o SetupIntent", async () => {
+  it("ATAQUE: customer criado e não gravado: não abre o SetupIntent nem fica sem quem o apague", async () => {
     estado.semCustomer = true;
     estado.falhaAoGravarCustomer = true;
     const { setupClientPaymentMethod } = await import("@/lib/financeiro/revenue-charges.functions");
@@ -836,5 +839,10 @@ describe("cadastro do cartão: o cartão é do cliente e o vínculo fica gravado
     expect(r).toMatchObject({ error: expect.stringContaining("Não deu para salvar") });
     expect(estado.stripe).toHaveBeenCalledWith("customer");
     expect(estado.stripe).not.toHaveBeenCalledWith("setup");
+    expect(estado.naoGravado).toEqual({
+      _client_id: CLIENTE,
+      _shop_id: LOJA,
+      _customer: "customer_1",
+    });
   });
 });

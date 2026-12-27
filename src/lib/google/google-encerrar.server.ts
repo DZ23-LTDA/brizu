@@ -5,12 +5,14 @@
  * eventos criados pelo Brizu: os que o banco conhece pelo id e os que têm a marca da ficha. Os compromissos pessoais nem
  * são lidos. O que já passou fica na
  * agenda como "Atendimento", sem nome, telefone nem observações, porque é o registro do trabalho dela; o que ainda ia
- * acontecer é apagado, e perde o texto ANTES, porque o Google mostra o evento apagado na lixeira. Só no fim a chave é
- * revogada: revogar antes deixaria os dados lá para sempre.
+ * acontecer é apagado, e perde o texto ANTES, porque o Google mostra o evento apagado na lixeira. Depois saem os contatos de
+ * clientes que o Brizu criou, se era a conta da dona (migração 20261124003391). Só no fim a chave é revogada: revogar antes
+ * deixaria os dados lá para sempre.
  *
  * Nada aqui vai para o log além de contagens e códigos.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { apagarContatoNoGoogle } from "@/lib/google/apagar-contato.server";
 import { MARCA_DO_PROFISSIONAL, pararCanal } from "@/lib/google/google-calendar.server";
 import { logger } from "@/lib/infra/logger";
 import { decryptSecret } from "@/lib/infra/secrets.server";
@@ -32,6 +34,8 @@ type Encerramento = {
   canal_id: string | null;
   canal_recurso: string | null;
   criado_em: string;
+  /** os eventos já foram limpos, ou são dela de novo: faltam só os contatos */
+  so_contatos: boolean;
 };
 type EventoDoGoogle = { id: string; start?: { dateTime?: string; date?: string } };
 
@@ -171,16 +175,51 @@ async function limparEventos(e: Encerramento, acesso: string): Promise<number> {
   }
 }
 
+async function apagarContatos(e: Encerramento, acesso: string): Promise<number> {
+  const prazo = Date.now() + PRAZO_POR_CONEXAO_MS;
+  let apagados = 0;
+  let feitos: string[] = [];
+  for (;;) {
+    const { data, error } = await supabaseAdmin.rpc("brizu_contatos_do_encerramento_google", {
+      _id: e.id,
+      _reserva: e.reserva,
+      _feitos: feitos,
+    });
+    if (error || !data) throw new Repetir("contatos_do_banco");
+    if (data.length === 0) return apagados;
+    feitos = [];
+    let falha = "";
+    for (const contato of data) {
+      falha = Date.now() > prazo ? "continua" : await apagarContatoNoGoogle(acesso, contato);
+      if (falha) break;
+      feitos.push(contato);
+      apagados++;
+    }
+    if (!falha) continue;
+    // o que já saiu tem baixa antes de parar; se ela falhar, a próxima rodada acha o contato apagado e segue
+    await supabaseAdmin.rpc("brizu_contatos_do_encerramento_google", {
+      _id: e.id,
+      _reserva: e.reserva,
+      _feitos: feitos,
+    });
+    throw new Repetir(falha);
+  }
+}
+
 async function encerrar(e: Encerramento): Promise<"encerrado" | "guardar"> {
   const { acesso, revogavel } = await chaveDeAcesso(e);
-  if (e.canal_id) await pararCanal(acesso, e.canal_id, e.canal_recurso);
-  const limpos = await limparEventos(e, acesso);
+  let limpos = 0;
+  if (!e.so_contatos) {
+    if (e.canal_id) await pararCanal(acesso, e.canal_id, e.canal_recurso);
+    limpos = await limparEventos(e, acesso);
+  }
+  const contatos = await apagarContatos(e, acesso);
   const { data: destino, error } = await supabaseAdmin.rpc("brizu_destino_da_chave_google", {
     _id: e.id,
     _reserva: e.reserva,
   });
   if (error || !destino) throw new Repetir("destino");
-  logger.info("[google-encerrar] eventos limpos", { limpos, destino });
+  logger.info("[google-encerrar] eventos e contatos limpos", { limpos, contatos, destino });
   if (destino === "guardar") return "guardar";
   if (destino === "revogar") {
     await revogarNoGoogle(revogavel).catch(() => {
@@ -218,6 +257,7 @@ export async function encerrarConexoesDoGoogle(): Promise<{
         });
       } else {
         motivo = erro instanceof Repetir ? erro.message : "falha";
+        logger.warn("[google-encerrar] não encerrou", { motivo });
       }
     }
     const baixa = await supabaseAdmin.rpc("brizu_concluir_encerramento_google", {

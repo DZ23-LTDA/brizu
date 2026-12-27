@@ -122,7 +122,7 @@ async function criar(token: string, clientId: string, corpo: ReturnType<typeof m
  * vínculo. Antes de criar de novo, procura nos contatos do dono o marcador
  * deste cliente. Devolve o contato achado, ou null se com certeza não existe.
  */
-async function procurarPorMarcador(
+export async function procurarPorMarcador(
   token: string,
   clientId: string,
 ): Promise<{ resourceName: string; etag: string | null } | null> {
@@ -144,7 +144,9 @@ async function procurarPorMarcador(
       }[];
       nextPageToken?: string;
     } | null;
-    for (const p of corpo?.connections ?? []) {
+    // resposta cortada não prova que o contato não existe
+    if (!corpo) throw new ErroTemporarioGoogle("listar_resposta");
+    for (const p of corpo.connections ?? []) {
       if (
         p.resourceName &&
         (p.externalIds ?? []).some((e) => e.type === TIPO_MARCADOR && e.value === clientId)
@@ -152,7 +154,7 @@ async function procurarPorMarcador(
         return { resourceName: p.resourceName, etag: p.etag ?? null };
       }
     }
-    pagina = corpo?.nextPageToken;
+    pagina = corpo.nextPageToken;
     if (!pagina) return null;
   }
   // Agenda enorme: sem certeza de que não existe → não arrisca duplicar.

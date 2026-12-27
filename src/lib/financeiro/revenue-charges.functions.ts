@@ -220,6 +220,18 @@ export const setupClientPaymentMethod = createServerFn({ method: "POST" })
             clientId: client.id,
             customerId,
           });
+          // só aqui se sabe qual é o cadastro: se ninguém o gravar na ficha, ele é apagado
+          const { error: filaErr } = await admin.rpc("brizu_cadastro_da_stripe_nao_gravado", {
+            _client_id: client.id,
+            _shop_id: client.shop_id,
+            _customer: customerId,
+          });
+          if (filaErr) {
+            logger.error("[revenue-charges] customer não gravado ficou fora da fila de apagar", {
+              clientId: client.id,
+              customerId,
+            });
+          }
           return { error: "Não deu para salvar o cadastro do cliente. Tente de novo." } as const;
         }
       }

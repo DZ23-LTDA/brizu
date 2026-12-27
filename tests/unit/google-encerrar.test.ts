@@ -28,6 +28,8 @@ const m = vi.hoisted(() => ({
   erroDaFila: null as { message: string } | null,
   /** ids que o banco conhece, com baixa pelo _feitos */
   conhecidos: [] as string[],
+  /** contatos de clientes que faltam apagar, com baixa pelo _feitos */
+  contatos: [] as string[],
   avisos: [] as unknown[],
 }));
 
@@ -41,6 +43,10 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       if (nome === "brizu_eventos_do_encerramento_google") {
         m.conhecidos = m.conhecidos.filter((id) => !(args._feitos as string[]).includes(id));
         return Promise.resolve({ data: m.conhecidos.slice(0, 50), error: null });
+      }
+      if (nome === "brizu_contatos_do_encerramento_google") {
+        m.contatos = m.contatos.filter((id) => !(args._feitos as string[]).includes(id));
+        return Promise.resolve({ data: m.contatos.slice(0, 2), error: null });
       }
       if (nome === "brizu_destino_da_chave_google")
         return Promise.resolve({ data: m.destino, error: null });
@@ -84,6 +90,7 @@ function google(entrada: string | URL | Request, init?: RequestInit): Response {
   if (url.pathname === "/token") return Response.json({ access_token: "novo" });
   if (url.pathname === "/revoke" || url.pathname.endsWith("/channels/stop"))
     return new Response(null, { status: 200 });
+  if (url.hostname === "people.googleapis.com") return Response.json({});
   const id = /\/events\/(.+)$/.exec(url.pathname)?.[1];
   if (!id) {
     const [, ficha] = url.searchParams.get("privateExtendedProperty")!.split("=");
@@ -118,6 +125,7 @@ const conexao = (extra: Record<string, unknown> = {}) => ({
   canal_id: null,
   canal_recurso: null,
   criado_em: SAIU_EM,
+  so_contatos: false,
   ...extra,
 });
 const deCliente = (id: string, comeca: string, marca: string | null = FICHA): Evento => ({
@@ -131,6 +139,7 @@ const deCliente = (id: string, comeca: string, marca: string | null = FICHA): Ev
 beforeEach(() => {
   Object.assign(m, { fila: [conexao()], destino: "revogar", baixas: [], avisos: [] });
   m.conhecidos = [];
+  m.contatos = [];
   m.erroDaFila = null;
   agenda = [
     deCliente("passado", ANTES_DA_SAIDA),
@@ -266,6 +275,40 @@ describe("limpeza do Google de quem saiu da equipe", () => {
     await encerrarConexoesDoGoogle();
     expect(resultado()).toEqual([["repetir", "chave_ilegivel"]]);
     expect(chamadas).toEqual([]);
+  });
+
+  it("ATAQUE: os contatos dos clientes não ficam no Google de quem deixou de ser a dona", async () => {
+    m.contatos = ["people/a", "people/b", "people/c"];
+    await encerrarConexoesDoGoogle();
+    expect(m.contatos).toEqual([]);
+    const contatos = chamadas.filter((c) => c.includes(":deleteContact"));
+    expect(contatos).toHaveLength(3);
+    // só depois a chave é devolvida
+    expect(chamadas.at(-1)).toBe("POST /revoke");
+    expect(m.baixas[0]!._resultado).toBe("encerrado");
+  });
+
+  it("ATAQUE: o Google recusa um contato: a chave fica, o que já saiu tem baixa e o resto volta", async () => {
+    m.contatos = ["people/a", "people/b", "people/c"];
+    falhas = { "DELETE people/b": { status: 403 } };
+    await encerrarConexoesDoGoogle();
+    expect(m.contatos).toEqual(["people/b", "people/c"]);
+    expect(chamadas).not.toContain("POST /revoke");
+    expect(m.baixas[0]).toMatchObject({ _resultado: "repetir", _erro: "contato_403" });
+  });
+
+  it("reconectou a mesma conta sem ser a dona: saem os contatos, os eventos dela não são tocados", async () => {
+    m.fila = [conexao({ so_contatos: true, canal_id: "canal" })];
+    m.contatos = ["people/a"];
+    const antes = structuredClone(agenda);
+    await encerrarConexoesDoGoogle();
+    expect(agenda).toEqual(antes);
+    expect(
+      chamadas.filter(
+        (c) => !c.includes("people/") && !c.includes("/token") && !c.includes("/revoke"),
+      ),
+    ).toEqual([]);
+    expect(m.contatos).toEqual([]);
   });
 
   it("uma conexão com problema não impede a seguinte", async () => {

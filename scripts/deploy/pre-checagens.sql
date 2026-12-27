@@ -271,6 +271,7 @@ with esperadas(nome, agenda, md5_comando) as (
     ('brizu-conferencia-faltas', '*/10 * * * *', 'c77b65da1554547148c4ed3402a86806'),
     ('brizu-descarte-do-que-venceu', '33 * * * *', 'dd4c61b932c1fd6a9180040f3dd4442c'),
     ('brizu-encerrar-cobrancas', '*/10 * * * *', '8c9325249aa4bbf05c838616e55fb758'),
+    ('brizu-apagar-fora', '*/10 * * * *', '30e45f36d5e039afeed3c98868a59d71'),
     ('brizu-encerrar-google', '*/10 * * * *', '6ea77b75b1aed59e60acc4a04dbbdf38'),
     ('brizu-evolution-compensacoes', '*/5 * * * *', '70cbc77169c413ed974479aebcea3d26'),
     ('brizu-faxina-fotos-assistente', '30 4 * * *', 'abae848a574a1a9066f8e72d50d6e67c'),

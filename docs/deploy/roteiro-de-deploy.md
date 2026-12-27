@@ -2644,7 +2644,7 @@ São duas partes, e só a primeira vale na hora:
   a dona decide em Profissionais.
 - **Ordem:** a migração ANTES do app (as telas chamam as funções novas).
 - **Depois da migração:** o passo 120 do `pos-voo-migracoes.sql` responde "ok".
-- **Ligar a limpeza:** só depois da migração que apaga os contatos (próxima fatia). Antes dela, a rotina ligada se recusa a rodar
+- **Ligar a limpeza:** só depois da migração que apaga os contatos (item 1.121). Antes dela, a rotina ligada se recusa a rodar
   (503, `falta_quem_apaga_os_contatos`) e o passo 120 reprova. Com ela e o app no ar, use uma conta Google de teste: conecte, marque um horário futuro e um passado, revogue
   o acesso e rode
   `update private.brizu_apagar_em_terceiros set ligada = true, mudou_em = now() where rotina = 'google_saida_da_equipe';`.
@@ -2653,10 +2653,39 @@ São duas partes, e só a primeira vale na hora:
 - **Acompanhar:** `select * from public.brizu_situacao_encerramento_google();`. `presas` acima de zero faz a rotina responder 503.
   `sem_acesso` conta quem retirou o acesso do Brizu antes da limpeza: os eventos antigos ficaram na agenda dela, e só ela apaga.
 - **Contatos:** se a conta retirada era a da dona anterior, os contatos salvos continuam nela, e a chave fica guardada, cifrada,
-  até a rotina que os apaga (próxima fatia).
+  até a rotina que os apaga (item 1.121).
 - **ACL do corte:** muda (nove funções novas); o `reconciliar-acl-funcoes.sql` deste commit já as traz.
 - **Voltar atrás:** primeiro o app, depois
   `docs/deploy/rollback/20261124003390-desfaz-saida-da-equipe-corta-google.sql`, que PARA se ainda houver conexão na fila.
+
+### 1.121 Apagar também na Stripe e no Google (migração 003391, R64-G)
+
+Apagar os dados de um cliente limpava só o Brizu: o cadastro com o cartão seguia na Stripe, o contato no Google da dona e o
+nome nos eventos da agenda. Agora a referência vai para uma fila na mesma transação, e a rotina `brizu-apagar-fora` (a cada
+10 min) apaga lá fora. Vale também para o cadastro de quem excluiu a conta e para o que foi
+criado na Stripe e não chegou a ser gravado na ficha (esse espera 25 h). A linha só sai da fila quando a Stripe ou o Google
+confirma. A primeira tentativa é uma hora depois.
+
+- **Antes:** o passo 121 do `pre-voo-migracoes.sql` diz se há ficha anonimizada antes desta versão. O esperado é 0.
+- **Ordem:** a 003390, depois esta, depois o app. O app sem a migração não apaga nada; a migração sem o app só enche a fila.
+- **Depois da migração:** o passo 121 do `pos-voo-migracoes.sql` responde "ok", com as rotinas ligadas: "nenhuma".
+- **Agendar:** `select public.brizu_agendar_apagar_fora();` tem de devolver true.
+- **Ligar a da Stripe:** apagar um cadastro não tem volta. Teste antes no ambiente de teste da Stripe: cadastre um cartão numa
+  ficha de prova, anonimize a ficha e rode
+  `update private.brizu_apagar_em_terceiros set ligada = true, mudou_em = now() where rotina = 'cliente_na_stripe';`.
+  Para não esperar uma hora: `update private.brizu_fora_a_apagar set proxima_em = now();`. O cadastro tem de aparecer como
+  apagado na Stripe. **Confira também que um pagamento desse cadastro ainda aceita estorno.** Isso não foi testado.
+- **Ligar a do Google:** o mesmo, com uma conta Google de teste e `rotina = 'cliente_no_google'`. O contato some (fica na lixeira
+  dos Contatos do Google até ela esvaziar) e o evento perde o nome e o telefone.
+- **Contatos de quem saiu da equipe:** esta migração libera a rotina do item 1.120, que passa a apagar também os contatos.
+- **Espera, e não apaga:** cadastro com assinatura que ainda vale, cobrança em andamento, estorno ou contestação em aberto, ou
+  usado por outra ficha ou conta. A rotina confere de novo todo dia.
+- **Acompanhar:** em `/platform/pedidos-lgpd`, ou `select * from public.brizu_situacao_apagar_fora();`. `com_falha` acima de zero
+  faz a rotina responder 503, e a tela lista os casos (`select * from public.brizu_falhas_apagar_fora();`):
+  `cadastro_nao_confere` e `resource_missing` pedem conferência à mão na Stripe (outra conta, outro ambiente, ou cadastro de outra pessoa).
+- **ACL do corte:** muda (oito funções novas em `public`); o `reconciliar-acl-funcoes.sql` deste commit já as traz.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003391-desfaz-apagar-na-stripe-e-no-google.sql`, que PARA
+  se ainda houver algo na fila.
 
 ## Etapa 2 — Abrir a janela
 

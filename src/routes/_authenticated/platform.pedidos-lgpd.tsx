@@ -14,6 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ApagarDaNewsletter } from "@/components/platform/apagar-da-newsletter";
+import { FaltaApagarFora } from "@/components/platform/falta-apagar-fora";
 import { PrazosDeRetencao } from "@/components/platform/prazos-de-retencao";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { dataCurta } from "@/lib/lgpd/datas";
@@ -117,6 +118,7 @@ function PlatformPedidosLgpdPage() {
           </div>
         )}
       </div>
+      <FaltaApagarFora />
       <PrazosDeRetencao />
       <ApagarDaNewsletter />
     </div>

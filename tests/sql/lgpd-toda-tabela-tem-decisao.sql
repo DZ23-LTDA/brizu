@@ -53,6 +53,7 @@ INSERT INTO excecao (regra, tabela, colunas, tipo, prova, motivo) VALUES
   ('apagar', 'public.whatsapp_delivery_outbox', '{phone}', 'cascata', 'public.whatsapp_messages', 'a conversa apagada leva a mensagem e a fila dela'),
   ('apagar', 'public.stripe_subscriptions', '{stripe_customer_id}', 'empresa', NULL, 'assinatura do estabelecimento no Brizu; cai com a conta de quem assina'),
   ('apagar', 'private.brizu_r43_fichas_desligadas', '{client_id,user_id}', 'so_id', NULL, 'conferência da migração 2440: só ids e data'),
+  ('apagar', 'private.brizu_fora_a_apagar', '{client_id}', 'so_id', NULL, 'fila do que falta apagar na Stripe e no Google; a linha sai quando eles confirmam'),
   ('apagar', 'private.lgpd_descarte_em_curso', '{client_id}', 'so_id', NULL, 'controle do próprio descarte'),
   ('apagar', 'private.lgpd_descarte_falhas', '{client_id}', 'so_id', NULL, 'controle do próprio descarte'),
   ('apagar', 'private.lgpd_fichas_descartadas', '{client_id}', 'so_id', NULL, 'prova de que o descarte foi feito'),
