@@ -33,7 +33,14 @@ vi.mock("@/hooks/use-contexts", () => ({
 vi.mock("@/components/app/appointment-actions", () => ({ AppointmentActions: () => null }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    rpc: (nome: string) => Promise.resolve(mocks.respostas[nome] ?? { data: [], error: null }),
+    // as fichas vêm da função do banco; a resposta continua em "clients"
+    rpc: (nome: string) => {
+      mocks.chamadas.push({ tabela: nome, select: "" });
+      if (nome !== "brizu_minhas_fichas")
+        return Promise.resolve(mocks.respostas[nome] ?? { data: [], error: null });
+      const r = mocks.respostas.clients ?? { data: [], error: null };
+      return r.rejeita ? Promise.reject(new Error("rede caiu")) : Promise.resolve(r);
+    },
     from: (tabela: string) => {
       const chamada: (typeof mocks.chamadas)[number] = { tabela, select: "" };
       mocks.chamadas.push(chamada);
@@ -186,13 +193,10 @@ describe("/app — próximos agendamentos", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
-  it("acha a ficha do cliente pelos dois vínculos", async () => {
+  it("acha a ficha do cliente pela função do banco, que olha os dois vínculos", async () => {
     render(<Inicio />);
     await screen.findByText(/Design de sobrancelha/);
-    const clientes = mocks.chamadas.find((c) => c.tabela === "clients");
-    expect(clientes?.or).toBe(
-      "auth_user_id.eq.11111111-2222-4333-8444-555555555555,user_id.eq.11111111-2222-4333-8444-555555555555",
-    );
+    expect(mocks.chamadas.some((c) => c.tabela === "brizu_minhas_fichas")).toBe(true);
   });
 
   it("falha na leitura vira aviso com tentar de novo, não lista vazia", async () => {
@@ -231,11 +235,8 @@ describe("/app/historico", () => {
   it("acha a ficha pelos dois vínculos (antes só user_id: histórico vazio para auth_user_id)", async () => {
     render(<Historico />);
     expect(await screen.findByText(/Design de sobrancelha/)).toBeTruthy();
-    const clientes = mocks.chamadas.find((c) => c.tabela === "clients");
-    expect(clientes?.or).toBe(
-      "auth_user_id.eq.11111111-2222-4333-8444-555555555555,user_id.eq.11111111-2222-4333-8444-555555555555",
-    );
-    expect(clientes?.eq).toBeUndefined();
+    expect(mocks.chamadas.some((c) => c.tabela === "brizu_minhas_fichas")).toBe(true);
+    expect(mocks.chamadas.some((c) => c.tabela === "clients")).toBe(false);
   });
 
   it("mostra serviço, profissional e o nome da loja (view client_booked_shops)", async () => {
@@ -352,8 +353,6 @@ describe("listas vazias e casos de borda", () => {
   });
 });
 
-const DOIS_VINCULOS =
-  "auth_user_id.eq.11111111-2222-4333-8444-555555555555,user_id.eq.11111111-2222-4333-8444-555555555555";
 const conta = { shop_id: "loja-1", points: 120, cashback_cents: 500, tier: "bronze" };
 
 describe("/app/pontos", () => {
@@ -363,13 +362,13 @@ describe("/app/pontos", () => {
     mocks.respostas.loyalty_transactions = { data: [], error: null };
   });
 
-  it("lista os pontos com o nome da loja à parte, sem embed, e pelos dois vínculos", async () => {
+  it("lista os pontos com o nome da loja à parte, sem embed, e acha a ficha pela função do banco", async () => {
     render(<Pontos />);
     expect(await screen.findByText("Studio Bela Forma")).toBeTruthy();
     expect(screen.getByText("120 pts")).toBeTruthy();
     const contas = mocks.chamadas.find((c) => c.tabela === "loyalty_accounts");
     expect(contas?.select).not.toContain("marketplace_shops");
-    expect(mocks.chamadas.find((c) => c.tabela === "clients")?.or).toBe(DOIS_VINCULOS);
+    expect(mocks.chamadas.some((c) => c.tabela === "brizu_minhas_fichas")).toBe(true);
   });
 
   it("nível e lançamento saem em português, nunca o código do banco", async () => {
@@ -413,14 +412,14 @@ describe("/app/fidelidade", () => {
     mocks.respostas.loyalty_transactions = { data: [], error: null };
   });
 
-  it("carrega sem embed de marketplace_shops e acha a ficha pelos dois vínculos", async () => {
+  it("carrega sem embed de marketplace_shops e acha a ficha pela função do banco", async () => {
     render(<Fidelidade />);
     await waitFor(() =>
       expect(mocks.chamadas.some((c) => c.tabela === "loyalty_accounts")).toBe(true),
     );
     const contas = mocks.chamadas.find((c) => c.tabela === "loyalty_accounts");
     expect(contas?.select).not.toContain("marketplace_shops");
-    expect(mocks.chamadas.find((c) => c.tabela === "clients")?.or).toBe(DOIS_VINCULOS);
+    expect(mocks.chamadas.some((c) => c.tabela === "brizu_minhas_fichas")).toBe(true);
     await waitFor(() => expect(screen.queryByText(/não faz parte de nenhum clube/)).toBeNull());
     expect(screen.queryByRole("alert")).toBeNull();
   });

@@ -250,14 +250,22 @@ describe("ramos Aulas e Cursos removidos do catálogo (a migração do banco os 
     for (const n of nomes) expect(n, n).not.toMatch(/turma|coletiv|avulsa|workshop|curso/i);
   });
 
-  it("o cadastro (/comecar e Ajustes) lê os ramos por gruposParaEscolher, não pela lista inteira", () => {
+  it("quem escolhe ramo usa EscolhaDeRamos, que lê por gruposParaEscolher, não pela lista inteira", () => {
+    const LISTA_INTEIRA = /\bRAMOS\.filter|GRUPOS_RAMO\.map/;
+    const escolha = ler("src/components/shop/escolha-de-ramos.tsx");
+    expect(escolha).toContain("gruposParaEscolher(");
+    expect(escolha).not.toMatch(LISTA_INTEIRA);
     for (const a of [
       "src/routes/_authenticated/comecar.tsx",
+      "src/routes/_authenticated/platform.create-shop.tsx",
+      "src/routes/_authenticated/platform.imports.tsx",
+      "src/routes/ativar.$token.tsx",
+      "src/routes/reivindicar.convite.$token.tsx",
       "src/components/shop/ramos-editor.tsx",
     ]) {
       const fonte = ler(a);
-      expect(fonte, a).toContain("gruposParaEscolher(");
-      expect(fonte, a).not.toMatch(/\bRAMOS\.filter|GRUPOS_RAMO\.map/);
+      expect(fonte, a).toContain("<EscolhaDeRamos");
+      expect(fonte, a).not.toMatch(LISTA_INTEIRA);
     }
   });
 });
