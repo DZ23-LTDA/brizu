@@ -117,6 +117,15 @@ BEGIN
   IF v_st <> 'FAILED' OR v_refunded <> 2000 THEN
     RAISE EXCEPTION '7: succeeded atrasado reabriu: % %', v_st, v_refunded;
   END IF;
+  -- o valor voltou para a plataforma: estorno novo espera o repasse ser refeito (20261124003311)
+  BEGIN
+    PERFORM public.brizu_reservar_estorno(v_pag, 3000, 'k5', NULL, false);
+    RAISE EXCEPTION '7: reservou sem o repasse refeito';
+  EXCEPTION WHEN raise_exception THEN
+    GET STACKED DIAGNOSTICS v_erro = MESSAGE_TEXT;
+    IF v_erro <> 'REFUND_TRANSFER_PENDING' THEN RAISE EXCEPTION '7: erro inesperado: %', v_erro; END IF;
+  END;
+  UPDATE public.customer_payment_refunds SET repasse_refeito_em = now() WHERE id = v_r3.id;
 
   -- 8) 'nao_criado' só fecha reserva que nunca chegou à Stripe, e libera o saldo
   SELECT * INTO v_r2 FROM public.brizu_reservar_estorno(v_pag, 3000, 'k5', NULL, false);
@@ -174,6 +183,7 @@ BEGIN
   IF v_refunded <> 2000 OR v_status <> 'CHARGEBACK' THEN
     RAISE EXCEPTION '12: falha pós-confirmação mexeu no CHARGEBACK: % %', v_refunded, v_status;
   END IF;
+  UPDATE public.customer_payment_refunds SET repasse_refeito_em = now() WHERE id = v_r2.id;
   UPDATE public.customer_payments SET status = 'PARTIALLY_REFUNDED' WHERE id = v_pag;
 
   -- 13) reserva fechada como 'nao_criado' que a Stripe acabou criando: conta se couber
