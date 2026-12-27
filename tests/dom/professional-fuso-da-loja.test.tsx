@@ -76,7 +76,6 @@ vi.mock("@/integrations/supabase/client", () => {
         status: "confirmed",
         checked_in_at: null,
         price: 50,
-        notes: null,
         client_id: null,
         service_id: null,
       },

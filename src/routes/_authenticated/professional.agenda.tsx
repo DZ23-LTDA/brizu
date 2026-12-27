@@ -48,7 +48,6 @@ type Appt = {
   checked_in_at: string | null;
   price: number | null;
   preco_a_confirmar: boolean;
-  notes: string | null;
   client_id: string | null;
   service_id: string | null;
 };
@@ -177,7 +176,7 @@ function ProAgenda() {
         const { data, error: erroAgenda } = await supabase
           .from("appointments")
           .select(
-            "id,starts_at,ends_at,status,checked_in_at,price,preco_a_confirmar,notes,client_id,service_id",
+            "id,starts_at,ends_at,status,checked_in_at,price,preco_a_confirmar,client_id,service_id",
           )
           .eq("professional_id", pid)
           .gte("starts_at", inicio.toISOString())
