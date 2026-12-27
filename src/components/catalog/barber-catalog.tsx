@@ -169,11 +169,15 @@ export function BarberCatalog({
     refazer: daUrl.refazer,
   });
   // depois de "Mostrar mais resultados", o foco vai para a primeira loja nova; ela aparece onde
-  // o botão estava, então a tela só rola quando a lista voltou ao começo
+  // o botão estava, então a tela só rola quando a lista voltou ao começo. Quem já saiu do botão
+  // enquanto a resposta demorava não é puxado de volta
   const lista = useRef<HTMLUListElement>(null);
+  const botaoMais = useRef<HTMLButtonElement>(null);
   const foco = exibida.foco;
   useEffect(() => {
     if (!foco) return;
+    const ativo = document.activeElement;
+    if (ativo && ativo !== document.body && ativo !== botaoMais.current) return;
     const item = [...(lista.current?.children ?? [])].find(
       (li) => (li as HTMLElement).dataset.perfil === foco.id,
     );
@@ -713,6 +717,7 @@ export function BarberCatalog({
               {exibida.fase === "falha" ? <p>Não deu para carregar mais. Tente de novo.</p> : null}
               {exibida.cursor ? (
                 <Button
+                  ref={botaoMais}
                   type="button"
                   variant="outline"
                   className="min-h-11 w-full sm:w-auto"
