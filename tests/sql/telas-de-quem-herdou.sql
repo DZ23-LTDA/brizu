@@ -1,8 +1,8 @@
 -- Telas de quem herdou o número (20261124003336): ligada só pelo telefone e sem confirmação, a conta não lê o
 -- cadastro, os pontos, o pacote, a assinatura nem o histórico de antes, inclusive o nome de quem foi atendido;
 -- não mexe no horário marcado mais de 90 dias antes. A leitura é feita com o papel do cliente, como pela API.
--- Número reciclado na conta nascida do WhatsApp: HOJE o novo dono entra na MESMA conta e lê o histórico (furo
--- aberto, registrado no fim). ESPERADO com a 3378: o código cria conta NOVA, que não lê nada.
+-- Número reciclado na conta nascida do WhatsApp: na MESMA conta, em aparelho não provado, o novo dono não lê nada
+-- (20261124003479); a conta NOVA que o código cria depois de 90 dias parados (20261124003378) também não.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK):  npm run test:db-local
 BEGIN;
 
@@ -142,12 +142,12 @@ BEGIN
   VALUES (v_loja, v_prof, v_serv, v_ficha_wa, v_antes + interval '1 day', v_antes + interval '1 day 1 hour',
           'completed', 80, v_antes, 'DO-ANTIGO-DONO', v_wa);
   SET LOCAL session_replication_role = origin;
-  -- HOJE (furo): mesma conta, o novo dono lê. Se uma barreira entrar no banco, trocar por "não lê".
+  -- mesma conta, aparelho não provado: nada
   v_r := pg_temp.ve(v_wa);
-  IF v_r NOT LIKE '%horarios=DO-ANTIGO-DONO' THEN
-    RAISE EXCEPTION 'número reciclado: o furo mudou; atualizar a prova: %', v_r;
+  IF v_r <> 'cadastro=- pontos=- extrato=- pacotes=0 horarios=-' THEN
+    RAISE EXCEPTION 'ATAQUE: número reciclado leu na mesma conta: %', v_r;
   END IF;
-  -- ESPERADO com a 3378: a conta nova não lê nada
+  -- a conta nova também não lê nada
   v_r := pg_temp.ve(v_nova);
   IF v_r <> 'cadastro=- pontos=- extrato=- pacotes=0 horarios=-' THEN
     RAISE EXCEPTION 'conta nova leu: %', v_r;

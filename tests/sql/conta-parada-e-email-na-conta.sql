@@ -124,7 +124,11 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM public.platform_audit_log WHERE action = 'conta.guardada_devolvida' AND target_user_id = v_velha) THEN
     RAISE EXCEPTION 'a devolução não religou a ficha ou não registrou';
   END IF;
-  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_velha, 'role', 'authenticated')::text, true);
+  -- no aparelho de sempre dela (20261124003479)
+  INSERT INTO auth.sessions (id, user_id, created_at, updated_at, aal) VALUES (v_velha, v_velha, now() - interval '100 days', now(), 'aal1');
+  INSERT INTO private.brizu_aparelhos (user_id, segredo_hash, estreia, provado_em) VALUES (v_velha, repeat('d', 64), now() - interval '100 days', now());
+  INSERT INTO private.brizu_sessoes_do_aparelho (session_id, user_id, segredo_hash) VALUES (v_velha, v_velha, repeat('d', 64));
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', v_velha, 'role', 'authenticated', 'session_id', v_velha)::text, true);
   IF NOT public.brizu_ficha_mostra(v_ficha, NULL) THEN RAISE EXCEPTION 'a conta devolvida não vê o próprio histórico'; END IF;
   PERFORM set_config('request.jwt.claims', '', true);
   INSERT INTO private.brizu_conta_guardada (user_id, telefone, fichas, guardada_em) VALUES

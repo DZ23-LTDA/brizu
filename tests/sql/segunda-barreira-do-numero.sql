@@ -71,8 +71,10 @@ BEGIN
   RETURN v;
 END $f$;
 CREATE FUNCTION pg_temp.aparelho(_conta uuid, _segredo text, _estreia interval, _visto interval DEFAULT '0') RETURNS void LANGUAGE sql AS $f$
-  INSERT INTO private.brizu_aparelhos (user_id, segredo_hash, estreia, visto_em)
-  VALUES (_conta, encode(sha256(convert_to(_segredo, 'UTF8')), 'hex'), now() - _estreia, now() - _visto);
+  -- os que a conta usa há mais de 90 dias são os dela: provados (20261124003479)
+  INSERT INTO private.brizu_aparelhos (user_id, segredo_hash, estreia, visto_em, provado_em)
+  VALUES (_conta, encode(sha256(convert_to(_segredo, 'UTF8')), 'hex'), now() - _estreia, now() - _visto,
+          CASE WHEN _estreia > interval '90 days' THEN now() END);
 $f$;
 CREATE FUNCTION pg_temp.entra(_fone text, _segredo text, _pedido uuid DEFAULT gen_random_uuid()) RETURNS jsonb LANGUAGE sql AS $f$
   SELECT public.brizu_entrada_whatsapp(_fone, _segredo, _pedido, 'certo');

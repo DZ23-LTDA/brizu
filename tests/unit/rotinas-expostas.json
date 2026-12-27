@@ -618,7 +618,7 @@
     "papeis": ["authenticated"],
     "chamador": {
       "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124003336_brizu_telas_de_quem_herdou.sql",
+      "arquivo": "supabase/migrations/20261124003479_brizu_aparelho_a_confirmar.sql",
       "objeto": "POLICY",
       "nome": "customers read own appointments"
     }
@@ -1415,6 +1415,15 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/components/plataforma/termos/publicar-termos.tsx"
+    }
+  },
+  "brizu_sessao_ve_desde": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124003479_brizu_aparelho_a_confirmar.sql",
+      "objeto": "POLICY",
+      "nome": "customers read own appointments"
     }
   }
 }

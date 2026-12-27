@@ -385,6 +385,8 @@ const USUARIO = new Map([
   ["tests/sql/resgate-de-conta.sql", "supabase_admin"],
   // segunda-barreira-do-numero: quem herda o número não leva a conta (20261124003447); grava em auth e troca de sessão
   ["tests/sql/segunda-barreira-do-numero.sql", "supabase_admin"],
+  // aparelho-a-confirmar: conta só de WhatsApp em aparelho que ela não conhece (20261124003479); grava em auth e troca de sessão
+  ["tests/sql/aparelho-a-confirmar.sql", "supabase_admin"],
   // aceite-dos-termos: versões, quem aceita e pelo quê (20261124003449); troca de sessão e desliga gatilhos para o preparo
   ["tests/sql/aceite-dos-termos.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,

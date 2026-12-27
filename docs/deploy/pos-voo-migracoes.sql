@@ -1859,3 +1859,16 @@ select case when abertas = 3 and pergunta then 'ok: o app pede o aceite dos term
                and has_function_privilege('authenticated', p.oid, 'EXECUTE')) as abertas,
            coalesce(pg_get_functiondef(to_regprocedure('public.brizu_meus_termos()')) like '%ja_aceitou%', false) as pergunta
   ) passo218;
+
+-- 220) TRAVA: aparelho a confirmar (20261124003479). Dá ERRO se os horários ainda aparecem sem olhar o aparelho, se o primeiro e-mail da conta
+--      não passa pela regra, se a entrada aceita aparelho não provado, ou se a função ficou aberta a quem não entrou.
+select case when politica and email and entrada and not aberta then 'ok: aparelho novo de conta de WhatsApp não vê o que é de antes'
+            else ('BLOQUEADOR aparelho a confirmar: politica=' || politica || ' email=' || email || ' entrada=' || entrada || ' aberta=' || aberta)::int::text
+       end as resultado
+  from (
+    select exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'appointments'
+                    and policyname = 'customers read own appointments' and qual like '%brizu_sessao_ve_desde%') as politica,
+           exists (select 1 from pg_trigger where tgname = 'zz_brizu_primeiro_email_da_conta' and tgrelid = 'auth.users'::regclass and tgenabled in ('O', 'A')) as email,
+           coalesce(pg_get_functiondef(to_regprocedure('public.brizu_entrada_whatsapp(text,text,uuid,text)')) like '%provado_em%', false) as entrada,
+           has_function_privilege('anon', 'public.brizu_sessao_ve_desde()', 'EXECUTE') as aberta
+  ) passo220;

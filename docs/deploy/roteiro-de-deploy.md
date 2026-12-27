@@ -2757,6 +2757,18 @@ publica versão nova em `/platform/termos`.
 - **Versão 2:** só a dona publica, com o texto aprovado pelo advogado. Depois de publicada, não dá para apagar nem corrigir.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003477-desfaz-telas-dos-termos.sql`. Os aceites gravados ficam.
 
+### 1.220 Aparelho a confirmar (migração 003479)
+
+Quem herda o número de uma conta só de WhatsApp entra nela, marca horário e não vê nada do que existia antes. A pessoa certa, no aparelho dela,
+não percebe mudança.
+
+- **Ordem:** depois das 003336, 003434 e 003447, na mesma janela do app.
+- **Depois da migração:** o passo 220 do `pos-voo-migracoes.sql` responde `ok`.
+- **No dia da virada:** quem já está com a sessão aberta continua vendo tudo. Quem saiu da conta e entra de novo só pelo WhatsApp passa a ser
+  aparelho a confirmar.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003479-desfaz-aparelho-a-confirmar.sql`, antes do rollback da 003447. Ele devolve a quem herdou um
+  número a visão da conta inteira.
+
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)
 
 A 003270 deixava a conta ligada à ficha ler o comprovante; com número reciclado, telefone trocado pela equipe ou

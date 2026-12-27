@@ -62,6 +62,17 @@ describe("textoDoLembrete", () => {
     expect(zero).not.toContain("Como chegar");
   });
 
+  it("diz só o primeiro nome: o número pode ser de outra pessoa agora", () => {
+    const texto = textoDoLembrete({
+      ...base,
+      cliente: " Ana Maria de Souza ",
+      temConta: true,
+      loja: null,
+    });
+    expect(texto).toContain("Olá Ana! Lembrete");
+    expect(texto).not.toMatch(/Maria|Souza/);
+  });
+
   it("sem nome da loja nem do cliente: saudação limpa, sem 'Olá !'", () => {
     const texto = textoDoLembrete({ ...base, cliente: "  ", temConta: false, loja: null });
     expect(texto.split("\n")[0]).toBe(

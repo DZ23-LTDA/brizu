@@ -12,6 +12,7 @@
  *   e o lembrete sai do WhatsApp da própria loja, então a resposta chega a ela.
  */
 import { noLugar } from "@/lib/atendimento/mensagens-whatsapp";
+import { primeiroNome } from "@/lib/conta/saudacao";
 import { contatosDaLoja } from "@/lib/loja/contato-loja";
 
 export type LojaDoLembrete = {
@@ -44,7 +45,8 @@ export function textoDoLembrete(entrada: {
   /** linha de "Agendar de novo" (linhaDeAgendarDeNovo), quando houver */
   deNovo?: string | null;
 }): string {
-  const cliente = entrada.aConferir ? "" : entrada.cliente?.trim();
+  // só o primeiro nome: o número pode ter mudado de dono sem ninguém saber
+  const cliente = entrada.aConferir ? null : primeiroNome(entrada.cliente);
   const origem = entrada.origem?.replace(/\/+$/, "") || null;
   const linhas = [
     `${cliente ? `Olá ${cliente}!` : "Olá!"} Lembrete: você tem horário ${noLugar(entrada.loja?.name)} ${entrada.quando} (${entrada.dataHora}).`,
