@@ -13,6 +13,7 @@ import {
   withApiError,
 } from "@/lib/conta/auth-api.server";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
+import { assertPlanoEmDia } from "@/lib/loja/plano-na-rota.server";
 
 export const Route = createFileRoute("/api/shops/$shopId/whatsapp/evolution/qr")({
   server: {
@@ -20,6 +21,7 @@ export const Route = createFileRoute("/api/shops/$shopId/whatsapp/evolution/qr")
       POST: withApiError(async ({ request, params }) => {
         const ctx = await requireApiAuth(request);
         await assertShopOwner(ctx, params.shopId);
+        await assertPlanoEmDia(params.shopId);
 
         const ip = getClientIp(request);
         const rl = await checkRateLimit(`wa-evo-qr:${params.shopId}:${ip}`, 15, 300);

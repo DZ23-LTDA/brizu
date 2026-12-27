@@ -56,6 +56,8 @@ vi.mock("@/lib/infra/secrets.server", async (original) => ({
   decryptSecret: async (v: string | null | undefined) =>
     v?.startsWith("enc:") ? v.slice(4) : null,
 }));
+// plano em dia: a recusa está em plano-nas-portas-do-servidor.test.ts
+vi.mock("@/lib/loja/plano-em-dia.server", () => ({ exigirPlanoEmDia: async () => {} }));
 // B2: a prova de posse na Graph API é simulada (o módulo dela tem teste próprio)
 vi.mock("@/lib/atendimento/posse-do-numero-meta.server", async (original) => ({
   ...(await original<typeof import("@/lib/atendimento/posse-do-numero-meta.server")>()),

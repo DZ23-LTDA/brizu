@@ -16,6 +16,7 @@ const estado = vi.hoisted(() => ({
   sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
   tokens: {} as Record<string, string>,
   posse: {} as Record<string, string[]>,
+  plano: "FULL",
   salvar: vi.fn(),
   remover: vi.fn(),
 }));
@@ -125,15 +126,38 @@ beforeEach(() => {
   estado.posse = { "dona-a": [LOJA], "dona-b": [LOJA_B] };
   estado.salvar.mockReset().mockResolvedValue({ state: "CONNECTED" });
   estado.remover.mockReset().mockResolvedValue({ state: "NOT_CONFIGURED" });
+  estado.plano = "FULL";
   estado.sb = makeSupabaseMock(
     { idempotency_keys: [] },
-    { gravar: true, unicas: { idempotency_keys: ["key"] } },
+    {
+      gravar: true,
+      unicas: { idempotency_keys: ["key"] },
+      rpc: { dz23_plan_state: () => [{ access: estado.plano }] },
+    },
   );
 });
 afterEach(() => vi.unstubAllEnvs());
 
 const operacao = (m: Metodo) => (m === "PATCH" ? estado.salvar : estado.remover);
 const chaves = () => (estado.sb!.tabelas.idempotency_keys ?? []).map((l) => l.key);
+
+describe("plano vencido", () => {
+  beforeEach(() => {
+    estado.plano = "RESTRICTED";
+  });
+
+  it("ATAQUE: a dona chama a rota direto para ligar o WhatsApp: 403 e nada feito", async () => {
+    const r = await chamar("PATCH");
+    expect(r.status).toBe(403);
+    expect(await r.json()).toMatchObject({ error: { code: "PLANO_VENCIDO" } });
+    expect(estado.salvar).not.toHaveBeenCalled();
+    expect(chaves()).toEqual([]);
+  });
+
+  it("desligar continua livre", async () => {
+    expect((await chamar("DELETE")).status).toBe(200);
+  });
+});
 
 describe("a rota não tem mais o PUT do stub", () => {
   it("só PATCH e DELETE", async () => {

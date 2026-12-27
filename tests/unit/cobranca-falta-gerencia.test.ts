@@ -274,6 +274,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
           error: null,
         };
       }
+      if (nome === "dz23_plan_state") return { data: [{ access: "FULL" }], error: null };
       if (nome !== "brizu_gerencia_da_loja") return { data: null, error: null };
       if (estado.gerencia === "erro") return { data: null, error: { message: "fora" } };
       return { data: estado.gerencia, error: null };

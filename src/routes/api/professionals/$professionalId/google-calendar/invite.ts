@@ -11,6 +11,7 @@ import {
   requireApiAuth,
   withApiError,
 } from "@/lib/conta/auth-api.server";
+import { assertPlanoEmDia } from "@/lib/loja/plano-na-rota.server";
 import { checkRateLimit, tooManyRequests } from "@/lib/infra/rate-limit.server";
 
 export const Route = createFileRoute("/api/professionals/$professionalId/google-calendar/invite")({
@@ -22,6 +23,7 @@ export const Route = createFileRoute("/api/professionals/$professionalId/google-
           ctx,
           params.professionalId,
         );
+        await assertPlanoEmDia(professional.shop_id);
 
         const rl = await checkRateLimit(`gcal-invite:${ctx.userId}`, 10, 3600);
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);

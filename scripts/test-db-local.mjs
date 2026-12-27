@@ -354,6 +354,11 @@ const USUARIO = new Map([
   ["tests/sql/suspenso-nao-fecha-comanda.sql", "supabase_admin"],
   // plano-vencido-encerra-o-que-existe: vencido encerra o que já existe, suspenso não (20261124003389, R64)
   ["tests/sql/plano-vencido-encerra-o-que-existe.sql", "supabase_admin"],
+  // plano-na-gravacao: vencido não começa nada pelas portas que ficavam fora da trava, e encerrar passa
+  // (20261124003409, R64); os gatilhos liberam session_user = postgres, então a prova vai via authenticator
+  ["tests/sql/plano-na-gravacao.sql", "supabase_admin"],
+  // plano-toda-porta-tem-decisao: confere, com a sessão da API, que ela não vira a do banco (20261124003409)
+  ["tests/sql/plano-toda-porta-tem-decisao.sql", "supabase_admin"],
   // convite-de-posse: conta sem e-mail provado e loja já reivindicada não resgatam, e revogar não a reabre
   // (20261124003321, R64-A)
   ["tests/sql/convite-de-posse.sql", "supabase_admin"],

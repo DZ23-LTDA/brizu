@@ -186,6 +186,8 @@ export const updateMetaCredentials = createServerFn({ method: "POST" })
     if (ownerErr || isOwner !== true) {
       throw new Error("forbidden: only shop owners can change WhatsApp credentials");
     }
+    const { exigirPlanoEmDia } = await import("@/lib/loja/plano-em-dia.server");
+    await exigirPlanoEmDia(data.shopId);
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 

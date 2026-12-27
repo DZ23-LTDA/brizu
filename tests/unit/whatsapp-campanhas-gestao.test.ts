@@ -119,6 +119,7 @@ const RPCS = {
   is_shop_manager: rpcDePapel(["owner", "admin", "manager"], true),
   is_shop_staff: rpcDePapel(["owner", "admin", "manager", "reception"], true),
   is_shop_member: rpcDePapel(["owner", "admin", "manager", "reception", "professional"], true),
+  dz23_plan_state: () => [{ access: "FULL" }],
 };
 
 function banco(erros?: Record<string, { message: string }>) {

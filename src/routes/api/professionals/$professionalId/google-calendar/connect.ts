@@ -14,13 +14,18 @@ import {
   requireApiAuth,
   withApiError,
 } from "@/lib/conta/auth-api.server";
+import { assertPlanoEmDia } from "@/lib/loja/plano-na-rota.server";
 
 export const Route = createFileRoute("/api/professionals/$professionalId/google-calendar/connect")({
   server: {
     handlers: {
       POST: withApiError(async ({ request, params }) => {
         const ctx = await requireApiAuth(request);
-        await assertPodeConectarGoogleDoProfissional(ctx, params.professionalId);
+        const profissional = await assertPodeConectarGoogleDoProfissional(
+          ctx,
+          params.professionalId,
+        );
+        await assertPlanoEmDia(profissional.shop_id);
 
         const body = await request.json().catch(() => ({}));
         const { redirectTo, origem } = z

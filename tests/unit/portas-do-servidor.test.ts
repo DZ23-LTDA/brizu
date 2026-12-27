@@ -314,6 +314,10 @@ const NAO_CONFERE_QUEM_PEDE: Record<string, string> = {
     "clientes/loyalty.functions.ts#exigirGestaoDaLoja":
       "só recusa; quem confere é a is_shop_manager que a porta passa a ela",
     "clientes/loyalty.functions.ts#exigirNivelQueFunciona": "confere o nível do prêmio",
+    "loja/plano-em-dia.server.ts#exigirPlanoEmDia":
+      "confere o plano do estabelecimento, não quem pede",
+    "loja/plano-na-rota.server.ts#assertPlanoEmDia":
+      "confere o plano do estabelecimento, não quem pede",
     "plataforma/platform-auth.server.ts#exigirFatorParaSuperAdmin":
       "confere o segundo fator de quem vai receber o papel, não de quem pede",
     "plataforma/rbac.functions.ts#assertRoleSourcesAvailable":

@@ -18,6 +18,7 @@ const g = vi.hoisted(() => ({
   cookie: vi.fn(),
   autenticar: vi.fn(),
   autorizar: vi.fn(),
+  acesso: "FULL",
 }));
 
 vi.mock("@tanstack/react-start/server", () => ({ setCookie: g.cookie }));
@@ -32,7 +33,9 @@ vi.mock("@/lib/quest/google-calendar-api.server", async (original) => ({
 // rota connect: o wrapper de erro e as respostas HTTP são os REAIS; só a
 // validação do token e a consulta de permissão são simuladas (respondem com os
 // erros reais unauthorized()/forbidden())
-vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: {} }));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: { rpc: async () => ({ data: [{ access: g.acesso }], error: null }) },
+}));
 vi.mock("@/lib/conta/auth-api.server", async (original) => ({
   ...(await original<typeof import("@/lib/conta/auth-api.server")>()),
   requireApiAuth: g.autenticar,
@@ -60,6 +63,7 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth:
 
 import { Route as Connect } from "@/routes/api/professionals/$professionalId/google-calendar/connect";
 import { getGoogleAuthUrl } from "@/lib/google/google-calendar.functions";
+import { AVISO_CONTA_SO_LEITURA } from "@/lib/comum/mensagem-de-erro";
 import { forbidden, unauthorized } from "@/lib/conta/auth-api.server";
 import { nomeCookieOAuth, oauthStateCookieOptions } from "@/lib/quest/google-calendar-api.server";
 
@@ -131,7 +135,8 @@ beforeEach(() => {
   visao.gerente = false;
   visao.rpcs = [];
   g.autenticar.mockReset().mockResolvedValue({ userId: "u1" });
-  g.autorizar.mockReset().mockResolvedValue(undefined);
+  g.autorizar.mockReset().mockResolvedValue({ id: PRO, shop_id: "loja-1", user_id: "u1" });
+  g.acesso = "FULL";
   g.iniciar.mockReset().mockResolvedValue(STATE);
   g.assinarSolto.mockClear();
   g.cookie.mockReset();
@@ -142,6 +147,17 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs());
 
 describe("rota connect", () => {
+  it("plano vencido: 403 com o que fazer, sem registrar tentativa nem cookie", async () => {
+    g.acesso = "RESTRICTED";
+    const r = await chamar();
+    expect(r.status).toBe(403);
+    expect(await r.json()).toMatchObject({
+      error: { code: "PLANO_VENCIDO", message: AVISO_CONTA_SO_LEITURA },
+    });
+    expect(g.iniciar).not.toHaveBeenCalled();
+    expect(g.cookie).not.toHaveBeenCalled();
+  });
+
   const chamar = (corpo: Record<string, unknown> = {}) =>
     post({
       request: new Request(

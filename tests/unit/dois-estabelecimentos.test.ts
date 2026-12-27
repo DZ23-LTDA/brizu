@@ -142,6 +142,7 @@ function montar(sempreSim: boolean) {
         brizu_profissional_do_atendimento: () => false,
         is_shop_staff: manda,
         has_role: () => false,
+        dz23_plan_state: () => [{ access: "FULL" }],
       },
     },
   );

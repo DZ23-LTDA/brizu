@@ -183,6 +183,10 @@ export const recordStockMovement = createServerFn({ method: "POST" })
     if (pErr) throw pErr;
     if (!product) return { ok: false as const, code: "NOT_FOUND" };
 
+    // aqui, e não na função do banco: a baixa que vem de um atendimento concluído é livre
+    const { exigirPlanoEmDia } = await import("@/lib/loja/plano-em-dia.server");
+    await exigirPlanoEmDia(data.shopId);
+
     // Autoridade do banco: RPC SECURITY DEFINER (grant service_role) atualiza
     // balance sob lock e grava a movimentação auditada.
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

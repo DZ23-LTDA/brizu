@@ -82,6 +82,10 @@ function marcaDeLiberacao(stripeError: string | null | undefined): string | null
     : null;
 }
 
+/** Com o plano vencido, a falta continua sendo registrada pela agenda; só a cobrança espera. */
+export const FALTA_SEM_COBRANCA =
+  "O plano precisa ser regularizado para cobrar no cartão. A falta pode ser registrada na agenda sem cobrar.";
+
 /** Espera mínima para cobrar de novo uma falta 'failed' (ver chargeNoShowEvent). */
 const ESPERA_PARA_COBRAR_DE_NOVO_MS = 60 * 60 * 1000;
 
@@ -359,6 +363,11 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
     // não da recepção nem do profissional (correção 2c)
     const recusa = await recusaSemGerencia(context.supabase, evt.shop_id, context.userId);
     if (recusa) return recusa;
+    const { planoEmDia, PLANO_SEM_CONFERIR } = await import("@/lib/loja/plano-em-dia.server");
+    const emDia = await planoEmDia(evt.shop_id);
+    if (emDia === "sem_conferir")
+      return { error: PLANO_SEM_CONFERIR, codigo: "PLANO_SEM_CONFERIR" } as const;
+    if (!emDia) return { error: FALTA_SEM_COBRANCA, codigo: "PLANO_VENCIDO" } as const;
 
     /*
      * 'paid' é o valor que a CHECK do banco define (failed|paid|pending|

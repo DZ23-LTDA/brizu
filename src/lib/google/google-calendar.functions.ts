@@ -30,7 +30,13 @@ export const getGoogleAuthUrl = createServerFn({ method: "POST" })
     if (professionalId === "me") {
       professionalId = await resolveMyProfessionalId(context.supabase, context.userId);
     }
-    await assertPodeConectarGoogleDoProfissional(context.supabase, context.userId, professionalId);
+    const profissional = await assertPodeConectarGoogleDoProfissional(
+      context.supabase,
+      context.userId,
+      professionalId,
+    );
+    const { exigirPlanoEmDia } = await import("@/lib/loja/plano-em-dia.server");
+    await exigirPlanoEmDia(profissional.shop_id);
 
     /*
      * A allow-list anterior incluía `data.origin` como primeiro elemento, então

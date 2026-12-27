@@ -19,8 +19,10 @@ const estado = vi.hoisted(() => ({
   sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
   tokens: {} as Record<string, string>,
   posse: {} as Record<string, string[]>,
+  plano: "FULL",
   criar: vi.fn(),
   excluir: vi.fn(),
+  renovar: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -37,6 +39,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 vi.mock("@/lib/atendimento/whatsapp.server", () => ({
   createEvolutionInstance: (...a: unknown[]) => estado.criar(...a),
   deleteEvolutionInstance: (...a: unknown[]) => estado.excluir(...a),
+  refreshEvolutionQr: (...a: unknown[]) => estado.renovar(...a),
 }));
 vi.mock("@supabase/supabase-js", async (importOriginal) => {
   const real = await importOriginal<typeof import("@supabase/supabase-js")>();
@@ -108,14 +111,54 @@ beforeEach(() => {
   estado.posse = { "dono-a": [LOJA], "dono-b": [LOJA_B] };
   estado.criar.mockReset().mockResolvedValue({ state: "QR_PENDING" });
   estado.excluir.mockReset().mockResolvedValue({ deleted: true });
+  estado.plano = "FULL";
   estado.sb = makeSupabaseMock(
     { idempotency_keys: [] },
-    { gravar: true, unicas: { idempotency_keys: ["key"] } },
+    {
+      gravar: true,
+      unicas: { idempotency_keys: ["key"] },
+      rpc: { dz23_plan_state: () => [{ access: estado.plano }] },
+    },
   );
 });
 afterEach(() => vi.unstubAllEnvs());
 
 const chaves = () => (estado.sb!.tabelas.idempotency_keys ?? []).map((l) => l.key);
+
+describe("plano vencido", () => {
+  beforeEach(() => {
+    estado.plano = "RESTRICTED";
+  });
+
+  it("ATAQUE: a dona chama a rota direto para ligar o WhatsApp: 403 e nada feito", async () => {
+    const r = await chamar("POST");
+    expect(r.status).toBe(403);
+    expect(await r.json()).toMatchObject({ error: { code: "PLANO_VENCIDO" } });
+    expect(estado.criar).not.toHaveBeenCalled();
+    expect(chaves()).toEqual([]);
+  });
+
+  it("ATAQUE: pedir o QR code de novo pela rota: 403 e nada feito", async () => {
+    const { Route } = await import("@/routes/api/shops/$shopId/whatsapp/evolution/qr");
+    const { POST } = (
+      Route as unknown as { options: { server: { handlers: Record<string, Handler> } } }
+    ).options.server.handlers;
+    const r = await POST!({
+      request: new Request(`https://brizu.test/api/shops/${LOJA}/whatsapp/evolution/qr`, {
+        method: "POST",
+        headers: { authorization: "Bearer h.p.token-dono-a" },
+      }),
+      params: { shopId: LOJA },
+    });
+    expect(r.status).toBe(403);
+    expect(await r.json()).toMatchObject({ error: { code: "PLANO_VENCIDO" } });
+    expect(estado.renovar).not.toHaveBeenCalled();
+  });
+
+  it("desligar continua livre", async () => {
+    expect((await chamar("DELETE")).status).toBe(200);
+  });
+});
 
 describe.each(["POST", "DELETE"] as const)("%s da instância: sessão e posse reais", (metodo) => {
   const operacao = () => (metodo === "POST" ? estado.criar : estado.excluir);

@@ -204,6 +204,8 @@ export const evolutionConnect = createServerFn({ method: "POST" })
     // Único fluxo permitido sem vínculo: o nome é derivado no servidor pelo hub.
     const access = await resolveEvolutionShopAccess(context.userId, data.shopId, true);
     if (!access.ok) return { ok: false as const, error: access.error };
+    const { exigirPlanoEmDia } = await import("@/lib/loja/plano-em-dia.server");
+    await exigirPlanoEmDia(data.shopId);
     // sem URL e chave da Evolution no servidor, nem tenta criar (nada a desfazer)
     const { evolutionConfigurada, EVOLUTION_NAO_CONFIGURADA } = await import("./evolution.server");
     if (!evolutionConfigurada()) return { ok: false as const, error: EVOLUTION_NAO_CONFIGURADA };

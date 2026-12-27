@@ -1489,6 +1489,29 @@ select case when abertas is null then 'ok: o plano vencido não começa nada'
       ) o
   ) passo115;
 
+-- 148) TRAVA: as portas que a 20261124003395 deixou de fora também exigem plano, e honrar o combinado passa (20261124003409). Dá ERRO
+--      e mostra o que falta. Tudo certo = uma linha "ok".
+select case when falta is null then 'ok: consumo, prêmio, mensagem da equipe e arquivo exigem plano em dia'
+            else ('BLOQUEADOR plano na gravação: ' || falta)::int::text end as resultado
+  from (
+    select string_agg(o.que, ', ') as falta
+      from (
+        select 'gatilho em ' || t.nome as que
+          from unnest(array['service_consumption_templates', 'loyalty_rewards', 'loyalty_redemptions', 'whatsapp_messages']) as t(nome)
+         where not exists (select 1 from pg_trigger g where g.tgrelid = ('public.' || t.nome)::regclass
+                              and g.tgname = 'a0_exige_plano' and g.tgenabled = 'O')
+        union all
+        select 'política ' || n.nome
+          from unnest(array['Brizu plano em dia para enviar arquivo', 'Brizu plano em dia para trocar arquivo']) as n(nome)
+         where not exists (select 1 from pg_policies y where y.schemaname = 'storage' and y.tablename = 'objects'
+                              and y.policyname = n.nome and y.permissive = 'RESTRICTIVE')
+        union all
+        select 'private.brizu_exige_plano sem a exceção do combinado (a equipe não responde a quem tem horário)'
+         where (select y.prosrc from pg_proc y where y.oid = to_regprocedure('private.brizu_exige_plano()'))
+               not like '%private.brizu_honra_o_combinado(%'
+      ) o
+  ) passo148;
+
 -- 135) TRAVA: com o plano vencido, o dinheiro do cliente volta (20261124003397). Dá ERRO e mostra a função que ainda recusa.
 --      Tudo certo = uma linha "ok".
 select case when erradas is null then 'ok: o plano vencido devolve ao cliente'

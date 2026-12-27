@@ -12,7 +12,7 @@ import { makeSupabaseMock } from "../setup/supabase-mock";
  * com a autorização real de auth-api.server e a regra única de
  * quem-conecta-google.server). Só o Supabase e o Google são simulados.
  */
-const m = vi.hoisted(() => ({ banco: null as unknown, usuario: "" }));
+const m = vi.hoisted(() => ({ banco: null as unknown, usuario: "", acesso: "FULL" }));
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: unknown) => ({ options: opcoes }),
@@ -96,6 +96,7 @@ function montarBanco() {
         // a gerência inteira (dono, admin, gerente) e qualquer membro: não podem decidir
         is_shop_manager: () => true,
         is_shop_member: () => true,
+        dz23_plan_state: () => [{ access: m.acesso }],
       },
     },
   );
@@ -169,10 +170,31 @@ async function chamar(
 
 beforeEach(() => {
   m.banco = montarBanco();
+  m.acesso = "FULL";
   for (const fn of google.values()) fn.mockClear();
 });
 
 const chamadasAoGoogle = () => [...google.values()].reduce((n, fn) => n + fn.mock.calls.length, 0);
+
+describe("plano vencido (20261124003409): conectar e convidar param, desconectar não", () => {
+  it.each(ROTAS.filter(([nome]) => nome === "connect" || nome === "invite"))(
+    "%s: 403 e nada chega ao Google",
+    async (_nome, metodo, carregar) => {
+      m.acesso = "RESTRICTED";
+      const r = await chamar(carregar, metodo, "dona");
+      expect(r.status).toBe(403);
+      expect(await r.json()).toMatchObject({ error: { code: "PLANO_VENCIDO" } });
+      expect(chamadasAoGoogle()).toBe(0);
+    },
+    30_000,
+  );
+
+  it("desconectar passa", async () => {
+    m.acesso = "RESTRICTED";
+    const [, metodo, carregar] = ROTAS.find(([, metodo]) => metodo === "DELETE")!;
+    expect((await chamar(carregar, metodo, "dona")).status).not.toBe(403);
+  }, 30_000);
+});
 
 describe("quem conecta o Google Agenda de um profissional (8 rotas)", () => {
   describe.each(ROTAS)("%s %s", (_nome, metodo, carregar) => {

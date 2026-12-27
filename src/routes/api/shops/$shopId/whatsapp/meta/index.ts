@@ -12,6 +12,7 @@ import {
   withApiError,
   withIdempotency,
 } from "@/lib/conta/auth-api.server";
+import { assertPlanoEmDia } from "@/lib/loja/plano-na-rota.server";
 
 export const Route = createFileRoute("/api/shops/$shopId/whatsapp/meta/")({
   server: {
@@ -19,6 +20,7 @@ export const Route = createFileRoute("/api/shops/$shopId/whatsapp/meta/")({
       PATCH: withApiError(async ({ request, params }) => {
         const ctx = await requireApiAuth(request);
         await assertShopOwner(ctx, params.shopId);
+        await assertPlanoEmDia(params.shopId);
 
         const body = await request
           .clone()

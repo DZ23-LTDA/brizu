@@ -3295,6 +3295,20 @@ vê. Ninguém é desativado sozinho. A plataforma vê o prazo em Licenças e Pla
 - **Depois:** passo 115 do `pos-voo-migracoes.sql` tem de terminar em `ok`.
 - **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003395-desfaz-plano-vencido-nao-comeca-nada.sql`.
 
+### 1.148 Plano vencido: o que faltava fechar, e o que é honrar o combinado (migração 003409, R64)
+
+A 003395 deixou de fora o consumo do serviço, o prêmio de fidelidade, a mensagem escrita pela equipe e a foto do estabelecimento.
+Agora o banco recusa também aí. Movimento manual de estoque, conexão do WhatsApp e do Google e cobrança de falta
+no cartão são conferidos pelo app antes de começar.
+
+Com o plano só vencido, continua passando: concluir o atendimento marcado, com a baixa do consumo; responder por texto no WhatsApp
+ao cliente que tem horário marcado (arquivo e resposta automática, não); entregar o prêmio já conquistado; apagar e desativar.
+Suspenso ou bloqueado pela plataforma fecha isso também.
+
+- **Ordem:** depois da 003395, que cria `private.brizu_exige_plano`. Com o app: qualquer.
+- **Depois:** passo 148 do `pos-voo-migracoes.sql` tem de terminar em `ok`.
+- **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003409-desfaz-plano-na-gravacao.sql`. A função da 003395 fica.
+
 ### 1.135 Plano vencido devolve o dinheiro do cliente (migração 003397, R64)
 
 Com o plano vencido, a dona não conseguia devolver no balcão, e a devolução em dinheiro ainda exigia um caixa que ela não
