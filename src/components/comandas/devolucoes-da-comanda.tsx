@@ -48,6 +48,7 @@ export function DevolucoesDaComanda({
   comandaId,
   formaDaVenda,
   pagoOnline,
+  contestado,
   fuso,
   acesso,
 }: {
@@ -56,6 +57,8 @@ export function DevolucoesDaComanda({
   formaDaVenda: string | null;
   /** centavos pagos online nesta comanda: voltam pela Agenda, não daqui */
   pagoOnline: number;
+  /** o cliente contestou no banco o que pagou online */
+  contestado: boolean;
   /** o relógio do estabelecimento (shops.timezone) */
   fuso: string;
   /** pessoa e papel de quem lê: entra na chave do cache */
@@ -184,7 +187,9 @@ export function DevolucoesDaComanda({
       ) : null}
 
       {podeDevolver && pagoOnline > 0 ? (
-        <p className="text-sm text-muted-foreground">{TEXTOS_DA_DEVOLUCAO.online(pagoOnline)}</p>
+        <p className="text-sm text-muted-foreground">
+          {contestado ? TEXTOS_DA_DEVOLUCAO.contestado : TEXTOS_DA_DEVOLUCAO.online(pagoOnline)}
+        </p>
       ) : null}
 
       {temSaldo ? (

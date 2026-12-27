@@ -985,7 +985,9 @@ function AgendaPage() {
                         ? TEXTOS_DO_PAGO.valorMudou
                         : result.code === "REFUND_ALREADY_REQUESTED"
                           ? TEXTOS_DO_PAGO.devolucaoJaPedida
-                          : "Não foi possível atualizar o atendimento.";
+                          : result.code === "REFUND_TRANSFER_PENDING"
+                            ? TEXTOS_DO_PAGO.repasseARefazer
+                            : "Não foi possível atualizar o atendimento.";
       toast.error(message);
       focoAposAcaoRef.current = id;
       void load({ silencioso: true });

@@ -499,6 +499,7 @@ const ERROS_DA_RESERVA = new Set([
   "INVALID_REFUND_AMOUNT",
   "IDEMPOTENCY_KEY_REUSED",
   "IDEMPOTENCY_KEY_REQUIRED",
+  "REFUND_TRANSFER_PENDING",
 ]);
 
 async function reservarEstorno(
@@ -545,7 +546,20 @@ export async function aplicarEstadoDoEstorno(
     _payment_intent: estado.paymentIntent,
   });
   if (error) throw new Error(`REFUND_APPLY_FAILED:${error.message}`);
-  return String(data);
+  const final = String(data);
+  if (estado.stripeRefundId && (final === "FAILED" || final === "CANCELED")) {
+    // saiu e falhou: o valor está com a plataforma, que precisa refazer o repasse (20261124003311). A chave é o
+    // estorno: webhook, varredura e pedido repetidos dão um alerta só
+    const { alertar } = await import("@/lib/financeiro/cobranca-cliente-webhook.server");
+    await alertar(
+      { id: estado.stripeRefundId, type: "refund" },
+      "estorno_falhou_repasse_a_refazer",
+      {
+        detalhe: { estorno: estado.stripeRefundId, reserva: reservaId, valor: estado.amountCents },
+      },
+    );
+  }
+  return final;
 }
 
 function estadoDoRefund(r: Stripe.Refund) {

@@ -34,6 +34,8 @@ export const TEXTOS_DO_PAGO = {
     "O valor pago online mudou. Nada foi cancelado nem devolvido: confira o pagamento e tente de novo.",
   devolucaoJaPedida:
     "Já houve um pedido de devolução para este cancelamento. Nada foi cancelado agora: na Agenda, abra o atendimento, use Estornar e depois cancele.",
+  repasseARefazer:
+    "Uma devolução deste atendimento falhou, e o valor ainda está com o Brizu, que vai mandá-lo de volta para a sua conta. Nada foi cancelado nem devolvido: espere o valor voltar para devolver.",
   jaEstavaCancelado:
     "Este atendimento já estava cancelado. Nada foi devolvido agora: confira o pagamento na Agenda.",
   cliente: (centavos: number) =>

@@ -7,6 +7,8 @@
 # que a Stripe confirma um estorno: uma devolução só, no máximo uma linha no livro, e nenhum impasse.
 # Cancelar com a comanda aberta enquanto alguém a fecha ou inclui um item: o serviço cancelado não é cobrado.
 # Contestação gravada ao mesmo tempo que outra, que Estornar ou que ficar com o valor (20261124003310).
+# Estorno do painel da Stripe junto com o mesmo aviso, cancelar e devolver, fechar a comanda e contestação; e pagamento
+# que chega depois da falta junto com desfazer a falta (20261124003311).
 # Rodar: sh tests/sql/receita-do-atendimento-concorrencia.sh   (apaga os dados no fim)
 set -eu
 . "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
@@ -30,12 +32,12 @@ AG4=00000000-0000-4000-8000-0000000031b4
 AG5=00000000-0000-4000-8000-0000000031b5
 PAG4=00000000-0000-4000-8000-0000000031c4
 PAG5=00000000-0000-4000-8000-0000000031c5
-# os dos cancelamentos: o atendimento ...31bN e o pagamento ...31cN, de 6 a 9, a e b
+# os dos cancelamentos e do painel: o atendimento ...31bN e o pagamento ...31cN, de 6 a 9, de a a f, e 0
 ag() { echo "00000000-0000-4000-8000-0000000031b$1"; }
 pag() { echo "00000000-0000-4000-8000-0000000031c$1"; }
 AGS="'$AG1','$AG2','$AG3','$AG4','$AG5'"
 PAGS="'$PAG4','$PAG5'"
-for N in 6 7 8 9 a b; do AGS="$AGS,'$(ag $N)'"; PAGS="$PAGS,'$(pag $N)'"; done
+for N in 6 7 8 9 a b c d e f 0; do AGS="$AGS,'$(ag $N)'"; PAGS="$PAGS,'$(pag $N)'"; done
 SLUG=conc-atend-receita-teste
 EMAIL=conc-atend-receita@teste.invalid
 
@@ -55,6 +57,7 @@ apagar_sobras() {
   # segura o pagamento (RESTRICT), então sai antes da loja
   apagar_e_conferir "delete from public.outbox_events where aggregate_id in ($AGS);
     delete from public.customer_payment_refunds where payment_id in ($PAGS);
+    update public.customer_payment_disputes set situacao='encerrada', encerrada_em=now() where encerrada_em is null and payment_id in ($PAGS);
     delete from public.customer_payment_disputes where payment_id in ($PAGS);
     delete from public.shops where slug='$SLUG' and owner_id='$DONO';
     delete from auth.users where id='$DONO' and email='$EMAIL'
@@ -166,12 +169,12 @@ SELECT p::uuid, :'loja', ag::uuid, '$CLI', 2000, 0, 0, 'CARD', 'PAID', 'STRIPE',
 INSERT INTO public.appointments (id, shop_id, client_id, professional_id, service_id, starts_at, ends_at, price, status)
 SELECT ('00000000-0000-4000-8000-0000000031b' || n)::uuid, :'loja', '$CLI', '$PROF', '$SERV', d, d + interval '30 minutes', 50, 'confirmed'
   FROM (SELECT n, date_trunc('day', now()) + interval '1 day 12 hours' + o * interval '1 hour' AS d
-          FROM unnest(ARRAY['6','7','8','9','a','b']) WITH ORDINALITY AS u(n, o)) AS x;
+          FROM unnest(ARRAY['6','7','8','9','a','b','c','d','e','f','0']) WITH ORDINALITY AS u(n, o)) AS x;
 INSERT INTO public.customer_payments
   (id, shop_id, appointment_id, client_id, amount_cents, deposit_amount_cents, refunded_cents, method, status, provider, provider_payment_id)
 SELECT ('00000000-0000-4000-8000-0000000031c' || n)::uuid, :'loja', ('00000000-0000-4000-8000-0000000031b' || n)::uuid, '$CLI',
        2000, 0, 0, 'CARD', 'PAID', 'STRIPE', 'pi_provacancela' || n
-  FROM unnest(ARRAY['6','7','8','9','a','b']) AS n;
+  FROM unnest(ARRAY['6','7','8','9','a','b','c','d','e','f','0']) AS n;
 SELECT :'loja';
 SQL
 )
@@ -376,6 +379,58 @@ segurar "" "$(contestar dp_prova_b2 "$(pag b)" needs_response 40)" instrucao
 no_meio "$DONA" "$(ficar);" "ficar com o valor durante a contestação"
 espera_r f "ficar com o valor durante a contestação"
 espera_retrato b "canceled|1:2000|0|income:2000" "o livro depois das contestações"
+
+# 15) estorno do painel (20261124003311): o mesmo aviso duas vezes ao mesmo tempo é um estorno e uma linha no livro
+painel() { printf "SELECT situacao FROM public.brizu_registrar_estorno_do_painel('re_painel_%s', 'pi_provacancela%s', %s, 'succeeded', %s, NULL)" "$1" "$2" "$3" "$4"; }
+$DB -q -c "UPDATE public.appointments SET status = 'canceled' WHERE id = '$(ag c)'" >/dev/null
+segurar "" "$(painel c c 2000 2000)" instrucao
+no_meio "" "$(painel c c 2000 2000);" "o mesmo estorno do painel duas vezes"
+espera_r SUCCEEDED "o mesmo estorno do painel duas vezes"
+espera_retrato c "canceled|1:2000|2000|expense:2000,income:2000" "o mesmo estorno do painel duas vezes"
+
+# 16) painel e "Cancelar e devolver": o valor que a dona leu mudou, e nada é cancelado
+segurar "" "$(painel d d 500 0)" instrucao
+no_meio "$DONA" "$(cancelar_e_devolver d 2000);" "cancelar e devolver durante o estorno do painel"
+espera_r VALOR_MUDOU "cancelar e devolver durante o estorno do painel"
+espera_retrato d "confirmed|1:500|500|nada" "cancelar e devolver durante o estorno do painel"
+
+# 17) painel e fechamento da comanda, nas duas ordens: o desconto que a tela mostrou não vale mais, ou o livro já sai com
+#     a devolução
+CE=$(printf '%s\n%s;\n' "$DONA" "$(abrir "$(ag e)")" | $DB -q | tail -1)
+segurar "" "$(painel e e 2000 2000)" instrucao
+no_meio "$DONA" "$(fechar_com_sinal "$CE");" "fechar durante o estorno do painel"
+espera_r "false:pago_online_mudou:0" "fechar durante o estorno do painel"
+CF=$(printf '%s\n%s;\n' "$DONA" "$(abrir "$(ag f)")" | $DB -q | tail -1)
+segurar "$DONA" "$(fechar_com_sinal "$CF")" instrucao
+no_meio "" "$(painel f f 2000 2000);" "estorno do painel durante o fechamento"
+espera_r SUCCEEDED "estorno do painel durante o fechamento"
+L=$(retrato f)
+[ "${L#*|}" = "1:2000|2000|expense:2000,income:5000" ] || { echo "FALHOU: o livro devia ter a comanda e a devolução; tem $L"; exit 1; }
+
+# 18) painel e contestação do mesmo pagamento: termina contestado, com os dois estornos contados
+segurar "" "$(contestar dp_prova_d "$(pag d)" needs_response 10)" instrucao
+no_meio "" "$(painel d2 d 500 0);" "estorno do painel durante a contestação"
+espera_r SUCCEEDED "estorno do painel durante a contestação"
+situacao "$(pag d)" "CHARGEBACK:1:aberta" "estorno do painel durante a contestação"
+espera_retrato d "confirmed|2:1000|1000|nada" "estorno do painel durante a contestação"
+
+# 19) o pagamento confirmou depois da falta, e alguém desfaz a falta enquanto a varredura o retém, nas duas ordens
+pagou_depois_da_falta() {
+  $DB -q -c "UPDATE public.customer_payments SET status = 'PROCESSING' WHERE id = '$(pag 0)'; UPDATE public.appointments SET status = 'no_show' WHERE id = '$(ag 0)'; UPDATE public.customer_payments SET status = 'PAID' WHERE id = '$(pag 0)'" >/dev/null
+  espera_retrato 0 "no_show|0:0|0|nada" "pagou depois da falta"
+}
+desfazer() { printf "SELECT coalesce(r->>'code', 'desfeita') FROM public.brizu_desfazer_falta('%s', 'marcada por engano') AS r" "$(ag 0)"; }
+reter() { printf "SELECT public.brizu_reter_pagamento_tardio('%s')" "$(ag 0)"; }
+pagou_depois_da_falta
+segurar "" "$(reter)" instrucao
+no_meio "$DONA" "$(desfazer);" "desfazer a falta durante a retenção"
+espera_r desfeita "desfazer a falta durante a retenção"
+espera_retrato 0 "confirmed|0:0|0|nada" "desfazer a falta durante a retenção"
+pagou_depois_da_falta
+segurar "$DONA" "$(desfazer)" instrucao
+no_meio "" "$(reter);" "reter durante o desfazer"
+espera_r f "reter durante o desfazer"
+espera_retrato 0 "confirmed|0:0|0|nada" "reter durante o desfazer"
 
 # o "ok" sai no limpar, depois de conferida a limpeza
 OK=1

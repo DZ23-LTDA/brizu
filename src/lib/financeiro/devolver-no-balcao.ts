@@ -31,6 +31,8 @@ export const TEXTOS_DA_DEVOLUCAO = {
   outras: "Não mexe na gaveta. Faça o Pix ou o estorno da maquininha antes de registrar aqui.",
   online: (centavos: number) =>
     `${formatarReais(centavos)} foram pagos online: essa parte se devolve pela Agenda, em “Estornar”.`,
+  contestado:
+    "O cliente contestou este pagamento no cartão, e o banco vai decidir. Não devolva essa parte em dinheiro, para o cliente não receber duas vezes.",
   desfazer: (centavos: number, forma: string) =>
     forma === "cash"
       ? `A devolução de ${formatarReais(centavos)} sai do Financeiro, e o valor volta a contar na gaveta. Desfaça só se o dinheiro não saiu ou já voltou.`

@@ -164,5 +164,9 @@ ${cria}
 DROP FUNCTION pg_temp.trocar(regprocedure);`;
       expect(vigente(sql).get("uuid")).toContain("select 1");
     });
+
+    it("a 003311 muda brizu_reservar_estorno sem recriar a função", () => {
+      expect(funcao("public.brizu_reservar_estorno")).toContain("REFUND_TRANSFER_PENDING");
+    });
   });
 });

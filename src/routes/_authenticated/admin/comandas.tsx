@@ -738,6 +738,7 @@ function ComandaDetail({
           comandaId={comanda.id}
           formaDaVenda={comanda.payment_method}
           pagoOnline={comanda.pago_online_cents}
+          contestado={online.data?.contestado ?? false}
           fuso={fuso}
           acesso={acesso}
         />

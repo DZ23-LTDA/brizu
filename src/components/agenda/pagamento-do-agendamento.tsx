@@ -17,7 +17,9 @@ import { formatMoney } from "@/lib/comum/format";
 import { numeroDoComprovante } from "@/lib/comum/numero-do-comprovante";
 import {
   escolherPagamento,
+  repasseDasDevolucoes,
   saldoEstornavel,
+  type DevolucaoDoPagamento,
   type LinhaDePagamento,
 } from "@/lib/financeiro/pagamento-agendamento";
 import { paymentsClient } from "@/lib/financeiro/payments-api";
@@ -32,7 +34,11 @@ import { paymentsClient } from "@/lib/financeiro/payments-api";
  * que confere de novo o dono e o saldo no servidor. A chave do pedido é criada ao
  * abrir a confirmação e reusada em repetições do mesmo pedido.
  */
-type Linha = LinhaDePagamento & { id: string; refunded_cents: number | null };
+type Linha = LinhaDePagamento & {
+  id: string;
+  refunded_cents: number | null;
+  customer_payment_refunds?: DevolucaoDoPagamento[];
+};
 
 /** Status de pagamento que gera comprovante para o cliente. */
 const COM_COMPROVANTE = new Set(["PAID", "PARTIALLY_REFUNDED", "REFUNDED", "CHARGEBACK"]);
@@ -60,6 +66,8 @@ const MENSAGEM_DO_ERRO: Record<string, string> = {
   payment_not_refundable: "Este pagamento não pode mais ser estornado.",
   refund_provider_not_supported: "Este pagamento não é da Stripe; devolva por fora.",
   idempotency_key_reused: "Já existe um pedido de estorno diferente em andamento.",
+  refund_transfer_pending:
+    "Uma devolução deste pagamento falhou, e o valor ainda está com o Brizu. Espere ele voltar para a sua conta.",
 };
 
 export function PagamentoDoAgendamento({
@@ -123,7 +131,9 @@ export function PagamentoDoAgendamento({
     let vivo = true;
     void supabase
       .from("customer_payments")
-      .select("id, status, amount_cents, refunded_cents, method, created_at")
+      .select(
+        "id, status, amount_cents, refunded_cents, method, created_at, customer_payment_refunds(status, origem, amount_cents, repasse_cents, repasse_refeito_em, stripe_refund_id)",
+      )
       .eq(pagamentoId ? "id" : "appointment_id", pagamentoId ?? appointmentId)
       // o mesmo conjunto que o cliente vê (só a cobrança online da Stripe)
       .eq("provider", "STRIPE")
@@ -187,7 +197,9 @@ export function PagamentoDoAgendamento({
 
   if (!linha) return null;
   const rotulo = ROTULO[linha.status] ?? { texto: "Pagamento online", tom: "neutro" as const };
-  const saldo = saldoEstornavel(linha);
+  const repasse = repasseDasDevolucoes(linha.customer_payment_refunds ?? []);
+  // com o repasse a refazer, um estorno novo tiraria do estabelecimento um valor que não está com ele
+  const saldo = repasse.aRefazer > 0 ? 0 : saldoEstornavel(linha);
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <Badge variant="outline" className={CLASSE[rotulo.tom]}>
@@ -211,6 +223,20 @@ export function PagamentoDoAgendamento({
       {linha.status === "CHARGEBACK" && (
         <span className="text-muted-foreground">
           Não é possível estornar um pagamento contestado: quem decide é o banco.
+        </span>
+      )}
+      {repasse.peloBrizu > 0 && (
+        <span className="text-muted-foreground">
+          O Brizu devolveu {formatMoney(repasse.peloBrizu / 100)} ao cliente.{" "}
+          {repasse.saiuDoEstabelecimento > 0
+            ? `Saiu ${formatMoney(repasse.saiuDoEstabelecimento / 100)} do seu Financeiro.`
+            : "Esse valor continua com o estabelecimento."}
+        </span>
+      )}
+      {repasse.aRefazer > 0 && (
+        <span className="text-muted-foreground">
+          A devolução falhou, e o valor está com o Brizu, que vai mandá-lo de volta para a sua
+          conta.
         </span>
       )}
       {saldo > 0 && !pedidoPendente && (

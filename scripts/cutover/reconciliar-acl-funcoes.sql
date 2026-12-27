@@ -561,6 +561,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_registrar_contestacao(text,text,text,inte
 GRANT EXECUTE ON ROUTINE public.brizu_registrar_contestacao(text,text,text,integer,text,timestamp with time zone,timestamp with time zone,timestamp with time zone) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_registrar_envio_do_comprovante(uuid,text,jsonb,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_registrar_envio_do_comprovante(uuid,text,jsonb,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_registrar_estorno_do_painel(text,text,integer,text,integer,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_registrar_estorno_do_painel(text,text,integer,text,integer,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_registrar_tentativa_google(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_registrar_tentativa_google(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_registro_do_teste_gratis(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -603,6 +605,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_resolver_pedido_de_remocao(uuid,text,text
 GRANT EXECUTE ON ROUTINE public.brizu_resolver_pedido_de_remocao(uuid,text,text,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_resposta_a_conferir(uuid,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_resposta_a_conferir(uuid,text,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_reter_pagamento_tardio(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_reter_pagamento_tardio(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_revogar_convite_de_posse(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_revogar_convite_de_posse(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_revogar_override(uuid,text,uuid,text[],text,text,text,text,text) FROM PUBLIC, anon, authenticated, service_role;

@@ -76,7 +76,7 @@ const le = (r: { pode?: boolean; saldo?: number | null; devolucoes?: unknown[] }
 const chamadas = (nome: string) => mocks.rpcs.filter((r) => r.nome === nome).map((r) => r.args);
 
 function renderizar(
-  props: { online?: number; forma?: string | null } = {},
+  props: { online?: number; contestado?: boolean; forma?: string | null } = {},
   Componente = DevolucoesDaComanda,
 ) {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -87,6 +87,7 @@ function renderizar(
         comandaId="c1"
         formaDaVenda={props.forma === undefined ? "cash" : props.forma}
         pagoOnline={props.online ?? 0}
+        contestado={props.contestado ?? false}
         fuso="America/Sao_Paulo"
         acesso="eu:owner"
       />
@@ -333,6 +334,17 @@ describe("quem vê o quê", () => {
     await waitFor(() => expect(mocks.rpcs).toHaveLength(1));
     await Promise.resolve();
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it("online contestado: não manda estornar, e avisa para não devolver em dinheiro", async () => {
+    mocks.respostas.brizu_devolucoes_da_comanda = le({ saldo: 3000 });
+    renderizar({ online: 2000, contestado: true });
+    expect(
+      await screen.findByText(/contestou este pagamento.*Não devolva essa parte/),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Estornar/)).toBeNull();
+    // a parte paga no balcão continua podendo voltar
+    expect(screen.getByRole("button", { name: /Devolver ao cliente/ })).toBeTruthy();
   });
 
   it("tudo online: sem botão, e a tela diz por onde volta", async () => {

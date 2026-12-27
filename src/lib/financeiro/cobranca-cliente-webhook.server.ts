@@ -368,9 +368,8 @@ const EVENTOS_ESTORNO = [
 /**
  * Concilia os estornos Stripe da cobrança do cliente final. O estado vem SEMPRE
  * da consulta atual à Stripe (eventos chegam fora de ordem); a aplicação é a RPC
- * brizu_aplicar_estorno, idempotente e sem regressão. Estorno de cobrança do
- * Brizu criado fora dele (sem metadata.brizu_estorno, ex.: painel da Stripe)
- * vira alerta de conciliação. Devolve `false` se nenhum estorno é do Brizu.
+ * brizu_aplicar_estorno, idempotente e sem regressão. O criado fora do Brizu (sem
+ * metadata.brizu_estorno, ex.: painel da Stripe) vai por estorno-do-painel.server. Devolve `false` se nenhum estorno é do Brizu.
  */
 export async function tratarEventoEstorno(
   evento: Stripe.Event,
@@ -389,28 +388,14 @@ export async function tratarEventoEstorno(
 
   let doBrizu = false;
   for (const id of ids) {
-    const refund = await stripe().refunds.retrieve(id);
+    const refund = await stripe().refunds.retrieve(id, { expand: ["transfer_reversal"] });
     const reservaId = refund.metadata?.brizu_estorno;
     const piId = idDe(refund.payment_intent as string | Stripe.PaymentIntent | null);
 
     if (!reservaId) {
-      // não veio do Brizu: só interessa se for de uma cobrança de cliente final
-      if (!piId) continue;
-      const { data, error } = await supabaseAdmin
-        .from("customer_payments")
-        .select("id, shop_id")
-        .eq("provider_payment_id", piId)
-        .maybeSingle();
-      if (error) throw new Error(`COBRANCA_LEITURA_FALHOU:${error.message}`);
-      const pag = data as { id: string; shop_id: string } | null;
-      if (!pag) continue;
-      doBrizu = true;
-      await alertar(evento, "estorno_fora_do_brizu", {
-        item: refund.id,
-        shopId: pag.shop_id,
-        pagamento: pag.id,
-        detalhe: { estorno: refund.id, valor: refund.amount, status: refund.status },
-      });
+      const { registrarEstornoDoPainel } =
+        await import("@/lib/financeiro/estorno-do-painel.server");
+      if (await registrarEstornoDoPainel(stripe(), refund)) doBrizu = true;
       continue;
     }
 

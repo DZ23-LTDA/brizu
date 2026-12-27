@@ -2621,6 +2621,30 @@ até ser revertido (003396). Pelo mesmo motivo, a comanda passa a descontar o pa
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003310-desfaz-contestacao-registrada.sql`. O
   registro das contestações se perde (na Stripe continua), e os pagamentos contestados voltam a aparecer como pagos.
 
+### 1.153 Estorno feito no painel da Stripe entra no Financeiro (migração 003311)
+
+O estorno feito fora do app virava só alerta: o pagamento seguia como pago. Agora ele é registrado com dois valores: o
+que o cliente recebeu e quanto do repasse saiu do estabelecimento. No painel, a Stripe não reverte o repasse se ninguém
+marcar; nesse caso o Brizu cobre, e o Financeiro do estabelecimento não muda. Uma devolução que sai e depois FALHA
+deixa o valor com a plataforma: o Financeiro mostra "Repasse a refazer", "Estornar" e "Cancelar e devolver" esperam, e
+sai o alerta interno `estorno_falhou_repasse_a_refazer` (ou `estorno_do_painel_falhou`). Pagamento que chega depois da
+falta vira valor retido pela varredura.
+
+- **Antes:** o passo 153 do pré-voo deve dar zero nos dois. Exige a 003310.
+- **Ordem:** a migração ANTES do app novo. **Sobe junto com a 003396**, que manda o valor de volta ao estabelecimento.
+- **Provar na conta de TESTE da Stripe, antes de cobrar cliente real.** O que segue foi lido na documentação e ainda é
+  HIPÓTESE:
+  - estorno pelo painel sem marcar a reversão do repasse: `transfer_reversal` vem vazio, e o Financeiro não muda;
+  - estorno pelo painel com a reversão marcada, inteira e parcial: sai do Financeiro só o valor revertido;
+  - devolução que falha depois de sair, no cartão e no Pix: o valor volta ao saldo da PLATAFORMA, e o repasse revertido
+    não volta sozinho. Use os cartões de teste de estorno que falha da Stripe;
+  - a mesma falha avisada duas vezes: uma linha no Financeiro e um alerta.
+- **Não reverta um repasse à mão na Stripe sem fazer estorno**, nem depois de o estorno confirmar. A reversão sozinha não
+  é lida pelo app. Se a de um estorno já confirmado mudar, sai só o alerta `estorno_do_painel_refund_transfer_mismatch`.
+- **ACL do corte:** já regerada; entram `brizu_registrar_estorno_do_painel` e `brizu_reter_pagamento_tardio`.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003311-desfaz-estorno-no-painel.sql`. O que foi
+  registrado fica. Anote os ids que ele avisar: são os repasses a refazer à mão. Não devolva pelo painel até reaplicar.
+
 ### 1.106 Ficha herdada: quem liga só pelo telefone não recebe o que é anterior (migração 003276)
 
 No "Baixar meus dados", conta ligada à ficha só pelo telefone recebe apenas o que é posterior à ligação (e o que
@@ -2729,8 +2753,8 @@ devolvem, e as duas passam a ler `customer_payments` e `customer_payment_refunds
 Cancelar ou marcar falta com a comanda aberta tira dela o serviço do atendimento: sem mais nada, a comanda é cancelada;
 com produto ou outro serviço, segue aberta como venda avulsa. A migração já faz isso com as que estiverem abertas.
 
-- **Ainda fora:** estorno feito direto no painel da Stripe não muda o livro, só gera alerta interno (003310). Não
-  devolva por lá até ela entrar. O que foi pago no balcão se devolve pela comanda (item 1.72).
+- **Estorno feito direto no painel da Stripe:** entra no livro com a 003311 (item 1.153). Não devolva por lá até ela
+  entrar. O que foi pago no balcão se devolve pela comanda (item 1.72).
 - **Antes do push:** rode o passo 70 do pré-voo. Ele lista devoluções e sinais retidos antigos, que a migração não
   corrige. Exige a 003149.
 - **Ordem:** a migração ANTES do app novo: a tela chama `brizu_cancelar_e_devolver` e `brizu_sinal_do_atendimento`. O

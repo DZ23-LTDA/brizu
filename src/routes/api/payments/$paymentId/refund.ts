@@ -73,6 +73,9 @@ export const Route = createFileRoute("/api/payments/$paymentId/refund")({
             if (msg === "REFUND_REJECTED_BY_PROVIDER")
               return recusa(409, "refund_rejected_by_provider");
             if (msg === "REFUND_FAILED") return recusa(409, "refund_failed");
+            // espera o Brizu refazer o repasse; depois, o mesmo pedido vale: a resposta não é gravada
+            if (msg === "REFUND_TRANSFER_PENDING")
+              return { ...recusa(409, "refund_transfer_pending"), transitoria: true as const };
             if (msg === "IDEMPOTENCY_KEY_REQUIRED") return recusa(400, "idempotency_key_required");
             if (
               msg === "REFUND_PROVIDER_UNAVAILABLE" ||

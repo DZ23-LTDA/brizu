@@ -181,6 +181,32 @@ describe("rota de estorno, chamada de verdade", () => {
     nadaMudou(linha);
   });
 
+  it("repasse a refazer: 409 com o motivo próprio, sem chamar a Stripe nem gravar a resposta do pedido", async () => {
+    estado.sb = makeSupabaseMock(
+      { customer_payments: [pagamento()], customer_payment_refunds: [], idempotency_keys: [] },
+      {
+        gravar: true,
+        rpc: {
+          brizu_reservar_estorno: () => ({
+            data: null,
+            error: { code: "P0001", message: "REFUND_TRANSFER_PENDING" },
+          }),
+        },
+      },
+    );
+    expect(await devolver("dona")).toMatchObject({
+      status: 409,
+      corpo: { error: { message: "refund_transfer_pending" } },
+    });
+    expect(stripe.refunds.create).not.toHaveBeenCalled();
+    // o mesmo pedido precisa valer depois que o valor voltar
+    expect(
+      estado.sb!.chamadas.some(
+        (c) => c.tabela === "idempotency_keys" && JSON.stringify(c).includes("refund_transfer"),
+      ),
+    ).toBe(false);
+  });
+
   it("a Stripe recusa com 400: 409 com o motivo próprio, depois de reler a lista dela", async () => {
     stripe.refunds.create.mockRejectedValue(
       Object.assign(new Error("x"), { type: "StripeInvalidRequestError", statusCode: 400 }),

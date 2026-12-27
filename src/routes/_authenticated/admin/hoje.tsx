@@ -444,7 +444,9 @@ function mensagemDoStatus(code: string): string {
                   ? TEXTOS_DO_PAGO.valorMudou
                   : code === "REFUND_ALREADY_REQUESTED"
                     ? TEXTOS_DO_PAGO.devolucaoJaPedida
-                    : "Não foi possível atualizar o atendimento.";
+                    : code === "REFUND_TRANSFER_PENDING"
+                      ? TEXTOS_DO_PAGO.repasseARefazer
+                      : "Não foi possível atualizar o atendimento.";
 }
 
 function ApptOperationalCard({

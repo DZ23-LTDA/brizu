@@ -128,7 +128,9 @@ vi.mock("@/lib/financeiro/stripe.server", async (orig) => ({
             .map((f) => ({ invoice: f, payment: { payment_intent: f.pi } })),
         ),
     },
+    paymentIntents: { retrieve: async (id: string) => ({ id, metadata: {} }) },
     disputes: {
+      retrieve: async (id: string) => ({ ...estado.contestacoes.find((d) => d.id === id) }),
       list: (p: { charge?: string; created?: { gte: number } }) =>
         pagina(
           estado.contestacoes.filter(
@@ -218,6 +220,7 @@ function contestar(id: string, status: string, criada = AGORA - DIA) {
       status,
       created: criada,
       amount: 9900,
+      payment_intent: cobranca(id).payment_intent,
     });
   }
 }
@@ -279,6 +282,9 @@ function banco(extra: TableFixtures = {}) {
         brizu_renovar_ativacao_pix: () => true,
         brizu_soltar_ativacao_pix: () => true,
         brizu_liberar_meio: () => true,
+        // o banco não acha a cobrança do plano entre as do cliente final
+        brizu_registrar_contestacao: () => [],
+        brizu_registrar_estorno_do_painel: () => [],
         brizu_reabrir_cobranca_a_encerrar: (a: unknown) =>
           (a as { _anterior: string })._anterior === "antiga",
       },

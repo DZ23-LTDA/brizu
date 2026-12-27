@@ -352,6 +352,35 @@ export function escolherPagamento<T extends LinhaDePagamento>(linhas: T[]): T | 
   )[0];
 }
 
+/** Uma devolução do pagamento, como o painel a lê. */
+export type DevolucaoDoPagamento = {
+  status: string;
+  origem: string;
+  amount_cents: number;
+  /** quanto do repasse saiu do estabelecimento; nulo = tudo */
+  repasse_cents: number | null;
+  repasse_refeito_em: string | null;
+  stripe_refund_id: string | null;
+};
+
+/**
+ * O que a dona precisa saber além do "estornado": o que o Brizu devolveu por fora do app, quanto disso saiu do
+ * estabelecimento, e o que saiu por uma devolução que falhou e ainda está com o Brizu (20261124003311).
+ */
+export function repasseDasDevolucoes(devolucoes: DevolucaoDoPagamento[]) {
+  const r = { peloBrizu: 0, saiuDoEstabelecimento: 0, aRefazer: 0 };
+  for (const d of devolucoes) {
+    const repasse = d.repasse_cents ?? d.amount_cents;
+    if (d.status === "SUCCEEDED" && d.origem === "painel") {
+      r.peloBrizu += d.amount_cents;
+      r.saiuDoEstabelecimento += repasse;
+    }
+    if (["FAILED", "CANCELED"].includes(d.status) && d.stripe_refund_id && !d.repasse_refeito_em)
+      r.aRefazer += repasse;
+  }
+  return r;
+}
+
 /** Saldo que ainda pode ser devolvido (0 quando nada a estornar). */
 export function saldoEstornavel(linha: {
   status: string;

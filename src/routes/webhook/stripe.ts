@@ -111,8 +111,8 @@ async function handleWebhook(req: Request, env: StripeEnv) {
       break;
     }
 
-    // contestação, da cobrança do cliente final (20261124003310) e da assinatura (R64-D). Cada uma reconhece a sua e ignora a
-    // outra. Na cobrança de destino, os eventos chegam à plataforma.
+    // contestação, da cobrança do cliente final (20261124003310) e da assinatura (R64-D). A que é do cliente final não
+    // chega à assinatura. Na cobrança de destino, os eventos chegam à plataforma.
     case "charge.dispute.created":
     case "charge.dispute.updated":
     case "charge.dispute.closed":
@@ -120,8 +120,8 @@ async function handleWebhook(req: Request, env: StripeEnv) {
     case "charge.dispute.funds_reinstated": {
       const { tratarEventoContestacao } = await import("@/lib/financeiro/contestacao.server");
       const { createStripeClient } = await import("@/lib/financeiro/stripe.server");
-      await tratarEventoContestacao(event, () => createStripeClient(env));
-      await conferirCobrancaDaAssinatura(event, env, eventId);
+      const doClienteFinal = await tratarEventoContestacao(event, () => createStripeClient(env));
+      if (!doClienteFinal) await conferirCobrancaDaAssinatura(event, env, eventId);
       break;
     }
 

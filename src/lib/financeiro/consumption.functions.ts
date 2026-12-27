@@ -221,13 +221,20 @@ export const setAppointmentStatusServer = createServerFn({ method: "POST" })
           | { ok: true; code?: "JA_CANCELADO" }
           | {
               ok: false;
-              code: "NAO_ENCONTRADO" | "ESTADO_INVALIDO" | "VALOR_MUDOU" | "DEVOLUCAO_JA_PEDIDA";
+              code:
+                | "NAO_ENCONTRADO"
+                | "ESTADO_INVALIDO"
+                | "VALOR_MUDOU"
+                | "DEVOLUCAO_JA_PEDIDA"
+                | "REPASSE_A_REFAZER";
             };
         if (!feito.ok) {
           if (feito.code === "VALOR_MUDOU")
             return { ok: false as const, code: "PAYMENT_CHANGED" as const };
           if (feito.code === "DEVOLUCAO_JA_PEDIDA")
             return { ok: false as const, code: "REFUND_ALREADY_REQUESTED" as const };
+          if (feito.code === "REPASSE_A_REFAZER")
+            return { ok: false as const, code: "REFUND_TRANSFER_PENDING" as const };
           return {
             ok: false as const,
             code:

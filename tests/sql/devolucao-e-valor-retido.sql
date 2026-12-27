@@ -188,6 +188,12 @@ CREATE FUNCTION pg_temp.situacao(_nome text) RETURNS text LANGUAGE sql STABLE AS
   SELECT status::text FROM public.appointments WHERE id = pg_temp.id(_nome)
 $f$;
 
+-- o repasse de um estorno que falhou volta ao estabelecimento: o que a 20261124003396 grava quando a transferência se confirma
+CREATE FUNCTION pg_temp.refaz(_nome text, _estorno uuid) RETURNS void LANGUAGE sql AS $f$
+  UPDATE public.customer_payment_refunds SET repasse_refeito_em = now() WHERE id = _estorno;
+  SELECT private.brizu_acertar_devolucoes(pg_temp.id(_nome), _estorno);
+$f$;
+
 -- 1) concluído em outubro, devolvido hoje: a receita e o dia dela não mudam; parcial, repetida e o resto
 DO $$
 DECLARE v_pag uuid; v_dev uuid; v_antes text;
@@ -230,7 +236,8 @@ BEGIN
   PERFORM pg_temp.igual(pg_temp.livro('b2') || '/' || pg_temp.devolucoes('b2'), '5000:0:-:false/nada', 'concluir depois: receita cheia, sem devolução');
 END $$;
 
--- 3) confirmado e depois desfeito pela Stripe
+-- 3) confirmado e depois desfeito pela Stripe. O valor volta para a PLATAFORMA, e o repasse precisa ser refeito
+--    (docs.stripe.com/connect/destination-charges, "Failed refunds"; migração 20261124003311): até lá, o livro não volta
 DO $$
 DECLARE v_pag uuid; v_dev uuid;
 BEGIN
@@ -239,15 +246,20 @@ BEGIN
   PERFORM pg_temp.conclui('c1');
   v_dev := pg_temp.devolve(v_pag, 800, 'c1');
   PERFORM pg_temp.stripe(v_dev, 'failed');
-  PERFORM pg_temp.igual(pg_temp.devolucoes('c1'), 'nada', 'a devolução que não saiu sai do livro');
+  PERFORM pg_temp.igual(pg_temp.devolucoes('c1'), 'expense:800:false:true', 'o valor está com a plataforma: a linha fica');
+  -- refeito o repasse (20261124003396), aí sim ela sai, com histórico
+  PERFORM pg_temp.refaz('c1', v_dev);
+  PERFORM pg_temp.igual(pg_temp.devolucoes('c1'), 'nada', 'repasse refeito: a devolução que não saiu sai do livro');
   PERFORM pg_temp.igual(pg_temp.historico('c1'), 'devolucao_desfeita:800>0', 'com histórico');
-  -- a sobra foi devolvida primeiro e falhou: o dinheiro que voltou recompõe a receita
+  -- a sobra foi devolvida primeiro e falhou: o repasse refeito recompõe a receita
   PERFORM pg_temp.agenda('c2', '2026-10-12 16:00-03');
   v_pag := pg_temp.paga('c2', 6000);
   PERFORM pg_temp.conclui('c2');
   v_dev := pg_temp.devolve(v_pag, 1000, 'c2-sobra');
   PERFORM pg_temp.devolve(v_pag, 1500, 'c2-parte');
   PERFORM pg_temp.stripe(v_dev, 'failed');
+  PERFORM pg_temp.igual(pg_temp.devolucoes('c2'), 'expense:1500:false:true', 'até refazer o repasse, a loja tem 35 dos 50');
+  PERFORM pg_temp.refaz('c2', v_dev);
   PERFORM pg_temp.igual(pg_temp.devolucoes('c2'), 'expense:500:false:true', 'a loja ficou com 45 dos 50');
   PERFORM pg_temp.igual(pg_temp.historico('c2'), 'devolucao_desfeita:1500>500', 'a linha diminuiu, com histórico');
 END $$;
@@ -410,8 +422,11 @@ BEGIN
   PERFORM pg_temp.igual(pg_temp.livro('g2'), '2000:2000:online:false', 'a devolução não saiu: o valor ficou na loja');
   PERFORM pg_temp.stripe(v_res, 'succeeded');
   PERFORM pg_temp.igual(pg_temp.liquido('g2'), '0', 'e saiu depois: compensa');
-  -- desfeita pela Stripe depois de confirmada: o retido volta a ser o que era, sem somar duas vezes
+  -- desfeita pela Stripe depois de confirmada: o valor está com a plataforma. Refeito o repasse, o retido volta a ser o
+  -- que era, sem somar duas vezes
   PERFORM pg_temp.stripe(v_res, 'failed');
+  PERFORM pg_temp.igual(pg_temp.liquido('g2'), '0', 'desfeita: a loja ainda não tem os 20');
+  PERFORM pg_temp.refaz('g2', v_res);
   PERFORM pg_temp.igual(pg_temp.livro('g2') || '/' || pg_temp.devolucoes('g2'), '2000:2000:online:false/nada', 'desfeita: ficam os 20');
   -- reativado, a mesma chave só acharia a reserva fechada: não cancela sem devolver (mesmo valor, e valor diferente)
   UPDATE public.appointments SET status = 'confirmed' WHERE id = pg_temp.id('g2');
@@ -566,6 +581,12 @@ BEGIN
   PERFORM pg_temp.stripe(v_res, 'succeeded');
   PERFORM pg_temp.igual(pg_temp.devolucoes('i1'), 'expense:2000:false:true', 'saiu depois de mantido: a devolução compensa');
   PERFORM pg_temp.stripe(v_res, 'failed');
+  PERFORM pg_temp.igual(pg_temp.devolucoes('i1'), 'expense:2000:false:true', 'desfeita: o valor ainda está com a plataforma');
+  PERFORM pg_temp.como(pg_temp.id('dona'));
+  PERFORM pg_temp.igual((SELECT count(*)::text FROM public.brizu_devolucoes_que_falharam(pg_temp.id('loja'))), '0', 'e não há o que a dona decidir');
+  PERFORM pg_temp.confere(NOT public.brizu_ficar_com_o_valor(v_res), 'ficou com um valor que não está com ela');
+  RESET ROLE;
+  PERFORM pg_temp.refaz('i1', v_res);
   PERFORM pg_temp.igual(pg_temp.devolucoes('i1') || '/' || pg_temp.mantido(v_res), 'nada/2000:2000:online:false:true:true', 'e desfeita: continua mantido uma vez');
   PERFORM pg_temp.como(pg_temp.id('dona'));
   PERFORM pg_temp.igual((SELECT string_agg(valor_cents || ':' || fora_do_livro_cents, ',') FROM public.brizu_devolucoes_que_falharam(pg_temp.id('loja'))), '2000:0', 'falhou de novo: volta, e o livro já tem o valor');

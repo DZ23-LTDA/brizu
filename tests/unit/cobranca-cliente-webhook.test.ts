@@ -27,6 +27,11 @@ const estado = vi.hoisted(() => ({
   // contestação na Stripe agora (3310) e o que o banco responde ao registro
   contestacao: null as null | Record<string, unknown>,
   registrar: null as null | ((args: Record<string, unknown>) => unknown),
+  // o que o banco responde ao estorno feito no painel (3311), e como ele foi lido na Stripe
+  doPainel: null as null | ((args: Record<string, unknown>) => unknown),
+  opcoesDoEstorno: null as unknown,
+  // cobranças procuradas entre as da assinatura (R64-D)
+  procuradasNaAssinatura: [] as string[],
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -52,7 +57,8 @@ vi.mock("@/lib/financeiro/stripe.server", async (orig) => ({
       },
     },
     refunds: {
-      retrieve: async (id: string) => {
+      retrieve: async (id: string, opcoes?: unknown) => {
+        estado.opcoesDoEstorno = opcoes;
         const r = estado.refunds.get(id);
         if (!r) throw new Error("No such refund");
         return r;
@@ -69,6 +75,13 @@ vi.mock("@/lib/financeiro/stripe.server", async (orig) => ({
         return estado.contestacao;
       },
     },
+    charges: {
+      retrieve: async (id: string) => {
+        estado.procuradasNaAssinatura.push(id);
+        return { id, payment_intent: "pi_1" };
+      },
+    },
+    invoicePayments: { list: () => ({ async *[Symbol.asyncIterator]() {} }) },
   }),
 }));
 
@@ -114,6 +127,7 @@ function montar(l: Record<string, unknown> | null = linha(), erros = {}) {
       unicas: { payment_provider_events: ["provider", "event_id"] },
       rpc: {
         brizu_aplicar_estorno: (a) => estado.aplicar!(a as Record<string, unknown>),
+        brizu_registrar_estorno_do_painel: (a) => estado.doPainel!(a as Record<string, unknown>),
         brizu_guardar_email_do_pagador: (a) => guardar(a),
         brizu_registrar_contestacao: (a) => estado.registrar!(a as Record<string, unknown>),
       },
@@ -213,6 +227,10 @@ async function status(): Promise<Record<string, unknown>> {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  estado.procuradasNaAssinatura = [];
+  estado.doPainel = () => [
+    { pagamento_id: PAG, loja_id: LOJA, situacao: "SUCCEEDED", repasse_a_refazer_cents: 0 },
+  ];
   process.env.PAYMENTS_SANDBOX_WEBHOOK_SECRET = SEGREDO;
   estado.pi = pi();
   estado.retrieves = [];
@@ -538,6 +556,24 @@ describe("B11.5 — eventos de estorno conciliam pela reserva", () => {
     });
   });
 
+  it.each(["FAILED", "CANCELED"])(
+    "o estorno saiu e terminou em %s: o valor está com a plataforma, e ela é avisada uma vez",
+    async (final) => {
+      montar(linha({ status: "PAID", provider_payment_id: "pi_1" }));
+      estado.aplicar = () => final;
+      estado.refunds.set("re_1", estorno({ status: final.toLowerCase() }));
+      await enviar("refund.failed", estorno());
+      await enviar("refund.updated", estorno());
+      // o segundo evento conflita na chave única: um alerta só fica gravado
+      expect(new Set(alertas().map((a) => (a.dados as { event_id: string }).event_id)).size).toBe(
+        1,
+      );
+      expect(alertas()[0].dados).toMatchObject({
+        processing_error: "estorno_falhou_repasse_a_refazer",
+      });
+    },
+  );
+
   it("charge.refunded: concilia cada estorno da cobrança", async () => {
     montar(linha({ status: "PAID", provider_payment_id: "pi_1" }));
     estado.refundsDaCobranca = [{ id: "re_1" }, { id: "re_2" }];
@@ -558,21 +594,97 @@ describe("B11.5 — eventos de estorno conciliam pela reserva", () => {
     ]);
   });
 
-  it("estorno de cobrança do Brizu feito fora dele (painel): alerta, nada aplicado", async () => {
-    montar(linha({ status: "PAID", provider_payment_id: "pi_1" }));
-    estado.refunds.set("re_x", estorno({ id: "re_x", metadata: {} }));
-    const r = await enviar("refund.created", estorno({ id: "re_x", metadata: {} }));
-    expect(r.status).toBe(200);
-    expect(aplicadas()).toEqual([]);
-    expect(alertas()[0].dados).toMatchObject({
-      processing_error: "estorno_fora_do_brizu",
-      shop_id: LOJA,
+  describe("feito no painel da Stripe (3311)", () => {
+    const doPainel = (extra: Record<string, unknown> = {}) =>
+      estorno({ id: "re_x", metadata: {}, transfer_reversal: null, ...extra });
+    const registrados = () =>
+      estado
+        .sb!.chamadasRpc.filter((c) => c.nome === "brizu_registrar_estorno_do_painel")
+        .map((c) => c.args);
+    const chega = (refund: Record<string, unknown>, tipo = "refund.created") => {
+      montar(linha({ status: "PAID", provider_payment_id: "pi_1" }));
+      estado.refunds.set("re_x", refund);
+      return enviar(tipo, { id: "re_x", object: "refund" });
+    };
+
+    const recusa = (regra: string) => {
+      estado.doPainel = () => ({ data: null, error: { message: regra, code: "P0001" } });
+    };
+
+    it("registra com o estado atual, e sem reversão o repasse é zero", async () => {
+      const r = await chega(doPainel());
+      expect(r.status).toBe(200);
+      expect(registrados()).toEqual([
+        {
+          _stripe_refund_id: "re_x",
+          _payment_intent: "pi_1",
+          _amount_cents: 2000,
+          _stripe_status: "succeeded",
+          _repasse_cents: 0,
+          _motivo: null,
+        },
+      ]);
+      expect(estado.opcoesDoEstorno).toEqual({ expand: ["transfer_reversal"] });
+      expect(aplicadas()).toEqual([]);
+      expect(alertas()).toEqual([]);
+    });
+
+    it("com reversão: o repasse é o que saiu do estabelecimento", async () => {
+      await chega(doPainel({ transfer_reversal: { id: "trr_1", amount: 1500 } }));
+      expect(registrados()[0]).toMatchObject({ _amount_cents: 2000, _repasse_cents: 1500 });
+    });
+
+    it("reversão sem valor legível: não supõe zero, avisa a plataforma e pede reenvio", async () => {
+      recusa("REFUND_TRANSFER_MISMATCH");
+      const r = await chega(doPainel({ transfer_reversal: "trr_1" }));
+      expect(registrados()[0]).toMatchObject({ _repasse_cents: null });
+      expect(r.status).toBe(400);
+      expect(alertas()[0].dados).toMatchObject({
+        event_id: "re_x:estorno_do_painel_refund_transfer_mismatch",
+      });
+    });
+
+    it("falhou: alerta único da plataforma, com o que falta mandar de volta", async () => {
+      estado.doPainel = () => [
+        { pagamento_id: PAG, loja_id: LOJA, situacao: "FAILED", repasse_a_refazer_cents: 2000 },
+      ];
+      await chega(doPainel({ status: "failed" }), "refund.failed");
+      await enviar("refund.updated", { id: "re_x", object: "refund" }, { id: "evt_2" });
+      expect(alertas().map((a) => (a.dados as { event_id: string }).event_id)).toEqual([
+        "re_x:estorno_do_painel_falhou",
+        "re_x:estorno_do_painel_falhou",
+      ]);
+      expect(alertas()[0].dados).toMatchObject({
+        shop_id: LOJA,
+        raw_payload: { pagamento: PAG, repasseARefazer: 2000 },
+      });
+    });
+
+    it("não cabe no que foi pago: alerta, e a Stripe não reenvia para sempre", async () => {
+      recusa("REFUND_OVER_BALANCE");
+      const r = await chega(doPainel());
+      expect(r.status).toBe(200);
+      expect(alertas()[0].dados).toMatchObject({
+        processing_error: "estorno_do_painel_refund_over_balance",
+      });
+    });
+
+    it("chegou antes da confirmação do pagamento: pede reenvio", async () => {
+      recusa("REFUND_PAYMENT_NOT_PAID");
+      expect((await chega(doPainel())).status).toBe(400);
+      // e também quando o pagamento ainda não tem a cobrança anotada aqui
+      estado.doPainel = () => [];
+      estado.pi = pi();
+      expect((await chega(doPainel())).status).toBe(400);
+      expect(alertas()).toEqual([]);
     });
   });
 
   it("estorno que não é de cobrança do Brizu (ex.: assinatura): ignorado", async () => {
     montar(linha({ status: "PAID", provider_payment_id: "pi_1" }));
     estado.refunds.set("re_y", estorno({ id: "re_y", payment_intent: "pi_outro", metadata: {} }));
+    estado.doPainel = () => [];
+    estado.pi = pi({ id: "pi_outro", metadata: {} });
     const r = await enviar("refund.created", estorno({ id: "re_y" }));
     expect(r.status).toBe(200);
     expect(aplicadas()).toEqual([]);
@@ -693,6 +805,7 @@ describe("3310 — contestação de pagamento", () => {
       },
     ]);
     expect(Date.parse(String(registros()[0]._lida_em))).toBeGreaterThanOrEqual(antes);
+    expect(estado.procuradasNaAssinatura).toEqual([]);
   });
 
   it("aberta: alerta interno uma vez por situação, sem motivo do banco nem dado de cartão", async () => {
@@ -731,6 +844,7 @@ describe("3310 — contestação de pagamento", () => {
     estado.pi = pi({ metadata: {} });
     expect((await enviar("charge.dispute.created", contestacao())).status).toBe(200);
     expect(alertas()).toEqual([]);
+    expect(estado.procuradasNaAssinatura).toEqual(["ch_1"]);
   });
 
   it("é do Brizu, mas o pagamento ainda não foi confirmado aqui: não-2xx, a Stripe reenvia", async () => {

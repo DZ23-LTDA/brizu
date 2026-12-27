@@ -181,6 +181,8 @@ function montar(tabelas: {
   aConferir?: string[];
   /** a busca por contestações novas já foi feita nesta hora */
   buscaFeita?: boolean;
+  /** pagos depois da falta, à espera de virar valor retido (3311) */
+  aReter?: string[];
   perdeTrava?: boolean;
   estornosRegistrados?: Linha[];
   erros?: Record<string, { message: string }>;
@@ -199,7 +201,8 @@ function montar(tabelas: {
       rpc: {
         brizu_tentar_trava: (args) => {
           const nome = (args as { p_nome: string }).p_nome;
-          if (nome === "contestacoes-novas") return tabelas.buscaFeita ? null : "dono-busca";
+          if (nome === "contestacoes-novas" || nome === "estornos-do-painel")
+            return tabelas.buscaFeita ? null : "dono-busca";
           return tabelas.travaOcupada ? null : "dono-1";
         },
         brizu_contestacoes_a_conferir: () => tabelas.aConferir ?? [],
@@ -212,7 +215,29 @@ function montar(tabelas: {
           rpcs.push({ nome: "soltar", args });
           return null;
         },
-        brizu_cobranca_pendencias: () => pendenciasDe(estado.sb!.tabelas, AGORA),
+        brizu_cobranca_pendencias: () => [
+          ...pendenciasDe(estado.sb!.tabelas, AGORA),
+          ...(tabelas.aReter ?? []).map((id) => ({
+            tipo: "reter",
+            pagamento_id: `pag-${id}`,
+            agendamento_id: id,
+          })),
+        ],
+        brizu_reter_pagamento_tardio: (args) => {
+          rpcs.push({ nome: "reter", args });
+          return (args as { _appointment_id: string })._appointment_id !== "ag-desfeito";
+        },
+        brizu_registrar_estorno_do_painel: (args) => {
+          rpcs.push({ nome: "painel", args });
+          return [
+            {
+              pagamento_id: "pag-1",
+              loja_id: "loja-1",
+              situacao: "SUCCEEDED",
+              repasse_a_refazer_cents: 0,
+            },
+          ];
+        },
         brizu_confirmar_agendamento_pago: (args) => {
           rpcs.push({ nome: "confirmar", args });
           return "confirmado";
@@ -234,6 +259,8 @@ function stripeFalso(
     pago?: boolean;
     contestacoes?: Array<Record<string, unknown>>;
     falhaNaBusca?: boolean;
+    estornos?: Array<Record<string, unknown>>;
+    falhaNosEstornos?: boolean;
   } = {},
 ) {
   const retrieve = vi.fn(async (id: string) => {
@@ -260,9 +287,18 @@ function stripeFalso(
       return d;
     }),
   };
+  const refunds = {
+    list: vi.fn(() => ({
+      async *[Symbol.asyncIterator]() {
+        if (opcoes.falhaNosEstornos) throw new Error("stripe fora");
+        yield* opcoes.estornos ?? [];
+      },
+    })),
+  };
   return {
-    stripe: { checkout: { sessions: { retrieve, expire, create } }, disputes } as never,
+    stripe: { checkout: { sessions: { retrieve, expire, create } }, disputes, refunds } as never,
     disputes,
+    refunds,
     retrieve,
     expire,
   };
@@ -789,5 +825,65 @@ describe("varredura: contestações (3310)", () => {
     expect(gravadas()).toEqual(["dp_boa"]);
     expect(r.contestacoesConferidas).toBe(1);
     expect(r.pendencias).toBe(1);
+  });
+});
+
+describe("varredura: estornos do painel e pagamento depois da falta (3311)", () => {
+  const re = (id: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    amount: 2000,
+    status: "succeeded",
+    payment_intent: "pi_1",
+    failure_reason: null,
+    metadata: {},
+    transfer_reversal: { id: "trr_1", amount: 700 },
+    ...extra,
+  });
+  const registrados = () => rpcs.filter((c) => c.nome === "painel").map((c) => c.args);
+  const TRAVA_SOLTA = {
+    nome: "soltar",
+    args: { p_nome: "estornos-do-painel", p_dono: "dono-busca" },
+  };
+
+  it("aviso perdido: registra os do painel e deixa os do Brizu com a conciliação deles", async () => {
+    montar({});
+    const s = stripeFalso({
+      estornos: [re("re_app", { metadata: { brizu_estorno: "x" } }), re("re_painel")],
+    });
+    const r = await varrer(s.stripe);
+    expect(registrados()).toEqual([
+      expect.objectContaining({ _stripe_refund_id: "re_painel", _repasse_cents: 700 }),
+    ]);
+    expect(r.estornosDoPainel).toBe(1);
+    expect(r.pendencias).toBe(0);
+    expect(s.refunds.list).toHaveBeenCalledWith({
+      created: { gte: Math.floor(AGORA / 1000) - 30 * 86_400 },
+      limit: 100,
+      expand: ["data.transfer_reversal"],
+    });
+    expect(rpcs).not.toContainEqual(TRAVA_SOLTA);
+  });
+
+  it("já buscou nesta hora: não pede a lista; busca que falhou: solta a trava", async () => {
+    montar({ buscaFeita: true });
+    const s = stripeFalso();
+    await varrer(s.stripe);
+    expect(s.refunds.list).not.toHaveBeenCalled();
+
+    montar({});
+    const r = await varrer(stripeFalso({ falhaNosEstornos: true }).stripe);
+    expect(r.pendencias).toBe(1);
+    expect(rpcs).toContainEqual(TRAVA_SOLTA);
+  });
+
+  it("pago depois da falta: vira valor retido; a falta desfeita no meio não conta", async () => {
+    montar({ aReter: ["ag-falta", "ag-desfeito"] });
+    const r = await varrer(stripeFalso().stripe);
+    expect(rpcs.filter((c) => c.nome === "reter").map((c) => c.args)).toEqual([
+      { _appointment_id: "ag-falta" },
+      { _appointment_id: "ag-desfeito" },
+    ]);
+    expect(r.retidos).toBe(1);
+    expect(r.pendencias).toBe(0);
   });
 });

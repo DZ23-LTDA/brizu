@@ -216,6 +216,8 @@ BEGIN
     RESET ROLE;
     PERFORM pg_temp.igual(v_deu, v_espera, 'a15: prazo em ' || v_prazo);
   END LOOP;
+  -- aberta não se apaga (20261124003311): encerra antes
+  UPDATE public.customer_payment_disputes SET situacao = 'encerrada', encerrada_em = now() WHERE stripe_dispute_id = 'dp_z';
   DELETE FROM public.customer_payment_disputes WHERE stripe_dispute_id = 'dp_z';
 END $$;
 

@@ -290,6 +290,9 @@ const USUARIO = new Map([
   // contestacao-de-pagamento: uma linha por contestação, o status do pagamento acompanha, o livro não
   // muda, e Estornar e "Ficar com o valor" travam enquanto o banco decide (20261124003310)
   ["tests/sql/contestacao-de-pagamento.sql", "supabase_admin"],
+  // estorno-feito-no-painel: o que o cliente recebeu e o que saiu do estabelecimento são duas contas, e devolução que
+  // falhou fica com a plataforma até o repasse ser refeito (20261124003311)
+  ["tests/sql/estorno-feito-no-painel.sql", "supabase_admin"],
   // sessao-revogada: token de sessão apagada barrado, viva e servidor passam (2830)
   ["tests/sql/sessao-revogada.sql", "supabase_admin"],
   // sessao-revogada-storage: o Storage recusa token de sessão apagada (3080)

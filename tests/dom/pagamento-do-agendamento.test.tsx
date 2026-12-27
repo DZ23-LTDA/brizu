@@ -83,6 +83,72 @@ describe("painel: pagamento do agendamento", () => {
   }, 180_000);
 });
 
+describe("painel: o que o Brizu devolveu e o que falta voltar", () => {
+  const com = (status: string, devolucao: Record<string, unknown>) => [
+    {
+      id: "11111111-2222-4333-8444-555555555555",
+      status,
+      amount_cents: 3000,
+      refunded_cents: status === "PAID" ? 0 : 1000,
+      method: "CARD",
+      created_at: "2026-11-28T10:00:00Z",
+      customer_payment_refunds: [
+        {
+          status: "SUCCEEDED",
+          origem: "painel",
+          amount_cents: 1000,
+          repasse_cents: 0,
+          repasse_refeito_em: null,
+          stripe_refund_id: "re_1",
+          ...devolucao,
+        },
+      ],
+    },
+  ];
+  const texto = () => document.body.textContent?.replace(/\s/g, " ") ?? "";
+
+  it("coberto pelo Brizu: o valor continua com o estabelecimento", async () => {
+    banco.linhas = com("PARTIALLY_REFUNDED", {});
+    await montar();
+    await screen.findByText(/O Brizu devolveu/);
+    expect(texto()).toContain(
+      "O Brizu devolveu R$ 10,00 ao cliente. Esse valor continua com o estabelecimento.",
+    );
+    expect(screen.getByRole("button", { name: "Estornar" })).toBeTruthy();
+  });
+
+  it("com parte do repasse revertida: diz quanto saiu do Financeiro", async () => {
+    banco.linhas = com("PARTIALLY_REFUNDED", { repasse_cents: 400 });
+    await montar();
+    await screen.findByText(/O Brizu devolveu/);
+    expect(texto()).toContain("Saiu R$ 4,00 do seu Financeiro.");
+  });
+
+  it("pedido no app e confirmado: nada além do estornado", async () => {
+    banco.linhas = com("PARTIALLY_REFUNDED", { origem: "brizu", repasse_cents: null });
+    await montar();
+    await screen.findByText("Pago, estornado em parte");
+    expect(texto()).not.toMatch(/O Brizu devolveu|está com o Brizu/);
+  });
+
+  it.each([
+    ["saiu e falhou: o valor está com o Brizu, e Estornar espera", {}, true],
+    ["repasse já refeito: volta a poder estornar", { repasse_refeito_em: "2026-12-26" }, false],
+    ["recusado antes de sair: nunca deixou o estabelecimento", { stripe_refund_id: null }, false],
+  ])("%s", async (_nome, extra, comOBrizu) => {
+    banco.linhas = com("PAID", {
+      status: "FAILED",
+      origem: "brizu",
+      repasse_cents: null,
+      ...extra,
+    });
+    await montar();
+    await screen.findByText("Pago online");
+    expect(texto().includes("o valor está com o Brizu, que vai mandá-lo de volta")).toBe(comOBrizu);
+    expect(screen.queryByRole("button", { name: "Estornar" }) === null).toBe(comOBrizu);
+  });
+});
+
 describe("painel: número do comprovante", () => {
   const paga = (id: string, status: string, criado: string) => ({
     id,

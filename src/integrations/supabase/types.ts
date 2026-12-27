@@ -5364,8 +5364,11 @@ export type Database = {
           failure_reason: string | null
           id: string
           idempotency_key: string
+          origem: string
           payment_id: string
           refund_application_fee: boolean
+          repasse_cents: number | null
+          repasse_refeito_em: string | null
           requested_by: string | null
           shop_id: string
           status: string
@@ -5381,8 +5384,11 @@ export type Database = {
           failure_reason?: string | null
           id?: string
           idempotency_key: string
+          origem?: string
           payment_id: string
           refund_application_fee?: boolean
+          repasse_cents?: number | null
+          repasse_refeito_em?: string | null
           requested_by?: string | null
           shop_id: string
           status?: string
@@ -5397,8 +5403,11 @@ export type Database = {
           failure_reason?: string | null
           id?: string
           idempotency_key?: string
+          origem?: string
           payment_id?: string
           refund_application_fee?: boolean
+          repasse_cents?: number | null
+          repasse_refeito_em?: string | null
           requested_by?: string | null
           shop_id?: string
           status?: string
@@ -18026,6 +18035,26 @@ export type Database = {
           pagamento_id: string
           situacao: string
         }[]
+      }
+      brizu_registrar_estorno_do_painel: {
+        Args: {
+          _amount_cents: number
+          _motivo: string
+          _payment_intent: string
+          _repasse_cents: number
+          _stripe_refund_id: string
+          _stripe_status: string
+        }
+        Returns: {
+          loja_id: string
+          pagamento_id: string
+          repasse_a_refazer_cents: number
+          situacao: string
+        }[]
+      }
+      brizu_reter_pagamento_tardio: {
+        Args: { _appointment_id: string }
+        Returns: boolean
       }
       brizu_sinal_do_atendimento: {
         Args: { _appointment_id: string }

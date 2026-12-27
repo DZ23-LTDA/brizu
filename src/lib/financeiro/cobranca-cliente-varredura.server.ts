@@ -11,7 +11,8 @@
  *    subconta trocada ou inativa, meio desligado, preço, política ou taxa mudados)
  *    → expira na Stripe e cancela; rodada antiga (sessão já morta) → encerra;
  * 3. reserva vencida sem pagamento → libera o horário (o banco ainda confere);
- * 4. contestação cujo aviso se perdeu → acha e relê na Stripe (contestacao.server.ts).
+ * 1d. pago depois da falta → valor retido, no livro;
+ * 4. contestação ou estorno do painel cujo aviso se perdeu → acha e relê na Stripe (contestacao.server.ts).
  *
  * A lista de trabalho vem do banco POR ESTADO (brizu_cobranca_pendencias), não
  * por janela de tempo: nada que precise de ação fica de fora para sempre. Uma
@@ -75,6 +76,8 @@ type ResumoVarredura = {
   confirmados: number;
   estornados: number;
   estornosConciliados: number;
+  retidos: number;
+  estornosDoPainel: number;
   contestacoesConferidas: number;
   rodadasEncerradas: number;
   pagamentosConciliados: number;
@@ -83,7 +86,7 @@ type ResumoVarredura = {
 };
 
 type Pendencia = {
-  tipo: "confirmar" | "estornar" | "conferir" | "encerrar" | "conciliar" | "liberar";
+  tipo: "confirmar" | "estornar" | "conferir" | "encerrar" | "conciliar" | "liberar" | "reter";
   pagamento_id: string | null;
   agendamento_id: string | null;
 };
@@ -279,6 +282,16 @@ async function executar(
 
   if (!(await manter())) return void resumo.pendencias++;
 
+  // 1d. pago depois da falta: o banco relê a situação, e a falta desfeita no meio não conta
+  for (const p of pend.filter((x) => x.tipo === "reter" && x.agendamento_id)) {
+    if (!(await manter())) return void resumo.pendencias++;
+    const { data, error: e } = await supabaseAdmin.rpc("brizu_reter_pagamento_tardio", {
+      _appointment_id: p.agendamento_id!,
+    });
+    if (e) resumo.pendencias++;
+    else if (data) resumo.retidos++;
+  }
+
   // 2. rodadas abertas: conferir (recentes) ou encerrar (antigas)
   const abertas = pend.filter(
     (x) => (x.tipo === "conferir" || x.tipo === "encerrar") && x.pagamento_id,
@@ -384,7 +397,11 @@ async function executar(
 
   if (!(await manter(true))) return void resumo.pendencias++;
 
-  // 4. contestações: por último, para a leitura delas nunca atrasar uma reserva
+  // 4. estornos do painel e contestações: por último, para a leitura deles nunca atrasar uma reserva
+  const { conferirEstornosDoPainel } = await import("@/lib/financeiro/estorno-do-painel.server");
+  const e = await conferirEstornosDoPainel(stripe, agora, manter);
+  resumo.estornosDoPainel += e.registrados;
+  resumo.pendencias += e.falhas;
   const { conferirContestacoes } = await import("@/lib/financeiro/contestacao.server");
   const c = await conferirContestacoes(stripe, agora, manter);
   resumo.contestacoesConferidas += c.conferidas;
@@ -401,6 +418,8 @@ export async function varrerCobrancasDoCliente(deps: {
     confirmados: 0,
     estornados: 0,
     estornosConciliados: 0,
+    retidos: 0,
+    estornosDoPainel: 0,
     contestacoesConferidas: 0,
     rodadasEncerradas: 0,
     pagamentosConciliados: 0,

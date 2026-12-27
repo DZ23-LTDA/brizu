@@ -8,6 +8,7 @@
  */
 import type Stripe from "stripe";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { buscarUmaVezPorHora } from "@/lib/financeiro/busca-por-hora.server";
 import { alertar } from "@/lib/financeiro/cobranca-cliente-webhook.server";
 import { logger } from "@/lib/infra/logger";
 
@@ -22,10 +23,6 @@ const EVENTOS_CONTESTACAO = [
 /** O que a plataforma precisa ver: é ela quem responde ao banco. */
 const COM_ALERTA = new Set(["consulta", "aberta", "perdida"]);
 
-const TRAVA_DA_BUSCA = "contestacoes-novas";
-const UMA_HORA_S = 60 * 60;
-/** Cobre o prazo de resposta ao banco: webhook parado por semanas não esconde uma contestação aberta. */
-const DIAS_DA_BUSCA = 30;
 /** Por passada: cada uma é uma chamada à Stripe, e a varredura roda a cada minuto. */
 const POR_PASSADA = 20;
 
@@ -118,36 +115,14 @@ export async function conferirContestacoes(
     }
   };
 
-  const { data: dono, error: erroDaTrava } = await supabaseAdmin.rpc("brizu_tentar_trava", {
-    p_nome: TRAVA_DA_BUSCA,
-    p_segundos: UMA_HORA_S,
+  const lidaEm = new Date().toISOString();
+  r.falhas += await buscarUmaVezPorHora({
+    trava: "contestacoes-novas",
+    agora,
+    manter,
+    listar: (gte) => stripe.disputes.list({ created: { gte }, limit: 100 }),
+    tratar: (d) => tentar(d.id, () => registrar(stripe, d, lidaEm)),
   });
-  if (erroDaTrava) r.falhas++;
-  else if (dono) {
-    // a trava fica presa de propósito: é ela que espaça a busca. Só a busca que não terminou a solta
-    let completa = true;
-    try {
-      const lidaEm = new Date().toISOString();
-      const desde = Math.floor(agora / 1000) - DIAS_DA_BUSCA * 86_400;
-      for await (const d of stripe.disputes.list({ created: { gte: desde }, limit: 100 })) {
-        if (!(await manter())) {
-          completa = false;
-          break;
-        }
-        await tentar(d.id, () => registrar(stripe, d, lidaEm));
-      }
-    } catch (e) {
-      completa = false;
-      r.falhas++;
-      logger.error("[contestacao] busca por contestações novas falhou", undefined, {
-        erro: (e as Error).message,
-      });
-    } finally {
-      if (!completa) {
-        await supabaseAdmin.rpc("brizu_soltar_trava", { p_nome: TRAVA_DA_BUSCA, p_dono: dono });
-      }
-    }
-  }
 
   const { data: ids, error } = await supabaseAdmin.rpc("brizu_contestacoes_a_conferir", {
     _limite: POR_PASSADA,

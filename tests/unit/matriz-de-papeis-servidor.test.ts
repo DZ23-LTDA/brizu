@@ -54,6 +54,7 @@ const estado = vi.hoisted(() => ({
   jaCancelado: false,
   /** a chave do cancelamento já tinha uma reserva (criado = false) */
   reservaAntiga: false,
+  repasseARefazer: false,
   // a reserva do estorno por chave, como brizu_reservar_estorno: a mesma chave não devolve de novo
   devolvidos: new Map<string, number>(),
   estornoLanca: null as null | Error,
@@ -275,6 +276,8 @@ function sessao(papel: string) {
         if (args._appointment_id !== AP_PROPRIO || !DONA.has(papel))
           return { data: { ok: false, code: "NAO_ENCONTRADO" }, error: null };
         if (estado.jaCancelado) return { data: { ok: true, code: "JA_CANCELADO" }, error: null };
+        if (estado.repasseARefazer)
+          return { data: { ok: false, code: "REPASSE_A_REFAZER" }, error: null };
         if (estado.reservaAntiga)
           return { data: { ok: false, code: "DEVOLUCAO_JA_PEDIDA" }, error: null };
         const pago = estado.pagamentos.find((p) => p.id === args._payment_id) as
@@ -521,6 +524,7 @@ beforeEach(() => {
   estado.devolucaoFalha = false;
   estado.jaCancelado = false;
   estado.reservaAntiga = false;
+  estado.repasseARefazer = false;
   estado.devolvidos.clear();
   estado.estornoLanca = null;
   estado.segurarEstorno = null;
@@ -772,6 +776,12 @@ describe("cancelar e devolver num pedido só", () => {
       { ...PAGO, id: PAGAMENTO, status: "PARTIALLY_REFUNDED", refunded_cents: 400 },
     ];
     expect(await cancelarEDevolver("dona_socia")).toEqual({ ok: false, code: "PAYMENT_CHANGED" });
+    expect(estado.efeitos).toEqual([]);
+  });
+
+  it("o valor de uma devolução que falhou ainda está com o Brizu: não cancela e diz por quê", async () => {
+    estado.repasseARefazer = true;
+    expect(await cancelarEDevolver("dona")).toEqual({ ok: false, code: "REFUND_TRANSFER_PENDING" });
     expect(estado.efeitos).toEqual([]);
   });
 
