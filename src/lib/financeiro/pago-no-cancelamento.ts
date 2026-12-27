@@ -39,7 +39,7 @@ export const TEXTOS_DO_PAGO = {
   jaEstavaCancelado:
     "Este atendimento já estava cancelado. Nada foi devolvido agora: confira o pagamento na Agenda.",
   cliente: (centavos: number) =>
-    `Você pagou ${formatarReais(centavos)} online. Cancelar não devolve esse valor automaticamente: quem decide é a empresa. Fale com ela antes de cancelar.`,
+    `Você pagou ${formatarReais(centavos)} online. Cancelar não devolve esse valor automaticamente: quem decide é o estabelecimento. Fale com ele antes de cancelar.`,
   clienteIndisponivel:
     "Não foi possível conferir se há pagamento online deste agendamento. Feche e tente de novo.",
   sofia: (centavos: number) =>

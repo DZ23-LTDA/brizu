@@ -1763,6 +1763,16 @@ select case
          else ('BLOQUEADOR passo 129: a 20261124003376 não está como esperado em ' || current_database())::int::text
        end as resultado;
 
+-- 203) TRAVA: o link do horário mostra o valor pago e recusa com pagamento contestado (20261124003463, item 1.203)
+select case
+         when pg_get_functiondef('private.brizu_motivo_para_nao_cancelar(uuid)'::regprocedure) like '%''PARTIALLY_REFUNDED'', ''CHARGEBACK'')%'
+          and pg_get_functiondef('public.brizu_horario_pelo_link(text)'::regprocedure) like '%''pago_online_centavos''%'
+          and pg_get_functiondef('public.brizu_horario_pelo_link(text)'::regprocedure) like '%CASE WHEN x.contestado THEN 0%'
+          and not has_function_privilege('authenticated', 'public.brizu_horario_pelo_link(text)', 'EXECUTE')
+         then 'ok: o link do horário mostra o valor pago e recusa com contestação'
+         else ('BLOQUEADOR passo 203: a 20261124003463 não está como esperado em ' || current_database())::int::text
+       end as resultado;
+
 -- 143) TRAVA: a observação do cliente é só da equipe e só o servidor grava (20261124003405, roteiro item 1.143)
 select case
          when to_regclass('public.brizu_observacoes_do_cliente') is not null

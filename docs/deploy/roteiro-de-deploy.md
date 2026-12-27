@@ -5926,3 +5926,13 @@ horas; quando nenhuma dá certo, a tela Exclusões da plataforma mostra, por 30 
 - **Voltar atrás:** volte o app ANTES; depois `docs/deploy/rollback/20261124003522-desfaz-avisos-de-exclusao.sql`. Os
   avisos ainda na fila são descartados, para nenhum endereço ficar guardado fora da regra de descarte: avise à mão,
   pelo e-mail da tela Exclusões, quem tem pedido aberto.
+
+### 1.203 Link do horário com pagamento on-line (migração 003463, R62)
+
+A página do link mostra quanto foi pago on-line e explica por que não dá para cancelar nem mudar o horário por ali.
+Pagamento contestado no cartão passa a impedir também o cancelamento pelo link, pelo QR do check-in e pelo WhatsApp.
+
+- **Ordem:** depois da 003389 (e da 003310/003311, se forem no mesmo corte); antes do app novo.
+- **Depois:** o passo 203 do pós-voo tem de dar "ok".
+- **ACL do corte:** não muda.
+- **Voltar atrás:** volte o app ANTES; depois `docs/deploy/rollback/20261124003463-desfaz-valor-pago-no-link.sql`.

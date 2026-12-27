@@ -24,6 +24,7 @@ import { AvisarAtraso } from "@/components/horario/avisar-atraso";
 import { ComoChegarECalendario } from "@/components/horario/como-chegar-e-calendario";
 import { NoSeuAparelho } from "@/components/horario/outro-relogio";
 import { AvisoAoCliente } from "@/components/comunicados/aviso-ao-cliente";
+import { TEXTOS_DO_PAGO } from "@/lib/financeiro/pago-no-cancelamento";
 import { outroRelogio } from "@/lib/cliente/fuso-da-loja";
 import { telefoneBrasileiro, numeroDoWhatsApp } from "@/lib/loja/contato-loja";
 import {
@@ -33,6 +34,7 @@ import {
 } from "@/lib/horario/compromisso-do-horario";
 import {
   chamarLink,
+  PAGAMENTO_EM_CONTESTACAO,
   PORQUE_NAO_CANCELA,
   PORQUE_NAO_REMARCA,
   tokenDoEndereco,
@@ -207,7 +209,8 @@ export function PaginaDoHorario() {
           <AlertDialogHeader>
             <AlertDialogTitle>Cancelar este horário?</AlertDialogTitle>
             <AlertDialogDescription>
-              O horário fica livre para outra pessoa. Não dá para desfazer por este link.
+              Cancelamento sem cobrança. O horário fica livre para outra pessoa. Não dá para
+              desfazer por este link.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -284,8 +287,21 @@ function Horario({
       )}
       {h.nao_cancela && (
         <p className="mt-3 rounded-md bg-muted px-3 py-2 text-sm">
-          {PORQUE_NAO_CANCELA[h.nao_cancela] ??
-            "Para cancelar este horário, fale com o estabelecimento."}
+          {h.em_contestacao
+            ? PAGAMENTO_EM_CONTESTACAO
+            : (PORQUE_NAO_CANCELA[h.nao_cancela] ??
+              "Para cancelar este horário, fale com o estabelecimento.")}
+        </p>
+      )}
+      {h.pago_online_centavos > 0 && (
+        // o mesmo texto que o app mostra a quem tem conta
+        <p className="mt-2 rounded-md bg-muted px-3 py-2 text-sm">
+          {TEXTOS_DO_PAGO.cliente(h.pago_online_centavos)}
+        </p>
+      )}
+      {h.nao_cancela && !conversa && !telefone && (
+        <p className="mt-2 text-sm text-muted-foreground">
+          O estabelecimento não cadastrou telefone. Fale com ele pelos canais que você já usa.
         </p>
       )}
       {!h.nao_cancela && (h.nao_remarca === "janela" || h.nao_remarca === "limite") && (

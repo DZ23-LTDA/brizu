@@ -72,7 +72,10 @@ SET LOCAL session_replication_role = origin;
 INSERT INTO public.customer_payments (shop_id, appointment_id, amount_cents, method, provider, status)
 VALUES (pg_temp.id(100), pg_temp.id(3003), 1000, 'PIX', 'WOOVI', 'PAID'),
        (pg_temp.id(100), pg_temp.id(3008), 1000, 'LOCAL', 'LOCAL', 'PAID'),
-       (pg_temp.id(100), pg_temp.id(3001), 1000, 'PIX', 'WOOVI', 'EXPIRED');
+       (pg_temp.id(100), pg_temp.id(3001), 1000, 'PIX', 'WOOVI', 'EXPIRED'),
+       -- devolvido por inteiro não prende o horário: o caso 1 segue cancelando
+       (pg_temp.id(100), pg_temp.id(3001), 500, 'PIX', 'WOOVI', 'REFUNDED'),
+       (pg_temp.id(100), pg_temp.id(3009), 700, 'PIX', 'WOOVI', 'CHARGEBACK');
 
 -- pagamento novo prende o horário (é o que o faz esperar um cancelamento)
 DO $pagamento$
@@ -147,6 +150,22 @@ BEGIN
       public.brizu_horario_pelo_link(pg_temp.h(3))->>'nao_cancela',
       public.brizu_horario_pelo_link(pg_temp.h(4))->>'nao_cancela',
       public.brizu_horario_pelo_link(pg_temp.h(8))->>'nao_cancela';
+  END IF;
+  -- o valor é o pago on-line que ainda vale: balcão não conta, contestado vale zero e tem aviso próprio
+  IF (public.brizu_horario_pelo_link(pg_temp.h(3))->>'pago_online_centavos',
+      public.brizu_horario_pelo_link(pg_temp.h(3))->>'em_contestacao',
+      public.brizu_horario_pelo_link(pg_temp.h(8))->>'pago_online_centavos',
+      public.brizu_horario_pelo_link(pg_temp.h(9))->>'pago_online_centavos',
+      public.brizu_horario_pelo_link(pg_temp.h(9))->>'em_contestacao',
+      public.brizu_horario_pelo_link(pg_temp.h(9))->>'nao_cancela',
+      public.brizu_horario_pelo_link(pg_temp.h(9))->>'nao_remarca')
+     IS DISTINCT FROM ('1000'::text, 'false'::text, '0'::text, '0'::text, 'true'::text,
+                       'pago_online'::text, 'pago_online'::text) THEN
+    RAISE EXCEPTION 'FALHOU: valor pago ou contestação = %, %',
+      public.brizu_horario_pelo_link(pg_temp.h(3)), public.brizu_horario_pelo_link(pg_temp.h(9));
+  END IF;
+  IF public.brizu_link_cancelar(pg_temp.h(9)) <> 'pago_online' THEN
+    RAISE EXCEPTION 'FALHOU: cancelou com pagamento contestado';
   END IF;
 END $ver$;
 

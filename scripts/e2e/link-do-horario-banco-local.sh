@@ -121,7 +121,7 @@ estado=$(psql_db <<'SQL'
 SELECT concat_ws(' | ',
   (SELECT string_agg(a.status::text || ':' || to_char(a.starts_at AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD HH24:MI')
                      || ':' || (a.rescheduled_at IS NOT NULL)::text, ',')
-     FROM public.appointments a WHERE a.shop_id = 'e3e00000-0000-4000-8000-0000000000a0'),
+     FROM public.appointments a WHERE a.id = 'e3e00000-0000-4000-8000-0000000000a4'),
   (SELECT string_agg(l.remarcacoes::text, ',')
      FROM private.brizu_links_do_horario l
     WHERE l.appointment_id = 'e3e00000-0000-4000-8000-0000000000a4'));

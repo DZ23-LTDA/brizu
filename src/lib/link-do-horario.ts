@@ -23,6 +23,9 @@ export type HorarioDoLink = {
   pode_confirmar: boolean;
   nao_cancela: MotivoParaNaoCancelar | null;
   nao_remarca: MotivoParaNaoRemarcar | null;
+  /** pago on-line que ainda vale; a conta é a do banco */
+  pago_online_centavos: number;
+  em_contestacao: boolean;
 };
 
 type MotivoParaNaoRemarcar = MotivoParaNaoCancelar | "limite";
@@ -33,10 +36,13 @@ export const PORQUE_NAO_CANCELA: Record<MotivoParaNaoCancelar, string> = {
   janela:
     "Falta pouco para o horário, e o estabelecimento cobra taxa para cancelar agora. Fale com ele antes de decidir.",
   pago_online:
-    "Este horário tem um valor pago online. Para cancelar e saber sobre o valor pago, fale com o estabelecimento.",
+    "Este horário tem um pagamento online. Por este link não dá para cancelar nem mudar o horário: fale com o estabelecimento.",
   iniciado: "O horário já começou. Fale com o estabelecimento.",
   loja_indisponivel: "Para cancelar este horário, fale com o estabelecimento.",
 };
+
+export const PAGAMENTO_EM_CONTESTACAO =
+  "O pagamento deste horário foi contestado no cartão. Para mudar ou cancelar, fale com o estabelecimento.";
 
 /** Só aparece quando cancelar ainda pode e remarcar não. */
 export const PORQUE_NAO_REMARCA: Record<"janela" | "limite", string> = {

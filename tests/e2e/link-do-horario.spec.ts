@@ -97,3 +97,27 @@ test("o cliente remarca pelo link, o horário novo fica, cancela, e o link velho
   await expect(page.getByRole("button", { name: "Remarcar" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Cancelar horário" })).toHaveCount(0);
 });
+
+test("com sinal pago: o link mostra o valor e o contato, sem cancelar nem remarcar", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await abrirLink(page, `e2e-sinal-pago-link-${TOKEN}`);
+  await expect(page.getByText(LOJA)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/Você pagou R\$\s20,00 online/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Falar com o estabelecimento" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cancelar horário" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Remarcar" })).toHaveCount(0);
+});
+
+test("com pagamento contestado: o link avisa, sem valor, sem cancelar nem remarcar", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await abrirLink(page, `e2e-contestado-link-${TOKEN}`);
+  await expect(page.getByText(LOJA)).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/foi contestado no cartão/)).toBeVisible();
+  await expect(page.getByText(/Você pagou/)).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Cancelar horário" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Remarcar" })).toHaveCount(0);
+});

@@ -116,6 +116,37 @@ BEGIN
     RAISE EXCEPTION 'o link do horário não foi criado';
   END IF;
 
+  -- segundo horário, com sinal pago on-line: o link dele sai do token da execução
+  -- (o spec monta a mesma chave), para o executor não precisar de outro segredo
+  INSERT INTO public.appointments
+    (id, shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price)
+  VALUES ('e3e00000-0000-4000-8000-0000000000a5', v_loja, v_prof, v_serv, v_cliente,
+          (v_dia + time '17:00') AT TIME ZONE 'America/Sao_Paulo',
+          (v_dia + time '17:30') AT TIME ZONE 'America/Sao_Paulo',
+          'confirmed', 50);
+  INSERT INTO public.customer_payments (shop_id, appointment_id, amount_cents, method, provider, status)
+  VALUES (v_loja, 'e3e00000-0000-4000-8000-0000000000a5', 2000, 'PIX', 'WOOVI', 'PAID');
+  IF NOT public.brizu_criar_link_do_horario(
+       'e3e00000-0000-4000-8000-0000000000a5',
+       encode(sha256(convert_to('e2e-sinal-pago-link-' || v_token, 'UTF8')), 'hex')) THEN
+    RAISE EXCEPTION 'o link do horário com sinal não foi criado';
+  END IF;
+
+  -- terceiro horário, com o pagamento contestado no cartão
+  INSERT INTO public.appointments
+    (id, shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price)
+  VALUES ('e3e00000-0000-4000-8000-0000000000a6', v_loja, v_prof, v_serv, v_cliente,
+          (v_dia + time '18:00') AT TIME ZONE 'America/Sao_Paulo',
+          (v_dia + time '18:30') AT TIME ZONE 'America/Sao_Paulo',
+          'confirmed', 50);
+  INSERT INTO public.customer_payments (shop_id, appointment_id, amount_cents, method, provider, status)
+  VALUES (v_loja, 'e3e00000-0000-4000-8000-0000000000a6', 2000, 'PIX', 'WOOVI', 'CHARGEBACK');
+  IF NOT public.brizu_criar_link_do_horario(
+       'e3e00000-0000-4000-8000-0000000000a6',
+       encode(sha256(convert_to('e2e-contestado-link-' || v_token, 'UTF8')), 'hex')) THEN
+    RAISE EXCEPTION 'o link do horário contestado não foi criado';
+  END IF;
+
   RAISE NOTICE 'fixture do e2e do link pronta (loja %)', v_loja;
 END $fixture$;
 

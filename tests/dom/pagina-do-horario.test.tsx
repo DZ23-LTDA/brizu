@@ -30,6 +30,8 @@ const horario = {
   pode_confirmar: true,
   nao_cancela: null,
   nao_remarca: null,
+  pago_online_centavos: 0,
+  em_contestacao: false,
 };
 const abrir = async (extra: object = {}, hash = `#t=${TOKEN}`) => {
   window.history.replaceState(null, "", `/horario${hash}`);
@@ -167,7 +169,7 @@ describe("página do horário", () => {
 
   it.each([
     ["janela", /cobra taxa/],
-    ["pago_online", /tem um valor pago online/],
+    ["pago_online", /tem um pagamento online/],
     ["iniciado", /já começou/],
     ["loja_indisponivel", /^Para cancelar este horário, fale com o estabelecimento/],
   ])("%s: explica o motivo, sem botão de cancelar", async (motivo, texto) => {
@@ -175,6 +177,47 @@ describe("página do horário", () => {
     expect(screen.getByText(texto)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Cancelar horário" })).toBeNull();
     expect(screen.getByRole("link", { name: "Falar com o estabelecimento" })).toBeTruthy();
+  });
+
+  it("com valor pago online: mostra o valor e o contato, sem cancelar nem remarcar", async () => {
+    await abrir({
+      nao_cancela: "pago_online",
+      nao_remarca: "pago_online",
+      pago_online_centavos: 2500,
+    });
+    expect(screen.getByText(/Você pagou R\$\s25,00 online/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Cancelar horário" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remarcar" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Falar com o estabelecimento" })).toBeTruthy();
+  });
+
+  it("pagamento em andamento, sem valor confirmado: avisa sem inventar valor", async () => {
+    await abrir({ nao_cancela: "pago_online", nao_remarca: "pago_online" });
+    expect(screen.getByText(/tem um pagamento online/)).toBeTruthy();
+    expect(screen.queryByText(/Você pagou/)).toBeNull();
+  });
+
+  it("pagamento contestado: texto próprio, sem cancelar", async () => {
+    await abrir({
+      nao_cancela: "pago_online",
+      nao_remarca: "pago_online",
+      em_contestacao: true,
+    });
+    expect(screen.getByText(/foi contestado no cartão/)).toBeTruthy();
+    expect(screen.queryByText(/tem um pagamento online/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancelar horário" })).toBeNull();
+  });
+
+  it("recusado e sem telefone cadastrado: diz o que fazer", async () => {
+    await abrir({ nao_cancela: "pago_online", telefone: null, whatsapp: null });
+    expect(screen.getByText(/não cadastrou telefone/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /Falar|Ligar/ })).toBeNull();
+  });
+
+  it("cancelar sem nada pago: o diálogo diz que não há cobrança", async () => {
+    await abrir();
+    await tocar("Cancelar horário");
+    expect(screen.getByRole("alertdialog").textContent).toContain("Cancelamento sem cobrança.");
   });
 
   it("a regra mudou depois de aberto: mostra o motivo novo", async () => {
