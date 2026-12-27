@@ -250,7 +250,7 @@ describe("tela Metas da equipe", () => {
     mocks.responder = (_nome, args) => ok(equipe(args._mes as string, { profissionais: [] }));
     mocks.shop = { id: "loja-b", timezone: "America/Sao_Paulo" };
     reabrir();
-    expect(await screen.findByText(/Cadastre um profissional ativo/)).toBeInTheDocument();
+    expect(await screen.findByText(/Cadastre quem atende/)).toBeInTheDocument();
     expect(screen.getByText("dezembro de 2026")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Ana" })).toBeNull();
     const daNova = chamadas("brizu_metas_da_equipe").filter((a) => a._shop_id === "loja-b");

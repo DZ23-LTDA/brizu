@@ -86,6 +86,25 @@ for (const tema of TEMAS)
       }
     });
 
+// a tela de metas também a 320 px, a menor largura da WCAG 1.4.10 (refluxo)
+const CELULAR_320 = { nome: "320px", width: 320, height: 800, celular: true };
+for (const tema of TEMAS)
+  test(`admin, metas: medidas, contraste e foco, 320px, ${tema}`, async ({
+    browser,
+    sessaoDaDona,
+  }) => {
+    test.setTimeout(240_000);
+    const ctx = await abrirContexto(browser, CELULAR_320, tema, { storageState: sessaoDaDona });
+    const page = await ctx.newPage();
+    const problemas: string[] = [];
+    try {
+      await medirUmaTela(page, CELULAR_320, tema, "/admin/metas", /^Metas da equipe/, problemas);
+      expect(problemas).toEqual([]);
+    } finally {
+      await ctx.close();
+    }
+  });
+
 // duas variantes da MESMA medida; a que não vale com a chave de hoje é pulada ANTES de a sessão
 // da dona ser montada, com o motivo escrito
 const VARIANTES_DA_SOFIA = [

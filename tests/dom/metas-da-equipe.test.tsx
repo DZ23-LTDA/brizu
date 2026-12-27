@@ -1,8 +1,13 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { CartaoDaMinhaMeta } from "@/components/metas/cartao-da-minha-meta";
 import { ListaDeMetas } from "@/components/metas/metas-da-equipe";
 import type { LinhaDaEquipe, MetasDaEquipe } from "@/lib/financeiro/metas";
+
+vi.mock("@tanstack/react-router", () => ({
+  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
+}));
 
 afterEach(cleanup);
 
@@ -167,10 +172,27 @@ describe("metas da equipe", () => {
 
   it("ninguém cadastrado: diz o que fazer, só quando dá para fazer", () => {
     abrir([]);
-    expect(pagina()).toContain("Cadastre um profissional ativo");
+    expect(pagina()).toContain("Se é você quem atende, cadastre-se também.");
+    expect(screen.getByRole("link", { name: "Abrir Profissionais" })).toHaveAttribute(
+      "href",
+      "/admin/profissionais",
+    );
     cleanup();
     abrir([], undefined, { bloqueio: "plano" });
     expect(pagina()).toContain("Nenhuma meta nem atendimento neste mês.");
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("uma pessoa só: a dona que atende define a própria meta e a vê na mesma tela", async () => {
+    const onSalvar = abrir([pessoa({ id: "dona", nome: "Dona" })]);
+    fireEvent.click(screen.getByRole("button"));
+    digitar(ATENDIMENTOS, "30");
+    await salvar();
+    expect(onSalvar).toHaveBeenCalledWith("dona", { valor_centavos: null, atendimentos: 30 });
+    cleanup();
+    abrir([pessoa({ id: "dona", nome: "Dona", meta: meta(null, 30) })]);
+    expect(screen.getByRole("heading", { name: "Dona" })).toBeInTheDocument();
+    expect(pagina()).toContain("30");
   });
 });
 

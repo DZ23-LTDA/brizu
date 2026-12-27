@@ -9,7 +9,8 @@
 --   6) ATAQUE: definir em mês encerrado, para inativo, para gente de outro estabelecimento, zero e mês longe é recusado;
 --   7) repetir copia só para quem a dona ainda não decidiu: não troca a meta definida nem devolve a que ela tirou;
 --   8) ATAQUE: no plano gratuito a dona lê e não muda;
---   9) a API não toca na tabela.
+--   9) a API não toca na tabela;
+--  10) a dona que também atende define e vê a própria meta.
 -- Roda numa transação e DESFAZ tudo, como supabase_admin (a prova por papel precisa de authenticator).
 BEGIN;
 
@@ -239,6 +240,24 @@ SELECT pg_temp.igual('5) ex-membro define', pg_temp.definir('ana', 'este', 1, NU
 SELECT pg_temp.igual('5) ex-membro ' || x.nome, pg_temp.tenta(format('SELECT public.%I(%L, %L)', x.nome, pg_temp.id('loja'), pg_temp.mes('este'))), '42501')
   FROM (VALUES ('brizu_metas_da_equipe'), ('brizu_repetir_metas')) x(nome);
 ROLLBACK TO SAVEPOINT saiu_da_equipe;
+
+-- 10) a dona que também atende define e vê a própria meta, na equipe e no painel dela
+SAVEPOINT dona_atende;
+SET LOCAL session_replication_role = replica;
+WITH ficha AS (
+  INSERT INTO public.professionals (shop_id, name, active, user_id)
+  VALUES (pg_temp.id('loja'), 'Dona', true, pg_temp.id('dona')) RETURNING id
+)
+INSERT INTO ids SELECT 'dona_ficha', id FROM ficha;
+SET LOCAL session_replication_role = origin;
+SET SESSION AUTHORIZATION authenticator;
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.sou('dona');
+SELECT pg_temp.igual('10) sem meta, sem cartão', public.brizu_minha_meta(pg_temp.id('loja'))::text, NULL);
+SELECT pg_temp.igual('10) define a própria', pg_temp.definir('dona_ficha', 'este', 300000, NULL), 'ok');
+SELECT pg_temp.igual('10) vê na equipe', pg_temp.pessoa('dona_ficha', 'este') #>> '{meta,valor_centavos}', '300000');
+SELECT pg_temp.igual('10) vê no painel', public.brizu_minha_meta(pg_temp.id('loja')) #>> '{meta,valor_centavos}', '300000');
+ROLLBACK TO SAVEPOINT dona_atende;
 
 -- 8) o teste acabou e não há plano pago
 SET LOCAL session_replication_role = replica;

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Link } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 
 import { CampoDeReais } from "@/components/campo-de-reais";
@@ -32,10 +33,20 @@ type Salvar = (profissional: string, meta: ValoresDaMeta) => Promise<void>;
 export function ListaDeMetas({ dados, onSalvar }: { dados: MetasDaEquipe; onSalvar: Salvar }) {
   if (dados.profissionais.length === 0) {
     return (
-      <Card className="p-8 text-center text-sm text-muted-foreground">
-        {dados.bloqueio === null
-          ? "Cadastre um profissional ativo para definir a primeira meta."
-          : "Nenhuma meta nem atendimento neste mês."}
+      <Card className="space-y-4 p-8 text-center text-sm text-muted-foreground">
+        {dados.bloqueio === null ? (
+          <>
+            <p>
+              Cadastre quem atende para definir a primeira meta. Se é você quem atende, cadastre-se
+              também.
+            </p>
+            <Button asChild variant="outline">
+              <Link to="/admin/profissionais">Abrir Profissionais</Link>
+            </Button>
+          </>
+        ) : (
+          <p>Nenhuma meta nem atendimento neste mês.</p>
+        )}
       </Card>
     );
   }
