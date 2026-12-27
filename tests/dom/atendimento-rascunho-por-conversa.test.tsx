@@ -110,7 +110,7 @@ vi.mock("@/lib/atendimento/conversation-handoff.functions", () => ({
 vi.mock("@/lib/atendimento/conversation-copilot.functions", () => ({
   suggestConversationReply: { __impl: (...a: unknown[]) => mocks.suggest(...a) },
 }));
-vi.mock("@/lib/atendimento/audio-recebido.functions", () => ({ buscarAudioRecebido: vi.fn() }));
+vi.mock("@/lib/atendimento/midia-recebida.functions", () => ({ buscarMidiaRecebida: vi.fn() }));
 vi.mock("@/lib/atendimento/whatsapp-media.functions", () => ({
   MIDIA_SEM_POSSE: "Assuma a conversa para enviar arquivos.",
   MIDIA_FOTO_RECUSADA: "Não conseguimos usar esta foto.",

@@ -73,7 +73,7 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn() }));
 vi.mock("@/lib/atendimento/whatsapp-inbox.functions", () => ({ linkDaMensagemAbre: vi.fn() }));
-vi.mock("@/lib/atendimento/audio-recebido.functions", () => ({ buscarAudioRecebido: vi.fn() }));
+vi.mock("@/lib/atendimento/midia-recebida.functions", () => ({ buscarMidiaRecebida: vi.fn() }));
 vi.mock("@/lib/atendimento/whatsapp-media.functions", () => ({
   cancelWhatsAppMediaRequest: vi.fn(),
   openWhatsAppMediaRequest: vi.fn(),

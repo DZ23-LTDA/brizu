@@ -3,9 +3,14 @@ import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Play } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { buscarAudioRecebido } from "@/lib/atendimento/audio-recebido.functions";
+import { buscarMidiaRecebida } from "@/lib/atendimento/midia-recebida.functions";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
+
+const AUDIO_NAO_ENTREGUE =
+  "O WhatsApp não entregou este áudio: ele pode ter expirado ou sido apagado. Se não abrir numa nova tentativa, peça ao cliente para mandar de novo.";
+const AUDIO_INDISPONIVEL =
+  "Não foi possível buscar este áudio. Ouça no WhatsApp do estabelecimento.";
 
 /** O áudio que o cliente mandou: ouvir na própria conversa e, sem transcrição, o porquê. */
 export function AudioRecebido({
@@ -20,7 +25,7 @@ export function AudioRecebido({
   transcrito: boolean;
 }) {
   const doRamo = useTextoDoRamo();
-  const buscar = useServerFn(buscarAudioRecebido);
+  const buscar = useServerFn(buscarMidiaRecebida);
   const [endereco, setEndereco] = useState<string | null>(null);
   const [buscando, setBuscando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -43,10 +48,14 @@ export function AudioRecebido({
     setBuscando(true);
     setErro(null);
     try {
-      const { base64, mimeType } = await buscar({ data: { shopId, conversationId, messageId } });
+      const audio = await buscar({ data: { shopId, conversationId, messageId } });
       if (!naTela.current) return;
-      const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
-      setEndereco(URL.createObjectURL(new Blob([bytes], { type: mimeType })));
+      if (audio.situacao !== "aberta") {
+        setErro(audio.situacao === "nao_entregue" ? AUDIO_NAO_ENTREGUE : AUDIO_INDISPONIVEL);
+        return;
+      }
+      const bytes = Uint8Array.from(atob(audio.base64), (c) => c.charCodeAt(0));
+      setEndereco(URL.createObjectURL(new Blob([bytes], { type: audio.mimeType })));
     } catch (e) {
       setErro(mensagemDeErroParaTela(e, "Não foi possível buscar este áudio. Tente de novo."));
     } finally {

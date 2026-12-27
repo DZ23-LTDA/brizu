@@ -5666,3 +5666,13 @@ O que a troca faz com cada data e hora do banco:
   corrigido sozinho. Antes de abrir para clientes não há nenhum.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003581-desfaz-fuso-leva-ausencia-e-atraso.sql`, antes de desfazer a 003548, a
   003473 ou a 003527.
+
+### 1.180 Arquivo que o cliente manda pelo WhatsApp: busca pelo servidor (sem migração)
+
+- O servidor busca foto, figurinha, vídeo e PDF na hora, como já fazia com o áudio, e não guarda nada. Tira a localização da
+  foto e do vídeo e confere o tipo pelo conteúdo. Página, SVG, Word e HEIC não saem do servidor.
+- Só dona, sócia, administração, gerência e recepção. Mensagem ou conversa apagada (12 meses ou pedido do titular) não abre mais.
+- **Configuração a conferir na Evolution, quando ela existir:** se ela guarda cópia das mensagens e dos arquivos, por quanto tempo
+  e como apagar junto. O Brizu apaga só o que está no próprio banco.
+- Tetos: foto 10 MB, vídeo e PDF 16 MB; por pessoa, 60 arquivos e 30 áudios por minuto. No servidor todo, 3 arquivos ou áudios por vez (2 por
+  pessoa); os outros esperam. Um vídeo de 16 MB passa de 100 MB de memória enquanto é limpo: acompanhar nos primeiros dias.

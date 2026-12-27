@@ -5,7 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 /* A equipe ouve o áudio na conversa e, sem transcrição, lê o porquê. */
 const buscar = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
-vi.mock("@/lib/atendimento/audio-recebido.functions", () => ({ buscarAudioRecebido: buscar }));
+vi.mock("@/lib/atendimento/midia-recebida.functions", () => ({ buscarMidiaRecebida: buscar }));
 
 import { AudioRecebido } from "@/components/admin/atendimento/audio-recebido";
 
@@ -14,7 +14,12 @@ const montar = (transcrito = false) =>
 const criar = vi.fn((_b: Blob) => "blob:audio-1");
 const soltar = vi.fn();
 beforeEach(() => {
-  buscar.mockReset().mockResolvedValue({ base64: "T2dnUw==", mimeType: "audio/ogg" });
+  buscar.mockReset().mockResolvedValue({
+    situacao: "aberta",
+    tipo: "audio",
+    base64: "T2dnUw==",
+    mimeType: "audio/ogg",
+  });
   criar.mockClear();
   soltar.mockClear();
   Object.assign(URL, { createObjectURL: criar, revokeObjectURL: soltar });
@@ -48,7 +53,14 @@ it("conversa trocada durante a busca: o áudio que chega depois não fica na mem
   const { unmount } = montar();
   fireEvent.click(screen.getByRole("button", { name: "Ouvir áudio" }));
   unmount();
-  await act(async () => entregar({ base64: "T2dnUw==", mimeType: "audio/ogg" }));
+  await act(async () =>
+    entregar({
+      situacao: "aberta",
+      tipo: "audio",
+      base64: "T2dnUw==",
+      mimeType: "audio/ogg",
+    }),
+  );
   expect(criar).not.toHaveBeenCalled();
 });
 
@@ -59,6 +71,14 @@ it("falhou: a mensagem aparece e dá para tentar de novo", async () => {
   expect((await screen.findByRole("alert")).textContent).toMatch(/buscar este áudio/);
   fireEvent.click(screen.getByRole("button", { name: "Ouvir áudio" }));
   await screen.findByLabelText("Áudio do cliente");
+});
+
+it("o WhatsApp não entregou: diz que pode ter expirado e deixa tentar de novo", async () => {
+  buscar.mockResolvedValueOnce({ situacao: "nao_entregue" });
+  montar();
+  fireEvent.click(screen.getByRole("button", { name: "Ouvir áudio" }));
+  expect((await screen.findByRole("alert")).textContent).toMatch(/pode ter expirado/);
+  expect(screen.getByRole("button", { name: "Ouvir áudio" })).toBeEnabled();
 });
 
 it("diz por que não há transcrição só quando não há", () => {
