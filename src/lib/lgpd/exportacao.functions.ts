@@ -283,6 +283,17 @@ export const baixarMeusDados = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<ResultadoExportacao> => {
     const { userId } = context;
+    // aparelho a confirmar (20261124003496): só o que ele enxerga, sem gastar os pedidos da pessoa. null = o arquivo inteiro
+    const parcial = await supabaseAdmin.rpc("brizu_exportar_deste_aparelho", {
+      _user_id: userId,
+      _sessao: String(context.claims.session_id ?? ""),
+    });
+    if (parcial.error) {
+      logger.error("[lgpd-exportacao] a função do aparelho falhou", { codigo: parcial.error.code });
+      throw new Error(FALHA_EXPORTACAO);
+    }
+    if (parcial.data !== null) return lerResposta(parcial.data);
+
     let ip: string | undefined;
     let navegador: string | undefined;
     try {

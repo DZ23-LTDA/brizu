@@ -52,6 +52,10 @@ export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: bool
   "account_deletion.completed": { rotulo: "Conta excluída", sensivel: true },
   "account_deletion.canceled": { rotulo: "Exclusão de conta cancelada", sensivel: false },
   "lgpd.exportacao_dados": { rotulo: "Dados exportados pelo titular", sensivel: false },
+  "lgpd.exportacao_do_aparelho": {
+    rotulo: "Dados exportados por um aparelho a confirmar",
+    sensivel: false,
+  },
   "lgpd.pedido.criado": { rotulo: "Pedido LGPD criado", sensivel: false },
   "lgpd.pedido.cancelado": { rotulo: "Pedido LGPD cancelado", sensivel: false },
   "lgpd.pedido.encerrado": { rotulo: "Pedido LGPD encerrado", sensivel: false },

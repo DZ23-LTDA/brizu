@@ -12,6 +12,7 @@ import type { Json } from "@/integrations/supabase/types";
 const m = vi.hoisted(() => ({
   sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
   resposta: null as unknown,
+  parcial: null as unknown,
   teste: { data: [], error: null } as unknown,
   origem: "https://projeto.supabase.co" as string | undefined,
   logs: [] as unknown[][],
@@ -76,7 +77,10 @@ import {
 
 type Chamada = (a: { data: unknown; context: unknown }) => Promise<unknown>;
 const chamar = (data: unknown = undefined, userId = "user-1") =>
-  (baixarMeusDados as unknown as Chamada)({ data, context: { userId } });
+  (baixarMeusDados as unknown as Chamada)({
+    data,
+    context: { userId, claims: { session_id: "sessao-1" } },
+  });
 
 const ARQUIVO = {
   sobre: { formato: "brizu-dados-do-titular", versao: 1 },
@@ -95,10 +99,12 @@ beforeEach(() => {
     "user-agent": "Celular/1.0",
   };
   m.teste = { data: [], error: null };
+  m.parcial = null;
   m.sb = makeSupabaseMock(
     {},
     {
       rpc: {
+        brizu_exportar_deste_aparelho: () => m.parcial,
         exportar_dados_do_titular: () => m.resposta,
         brizu_registro_do_teste_gratis: () => m.teste,
       },
@@ -111,6 +117,10 @@ describe("baixarMeusDados", () => {
     const r = (await chamar()) as { resultado: string; arquivo: Record<string, unknown> };
     expect(r.resultado).toBe("ok");
     expect(m.sb!.chamadasRpc).toEqual([
+      {
+        nome: "brizu_exportar_deste_aparelho",
+        args: { _user_id: "user-1", _sessao: "sessao-1" },
+      },
       { nome: "brizu_registro_do_teste_gratis", args: { _user_id: "user-1" } },
       {
         nome: "exportar_dados_do_titular",
@@ -121,9 +131,17 @@ describe("baixarMeusDados", () => {
     expect((r.arquivo.sobre as Record<string, unknown>).contato_brizu).toBe("contato@brizu.com.br");
   });
 
+  it("aparelho a confirmar leva só a parte dele, e nada mais é lido", async () => {
+    m.parcial = { situacao: "ok", arquivo: { sobre: { parcial: true }, agendamentos: [] } };
+    const r = (await chamar()) as { resultado: string; arquivo: Record<string, unknown> };
+    expect(r.resultado).toBe("ok");
+    expect(JSON.stringify(r.arquivo)).not.toContain("Ana Conteudo Secreto");
+    expect(m.sb!.chamadasRpc.map((c) => c.nome)).toEqual(["brizu_exportar_deste_aparelho"]);
+  });
+
   it("ignora qualquer entrada: um id no corpo nunca troca o titular", async () => {
     await chamar({ _user_id: "user-2", userId: "user-2" });
-    expect(m.sb!.chamadasRpc).toHaveLength(2);
+    expect(m.sb!.chamadasRpc).toHaveLength(3);
     for (const c of m.sb!.chamadasRpc) {
       expect((c.args as { _user_id: string })._user_id).toBe("user-1");
     }
@@ -132,7 +150,7 @@ describe("baixarMeusDados", () => {
   it("sem cabeçalhos de origem, sai sem IP e navegador (não inventa)", async () => {
     m.cabecalhos = { authorization: "Bearer jwt-1" };
     await chamar();
-    expect(m.sb!.chamadasRpc[1]!.args).toEqual({ _user_id: "user-1" });
+    expect(m.sb!.chamadasRpc[2]!.args).toEqual({ _user_id: "user-1" });
   });
 
   it("diz que existe o registro do teste grátis e até quando, sem o código guardado", async () => {
@@ -158,7 +176,7 @@ describe("baixarMeusDados", () => {
   it("registro do teste grátis indisponível: nada sai e o pedido da hora não é gasto", async () => {
     m.teste = { data: null, error: { code: "57014", message: "detalhe interno" } };
     await expect(chamar()).rejects.toThrow(FALHA_EXPORTACAO);
-    expect(m.sb!.chamadasRpc).toHaveLength(1);
+    expect(m.sb!.chamadasRpc).toHaveLength(2);
     expect(JSON.stringify(m.logs)).not.toContain("detalhe interno");
   });
 

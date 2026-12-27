@@ -137,7 +137,11 @@ const { limparFotosPendentes } = await import("@/lib/conta/foto-de-perfil.server
 const { webpSoComAImagem, CAMINHO_OPACO } = await import("@/lib/conta/foto-de-perfil");
 
 type Fn = (a: { data: unknown; context: unknown }) => Promise<unknown>;
-const contexto = { userId: "u1" };
+let veDesde = "-infinity";
+const contexto = {
+  userId: "u1",
+  supabase: { rpc: async () => ({ data: veDesde, error: null }) },
+};
 const WEBP = webpSoComAImagem(
   new Uint8Array(readFileSync(join(__dirname, "../fixtures/foto-de-perfil-512.webp"))),
 )!;
@@ -154,6 +158,7 @@ const enviado = () => m.ordem.find((o) => o.startsWith("upload"))!.split(" ")[2]
 const nome = (c: string) => c.split("/")[1];
 
 beforeEach(() => {
+  veDesde = "-infinity";
   m.ordem = [];
   m.reservas = [];
   m.erroUpload = null;
@@ -251,6 +256,13 @@ describe("enviar", () => {
     await expect(remover("cliente")).rejects.toThrow(/Muitas trocas/);
     expect(m.ordem).toEqual([]);
     expect(m.reservas).toEqual([]);
+  });
+
+  it("aparelho a confirmar não troca nem tira a foto da conta", async () => {
+    veDesde = "2026-12-27T10:00:00+00:00";
+    await expect(enviar("cliente")).rejects.toThrow(/ainda não foi confirmado/);
+    await expect(remover("cliente")).rejects.toThrow(/ainda não foi confirmado/);
+    expect(m.ordem).toEqual([]);
   });
 
   it("bytes inválidos não chegam ao Storage", async () => {

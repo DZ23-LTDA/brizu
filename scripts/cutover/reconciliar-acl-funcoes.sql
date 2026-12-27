@@ -409,6 +409,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_exportar_clientes(uuid,boolean) FROM PUBL
 GRANT EXECUTE ON ROUTINE public.brizu_exportar_clientes(uuid,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_falhas_apagar_fora() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_falhas_apagar_fora() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_exportar_deste_aparelho(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_exportar_deste_aparelho(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_falta_em_cobranca_congelada() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_falta_em_cobranca_congelada() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_falta_parada_ha(uuid,integer) FROM PUBLIC, anon, authenticated, service_role;

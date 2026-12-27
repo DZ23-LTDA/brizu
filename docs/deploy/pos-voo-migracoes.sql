@@ -1862,13 +1862,33 @@ select case when abertas = 3 and pergunta then 'ok: o app pede o aceite dos term
 
 -- 220) TRAVA: aparelho a confirmar (20261124003479). Dá ERRO se os horários ainda aparecem sem olhar o aparelho, se o primeiro e-mail da conta
 --      não passa pela regra, se a entrada aceita aparelho não provado, ou se a função ficou aberta a quem não entrou.
-select case when politica and email and entrada and not aberta then 'ok: aparelho novo de conta de WhatsApp não vê o que é de antes'
-            else ('BLOQUEADOR aparelho a confirmar: politica=' || politica || ' email=' || email || ' entrada=' || entrada || ' aberta=' || aberta)::int::text
+select case when politica and ficha and email and entrada and not aberta then 'ok: aparelho novo de conta de WhatsApp não vê o que é de antes'
+            else ('BLOQUEADOR aparelho a confirmar: politica=' || politica || ' ficha=' || ficha || ' email=' || email || ' entrada=' || entrada || ' aberta=' || aberta)::int::text
        end as resultado
   from (
     select exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'appointments'
                     and policyname = 'customers read own appointments' and qual like '%brizu_sessao_ve_desde%') as politica,
+           coalesce(pg_get_functiondef(to_regprocedure('public.brizu_ficha_mostra(uuid,timestamp with time zone)')) like '%brizu_sessao_ve_desde%', false) as ficha,
            exists (select 1 from pg_trigger where tgname = 'zz_brizu_primeiro_email_da_conta' and tgrelid = 'auth.users'::regclass and tgenabled in ('O', 'A')) as email,
            coalesce(pg_get_functiondef(to_regprocedure('public.brizu_entrada_whatsapp(text,text,uuid,text)')) like '%provado_em%', false) as entrada,
            has_function_privilege('anon', 'public.brizu_sessao_ve_desde()', 'EXECUTE') as aberta
   ) passo220;
+
+-- 238) TRAVA: leituras do aparelho a confirmar (20261124003496). Dá ERRO se alguma leitura do cliente ficou sem o corte, ou se a exportação
+--      deste aparelho ficou aberta a quem não é o servidor.
+select case when funcoes = 0 and visoes = 3 and politicas = 5 and not aberta then 'ok: nenhuma leitura do cliente escapa do corte'
+            else ('BLOQUEADOR leituras do aparelho: funcoes=' || funcoes || ' visoes=' || visoes || ' politicas=' || politicas || ' aberta=' || aberta)::int::text
+       end as resultado
+  from (
+    select (select count(*) from (values ('public.eh_cliente_do_usuario(uuid)'), ('public.brizu_minhas_fichas()'), ('public.brizu_minhas_confirmacoes()'),
+                                         ('public.brizu_comprovante_do_sinal(uuid)'), ('public.brizu_agendamentos_com_comprovante(uuid[])'),
+                                         ('public.brizu_meus_recibos(uuid[])'), ('public.brizu_meu_recibo(uuid)'),
+                                         ('public.brizu_contato_das_minhas_lojas()'), ('public.caller_was_served_by_shop(uuid)'),
+                                         ('public.politica_de_cancelamento_do_agendamento(uuid)'), ('public.brizu_meus_consentimentos()'),
+                                         ('public.brizu_definir_meu_consentimento(uuid,boolean,text)'), ('public.brizu_definir_canal_de_aviso(text,text)')) as f (nome)
+             where coalesce(pg_get_functiondef(to_regprocedure(f.nome)), '') !~ 'brizu_sessao_ve_desde|brizu_ficha_desta_sessao') as funcoes,
+           (select count(*) from pg_views where schemaname = 'public' and viewname in ('client_booked_shops', 'client_booked_services', 'client_booked_professionals')
+             and definition like '%brizu_sessao_ve_desde%') as visoes,
+           (select count(*) from pg_policies where schemaname = 'public' and policyname like 'brizu\_aparelho\_a\_confirmar%' and permissive = 'RESTRICTIVE') as politicas,
+           has_function_privilege('authenticated', 'public.brizu_exportar_deste_aparelho(uuid,text)', 'EXECUTE') as aberta
+  ) passo238;

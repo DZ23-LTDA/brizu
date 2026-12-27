@@ -17,6 +17,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { exigirAparelhoProvado } from "@/lib/conta/aparelho-a-confirmar.server";
 import { logger } from "@/lib/infra/logger";
 import {
   BUCKET_DA_FOTO,
@@ -111,6 +112,7 @@ export const enviarFotoDePerfil = createServerFn({ method: "POST" })
   .validator((d: unknown) => envio.parse(d))
   .handler(async ({ data, context }) => {
     const userId = context.userId;
+    await exigirAparelhoProvado(context.supabase);
     await limitarTrocas(userId);
     if (data.tipo === "profissional" && !(await eProfissional(userId)))
       throw new Error("A foto de profissional é só para quem tem cadastro de profissional.");
@@ -166,6 +168,7 @@ export const removerFotoDePerfil = createServerFn({ method: "POST" })
   .validator((d: unknown) => z.object({ tipo }).parse(d))
   .handler(async ({ data, context }) => {
     const userId = context.userId;
+    await exigirAparelhoProvado(context.supabase);
     await limitarTrocas(userId);
     return comReserva(userId, async (reserva) => {
       // primeiro apaga o arquivo, depois desmarca: se o Storage falhar, a marca

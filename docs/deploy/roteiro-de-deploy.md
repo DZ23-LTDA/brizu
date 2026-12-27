@@ -2769,6 +2769,15 @@ não percebe mudança.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003479-desfaz-aparelho-a-confirmar.sql`, antes do rollback da 003447. Ele devolve a quem herdou um
   número a visão da conta inteira.
 
+### 1.238 Leituras do aparelho a confirmar (migração 003496)
+
+Fecha o que a 003479 deixava aberto em aparelho a confirmar: nome e foto da conta, estabelecimentos, comprovantes, recibos, consentimentos, avaliações e
+conversas com a Sofia. "Baixar meus dados" entrega só o que foi criado depois da entrada.
+
+- **Ordem:** na mesma janela da 003479 e da 003497. A migração ANTES do app.
+- **Depois da migração:** o passo 238 do `pos-voo-migracoes.sql` responde `ok`.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003496-desfaz-leituras-do-aparelho-a-confirmar.sql`.
+
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)
 
 A 003270 deixava a conta ligada à ficha ler o comprovante; com número reciclado, telefone trocado pela equipe ou

@@ -4,8 +4,8 @@
 --   * só comanda FECHADA; itens, somas, forma, quem atendeu; devolução desfeita não entra; estornos somados;
 --   * não sai nome de cliente, motivo de devolução nem quem registrou;
 --   * estabelecimento com plano vencido não esconde o recibo;
---   * número reciclado: recibo de 200 dias. HOJE a conta nascida do WhatsApp é a mesma para o novo dono, e ela lê
---     (furo aberto, registrado aqui). ESPERADO com a 3378: o código cria conta NOVA, que não lê.
+--   * número reciclado: recibo de 200 dias. Quem entra na mesma conta nascida do WhatsApp, sem aparelho provado, não lê
+--     (20261124003496); a conta NOVA que o código cria depois de 90 dias parados (20261124003378) também não.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
 --   npm run test:db-local
 BEGIN;
@@ -73,13 +73,13 @@ BEGIN
   VALUES (v_loja, v_velho, v_ficha, 'closed', 8000, now() - interval '199 days');
   SET LOCAL session_replication_role = origin;
 
-  -- HOJE: o banco não distingue o novo dono do antigo quando a conta é a mesma. Se uma barreira entrar no banco,
-  -- esta afirmação falha: trocar por "não lê".
+  -- mesma conta, aparelho não provado: não lê nem o recibo nem a lista
   PERFORM pg_temp.como(v_wa);
   v_j := public.brizu_meu_recibo(v_velho);
+  v_ids := public.brizu_meus_recibos(ARRAY[v_velho]);
   RESET ROLE;
-  IF v_j IS NULL THEN RAISE EXCEPTION 'número reciclado: o furo mudou; atualizar a prova'; END IF;
-  -- ESPERADO com a 3378: conta nova não lê
+  IF v_j IS NOT NULL OR cardinality(v_ids) <> 0 THEN RAISE EXCEPTION 'ATAQUE: número reciclado leu o recibo antigo'; END IF;
+  -- conta nova não lê
   PERFORM pg_temp.como(v_nova);
   v_j := public.brizu_meu_recibo(v_velho);
   v_ids := public.brizu_meus_recibos(ARRAY[v_velho]);

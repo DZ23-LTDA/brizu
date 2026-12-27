@@ -17307,6 +17307,7 @@ export type Database = {
         Args: { _user_id: string; _segredo: string; _acao: string }
         Returns: Json
       }
+      brizu_exportar_deste_aparelho: { Args: { _user_id: string; _sessao: string }; Returns: Json }
       brizu_sessao_ve_desde: { Args: never; Returns: string }
       brizu_situacao_do_numero: { Args: { _segredo: string }; Returns: Json }
       brizu_aceitar_termos: { Args: { _versao: number; _tela: string; _shop_id?: string }; Returns: undefined }

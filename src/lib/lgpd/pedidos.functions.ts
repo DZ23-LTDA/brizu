@@ -15,6 +15,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { sessaoVeDesde } from "@/lib/conta/aparelho-a-confirmar.server";
 import { drenarFila, type StorageDosArquivos } from "@/lib/lgpd/arquivos-lgpd.server";
 import { logger } from "@/lib/infra/logger";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
@@ -158,7 +159,7 @@ export const meusPedidosLgpd = createServerFn({ method: "POST" })
     });
     if (error) falhar("meus pedidos", error);
     if (!Array.isArray(data)) throw new Error(FALHA_PEDIDO);
-    return (data as unknown[]).map((item) => {
+    const lojas = (data as unknown[]).map((item) => {
       // item fora do formato é erro: nunca vira "cadastro apagado" por engano
       if (typeof item !== "object" || item === null) throw new Error(FALHA_PEDIDO);
       const l = item as LojaDoTitular;
@@ -170,6 +171,18 @@ export const meusPedidosLgpd = createServerFn({ method: "POST" })
         pedidos: pedidosEstritos<PedidoResumo>(l.pedidos),
       };
     });
+    // aparelho a confirmar: só as fichas que ele enxerga, com os pedidos feitos depois da entrada
+    const desde = await sessaoVeDesde(context.supabase);
+    if (desde === null) return lojas;
+    const fichas = await context.supabase.rpc("brizu_minhas_fichas");
+    if (fichas.error) falhar("fichas do aparelho", fichas.error);
+    const visiveis = new Set((fichas.data ?? []).map((f) => f.id));
+    return lojas
+      .filter((l) => l.ficha_id !== null && visiveis.has(l.ficha_id))
+      .map((l) => ({
+        ...l,
+        pedidos: l.pedidos.filter((p) => Date.parse(p.pedido_em) >= Date.parse(desde)),
+      }));
   });
 
 /** Titular: pede à loja da ficha que apague os dados dela. */

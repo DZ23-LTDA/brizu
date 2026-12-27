@@ -75,13 +75,27 @@ import {
 
 type Chamada = (a: { data: unknown; context: unknown }) => Promise<unknown>;
 const chamar = (fn: unknown, data: unknown = undefined, userId = "user-1") =>
-  (fn as Chamada)({ data, context: { userId, claims: {} } });
+  (fn as Chamada)({
+    data,
+    context: {
+      userId,
+      claims: {},
+      supabase: {
+        rpc: async (nome: string) => ({
+          data: nome === "brizu_sessao_ve_desde" ? veDesde : [{ id: FICHA }],
+          error: null,
+        }),
+      },
+    },
+  });
+let veDesde = "-infinity";
 
 const FICHA = "11111111-2222-4333-8444-555555555555";
 const PEDIDO = "66666666-7777-4888-8999-000000000000";
 const LOJA = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
 
 beforeEach(() => {
+  veDesde = "-infinity";
   m.logs = [];
   m.superAdmin = true;
   m.arquivos = 0;
@@ -198,6 +212,12 @@ describe("respostas", () => {
     expect(r[0]!.pedidos.map((p) => p.id)).toEqual([PEDIDO, "p0"]);
     expect(r[1]!.pedidos).toEqual([]);
     expect(r[2]!.pedidos).toEqual([]);
+  });
+  it("aparelho a confirmar: só a ficha que ele enxerga, sem pedido nem estabelecimento de antes", async () => {
+    veDesde = "2026-12-27T10:00:00+00:00";
+    const r = (await chamar(meusPedidosLgpd)) as { ficha_id: string; pedidos: unknown[] }[];
+    expect(r.map((l) => l.ficha_id)).toEqual([FICHA]);
+    expect(r[0]!.pedidos).toEqual([]);
   });
   it("lerPedido: limite, já aberto e formato inesperado", () => {
     expect(lerPedido({ situacao: "limite" })).toEqual({ resultado: "limite" });

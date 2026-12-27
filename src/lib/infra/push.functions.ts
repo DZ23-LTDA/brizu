@@ -50,6 +50,12 @@ export const subscribePushFn = createServerFn({ method: "POST" })
       }
     }
 
+    // o lembrete diz data, hora e estabelecimento: não vai a quem pode ter herdado o número
+    const { sessaoVeDesde } = await import("@/lib/conta/aparelho-a-confirmar.server");
+    if ((await sessaoVeDesde(supabase)) !== null) {
+      return { ok: false as const, error: "aparelho_a_confirmar" };
+    }
+
     const { gravarInscricaoDoAparelho } = await import("./push.server");
     return gravarInscricaoDoAparelho(userId, data);
   });
