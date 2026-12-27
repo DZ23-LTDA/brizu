@@ -9,7 +9,7 @@
 #      a exclusão ESPERA e, depois que o vínculo confirma, recusa ("vinculo");
 #      o usuário e o pedido pendente ficam;
 #   3) exclusão em andamento (chega antes) e vínculo gravado no meio: o vínculo
-#      ESPERA e falha por chave estrangeira (23503); não sobra membro órfão.
+#      ESPERA e é recusado (CONTA_SEM_EMAIL_CONFIRMADO, 20261124003377); não sobra membro órfão.
 # As transações concorrentes ficam abertas por um PORTEIRO (lock consultivo de
 # outra sessão), sem tempo fixo; um TRINCO impede duas execuções ao mesmo tempo;
 # cada conexão de fundo leva application_name único; a limpeza é conferida e
@@ -256,7 +256,9 @@ R=$(um "select (select count(*) from auth.users where id='$U2') || '|' ||
           (select count(*) from public.shop_members where user_id='$U2')")
 [ "$R" = "1|pendente|1" ] || { echo "FALHOU 2c: usuário|pedido|vínculos = '$R' (esperado 1|pendente|1)"; exit 1; }
 
-# ── 3) exclusão em andamento, vínculo no meio: espera e falha (23503) ─────────
+# ── 3) exclusão em andamento, vínculo no meio: espera e é recusado ─────────
+# Desde a 20261124003377 quem espera é o gatilho do papel (FOR SHARE na conta): ao acordar a conta sumiu, e ele recusa
+# antes de a chave estrangeira ter o que dizer.
 porteiro_fecha
 printf "BEGIN;\nSELECT public.excluir_conta_de_cliente('%s', '%s');\n%s\nCOMMIT;\n" \
   "$U3" "$P3" "$ESPERA_PORTEIRO" | fundo a3 > "$TMP/a3" 2>&1 &
@@ -273,8 +275,8 @@ wait $PA || { echo "FALHOU 3a: a exclusão deu erro: $(cat "$TMP/a3")"; exit 1; 
 if wait $PB; then
   echo "FALHOU 3b: o vínculo entrou para um usuário que estava sendo apagado"; exit 1
 fi
-grep -q '23503' "$TMP/b3" \
-  || { echo "FALHOU 3b: erro que não é chave estrangeira: $(cat "$TMP/b3")"; exit 1; }
+grep -q 'P0001: CONTA_SEM_EMAIL_CONFIRMADO' "$TMP/b3" \
+  || { echo "FALHOU 3b: a recusa não é a do gatilho do papel: $(cat "$TMP/b3")"; exit 1; }
 R=$(um "select (select count(*) from auth.users where id='$U3') || '|' ||
           (select status from public.account_deletion_requests where id='$P3') || '|' ||
           (select count(*) from public.shop_members where user_id='$U3')")
