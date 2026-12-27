@@ -3038,6 +3038,18 @@ dias. Sair da conta apaga o aparelho. Excluir a conta ou anonimizar a ficha troc
 - **Newsletter:** o e-mail fica até a pessoa sair, sem prazo automático (decisão da dona, 26/12/2026). O Brizu ainda não
   envia newsletter; hoje se sai pedindo, e a plataforma apaga em Pedidos LGPD.
 
+### 1.117 "Baixar meus dados" com faltas, comandas, cupons e mais cinco seções (migração 003383)
+
+O arquivo passa a trazer faltas, comandas com os itens, cupons, prêmios resgatados, indicações, interesses pela
+vitrine, campanhas recebidas e comprovantes por e-mail. Vale o corte da 003276: quem ligou a conta só pelo telefone
+recebe apenas o que é posterior à ligação. Anotação da equipe, a outra pessoa de uma indicação e dados técnicos não
+saem, e o arquivo diz isso com o motivo e a quem pedir.
+
+- **Ordem:** depois da 003276, que cria o corte. Não depende do app novo.
+- **Conferir:** passo 117 do pós-voo.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003383-desfaz-exportacao-oito-fontes.sql`. Reabre a falha: o
+  arquivo volta a sair sem essas seções e sem avisar. Nenhum dado é apagado.
+
 ### 1.118 A tabela de pedidos de demonstração sai (migração 003384, R64)
 
 `demo_requests` guardava nome, telefone e e-mail, e nada no app a lê ou grava.

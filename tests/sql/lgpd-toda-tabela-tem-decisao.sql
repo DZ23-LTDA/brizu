@@ -151,7 +151,8 @@ CREATE FUNCTION pg_temp.sem_exportacao() RETURNS TABLE (tabela text) LANGUAGE sq
   SELECT DISTINCT t.tabela FROM (
     SELECT d.tabela FROM private.lgpd_decisao_por_tabela() AS d
     UNION ALL SELECT e.tabela FROM excecao AS e WHERE e.regra = 'apagar' AND e.tipo IN ('anonimizar', 'cascata')) AS t
-   WHERE NOT EXISTS (SELECT 1 FROM pg_proc AS p WHERE p.oid = 'public.exportar_dados_do_titular(uuid, text, text)'::regprocedure
+   WHERE NOT EXISTS (SELECT 1 FROM pg_proc AS p WHERE p.oid IN ('public.exportar_dados_do_titular(uuid, text, text)'::regprocedure,
+                                      'private.brizu_exportar_oito_fontes(uuid, uuid[])'::regprocedure)
                        AND p.prosrc ~ ('(FROM|JOIN)\s+' || replace(t.tabela, '.', '\.') || '\M'))
 $f$;
 
@@ -178,15 +179,7 @@ INSERT INTO excecao (regra, tabela, colunas, tipo, prova, motivo) VALUES
   ('exportar', 'public.brizu_tentativas_cobranca_falta', '{}', 'declarada', 'Credenciais e identificadores técnicos', 'identificador do provedor de pagamento'),
   ('exportar', 'public.whatsapp_delivery_outbox', '{}', 'coberta', 'public.whatsapp_messages', 'fila de envio; o texto está nas conversas'),
   -- sem tratamento hoje: o titular não recebe e o arquivo não avisa
-  ('exportar', 'private.brizu_comprovantes_por_email', '{}', 'lacuna', NULL, 'e-mail do pagador e comprovante enviado'),
-  ('exportar', 'public.barber_no_show_events', '{}', 'lacuna', NULL, 'faltas e a cobrança delas; só a contagem sai na ficha'),
-  ('exportar', 'public.comandas', '{}', 'lacuna', NULL, 'consumo no estabelecimento'),
-  ('exportar', 'public.coupon_redemptions', '{}', 'lacuna', NULL, 'cupons que o titular usou'),
-  ('exportar', 'public.ficha_acessos', '{}', 'lacuna', NULL, 'quem da equipe abriu a ficha de saúde e quando'),
-  ('exportar', 'public.loyalty_redemptions', '{}', 'lacuna', NULL, 'prêmios resgatados; só o movimento de pontos sai'),
-  ('exportar', 'public.marketplace_leads', '{}', 'lacuna', NULL, 'origem do primeiro contato'),
-  ('exportar', 'public.referrals', '{}', 'lacuna', NULL, 'indicações feitas e recebidas'),
-  ('exportar', 'public.whatsapp_campaign_recipients', '{}', 'lacuna', NULL, 'campanhas que o titular recebeu');
+  ('exportar', 'public.ficha_acessos', '{}', 'lacuna', NULL, 'quem da equipe abriu a ficha de saúde e quando');
 
 DO $$
 DECLARE
@@ -256,7 +249,7 @@ BEGIN
   END LOOP;
 
   SELECT string_agg(e.regra || ' ' || e.tabela, ', ' ORDER BY e.regra, e.tabela) INTO v_lacunas FROM excecao AS e WHERE e.tipo = 'lacuna';
-  RAISE NOTICE 'lacunas conhecidas, sem tratamento: %', v_lacunas;
+  RAISE NOTICE 'lacunas conhecidas, sem tratamento: %', COALESCE(v_lacunas, 'nenhuma');
 END $$;
 
 ROLLBACK;

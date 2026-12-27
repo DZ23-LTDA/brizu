@@ -1363,6 +1363,22 @@ select case
        end as resultado
   from (select to_regprocedure('public.lgpd_apagar_da_newsletter(uuid,text,boolean)')::oid as f) passo116b;
 
+-- 117) TRAVA: "baixar meus dados" com as oito seções da 20261124003383. Dá ERRO se a função das seções não existir, se
+--      a exportação não a chamar ou se alguém puder chamá-la direto pela API.
+select case
+         when f is not null and chamada and not exposta then 'ok: baixar meus dados traz as oito seções'
+         else ('BLOQUEADOR baixar meus dados: existe=' || (f is not null) || ', chamada=' || chamada
+               || ', exposta=' || coalesce(exposta::text, '-'))::int::text
+       end as resultado
+  from (
+    select f,
+           exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.exportar_dados_do_titular(uuid,text,text)')
+                      and p.prosrc like '%private.brizu_exportar_oito_fontes(%') as chamada,
+           (select bool_or(has_function_privilege(papel, f, 'EXECUTE'))
+              from unnest(array['anon', 'authenticated', 'service_role']) as papel) as exposta
+      from (select to_regprocedure('private.brizu_exportar_oito_fontes(uuid,uuid[])')::oid as f) alvo
+  ) passo117;
+
 -- 118) TRAVA: a tabela de pedidos de demonstração saiu (20261124003384)
 select case when to_regclass('public.demo_requests') is null then 'ok: sem tabela de pedidos de demonstração'
             else ('BLOQUEADOR passo 118: ainda existe ' || to_regclass('public.demo_requests')::text)::int::text end as resultado;
