@@ -55,6 +55,10 @@ describe("aviso de contestação de pagamento", () => {
     // o dia é o do relógio do estabelecimento
     expect(texto).toContain("até 27/12/2026");
     expect(texto).toContain("Sem resposta, a chance de perder a contestação é maior");
+    // o que for mandado chega ao Brizu, à Stripe e ao banco: foto só autorizada, e nunca dado de saúde
+    expect(texto).toContain(
+      "conversa, confirmação do horário ou, se o cliente autorizou, foto do serviço. Não mande ficha de saúde.",
+    );
     const link = screen.getByRole("link", { name: /Enviar provas da contestação de Ana/ });
     expect(link.getAttribute("href")).toMatch(/^https:\/\/wa\.me\//);
     // nome de cliente não vai na mensagem pronta

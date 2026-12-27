@@ -129,8 +129,9 @@ export function ContestacoesDePagamento({
                 <>
                   <p>
                     Mande ao Brizu até {formatDateBR(c.provas_ate, fuso)} o que comprova o
-                    atendimento: conversa, confirmação do horário ou foto do serviço. Sem resposta,
-                    a chance de perder a contestação é maior.
+                    atendimento: conversa, confirmação do horário ou, se o cliente autorizou, foto
+                    do serviço. Não mande ficha de saúde. Sem resposta, a chance de perder a
+                    contestação é maior.
                   </p>
                   <Button asChild size="sm" variant="outline">
                     <a
