@@ -3605,4 +3605,3 @@ Quem marca com mais de 90 dias de antecedência sem conta perde o botão, não o
 - **Ordem:** a migração ANTES do app (o app novo chama duas funções novas; sem elas o lembrete sai sem nome e a Sofia
   não lista horários).
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003278-desfaz-horario-de-quem-herdou.sql`.
-
