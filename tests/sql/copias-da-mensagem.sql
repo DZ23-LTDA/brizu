@@ -186,6 +186,7 @@ SELECT set_config('prova.lista', :'lista', true);
 DO $$
 DECLARE
   r jsonb;
+  _ficha text;
 BEGIN
   IF (SELECT body FROM public.whatsapp_messages WHERE id = current_setting('prova.msg')::uuid) IS DISTINCT FROM 'SEGREDO-APAGADA' THEN
     RAISE EXCEPTION '8: o "backup" não devolveu o texto; o ensaio não prova nada';
@@ -231,6 +232,40 @@ BEGIN
   END IF;
   IF (SELECT anonimizada_em FROM public.clients WHERE id = current_setting('prova.ficha')::uuid) IS NULL THEN
     RAISE EXCEPTION '8: a ficha anonimizada voltou (%)', r;
+  END IF;
+  -- a segunda volta não refaz nada, e diz por quê: a soma fecha com o tamanho da lista
+  IF r -> 'puladas' -> 'contas' ->> 'ja_apagada' IS DISTINCT FROM '1'
+     OR r -> 'puladas' -> 'fichas' ->> 'ja_apagada' IS DISTINCT FROM '1' THEN
+    RAISE EXCEPTION '8: a conta e a ficha já apagadas não foram contadas (%)', r;
+  END IF;
+  r := private.brizu_reaplicar_apagamentos(jsonb_build_object('mensagens', '[]'::jsonb,
+         'contas', jsonb_build_array(jsonb_build_object('pedido_id', gen_random_uuid(), 'tipo', 'imediata',
+                                                        'user_id', gen_random_uuid())),
+         'fichas', jsonb_build_array(jsonb_build_object('pedido_id', gen_random_uuid(),
+                                                        'client_id', gen_random_uuid()))));
+  IF r -> 'puladas' -> 'contas' ->> 'nao_existe_neste_backup' IS DISTINCT FROM '1'
+     OR r -> 'puladas' -> 'fichas' ->> 'nao_existe_neste_backup' IS DISTINCT FROM '1'
+     OR jsonb_array_length(r -> 'falhas') <> 0 THEN
+    RAISE EXCEPTION '8: o que não existe neste backup não foi contado (%)', r;
+  END IF;
+  -- pedido da lista com o mesmo id de um pedido de OUTRA ficha: nenhuma das duas é apagada
+  WITH a AS (INSERT INTO public.clients (shop_id, name, phone)
+             SELECT id, 'Da lista 3369', '61900003381' FROM public.shops ORDER BY created_at LIMIT 1
+             RETURNING id, shop_id),
+       b AS (INSERT INTO public.clients (shop_id, name, phone)
+             SELECT id, 'De outro pedido 3369', '61900003382' FROM public.shops ORDER BY created_at LIMIT 1
+             RETURNING id, shop_id),
+       p AS (INSERT INTO public.lgpd_pedidos_titular (id, shop_id, loja_nome, client_id, prazo_em)
+             SELECT '00000000-0000-4000-8000-000000033690', b.shop_id, 'Prova', b.id, now() + interval '15 days'
+               FROM b)
+  SELECT set_config('prova.da_lista', a.id::text, true) INTO _ficha FROM a;
+  r := private.brizu_reaplicar_apagamentos(jsonb_build_object('contas', '[]'::jsonb, 'mensagens', '[]'::jsonb,
+         'fichas', jsonb_build_array(jsonb_build_object('pedido_id', '00000000-0000-4000-8000-000000033690',
+                   'client_id', current_setting('prova.da_lista'), 'prazo_em', now()))));
+  IF jsonb_array_length(r -> 'falhas') <> 1 OR r -> 'falhas' -> 0 ->> 'erro' IS DISTINCT FROM 'pedido_de_outra_ficha'
+     OR (SELECT count(*) FROM public.clients WHERE name IN ('Da lista 3369', 'De outro pedido 3369')
+                                              AND anonimizada_em IS NULL) <> 2 THEN
+    RAISE EXCEPTION '8: pedido de outra ficha apagou ficha ou não acusou (%)', r;
   END IF;
   IF has_function_privilege('service_role', 'private.brizu_reaplicar_apagamentos(jsonb)', 'EXECUTE') THEN
     RAISE EXCEPTION '8: a reaplicação é só de quem restaura o banco';

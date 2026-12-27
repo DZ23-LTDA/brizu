@@ -3305,7 +3305,12 @@ Se precisar restaurar, **nesta ordem**:
    resolve é o administrador da plataforma; depois repita o passo 4. Na conta, o motivo diz o que a cópia
    antiga ainda tinha: `loja` (transfira ou encerre o estabelecimento), `assinatura` (cancele no Stripe e
    confira o status no banco), `concessao` (retire a concessão de plano feita por essa conta). O pedido fica
-   na tela `/platform/exclusoes`. Na ficha, o motivo é o erro do banco.
+   na tela `/platform/exclusoes`. Na ficha, o motivo é o erro do banco; `pedido_de_outra_ficha` quer dizer que o
+   número do pedido, na cópia, é de outra ficha: nada foi apagado, e a ficha da lista se apaga pela tela do cliente.
+6. **Confira a soma**, separada. Contas: `contas` + `puladas.contas.ja_apagada` +
+   `puladas.contas.nao_existe_neste_backup` + as falhas com `user_id` = itens de `contas` na lista. Fichas: `fichas` +
+   `puladas.fichas.*` + as falhas com `client_id` = itens de `fichas`. "Não existe neste backup" é o
+   que foi criado depois do ponto de volta.
 
 **Sem o banco atual** (perda total) não há como saber o que foi apagado depois do ponto de volta: avise a dona, porque a
 obrigação com o titular continua. O prazo de 12 meses se reaplica sozinho.

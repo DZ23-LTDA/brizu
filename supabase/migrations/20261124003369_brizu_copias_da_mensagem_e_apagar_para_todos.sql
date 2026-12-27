@@ -209,13 +209,26 @@ DECLARE
   _contas integer := 0;
   _mensagens integer := 0;
   _fichas integer := 0;
+  -- o que ficou de fora e por quê: quem restaura confere que a soma fecha com a lista
+  _contas_ja integer := 0;
+  _contas_sem integer := 0;
+  _fichas_ja integer := 0;
+  _fichas_sem integer := 0;
   _vencidas integer;
   _falhas jsonb := '[]';
 BEGIN
   -- contas primeiro: apagar a conta abre de novo, sozinho, o pedido nas fichas dela
   FOR _i IN SELECT * FROM jsonb_array_elements(_lista -> 'contas') LOOP
     _conta := (_i ->> 'user_id')::uuid;
-    CONTINUE WHEN NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = _conta);
+    IF NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = _conta) THEN
+      IF EXISTS (SELECT 1 FROM public.account_deletion_requests a
+                  WHERE a.user_id = _conta AND a.status = 'concluida') THEN
+        _contas_ja := _contas_ja + 1;
+      ELSE
+        _contas_sem := _contas_sem + 1;
+      END IF;
+      CONTINUE;
+    END IF;
     BEGIN
       SELECT a.id INTO _pedido FROM public.account_deletion_requests a
        WHERE a.user_id = _conta AND a.status = 'pendente';
@@ -246,9 +259,17 @@ BEGIN
 
   FOR _i IN SELECT * FROM jsonb_array_elements(_lista -> 'fichas') LOOP
     -- ficha criada depois do ponto de volta não existe mais: nada a reaplicar
-    SELECT s.id, s.name, s.owner_id INTO _loja FROM public.clients c JOIN public.shops s ON s.id = c.shop_id
-     WHERE c.id = (_i ->> 'client_id')::uuid AND c.anonimizada_em IS NULL;
-    CONTINUE WHEN NOT FOUND;
+    SELECT s.id, s.name, s.owner_id, c.anonimizada_em INTO _loja
+      FROM public.clients c JOIN public.shops s ON s.id = c.shop_id
+     WHERE c.id = (_i ->> 'client_id')::uuid;
+    IF NOT FOUND THEN
+      _fichas_sem := _fichas_sem + 1;
+      CONTINUE;
+    END IF;
+    IF _loja.anonimizada_em IS NOT NULL THEN
+      _fichas_ja := _fichas_ja + 1;
+      CONTINUE;
+    END IF;
     BEGIN
       SELECT p.id INTO _pedido FROM public.lgpd_pedidos_titular p
        WHERE p.client_id = (_i ->> 'client_id')::uuid AND p.status = 'aberto' LIMIT 1;
@@ -258,7 +279,13 @@ BEGIN
                 (SELECT u.id FROM auth.users u WHERE u.id = (_i ->> 'user_id')::uuid),
                 _loja.id, _loja.name, (_i ->> 'client_id')::uuid, (_i ->> 'prazo_em')::timestamptz)
         ON CONFLICT (id) DO UPDATE SET status = 'aberto', respondido_em = NULL, respondido_por = NULL
+         -- nunca o pedido de outra ficha: apagaria a ficha do pedido, e não a da lista
+         WHERE lgpd_pedidos_titular.client_id = EXCLUDED.client_id
         RETURNING id INTO _pedido;
+      END IF;
+      IF _pedido IS NULL THEN
+        _falhas := _falhas || jsonb_build_object('client_id', _i ->> 'client_id', 'erro', 'pedido_de_outra_ficha');
+        CONTINUE;
       END IF;
       SELECT coalesce((SELECT u.id FROM auth.users u WHERE u.id = (_i ->> 'ator')::uuid), _loja.owner_id) INTO _ator;
       PERFORM public.lgpd_anonimizar_ficha(_ator, _pedido);
@@ -276,7 +303,10 @@ BEGIN
   PERFORM private.brizu_tirar_conteudo(ARRAY(SELECT o.id FROM public.outbox_events o WHERE o.status = 'DELIVERED'));
   PERFORM public.brizu_limpar_conteudo_dos_envios(5000);
 
-  RETURN jsonb_build_object('contas', _contas, 'mensagens', _mensagens, 'fichas', _fichas, 'falhas', _falhas);
+  RETURN jsonb_build_object('contas', _contas, 'mensagens', _mensagens, 'fichas', _fichas, 'falhas', _falhas,
+    'puladas', jsonb_build_object(
+      'contas', jsonb_build_object('ja_apagada', _contas_ja, 'nao_existe_neste_backup', _contas_sem),
+      'fichas', jsonb_build_object('ja_apagada', _fichas_ja, 'nao_existe_neste_backup', _fichas_sem)));
 END;
 $$;
 REVOKE ALL ON FUNCTION private.brizu_reaplicar_apagamentos(jsonb) FROM PUBLIC, anon, authenticated, service_role;
