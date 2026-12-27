@@ -39,6 +39,7 @@ vi.mock("@/hooks/use-contexts", () => ({
   useUserContexts: () => ({ contexts: [], loading: false }),
 }));
 vi.mock("@/lib/clientes/lookup.functions", () => ({ lookupCep: vi.fn(), lookupCnpj: vi.fn() }));
+vi.mock("@/components/conta/convite-chave-de-acesso", () => ({ ConviteChaveDeAcesso: () => null }));
 vi.mock("@/components/public/whatsapp-humano", () => ({ WhatsappHumano: () => null }));
 vi.mock("@/lib/infra/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/plataforma/billing-override.functions", () => ({

@@ -149,6 +149,11 @@ export const SH_PERMITIDOS = new Map([
     "tests/sql/troca-de-telefone-concorrencia.sh",
     "ok: com a tabela travada, aplicar devolve pendente em",
   ],
+  // troca de número e entrada com o antigo no mesmo instante (20261124003513)
+  [
+    "tests/sql/endereco-segue-o-numero-concorrencia.sh",
+    "ok: entrada com o número antigo e troca ao mesmo tempo",
+  ],
   // anonimização da ficha e cadastro de quem ela agenda, nas duas ordens (20261124003165)
   [
     "tests/sql/atendido-anonimizacao-concorrencia.sh",

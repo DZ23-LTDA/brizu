@@ -56,6 +56,10 @@ export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: bool
     rotulo: "Dados exportados por um aparelho a confirmar",
     sensivel: false,
   },
+  "conta.telefone_trocado": {
+    rotulo: "Telefone da conta trocado pela própria pessoa",
+    sensivel: false,
+  },
   "conta.aparelho_confirmado": {
     rotulo: "Aparelho confirmado pela própria pessoa",
     sensivel: false,

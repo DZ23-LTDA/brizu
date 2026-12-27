@@ -572,6 +572,24 @@ jobs:
           : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
           docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
           bash scripts/e2e/plataforma-banco-local.sh
+      # Troca de número (3513) com o Auth de verdade: o número antigo deixa de abrir a conta.
+      # O executor sobe, só para este passo, um Auth que confere o código do SMS (código fixo,
+      # nenhum SMS sai), e devolve o de antes. Por isso é o último e2e do job.
+      - name: Phone number change e2e (real Auth, old number opens a new account)
+        id: troca-de-numero
+        timeout-minutes: 12
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          bash scripts/e2e/troca-de-numero-banco-local.sh
+      - name: Auth de antes de volta, mesmo se o e2e da troca de número for morto no meio
+        if: always() && steps.troca-de-numero.outcome != 'skipped'
+        timeout-minutes: 3
+        env:
+          E2E_BASE_URL: http://127.0.0.1:3100
+        run: bash scripts/e2e/troca-de-numero-banco-local.sh --devolver
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: success()
         with:

@@ -16,6 +16,11 @@ const auth = vi.hoisted(() => ({
 
 const liberar = vi.hoisted(() => vi.fn());
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth, rpc: liberar } }));
+const numeroServe = vi.hoisted(() =>
+  vi.fn<(d: { data: { fone: string } }) => Promise<string>>(async () => "serve"),
+);
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
+vi.mock("@/lib/conta/trocar-telefone.functions", () => ({ numeroServeParaTroca: numeroServe }));
 const aviso = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({ toast: { warning: aviso } }));
 
@@ -62,6 +67,7 @@ function digitarNumero(valor: string) {
 beforeEach(() => {
   auth.updateUser.mockReset();
   liberar.mockReset().mockResolvedValue({ data: true, error: null });
+  numeroServe.mockReset().mockResolvedValue("serve");
   auth.verifyOtp.mockReset();
   auth.signOut.mockReset().mockResolvedValue({ error: null });
   aviso.mockClear();
@@ -84,6 +90,29 @@ describe("Trocar telefone: número novo", () => {
     fireEvent.click(screen.getByRole("button", { name: "Enviar código" }));
     await waitFor(() => expect(liberar).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByText(/ainda não foi confirmado/)).toBeNull());
+    expect(auth.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("número que não serve: a mesma frase de sempre, sem gastar SMS nem dizer por quê (3513)", async () => {
+    numeroServe.mockResolvedValue("nao_serve");
+    renderizar();
+    digitarNumero("(61) 98888-0000");
+    expect((await screen.findByRole("alert")).textContent).toBe(MENSAGEM_NUMERO_NAO_PODE);
+    expect(numeroServe).toHaveBeenCalledWith({ data: { fone: "5561988880000" } });
+    expect(auth.updateUser).not.toHaveBeenCalled();
+    // muitas perguntas: a frase diz isso, sem falar do número
+    numeroServe.mockResolvedValue("muitas_tentativas");
+    fireEvent.click(screen.getByRole("button", { name: "Enviar código" }));
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toBe(MENSAGEM_SMS_MUITAS_TENTATIVAS),
+    );
+    expect(auth.updateUser).not.toHaveBeenCalled();
+    // sem resposta do servidor: também não pede, e a frase é a de falha
+    numeroServe.mockRejectedValue(new Error("x"));
+    fireEvent.click(screen.getByRole("button", { name: "Enviar código" }));
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toBe(MENSAGEM_SMS_INDISPONIVEL),
+    );
     expect(auth.updateUser).not.toHaveBeenCalled();
   });
 
@@ -195,6 +224,23 @@ describe("Trocar telefone: código", () => {
     aviso.mock.calls[0]![1].action.onClick();
     await waitFor(() => expect(auth.signOut).toHaveBeenCalledTimes(2));
     expect(aviso).toHaveBeenCalledTimes(1);
+  });
+
+  it("o número ganhou dono depois do SMS: a frase de número que não serve, e não um erro sem explicação (3513)", async () => {
+    const campo = await chegarAoCodigo();
+    auth.verifyOtp.mockResolvedValue({
+      data: { user: null },
+      error: { code: "unexpected_failure", status: 500, message: "Error updating user" },
+    });
+    const confirmarCom = async (serve: string, frase: string) => {
+      numeroServe.mockResolvedValue(serve);
+      fireEvent.change(campo, { target: { value: "123456" } });
+      fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+      await waitFor(() => expect(screen.getByRole("alert").textContent).toBe(frase));
+    };
+    await confirmarCom("nao_serve", MENSAGEM_NUMERO_NAO_PODE);
+    await confirmarCom("serve", MENSAGEM_NAO_CONFIRMOU);
+    expect(onTrocado).not.toHaveBeenCalled();
   });
 
   it("código errado: mensagem, campo limpo e nada muda", async () => {

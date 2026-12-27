@@ -9,6 +9,7 @@
  */
 import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -29,6 +30,7 @@ import {
   TAMANHO_DO_CODIGO,
   type ErroDoAuth,
 } from "@/lib/conta/trocar-telefone";
+import { numeroServeParaTroca } from "@/lib/conta/trocar-telefone.functions";
 import { MENSAGEM_SMS_INDISPONIVEL } from "@/lib/sms/mensagens";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -90,6 +92,7 @@ export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: 
   const campoCodigo = useRef<HTMLInputElement>(null);
   // um pedido por vez ao Auth, mesmo com clique duplo antes de a tela redesenhar
   const emVoo = useRef(false);
+  const numeroServe = useServerFn(numeroServeParaTroca);
 
   // contagem visível até poder pedir outro SMS
   useEffect(() => {
@@ -133,9 +136,16 @@ export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: 
       if (liberada.error) throw liberada.error;
       aConfirmar = !liberada.data;
       if (aConfirmar) return;
-      const resposta = await supabase.auth.updateUser({ phone: alvo.paraOAuth });
-      usuario = resposta.data.user;
-      error = resposta.error;
+      const numero = await numeroServe({ data: { fone: alvo.paraOAuth } });
+      if (numero === "nao_serve") {
+        error = { code: "phone_exists" };
+      } else if (numero === "muitas_tentativas") {
+        error = { code: "over_request_rate_limit" };
+      } else {
+        const resposta = await supabase.auth.updateUser({ phone: alvo.paraOAuth });
+        usuario = resposta.data.user;
+        error = resposta.error;
+      }
     } catch {
       error = { message: "" }; // rede caiu: a frase de indisponível
     } finally {
@@ -204,6 +214,11 @@ export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: 
         token,
         type: "phone_change",
       }));
+      // o número ganhou dono entre o SMS e o código: o Auth devolve um erro sem nome, e o banco diz qual é (20261124003513)
+      if (error?.status === 500) {
+        const numero = await numeroServe({ data: { fone: destino.paraOAuth } });
+        if (numero === "nao_serve") error = { code: "phone_exists" };
+      }
     } catch {
       error = { message: "" }; // rede caiu: "não conseguimos confirmar agora"
     } finally {

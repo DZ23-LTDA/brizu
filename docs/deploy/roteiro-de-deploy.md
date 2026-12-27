@@ -2790,6 +2790,33 @@ código passa a ficha de quem perdeu o chip para a conta nova. Até lá, o apare
 - **Suporte:** quem diz que não vê os horários antigos mostra o código do Perfil no estabelecimento. A equipe do Brizu não abre a conta por mensagem.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003497-desfaz-confirmar-o-aparelho.sql`.
 
+### 1.251 O endereço segue o número (migração 003513)
+
+A conta só de WhatsApp guarda o número num endereço interno, e a troca de telefone deixava o antigo lá. Quem recebesse esse número entrava na
+conta, e o telefone dela voltava para o antigo. Agora o endereço muda junto com o telefone.
+
+- **Ordem:** depois da 003497, e ANTES do app: a troca de telefone chama a função nova. Migrações e app sobem na MESMA janela, sem parar no
+  meio: até o app novo subir, conta só de WhatsApp não consegue trocar o telefone.
+- **Antes da migração:** a consulta 251 do `pre-voo-migracoes.sql` conta as contas a consertar, sem mostrar números.
+- **Depois da migração:** o passo 251 do `pos-voo-migracoes.sql` responde `ok`.
+- **O que a pessoa nota:** entra pelo WhatsApp com o número novo. Os aparelhos que ela não confirmou saem da conta na troca.
+- **Limites:** conta em que alguém já entrou com o número antigo ANTES da migração não aparece na contagem, porque a entrada devolvia o telefone.
+  Ela volta pelo suporte. E se o número novo já é de outra conta de WhatsApp, a troca não acontece, com a mesma frase de sempre. Se a outra
+  conta é da própria pessoa, ela entra nela e a exclui, ou põe e-mail nesta.
+- **Entre as migrações e o app novo:** no app de antes, entrar, marcar e o resto não dependem desta migração. Muda só trocar o telefone:
+  conta com e-mail continua trocando; conta só de WhatsApp é recusada até o app novo subir, porque a 003497 exige uma liberação que o app de
+  antes não pede, e a pessoa lê "Não conseguimos enviar o SMS agora"; número que já é de outra conta de WhatsApp também é recusado, e ao
+  confirmar o código ela lê "Não conseguimos confirmar agora". Nos três casos a conta fica como estava ou com o número novo, nunca no meio.
+- **Suporte, duas pessoas querem trocar os números entre si:** as duas trocas são recusadas, porque cada número ainda é da outra conta. Uma
+  delas troca primeiro para um terceiro número que seja dela. Aí a outra troca para o número que ficou livre, e a primeira, para o da outra. Sem
+  terceiro número, uma põe e-mail na conta pelo Perfil, para não ficar sem entrada, e as duas falam com a equipe do Brizu.
+- **Suporte, "Não foi possível usar este número":** a frase é a mesma para número de outra conta e número inválido. Peça para conferir o
+  número antes de procurar outra causa. "Muitas tentativas; tente de novo mais tarde." é o limite de uma hora: 10 perguntas na mesma conta
+  ou 200 na mesma internet.
+- **Conferir no servidor:** o app precisa receber o endereço de internet de cada pessoa (`TRUSTED_IP_HEADER` ou `x-forwarded-for`, escrito pelo
+  proxy). Sem isso, só o limite por conta vale, e o log mostra uma vez "o proxy não informa o endereço de internet".
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003513-desfaz-endereco-segue-o-numero.sql`, antes do da 003497.
+
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)
 
 A 003270 deixava a conta ligada à ficha ler o comprovante; com número reciclado, telefone trocado pela equipe ou

@@ -17313,6 +17313,7 @@ export type Database = {
       brizu_codigo_deste_aparelho: { Args: never; Returns: Json }
       brizu_confirmar_pelo_codigo: { Args: { _client: string; _codigo: string; _passar?: boolean }; Returns: string }
       brizu_liberar_troca_de_telefone: { Args: never; Returns: boolean }
+      brizu_numero_serve_para_troca: { Args: { _conta: string; _fone: string; _internet: string }; Returns: string }
       brizu_apagar_deste_aparelho: { Args: never; Returns: string }
       brizu_nome_neste_horario: { Args: { _appointment_id: string; _user_id: string; _sessao: string; _nome: string }; Returns: boolean }
       brizu_exportar_deste_aparelho: { Args: { _user_id: string; _sessao: string }; Returns: Json }

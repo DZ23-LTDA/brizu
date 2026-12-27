@@ -11,6 +11,8 @@
  * no trace (ficam no localStorage do contexto). São de contas de teste, num
  * banco local ou descartável, e expiram; a meta é a senha.
  */
+import type { Page } from "@playwright/test";
+
 import { requireE2EEnv } from "./safety";
 
 export type SessaoSupabase = {
@@ -30,6 +32,17 @@ export type SessaoSupabase = {
  */
 export function chaveDaSessao(urlDoSupabase: string): string {
   return `sb-${new URL(urlDoSupabase).hostname.split(".")[0]}-auth-token`;
+}
+
+/** De quem é a sessão aberta neste navegador, para o e2e que entra pela tela. */
+export async function contaDaSessao(page: Page): Promise<string> {
+  const guardada = await page.evaluate(
+    (chave) => window.localStorage.getItem(chave),
+    chaveDaSessao(urlDoSupabase()),
+  );
+  const id = (JSON.parse(guardada ?? "{}") as { user?: { id?: string } }).user?.id;
+  if (!id) throw new Error("não há sessão neste navegador");
+  return id;
 }
 
 /** Endereço do Supabase (E2E_SUPABASE_URL), sem barra no fim. */

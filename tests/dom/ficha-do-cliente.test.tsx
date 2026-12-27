@@ -12,6 +12,12 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { marca: "banco" } }));
+// ninguém a confirmar nesta ficha (3497)
+vi.mock("@/lib/clientes/titular-da-ficha", async (original) => ({
+  ...(await original<typeof import("@/lib/clientes/titular-da-ficha")>()),
+  titularDaFicha: () => Promise.resolve(null),
+  numeroDaFicha: () => Promise.resolve(null),
+}));
 vi.mock("sonner", () => ({ toast: mocks.toast }));
 vi.mock("@/lib/clientes/ficha-saude-rpc", () => ({
   lerFichaDeSaude: mocks.lerSaude,

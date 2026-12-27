@@ -606,6 +606,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_numero_da_ficha(uuid) FROM PUBLIC, anon, 
 GRANT EXECUTE ON ROUTINE public.brizu_numero_da_ficha(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_numero_recebe(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_numero_recebe(uuid,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_numero_serve_para_troca(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_numero_serve_para_troca(uuid,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_operador_da_agenda(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_operador_da_agenda(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_pacote_devolvido_nao_reativa() FROM PUBLIC, anon, authenticated, service_role;

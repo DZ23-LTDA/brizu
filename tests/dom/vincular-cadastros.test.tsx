@@ -16,7 +16,14 @@ const auth = vi.hoisted(() => ({
   verifyOtp: vi.fn<(params: { phone: string; token: string; type: string }) => Promise<Resposta>>(),
 }));
 
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth } }));
+vi.mock("@/integrations/supabase/client", () => ({
+  // o aparelho é da conta (3497)
+  supabase: { auth, rpc: () => Promise.resolve({ data: true, error: null }) },
+}));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
+vi.mock("@/lib/conta/trocar-telefone.functions", () => ({
+  numeroServeParaTroca: () => Promise.resolve("serve"),
+}));
 
 import { TrocarTelefone } from "@/components/conta/trocar-telefone";
 import { MENSAGEM_SMS_MUITAS_TENTATIVAS } from "@/lib/sms/mensagens";

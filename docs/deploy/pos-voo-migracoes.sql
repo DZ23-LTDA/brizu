@@ -1909,3 +1909,20 @@ select case when exclusao and telefone and desfaz and saidas = 6 and not aberta 
            has_function_privilege('authenticated', 'public.brizu_nome_neste_horario(uuid,uuid,text,text)', 'EXECUTE')
            or has_function_privilege('authenticated', 'public.brizu_aparelho_novo_na_conta(uuid,text)', 'EXECUTE') as aberta
   ) passo239;
+
+-- 251) TRAVA: o endereço segue o número (20261124003513). Dá ERRO se falta ou está desligado um dos gatilhos, se a entrada não confere de
+--      novo, ou se ainda há conta que abre com um número que não é o dela.
+select case when gatilhos = 2 and entrada = 3 and contas = 0 and pergunta then 'ok: número que saiu da conta não abre mais a conta'
+            else ('BLOQUEADOR endereço segue o número: gatilhos=' || gatilhos || ' entrada=' || entrada || ' contas=' || contas || ' pergunta=' || pergunta)::int::text end as resultado
+  from (
+    select (select count(*) from pg_trigger where tgrelid = 'auth.users'::regclass and tgenabled in ('O', 'A')
+              and tgname in ('zz_brizu_endereco_segue_o_numero', 'zz_brizu_troca_solta_o_numero_antigo')) as gatilhos,
+           (select count(*) from (values ('public.brizu_conta_do_whatsapp(text)'), ('public.brizu_entrada_whatsapp(text,text,uuid,text)'),
+                                         ('public.brizu_confirmar_telefone_whatsapp(uuid,text)')) as f (nome)
+             where pg_get_functiondef(to_regprocedure(f.nome)) like '%IS DISTINCT FROM private.brizu_conta_da_entrada_whatsapp(_fone)%') as entrada,
+           (select count(*) from auth.users u where u.email ~ '^wa_[0-9]+@dz23\.local$' and coalesce(u.phone, '') <> '' and u.phone_confirmed_at is not null
+              and u.email <> 'wa_' || regexp_replace(u.phone, '[^0-9]', '', 'g') || '@dz23.local') as contas,
+           has_function_privilege('service_role', 'public.brizu_numero_serve_para_troca(uuid,text,text)', 'EXECUTE')
+           and not has_function_privilege('authenticated', 'public.brizu_numero_serve_para_troca(uuid,text,text)', 'EXECUTE')
+           and not has_function_privilege('anon', 'public.brizu_numero_serve_para_troca(uuid,text,text)', 'EXECUTE') as pergunta
+  ) passo251;

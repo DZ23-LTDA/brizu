@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: Record<string, unknown>) => ({ options: opcoes }),
+  useLocation: () => ({ pathname: "/admin/clientes", searchStr: "" }),
+  useNavigate: () => vi.fn(),
   Link: ({
     children,
     to,
