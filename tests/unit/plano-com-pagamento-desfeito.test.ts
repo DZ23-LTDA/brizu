@@ -599,6 +599,23 @@ describe("cartão: contestação", () => {
     ]);
   });
 
+  it("cada aviso repetido, aberta e perdida: um cancelamento, um registro e um e-mail de cada", async () => {
+    assinar("sub_1", { loja: "loja-1", dona: "ana" });
+    for (const [situacao, tipo] of [
+      ["needs_response", "created"],
+      ["lost", "closed"],
+    ]) {
+      contestar("ch_sub_1_0", situacao);
+      for (let i = 0; i < 3; i++) {
+        expect((await avisarContestacao("ch_sub_1_0", tipo)).status).toBe(200);
+      }
+    }
+    expect(estado.canceladas).toEqual(["sub_1"]);
+    expect(registros()).toHaveLength(1);
+    expect(estado.emails).toHaveLength(2);
+    expect(loja().plan_status).toBe("canceled");
+  });
+
   const daPlataforma = () => estado.emails.filter((e) => e.to === "equipe@exemplo.test");
 
   it("o banco reverte a perda depois do cancelamento: a plataforma é avisada uma vez, com o caminho", async () => {
