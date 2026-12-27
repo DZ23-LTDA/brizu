@@ -1712,6 +1712,12 @@ select case when prosrc like '%a_combinar%' and prosrc like '%v_do_profissional%
             else ('BLOQUEADOR: a função da 20261124003372 continua em uso, tamanho=' || length(prosrc))::int::text end as resultado
   from pg_proc where oid = 'private.brizu_item_da_comanda_registra()'::regprocedure;
 
+-- 183) TRAVA: trocar o profissional pergunta antes de mexer no preço (20261124003443, roteiro item 1.183). Tudo certo = "ok".
+select case when count(*) = 1 and bool_and(p.prosrc like '%VALOR_DIFERENTE%' and p.pronargs = 7)
+              then 'ok: a troca de profissional pergunta o valor'
+            else ('BLOQUEADOR: brizu_mover_atendimento sem a pergunta, ou assinaturas demais: ' || count(*))::int::text end as resultado
+  from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'brizu_mover_atendimento';
+
 -- 102) Contadores de limite vencidos (20261124003322). Dá "ok" quando nenhum contador passou de 2 horas do vencimento;
 --      senão, a rotina brizu-limpeza-baldes-vencidos não está rodando. A folga é de 2 horas
 --      porque ela roda de hora em hora. Só vale 2 horas ou mais depois da migração.

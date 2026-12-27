@@ -44,6 +44,10 @@ describe("pós-voo das migrações", () => {
     expect(trava).toMatch(/coalesce\(string_agg\([\s\S]*'esperadas 4 linhas, vieram '/);
   });
 
+  it("nenhuma trava converte um texto fixo: o banco daria erro ao ler a consulta, mesmo com tudo certo", () => {
+    expect(sql).not.toMatch(/'::int::text/);
+  });
+
   it("confere os quatro papéis com a expectativa das migrações", () => {
     expect(passo1()).toContain(
       "values ('authenticated', true), ('service_role', true), ('anon', false), ('PUBLIC', false)",

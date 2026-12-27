@@ -6,6 +6,7 @@ import {
   ConfirmarConflitoGoogle,
   type MotivoDoAviso,
 } from "@/components/agenda/confirmar-conflito-google";
+import { EscolhaDoValor } from "@/components/agenda/escolha-do-valor";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -26,9 +27,17 @@ import {
   mensagemDoMover,
   type RespostaMover,
 } from "@/lib/agenda-acoes";
+import {
+  argumentosDaEscolha,
+  type EscolhaDoValor as Escolha,
+  type TrocaDeValor,
+} from "@/lib/agenda/troca-de-valor";
 import type { SlotOut } from "@/lib/availability.server";
 import { formatDateBR, formatTimeBR } from "@/lib/comum/format";
 import { diaNaLoja, hojeNaLoja } from "@/lib/shop-clock";
+
+/** O que a equipe já respondeu para ESTE pedido. */
+type Confirmados = { google: boolean; expediente: boolean; valor?: Escolha };
 
 /**
  * Remarcar pelo detalhe do atendimento (A1 da Agenda, G0 de 2026-12-17): dia e
@@ -84,10 +93,12 @@ export function RemarcarAtendimento({
   const [enviando, setEnviando] = useState(false);
   const [recusa, setRecusa] = useState<string | null>(null);
   // o aviso pendente e o que a equipe já confirmou antes dele (expediente e depois Google)
-  const [aviso, setAviso] = useState<{
-    motivo: MotivoDoAviso;
-    confirmados: { google: boolean; expediente: boolean };
-  } | null>(null);
+  const [aviso, setAviso] = useState<{ motivo: MotivoDoAviso; confirmados: Confirmados } | null>(
+    null,
+  );
+  const [escolha, setEscolha] = useState<{ troca: TrocaDeValor; confirmados: Confirmados } | null>(
+    null,
+  );
   // a resposta de uma lista antiga não pode sobrescrever a de um dia escolhido depois
   const pedidoDaLista = useRef(0);
   // um confirmar só por vez, mesmo com dois toques seguidos antes de o estado mudar
@@ -154,7 +165,7 @@ export function RemarcarAtendimento({
     if (aberto && trocar) void carregarProfissionais();
   }, [aberto, trocar, carregarProfissionais]);
 
-  async function remarcar(confirmados: { google: boolean; expediente: boolean }) {
+  async function remarcar(confirmados: Confirmados) {
     if (!escolhido || emAndamento.current) return;
     emAndamento.current = true;
     setEnviando(true);
@@ -170,6 +181,7 @@ export function RemarcarAtendimento({
           _starts_at: escolhido.starts_at,
           _confirmar_google: confirmados.google,
           _confirmar_expediente: confirmados.expediente,
+          ...argumentosDaEscolha(confirmados.valor),
         });
         if (error || !data) throw error ?? new Error("resposta vazia");
         r = data as RespostaMover;
@@ -187,6 +199,11 @@ export function RemarcarAtendimento({
         void carregar();
         return;
       }
+      if (!r.ok && r.code === "VALOR_DIFERENTE" && r.troca) {
+        // nada mudou: a equipe escolhe entre o combinado e o valor novo
+        setEscolha({ troca: r.troca, confirmados });
+        return;
+      }
       const motivo: MotivoDoAviso | null = r.ok
         ? null
         : ehForaDoExpediente(r.code)
@@ -200,7 +217,7 @@ export function RemarcarAtendimento({
         return;
       }
       if (!r.ok) {
-        setRecusa(mensagemDoMover(r.code, fuso, r.ate));
+        setRecusa(mensagemDoMover(r.code, fuso, r.ate, r.minutos));
         setEscolhido(null);
         void carregar();
         return;
@@ -412,6 +429,18 @@ export function RemarcarAtendimento({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {escolha && (
+        <EscolhaDoValor
+          troca={escolha.troca}
+          motivo={`${profEscolhido?.name ?? "O novo profissional"} atende este serviço com outro valor ou outra duração.`}
+          onCancelar={() => setEscolha(null)}
+          onConfirmar={(valor) => {
+            setEscolha(null);
+            void remarcar({ ...escolha.confirmados, valor });
+          }}
+        />
+      )}
 
       <ConfirmarConflitoGoogle
         aberto={aviso !== null}

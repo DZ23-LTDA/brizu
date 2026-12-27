@@ -759,8 +759,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_minhas_gorjetas(uuid) FROM PUBLIC, anon, 
 GRANT EXECUTE ON ROUTINE public.brizu_minhas_gorjetas(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_minhas_sessoes(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_minhas_sessoes(uuid[]) TO authenticated, service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_mover_atendimento(uuid,uuid,timestamp with time zone,boolean,boolean) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_mover_atendimento(uuid,uuid,timestamp with time zone,boolean,boolean) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_mover_atendimento(uuid,uuid,timestamp with time zone,boolean,boolean,text,jsonb) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_mover_atendimento(uuid,uuid,timestamp with time zone,boolean,boolean,text,jsonb) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_mover_horario_para_a_ficha(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_mover_horario_para_a_ficha(uuid,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_movimentar_caixa(uuid,text,integer,text) FROM PUBLIC, anon, authenticated, service_role;

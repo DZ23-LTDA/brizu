@@ -142,6 +142,12 @@ import { LegendaDaAgenda } from "@/components/agenda/legenda-da-agenda";
 import { QuickBookingDialog } from "@/components/agenda/quick-booking-dialog";
 import { useAppointmentsRealtime } from "@/hooks/use-appointments-realtime";
 import { setAppointmentStatusServer } from "@/lib/financeiro/consumption.functions";
+import { EscolhaDoValor } from "@/components/agenda/escolha-do-valor";
+import {
+  argumentosDaEscolha,
+  type EscolhaDoValor as Escolha,
+  type TrocaDeValor,
+} from "@/lib/agenda/troca-de-valor";
 import { PagamentoDoAgendamento } from "@/components/agenda/pagamento-do-agendamento";
 import { ComprovanteDaEquipe } from "@/components/agenda/comprovante-da-equipe";
 import { SessaoDaEquipe } from "@/components/agenda/sessao-da-equipe";
@@ -162,6 +168,8 @@ type PedidoDeMover = {
   tentativa: number;
   /** os avisos que a equipe já confirmou para ESTE movimento */
   confirmados: Record<MotivoDoAviso, boolean>;
+  /** o valor que a equipe escolheu, quando o novo profissional cobra ou demora diferente */
+  valor?: Escolha;
 };
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -397,11 +405,17 @@ function AgendaPage() {
   const [moverAviso, setMoverAviso] = useState<{ p: PedidoDeMover; motivo: MotivoDoAviso } | null>(
     null,
   );
+  // troca de profissional com outro valor ou duração: a equipe escolhe
+  const [escolhaDoValor, setEscolhaDoValor] = useState<{
+    p: PedidoDeMover;
+    troca: TrocaDeValor;
+  } | null>(null);
   // conta os arrastes (ver PedidoDeMover.tentativa)
   const tentativaDeMoverRef = useRef(0);
   // trocar de loja esquece o aviso pendente (a repetição também confere a loja)
   useEffect(() => {
     setMoverAviso(null);
+    setEscolhaDoValor(null);
   }, [shop?.id]);
   const appointmentsLoadVersionRef = useRef(0);
   const blocksLoadVersionRef = useRef(0);
@@ -1138,6 +1152,7 @@ function AgendaPage() {
         _starts_at: p.inicio,
         _confirmar_google: p.confirmados.google,
         _confirmar_expediente: p.confirmados.expediente,
+        ...argumentosDaEscolha(p.valor),
       });
       if (error || !data) throw error ?? new Error("resposta vazia");
       r = data as RespostaMover;
@@ -1154,6 +1169,11 @@ function AgendaPage() {
       return;
     }
     if (!mountedRef.current) return;
+    if (!r.ok && r.code === "VALOR_DIFERENTE" && r.troca) {
+      // nada mudou: a equipe escolhe. Só o arraste mais recente pergunta, como nos avisos abaixo
+      if (p.tentativa === tentativaDeMoverRef.current) setEscolhaDoValor({ p, troca: r.troca });
+      return;
+    }
     const motivo: MotivoDoAviso | null = r.ok
       ? null
       : ehForaDoExpediente(r.code)
@@ -1169,7 +1189,7 @@ function AgendaPage() {
       return;
     }
     if (r.ok) toast.success("Agendamento movido");
-    else toast.error(mensagemDoMover(r.code, fuso, r.ate));
+    else toast.error(mensagemDoMover(r.code, fuso, r.ate, r.minutos));
     load();
   }
 
@@ -1289,6 +1309,26 @@ function AgendaPage() {
         }
         aoFechar={() => void navegar({ to: "/admin/agenda", search: {}, replace: true })}
       />
+      {escolhaDoValor && (
+        <EscolhaDoValor
+          troca={escolhaDoValor.troca}
+          motivo="O novo profissional atende este serviço com outro valor ou outra duração."
+          onCancelar={() => {
+            setEscolhaDoValor(null);
+            load();
+          }}
+          onConfirmar={(valor) => {
+            const { p } = escolhaDoValor;
+            setEscolhaDoValor(null);
+            if (p.tentativa !== tentativaDeMoverRef.current) {
+              toast.error("A agenda mudou no meio da operação. O agendamento não foi movido.");
+              load();
+              return;
+            }
+            void moverNoBanco({ ...p, valor });
+          }}
+        />
+      )}
       <ConfirmarConflitoGoogle
         aberto={moverAviso !== null}
         acao="mover"

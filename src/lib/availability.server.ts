@@ -103,7 +103,7 @@ export function opcoesDaRemarcacao(
   },
   dateISO: string,
   userId: string,
-): ComputeOpts | null {
+): (ComputeOpts & { durationMinutes: number }) | null {
   const duracaoMs = new Date(apt.ends_at).getTime() - new Date(apt.starts_at).getTime();
   if (!Number.isFinite(duracaoMs) || duracaoMs <= 0) return null;
   return {

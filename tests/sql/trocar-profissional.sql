@@ -36,8 +36,8 @@ DECLARE
   v_id uuid; x record;
 BEGIN
   SET LOCAL session_replication_role = replica;
-  INSERT INTO auth.users (id, email)
-  SELECT u, 'prova-troca-' || u || '@teste.invalid'
+  INSERT INTO auth.users (id, email, email_confirmed_at)
+  SELECT u, 'prova-troca-' || u || '@teste.invalid', now()
     FROM unnest(ARRAY[v_dona, v_recep, v_beto_u, v_colega_u, v_dona_b, v_dona_s]) AS u;
   INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
   VALUES (ARRAY['barbearia'], v_dona, 'Prova troca A', 'prova-troca-a-' || replace(v_dona::text, '-', ''), now() + interval '10 days')
@@ -239,6 +239,195 @@ BEGIN
   PERFORM pg_temp.confere(e.autor = pg_temp.id('recep'), 'o evento diz quem fez');
 END $$;
 
+-- ===== o preço combinado não muda sozinho (20261124003443)
+RESET SESSION AUTHORIZATION;
+DO $$
+DECLARE v_loja uuid; v_corte uuid; v_mechas uuid; v_iva uuid; v_id uuid; x record;
+BEGIN
+  SELECT shop_id, service_id INTO v_loja, v_corte FROM public.appointments WHERE id = pg_temp.id('T7');
+  INSERT INTO public.professionals (shop_id, name, active) VALUES (v_loja, 'Iva', true) RETURNING id INTO v_iva;
+  INSERT INTO public.services (shop_id, name, price, duration_minutes, preco_tipo)
+  VALUES (v_loja, 'Mechas', 200, 60, 'a_partir_de') RETURNING id INTO v_mechas;
+  -- a Iva cobra 120 e leva 90 minutos no Corte; nas Mechas, a partir de 250, no mesmo tempo
+  INSERT INTO public.professional_services (shop_id, professional_id, service_id, price, duration_minutes)
+  VALUES (v_loja, v_iva, v_corte, 120, 90), (v_loja, v_iva, v_mechas, 250, NULL), (v_loja, pg_temp.id('beto'), v_mechas, NULL, NULL);
+  INSERT INTO ids VALUES ('iva', v_iva);
+  UPDATE public.professionals SET commission_pct = 10 WHERE id = v_iva;
+  SET LOCAL session_replication_role = replica;
+  FOR x IN SELECT * FROM (VALUES ('V1', 0, false, 70), ('V2', 3, false, 80), ('V3', 6, true, 200), ('V4', 9, false, 80), ('V5', 12, false, 80), ('V6', 15, false, 80),
+    ('V7', 18, false, 60), ('V8', 21, false, 70), ('V9', 24, false, 80), ('V10', 27, false, 80)) AS t(n, h, mechas, preco) LOOP
+    INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price, preco_a_confirmar)
+    SELECT v_loja, pg_temp.id('beto'), CASE WHEN x.mechas THEN v_mechas ELSE v_corte END, a.client_id,
+           date_trunc('day', now()) + interval '3 days' + x.h * interval '1 hour', date_trunc('day', now()) + interval '3 days' + (x.h + 1) * interval '1 hour',
+           'confirmed', x.preco, x.mechas
+      FROM public.appointments a WHERE a.id = pg_temp.id('T7')
+    RETURNING id INTO v_id;
+    INSERT INTO ids VALUES (x.n, v_id);
+  END LOOP;
+  -- a Iva ocupada 75 minutos depois do começo de V4: cabe em 60, não em 90
+  INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price)
+  SELECT a.shop_id, v_iva, a.service_id, a.client_id, a.starts_at + interval '75 minutes', a.starts_at + interval '2 hours', 'confirmed', 80
+    FROM public.appointments a WHERE a.id = pg_temp.id('V4');
+  -- V5 pago online: 100, com 0 devolvido. V6 com comanda aberta
+  INSERT INTO public.customer_payments (shop_id, appointment_id, amount_cents, method, status, provider)
+  VALUES (v_loja, pg_temp.id('V5'), 10000, 'PIX', 'PAID', 'WOOVI');
+  INSERT INTO public.comandas (shop_id, appointment_id) VALUES (v_loja, pg_temp.id('V6'));
+  SET LOCAL session_replication_role = origin;
+END $$;
+CREATE FUNCTION pg_temp.troca(_n text, _valor text DEFAULT NULL, _visto jsonb DEFAULT NULL, _prof text DEFAULT 'iva') RETURNS jsonb
+LANGUAGE plpgsql AS $f$
+DECLARE r jsonb;
+BEGIN
+  PERFORM pg_temp.como(pg_temp.id('dona'));
+  r := public.brizu_mover_atendimento(pg_temp.id(_n), pg_temp.id(_prof), pg_temp.inicio(_n), true, true, _valor, _visto);
+  RESET ROLE;
+  RETURN r;
+END $f$;
+-- quem atende, valor, marca e minutos gravados
+CREATE FUNCTION pg_temp.como_ficou(_n text) RETURNS text LANGUAGE sql STABLE SECURITY DEFINER AS $f$
+  SELECT p.name || ':' || trim_scale(a.price) || ':' || a.preco_a_confirmar || ':' || round(extract(epoch FROM a.ends_at - a.starts_at) / 60)
+    FROM public.appointments a JOIN public.professionals p ON p.id = a.professional_id WHERE a.id = (SELECT id FROM ids WHERE nome = _n) $f$;
+CREATE FUNCTION pg_temp.motivo(_n text) RETURNS text LANGUAGE sql STABLE SECURITY DEFINER AS $f$
+  SELECT motivo FROM public.appointment_status_history WHERE appointment_id = (SELECT id FROM ids WHERE nome = _n) AND evento = 'horario' $f$;
+GRANT EXECUTE ON FUNCTION pg_temp.troca(text, text, jsonb, text), pg_temp.como_ficou(text), pg_temp.motivo(text) TO PUBLIC;
+SET LOCAL SESSION AUTHORIZATION authenticator;
+DO $$
+DECLARE r jsonb; t jsonb; c text;
+BEGIN
+  -- pergunta e não grava
+  r := pg_temp.troca('V1');
+  PERFORM pg_temp.confere(r ->> 'code' = 'VALOR_DIFERENTE'
+    AND (r -> 'troca') @> '{"valor_atual":70,"valor_novo":120,"tipo_novo":"fixo","muda_valor":true,"minutos_atual":60,"minutos_novo":90,"muda_minutos":true,"pago":0}',
+    'V1 devia perguntar com os dois valores, veio ' || r::text);
+  PERFORM pg_temp.confere(pg_temp.como_ficou('V1') = 'Beto:70:false:60', 'V1 mudou sem escolha: ' || pg_temp.como_ficou('V1'));
+  -- a escolha só vale para o que a tela mostrou: qualquer um dos números que mudou pergunta de novo
+  t := r -> 'troca';
+  FOREACH c IN ARRAY ARRAY['valor_atual', 'valor_novo', 'minutos_novo', 'pago'] LOOP
+    PERFORM pg_temp.confere(pg_temp.troca('V1', 'manter', t || jsonb_build_object(c, 1)) ->> 'code' = 'VALOR_DIFERENTE', c || ' visto antigo devia perguntar de novo');
+  END LOOP;
+  PERFORM pg_temp.confere(pg_temp.troca('V1', 'usar') ->> 'code' = 'VALOR_DIFERENTE', 'escolha sem o que foi visto devia perguntar de novo');
+  PERFORM pg_temp.confere(pg_temp.troca('V1', 'outro', t) ->> 'code' = 'DADOS_INVALIDOS', 'escolha que não existe');
+  -- manter: o combinado fica, a duração é a da Iva, e o histórico conta
+  r := pg_temp.troca('V1', 'manter', t);
+  PERFORM pg_temp.confere((r ->> 'ok')::boolean AND pg_temp.como_ficou('V1') = 'Iva:70:false:90', 'manter: ' || r::text || ' ' || pg_temp.como_ficou('V1'));
+  PERFORM pg_temp.confere(pg_temp.motivo('V1') = 'valor mantido em R$ 70,00; o do novo profissional seria R$ 120,00', 'histórico do manter: ' || coalesce(pg_temp.motivo('V1'), 'nada'));
+  -- repetir o mesmo pedido não é erro; quem queria o outro valor fica sabendo que a troca já foi feita sem ele
+  PERFORM pg_temp.confere((pg_temp.troca('V1', 'manter', t) ->> 'idempotente')::boolean, 'repetir o manter');
+  PERFORM pg_temp.confere(pg_temp.troca('V1', 'usar', t) ->> 'code' = 'JA_TROCADO', 'outra pessoa já trocou mantendo o valor');
+  -- usar
+  r := pg_temp.troca('V2', 'usar', pg_temp.troca('V2') -> 'troca');
+  PERFORM pg_temp.confere((r ->> 'ok')::boolean AND pg_temp.como_ficou('V2') = 'Iva:120:false:90', 'usar: ' || r::text || ' ' || pg_temp.como_ficou('V2'));
+  PERFORM pg_temp.confere(pg_temp.motivo('V2') = 'valor trocado de R$ 80,00 para R$ 120,00', 'histórico do usar: ' || coalesce(pg_temp.motivo('V2'), 'nada'));
+  -- a partir de, ainda por confirmar: usar troca o mínimo e continua por confirmar
+  r := pg_temp.troca('V3');
+  PERFORM pg_temp.confere(r ->> 'code' = 'VALOR_DIFERENTE' AND NOT (r -> 'troca' ->> 'muda_minutos')::boolean, 'V3 devia perguntar só o valor, veio ' || r::text);
+  r := pg_temp.troca('V3', 'usar', r -> 'troca');
+  PERFORM pg_temp.confere((r ->> 'ok')::boolean AND pg_temp.como_ficou('V3') = 'Iva:250:true:60', 'a partir de: ' || r::text || ' ' || pg_temp.como_ficou('V3'));
+  -- o conflito é conferido com a duração nova, antes de perguntar
+  r := pg_temp.troca('V4');
+  PERFORM pg_temp.confere(r ->> 'code' = 'HORARIO_OCUPADO' AND r ->> 'minutos' = '90', 'V4 não cabe em 90 minutos, veio ' || r::text);
+  -- pago online aparece, e nada é devolvido
+  r := pg_temp.troca('V5');
+  PERFORM pg_temp.confere((r -> 'troca' ->> 'pago')::numeric = 100, 'V5 devia mostrar o pago, veio ' || r::text);
+  -- com comanda, o preço não está em jogo: pergunta só a duração, e "usar" não passa
+  r := pg_temp.troca('V6');
+  PERFORM pg_temp.confere(r ->> 'code' = 'VALOR_DIFERENTE' AND NOT (r -> 'troca' ->> 'muda_valor')::boolean, 'V6 com comanda, veio ' || r::text);
+  PERFORM pg_temp.confere(pg_temp.troca('V6', 'usar', r -> 'troca') ->> 'code' = 'VALOR_DIFERENTE', 'V6: usar com comanda aberta');
+  r := pg_temp.troca('V6', 'manter', r -> 'troca');
+  PERFORM pg_temp.confere((r ->> 'ok')::boolean AND pg_temp.como_ficou('V6') = 'Iva:80:false:90' AND pg_temp.motivo('V6') IS NULL, 'V6 manter: ' || pg_temp.como_ficou('V6'));
+  -- desconto combinado e cadastro igual nos dois: troca sem perguntar, e o desconto fica
+  r := pg_temp.troca('V7', _prof => 'colega');
+  PERFORM pg_temp.confere((r ->> 'ok')::boolean AND pg_temp.como_ficou('V7') = 'Colega:60:false:60' AND pg_temp.motivo('V7') IS NULL, 'desconto com cadastro igual: ' || r::text || ' ' || pg_temp.como_ficou('V7'));
+  -- desfazer depois do manter: pergunta de novo (70 combinado, 80 no cadastro do Beto), e o combinado volta com a duração dele
+  r := pg_temp.troca('V8', 'manter', pg_temp.troca('V8') -> 'troca');
+  PERFORM pg_temp.confere(pg_temp.como_ficou('V8') = 'Iva:70:false:90', 'V8 com a Iva: ' || pg_temp.como_ficou('V8'));
+  r := pg_temp.troca('V8', _prof => 'beto');
+  PERFORM pg_temp.confere((r -> 'troca') @> '{"valor_atual":70,"valor_novo":80,"minutos_atual":90,"minutos_novo":60}', 'V8 desfeito devia perguntar, veio ' || r::text);
+  r := pg_temp.troca('V8', 'manter', r -> 'troca', 'beto');
+  PERFORM pg_temp.confere((r ->> 'ok')::boolean AND pg_temp.como_ficou('V8') = 'Beto:70:false:60', 'V8 desfeito: ' || r::text || ' ' || pg_temp.como_ficou('V8'));
+  -- desfazer depois do usar: o valor de antes volta só com "usar"
+  r := pg_temp.troca('V9', 'usar', pg_temp.troca('V9') -> 'troca');
+  -- outra pessoa, com a pergunta ainda aberta, escolheu manter 80 e levar para outro horário: não pode dizer que deu certo
+  t := '{"valor_atual":80,"atual_a_confirmar":false,"valor_novo":120,"tipo_novo":"fixo"}';
+  PERFORM pg_temp.como(pg_temp.id('dona'));
+  r := public.brizu_mover_atendimento(pg_temp.id('V9'), pg_temp.id('iva'), pg_temp.inicio('V9') + interval '30 minutes', true, true, 'manter', t);
+  RESET ROLE;
+  PERFORM pg_temp.confere(r ->> 'code' = 'JA_TROCADO' AND pg_temp.como_ficou('V9') = 'Iva:120:false:90', 'V9 já trocado por outra pessoa, veio ' || r::text);
+  -- se as duas escolheram o mesmo valor, só falta mudar o horário
+  PERFORM pg_temp.como(pg_temp.id('dona'));
+  r := public.brizu_mover_atendimento(pg_temp.id('V9'), pg_temp.id('iva'), pg_temp.inicio('V9') + interval '30 minutes', true, true, 'usar', t);
+  RESET ROLE;
+  PERFORM pg_temp.confere((r ->> 'ok')::boolean AND pg_temp.como_ficou('V9') = 'Iva:120:false:90', 'V9 com a mesma escolha, veio ' || r::text);
+  r := pg_temp.troca('V9', _prof => 'beto');
+  PERFORM pg_temp.confere((r -> 'troca') @> '{"valor_atual":120,"valor_novo":80}', 'V9 desfeito devia perguntar, veio ' || r::text);
+  r := pg_temp.troca('V9', 'usar', r -> 'troca', 'beto');
+  PERFORM pg_temp.confere((r ->> 'ok')::boolean AND pg_temp.como_ficou('V9') = 'Beto:80:false:60', 'V9 desfeito: ' || r::text || ' ' || pg_temp.como_ficou('V9'));
+END $$;
+
+-- ===== quem vê os dois valores e troca, papel por papel
+RESET SESSION AUTHORIZATION;
+DO $$
+DECLARE v_loja uuid; v_loja_b uuid; n text;
+BEGIN
+  SELECT shop_id INTO v_loja FROM public.appointments WHERE id = pg_temp.id('V10');
+  SELECT id INTO v_loja_b FROM public.shops WHERE owner_id = pg_temp.id('dona_b');
+  FOREACH n IN ARRAY ARRAY['socia', 'admin', 'gerente', 'cliente', 'estranho', 'ex_recep', 'recep_b'] LOOP
+    INSERT INTO ids VALUES (n, gen_random_uuid());
+    INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (pg_temp.id(n), 'prova-troca-' || pg_temp.id(n) || '@teste.invalid', now());
+  END LOOP;
+  INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
+    (v_loja, pg_temp.id('socia'), 'owner'), (v_loja, pg_temp.id('admin'), 'admin'), (v_loja, pg_temp.id('gerente'), 'manager'),
+    (v_loja, pg_temp.id('ex_recep'), 'reception'), (v_loja_b, pg_temp.id('recep_b'), 'reception');
+  DELETE FROM public.shop_members WHERE shop_id = v_loja AND user_id = pg_temp.id('ex_recep');
+  -- o atendimento é do próprio cliente
+  INSERT INTO ids SELECT 'ficha', client_id FROM public.appointments WHERE id = pg_temp.id('V10');
+  SET LOCAL session_replication_role = replica;
+  UPDATE public.clients SET auth_user_id = pg_temp.id('cliente') WHERE id = pg_temp.id('ficha');
+  SET LOCAL session_replication_role = origin;
+END $$;
+SET LOCAL SESSION AUTHORIZATION authenticator;
+DO $$
+DECLARE r jsonb; t jsonb; q text; ficou text;
+BEGIN
+  t := pg_temp.troca('V10') -> 'troca';
+  FOREACH q IN ARRAY ARRAY['dona', 'socia', 'admin', 'gerente', 'recep'] LOOP
+    PERFORM pg_temp.como(pg_temp.id(q));
+    r := public.brizu_mover_atendimento(pg_temp.id('V10'), pg_temp.id('iva'), pg_temp.inicio('V10'), true, true);
+    PERFORM pg_temp.confere(r ->> 'code' = 'VALOR_DIFERENTE', q || ' devia ver os dois valores, veio ' || r::text);
+    -- troca de verdade, desfeita para a próxima pessoa
+    BEGIN
+      r := public.brizu_mover_atendimento(pg_temp.id('V10'), pg_temp.id('iva'), pg_temp.inicio('V10'), true, true, 'usar', t);
+      ficou := pg_temp.como_ficou('V10');
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+    RESET ROLE;
+    PERFORM pg_temp.confere((r ->> 'ok')::boolean AND ficou = 'Iva:120:false:90', q || ' devia trocar, veio ' || r::text || ' ' || ficou);
+  END LOOP;
+  FOREACH q IN ARRAY ARRAY['beto_u', 'colega_u', 'cliente', 'estranho', 'ex_recep', 'dona_b', 'recep_b'] LOOP
+    PERFORM pg_temp.como(pg_temp.id(q));
+    r := public.brizu_mover_atendimento(pg_temp.id('V10'), pg_temp.id('iva'), pg_temp.inicio('V10'), true, true);
+    PERFORM pg_temp.confere(r = '{"ok":false,"code":"NAO_ENCONTRADO"}', q || ' não vê valor nenhum, veio ' || r::text);
+    r := public.brizu_mover_atendimento(pg_temp.id('V10'), pg_temp.id('iva'), pg_temp.inicio('V10'), true, true, 'usar', t);
+    RESET ROLE;
+    PERFORM pg_temp.confere(r ->> 'code' = 'NAO_ENCONTRADO' AND pg_temp.como_ficou('V10') = 'Beto:80:false:60', q || ' não troca, veio ' || r::text);
+  END LOOP;
+END $$;
+
+-- a comissão é de quem atendeu, sobre o valor escolhido
+RESET SESSION AUTHORIZATION;
+DO $$
+DECLARE v text;
+BEGIN
+  -- quem conclui é o servidor
+  PERFORM set_config('request.jwt.claims', '', true);
+  UPDATE public.appointments SET status = 'completed' WHERE id IN (pg_temp.id('V1'), pg_temp.id('V2'));
+  SELECT string_agg(i.nome || ':' || p.name || ':' || trim_scale(c.amount), ' ' ORDER BY i.nome) INTO v
+    FROM public.commissions c JOIN ids i ON i.id = c.appointment_id JOIN public.professionals p ON p.id = c.professional_id;
+  PERFORM pg_temp.confere(v = 'V1:Iva:7 V2:Iva:12', 'comissão depois da troca (manter 70, usar 120): ' || coalesce(v, 'nenhuma'));
+END $$;
+SET LOCAL SESSION AUTHORIZATION authenticator;
+
 -- detalhes corrompido (id com 36 caracteres de hex e hífen fora do formato de uuid): o histórico segue sem erro e sem nomes
 RESET SESSION AUTHORIZATION;
 DO $$
@@ -264,8 +453,8 @@ END $$;
 RESET SESSION AUTHORIZATION;
 DO $$
 BEGIN
-  PERFORM pg_temp.confere(NOT has_function_privilege('anon', 'public.brizu_mover_atendimento(uuid, uuid, timestamptz, boolean, boolean)', 'EXECUTE')
-    AND has_function_privilege('authenticated', 'public.brizu_mover_atendimento(uuid, uuid, timestamptz, boolean, boolean)', 'EXECUTE'),
+  PERFORM pg_temp.confere(NOT has_function_privilege('anon', 'public.brizu_mover_atendimento(uuid, uuid, timestamptz, boolean, boolean, text, jsonb)', 'EXECUTE')
+    AND has_function_privilege('authenticated', 'public.brizu_mover_atendimento(uuid, uuid, timestamptz, boolean, boolean, text, jsonb)', 'EXECUTE'),
     'só authenticated executa brizu_mover_atendimento');
   RAISE NOTICE 'OK: trocar o profissional';
 END $$;

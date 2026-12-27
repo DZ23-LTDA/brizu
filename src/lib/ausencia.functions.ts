@@ -165,6 +165,7 @@ const RECUSA_DO_HORARIO: Record<string, string> = {
   FORA_DO_EXPEDIENTE: "Está fora do horário de funcionamento. Mova pela agenda.",
   CONFLITO_GOOGLE: "A agenda do Google desse profissional está ocupada. Mova pela agenda.",
   PROFISSIONAL_NAO_ATENDE: "Esse profissional não faz o serviço.",
+  VALOR_DIFERENTE: "Esse profissional atende com outro valor ou outra duração. Mova pela agenda.",
   LOJA_SOMENTE_LEITURA: "Os lançamentos estão pausados neste estabelecimento.",
   SEM_COMO_AVISAR: "Não há como avisar por aqui. Avise por telefone.",
   signal_owner_only: "Só a dona ou a sócia pode cancelar com devolução.",

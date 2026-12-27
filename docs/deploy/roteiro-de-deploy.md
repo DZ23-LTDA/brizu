@@ -3484,6 +3484,17 @@ Serviço "a combinar" nunca entra, porque não há valor para comparar.
 - **Depois da migração:** o passo 182 do `pos-voo-migracoes.sql` responde `ok`.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003442-desfaz-preco-sem-valor-fixo-nao-e-diferenca.sql`.
 
+### 1.183 Trocar o profissional pergunta o valor (migração 003443)
+
+Quando o novo profissional cobra ou demora diferente, a agenda mostra os dois valores e pergunta "Manter" ou "Usar". O preço
+combinado só muda com a escolha, que fica no histórico. A tela avisa se o cliente já pagou mais que o novo valor; nada é devolvido.
+Na lista "Horários para resolver" (003563) não há escolha: quem cobra ou demora diferente é recusado, com o caminho da agenda.
+
+- **Ordem:** depois da 003389 e antes da 003527 e da 003549, com o app parado: ela troca trechos de `brizu_mover_atendimento` e de
+  `brizu_preco_a_confirmar`, e para se não achar um deles.
+- **Depois da migração:** o passo 183 do `pos-voo-migracoes.sql` responde `ok`.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003443-desfaz-valor-na-troca-de-profissional.sql`.
+
 ### 1.70 Devolução no livro, valor retido e "Cancelar e devolver" numa transação (migração 003156)
 
 Devolver um pagamento online não mudava o Financeiro, e o sinal que ficava na falta ou no cancelamento não aparecia.

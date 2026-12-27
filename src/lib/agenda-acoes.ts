@@ -4,6 +4,7 @@
  * chegada. `authenticated` só lê
  * appointments; quem decide é o banco, a tela só explica a resposta.
  */
+import type { TrocaDeValor } from "@/lib/agenda/troca-de-valor";
 import { MENSAGEM_LOJA_SOMENTE_LEITURA } from "@/lib/loja/loja-somente-leitura";
 import { horarioNaLoja } from "@/lib/shop-clock";
 
@@ -15,8 +16,18 @@ export type RespostaMover =
       ends_at: string;
       professional_id: string;
     }
-  /** `ate`: até quando vale a reserva de pagamento (HORARIO_RESERVADO_PAGAMENTO). */
-  | { ok: false; code: string; status?: string; ate?: string };
+  /**
+   * `ate`: até quando vale a reserva de pagamento (HORARIO_RESERVADO_PAGAMENTO). `minutos`: a duração com o novo
+   * profissional, quando ela muda e o horário não coube. `troca`: o que perguntar à equipe (VALOR_DIFERENTE).
+   */
+  | {
+      ok: false;
+      code: string;
+      status?: string;
+      ate?: string;
+      minutos?: number;
+      troca?: TrocaDeValor;
+    };
 
 /**
  * Impasse de travas no banco (40P01, deadlock): o Postgres derrubou uma de duas
@@ -83,10 +94,21 @@ export function ehForaDoExpediente(code: string | null | undefined): boolean {
 }
 
 /** Texto para cada recusa de brizu_mover_atendimento. */
-export function mensagemDoMover(code: string, fuso: string, ate?: string | null): string {
+export function mensagemDoMover(
+  code: string,
+  fuso: string,
+  ate?: string | null,
+  minutos?: number,
+): string {
+  // o horário parece livre na grade: diz que é a duração nova que não cabe
+  if (minutos && (code === "HORARIO_OCUPADO" || code === "BLOQUEADO")) {
+    return `Com esse profissional o atendimento leva ${minutos} minutos, e a agenda não está livre por esse tempo.`;
+  }
   switch (code) {
     case "HORARIO_RESERVADO_PAGAMENTO":
       return mensagemDeReservaDePagamento(fuso, ate);
+    case "JA_TROCADO":
+      return "Outra pessoa já fez essa troca, com outro valor. Confira o valor no atendimento.";
     case "CONFLITO_GOOGLE":
       return MENSAGEM_CONFLITO_GOOGLE;
     case "FORA_DO_EXPEDIENTE":

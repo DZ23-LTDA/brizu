@@ -367,6 +367,8 @@ const CODIGO_MOVER: Record<string, string> = {
   PROFISSIONAL_INVALIDO: "professional_required",
   // o destino não faz o serviço do atendimento (20261124003025)
   PROFISSIONAL_NAO_ATENDE: "professional_service_mismatch",
+  // ela não troca o profissional: só chega aqui se alguém trocou entre a prévia e o clique (20261124003443)
+  VALOR_DIFERENTE: "try_again",
   SEM_SESSAO: "not_authorized",
   DADOS_INVALIDOS: "invalid_date",
 };

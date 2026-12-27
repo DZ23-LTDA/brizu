@@ -471,6 +471,43 @@ describe("Trocar profissional no detalhe", () => {
     expect(aoRemarcar).not.toHaveBeenCalled();
   });
 
+  it("valor ou duração diferente: pergunta antes de gravar, e a resposta segue pelos avisos seguintes", async () => {
+    const troca = {
+      valor_atual: 80,
+      atual_a_confirmar: false,
+      valor_novo: 120,
+      tipo_novo: "fixo",
+      muda_valor: true,
+      minutos_atual: 60,
+      minutos_novo: 90,
+      muda_minutos: true,
+      pago: 0,
+    };
+    mocks.rpc
+      .mockResolvedValueOnce({ data: { ok: false, code: "VALOR_DIFERENTE", troca }, error: null })
+      .mockResolvedValueOnce({ data: { ok: false, code: "FORA_DO_EXPEDIENTE" }, error: null });
+    montarTroca();
+    const dialogo = await abrirTroca();
+    fireEvent.click(await within(dialogo).findByRole("button", { name: "Duda" }));
+    fireEvent.click(await within(dialogo).findByRole("button", { name: "10:00" }));
+    await act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: "Trocar para Duda às 10:00" }));
+    });
+    expect(mocks.rpc.mock.calls[0][1]).not.toHaveProperty("_valor");
+    fireEvent.click(await screen.findByRole("radio", { name: /^Usar/, hidden: true }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Confirmar troca", hidden: true }));
+    });
+    const escolhido = { _valor: "usar", _visto: troca };
+    expect(mocks.rpc.mock.calls[1][1]).toMatchObject(escolhido);
+    expect(aoRemarcar).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Marcar mesmo assim", hidden: true }));
+    });
+    expect(mocks.rpc.mock.calls[2][1]).toMatchObject({ ...escolhido, _confirmar_expediente: true });
+    expect(aoRemarcar).toHaveBeenCalledOnce();
+  });
+
   it("sem outro profissional que faça o serviço: avisa, sem botão de escolha", async () => {
     mocks.profissionais.mockResolvedValue({ profissionais: [] });
     montarTroca();

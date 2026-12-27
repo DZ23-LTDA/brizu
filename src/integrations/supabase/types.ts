@@ -19491,6 +19491,8 @@ export type Database = {
           _confirmar_google?: boolean
           _professional_id: string
           _starts_at: string
+          _valor?: string
+          _visto?: Json
         }
         Returns: Json
       }

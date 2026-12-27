@@ -136,6 +136,13 @@ INSERT INTO public.customer_payments (shop_id, appointment_id, amount_cents, sta
 VALUES (pg_temp.id('loja'), pg_temp.id('h3'), 2000, 'PAID', 'STRIPE', 'CARD');
 SET LOCAL session_replication_role = origin;
 
+-- o atendimento, o histórico dele e os avisos na fila
+CREATE FUNCTION pg_temp.tudo_do_h1() RETURNS jsonb LANGUAGE sql SECURITY DEFINER AS $f$
+  SELECT jsonb_build_array(to_jsonb(a), (SELECT count(*) FROM public.appointment_status_history h WHERE h.appointment_id = a.id),
+                           (SELECT count(*) FROM public.domain_events), (SELECT count(*) FROM public.outbox_events))
+    FROM public.appointments a WHERE a.id = (SELECT i.id FROM ids i WHERE i.nome = 'h1')
+$f$;
+
 SET LOCAL SESSION AUTHORIZATION authenticator;
 DO $$
 DECLARE q text; r text; v jsonb; v_lista text; v_cancela text;
@@ -157,8 +164,14 @@ BEGIN
     PERFORM pg_temp.confere(pg_temp.como(q, v_cancela) = 'signal_owner_only', q || ' cancelou com sinal pago');
   END LOOP;
 
-  r := pg_temp.como('recepcao', format('SELECT public.brizu_mover_atendimento(%L, %L, %L, true, true) ->> ''ok''',
+  -- o Caio cobra outro valor e leva outro tempo: sem a escolha da equipe, o banco recusa e nada é gravado (003443)
+  v := pg_temp.tudo_do_h1();
+  r := pg_temp.como('recepcao', format('SELECT public.brizu_mover_atendimento(%L, %L, %L)::text',
     pg_temp.id('h1'), pg_temp.id('agenda_caio'), date_trunc('minute', now()) + interval '24 hours'));
+  PERFORM pg_temp.confere(r::jsonb ->> 'code' = 'VALOR_DIFERENTE', 'passou sem perguntar o valor: ' || coalesce(r, 'nada'));
+  PERFORM pg_temp.confere(v = pg_temp.tudo_do_h1(), 'a recusa gravou alguma coisa');
+  r := pg_temp.como('recepcao', format('SELECT public.brizu_mover_atendimento(%L, %L, %L, true, true, ''manter'', %L) ->> ''ok''',
+    pg_temp.id('h1'), pg_temp.id('agenda_caio'), date_trunc('minute', now()) + interval '24 hours', r::jsonb -> 'troca'));
   PERFORM pg_temp.confere(r = 'true', 'não passou para o Caio: ' || coalesce(r, 'nada'));
   r := pg_temp.como('recepcao', format('SELECT ok::text FROM public.cancel_appointment(%L)', pg_temp.id('h2')));
   PERFORM pg_temp.confere(r = 'true', 'não cancelou');

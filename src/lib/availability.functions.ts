@@ -270,7 +270,24 @@ export const getRescheduleAvailability = createServerFn({ method: "POST" })
         await import("@/lib/agenda/profissionais-para-troca.server");
       const lista = await profissionaisParaTroca(context.userId, apt);
       if (!lista.some((p) => p.id === data.professionalId)) throw new Error("forbidden");
-      return computeShopAvailability({ ...opcoes, professionalId: data.professionalId });
+      // a duração do novo profissional: com a antiga, a lista oferecia horário que o banco recusa
+      const { lerValorDoServico } = await import("@/lib/agenda/valor-do-servico.server");
+      const { minutosDepoisDaTroca } = await import("@/lib/agenda/troca-de-valor");
+      const onde = { shopId: apt.shop_id, serviceId: apt.service_id };
+      const [atual, novo] = await Promise.all([
+        lerValorDoServico({ ...onde, professionalId: apt.professional_id }),
+        lerValorDoServico({ ...onde, professionalId: data.professionalId }),
+      ]);
+      if (!atual.ok || !novo.ok) throw new Error("valor_do_servico_indisponivel");
+      return computeShopAvailability({
+        ...opcoes,
+        professionalId: data.professionalId,
+        durationMinutes: minutosDepoisDaTroca(
+          opcoes.durationMinutes,
+          atual.valor?.duration_minutes,
+          novo.valor?.duration_minutes,
+        ),
+      });
     }
     return computeShopAvailability(opcoes);
   });
