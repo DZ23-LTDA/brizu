@@ -139,6 +139,7 @@ import { useAppointmentsRealtime } from "@/hooks/use-appointments-realtime";
 import { setAppointmentStatusServer } from "@/lib/financeiro/consumption.functions";
 import { PagamentoDoAgendamento } from "@/components/agenda/pagamento-do-agendamento";
 import { ComprovanteDaEquipe } from "@/components/agenda/comprovante-da-equipe";
+import { SessaoDaEquipe } from "@/components/agenda/sessao-da-equipe";
 import { PedidoDeAvaliacao } from "@/components/agenda/pedido-de-avaliacao";
 
 /**
@@ -1904,6 +1905,9 @@ function ApptCard({
             <div className="mt-2">
               <PagamentoDoAgendamento appointmentId={a.id} situacao={a.status} />
               <ComprovanteDaEquipe key={a.id} appointmentId={a.id} />
+              {a.status === "completed" && Number(a.price) === 0 ? (
+                <SessaoDaEquipe agendamentoId={a.id} />
+              ) : null}
             </div>
           ) : null}
         </div>

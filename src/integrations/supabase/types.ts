@@ -17756,6 +17756,22 @@ export type Database = {
         Args: { _ids: string[] }
         Returns: string[]
       }
+      brizu_minha_sessao: {
+        Args: { _appointment_id: string }
+        Returns: Json
+      }
+      brizu_minhas_sessoes: {
+        Args: { _ids: string[] }
+        Returns: string[]
+      }
+      brizu_sessao_da_comanda: {
+        Args: { _comanda_id: string }
+        Returns: Json
+      }
+      brizu_sessao_pela_equipe: {
+        Args: { _appointment_id: string }
+        Returns: Json
+      }
       brizu_operador_da_agenda: {
         Args: { _shop_id: string; _user_id: string }
         Returns: boolean

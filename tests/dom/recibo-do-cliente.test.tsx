@@ -9,7 +9,8 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: banco.rpc } 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { ReciboDoCliente } from "@/components/app/recibo-do-cliente";
-import { agendamentosComRecibo } from "@/lib/cliente/recibo";
+import { BotaoDaSessao } from "@/components/comandas/comprovante-de-sessao";
+import { agendamentosComRecibo, agendamentosComSessao, lerMinhaSessao } from "@/lib/cliente/recibo";
 
 const RESPOSTA = {
   estabelecimento: "Salão da Bia",
@@ -83,6 +84,20 @@ describe("recibo na conta do cliente", () => {
     );
   });
 
+  it("sessão de pacote no recibo: linha de R$ 0,00 com o pacote, e o total não muda", async () => {
+    banco.rpc.mockResolvedValue({
+      data: {
+        ...RESPOSTA,
+        pacote: { servico: "Barba", pacote: "Dez barbas", sessao: 3, total: 10 },
+      },
+      error: null,
+    });
+    abrir();
+    await within(await screen.findByRole("dialog")).findByText("Total");
+    expect(texto()).toContain("1× Barba, pago pelo pacote Dez barbasR$ 0,00");
+    expect(texto()).toContain("TotalR$ 50,00");
+  });
+
   it("sem recibo para esta conta: diz isso, sem inventar valores", async () => {
     banco.rpc.mockResolvedValue({ data: null, error: null });
     abrir();
@@ -104,5 +119,68 @@ describe("recibo na conta do cliente", () => {
     });
     expect((await agendamentosComRecibo(ids)).size).toBe(0);
     expect(banco.rpc).toHaveBeenCalledTimes(2);
+  });
+});
+
+const SESSAO = {
+  estabelecimento: "Salão da Bia",
+  razao_social: null,
+  cnpj: "11222333000181",
+  fuso: "America/Sao_Paulo",
+  inicio: "2026-12-20T15:00:00Z",
+  profissional: "Ana",
+  servico: "Barba",
+  pacote: "Dez barbas",
+  sessao: 3,
+  total: 10,
+};
+
+function abrirSessao() {
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <BotaoDaSessao agendamentoId="ag-2" ler={() => lerMinhaSessao("ag-2")} />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Comprovante da sessão" }));
+}
+
+describe("comprovante da sessão de pacote", () => {
+  it("diz serviço, profissional, data, número da sessão e que não há valor; não se chama recibo", async () => {
+    banco.rpc.mockResolvedValue({ data: SESSAO, error: null });
+    abrirSessao();
+    await within(await screen.findByRole("dialog")).findAllByText(/Sessão 3 de 10/);
+    const t = texto();
+    expect(t).toContain("Barba em 20/12/2026 às 12:00");
+    expect(t).toContain("Atendimento com Ana");
+    expect(t).toContain(
+      "Sessão 3 de 10 do pacote Dez barbas. Sem valor a pagar neste atendimento.",
+    );
+    expect(t).toContain("Não é nota fiscal.");
+    expect(t).not.toMatch(/recibo|R\$/i);
+  });
+
+  it("devolvida ou de outra conta (o banco responde vazio): não há comprovante", async () => {
+    banco.rpc.mockResolvedValue({ data: null, error: null });
+    abrirSessao();
+    await screen.findByText(/Não há comprovante de sessão/);
+    expect(texto()).not.toContain("Sessão 3");
+  });
+
+  it("falha de leitura não é 'não há'", async () => {
+    banco.rpc.mockResolvedValue({ data: null, error: { message: "rede" } });
+    abrirSessao();
+    await screen.findByText(/Não foi possível carregar o comprovante/);
+  });
+
+  it("a lista de sessões e a de recibos são perguntas separadas", async () => {
+    banco.rpc.mockResolvedValue({ data: ["a1"], error: null });
+    await agendamentosComSessao(["a1"]);
+    await agendamentosComRecibo(["a1"]);
+    expect(banco.rpc.mock.calls.map((c) => c[0])).toEqual([
+      "brizu_minhas_sessoes",
+      "brizu_meus_recibos",
+    ]);
   });
 });

@@ -20,6 +20,8 @@ import { lerComprovantePelaEquipe } from "@/lib/cliente/comprovante";
 import { ReciboImpresso } from "@/components/comandas/recibo-impresso";
 import { lerDevolucoes } from "@/lib/financeiro/devolver-no-balcao";
 import { lerEmitenteDaComanda } from "@/lib/financeiro/emitente";
+import { itemDoPacote } from "@/lib/comum/sessao-de-pacote";
+import { lerSessaoDaComanda } from "@/lib/financeiro/sessao-de-pacote";
 import { linhasDoRecibo, type ComandaDoRecibo } from "@/lib/financeiro/recibo-da-comanda";
 
 type Props = {
@@ -73,8 +75,10 @@ function Conteudo({ comanda, podeConfigurar, fuso, acesso }: Props) {
           emAndamento += c.emAndamentoCentavos;
         }
       }
+      const pacote = comanda.agendamentoId ? await lerSessaoDaComanda(comanda.id) : null;
       const emitidoEm = new Date().toISOString();
       return {
+        pacote,
         emitente,
         linhas: linhasDoRecibo(comanda, { devolucoes, estornado, emAndamento }),
         emitidoEm,
@@ -85,7 +89,7 @@ function Conteudo({ comanda, podeConfigurar, fuso, acesso }: Props) {
   if (leitura.isError) {
     return (
       <AvisoDeErro
-        mensagem="Não foi possível conferir os dados, as devoluções e os estornos, então o recibo não foi gerado."
+        mensagem="Não foi possível conferir os dados, o pacote, as devoluções e os estornos, então o recibo não foi gerado."
         onTentar={() => void leitura.refetch()}
         tentando={leitura.isFetching}
       />
@@ -100,12 +104,12 @@ function Conteudo({ comanda, podeConfigurar, fuso, acesso }: Props) {
     );
   }
 
-  const { emitente, linhas, emitidoEm } = leitura.data;
+  const { pacote, emitente, linhas, emitidoEm } = leitura.data;
   return (
     <>
       <ReciboImpresso
         {...emitente}
-        comanda={comanda}
+        comanda={pacote ? { ...comanda, itens: [itemDoPacote(pacote), ...comanda.itens] } : comanda}
         fuso={fuso}
         linhas={linhas}
         emitidoEm={emitidoEm}

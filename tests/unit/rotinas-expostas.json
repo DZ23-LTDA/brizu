@@ -641,6 +641,13 @@
       "arquivo": "src/lib/cliente/recibo.ts"
     }
   },
+  "brizu_minha_sessao": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/recibo.ts"
+    }
+  },
   "brizu_minhas_confirmacoes": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -653,6 +660,13 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/cliente/ids-de-cliente-do-usuario.ts"
+    }
+  },
+  "brizu_minhas_sessoes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/recibo.ts"
     }
   },
   "brizu_movimentar_caixa": {
@@ -790,6 +804,20 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/financeiro/relatorio.ts"
+    }
+  },
+  "brizu_sessao_da_comanda": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/sessao-de-pacote.ts"
+    }
+  },
+  "brizu_sessao_pela_equipe": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/sessao-de-pacote.ts"
     }
   },
   "brizu_sessao_viva": {

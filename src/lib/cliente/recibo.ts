@@ -6,6 +6,11 @@ import {
   type ComandaDoRecibo,
   type LinhaDoRecibo,
 } from "@/lib/financeiro/recibo-da-comanda";
+import {
+  itemDoPacote,
+  type ComprovanteDeSessao,
+  type SessaoDePacote,
+} from "@/lib/comum/sessao-de-pacote";
 
 export type ReciboDoCliente = {
   estabelecimento: string;
@@ -21,6 +26,7 @@ type Resposta = {
   razao_social: string | null;
   cnpj: string | null;
   fuso: string;
+  pacote?: SessaoDePacote | null;
   comanda: Omit<
     Parameters<typeof comandaDoRecibo>[0],
     "appointment_id" | "client" | "professional"
@@ -52,7 +58,7 @@ export async function lerMeuRecibo(agendamentoId: string): Promise<ReciboDoClien
     razaoSocial: r.razao_social,
     cnpj: r.cnpj,
     fuso: r.fuso,
-    comanda,
+    comanda: r.pacote ? { ...comanda, itens: [itemDoPacote(r.pacote), ...comanda.itens] } : comanda,
     linhas: linhasDoRecibo(comanda, {
       devolucoes: r.devolucoes.map((d) => ({ ...d, desfeitaEm: null })),
       estornado: r.estornado_cents,
@@ -61,13 +67,33 @@ export async function lerMeuRecibo(agendamentoId: string): Promise<ReciboDoClien
   };
 }
 
+export async function lerMinhaSessao(agendamentoId: string): Promise<ComprovanteDeSessao | null> {
+  const { data, error } = await supabase.rpc("brizu_minha_sessao", {
+    _appointment_id: agendamentoId,
+  });
+  if (error) throw error;
+  return data as unknown as ComprovanteDeSessao | null;
+}
+
 /** Quais destes agendamentos têm recibo. Falha devolve conjunto vazio: o botão é um extra. */
-export async function agendamentosComRecibo(ids: string[]): Promise<Set<string>> {
+export function agendamentosComRecibo(ids: string[]): Promise<Set<string>> {
+  return emBlocos("brizu_meus_recibos", ids);
+}
+
+/** Quais destes têm comprovante de sessão de pacote. */
+export function agendamentosComSessao(ids: string[]): Promise<Set<string>> {
+  return emBlocos("brizu_minhas_sessoes", ids);
+}
+
+async function emBlocos(
+  funcao: "brizu_meus_recibos" | "brizu_minhas_sessoes",
+  ids: string[],
+): Promise<Set<string>> {
   const unicos = [...new Set(ids)];
   if (unicos.length === 0) return new Set();
   const com = new Set<string>();
   for (let i = 0; i < unicos.length; i += 100) {
-    const { data, error } = await supabase.rpc("brizu_meus_recibos", {
+    const { data, error } = await supabase.rpc(funcao, {
       _ids: unicos.slice(i, i + 100),
     });
     if (error || !Array.isArray(data)) return new Set();

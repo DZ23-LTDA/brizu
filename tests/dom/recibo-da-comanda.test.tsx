@@ -8,7 +8,9 @@ const banco = vi.hoisted(() => ({
   devolucoes: vi.fn(),
   online: vi.fn(),
   emitente: vi.fn(),
+  pacote: vi.fn(),
 }));
+vi.mock("@/lib/financeiro/sessao-de-pacote", () => ({ lerSessaoDaComanda: banco.pacote }));
 vi.mock("@/lib/financeiro/emitente", () => ({ lerEmitenteDaComanda: banco.emitente }));
 vi.mock("@/lib/financeiro/devolver-no-balcao", () => ({ lerDevolucoes: banco.devolucoes }));
 vi.mock("@/lib/cliente/comprovante", () => ({ lerComprovantePelaEquipe: banco.online }));
@@ -51,6 +53,7 @@ const texto = () => (screen.getByRole("dialog").textContent ?? "").replace(/\s/g
 
 beforeEach(() => {
   banco.devolucoes.mockResolvedValue({ devolucoes: [] });
+  banco.pacote.mockResolvedValue(null);
   banco.online.mockResolvedValue({ ok: true, comprovantes: [] });
   banco.emitente.mockResolvedValue({
     estabelecimento: "Salão da Bia",
@@ -103,6 +106,26 @@ describe("recibo da comanda", () => {
     expect(t).toContain(
       "TotalR$ 50,00Pago pela internetR$ 20,00Pago no local (PIX)R$ 30,00Emitido em",
     );
+  });
+
+  it("sessão de pacote: o serviço sai com R$ 0,00 e o nome do pacote, sem mudar o total", async () => {
+    banco.pacote.mockResolvedValue({
+      servico: "Barba",
+      pacote: "Dez barbas",
+      sessao: 3,
+      total: 10,
+    });
+    abrir();
+    await within(await screen.findByRole("dialog")).findByText("Total");
+    const t = texto();
+    expect(t).toContain("1× Barba, pago pelo pacote Dez barbasR$ 0,00");
+    expect(t).toContain("SubtotalR$ 60,00DescontoR$ 10,00TotalR$ 50,00");
+  });
+
+  it("sem conseguir conferir o pacote, não há recibo", async () => {
+    banco.pacote.mockRejectedValue(new Error("rede"));
+    abrir();
+    await screen.findByText(/o recibo não foi gerado/);
   });
 
   it("sem conseguir ler as devoluções, não há recibo", async () => {
