@@ -192,7 +192,7 @@ function RepetirMetas({
     <div className="flex flex-wrap items-center gap-3 text-sm">
       <p className="text-muted-foreground">
         {quantas === 1
-          ? `1 profissional tinha meta em ${anterior} e ainda não tem neste mês.`
+          ? `Um profissional tinha meta em ${anterior} e ainda não tem neste mês.`
           : `${quantas} profissionais tinham meta em ${anterior} e ainda não têm neste mês.`}
       </p>
       <Button size="sm" variant="outline" disabled={repetindo} onClick={() => void repetir()}>
