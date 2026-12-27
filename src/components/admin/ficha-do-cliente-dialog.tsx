@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { ConfirmacaoDoNumero } from "@/components/admin/confirmacao-do-numero";
+import { ConfirmacaoPeloCodigo } from "@/components/admin/confirmacao-pelo-codigo";
 import { ConfirmacaoDoTitular } from "@/components/admin/confirmacao-do-titular";
 import { FichaDeSaude } from "@/components/admin/ficha-de-saude";
 import { Button } from "@/components/ui/button";
@@ -435,6 +436,7 @@ export function FichaDoClienteDialog({
                 </DialogFooter>
               </form>
               <ConfirmacaoDoTitular fichaId={dados.id} fuso={fuso} />
+              <ConfirmacaoPeloCodigo fichaId={dados.id} />
               <ConfirmacaoDoNumero fichaId={dados.id} />
             </TabsContent>
 

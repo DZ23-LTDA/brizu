@@ -143,6 +143,9 @@ BEGIN
   --   - brizu_devolver_conta_pela_plataforma (20261124003445): só a super administração, com
   --     segundo fator, entrada recente, lista conferida e motivo; religa as fichas da própria
   --     conta guardada.
+  --   - brizu_confirmar_pelo_codigo (20261124003497): só a gestão, com escrita, com o código
+  --     que o aparelho da pessoa mostra e a segunda confirmação; muda a conta da ficha e
+  --     só põe o telefone que essa conta já provou.
   -- Qualquer outra nessa lista precisa de revisão (pode contornar o gatilho do
   -- R4 ou ligar conta sem prova).
   PERFORM pg_temp.confere(
@@ -164,7 +167,8 @@ BEGIN
      SELECT coalesce(array_agg(DISTINCT f.oid::regprocedure::text ORDER BY f.oid::regprocedure::text)
                        FILTER (WHERE f.oid NOT IN ('public.brizu_ficha_corrigir_telefone(uuid,text)'::regprocedure,
                                                    'public.brizu_conciliacao_da_loja(uuid)'::regprocedure,
-                                                   'public.brizu_devolver_conta_pela_plataforma(uuid,text[],text)'::regprocedure)), '{}')
+                                                   'public.brizu_devolver_conta_pela_plataforma(uuid,text[],text)'::regprocedure,
+                                                   'public.brizu_confirmar_pelo_codigo(uuid,text,boolean)'::regprocedure)), '{}')
        FROM w JOIN f ON f.oid = w.oid
       WHERE f.prosecdef
         AND (has_function_privilege('anon', f.oid, 'EXECUTE')
@@ -177,6 +181,7 @@ BEGIN
     NOT has_function_privilege('anon', 'public.brizu_ficha_corrigir_telefone(uuid,text)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.brizu_conciliacao_da_loja(uuid)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.brizu_devolver_conta_pela_plataforma(uuid,text[],text)', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'public.brizu_confirmar_pelo_codigo(uuid,text,boolean)', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.brizu_ficha_corrigir_telefone(uuid,text)', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.brizu_conciliacao_da_loja(uuid)', 'EXECUTE'),
     'as funções da lista devem ser só de authenticated, nunca de anon');

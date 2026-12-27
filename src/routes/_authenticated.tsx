@@ -6,7 +6,9 @@ import { AvisoSenhaRedefinida } from "@/components/aviso-senha-redefinida";
 import { AceiteDosTermos } from "@/components/conta/aceite-dos-termos";
 import { ConfirmeQueEVoce } from "@/components/conta/confirme-que-e-voce";
 import { FaixaDeResgate } from "@/components/conta/faixa-de-resgate";
+import { FaixaDoAparelho } from "@/components/conta/faixa-do-aparelho";
 import { FaixaDoNumero } from "@/components/conta/faixa-do-numero";
+import { useAparelhoApresentado } from "@/hooks/use-aparelho-apresentado";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { privatePageMeta } from "@/lib/conteudo/seo";
@@ -18,6 +20,7 @@ export const Route = createFileRoute("/_authenticated")({
 
 function AuthenticatedLayout() {
   const { user, loading } = useRequireAuth();
+  const apresentado = useAparelhoApresentado(user?.id);
   const {
     contexts,
     active,
@@ -46,7 +49,7 @@ function AuthenticatedLayout() {
     }
   }, [loading, ctxLoading, ctxErro, user, contexts, active, setActive, navigate]);
 
-  if (loading || !user) {
+  if (loading || !user || !apresentado) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -60,6 +63,7 @@ function AuthenticatedLayout() {
       <AvisoSenhaRedefinida userId={user.id} />
       <FaixaDeResgate userId={user.id} />
       <FaixaDoNumero userId={user.id} />
+      <FaixaDoAparelho userId={user.id} />
       <AceiteDosTermos
         userId={user.id}
         lojas={

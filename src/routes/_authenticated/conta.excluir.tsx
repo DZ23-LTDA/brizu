@@ -19,7 +19,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
-import { explicarEspera, SEM_APARELHO } from "@/lib/conta/pedido-do-numero";
+import { ApagarDesteAparelho } from "@/components/conta/apagar-deste-aparelho";
+import { COMO_CONFIRMAR, SEM_APARELHO } from "@/lib/conta/pedido-do-numero";
 import { segredoSePuder } from "@/lib/conta/reconhecer-aparelho";
 
 export const Route = createFileRoute("/_authenticated/conta/excluir")({
@@ -41,7 +42,7 @@ function ExcluirContaPage() {
     null,
   );
   const [reautenticar, setReautenticar] = useState(false);
-  const [espera, setEspera] = useState<string | null>(null);
+  const [aConfirmar, setAConfirmar] = useState(false);
 
   const pode = confirmacao.trim() === PALAVRA && !enviando;
 
@@ -66,8 +67,8 @@ function ExcluirContaPage() {
         setReautenticar(true);
         return;
       }
-      if (r.resultado === "espera") {
-        setEspera(explicarEspera(r.liberaEm));
+      if (r.resultado === "a_confirmar") {
+        setAConfirmar(true);
         return;
       }
       if (r.resultado === "aparelho_desconhecido") {
@@ -104,15 +105,21 @@ function ExcluirContaPage() {
     );
   }
 
-  if (espera !== null) {
+  if (aConfirmar) {
     return (
       <div className="mx-auto max-w-md p-4">
-        <Card className="space-y-3 p-6" role="status">
-          <h1 className="text-xl font-bold">A conta ainda não foi excluída</h1>
-          <p className="text-sm text-muted-foreground">{espera}</p>
-          <p className="text-sm text-muted-foreground">
-            Depois do prazo, abra esta tela de novo e confirme a exclusão.
-          </p>
+        <Card className="space-y-3 p-6">
+          <div role="status" className="space-y-3">
+            <h1 className="text-xl font-bold">A conta não foi excluída</h1>
+            <p className="text-sm text-muted-foreground">
+              Para excluir a conta inteira, este aparelho precisa ser confirmado. {COMO_CONFIRMAR}
+            </p>
+            <p className="text-sm text-muted-foreground">
+              Se preferir, apague só o que você fez neste aparelho. O que o estabelecimento guarda
+              sobre os seus atendimentos você pede a ele, no Perfil.
+            </p>
+          </div>
+          <ApagarDesteAparelho />
         </Card>
       </div>
     );

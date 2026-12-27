@@ -46,6 +46,7 @@ vi.mock("@/integrations/supabase/client", () => {
 const USUARIO = vi.hoisted(() => ({
   atual: { user: { id: "u1", phone: "" } as { id: string; phone?: string } },
 }));
+vi.mock("@/components/conta/cartao-do-aparelho", () => ({ CartaoDoAparelho: () => null }));
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => USUARIO.atual }));
 vi.mock("@/components/perfil/foto-de-perfil", () => ({ FotoDePerfil: () => null }));
 vi.mock("@/components/conta/cartao-excluir-conta", () => ({ CartaoExcluirConta: () => null }));

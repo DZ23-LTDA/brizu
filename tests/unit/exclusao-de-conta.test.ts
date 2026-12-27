@@ -33,7 +33,7 @@ const m = vi.hoisted(() => ({
   contaExiste: true,
   prorrogaOk: true,
   liberadas: [] as string[],
-  numero: { situacao: "liberado" } as { situacao: string; liberaEm?: string },
+  numero: { situacao: "liberado" } as { situacao: string },
 }));
 vi.mock("@/lib/conta/pedido-do-numero.server", () => ({
   liberarPeloNumero: async () => m.numero,
@@ -410,10 +410,7 @@ describe("excluirMinhaConta", () => {
   });
 
   it.each([
-    [
-      { situacao: "espera", liberaEm: "2027-01-10T15:00:00Z" },
-      { resultado: "espera", liberaEm: "2027-01-10T15:00:00Z" },
-    ],
+    [{ situacao: "a_confirmar" }, { resultado: "a_confirmar" }],
     [{ situacao: "aparelho_desconhecido" }, { resultado: "aparelho_desconhecido" }],
   ])("ataque: quem herdou o número não apaga a conta na hora (%j)", async (numero, esperado) => {
     montar();

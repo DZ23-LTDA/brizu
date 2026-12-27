@@ -126,7 +126,6 @@ describe("entrar com número de conta que tem e-mail, em aparelho novo", () => {
 
 describe("faixa do número", () => {
   const pedido = {
-    acao: "email",
     pedido_em: "2027-01-03T15:00:00.123456+00:00",
     libera_em: "2027-01-10T15:00:00Z",
     meu: false,
@@ -175,10 +174,10 @@ describe("faixa do número", () => {
     m.respostas.brizu_situacao_do_numero = {
       sem_porta: false,
       numero_saiu: false,
-      pedido: { ...pedido, acao: "exclusao" },
+      pedido: { ...pedido, libera_em: "2027-01-12T15:00:00Z" },
     };
     fireEvent.click(botao);
-    expect(await screen.findByText(/excluir a sua conta/)).toBeTruthy();
+    expect(await screen.findByText(/12\/01\/2027/)).toBeTruthy();
     expect(toast.warning).toHaveBeenCalled();
     expect(toast.success).not.toHaveBeenCalled();
   });
@@ -199,12 +198,13 @@ describe("faixa do número", () => {
   });
 });
 
-it("excluir em aparelho novo: a tela diz que nada foi excluído e até quando esperar", async () => {
-  m.excluir.mockResolvedValue({ resultado: "espera", liberaEm: "2027-01-10T15:00:00Z" });
+it("excluir em aparelho a confirmar: nada foi excluído, e a tela diz o que dá para fazer", async () => {
+  m.excluir.mockResolvedValue({ resultado: "a_confirmar" });
   render(<Excluir />);
   fireEvent.change(screen.getByLabelText(/Para confirmar/), { target: { value: "EXCLUIR" } });
   fireEvent.click(screen.getByRole("button", { name: "Excluir minha conta" }));
-  expect(await screen.findByText("A conta ainda não foi excluída")).toBeTruthy();
-  expect(screen.getByRole("status").textContent).toContain("10/01/2027");
+  expect(await screen.findByText("A conta não foi excluída")).toBeTruthy();
+  expect(screen.getByRole("status").textContent).toContain("no aparelho que você já usava");
+  expect(screen.getByRole("button", { name: "Apagar o que fiz neste aparelho" })).toBeTruthy();
   expect(m.sair).not.toHaveBeenCalled();
 });

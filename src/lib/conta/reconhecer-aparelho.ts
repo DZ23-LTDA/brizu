@@ -35,12 +35,21 @@ export function segredoSePuder(): string | undefined {
   }
 }
 
-let emAndamento: string | null = null;
+let emAndamento: { sessao: string; fim: Promise<void> } | null = null;
 
-export async function reconhecerAparelho(cliente: Cliente, tokenDeAcesso: string): Promise<void> {
+/** Termina quando o banco já sabe que aparelho é este: antes disso, a conta só de WhatsApp lê como num aparelho a confirmar. */
+export function reconhecerAparelho(cliente: Cliente, tokenDeAcesso: string): Promise<void> {
   const sessao = conteudoDoToken(tokenDeAcesso).session_id;
-  if (typeof sessao !== "string" || emAndamento === sessao) return;
-  emAndamento = sessao;
+  if (typeof sessao !== "string") return Promise.resolve();
+  if (emAndamento?.sessao === sessao) return emAndamento.fim;
+  const fim = apresentar(cliente, sessao).finally(() => {
+    if (emAndamento?.fim === fim) emAndamento = null;
+  });
+  emAndamento = { sessao, fim };
+  return fim;
+}
+
+async function apresentar(cliente: Cliente, sessao: string): Promise<void> {
   try {
     if (localStorage.getItem(CHAVE_DA_SESSAO) === sessao) return;
     const { error } = await cliente.rpc("brizu_reconhecer_aparelho", {
@@ -49,7 +58,5 @@ export async function reconhecerAparelho(cliente: Cliente, tokenDeAcesso: string
     if (!error) localStorage.setItem(CHAVE_DA_SESSAO, sessao);
   } catch {
     // armazenamento bloqueado ou rede: tenta de novo na próxima página
-  } finally {
-    if (emAndamento === sessao) emAndamento = null;
   }
 }

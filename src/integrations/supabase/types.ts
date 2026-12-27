@@ -17307,7 +17307,16 @@ export type Database = {
         Args: { _user_id: string; _segredo: string; _acao: string }
         Returns: Json
       }
+      brizu_meu_aparelho: { Args: never; Returns: Json }
+      brizu_aparelho_novo_na_conta: { Args: { _user_id: string; _segredo: string }; Returns: boolean }
+      brizu_responder_aparelho: { Args: { _aparelho: string; _fui_eu: boolean }; Returns: string }
+      brizu_codigo_deste_aparelho: { Args: never; Returns: Json }
+      brizu_confirmar_pelo_codigo: { Args: { _client: string; _codigo: string; _passar?: boolean }; Returns: string }
+      brizu_liberar_troca_de_telefone: { Args: never; Returns: boolean }
+      brizu_apagar_deste_aparelho: { Args: never; Returns: string }
+      brizu_nome_neste_horario: { Args: { _appointment_id: string; _user_id: string; _sessao: string; _nome: string }; Returns: boolean }
       brizu_exportar_deste_aparelho: { Args: { _user_id: string; _sessao: string }; Returns: Json }
+      brizu_sessao_ve: { Args: { _client: string; _em: string }; Returns: boolean }
       brizu_sessao_ve_desde: { Args: never; Returns: string }
       brizu_situacao_do_numero: { Args: { _segredo: string }; Returns: Json }
       brizu_aceitar_termos: { Args: { _versao: number; _tela: string; _shop_id?: string }; Returns: undefined }

@@ -389,6 +389,8 @@ const USUARIO = new Map([
   ["tests/sql/aparelho-a-confirmar.sql", "supabase_admin"],
   // leituras-do-aparelho-a-confirmar: o que a pessoa que herdou o número ainda poderia ler (20261124003496)
   ["tests/sql/leituras-do-aparelho-a-confirmar.sql", "supabase_admin"],
+  // confirmar-o-aparelho: como o aparelho novo é liberado, e o que ele não faz antes disso (20261124003497)
+  ["tests/sql/confirmar-o-aparelho.sql", "supabase_admin"],
   // aceite-dos-termos: versões, quem aceita e pelo quê (20261124003449); troca de sessão e desliga gatilhos para o preparo
   ["tests/sql/aceite-dos-termos.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,

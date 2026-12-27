@@ -56,6 +56,16 @@ export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: bool
     rotulo: "Dados exportados por um aparelho a confirmar",
     sensivel: false,
   },
+  "conta.aparelho_confirmado": {
+    rotulo: "Aparelho confirmado pela própria pessoa",
+    sensivel: false,
+  },
+  "conta.apagou_deste_aparelho": {
+    rotulo: "Apagou o que fez num aparelho a confirmar",
+    sensivel: false,
+  },
+  "ficha.aparelho_aberto": { rotulo: "Ficha aberta num aparelho novo", sensivel: true },
+  "ficha.passada_para_outra_conta": { rotulo: "Ficha passada para outra conta", sensivel: true },
   "lgpd.pedido.criado": { rotulo: "Pedido LGPD criado", sensivel: false },
   "lgpd.pedido.cancelado": { rotulo: "Pedido LGPD cancelado", sensivel: false },
   "lgpd.pedido.encerrado": { rotulo: "Pedido LGPD encerrado", sensivel: false },

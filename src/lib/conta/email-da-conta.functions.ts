@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logger } from "@/lib/infra/logger";
 import { loginRecente } from "@/lib/conta/login-recente";
-import { explicarEspera, SEM_APARELHO } from "@/lib/conta/pedido-do-numero";
+import { COMO_CONFIRMAR, explicarEspera, SEM_APARELHO } from "@/lib/conta/pedido-do-numero";
 
 /**
  * Quem entra só pelo código do WhatsApp põe e-mail e senha na MESMA conta (migração 20261124003378). O código vai para o
@@ -55,6 +55,9 @@ async function esperaDoNumero(
   const r = await liberarPeloNumero(conta, segredo, "email");
   if (r.situacao === "liberado") return null;
   if (r.situacao === "espera") return { ok: false, mensagem: explicarEspera(r.liberaEm) };
+  if (r.situacao === "a_confirmar") {
+    return { ok: false, mensagem: `Este aparelho ainda não foi confirmado. ${COMO_CONFIRMAR}` };
+  }
   return r.situacao === "falha" ? FALHA : { ok: false, mensagem: SEM_APARELHO };
 }
 

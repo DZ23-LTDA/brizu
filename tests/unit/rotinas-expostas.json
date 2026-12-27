@@ -1425,5 +1425,56 @@
       "objeto": "POLICY",
       "nome": "customers read own appointments"
     }
+  },
+  "brizu_sessao_ve": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124003479_brizu_aparelho_a_confirmar.sql",
+      "objeto": "POLICY",
+      "nome": "customers read own appointments"
+    }
+  },
+  "brizu_meu_aparelho": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/conta/meu-aparelho.ts"
+    }
+  },
+  "brizu_responder_aparelho": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/conta/faixa-do-aparelho.tsx"
+    }
+  },
+  "brizu_codigo_deste_aparelho": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/conta/cartao-do-aparelho.tsx"
+    }
+  },
+  "brizu_confirmar_pelo_codigo": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/titular-da-ficha.ts"
+    }
+  },
+  "brizu_liberar_troca_de_telefone": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/conta/trocar-telefone.tsx"
+    }
+  },
+  "brizu_apagar_deste_aparelho": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/conta/apagar-deste-aparelho.tsx"
+    }
   }
 }

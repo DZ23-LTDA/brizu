@@ -14,7 +14,8 @@ const auth = vi.hoisted(() => ({
   signOut: vi.fn<(o: { scope: string }) => Promise<{ error: unknown }>>(),
 }));
 
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth } }));
+const liberar = vi.hoisted(() => vi.fn());
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth, rpc: liberar } }));
 const aviso = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({ toast: { warning: aviso } }));
 
@@ -60,6 +61,7 @@ function digitarNumero(valor: string) {
 
 beforeEach(() => {
   auth.updateUser.mockReset();
+  liberar.mockReset().mockResolvedValue({ data: true, error: null });
   auth.verifyOtp.mockReset();
   auth.signOut.mockReset().mockResolvedValue({ error: null });
   aviso.mockClear();
@@ -70,6 +72,21 @@ afterEach(() => {
 });
 
 describe("Trocar telefone: número novo", () => {
+  it("aparelho a confirmar: não pede o código, e diz como confirmar (3497)", async () => {
+    liberar.mockResolvedValue({ data: false, error: null });
+    renderizar();
+    digitarNumero("(61) 98888-0000");
+    expect(await screen.findByText(/ainda não foi confirmado/)).toBeTruthy();
+    expect(liberar).toHaveBeenCalledWith("brizu_liberar_troca_de_telefone");
+    expect(auth.updateUser).not.toHaveBeenCalled();
+    // o banco não respondeu: também não pede
+    liberar.mockResolvedValue({ data: null, error: { message: "x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Enviar código" }));
+    await waitFor(() => expect(liberar).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText(/ainda não foi confirmado/)).toBeNull());
+    expect(auth.updateUser).not.toHaveBeenCalled();
+  });
+
   it("abrir o diálogo avisa a página (que tira o aviso da troca anterior)", () => {
     renderizar();
     expect(onAbrir).toHaveBeenCalledTimes(1);

@@ -9,6 +9,7 @@ import { novoCodigo, resumoDoCodigo } from "@/lib/conta/codigo-com-segredo.serve
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { sendEmail } from "@/lib/email/send.server";
 import { logger } from "@/lib/infra/logger";
+import { sendPushToUser } from "@/lib/infra/push.server";
 import { PUBLIC_APP_URL } from "@/lib/infra/public-url";
 
 /** Só depois do código certo: antes dele a resposta é a mesma para todos, e ninguém descobre quem administra o quê. */
@@ -20,7 +21,7 @@ export const RECUSA_DE_QUEM_ADMINISTRA = {
 const SEM_SESSAO = { ok: false, error: "falha ao criar sessão" } as const;
 
 export type Entrada =
-  | { ok: true; access_token: string; refresh_token: string }
+  | { ok: true; access_token: string; refresh_token: string; conta: string }
   | { ok: false; code: "CONFIRME_O_EMAIL"; error: string; pedido: string; email: string }
   | typeof RECUSA_DE_QUEM_ADMINISTRA
   | { ok: false; error: string };
@@ -62,7 +63,11 @@ export async function entrarPeloWhatsapp(
     logger.error("[otp] escolha da conta falhou", { codigo: error?.code });
     return SEM_SESSAO;
   }
-  if (r.situacao === "abre") return abrirSessaoDoWhatsapp(phone, r.email);
+  if (r.situacao === "abre") {
+    const entrada = await abrirSessaoDoWhatsapp(phone, r.email);
+    if (entrada.ok) await perguntarSeFoiEla(entrada.conta, aparelho);
+    return entrada;
+  }
   if (r.situacao !== "confirma" || !r.conta) return SEM_SESSAO;
 
   const { checkRateLimit } = await import("@/lib/infra/rate-limit.server");
@@ -91,6 +96,23 @@ export async function entrarPeloWhatsapp(
     pedido,
     email: mascararEmail(r.email),
   };
+}
+
+/** Quem ainda tem o aparelho antigo responde na hora se o novo é seu (20261124003497). Falha aqui não impede a entrada. */
+async function perguntarSeFoiEla(conta: string, aparelho: string | undefined): Promise<void> {
+  const { data, error } = await supabaseAdmin.rpc("brizu_aparelho_novo_na_conta", {
+    _user_id: conta,
+    _segredo: aparelho ?? "",
+  });
+  if (error) logger.error("[otp] não conferiu se o aparelho é novo", { codigo: error.code });
+  if (data !== true) return;
+  await sendPushToUser(conta, {
+    title: "Foi você?",
+    body: "Um aparelho novo entrou na sua conta do Brizu. Abra para responder.",
+    url: "/app",
+  }).catch((e: unknown) =>
+    logger.error("[otp] aviso no aparelho falhou", { erro: (e as Error).name }),
+  );
 }
 
 export async function confirmarEntrada(pedido: string, codigo: string): Promise<Entrada> {
@@ -196,5 +218,6 @@ async function abrirSessaoDoWhatsapp(phone: string, email: string): Promise<Entr
     ok: true,
     access_token: session.session.access_token,
     refresh_token: session.session.refresh_token,
+    conta: link.user.id,
   };
 }

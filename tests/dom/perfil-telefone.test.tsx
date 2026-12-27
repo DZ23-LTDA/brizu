@@ -57,6 +57,7 @@ vi.mock("@/integrations/supabase/client", () => {
 });
 // o mesmo objeto de usuário a cada render, como no app (um novo recarregaria a página)
 const USUARIO = vi.hoisted(() => ({ user: { id: "u1", phone: "5561999990000" } }));
+vi.mock("@/components/conta/cartao-do-aparelho", () => ({ CartaoDoAparelho: () => null }));
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => USUARIO }));
 vi.mock("@/components/perfil/foto-de-perfil", () => ({ FotoDePerfil: () => null }));
 vi.mock("@/components/conta/cartao-excluir-conta", () => ({ CartaoExcluirConta: () => null }));

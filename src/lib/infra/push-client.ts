@@ -148,6 +148,7 @@ type ResultadoAtivar =
         | "no_sw"
         | "not_configured"
         | "subscribe_failed"
+        | "aparelho_a_confirmar"
         | "server_error";
     };
 
@@ -228,6 +229,10 @@ async function ativar(): Promise<ResultadoAtivar> {
         assumir: true,
       },
     });
+    if (!res.ok && res.error === "aparelho_a_confirmar") {
+      if (criadaAgora) await sub.unsubscribe().catch(() => false);
+      return { ok: false, error: res.error };
+    }
     if (!res.ok) throw new Error(`push_subscribe_${res.error}`);
     sincronizado = null; // a próxima conferência regrava em nome de quem está logado
     guardarChave(config.chavePublica);

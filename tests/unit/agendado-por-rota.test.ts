@@ -139,6 +139,25 @@ describe("agendado_por: a conta vem só do token validado (rota pública)", () =
     expect(contaEnviada()).toBeUndefined();
   });
 
+  it("logada: o banco recebe o nome digitado, com a conta e a sessão do token (3497); sem login, não", async () => {
+    const token = `x.${btoa(JSON.stringify({ session_id: "sessao-a" }))}.y`;
+    mocks.getUser.mockResolvedValue({ data: { user: { id: CONTA_A } }, error: null });
+    const nome = () =>
+      (mocks.rpc.mock.calls as Array<[string, Record<string, unknown>]>).filter(
+        ([rotina]) => rotina === "brizu_nome_neste_horario",
+      );
+    expect((await mocks.post({ request: pedido(token) })).status).toBe(201);
+    expect(nome()).toHaveLength(1);
+    expect(nome()[0]![1]).toMatchObject({
+      _appointment_id: "qa-ag",
+      _user_id: CONTA_A,
+      _sessao: "sessao-a",
+    });
+    vi.clearAllMocks();
+    expect((await mocks.post({ request: pedido(null) })).status).toBe(201);
+    expect(nome()).toHaveLength(0);
+  });
+
   it("serviço de login fora: 503 para tentar de novo, sem gravar agendamento", async () => {
     mocks.getUser.mockResolvedValue({ data: { user: null }, error: { status: 500 } });
     const r = await mocks.post({ request: pedido("token-da-a") });

@@ -4,7 +4,12 @@
  */
 import { supabase } from "@/integrations/supabase/client";
 
-export type TitularDaFicha = { restrita: boolean; confirmadaEm: string | null };
+export type TitularDaFicha = {
+  restrita: boolean;
+  confirmadaEm: string | null;
+  /** aparelhos novos em que a gerência abriu esta ficha (20261124003497) */
+  aparelhos: number;
+};
 export type Confirmacao = { loja: string; confirmadaEm: string };
 
 const objeto = (v: unknown): Record<string, unknown> | null =>
@@ -16,6 +21,7 @@ export function lerTitular(bruto: unknown): TitularDaFicha | null {
   return {
     restrita: o.restrita,
     confirmadaEm: typeof o.confirmada_em === "string" ? o.confirmada_em : null,
+    aparelhos: typeof o.aparelhos === "number" ? o.aparelhos : 0,
   };
 }
 
@@ -33,6 +39,23 @@ export async function marcarTitular(fichaId: string, confirmar: boolean) {
   );
   if (error) throw error;
   return lerTitular(data);
+}
+
+/** outra_conta = o código é de quem entrou com outro número: nada mudou, e a tela pergunta antes de passar a ficha. */
+export async function confirmarPeloCodigo(fichaId: string, codigo: string, passar: boolean) {
+  const { data, error } = await supabase.rpc("brizu_confirmar_pelo_codigo", {
+    _client: fichaId,
+    _codigo: codigo,
+    _passar: passar,
+  });
+  if (error) throw error;
+  return data as
+    | "aberta"
+    | "outra_conta"
+    | "passada"
+    | "passada_sem_telefone"
+    | "codigo_invalido"
+    | "muitas_tentativas";
 }
 
 export async function minhasConfirmacoes(): Promise<Confirmacao[]> {

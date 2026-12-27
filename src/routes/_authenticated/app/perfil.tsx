@@ -3,6 +3,7 @@ import { CartaoAvisosEOfertas } from "@/components/conta/cartao-avisos-e-ofertas
 import { CartaoAvisosNoCelular } from "@/components/conta/cartao-avisos-no-celular";
 import { CartaoBaixarMeusDados } from "@/components/conta/cartao-baixar-meus-dados";
 import { CartaoDadosNasLojas } from "@/components/conta/cartao-dados-nas-lojas";
+import { CartaoDoAparelho } from "@/components/conta/cartao-do-aparelho";
 import { CartaoEmailDaConta } from "@/components/conta/cartao-email-da-conta";
 import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
 import { CartaoLembretes } from "@/components/conta/cartao-lembretes";
@@ -254,6 +255,7 @@ function ProfilePage() {
           />
         </Card>
       )}
+      {user && <CartaoDoAparelho userId={user.id} />}
       <CartaoEmailDaConta />
       <CartaoAvisosEOfertas />
       <CartaoLembretes />

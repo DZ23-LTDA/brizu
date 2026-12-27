@@ -1868,7 +1868,7 @@ select case when politica and ficha and email and entrada and not aberta then 'o
   from (
     select exists (select 1 from pg_policies where schemaname = 'public' and tablename = 'appointments'
                     and policyname = 'customers read own appointments' and qual like '%brizu_sessao_ve_desde%') as politica,
-           coalesce(pg_get_functiondef(to_regprocedure('public.brizu_ficha_mostra(uuid,timestamp with time zone)')) like '%brizu_sessao_ve_desde%', false) as ficha,
+           coalesce(pg_get_functiondef(to_regprocedure('public.brizu_ficha_mostra(uuid,timestamp with time zone)')) like '%brizu_sessao_ve(%', false) as ficha,
            exists (select 1 from pg_trigger where tgname = 'zz_brizu_primeiro_email_da_conta' and tgrelid = 'auth.users'::regclass and tgenabled in ('O', 'A')) as email,
            coalesce(pg_get_functiondef(to_regprocedure('public.brizu_entrada_whatsapp(text,text,uuid,text)')) like '%provado_em%', false) as entrada,
            has_function_privilege('anon', 'public.brizu_sessao_ve_desde()', 'EXECUTE') as aberta
@@ -1886,9 +1886,26 @@ select case when funcoes = 0 and visoes = 3 and politicas = 5 and not aberta the
                                          ('public.brizu_contato_das_minhas_lojas()'), ('public.caller_was_served_by_shop(uuid)'),
                                          ('public.politica_de_cancelamento_do_agendamento(uuid)'), ('public.brizu_meus_consentimentos()'),
                                          ('public.brizu_definir_meu_consentimento(uuid,boolean,text)'), ('public.brizu_definir_canal_de_aviso(text,text)')) as f (nome)
-             where coalesce(pg_get_functiondef(to_regprocedure(f.nome)), '') !~ 'brizu_sessao_ve_desde|brizu_ficha_desta_sessao') as funcoes,
+             where coalesce(pg_get_functiondef(to_regprocedure(f.nome)), '') !~ 'brizu_sessao_ve|brizu_ficha_desta_sessao') as funcoes,
            (select count(*) from pg_views where schemaname = 'public' and viewname in ('client_booked_shops', 'client_booked_services', 'client_booked_professionals')
              and definition like '%brizu_sessao_ve_desde%') as visoes,
            (select count(*) from pg_policies where schemaname = 'public' and policyname like 'brizu\_aparelho\_a\_confirmar%' and permissive = 'RESTRICTIVE') as politicas,
            has_function_privilege('authenticated', 'public.brizu_exportar_deste_aparelho(uuid,text)', 'EXECUTE') as aberta
   ) passo238;
+
+-- 239) TRAVA: confirmar o aparelho (20261124003497). Dá ERRO se o aparelho a confirmar ainda exclui a conta ou troca o telefone dela, se
+--      falta uma das saídas, ou se as funções do servidor ficaram abertas à API.
+select case when exclusao and telefone and desfaz and saidas = 6 and not aberta then 'ok: aparelho novo tem como ser confirmado, e não mexe na conta antes disso'
+            else ('BLOQUEADOR confirmar o aparelho: exclusao=' || exclusao || ' telefone=' || telefone || ' desfaz=' || desfaz || ' saidas=' || saidas || ' aberta=' || aberta)::int::text
+       end as resultado
+  from (
+    select coalesce(pg_get_functiondef(to_regprocedure('public.brizu_liberar_pelo_numero(uuid,text,text)')) like '%a_confirmar%', false) as exclusao,
+           coalesce(pg_get_functiondef(to_regprocedure('private.brizu_recusa_por_numero(uuid,text)')) like '%troca_de_telefone_ate%', false) as telefone,
+           coalesce(pg_get_functiondef(to_regprocedure('private.brizu_titular_marcar(uuid,boolean)')) like '%brizu_fichas_do_aparelho%', false) as desfaz,
+           (select count(*) from (values ('public.brizu_meu_aparelho()'), ('public.brizu_responder_aparelho(uuid,boolean)'), ('public.brizu_codigo_deste_aparelho()'),
+                                         ('public.brizu_confirmar_pelo_codigo(uuid,text,boolean)'), ('public.brizu_liberar_troca_de_telefone()'),
+                                         ('public.brizu_apagar_deste_aparelho()')) as f (nome)
+             where has_function_privilege('authenticated', to_regprocedure(f.nome), 'EXECUTE')) as saidas,
+           has_function_privilege('authenticated', 'public.brizu_nome_neste_horario(uuid,uuid,text,text)', 'EXECUTE')
+           or has_function_privilege('authenticated', 'public.brizu_aparelho_novo_na_conta(uuid,text)', 'EXECUTE') as aberta
+  ) passo239;

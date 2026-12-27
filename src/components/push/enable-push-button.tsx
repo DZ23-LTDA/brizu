@@ -11,6 +11,7 @@ import {
   inscricaoComChaveAtual,
 } from "@/lib/infra/push-client";
 import { useAuth } from "@/hooks/use-auth";
+import { COMO_CONFIRMAR } from "@/lib/conta/pedido-do-numero";
 import { platform } from "@/lib/mobile/plataforma";
 import { logger } from "@/lib/infra/logger";
 
@@ -214,6 +215,8 @@ export function EnablePushButton({
           toast.error("Permissão negada. Habilite nas configurações do navegador.");
         } else if (res.error === "unsupported") {
           toast.error("Este navegador não suporta notificações push.");
+        } else if (res.error === "aparelho_a_confirmar") {
+          toast.error(`Este aparelho ainda não foi confirmado. ${COMO_CONFIRMAR}`);
         } else if (res.error === "no_sw") {
           toast.error("Service worker indisponível. Tente recarregar a página.");
         } else if (res.error === "not_configured") {

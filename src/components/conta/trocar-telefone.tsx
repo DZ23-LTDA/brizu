@@ -13,6 +13,7 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 import { soDigitos } from "@/lib/comum/phone";
+import { COMO_CONFIRMAR } from "@/lib/conta/pedido-do-numero";
 import {
   codigoDigitado,
   telefoneLegivel,
@@ -125,7 +126,13 @@ export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: 
     setErro(null);
     let usuario: { phone?: string; new_phone?: string } | null = null;
     let error: ErroDoAuth | null = null;
+    let aConfirmar = false;
     try {
+      // o telefone da conta leva o de todas as fichas: só aparelho confirmado o troca (20261124003497)
+      const liberada = await supabase.rpc("brizu_liberar_troca_de_telefone");
+      if (liberada.error) throw liberada.error;
+      aConfirmar = !liberada.data;
+      if (aConfirmar) return;
       const resposta = await supabase.auth.updateUser({ phone: alvo.paraOAuth });
       usuario = resposta.data.user;
       error = resposta.error;
@@ -134,6 +141,7 @@ export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: 
     } finally {
       emVoo.current = false;
       setEnviando(false);
+      if (aConfirmar) setErro(`Este aparelho ainda não foi confirmado. ${COMO_CONFIRMAR}`);
     }
     if (error) {
       setErro(mensagemAoPedirCodigo(error));

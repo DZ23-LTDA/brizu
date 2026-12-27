@@ -11,6 +11,7 @@
  */
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
+import { conteudoDoToken } from "@/lib/conta/login-recente";
 import { logger } from "@/lib/infra/logger";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
@@ -250,6 +251,17 @@ export const Route = createFileRoute("/api/public/booking")({
             status: mapped.status,
             headers: json(new Headers()),
           });
+        }
+
+        if (row.appointment_id && contaLogada) {
+          // aparelho a confirmar numa ficha de antes: o nome da ficha não muda, e o horário leva o de quem marcou
+          const { error: erroNome } = await supabaseAdmin.rpc("brizu_nome_neste_horario", {
+            _appointment_id: row.appointment_id,
+            _user_id: contaLogada,
+            _sessao: String(conteudoDoToken(bearer ?? "").session_id ?? ""),
+            _nome: body.guest.name,
+          });
+          if (erroNome) logger.error("public_booking_nome_falhou", { code: erroNome.code });
         }
 
         if (row.appointment_id) {

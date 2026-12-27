@@ -14,7 +14,6 @@ type Situacao = {
   sem_porta: boolean;
   numero_saiu: boolean;
   pedido: {
-    acao: "email" | "exclusao";
     pedido_em: string;
     libera_em: string;
     meu: boolean;
@@ -25,12 +24,28 @@ type Situacao = {
 const consultar = () =>
   supabase.rpc("brizu_situacao_do_numero", { _segredo: segredoSePuder() ?? "" });
 
-const CAIXA =
+export const CAIXA =
   "m-3 flex flex-wrap items-center gap-3 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm";
+
+export function NaoFuiEu(props: {
+  aberto: boolean;
+  onFechar: () => void;
+  onConfirmar: () => Promise<void>;
+}) {
+  return (
+    <ConfirmarAcao
+      {...props}
+      titulo="Tirar o número da conta?"
+      descricao="Se não foi você, alguém está com o seu número. Ele sai da conta na hora, e os outros aparelhos e as chaves de acesso também. Este aparelho continua dentro: ponha um e-mail e uma senha em seguida, porque o WhatsApp não abre mais esta conta."
+      rotuloConfirmar="Tirar o número"
+      rotuloCancelar="Voltar"
+    />
+  );
+}
 
 /**
  * Número que pode ter mudado de dono (20261124003447): avisa quem perdeu o telefone da conta, e pergunta ao aparelho mais
- * antigo se foi a pessoa quem pediu para pôr e-mail ou excluir.
+ * antigo se foi a pessoa quem pediu para pôr e-mail.
  */
 export function FaixaDoNumero({ userId }: { userId: string }) {
   const [situacao, setSituacao] = useState<Situacao | null>(null);
@@ -88,7 +103,6 @@ export function FaixaDoNumero({ userId }: { userId: string }) {
 
   if (!situacao) return null;
   const { pedido } = situacao;
-  const oque = pedido?.acao === "exclusao" ? "excluir a sua conta" : "pôr um e-mail na sua conta";
 
   return (
     <>
@@ -123,8 +137,8 @@ export function FaixaDoNumero({ userId }: { userId: string }) {
         <div role="alert" className={CAIXA}>
           <ShieldAlert className="h-5 w-5 shrink-0 text-destructive" aria-hidden="true" />
           <p className="min-w-0 flex-1 basis-60">
-            Pediram em outro aparelho para {oque}. Sem resposta, o pedido libera em{" "}
-            {quandoLibera(pedido.libera_em)}.
+            Pediram em outro aparelho para pôr um e-mail na sua conta. Sem resposta, o pedido libera
+            em {quandoLibera(pedido.libera_em)}.
             {!pedido.posso_responder && " Só um aparelho mais antigo que o do pedido responde."}
           </p>
           {pedido.posso_responder && (
@@ -149,13 +163,9 @@ export function FaixaDoNumero({ userId }: { userId: string }) {
           )}
         </div>
       )}
-      <ConfirmarAcao
+      <NaoFuiEu
         aberto={negando}
         onFechar={() => setNegando(false)}
-        titulo="Tirar o número da conta?"
-        descricao="Se não foi você, alguém está com o seu número. Ele sai da conta na hora, e os outros aparelhos e as chaves de acesso também. Este aparelho continua dentro: ponha um e-mail e uma senha em seguida, porque o WhatsApp não abre mais esta conta."
-        rotuloConfirmar="Tirar o número"
-        rotuloCancelar="Voltar"
         onConfirmar={() => responder(false)}
       />
     </>

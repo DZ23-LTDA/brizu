@@ -38,8 +38,8 @@ export { LOGIN_RECENTE_SEGUNDOS, ultimoLogin } from "@/lib/conta/login-recente";
 export type ResultadoExclusao =
   | { resultado: "excluida" }
   | { resultado: "reautenticar" }
-  /** conta só de WhatsApp em aparelho novo (20261124003447): nada foi pedido nem apagado ainda */
-  | { resultado: "espera"; liberaEm: string }
+  /** conta só de WhatsApp em aparelho a confirmar (20261124003497): nada foi pedido nem apagado */
+  | { resultado: "a_confirmar" }
   | { resultado: "aparelho_desconhecido" }
   | {
       resultado: "pendente";
@@ -159,11 +159,11 @@ export const excluirMinhaConta = createServerFn({ method: "POST" })
       return { resultado: "pendente", prazoDias: PRAZO_EXCLUSAO_DIAS, porque: "vinculo" };
     }
 
-    // quem herdou o número não apaga a conta da pessoa de antes: 7 dias, salvo no aparelho mais antigo
+    // quem herdou o número não apaga a conta da pessoa de antes: só aparelho confirmado, e o tempo não basta
     const numero = await liberarPeloNumero(userId, data.aparelho, "exclusao");
-    if (numero.situacao === "espera") return { resultado: "espera", liberaEm: numero.liberaEm };
     if (numero.situacao === "aparelho_desconhecido") return { resultado: "aparelho_desconhecido" };
-    if (numero.situacao === "falha") throw new Error(TENTE_DE_NOVO);
+    if (numero.situacao === "a_confirmar") return { resultado: "a_confirmar" };
+    if (numero.situacao !== "liberado") throw new Error(TENTE_DE_NOVO);
 
     // cliente: registra o pedido e apaga NA MESMA TRANSAÇÃO em que confere os
     // vínculos (excluir_conta_de_cliente trava a linha do usuário: um vínculo

@@ -70,11 +70,11 @@ BEGIN
   SET LOCAL session_replication_role = origin;
   RETURN v;
 END $f$;
-CREATE FUNCTION pg_temp.aparelho(_conta uuid, _segredo text, _estreia interval, _visto interval DEFAULT '0') RETURNS void LANGUAGE sql AS $f$
+CREATE FUNCTION pg_temp.aparelho(_conta uuid, _segredo text, _estreia interval, _visto interval DEFAULT '0', _provado boolean DEFAULT NULL) RETURNS void LANGUAGE sql AS $f$
   -- os que a conta usa há mais de 90 dias são os dela: provados (20261124003479)
   INSERT INTO private.brizu_aparelhos (user_id, segredo_hash, estreia, visto_em, provado_em)
   VALUES (_conta, encode(sha256(convert_to(_segredo, 'UTF8')), 'hex'), now() - _estreia, now() - _visto,
-          CASE WHEN _estreia > interval '90 days' THEN now() END);
+          CASE WHEN coalesce(_provado, _estreia > interval '90 days') THEN now() END);
 $f$;
 CREATE FUNCTION pg_temp.entra(_fone text, _segredo text, _pedido uuid DEFAULT gen_random_uuid()) RETURNS jsonb LANGUAGE sql AS $f$
   SELECT public.brizu_entrada_whatsapp(_fone, _segredo, _pedido, 'certo');
@@ -215,9 +215,16 @@ BEGIN
   PERFORM pg_temp.aparelho(v_wa, velho, '100 days', '30 days');
   PERFORM pg_temp.aparelho(v_wa, novo, '1 hour');
   v_s := pg_temp.sessao(v_wa); v_s2 := pg_temp.sessao(v_wa);
+  -- o tempo não basta enquanto o aparelho dela dá sinal (20261124003497)
+  FOREACH v_e IN ARRAY ARRAY['email', 'exclusao'] LOOP
+    IF public.brizu_liberar_pelo_numero(v_wa, novo, v_e) IS DISTINCT FROM '{"a_confirmar": true}' THEN RAISE EXCEPTION 'ATAQUE: % com o aparelho dela em uso', v_e; END IF;
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM private.brizu_pedidos_do_numero WHERE user_id = v_wa) THEN RAISE EXCEPTION 'a recusa deixou um pedido contando'; END IF;
+  -- calado há mais de 90 dias, o e-mail espera uma semana
+  UPDATE private.brizu_aparelhos SET visto_em = now() - interval '91 days' WHERE user_id = v_wa AND segredo_hash = private.brizu_hash_do_aparelho(velho);
   v_j := public.brizu_liberar_pelo_numero(v_wa, novo, 'email');
   IF (v_j ->> 'libera_em')::timestamptz <> now() + interval '7 days' OR NOT (v_j ->> 'novo')::boolean THEN RAISE EXCEPTION 'ATAQUE: o aparelho novo não esperou: %', v_j; END IF;
-  -- nem depois de uma semana de uso, enquanto a pessoa de antes tiver o aparelho dela
+  -- nem depois de uma semana de uso
   PERFORM pg_temp.aparelho(v_wa, parado, '8 days');
   IF public.brizu_liberar_pelo_numero(v_wa, parado, 'email') IS NULL THEN RAISE EXCEPTION 'ATAQUE: uma semana de uso dispensou a espera'; END IF;
   DELETE FROM private.brizu_aparelhos WHERE user_id = v_wa AND segredo_hash = private.brizu_hash_do_aparelho(parado);
@@ -226,9 +233,8 @@ BEGIN
   v_j := public.brizu_liberar_pelo_numero(v_wa, novo, 'email');
   IF (v_j ->> 'libera_em')::timestamptz <> now() + interval '2 days' OR (v_j ->> 'novo')::boolean THEN RAISE EXCEPTION 'pedir de novo recomeçou a espera: %', v_j; END IF;
   PERFORM pg_temp.quer('senha durante a espera', pg_temp.pelo_auth(format('UPDATE auth.users SET encrypted_password = ''ladrao'' WHERE id = %L', v_wa)), 'confirmacao_do_numero_pendente');
-  -- a espera do e-mail não serve à exclusão
-  v_j := public.brizu_liberar_pelo_numero(v_wa, novo, 'exclusao');
-  IF (v_j ->> 'libera_em')::timestamptz <> now() + interval '7 days' THEN RAISE EXCEPTION 'ATAQUE: a espera de uma ação valeu para outra: %', v_j; END IF;
+  -- a exclusão não sai pelo tempo, nem com o aparelho dela calado, e não mexe no pedido do e-mail
+  IF public.brizu_liberar_pelo_numero(v_wa, novo, 'exclusao') IS DISTINCT FROM '{"a_confirmar": true}' THEN RAISE EXCEPTION 'ATAQUE: a exclusão espera em vez de recusar'; END IF;
 
   -- quem pediu não se aprova nem derruba os outros; o de antes responde
   v_j := pg_temp.como(v_wa, v_s2, format('SELECT public.brizu_situacao_do_numero(%L)', novo));
@@ -251,12 +257,12 @@ BEGIN
       RAISE EXCEPTION 'ATAQUE: a resposta a um pedido valeu para outro';
     END IF;
   END LOOP;
-  IF (SELECT libera_em FROM private.brizu_pedidos_do_numero WHERE user_id = v_wa) <> now() + interval '7 days' THEN RAISE EXCEPTION 'o pedido trocado foi liberado'; END IF;
+  IF (SELECT libera_em FROM private.brizu_pedidos_do_numero WHERE user_id = v_wa) <> now() + interval '2 days' THEN RAISE EXCEPTION 'o pedido trocado foi liberado'; END IF;
 
   -- "fui eu" libera só a ação pedida
   IF pg_temp.como(v_wa, v_s, format('SELECT to_jsonb(public.brizu_responder_pedido_do_numero(%L, now(), true))', velho)) <> to_jsonb('liberado'::text) THEN RAISE EXCEPTION 'fui eu não liberou'; END IF;
-  IF public.brizu_liberar_pelo_numero(v_wa, novo, 'exclusao') IS NOT NULL THEN RAISE EXCEPTION 'liberado, mas ainda espera'; END IF;
-  PERFORM pg_temp.quer('liberação da exclusão usada na senha', pg_temp.pelo_auth(format('UPDATE auth.users SET encrypted_password = ''ladrao'' WHERE id = %L', v_wa)), 'confirmacao_do_numero_pendente');
+  IF public.brizu_liberar_pelo_numero(v_wa, novo, 'email') IS NOT NULL THEN RAISE EXCEPTION 'liberado, mas ainda espera'; END IF;
+  IF public.brizu_liberar_pelo_numero(v_wa, novo, 'exclusao') IS DISTINCT FROM '{"a_confirmar": true}' THEN RAISE EXCEPTION 'ATAQUE: a liberação do e-mail valeu para a exclusão'; END IF;
 
   -- "não fui eu"
   DELETE FROM private.brizu_pedidos_do_numero WHERE user_id = v_wa;
@@ -285,13 +291,13 @@ BEGIN
 
   -- ── o caminho de todo dia: conta que nasceu neste aparelho faz tudo na hora, inclusive ser excluída
   PERFORM pg_temp.conta(v_nova, 'wa_5511933347705@dz23.local', '5511933347705', now());
-  PERFORM pg_temp.aparelho(v_nova, novo, '0');
+  PERFORM pg_temp.aparelho(v_nova, novo, '0', '0', true);
   IF public.brizu_liberar_pelo_numero(v_nova, novo, 'email') IS NOT NULL THEN RAISE EXCEPTION 'conta nascida neste aparelho esperou'; END IF;
   PERFORM pg_temp.quer('e-mail na hora', pg_temp.pelo_auth(format('UPDATE auth.users SET email = ''nova-3447@teste.invalid'', encrypted_password = ''n'' WHERE id = %L', v_nova)), 'passou');
   PERFORM pg_temp.conta(v_sai, 'wa_' || f_sai || '@dz23.local', f_sai);
   INSERT INTO public.account_deletion_requests (user_id, tipo) VALUES (v_sai, 'imediata') RETURNING id INTO v_p;
   PERFORM pg_temp.quer('ATAQUE: exclusão sem liberação', public.excluir_conta_de_cliente(v_sai, v_p), 'confirmacao_do_numero_pendente');
-  PERFORM pg_temp.aparelho(v_sai, novo, '8 days');
+  PERFORM pg_temp.aparelho(v_sai, novo, '8 days', '0', true);
   PERFORM public.brizu_liberar_pelo_numero(v_sai, novo, 'email');
   PERFORM pg_temp.quer('ATAQUE: liberação do e-mail usada na exclusão', public.excluir_conta_de_cliente(v_sai, v_p), 'confirmacao_do_numero_pendente');
   IF public.brizu_liberar_pelo_numero(v_sai, novo, 'exclusao') IS NOT NULL THEN RAISE EXCEPTION 'único aparelho, de 8 dias, esperou'; END IF;

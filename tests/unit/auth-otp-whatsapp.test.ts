@@ -17,6 +17,8 @@ const m = vi.hoisted(() => ({
   consumidas: [{ id: "otp-1" }] as { id: string }[],
   reservadas: [{ id: "otp-1" }] as { id: string }[],
   instancia: "plataforma",
+  aparelhoNovo: { data: false as boolean | null, error: null as { code: string } | null },
+  push: vi.fn(),
   createUser: vi.fn(),
   sendText: vi.fn(),
   gravados: [] as string[],
@@ -43,6 +45,7 @@ vi.mock("@/lib/email/send.server", () => ({
     return { ok: m.emailOk };
   },
 }));
+vi.mock("@/lib/infra/push.server", () => ({ sendPushToUser: m.push }));
 vi.mock("@/lib/atendimento/evolution.server", () => ({ sendText: m.sendText }));
 vi.mock("@/lib/config/ambiente.server", () => ({
   lerAmbiente: (nome: string) =>
@@ -112,6 +115,10 @@ vi.mock("@/integrations/supabase/client.server", () => {
           m.pedidos.push(args as { _segredo: string; _codigo_hash: string; _pedido: string });
           return m.entrada;
         }
+        if (nome === "brizu_aparelho_novo_na_conta") {
+          m.chamadas.push("aparelho");
+          return m.aparelhoNovo;
+        }
         if (nome === "brizu_confirmar_entrada") return m.confirmada;
         if (nome === "brizu_comecar_conta_vazia") return m.vazia;
         if (nome === "brizu_conta_do_whatsapp")
@@ -158,6 +165,8 @@ beforeEach(() => {
   m.entrada = abre("wa_5511977770001@dz23.local");
   m.confirmada = { data: null, error: null };
   m.vazia = { data: null, error: null };
+  m.aparelhoNovo = { data: false, error: null };
+  m.push.mockReset().mockResolvedValue(undefined);
   m.permitido = true;
   m.emails.length = 0;
   m.emailOk = true;
@@ -176,8 +185,22 @@ beforeEach(() => {
 describe("entrada por código do WhatsApp", () => {
   it("prova o telefone antes de criar a sessão, sem pôr o número na criação da conta", async () => {
     await expect(verificar()).resolves.toMatchObject({ ok: true, access_token: "a" });
-    expect(m.chamadas).toEqual(["papel", "conta", PROVA, "sessao"]);
+    expect(m.chamadas).toEqual(["papel", "conta", PROVA, "sessao", "aparelho"]);
     expect(m.createUser.mock.calls[0]?.[0]).not.toHaveProperty("phone");
+    expect(m.push).not.toHaveBeenCalled();
+  });
+
+  it("aparelho novo na conta: os que ela já usa perguntam “foi você?”, e falha no aviso não impede a entrada", async () => {
+    m.aparelhoNovo = { data: true, error: null };
+    await expect(verificar()).resolves.toMatchObject({ ok: true });
+    expect(m.push.mock.calls).toEqual([
+      ["u1", expect.objectContaining({ title: "Foi você?", url: "/app" })],
+    ]);
+    m.push.mockRejectedValue(new Error("fora"));
+    await expect(verificar()).resolves.toMatchObject({ ok: true });
+    m.aparelhoNovo = { data: null, error: { code: "57014" } };
+    await expect(verificar()).resolves.toMatchObject({ ok: true });
+    expect(m.push).toHaveBeenCalledTimes(2);
   });
 
   it.each([["numero_de_outra_conta"], ["numero_sem_prova"]])(

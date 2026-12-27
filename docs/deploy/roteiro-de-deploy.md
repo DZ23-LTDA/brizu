@@ -2778,6 +2778,18 @@ conversas com a Sofia. "Baixar meus dados" entrega só o que foi criado depois d
 - **Depois da migração:** o passo 238 do `pos-voo-migracoes.sql` responde `ok`.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003496-desfaz-leituras-do-aparelho-a-confirmar.sql`.
 
+### 1.239 Confirmar o aparelho (migração 003497)
+
+Dá saída a quem está num aparelho a confirmar: "Fui eu" no aparelho antigo, ou o código que a pessoa mostra e a gerência digita na ficha. O mesmo
+código passa a ficha de quem perdeu o chip para a conta nova. Até lá, o aparelho não exclui a conta nem troca o telefone dela.
+
+- **Ordem:** na mesma janela da 003479 e da 003496. As três migrações ANTES do app.
+- **Depois da migração:** o passo 239 do `pos-voo-migracoes.sql` responde `ok`.
+- **Limite aceito:** quem está com o número conversa com a Sofia e com o link do lembrete como a pessoa de antes: ouve o horário marcado e pode
+  cancelar ou remarcar. A agenda mostra que veio do WhatsApp ou do link. Horário com sinal pago pela internet é recusado nos dois caminhos.
+- **Suporte:** quem diz que não vê os horários antigos mostra o código do Perfil no estabelecimento. A equipe do Brizu não abre a conta por mensagem.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003497-desfaz-confirmar-o-aparelho.sql`.
+
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)
 
 A 003270 deixava a conta ligada à ficha ler o comprovante; com número reciclado, telefone trocado pela equipe ou
