@@ -606,7 +606,8 @@ export function criarLeitor(fontes: Map<string, string>) {
             const valor = topo.arguments[0];
             if (passo === "middleware" && valor && ts.isArrayLiteralExpression(valor))
               sessao = valor.elements.some(
-                (e) => ts.isIdentifier(e) && e.text === "requireSupabaseAuth",
+                // requireConfirmacao traz o requireSupabaseAuth dentro (o teste cobra); requireSessaoNaEntrada não conta
+                (e) => ts.isIdentifier(e) && /^require(SupabaseAuth|Confirmacao)$/.test(e.text),
               );
             if (passo === "handler") codigo = valor ?? null;
           }

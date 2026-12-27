@@ -40,6 +40,21 @@ const FUNCAO_SEM_SESSAO = comPasta(LIB, {
   "conta/passkeys.functions.ts#beginPasskeyAuthentication": "é o login; limite por IP",
   "conta/passkeys.functions.ts#finishPasskeyAuthentication":
     "é o login; só passa com a assinatura da passkey",
+  // a sessão existe, mas ainda deve o segundo fator (requireSessaoNaEntrada)
+  "conta/segundo-fator.functions.ts#situacaoDaEntrada":
+    "é a entrada: diz qual fator falta, com o e-mail mascarado",
+  "conta/segundo-fator.functions.ts#pedirCodigoDoSegundoFator":
+    "é a entrada: o código vai para o e-mail da conta; limite por conta",
+  "conta/segundo-fator.functions.ts#entrarComCodigoDoEmail":
+    "é a entrada: o código recebido é a credencial; limite por conta",
+  "conta/segundo-fator.functions.ts#entrarComCodigoDeRecuperacao":
+    "é a entrada: o código de recuperação é a credencial; limite por conta",
+  "conta/segundo-fator.functions.ts#minhaSaidaDoFator":
+    "é a entrada: diz se a conta pode entrar sem o aplicativo, e o pedido dela",
+  "conta/segundo-fator.functions.ts#pedirCodigoDaSaida":
+    "é a entrada: o código vai para o e-mail da conta; limite por conta",
+  "conta/segundo-fator.functions.ts#sairSemOAplicativo":
+    "é a entrada: o código do e-mail é a credencial, e o banco conta a espera de 7 dias",
   "conta/senha-vazada.functions.ts#finaisDeSenhaVazada":
     "ainda não há conta; chegam só 5 caracteres do hash; limite por IP",
   "conta/turnstile.functions.ts#obterConfigTurnstile": "só a chave pública do desafio",
@@ -152,6 +167,27 @@ const CHAVE_SEM_LOJA_NEM_PAPEL: Record<string, string> = {
     "conta/passkeys.functions.ts#finishPasskeyRegistration": "só a conta da sessão; login recente",
     "conta/passkeys.functions.ts#listMyPasskeys": "filtra pela conta da sessão",
     "conta/passkeys.functions.ts#deleteMyPasskey": "filtra pela conta da sessão; login recente",
+    "conta/trocar-telefone.functions.ts#numeroServeParaTroca":
+      "só a conta da sessão; limite por conta e por IP, contado no banco",
+    "conta/segundo-fator.functions.ts#situacaoDaEntrada": "só a conta da sessão",
+    "conta/segundo-fator.functions.ts#minhaSaidaDoFator": "só a conta da sessão",
+    "conta/segundo-fator.functions.ts#pedirCodigoDaSaida":
+      "só a conta da sessão; o código vai para o e-mail dela; limite por conta",
+    "conta/segundo-fator.functions.ts#sairSemOAplicativo":
+      "só a conta da sessão; o servidor confere o código do e-mail, e o banco a espera de 7 dias",
+    "conta/segundo-fator.functions.ts#cancelarSaidaDoFator":
+      "só a conta da sessão; com aplicativo recente o banco exige o e-mail conferido",
+    "conta/segundo-fator.functions.ts#pedirCodigoDoSegundoFator": "só a conta da sessão",
+    "conta/segundo-fator.functions.ts#entrarComCodigoDoEmail": "só a conta da sessão",
+    "conta/segundo-fator.functions.ts#entrarComCodigoDeRecuperacao": "só a conta da sessão",
+    "conta/segundo-fator.functions.ts#desligarFatorPerdido":
+      "só a conta da sessão; o banco exige um código de recuperação usado nela há pouco",
+    "conta/segundo-fator.functions.ts#meuSegundoFator": "só a conta da sessão",
+    "conta/segundo-fator.functions.ts#ligarCodigoPorEmail": "só a conta da sessão; login recente",
+    "conta/segundo-fator.functions.ts#desligarCodigoPorEmail":
+      "só a conta da sessão; login recente",
+    "conta/segundo-fator.functions.ts#gerarMeusCodigosDeRecuperacao":
+      "só a conta da sessão; login recente",
     "conta/email-da-conta.functions.ts#pedirEmailDaConta":
       "só a conta da sessão; login recente; o código vai para a caixa do e-mail pedido",
     "conta/email-da-conta.functions.ts#confirmarEmailDaConta":
@@ -268,6 +304,8 @@ const NAO_CONFERE_QUEM_PEDE: Record<string, string> = {
   brizu_pode_encerrar: "diz se o plano ainda deixa concluir o que já existe",
   ...comPasta(LIB, {
     "agenda-v2.functions.ts#exigirPeriodo": "confere as datas pedidas",
+    "conta/auth-api.server.ts#assertConfirmacao":
+      "confere se a pessoa entrou há pouco, não o que ela pode",
     "conta/aparelho-a-confirmar.server.ts#exigirAparelhoProvado":
       "confere se o aparelho da sessão foi provado, não o que a pessoa pode",
     "atendimento/portao-do-envio.server.ts#exigirPortao": "confere se o cliente aceita a mensagem",
@@ -471,7 +509,20 @@ function quebrar(arquivo: string, trecho: string | RegExp, por: string): Porta[]
 }
 
 describe("a conferência tirada de propósito reprova", () => {
+  it("requireConfirmacao só conta como sessão porque traz a sessão completa", () => {
+    expect(fontes.get(`${LIB}conta/confirmacao.ts`)).toMatch(
+      /requireConfirmacao = createMiddleware\([^)]*\)\s*\.middleware\(\[requireSupabaseAuth\]\)/,
+    );
+  });
+
   const casos: [Regra, string, string | RegExp, string, string][] = [
+    [
+      "server function sem sessão",
+      `${LIB}lgpd/exportacao.functions.ts`,
+      ".middleware([requireSupabaseAuth])",
+      ".middleware([requireSessaoNaEntrada])",
+      "baixarMeusDados",
+    ],
     [
       "server function sem sessão",
       `${LIB}lgpd/exportacao.functions.ts`,
