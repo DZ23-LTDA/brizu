@@ -44,6 +44,8 @@ const achar = (shop: string, chave: string) =>
 
 // as três funções da migração, com as mesmas transições
 const RPCS = {
+  // o número ainda é da pessoa (3447)
+  brizu_numero_recebe: () => true,
   brizu_whatsapp_reservar_envio: (a: unknown) => {
     if (state.reservaFalha) return { data: null, error: { message: "rede" } };
     const { _shop_id, _external_id } = a as { _shop_id: string; _external_id: string };
@@ -390,6 +392,9 @@ describe("trava durável do envio pelo externalId", () => {
     await sendText(envio({ externalId: undefined }));
     await sendText(envio({ externalId: undefined }));
     expect(state.evolution).toHaveBeenCalledTimes(2);
-    expect(state.sb!.chamadasRpc).toEqual([]);
+    expect(state.sb!.chamadasRpc.map((c) => c.nome)).toEqual([
+      "brizu_numero_recebe",
+      "brizu_numero_recebe",
+    ]);
   });
 });

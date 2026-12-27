@@ -433,7 +433,7 @@ export async function sendTextForShop(
   // portão da finalidade (F27-10): sem aceite vigente (oferta), sem quem pediu
   // para sair (avaliação) e sem finalidade, nada sai
   const { motivoDeBloqueio } = await import("./portao-do-envio.server");
-  const bloqueio = await motivoDeBloqueio(shopId, options?.finalidade);
+  const bloqueio = await motivoDeBloqueio(shopId, options?.finalidade, to);
   if (bloqueio) return { sent: false, skipped: bloqueio };
   try {
     getConfig();
@@ -544,7 +544,7 @@ export async function sendMediaForShopNaFila(
 ): Promise<{ sent: boolean; skipped?: string; recusa?: MotivoDaRecusa; externalId?: string }> {
   // portão da finalidade (F27-10): áudio e mídia também
   const { motivoDeBloqueio } = await import("./portao-do-envio.server");
-  const bloqueio = await motivoDeBloqueio(shopId, opts?.finalidade);
+  const bloqueio = await motivoDeBloqueio(shopId, opts?.finalidade, to);
   if (bloqueio) return { sent: false, skipped: bloqueio };
   try {
     getConfig();
@@ -646,7 +646,7 @@ export async function sendMediaForShop(
   },
 ): Promise<{ sent: boolean; skipped?: string }> {
   const { motivoDeBloqueio } = await import("./portao-do-envio.server");
-  const bloqueio = await motivoDeBloqueio(shopId, opts?.finalidade);
+  const bloqueio = await motivoDeBloqueio(shopId, opts?.finalidade, to);
   if (bloqueio) return { sent: false, skipped: bloqueio };
   const instance = await getShopInstance(shopId);
   if (!instance) return { sent: false, skipped: "not_connected" };
@@ -670,7 +670,7 @@ export async function sendAudioForShop(
   antesDoPost?: OpcoesDeEnvio["antesDoPost"],
 ): Promise<{ sent: boolean; skipped?: string; externalId?: string }> {
   const { motivoDeBloqueio } = await import("./portao-do-envio.server");
-  const bloqueio = await motivoDeBloqueio(shopId, finalidade);
+  const bloqueio = await motivoDeBloqueio(shopId, finalidade, to);
   if (bloqueio) return { sent: false, skipped: bloqueio };
   const instance = await getShopInstance(shopId);
   if (!instance) return { sent: false, skipped: "not_connected" };

@@ -5,6 +5,11 @@ const m = vi.hoisted(() => ({
   claims: {} as Record<string, unknown>,
   permitido: true,
   rpc: vi.fn(),
+  /** brizu_liberar_pelo_numero: null = pode na hora */
+  espera: null as { libera_em: string; novo: boolean } | null,
+  desconhecido: false,
+  semPorta: false,
+  push: vi.fn(async () => ({})),
   atualizar: vi.fn(),
   enviar: vi.fn(),
 }));
@@ -28,9 +33,20 @@ vi.mock("@/lib/infra/rate-limit.server", () => ({
 vi.mock("@/lib/config/ambiente.server", () => ({
   lerAmbiente: () => "segredo-de-teste-com-32-caracteres",
 }));
+const rpc = async (nome: string, args: unknown) => {
+  if (nome === "brizu_conta_ficou_sem_porta") return { data: m.semPorta, error: null };
+  if (nome !== "brizu_liberar_pelo_numero") return m.rpc(nome, args);
+  return m.desconhecido
+    ? { data: null, error: { code: "42501", message: "aparelho_desconhecido" } }
+    : { data: m.espera, error: null };
+};
+vi.mock("@/lib/infra/push.server", () => ({ sendPushToUser: m.push }));
 vi.mock("@/lib/email/send.server", () => ({ sendEmail: m.enviar }));
 vi.mock("@/integrations/supabase/client.server", () => ({
-  supabaseAdmin: { rpc: m.rpc, auth: { admin: { updateUserById: m.atualizar } } },
+  supabaseAdmin: {
+    rpc: (nome: string, args: unknown) => rpc(nome, args),
+    auth: { admin: { updateUserById: m.atualizar } },
+  },
 }));
 
 const { pedirEmailDaConta, confirmarEmailDaConta } =
@@ -43,6 +59,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.claims = agora();
   m.permitido = true;
+  m.espera = null;
+  m.desconhecido = false;
+  m.semPorta = false;
   m.rpc.mockResolvedValue({ data: "enviar", error: null });
   m.enviar.mockResolvedValue({ ok: true });
   m.atualizar.mockResolvedValue({ error: null });
@@ -110,5 +129,35 @@ describe("confirmar", () => {
     m.rpc.mockResolvedValue({ data: "ana@exemplo.test", error: null });
     m.atualizar.mockResolvedValue({ error: { code: "email_exists" } });
     await expect(confirmar()).resolves.toMatchObject({ ok: false });
+  });
+});
+
+// 3447: quem herdou o número não põe o próprio e-mail na conta da pessoa de antes
+describe("aparelho novo numa conta só de WhatsApp", () => {
+  it("ataque: espera 7 dias; nada é enviado nem trocado, e o aparelho antigo é chamado uma vez", async () => {
+    m.espera = { libera_em: "2027-01-10T15:00:00Z", novo: true };
+    const r = await pedir();
+    expect(r).toMatchObject({ ok: false });
+    expect((r as { mensagem: string }).mensagem).toContain("10/01/2027");
+    expect(m.push).toHaveBeenCalledOnce();
+    m.espera.novo = false;
+    await expect(confirmar()).resolves.toMatchObject({ ok: false });
+    expect(m.push).toHaveBeenCalledOnce();
+    expect(m.rpc).not.toHaveBeenCalled();
+    expect(m.enviar).not.toHaveBeenCalled();
+    expect(m.atualizar).not.toHaveBeenCalled();
+  });
+
+  it("navegador que não guarda nada: diz o que fazer", async () => {
+    m.desconhecido = true;
+    expect(((await pedir()) as { mensagem: string }).mensagem).toContain("aba anônima");
+    expect(m.enviar).not.toHaveBeenCalled();
+  });
+
+  it("quem perdeu o número por “não fui eu” não precisa entrar de novo: não há por onde", async () => {
+    m.claims = { amr: [{ timestamp: 1 }] };
+    await expect(pedir()).resolves.toMatchObject({ ok: false, reautenticar: true });
+    m.semPorta = true;
+    await expect(pedir()).resolves.toEqual({ ok: true });
   });
 });

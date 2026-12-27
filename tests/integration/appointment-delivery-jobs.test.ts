@@ -225,10 +225,11 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
   });
   it("pedido de avaliação leva a finalidade avaliação do cliente; lembrete e confirmação, operacional", async () => {
     await routes.review(request());
-    expect(state.portao).toHaveBeenCalledWith("shop-a", {
-      tipo: "avaliacao",
-      clienteId: "client-a",
-    });
+    expect(state.portao).toHaveBeenCalledWith(
+      "shop-a",
+      { tipo: "avaliacao", clienteId: "client-a" },
+      state.send.mock.calls[0]![1],
+    );
     expect(state.send.mock.calls[0]![3]).toMatchObject({
       finalidade: { tipo: "avaliacao", clienteId: "client-a" },
     });

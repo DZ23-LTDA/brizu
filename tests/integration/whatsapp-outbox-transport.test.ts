@@ -7,6 +7,8 @@ const state = vi.hoisted(() => ({
   sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
   evolution: vi.fn(),
   meta: vi.fn(),
+  /** o número ainda é da pessoa da ficha? (3447) */
+  recebe: true,
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   get supabaseAdmin() {
@@ -26,6 +28,7 @@ const usarProvedor = (provider: string) => {
 };
 beforeEach(() => {
   vi.clearAllMocks();
+  state.recebe = true;
   state.evolution.mockResolvedValue({ sent: true, externalId: "receipt-a" });
   state.meta.mockResolvedValue({ sent: true, messageId: "receipt-a" });
   // mock único em modo estrito: a loja e a config do provedor vêm das tabelas,
@@ -55,7 +58,7 @@ beforeEach(() => {
         },
       ],
     },
-    { gravar: true },
+    { gravar: true, rpc: { brizu_numero_recebe: () => state.recebe } },
   );
 });
 const input = {
@@ -66,6 +69,15 @@ const input = {
   finalidade: OPERACIONAL,
 };
 describe("WhatsApp outbox transport acknowledgements", () => {
+  it("ataque: número que saiu da conta não recebe nada do hub, por nenhum provedor", async () => {
+    state.recebe = false;
+    for (const provedor of ["evolution", "meta"]) {
+      usarProvedor(provedor);
+      await expect(sendText(input)).rejects.toThrow("numero_saiu_da_conta");
+    }
+    expect(state.evolution).not.toHaveBeenCalled();
+    expect(state.meta).not.toHaveBeenCalled();
+  });
   it("sends exactly once through Evolution with transport retries disabled", async () => {
     await expect(sendText(input)).resolves.toEqual({ id: "receipt-a", status: "sent" });
     expect(state.evolution).toHaveBeenCalledOnce();
@@ -154,7 +166,11 @@ describe("WhatsApp outbox transport acknowledgements", () => {
   it("falha ao ler a loja: erro definitivo sem enviar por nenhum provedor", async () => {
     state.sb = makeSupabaseMock(
       { shops: [] },
-      { gravar: true, erros: { "shops.select": { message: "timeout", code: "57014" } } },
+      {
+        gravar: true,
+        rpc: { brizu_numero_recebe: () => true },
+        erros: { "shops.select": { message: "timeout", code: "57014" } },
+      },
     );
     await expect(sendText(input)).rejects.toThrow("whatsapp_shop_read_failed");
     expect(state.evolution).not.toHaveBeenCalled();

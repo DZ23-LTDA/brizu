@@ -217,7 +217,7 @@ describe("worker da mídia: recibo, URL assinada na hora e trava", () => {
       shopId: LOJA,
       externalId: "evento-1",
       url: "https://storage.invalid/assinada?token=curto",
-      finalidade: { tipo: "operacional" },
+      finalidade: { tipo: "resposta" },
       midia: {
         kind: "document",
         fileName: "contrato.pdf",

@@ -33,6 +33,10 @@ const m = vi.hoisted(() => ({
   contaExiste: true,
   prorrogaOk: true,
   liberadas: [] as string[],
+  numero: { situacao: "liberado" } as { situacao: string; liberaEm?: string },
+}));
+vi.mock("@/lib/conta/pedido-do-numero.server", () => ({
+  liberarPeloNumero: async () => m.numero,
 }));
 vi.mock("@/lib/conta/foto-de-perfil.server", () => ({
   registrarLimpezaDeFotos: async (id: string) => {
@@ -403,6 +407,23 @@ describe("excluirMinhaConta", () => {
       status: "pendente",
       tipo: "pendente",
     });
+  });
+
+  it.each([
+    [
+      { situacao: "espera", liberaEm: "2027-01-10T15:00:00Z" },
+      { resultado: "espera", liberaEm: "2027-01-10T15:00:00Z" },
+    ],
+    [{ situacao: "aparelho_desconhecido" }, { resultado: "aparelho_desconhecido" }],
+  ])("ataque: quem herdou o número não apaga a conta na hora (%j)", async (numero, esperado) => {
+    montar();
+    m.numero = numero;
+    await expect(chamar({ confirmacao: "EXCLUIR" })).resolves.toEqual(esperado);
+    m.numero = { situacao: "falha" };
+    await expect(chamar({ confirmacao: "EXCLUIR" })).rejects.toThrow(/Tente de novo/);
+    m.numero = { situacao: "liberado" };
+    expect(m.passos).toEqual([]);
+    expect(m.sb!.tabelas.account_deletion_requests).toHaveLength(1);
   });
 
   it("erro ao conferir um vínculo não apaga nada e pede nova tentativa", async () => {

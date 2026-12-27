@@ -33,6 +33,8 @@ vi.mock("@tanstack/react-start", async (original) => ({
 vi.mock("@/lib/conta/auth-otp.functions", () => ({
   sendWhatsAppOtp: vi.fn(),
   verifyWhatsAppOtp: vi.fn(),
+  confirmarEntradaPorEmail: vi.fn(),
+  comecarContaVazia: vi.fn(),
 }));
 vi.mock("@/lib/loja/active-context", () => ({ setActiveContextKey: vi.fn() }));
 vi.mock("@/components/turnstile-widget", () => ({ TurnstileWidget: () => null }));

@@ -27,18 +27,18 @@ const CHAMA_ENVIO =
 // arquivo -> finalidades que ele declara (ordem não importa)
 const CHAMADORES: Record<string, string[]> = {
   "src/lib/appointment-delivery.server.ts": ["operacional"],
-  "src/lib/atendimento/sair-das-ofertas.server.ts": ["operacional"],
+  "src/lib/atendimento/sair-das-ofertas.server.ts": ["resposta"],
   "src/lib/barber-notifications.functions.ts": ["avaliacao"],
   "src/lib/clientes/review-notifications.functions.ts": ["operacional"],
   "src/lib/financeiro/revenue-charges.functions.ts": ["operacional"],
   "src/lib/lista-espera.server.ts": ["operacional"],
   "src/lib/realtime/campanha-whatsapp.server.ts": ["marketing"],
-  "src/lib/realtime/channel-handlers.server.ts": ["operacional"],
-  "src/lib/sofia/sofia-barber.server.ts": ["operacional"],
+  "src/lib/realtime/channel-handlers.server.ts": ["operacional", "resposta"],
+  "src/lib/sofia/sofia-barber.server.ts": ["resposta"],
   "src/lib/sofia/sofia-confirmacao-pendente.server.ts": ["operacional"],
-  "src/lib/sofia/sofia-entrada-sem-agendamento.server.ts": ["operacional"],
+  "src/lib/sofia/sofia-entrada-sem-agendamento.server.ts": ["resposta"],
   "src/lib/sofia/sofia-envio-whatsapp.server.ts": ["operacional"],
-  "src/routes/api/public/evolution-webhook/$instanceId.ts": ["operacional"],
+  "src/routes/api/public/evolution-webhook/$instanceId.ts": ["resposta"],
   "src/routes/api/public/hooks/barber-reminders.ts": ["operacional"],
   "src/routes/api/public/hooks/review-requests.ts": ["avaliacao"],
 };
@@ -53,6 +53,7 @@ const DEFINICOES = new Set([
 function finalidadesDe(texto: string): string[] {
   const achou = new Set<string>();
   if (/\bOPERACIONAL\b/.test(texto)) achou.add("operacional");
+  if (/\bRESPOSTA\b/.test(texto)) achou.add("resposta");
   if (/\bavaliacao\(/.test(texto)) achou.add("avaliacao");
   if (/\boferta\(/.test(texto)) achou.add("marketing");
   return [...achou].sort();
@@ -71,6 +72,8 @@ describe("finalidade do envio de WhatsApp", () => {
     const fonte = FONTES.find((f) => f.caminho === caminho)!;
     const declaradas = finalidadesDe(fonte.texto);
     for (const f of esperadas) expect(declaradas).toContain(f);
+    // resposta passa por número que saiu da conta: só quem está na lista a declara
+    if (!esperadas.includes("resposta")) expect(declaradas).not.toContain("resposta");
     // marketing só existe na campanha
     if (!esperadas.includes("marketing")) expect(declaradas).not.toContain("marketing");
   });
@@ -84,7 +87,7 @@ describe("finalidade do envio de WhatsApp", () => {
     // a finalidade declarada e, desde o R50 lote 2, a reconferência da reserva
     // do envio logo antes do POST (antesDoPost): nenhum dos dois pode sumir
     expect(sofia).toMatch(
-      /sendAudioForShop\(\s*shopId,\s*c\.phone,\s*audio\.base64,\s*OPERACIONAL,\s*antesDoPost,?\s*\)/,
+      /sendAudioForShop\(\s*shopId,\s*c\.phone,\s*audio\.base64,\s*RESPOSTA,\s*antesDoPost,?\s*\)/,
     );
   });
 

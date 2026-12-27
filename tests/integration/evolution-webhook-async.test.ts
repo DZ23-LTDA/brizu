@@ -493,7 +493,7 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
           to: "5561999990000",
           text: aviso,
           externalId: "sair:ext-9",
-          finalidade: { tipo: "operacional" },
+          finalidade: { tipo: "resposta" },
         },
       ],
     ]);

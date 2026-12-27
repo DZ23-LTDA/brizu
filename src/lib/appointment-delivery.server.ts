@@ -19,6 +19,7 @@ const noDispatchReasons = new Set([
   "provider_not_configured",
   // o portão do envio (F27-10) recusou antes de qualquer POST: nada saiu
   "envio_bloqueado",
+  "numero_saiu_da_conta",
   "portao_indisponivel",
 ]);
 

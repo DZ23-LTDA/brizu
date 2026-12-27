@@ -26,6 +26,8 @@ const TEXTO_DO_MOTIVO: Record<string, string> = {
   no_client: "Este atendimento não tem ficha de cliente.",
   opt_out: "O cliente pediu para não receber mensagens.",
   envio_bloqueado: "O cliente pediu para não receber mensagens.",
+  numero_saiu_da_conta:
+    "O telefone saiu da conta do cliente e pode ser de outra pessoa. Confirme o número na ficha antes de pedir.",
   portao_indisponivel:
     "Não foi possível conferir se o cliente aceita mensagens agora. Tente de novo.",
   no_instance: SEM_WHATSAPP,

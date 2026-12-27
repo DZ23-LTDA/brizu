@@ -14,6 +14,7 @@ export const AVISOS_DE_ENVIO = {
   indisponivel: `${NAO_SAIU}: o WhatsApp está indisponível agora. Tente de novo em alguns minutos.`,
   conexaoVencida: `${NAO_SAIU}: a conexão com o WhatsApp venceu. Peça a quem administra o WhatsApp do estabelecimento para conectar de novo.`,
   numero: `${NAO_SAIU}: o WhatsApp não aceitou este número. Confira o telefone do cliente.`,
+  numeroSaiu: `${NAO_SAIU}: este telefone saiu da conta do cliente e pode ser de outra pessoa. Confira com ele e confirme o número na ficha.`,
   arquivo: `${NAO_SAIU}: o WhatsApp não aceitou este arquivo. Envie um menor ou em outro formato.`,
   janela: `${NAO_SAIU}: o WhatsApp só permite responder até 24 horas depois da última mensagem do cliente. Espere ele escrever ou ligue para ele.`,
   padrao: `${NAO_SAIU}. Tente de novo em alguns minutos.`,
@@ -67,6 +68,7 @@ const POR_MOTIVO = new Map<string, string>([
   ["whatsapp_envio_reserva_falhou", AVISOS_DE_ENVIO.padrao],
   ["portao_indisponivel", AVISOS_DE_ENVIO.padrao],
   ["envio_bloqueado", AVISOS_DE_ENVIO.padrao],
+  ["numero_saiu_da_conta", AVISOS_DE_ENVIO.numeroSaiu],
 ]);
 
 /** Com o motivo depois, os três só saem do hub quando nada saiu; sem ele, não provam. */

@@ -1,6 +1,6 @@
 // SERVER-ONLY. O pedido de saída recebido por qualquer um dos webhooks do
 // WhatsApp (F27-9): registra a recusa, responde e deixa rastro para a equipe.
-import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
+import { RESPOSTA } from "@/lib/atendimento/finalidade-do-envio";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { textoDaSaida } from "@/lib/atendimento/pedido-de-sair";
 import { sendText } from "@/lib/atendimento/whatsapp-hub.server";
@@ -43,7 +43,7 @@ export async function responderSaida(entrada: {
       to: phone,
       text: body,
       externalId: `sair:${entrada.mensagemId}`,
-      finalidade: OPERACIONAL,
+      finalidade: RESPOSTA,
     });
     status = enviado.status === "sent" ? "sent" : "failed";
     externalId = enviado.id ?? null;

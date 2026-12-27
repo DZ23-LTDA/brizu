@@ -26,6 +26,15 @@ function segredoDesteNavegador(): string {
   return novo;
 }
 
+/** Vai com o código do WhatsApp (20261124003447): em aparelho que a conta conhece, ele basta. Armazenamento bloqueado: novo. */
+export function segredoSePuder(): string | undefined {
+  try {
+    return segredoDesteNavegador();
+  } catch {
+    return undefined;
+  }
+}
+
 let emAndamento: string | null = null;
 
 export async function reconhecerAparelho(cliente: Cliente, tokenDeAcesso: string): Promise<void> {

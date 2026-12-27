@@ -11,7 +11,7 @@
  * These are registered with the outbox consumer at startup.
  */
 
-import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
+import { OPERACIONAL, RESPOSTA } from "@/lib/atendimento/finalidade-do-envio";
 import { registerChannelHandler } from "./outbox-consumer.server";
 import { logEvent, logError, metricCounter, METRICS } from "./observability.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -489,7 +489,7 @@ async function entregarMidia(event: Parameters<Parameters<typeof registerChannel
     shopId: event.tenant_id,
     externalId: event.event_id,
     url,
-    finalidade: OPERACIONAL,
+    finalidade: RESPOSTA,
     midia:
       mediaType === "audio"
         ? { kind: "audio" }
@@ -598,7 +598,7 @@ registerChannelHandler("whatsapp", async (event) => {
       shopId: event.tenant_id,
       externalId: event.event_id,
       deliveryRetries: 0,
-      finalidade: OPERACIONAL,
+      finalidade: RESPOSTA,
     });
     if (result.status !== "sent" || !result.id) {
       throw new OutboxDeliveryUncertainError("whatsapp_delivery_receipt_missing");
@@ -689,6 +689,16 @@ registerChannelHandler("whatsapp", async (event) => {
   // cache shops.whatsapp_status não participa do gate: pode estar atrasado.
   // Falha anterior ao envio permite retry pelo outbox. Resultado externo
   // incerto conserva PROCESSING para reconciliação, sem reenvio automático.
+  // número que saiu da conta da pessoa: nada a tentar de novo até a equipe confirmar o telefone
+  const { MOTIVO_NUMERO_SAIU, motivoDeBloqueio } =
+    await import("@/lib/atendimento/portao-do-envio.server");
+  if ((await motivoDeBloqueio(payload.shop_id, OPERACIONAL, phone)) === MOTIVO_NUMERO_SAIU) {
+    logEvent("whatsapp_skipped_phone", {
+      event_type: event.event_type,
+      motivo: MOTIVO_NUMERO_SAIU,
+    });
+    return;
+  }
   const { sendText } = await import("@/lib/atendimento/whatsapp-hub.server");
   const result = await sendText({
     to: phone,

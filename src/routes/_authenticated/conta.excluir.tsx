@@ -19,6 +19,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { explicarEspera, SEM_APARELHO } from "@/lib/conta/pedido-do-numero";
+import { segredoSePuder } from "@/lib/conta/reconhecer-aparelho";
 
 export const Route = createFileRoute("/_authenticated/conta/excluir")({
   head: () => ({
@@ -39,6 +41,7 @@ function ExcluirContaPage() {
     null,
   );
   const [reautenticar, setReautenticar] = useState(false);
+  const [espera, setEspera] = useState<string | null>(null);
 
   const pode = confirmacao.trim() === PALAVRA && !enviando;
 
@@ -47,7 +50,11 @@ function ExcluirContaPage() {
     setEnviando(true);
     try {
       const r: ResultadoExclusao = await excluir({
-        data: { confirmacao: PALAVRA, motivo: motivo.trim() || undefined },
+        data: {
+          confirmacao: PALAVRA,
+          motivo: motivo.trim() || undefined,
+          aparelho: segredoSePuder(),
+        },
       });
       if (r.resultado === "excluida") {
         await supabase.auth.signOut({ scope: "local" });
@@ -57,6 +64,14 @@ function ExcluirContaPage() {
       }
       if (r.resultado === "reautenticar") {
         setReautenticar(true);
+        return;
+      }
+      if (r.resultado === "espera") {
+        setEspera(explicarEspera(r.liberaEm));
+        return;
+      }
+      if (r.resultado === "aparelho_desconhecido") {
+        toast.error(SEM_APARELHO);
         return;
       }
       setPendente({ prazo: r.prazoDias, porque: r.porque });
@@ -84,6 +99,20 @@ function ExcluirContaPage() {
           <Button className="w-full" onClick={entrarDeNovo}>
             Entrar de novo
           </Button>
+        </Card>
+      </div>
+    );
+  }
+
+  if (espera !== null) {
+    return (
+      <div className="mx-auto max-w-md p-4">
+        <Card className="space-y-3 p-6" role="status">
+          <h1 className="text-xl font-bold">A conta ainda não foi excluída</h1>
+          <p className="text-sm text-muted-foreground">{espera}</p>
+          <p className="text-sm text-muted-foreground">
+            Depois do prazo, abra esta tela de novo e confirme a exclusão.
+          </p>
         </Card>
       </div>
     );

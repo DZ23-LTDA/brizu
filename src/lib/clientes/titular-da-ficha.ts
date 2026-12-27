@@ -47,12 +47,17 @@ export async function minhasConfirmacoes(): Promise<Confirmacao[]> {
 }
 
 /** Número parado (3279): a ficha espera a equipe confirmar que o número continua sendo da mesma pessoa. */
-export type NumeroDaFicha = { aConferir: boolean; temPacote: boolean };
+export type NumeroDaFicha = {
+  aConferir: boolean;
+  temPacote: boolean;
+  /** o número saiu da conta da pessoa (20261124003447): nenhum aviso automático vai a ele */
+  saiu: boolean;
+};
 
 export function lerNumero(bruto: unknown): NumeroDaFicha | null {
   const o = objeto(bruto);
   if (!o || typeof o.a_conferir !== "boolean") return null;
-  return { aConferir: o.a_conferir, temPacote: o.tem_pacote === true };
+  return { aConferir: o.a_conferir, temPacote: o.tem_pacote === true, saiu: o.saiu === true };
 }
 
 /** NULL = quem pergunta não pode editar a ficha (a tela não mostra nada). */

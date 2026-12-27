@@ -1,5 +1,5 @@
 import { CHAMANDO_ATENDENTE } from "@/lib/atendimento/mensagens-whatsapp";
-import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
+import { RESPOSTA } from "@/lib/atendimento/finalidade-do-envio";
 import { ehPedidoDeSair } from "@/lib/atendimento/pedido-de-sair";
 import type { Saida } from "@/lib/atendimento/sair-das-ofertas.server";
 import { citadasDoEvento } from "@/lib/atendimento/citadas-do-evento";
@@ -227,7 +227,7 @@ async function enviarAvisoDePresenca(
   try {
     const body = textoDaPresencaConfirmada(presenca.inicio, presenca.fuso);
     const { sendTextForShop } = await import("@/lib/atendimento/evolution.server");
-    const sent = await sendTextForShop(shopId, phone, body, { finalidade: OPERACIONAL });
+    const sent = await sendTextForShop(shopId, phone, body, { finalidade: RESPOSTA });
     return { body, status: sent.sent ? "sent" : "failed", external_id: sent.externalId ?? null };
   } catch (e) {
     logger.error("[evolution-webhook] falha ao responder a confirmação", e);
@@ -500,7 +500,7 @@ async function processMessagesUpsert(
       try {
         const { sendTextForShop } = await import("@/lib/atendimento/evolution.server");
         const sent = await sendTextForShop(shopId, phone, confirmation, {
-          finalidade: OPERACIONAL,
+          finalidade: RESPOSTA,
         });
         await admin.from("whatsapp_messages").insert({
           conversation_id: conv.id,

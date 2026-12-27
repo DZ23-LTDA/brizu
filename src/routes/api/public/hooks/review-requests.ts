@@ -187,15 +187,21 @@ async function pedirAvaliacao(
   // (portão do envio, F27-10): o pedido fica TRATADO. Sem resposta do banco, nada sai e ele volta
   // no próximo lote
   const portao = a.client_id
-    ? await consultarPortao(a.shop_id, avaliacao(a.client_id))
+    ? await consultarPortao(a.shop_id, avaliacao(a.client_id), phone)
     : "indisponivel";
   if (portao !== "liberado") {
     contagem.skipped++;
     logger.info("[review-requests] envio pulado", {
       appointmentId: a.id,
-      motivo: portao === "bloqueado" ? "opt_out" : "portao_indisponivel",
+      motivo:
+        portao === "bloqueado"
+          ? "opt_out"
+          : portao === "numero_saiu"
+            ? portao
+            : "portao_indisponivel",
     });
-    if (portao === "bloqueado") await marcarTratado(a, contagem);
+    // número a confirmar também: o pedido parado não segura a fila
+    if (portao !== "indisponivel") await marcarTratado(a, contagem);
     return "nao_enviou";
   }
 

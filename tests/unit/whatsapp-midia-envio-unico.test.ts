@@ -29,6 +29,8 @@ const envios: Envio[] = [];
 const achar = (chave: string) => envios.find((e) => e.chave === chave);
 
 const RPCS = {
+  // o número ainda é da pessoa (3447)
+  brizu_numero_recebe: () => true,
   brizu_whatsapp_reservar_envio: (a: unknown) => {
     const { _external_id } = a as { _external_id: string };
     const e = achar(_external_id);

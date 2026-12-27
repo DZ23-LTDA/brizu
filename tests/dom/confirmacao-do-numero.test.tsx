@@ -52,6 +52,14 @@ describe("conferir identidade na ficha", () => {
     expect(banco.chamadas).toContain("brizu_confirmar_numero_da_ficha");
   });
 
+  it("número que saiu da conta: diz que nada vai a ele e que os horários continuam", async () => {
+    banco.numero = { a_conferir: true, tem_pacote: false, saiu: true };
+    montar();
+    const texto = await screen.findByText(/saiu da conta do cliente/);
+    expect(texto.textContent).toContain("nenhum lembrete, comprovante ou cobrança");
+    expect(texto.textContent).toContain("Os horários marcados continuam");
+  });
+
   it("recusa do banco vira aviso e a conferência continua na tela", async () => {
     banco.numero = { a_conferir: true, tem_pacote: false };
     banco.falha = true;

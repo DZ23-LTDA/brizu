@@ -145,11 +145,11 @@ describe("convite de posse da loja", () => {
       .filter((f) => /email_confirm\s*:/.test(readFileSync(join("src", f), "utf8")))
       .map((f) => f.replaceAll("\\", "/"));
     expect(comConfirmacao).toEqual([
-      "lib/conta/auth-otp.functions.ts",
       "lib/conta/email-da-conta.functions.ts",
+      "lib/conta/entrada-whatsapp.server.ts",
       "lib/conta/resgate.functions.ts",
     ]);
-    // o segundo não cria conta, e confere o código enviado àquela caixa antes de confirmar
+    // o primeiro não cria conta, e confere o código enviado àquela caixa antes de confirmar
     const doEmail = readFileSync("src/lib/conta/email-da-conta.functions.ts", "utf8");
     expect(doEmail).not.toContain("createUser");
     const conferencia = doEmail.indexOf("brizu_conferir_email_da_conta");

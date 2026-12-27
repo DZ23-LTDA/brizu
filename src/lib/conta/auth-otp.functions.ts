@@ -7,8 +7,8 @@ import { getRequest } from "@tanstack/react-start/server";
 import { novoCodigo, resumoDoCodigo } from "@/lib/conta/codigo-com-segredo.server";
 import { getClientIp as getTrustedClientIp } from "@/lib/infra/rate-limit.server";
 import { z } from "zod";
-import { AVISO_ENTRE_COM_EMAIL } from "@/lib/conta/email-verdadeiro";
 import { telefoneLoginBR } from "@/lib/comum/phone";
+import type { Entrada } from "@/lib/conta/entrada-whatsapp.server";
 
 const SendInput = z.object({
   phone: z.string().min(8).max(20),
@@ -17,23 +17,19 @@ const SendInput = z.object({
 const VerifyInput = z.object({
   phone: z.string().min(8).max(20),
   code: z.string().regex(/^\d{6}$/),
+  // o segredo deste navegador (reconhecer-aparelho.ts); sem ele, vale como aparelho novo
+  aparelho: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
 });
+const PedidoInput = z.object({ pedido: z.string().uuid() });
+const ConfirmarInput = PedidoInput.extend({ code: z.string().regex(/^\d{6}$/) });
 
 const OTP_TTL_SECONDS = 5 * 60; // 5 minutos
 const MAX_ATTEMPTS = 5;
 const MAX_SENDS_PER_PHONE_10MIN = 3;
 const MAX_SENDS_PER_IP_10MIN = 10;
-
-function syntheticEmail(phone: string) {
-  return `wa_${phone}@dz23.local`;
-}
-
-/** Só depois do código certo: antes dele a resposta é a mesma para todos, e ninguém descobre quem administra o quê. */
-const RECUSA_DE_QUEM_ADMINISTRA = {
-  ok: false,
-  code: "CONTA_COM_PAPEL",
-  error: AVISO_ENTRE_COM_EMAIL,
-} as const;
 
 async function rateLimit(key: string, limit: number, windowSeconds: number) {
   try {
@@ -133,7 +129,7 @@ export const sendWhatsAppOtp = createServerFn({ method: "POST" })
 
 export const verifyWhatsAppOtp = createServerFn({ method: "POST" })
   .validator((d: unknown) => VerifyInput.parse(d))
-  .handler(async ({ data }) => {
+  .handler(async ({ data }): Promise<Entrada> => {
     const phone = telefoneLoginBR(data.phone);
     if (!phone) return { ok: false, error: "código inválido" };
 
@@ -202,78 +198,31 @@ export const verifyWhatsAppOtp = createServerFn({ method: "POST" })
       logger.error("[otp] conferência do papel falhou", { codigo: erroPapel?.code });
       return { ok: false, error: "falha ao criar sessão" };
     }
+    const { RECUSA_DE_QUEM_ADMINISTRA, entrarPeloWhatsapp } =
+      await import("@/lib/conta/entrada-whatsapp.server");
     if (administra) return RECUSA_DE_QUEM_ADMINISTRA;
+    // número parado, conta com e-mail e aparelho novo: quem decide é o banco (20261124003378 e 20261124003447)
+    return entrarPeloWhatsapp(phone, data.aparelho);
+  });
 
-    // Número parado há mais de 90 dias pode ser de outra pessoa agora: o banco guarda a conta antiga e devolve o
-    // endereço de uma nova. Senão, devolve o da conta de sempre, que pode já ter e-mail verdadeiro
-    const { data: email, error: erroConta } = await supabaseAdmin.rpc("brizu_conta_do_whatsapp", {
-      _fone: phone,
-    });
-    if (erroConta || !email) {
-      logger.error("[otp] escolha da conta falhou", { codigo: erroConta?.code });
-      return { ok: false, error: "falha ao criar sessão" };
-    }
+const MUITAS = { ok: false, error: "muitas tentativas, aguarde" } as const;
 
-    if (email === syntheticEmail(phone)) {
-      // Garante usuário de forma idempotente (createUser conflita se já existe).
-      const created = await supabaseAdmin.auth.admin.createUser({
-        email,
-        email_confirm: true,
-        // sem `phone` aqui: se outra conta segurar o número, a criação falharia; o
-        // banco grava o telefone junto com a prova, logo abaixo
-        user_metadata: { phone, source: "whatsapp_otp" },
-      });
-      if (created.error && !/already|exists|registered/i.test(created.error.message)) {
-        logger.error("[otp] createUser falhou", created.error);
-        return { ok: false, error: "falha ao criar sessão" };
-      }
-    }
+/** O código do e-mail, quando a conta tem um e o aparelho é novo. Cinco tentativas por pedido, contadas no banco. */
+export const confirmarEntradaPorEmail = createServerFn({ method: "POST" })
+  .validator((d: unknown) => ConfirmarInput.parse(d))
+  .handler(async ({ data }): Promise<Entrada> => {
+    const ip = getTrustedClientIp(getRequest());
+    if (!(await rateLimit(`otp:email:ip:${ip}`, 30, 600)).allowed) return MUITAS;
+    const { confirmarEntrada } = await import("@/lib/conta/entrada-whatsapp.server");
+    return confirmarEntrada(data.pedido, data.code);
+  });
 
-    const { data: link, error: linkErr } = await supabaseAdmin.auth.admin.generateLink({
-      type: "magiclink",
-      email,
-    });
-    if (linkErr || !link?.properties?.hashed_token) {
-      logger.error("[otp] generateLink falhou", linkErr);
-      return { ok: false, error: "falha ao criar sessão" };
-    }
-
-    // O código provou o número: grava a prova e liga a ficha ANTES de existir
-    // sessão (na 1ª vez, o que outra pessoa tenha deixado na conta cai). Sem
-    // isso ter dado certo, não há sessão.
-    const { data: prova, error: erroProva } = await supabaseAdmin.rpc(
-      "brizu_confirmar_telefone_whatsapp",
-      { _user_id: link.user.id, _fone: phone },
-    );
-    // ganhou o papel no meio deste login
-    if (prova === "conta_com_papel") return RECUSA_DE_QUEM_ADMINISTRA;
-    if (erroProva || !prova || prova === "sem_desarme") {
-      logger.error("[otp] prova do telefone falhou", { codigo: erroProva?.code, prova });
-      return { ok: false, error: "falha ao criar sessão" };
-    }
-
-    // Troca o hashed_token por uma sessão server-side e devolve apenas os tokens
-    // ao cliente — nada de email interno nem hashed_token reutilizável.
-    const { createClient } = await import("@supabase/supabase-js");
-    const anon = createClient(
-      lerAmbiente("SUPABASE_URL")!,
-      lerAmbiente("SUPABASE_PUBLISHABLE_KEY")!,
-      {
-        auth: { persistSession: false, autoRefreshToken: false, storage: undefined },
-      },
-    );
-    const { data: session, error: vErr } = await anon.auth.verifyOtp({
-      type: "magiclink",
-      token_hash: link.properties.hashed_token,
-    });
-    if (vErr || !session?.session) {
-      logger.error("[otp] verifyOtp server falhou", vErr);
-      return { ok: false, error: "falha ao criar sessão" };
-    }
-
-    return {
-      ok: true,
-      access_token: session.session.access_token,
-      refresh_token: session.session.refresh_token,
-    };
+/** "Este e-mail não é meu". O pedido só existe para quem acertou o código do WhatsApp. */
+export const comecarContaVazia = createServerFn({ method: "POST" })
+  .validator((d: unknown) => PedidoInput.parse(d))
+  .handler(async ({ data }): Promise<Entrada> => {
+    const ip = getTrustedClientIp(getRequest());
+    if (!(await rateLimit(`otp:vazia:ip:${ip}`, 10, 3600)).allowed) return MUITAS;
+    const { comecarContaVazia: comecar } = await import("@/lib/conta/entrada-whatsapp.server");
+    return comecar(data.pedido);
   });

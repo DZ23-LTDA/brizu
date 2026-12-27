@@ -17267,6 +17267,20 @@ export type Database = {
       brizu_cancelar_resgate_da_conta: { Args: { _id: string }; Returns: boolean }
       brizu_cancelar_resgate_pelo_aviso: { Args: { _id: string; _quem: string }; Returns: boolean }
       brizu_resgates_para_mim: { Args: never; Returns: Json }
+      brizu_entrada_whatsapp: {
+        Args: { _fone: string; _segredo: string; _pedido: string; _codigo_hash: string }
+        Returns: Json
+      }
+      brizu_confirmar_entrada: { Args: { _pedido: string; _codigo_hash: string }; Returns: Json }
+      brizu_comecar_conta_vazia: { Args: { _pedido: string }; Returns: Json }
+      brizu_liberar_pelo_numero: {
+        Args: { _user_id: string; _segredo: string; _acao: string }
+        Returns: Json
+      }
+      brizu_situacao_do_numero: { Args: { _segredo: string }; Returns: Json }
+      brizu_responder_pedido_do_numero: { Args: { _segredo: string; _pedido_em: string; _fui_eu: boolean }; Returns: string }
+      brizu_conta_ficou_sem_porta: { Args: { _user_id: string }; Returns: boolean }
+      brizu_numero_recebe: { Args: { _shop_id: string; _fone: string }; Returns: boolean }
       brizu_buscar_conta_guardada: {
         Args: { _telefone: string; _nome: string; _estabelecimento: string }
         Returns: Json

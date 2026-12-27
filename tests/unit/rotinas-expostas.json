@@ -1381,5 +1381,19 @@
       "tipo": "app",
       "arquivo": "src/components/plataforma/resgates/pedido-de-resgate.tsx"
     }
+  },
+  "brizu_situacao_do_numero": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/conta/faixa-do-numero.tsx"
+    }
+  },
+  "brizu_responder_pedido_do_numero": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/conta/faixa-do-numero.tsx"
+    }
   }
 }

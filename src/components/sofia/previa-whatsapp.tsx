@@ -21,6 +21,8 @@ const MOTIVOS: Record<string, string> = {
   sem_permissao: "Você não tem mais permissão para enviar por esta loja.",
   conteudo_alterado: "O conteúdo da prévia não confere. Nada foi enviado.",
   confirmacao_indisponivel: "Não foi possível confirmar agora. Nada foi enviado.",
+  numero_saiu_da_conta:
+    "Este telefone saiu da conta do cliente e pode ser de outra pessoa. Confirme o número na ficha. Nada foi enviado.",
   envio_incerto:
     "O envio ficou incerto: a mensagem pode ter saído. Confira no WhatsApp; ela não será reenviada automaticamente.",
 };

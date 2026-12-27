@@ -36,9 +36,9 @@ export function ConfirmacaoDoNumero({ fichaId }: { fichaId: string }) {
         Conferir identidade
       </h3>
       <p className="text-muted-foreground">
-        Este número ficou mais de 90 dias sem movimento ou foi trocado, e pode ser de outra pessoa.
-        Até confirmar, o atendimento automático não diz o nome nem mostra pontos, pacotes ou
-        histórico. Vale para o WhatsApp; o que aparece no app do cliente não muda.
+        {numero.data.saiu
+          ? "Este número saiu da conta do cliente e pode ser de outra pessoa. Até confirmar ou trocar o telefone, nenhum lembrete, comprovante ou cobrança vai a ele, e o atendimento automático não diz o nome nem mostra o histórico. Os horários marcados continuam: fale com o cliente por outro caminho."
+          : "Este número ficou mais de 90 dias sem movimento ou foi trocado, e pode ser de outra pessoa. Até confirmar, o atendimento automático não diz o nome nem mostra pontos, pacotes ou histórico. Vale para o WhatsApp; o que aparece no app do cliente não muda."}
       </p>
       {numero.data.temPacote && (
         <p className="text-muted-foreground">

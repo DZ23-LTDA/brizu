@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logger } from "@/lib/infra/logger";
 import { loginRecente } from "@/lib/conta/login-recente";
+import { explicarEspera, SEM_APARELHO } from "@/lib/conta/pedido-do-numero";
 
 /**
  * Quem entra só pelo código do WhatsApp põe e-mail e senha na MESMA conta (migração 20261124003378). O código vai para o
@@ -32,18 +33,45 @@ async function dentroDoLimite(chave: string, limite: number, segundos: number): 
   }
 }
 
+const aparelho = z
+  .string()
+  .regex(/^[0-9a-f]{64}$/)
+  .optional();
+
+/** Login recente. Quem perdeu o número por "não fui eu" não tem por onde entrar de novo: vale a sessão aberta. */
+async function podeMexer(conta: string, claims: unknown): Promise<boolean> {
+  if (loginRecente((claims ?? {}) as Record<string, unknown>)) return true;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data } = await supabaseAdmin.rpc("brizu_conta_ficou_sem_porta", { _user_id: conta });
+  return data === true;
+}
+
+/** Quem herdou o número não põe o próprio e-mail na hora (20261124003447). null = pode seguir. */
+async function esperaDoNumero(
+  conta: string,
+  segredo: string | undefined,
+): Promise<Resposta | null> {
+  const { liberarPeloNumero } = await import("@/lib/conta/pedido-do-numero.server");
+  const r = await liberarPeloNumero(conta, segredo, "email");
+  if (r.situacao === "liberado") return null;
+  if (r.situacao === "espera") return { ok: false, mensagem: explicarEspera(r.liberaEm) };
+  return r.situacao === "falha" ? FALHA : { ok: false, mensagem: SEM_APARELHO };
+}
+
 export const pedirEmailDaConta = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) =>
-    z.object({ email: z.string().trim().toLowerCase().email().max(254) }).parse(d),
+    z.object({ email: z.string().trim().toLowerCase().email().max(254), aparelho }).parse(d),
   )
   .handler(async ({ data, context }): Promise<Resposta> => {
-    if (!loginRecente((context.claims ?? {}) as Record<string, unknown>)) return ENTRE_DE_NOVO;
+    if (!(await podeMexer(context.userId, context.claims))) return ENTRE_DE_NOVO;
     // por conta e por caixa: ninguém enche o e-mail de outra pessoa trocando de conta
     const pode =
       (await dentroDoLimite(`email-da-conta:pedir:${context.userId}`, 5, 3600)) &&
       (await dentroDoLimite(`email-da-conta:caixa:${data.email}`, 3, 3600));
     if (!pode) return { ok: false, mensagem: "Muitas tentativas. Aguarde um pouco." };
+    const espera = await esperaDoNumero(context.userId, data.aparelho);
+    if (espera) return espera;
 
     const { novoCodigo, resumoDoCodigo } = await import("@/lib/conta/codigo-com-segredo.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -81,13 +109,18 @@ export const pedirEmailDaConta = createServerFn({ method: "POST" })
 export const confirmarEmailDaConta = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) =>
-    z.object({ codigo: z.string().regex(/^\d{6}$/), senha: z.string().min(6).max(72) }).parse(d),
+    z
+      .object({ codigo: z.string().regex(/^\d{6}$/), senha: z.string().min(6).max(72), aparelho })
+      .parse(d),
   )
   .handler(async ({ data, context }): Promise<Resposta> => {
-    if (!loginRecente((context.claims ?? {}) as Record<string, unknown>)) return ENTRE_DE_NOVO;
+    if (!(await podeMexer(context.userId, context.claims))) return ENTRE_DE_NOVO;
     if (!(await dentroDoLimite(`email-da-conta:conferir:${context.userId}`, 10, 900))) {
       return { ok: false, mensagem: "Muitas tentativas. Aguarde um pouco." };
     }
+    // de novo, antes de gastar o código: a liberação da troca vale 5 minutos
+    const espera = await esperaDoNumero(context.userId, data.aparelho);
+    if (espera) return espera;
     const { resumoDoCodigo } = await import("@/lib/conta/codigo-com-segredo.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: email, error } = await supabaseAdmin.rpc("brizu_conferir_email_da_conta", {

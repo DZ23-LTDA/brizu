@@ -94,6 +94,18 @@ export function montarAviso(tipo: string, dados: unknown): TextoDeAviso | null {
       "Falar com o Brizu",
     );
   }
+  if (tipo === "conta.numero_saiu") {
+    return montarTexto(
+      "O seu WhatsApp saiu da sua conta do Brizu",
+      [
+        "Alguém entrou com o código do número que estava na sua conta e disse que este e-mail não é dele. Por isso tiramos o número. A conta continua sua, com tudo o que havia nela, e abre com este e-mail.",
+        "Os estabelecimentos não mandam mais lembrete a esse número até confirmarem o seu telefone. Os seus horários continuam marcados.",
+        "Se o número ainda é seu, entre e ponha o telefone de novo no Perfil. Se você esqueceu a senha, toque em “Esqueci minha senha”.",
+      ],
+      `${PUBLIC_APP_URL}/login`,
+      "Entrar com o e-mail",
+    );
+  }
   if (tipo !== "clientes.exportados") return null;
   const lido = ClientesExportados.safeParse(dados);
   if (!lido.success) return null;

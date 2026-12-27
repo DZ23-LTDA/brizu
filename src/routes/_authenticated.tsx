@@ -5,6 +5,7 @@ import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { AvisoSenhaRedefinida } from "@/components/aviso-senha-redefinida";
 import { ConfirmeQueEVoce } from "@/components/conta/confirme-que-e-voce";
 import { FaixaDeResgate } from "@/components/conta/faixa-de-resgate";
+import { FaixaDoNumero } from "@/components/conta/faixa-do-numero";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { useRequireAuth } from "@/hooks/use-require-auth";
 import { privatePageMeta } from "@/lib/conteudo/seo";
@@ -57,6 +58,7 @@ function AuthenticatedLayout() {
       {/* conta desarmada pelo pré-sequestro: aviso até a pessoa fechá-lo */}
       <AvisoSenhaRedefinida userId={user.id} />
       <FaixaDeResgate userId={user.id} />
+      <FaixaDoNumero userId={user.id} />
       {ctxErro ? (
         // o aviso fica durante a releitura, com o botão desabilitado
         <AvisoDeErro

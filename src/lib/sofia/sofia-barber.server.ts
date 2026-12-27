@@ -2,7 +2,7 @@ import { rotuloDoPeriodo } from "@/lib/agenda/bloqueio";
 import { horariosAConferir } from "@/lib/horario/horario-a-conferir.server";
 import { textoDoPreco, valorEfetivo, type ValorDoServico } from "@/lib/agenda/valor-do-servico";
 import { INSTABILIDADE_DA_SOFIA } from "@/lib/atendimento/mensagens-whatsapp";
-import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
+import { RESPOSTA } from "@/lib/atendimento/finalidade-do-envio";
 import { FILTRO_LIBERA_HORARIO } from "@/lib/estados-agendamento";
 import { formatDateLocal, formatDateTimeLocal, formatTimeLocal } from "@/lib/comum/datetime";
 import { avisoDoFuso } from "@/lib/loja/fuso-da-loja";
@@ -891,7 +891,7 @@ export async function sofiaBarberReply(
     if (reservaNegada) return reservaNegada;
     const { sendTextForShop } = await import("../atendimento/evolution.server");
     const sendResult = await sendTextForShop(shopId, c.phone, texto, {
-      finalidade: OPERACIONAL,
+      finalidade: RESPOSTA,
       antesDoPost,
     });
     // a reserva se perdeu antes do POST: nada saiu, e nada se registra
@@ -1254,7 +1254,7 @@ export async function sofiaBarberReply(
   let textoIncerto = false;
   if (sendText) {
     const sendRes = await sendTextForShop(shopId, c.phone, finalText, {
-      finalidade: OPERACIONAL,
+      finalidade: RESPOSTA,
       antesDoPost,
     });
     // o portão do envio (F27-10) recusou o texto, ou a reserva se perdeu antes
@@ -1312,7 +1312,7 @@ export async function sofiaBarberReply(
           shopId,
           c.phone,
           audio.base64,
-          OPERACIONAL,
+          RESPOSTA,
           antesDoPost,
         );
         if (!audioRes.sent) {

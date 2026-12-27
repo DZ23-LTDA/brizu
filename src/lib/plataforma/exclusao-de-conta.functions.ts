@@ -18,6 +18,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { logger } from "@/lib/infra/logger";
 import { LOGIN_RECENTE_SEGUNDOS, ultimoLogin } from "@/lib/conta/login-recente";
+import { liberarPeloNumero } from "@/lib/conta/pedido-do-numero.server";
 import { pedidosDeExclusao, tabela } from "@/lib/plataforma/exclusao-de-conta.server";
 import {
   cancelarLimpezaDeFotos,
@@ -37,6 +38,9 @@ export { LOGIN_RECENTE_SEGUNDOS, ultimoLogin } from "@/lib/conta/login-recente";
 export type ResultadoExclusao =
   | { resultado: "excluida" }
   | { resultado: "reautenticar" }
+  /** conta só de WhatsApp em aparelho novo (20261124003447): nada foi pedido nem apagado ainda */
+  | { resultado: "espera"; liberaEm: string }
+  | { resultado: "aparelho_desconhecido" }
   | {
       resultado: "pendente";
       prazoDias: number;
@@ -48,6 +52,10 @@ const entrada = z.object({
   // a pessoa digita a palavra: confirmação explícita, não um clique solto
   confirmacao: z.literal("EXCLUIR"),
   motivo: z.string().trim().max(500).optional(),
+  aparelho: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/)
+    .optional(),
 });
 
 /**
@@ -150,6 +158,12 @@ export const excluirMinhaConta = createServerFn({ method: "POST" })
       await abrirPedido(userId, email, "pendente", data.motivo);
       return { resultado: "pendente", prazoDias: PRAZO_EXCLUSAO_DIAS, porque: "vinculo" };
     }
+
+    // quem herdou o número não apaga a conta da pessoa de antes: 7 dias, salvo no aparelho mais antigo
+    const numero = await liberarPeloNumero(userId, data.aparelho, "exclusao");
+    if (numero.situacao === "espera") return { resultado: "espera", liberaEm: numero.liberaEm };
+    if (numero.situacao === "aparelho_desconhecido") return { resultado: "aparelho_desconhecido" };
+    if (numero.situacao === "falha") throw new Error(TENTE_DE_NOVO);
 
     // cliente: registra o pedido e apaga NA MESMA TRANSAÇÃO em que confere os
     // vínculos (excluir_conta_de_cliente trava a linha do usuário: um vínculo

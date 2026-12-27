@@ -156,6 +156,10 @@ const EVOLUTION_NADA_SAIU = new Set([
   "no_instance",
   "provider_unreachable",
   "not_connected",
+  // o portão recusou antes do POST
+  "envio_bloqueado",
+  "numero_saiu_da_conta",
+  "portao_indisponivel",
 ]);
 /**
  * O erro de um envio que certamente não saiu, ou null se pode ter saído. A recusa
@@ -247,7 +251,7 @@ export async function sendText(input: SendTextInput): Promise<SendResult> {
   }
   // portão da finalidade (F27-10), antes de qualquer reserva ou envio
   const { exigirPortao } = await import("./portao-do-envio.server");
-  await exigirPortao(input.shopId, input.finalidade);
+  await exigirPortao(input.shopId, input.finalidade, input.to);
   const { data: shop, error: shopError } = await supabaseAdmin
     .from("shops")
     .select("id, active_whatsapp_provider, whatsapp_status")
@@ -406,7 +410,7 @@ export async function sendMedia(input: SendMediaInput): Promise<SendResult> {
   }
   // portão da finalidade (F27-10), antes da reserva
   const { exigirPortao } = await import("./portao-do-envio.server");
-  await exigirPortao(input.shopId, input.finalidade);
+  await exigirPortao(input.shopId, input.finalidade, input.to);
   // sempre com a trava e sem repetição aninhada (o outbox agenda as tentativas)
   const ja = await aplicarReserva(input.shopId, chave, 0);
   if (ja) return ja;

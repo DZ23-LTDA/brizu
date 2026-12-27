@@ -16,7 +16,7 @@ const fence = vi.hoisted(() => ({
     generation: 7,
   })),
 }));
-vi.mock("@/lib/infra/logger", () => ({ logger: { error: log } }));
+vi.mock("@/lib/infra/logger", () => ({ logger: { error: log, warn: vi.fn() } }));
 // Mock único do Supabase em modo estrito (correção 11), sem tabelas: o envio
 // não lê o banco (o estado da instância vem da cerca de status, simulada acima);
 // qualquer acesso direto falharia e o afterEach confere que nada foi chamado.
@@ -25,7 +25,7 @@ const banco = vi.hoisted(() => ({
 }));
 vi.mock("@/integrations/supabase/client.server", async () => {
   const { makeSupabaseMock } = await import("../setup/supabase-mock");
-  banco.sb = makeSupabaseMock({}, { gravar: true });
+  banco.sb = makeSupabaseMock({}, { gravar: true, rpc: { brizu_numero_recebe: () => true } });
   return { supabaseAdmin: banco.sb };
 });
 vi.mock("@/lib/atendimento/evolution-status-fence.server", () => ({
@@ -57,10 +57,11 @@ beforeEach(() => {
 });
 afterEach(() => {
   try {
-    // Hoje o envio nem carrega o cliente do banco (banco.sb fica null); se um dia
-    // carregar e consultar algo, estas asserções acusam o acesso.
+    // a única consulta do envio é a do portão: o número ainda é da pessoa? (3447)
     expect(banco.sb?.chamadas ?? []).toEqual([]);
-    expect(banco.sb?.chamadasRpc ?? []).toEqual([]);
+    expect((banco.sb?.chamadasRpc ?? []).filter((c) => c.nome !== "brizu_numero_recebe")).toEqual(
+      [],
+    );
   } finally {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();

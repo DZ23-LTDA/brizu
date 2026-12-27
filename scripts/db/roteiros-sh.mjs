@@ -58,6 +58,11 @@ export const SH_PERMITIDOS = new Map([
     "tests/sql/resgate-concorrencia.sh",
     "ok: cancelar e trocar nunca passam os dois; duas confirmações juntas valem uma",
   ],
+  // dois "este e-mail não é meu", e a entrada no mesmo instante (20261124003447)
+  [
+    "tests/sql/segunda-barreira-concorrencia.sh",
+    "ok: o número sai uma vez só, e a entrada ao mesmo tempo abre a conta vazia",
+  ],
   ["tests/sql/convite-pre-cadastro-concorrencia.sh", "ok: convite concorrência"],
   ["tests/sql/convite-reemissao-concorrencia.sh", "ok: reemissão concorrência"],
   [

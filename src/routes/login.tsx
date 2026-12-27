@@ -13,7 +13,15 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { loginSchema, type LoginInput } from "@/lib/comum/validation";
 import { buildAuthCallbackUrl, getAuthRedirectBase } from "@/lib/infra/public-url";
-import { sendWhatsAppOtp, verifyWhatsAppOtp } from "@/lib/conta/auth-otp.functions";
+import {
+  comecarContaVazia,
+  confirmarEntradaPorEmail,
+  sendWhatsAppOtp,
+  verifyWhatsAppOtp,
+} from "@/lib/conta/auth-otp.functions";
+import type { Entrada } from "@/lib/conta/entrada-whatsapp.server";
+import { segredoSePuder } from "@/lib/conta/reconhecer-aparelho";
+import { CodigoDoEmail } from "@/components/auth/codigo-do-email";
 import { TurnstileWidget, type TurnstileHandle } from "@/components/turnstile-widget";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -249,7 +257,9 @@ function LoginPage() {
     if (search.cadastro === true) setIsSignup(true);
   }, [search.cadastro]);
   const [passkeyBusy, setPasskeyBusy] = useState(false);
-  const [waMode, setWaMode] = useState<"hidden" | "phone" | "code">("hidden");
+  const [waMode, setWaMode] = useState<"hidden" | "phone" | "code" | "email">("hidden");
+  // a conta do número tem e-mail e não conhece este aparelho
+  const [porEmail, setPorEmail] = useState({ pedido: "", email: "" });
   const [waPhone, setWaPhone] = useState("");
   const [waCode, setWaCode] = useState("");
   // o aviso é da tentativa que falhou: trocar de tela o descarta
@@ -260,6 +270,8 @@ function LoginPage() {
 
   const sendOtp = useServerFn(sendWhatsAppOtp);
   const verifyOtp = useServerFn(verifyWhatsAppOtp);
+  const confirmarPorEmail = useServerFn(confirmarEntradaPorEmail);
+  const contaVazia = useServerFn(comecarContaVazia);
   const { supported: passkeySupported } = usePasskeySupport();
   const { signIn: passkeySignIn } = usePasskey();
 
@@ -497,10 +509,22 @@ function LoginPage() {
       toast.error("Informe o código de 6 dígitos.");
       return;
     }
+    await entrarCom(() =>
+      verifyOtp({ data: { phone: waPhone, code: waCode, aparelho: segredoSePuder() } }),
+    );
+  }
+
+  async function entrarCom(pedir: () => Promise<Entrada>) {
     let leaving = false;
     setWaBusy(true);
     try {
-      const res = await verifyOtp({ data: { phone: waPhone, code: waCode } });
+      const res = await pedir();
+      if ("code" in res && res.code === "CONFIRME_O_EMAIL") {
+        setWaCode("");
+        setPorEmail({ pedido: res.pedido, email: res.email });
+        setWaMode("email");
+        return;
+      }
       if ("code" in res && res.code === "CONTA_COM_PAPEL") {
         setWaCode("");
         setIsSignup(false);
@@ -695,6 +719,16 @@ function LoginPage() {
                 Voltar
               </Button>
             </div>
+          ) : waMode === "email" ? (
+            <CodigoDoEmail
+              email={porEmail.email}
+              ocupado={waBusy}
+              onConfirmar={(code) =>
+                void entrarCom(() => confirmarPorEmail({ data: { pedido: porEmail.pedido, code } }))
+              }
+              onNaoEMeu={() => entrarCom(() => contaVazia({ data: { pedido: porEmail.pedido } }))}
+              onVoltar={() => setWaMode("phone")}
+            />
           ) : waMode === "code" ? (
             <div className="mt-8 grid gap-4">
               <div className="grid gap-2">

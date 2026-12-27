@@ -26,6 +26,8 @@ vi.mock("@tanstack/react-start", async (original) => ({
 vi.mock("@/lib/conta/auth-otp.functions", () => ({
   sendWhatsAppOtp: vi.fn(async () => ({ ok: true })),
   verifyWhatsAppOtp: mocks.verificar,
+  confirmarEntradaPorEmail: vi.fn(),
+  comecarContaVazia: vi.fn(),
 }));
 vi.mock("@/components/turnstile-widget", () => ({ TurnstileWidget: () => null }));
 vi.mock("@/hooks/use-passkey", () => ({

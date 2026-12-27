@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { NINGUEM_RESPONDEU } from "@/lib/atendimento/aviso-de-envio";
-import { OPERACIONAL } from "@/lib/atendimento/finalidade-do-envio";
+import { RESPOSTA } from "@/lib/atendimento/finalidade-do-envio";
 import { MENSAGEM_LOJA_SEM_AGENDAMENTO } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
 import { logger } from "@/lib/infra/logger";
 import { PULO_FORA_DO_PRAZO, type ConferirPrazo } from "@/lib/sofia/sofia-prazo";
@@ -169,7 +169,7 @@ export async function responderLojaSemAgendamento(
 
   const { sendTextForShop } = await import("../atendimento/evolution.server");
   const envio = await sendTextForShop(shopId, telefone, texto, {
-    finalidade: OPERACIONAL,
+    finalidade: RESPOSTA,
     // de novo, colado ao POST: a vez ainda é deste item (ou ninguém escreveu durante o teste de voz).
     // Erro na conferência também é "não sai": lançar daqui deixaria a frase "Na fila" para sempre
     antesDoPost: noPrazo

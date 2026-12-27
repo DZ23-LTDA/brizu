@@ -30,6 +30,9 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const { CartaoEmailDaConta } = await import("@/components/conta/cartao-email-da-conta");
 const WA = { email: "wa_5511977770001@dz23.local", email_confirmed_at: "2026-01-01T00:00:00Z" };
 
+// o segredo deste navegador vai junto (3447)
+const APARELHO = expect.stringMatching(/^[0-9a-f]{64}$/);
+
 async function ateOCodigo() {
   render(<CartaoEmailDaConta />);
   fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: "ana@exemplo.test" } });
@@ -58,7 +61,9 @@ describe("e-mail e senha na conta do WhatsApp", () => {
 
   it("caminho inteiro: código, senha, e a pessoa entra de novo com eles", async () => {
     await ateOCodigo();
-    expect(m.pedir).toHaveBeenCalledWith({ data: { email: "ana@exemplo.test" } });
+    expect(m.pedir).toHaveBeenCalledWith({
+      data: { email: "ana@exemplo.test", aparelho: APARELHO },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Guardar" }));
     await waitFor(() =>
       expect(m.navegar).toHaveBeenCalledWith({
@@ -67,7 +72,7 @@ describe("e-mail e senha na conta do WhatsApp", () => {
       }),
     );
     expect(m.confirmar).toHaveBeenCalledWith({
-      data: { codigo: "123456", senha: "uma-senha-1" },
+      data: { codigo: "123456", senha: "uma-senha-1", aparelho: APARELHO },
     });
     expect(m.sair).toHaveBeenCalledWith({ scope: "local" });
   });

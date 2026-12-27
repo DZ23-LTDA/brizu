@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { confirmarEmailDaConta, pedirEmailDaConta } from "@/lib/conta/email-da-conta.functions";
 import { temEmailVerdadeiro } from "@/lib/conta/email-verdadeiro";
+import { segredoSePuder } from "@/lib/conta/reconhecer-aparelho";
 import { MENSAGEM_SENHA_VAZADA, senhaVazada } from "@/lib/conta/senha-vazada";
 
 /**
@@ -49,7 +50,7 @@ export function CartaoEmailDaConta() {
   }
 
   async function pedirCodigo() {
-    const r = await pedir({ data: { email } });
+    const r = await pedir({ data: { email, aparelho: segredoSePuder() } });
     if (!r.ok) return setErro(r.mensagem);
     setCodigo("");
     setEtapa("codigo");
@@ -57,7 +58,7 @@ export function CartaoEmailDaConta() {
 
   async function guardar() {
     if (await senhaVazada(senha)) return setErro(MENSAGEM_SENHA_VAZADA);
-    const r = await confirmar({ data: { codigo, senha } });
+    const r = await confirmar({ data: { codigo, senha, aparelho: segredoSePuder() } });
     if (!r.ok) return setErro(r.mensagem);
     // gravar a senha encerra as sessões da conta em todos os aparelhos, e esta também
     await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
