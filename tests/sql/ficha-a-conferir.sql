@@ -234,10 +234,10 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
   SELECT u, 'fc-papel-' || u || '@teste.invalid' FROM unnest(ARRAY[v_dona, v_outra_dona]) u;
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Estúdio FC papéis', 'prova-fcp-' || replace(v_dona::text, '-', '')) RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_outra_dona, 'Estúdio FC outro', 'prova-fco-' || replace(v_dona::text, '-', '')) RETURNING id INTO v_outra;
+  INSERT INTO public.shops (owner_id, name, slug, ramos)
+  VALUES (v_dona, 'Estúdio FC papéis', 'prova-fcp-' || replace(v_dona::text, '-', ''), ARRAY['tattoo']) RETURNING id INTO v_loja;
+  INSERT INTO public.shops (owner_id, name, slug, ramos)
+  VALUES (v_outra_dona, 'Estúdio FC outro', 'prova-fco-' || replace(v_dona::text, '-', ''), ARRAY['tattoo']) RETURNING id INTO v_outra;
   INSERT INTO public.clients (shop_id, name, phone, created_at)
   VALUES (v_loja, 'PARADA', '11955550101', now() - interval '91 days') RETURNING id INTO v_parada;
   INSERT INTO public.clients (shop_id, name, phone, created_at)
@@ -274,12 +274,12 @@ BEGIN
 
     EXECUTE v_retrato INTO v_antes USING v_parada;
     v_r := pg_temp.como(v_uid, format('SELECT public.brizu_numero_da_ficha(%L)->>''a_conferir''', v_parada));
-    IF v_r IS DISTINCT FROM CASE WHEN v_pode THEN 'true' END THEN RAISE EXCEPTION '% leu a ficha: %', v_papel, v_r; END IF;
+    IF v_r IS DISTINCT FROM (CASE WHEN v_pode THEN 'true' END) THEN RAISE EXCEPTION '% leu a ficha: %', v_papel, v_r; END IF;
 
     -- quem não é da equipe recebe as duas: não descobre qual está parada
     v_r := pg_temp.como(v_uid, format('SELECT string_agg(x::text, '','' ORDER BY x) FROM public.brizu_fichas_sem_nome_na_mensagem(ARRAY[%L, %L]::uuid[]) x', v_parada, v_nova));
-    IF v_r IS DISTINCT FROM CASE WHEN v_pode THEN v_parada::text
-         ELSE (SELECT string_agg(x::text, ',' ORDER BY x) FROM unnest(ARRAY[v_parada, v_nova]) x) END THEN
+    IF v_r IS DISTINCT FROM (CASE WHEN v_pode THEN v_parada::text
+         ELSE (SELECT string_agg(x::text, ',' ORDER BY x) FROM unnest(ARRAY[v_parada, v_nova]) x) END) THEN
       RAISE EXCEPTION '% recebeu na lista sem nome: %', v_papel, v_r;
     END IF;
 
