@@ -2407,6 +2407,17 @@ reativar continua exigindo plano.
 - **Depois:** passo 107 do `pos-voo-migracoes.sql` tem de terminar em `ok`.
 - **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003389-desfaz-plano-vencido-encerra-o-que-existe.sql`.
 
+### 1.197 Estabelecimento suspenso não fecha comanda (migração 003458)
+
+Suspenso ou bloqueado pela plataforma já não concluía, não tirava item nem cancelava comanda, mas ainda fechava. Agora o banco
+recusa, e a comanda continua aberta, com os itens. Plano só vencido continua fechando, e o caixa fecha nos dois casos. O que
+foi pago online é recalculado na hora de fechar: quando a suspensão acaba, a comanda fecha com o valor certo.
+
+- **Ordem:** tanto faz. O app novo só mostra o motivo antes do clique.
+- **Antes:** o passo 197 do pré-voo conta as comandas abertas que ficam paradas. Não bloqueia.
+- **Depois:** o passo 107 do `pos-voo-migracoes.sql`, que passa a conferir também o fechamento da comanda.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003458-desfaz-suspenso-nao-fecha-comanda.sql`. Nenhum dado muda.
+
 ### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)
 
 Falha alta fechada: todo estabelecimento novo ganhava 7 dias, sem limite por pessoa. Agora a mesma conta ou o mesmo e-mail

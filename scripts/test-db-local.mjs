@@ -346,6 +346,8 @@ const USUARIO = new Map([
   // teste-gratis-por-responsavel: um teste só por conta, e-mail e documento, e reivindicação sem equipe ativa
   // (20261124003340, R64); os gatilhos liberam session_user = postgres, então a prova vai via authenticator
   ["tests/sql/teste-gratis-por-responsavel.sql", "supabase_admin"],
+  // suspenso-nao-fecha-comanda: suspenso e bloqueado não fecham comanda, vencido fecha, e o caixa fecha sempre (20261124003458)
+  ["tests/sql/suspenso-nao-fecha-comanda.sql", "supabase_admin"],
   // plano-vencido-encerra-o-que-existe: vencido encerra o que já existe, suspenso não (20261124003389, R64)
   ["tests/sql/plano-vencido-encerra-o-que-existe.sql", "supabase_admin"],
   // convite-de-posse: conta sem e-mail provado e loja já reivindicada não resgatam, e revogar não a reabre

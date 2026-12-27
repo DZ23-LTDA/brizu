@@ -99,6 +99,7 @@ vi.mock("@/components/ui/select", () => {
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (nome: string, args: Record<string, unknown>) => {
+      if (nome === "brizu_pode_encerrar") return Promise.resolve({ data: true, error: null });
       mocks.rpcs.push({ nome, args });
       // resposta configurada para esta RPC (R28: abrir, cancelar, remover item)
       if (mocks.respostas[nome]) return Promise.resolve(mocks.respostas[nome]);

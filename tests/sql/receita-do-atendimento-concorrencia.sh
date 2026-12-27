@@ -530,5 +530,20 @@ no_meio "" "$(fila);" "duas varreduras" na-hora
 espera_r 0 "duas varreduras"
 espera_p 5 "nada|tirar:reservado" "duas varreduras"
 
+# 21) suspender enquanto o fechamento espera a comanda (20261124003458): o fechamento é recusado e nada entra no livro
+C21=$($DB -q -c "WITH c AS (INSERT INTO public.comandas (shop_id, client_id) VALUES ('$LOJA', '$CLI') RETURNING id),
+  i AS (INSERT INTO public.comanda_items (comanda_id, shop_id, kind, name, unit_price_cents, quantity, total_cents)
+        SELECT id, '$LOJA', 'service', 'Corte', 5000, 1, 5000 FROM c)
+  SELECT id FROM c")
+segurar "" "WITH t AS (SELECT id FROM public.comandas WHERE id = '$C21' FOR UPDATE), s AS (UPDATE public.shops SET suspensa_em = now() WHERE id = '$LOJA' RETURNING 1)
+  SELECT count(*) FROM t, s" instrucao
+NO_MEIO_EXIGE_SUCESSO=0
+no_meio "$DONA" "$(fechar "$C21");" "fechar durante a suspensão"
+NO_MEIO_EXIGE_SUCESSO=1
+case "$TUDO" in *shop_is_read_only*) ;; *) echo "FALHOU: fechar durante a suspensão devia ser recusado; veio '$TUDO'"; exit 1 ;; esac
+L=$($DB -c "select c.status || ':' || (select count(*) from public.finance_entries f where f.comanda_id = c.id) from public.comandas c where c.id = '$C21'")
+[ "$L" = "open:0" ] || { echo "FALHOU: suspenso, a comanda devia continuar aberta e sem receita; está $L"; exit 1; }
+$DB -q -c "UPDATE public.shops SET suspensa_em = NULL WHERE id = '$LOJA'" >/dev/null
+
 # o "ok" sai no limpar, depois de conferida a limpeza
 OK=1

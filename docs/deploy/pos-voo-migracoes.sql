@@ -1172,7 +1172,8 @@ select case
   ) passo75;
 
 -- 107) TRAVA: com o plano vencido, o que já existe é encerrado (20261124003389). Dá ERRO e mostra o que falta. Também prova
---      que suspenso ou bloqueado pela plataforma não entra na exceção. Tudo certo = uma linha "ok".
+--      que suspenso ou bloqueado pela plataforma não entra na exceção, e que fechar comanda confere isso (20261124003458).
+--      Tudo certo = uma linha "ok".
 select case when abertas is null then 'ok: o plano vencido encerra o que existe'
             else ('BLOQUEADOR plano vencido: ' || abertas)::int::text end as resultado
   from (
@@ -1184,6 +1185,11 @@ select case when abertas is null then 'ok: o plano vencido encerra o que existe'
                             'public.brizu_confirmar_preco_do_atendimento',
                             'public.consume_package_session', 'private.brizu_agenda_exige_plano']) as f(nome)
          where (select p.prosrc from pg_proc p where p.oid = f.nome::regproc) !~ 'brizu_pode_encerrar|brizu_so_vencido'
+        union all
+        -- só brizu_pode_encerrar recusa o suspenso: aqui brizu_so_vencido não basta
+        select 'dz23_close_comanda não confere a suspensão'
+         where (select p.prosrc from pg_proc p where p.oid = 'public.dz23_close_comanda'::regproc)
+               !~ 'IF private\.brizu_pode_encerrar\(_shop_id\) IS NOT TRUE'
         union all
         select 'falta o gatilho brizu_vencido_so_desativa'
          where not exists (select 1 from pg_trigger t where t.tgrelid = 'public.professionals'::regclass

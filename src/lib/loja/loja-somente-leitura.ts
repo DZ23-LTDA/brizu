@@ -10,5 +10,10 @@ export const MENSAGEM_LOJA_SOMENTE_LEITURA = AVISO_CONTA_SO_LEITURA;
 export const MENSAGEM_CLIENTE_JA_CHEGOU =
   "O cliente já chegou: este atendimento não pode virar falta nem voltar a pendente. Conclua ou cancele.";
 
+/** Fechar comanda, recusado em estabelecimento suspenso ou bloqueado pela plataforma (20261124003458). */
+export const MOTIVO_SUSPENSO_NAO_FECHA_COMANDA =
+  "O estabelecimento está suspenso, e a comanda não pode ser fechada agora.";
+export const AVISO_SUSPENSO_NAO_FECHA_COMANDA = `${MOTIVO_SUSPENSO_NAO_FECHA_COMANDA} Ela continua aberta, com os mesmos itens. Fale com o Brizu.`;
+
 /** Suspenso pela plataforma (20261124003333): o título do aviso do painel e a recusa de convidar para a equipe. */
 export const AVISO_ESTABELECIMENTO_SUSPENSO = "Este estabelecimento está suspenso pelo Brizu";

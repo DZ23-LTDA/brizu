@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   online: null as unknown,
   fechar: vi.fn(),
   segurar: Promise.resolve(),
+  podeEncerrar: { data: true, error: null } as { data: boolean | null; error: unknown },
   leituras: 0,
   erro: vi.fn(),
   aviso: vi.fn(),
@@ -86,6 +87,7 @@ vi.mock("@/integrations/supabase/client", () => ({
         mocks.leituras += 1;
         return mocks.segurar.then(() => mocks.online);
       }
+      if (nome === "brizu_pode_encerrar") return Promise.resolve(mocks.podeEncerrar);
       return Promise.resolve(mocks.fechar(nome, args));
     },
     from: (tabela: string) => {
@@ -178,6 +180,7 @@ beforeEach(() => {
   mocks.online = pago(2000);
   mocks.leituras = 0;
   mocks.segurar = Promise.resolve();
+  mocks.podeEncerrar = { data: true, error: null };
   mocks.fechar.mockReset().mockReturnValue(fechou());
   mocks.erro.mockReset();
   mocks.aviso.mockReset();
@@ -437,5 +440,44 @@ describe("Comanda: o que já foi pago online", () => {
     soltar();
     await waitFor(() => expect(confirmar().disabled).toBe(false));
     expect(within(janela).getByRole("note").textContent).toMatch(/sai duas vezes/);
+  });
+});
+
+describe("Comanda de estabelecimento suspenso (20261124003458)", () => {
+  const MOTIVO = /estabelecimento está suspenso, e a comanda não pode ser fechada agora/;
+
+  it("diz o motivo junto do botão de fechar, que continua lá", async () => {
+    mocks.podeEncerrar = { data: false, error: null };
+    abrir();
+    const motivo = await screen.findByText(MOTIVO);
+    // o aviso inteiro já está no topo do painel: aqui, só o motivo
+    expect(motivo.textContent).not.toContain("Fale com o Brizu");
+    const botao = await botaoFechar(/^Fechar comanda/);
+    expect(botao.getAttribute("aria-describedby")).toBe(motivo.id);
+  });
+
+  it.each([
+    ["em dia", { data: true, error: null }],
+    ["resposta nula", { data: null, error: null }],
+    ["leitura que falhou", { data: null, error: { message: "caiu" } }],
+  ])("%s: não diz que está suspenso", async (_, resposta) => {
+    mocks.podeEncerrar = resposta;
+    abrir();
+    await conta();
+    const botao = await botaoFechar(/^Fechar comanda/);
+    expect(screen.queryByText(MOTIVO)).toBeNull();
+    expect(botao.getAttribute("aria-describedby")).toBeNull();
+  });
+
+  it("suspenso com a tela já aberta: a recusa do banco vira o mesmo motivo", async () => {
+    mocks.fechar.mockReturnValue({
+      data: null,
+      error: { code: "42501", message: "shop_is_read_only" },
+    });
+    abrir();
+    await conta();
+    fireEvent.change(selectDePagamento()!, { target: { value: "cash" } });
+    fireEvent.click(await botaoFechar(/^Fechar comanda/));
+    await waitFor(() => expect(mocks.erro).toHaveBeenCalledWith(expect.stringMatching(MOTIVO)));
   });
 });

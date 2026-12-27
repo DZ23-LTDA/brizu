@@ -15,6 +15,10 @@ import { mensagemDoErro, mensagemDoMotivo } from "@/lib/financeiro/comanda-acoes
 import { contaComOnline, lerPagoOnline } from "@/lib/financeiro/pago-online-na-comanda";
 import { TEXTOS_DO_ONLINE } from "@/lib/financeiro/textos-do-pago-online";
 import {
+  AVISO_SUSPENSO_NAO_FECHA_COMANDA,
+  MOTIVO_SUSPENSO_NAO_FECHA_COMANDA,
+} from "@/lib/loja/loja-somente-leitura";
+import {
   abrirComandaDoAtendimento,
   atendimentosDeHojeSemComanda,
   type AtendimentoSemComanda,
@@ -407,6 +411,18 @@ function ComandaDetail({
     networkMode: "always",
   });
 
+  // a mesma regra que o banco aplica ao fechar. Sem resposta, a tela segue: quem recusa é o banco
+  const { data: podeEncerrar } = useQuery({
+    enabled: comanda?.status === "open",
+    queryKey: ["pode-encerrar", shopId, acesso],
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("brizu_pode_encerrar", { _shop_id: shopId });
+      if (error) throw error;
+      return data;
+    },
+  });
+  const suspenso = podeEncerrar === false;
+
   const [serviceId, setServiceId] = useState<string>("");
   // começa no preço do cadastro; cobrar outro é permitido, e o banco registra a diferença
   const [servicePrice, setServicePrice] = useState("");
@@ -564,7 +580,12 @@ function ComandaDetail({
     );
     setClosing(false);
 
-    if (error) return toast.error("Não foi possível fechar a comanda. Tente de novo.");
+    if (error)
+      return toast.error(
+        /shop_is_read_only/.test(error.message)
+          ? AVISO_SUSPENSO_NAO_FECHA_COMANDA
+          : "Não foi possível fechar a comanda. Tente de novo.",
+      );
     const res = (Array.isArray(data) ? data[0] : data) as unknown as
       | {
           ok: boolean;
@@ -892,6 +913,11 @@ function ComandaDetail({
             <p className="text-sm">{TEXTOS_DO_ONLINE.sobra(conta.sobra)}</p>
           ) : null}
 
+          {suspenso ? (
+            <p id="comanda-suspenso" className="border-t pt-4 text-sm font-medium">
+              {MOTIVO_SUSPENSO_NAO_FECHA_COMANDA}
+            </p>
+          ) : null}
           <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
             <Button variant="ghost" onClick={() => setConfirmandoCancelar(true)}>
               <X className="h-4 w-4 mr-1" /> Cancelar
@@ -899,6 +925,7 @@ function ComandaDetail({
             {/* sem saber o que já foi pago, fechar cobraria duas vezes */}
             <Button
               onClick={closeComanda}
+              aria-describedby={suspenso ? "comanda-suspenso" : undefined}
               disabled={closing || (temAtendimento && !online.isSuccess)}
             >
               {closing ? (
