@@ -56,10 +56,10 @@ export function PedidoDeAvaliacao({
     setEnviando(true);
     try {
       const resposta = await pedir({ data: { appointmentId, reenviar: true } });
-      const desfecho = desfechoDoPedido(resposta as { sent?: boolean; skipped?: string });
-      if (desfecho.tipo === "enviado") toast.success(doRamo(desfecho.texto));
-      else if (desfecho.tipo === "incerto") toast.warning(doRamo(desfecho.texto));
-      else toast.error(doRamo(desfecho.texto));
+      const desfecho = desfechoDoPedido(resposta as { sent?: boolean; skipped?: string }, doRamo);
+      if (desfecho.tipo === "enviado") toast.success(desfecho.texto);
+      else if (desfecho.tipo === "incerto") toast.warning(desfecho.texto);
+      else toast.error(desfecho.texto);
     } catch (erro) {
       toast.error(textoDoErroDoPedido(erro));
     } finally {

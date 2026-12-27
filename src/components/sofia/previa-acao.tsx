@@ -248,7 +248,7 @@ export function CartaoPreviaAcao({
             <> Não peça de novo: confira na Agenda (o registro desta confirmação falhou).</>
           )}
           {estado.fase === "cancelado" && "Prévia descartada. Nada foi feito."}
-          {estado.fase === "recusado" && doRamo(estado.texto)}
+          {estado.fase === "recusado" && estado.texto}
         </div>
       )}
     </div>

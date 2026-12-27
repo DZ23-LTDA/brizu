@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { flatten, menuDoRamo, NAV } from "@/components/admin-nav-items";
 import { RAMO_IDS, textoDoRamo, type RamoId } from "@/lib/loja/ramos";
+import { NIVEIS_AINDA_NAO_SOBEM } from "@/lib/clientes/loyalty-mensagens";
 import { exemploDePremio, exemploDeServicos } from "@/lib/loja/servicos-sugeridos";
 
 /*
@@ -67,24 +68,19 @@ describe("a palavra de quem é atendido", () => {
 });
 
 /** Cada exceção guarda a marca dos seus textos: um texto novo, trocado ou retirado nela também reprova. */
+const RECUSA = "recusa e erro continuam dizendo cliente";
 const RECIBO = "o recibo só muda junto com a frente visual (3517)";
 const EXCECOES: Record<string, [marca: string, motivo: string]> = {
   "src/components/admin-nav-dados.ts": ["67ec54e8", "o menu passa por menuDoRamo"],
-  "src/components/agenda/repetir-atendimento.tsx": [
-    "a0b8ebe5",
-    "a tabela passa por doRamo ao mostrar",
-  ],
+  "src/components/agenda/repetir-atendimento.tsx": ["a0b8ebe5", RECUSA],
   "src/components/agenda/selos-agendamento.ts": [
     "4d014640",
     "a tabela passa por doRamo ao mostrar",
   ],
   "src/components/comandas/recibo-da-comanda.tsx": ["6958a01a", RECIBO],
   "src/components/comandas/recibo-impresso.tsx": ["07dc559c", RECIBO],
-  "src/components/sofia/previa-acao.tsx": ["0616210a", "a tabela passa por doRamo ao mostrar"],
-  "src/routes/_authenticated/professional.agenda.tsx": [
-    "4c8f3483",
-    "a tabela passa por doRamo ao mostrar",
-  ],
+  "src/components/sofia/previa-acao.tsx": ["0616210a", RECUSA],
+  "src/routes/_authenticated/professional.agenda.tsx": ["4c8f3483", RECUSA],
   "src/routes/_authenticated/admin/automacoes.tsx": [
     "2bf9e6a2",
     "a tabela passa por doRamo ao mostrar",
@@ -169,6 +165,21 @@ describe("os textos do painel", () => {
     expect(textos("a.tsx", 'const a = nome ?? "cliente"', CLIENTE)).toHaveLength(1);
     expect(textos("a.tsx", 'const a = n === 1 ? "cliente" : "clientes"', CLIENTE)).toHaveLength(2);
     expect(textos("a.tsx", 'doRamo("Novo cliente")', CLIENTE)).toEqual([]);
+  }, 60_000);
+
+  it("as mensagens montadas fora da tela recebem a palavra como parâmetro, e erro ou recusa não passa por ela", () => {
+    const montam = [
+      "src/lib/agenda/historico-texto.ts",
+      "src/lib/agenda/pedir-avaliacao-de-novo.ts",
+      "src/lib/clientes/loyalty-mensagens.ts",
+      "src/lib/financeiro/billing/aviso-pagamento-desfeito.server.ts",
+    ];
+    const fixos = montam.flatMap((f) => textos(f, readFileSync(f, "utf8"), CLIENTE));
+    // a tela passa esta por doRamo, e o servidor a usa como recusa
+    expect(fixos).toEqual([NIVEIS_AINDA_NAO_SOBEM]);
+    const depoisDePronta = /doRamo\(\s*\w*(?:mensagem|recusa|aviso|erro)\w*\s*\(/i;
+    expect(doPainel().filter(([, codigo]) => depoisDePronta.test(codigo))).toEqual([]);
+    expect(depoisDePronta.test("toast.error(doRamo(mensagemDeErroParaTela(e)))")).toBe(true);
   }, 60_000);
 
   it("só barbearia e salão veem corte ou barba: nem texto fixo, nem exemplo de campo", () => {

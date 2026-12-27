@@ -357,7 +357,7 @@ export function QuickBookingDialog({
         setNewClientMode(false);
       } catch (e) {
         setSaving(false);
-        toast.error(doRamo(mensagemDeErroParaTela(e)));
+        toast.error(mensagemDeErroParaTela(e));
         return;
       }
     }

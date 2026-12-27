@@ -680,7 +680,7 @@ function RedeemPanel({
       // o resgate muda o valor do agendamento: a lista é relida
       qc.invalidateQueries({ queryKey: ["loyalty-agendamentos", shopId] });
     },
-    onError: (e: Error) => toast.error(doRamo(mensagemDeResgate(e.message))),
+    onError: (e: Error) => toast.error(mensagemDeResgate(e.message, doRamo)),
   });
 
   const podeResgatar =

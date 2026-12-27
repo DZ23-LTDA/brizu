@@ -3,9 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   NIVEIS,
   exigeAgendamento,
-  mensagemDeResgate,
+  mensagemDeResgate as resgate,
   nomeDoNivel,
 } from "@/lib/clientes/loyalty-mensagens";
+import { textoDoRamo, type RamoId } from "@/lib/loja/ramos";
 
 describe("níveis da fidelidade", () => {
   it("seguem a hierarquia do CHECK do banco", () => {
@@ -34,6 +35,9 @@ describe("níveis da fidelidade", () => {
   });
 });
 
+const mensagemDeResgate = (bruta: string, ramo: RamoId = "salao") =>
+  resgate(bruta, textoDoRamo([ramo]));
+
 describe("recusa do resgate em frase para a dona", () => {
   it("nível insuficiente (texto exato da RPC)", () => {
     expect(mensagemDeResgate("nível insuficiente: silver, necessário gold")).toBe(
@@ -51,6 +55,12 @@ describe("recusa do resgate em frase para a dona", () => {
     );
     expect(rpc).toContain("'nível insuficiente: %, necessário %'");
     expect(rpc).toContain("'recompensa de desconto ou serviço exige um agendamento'");
+  });
+
+  it("numa clínica diz paciente", () => {
+    expect(mensagemDeResgate("saldo insuficiente: 40 pts, necessário 100", "clinica")).toBe(
+      "Pontos insuficientes: o paciente tem 40 pontos e a recompensa custa 100.",
+    );
   });
 
   it("saldo, agendamento e demais recusas", () => {

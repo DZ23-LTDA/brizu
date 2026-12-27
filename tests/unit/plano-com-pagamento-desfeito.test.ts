@@ -636,6 +636,17 @@ describe("cartão: contestação", () => {
     expect(loja().plan_status).toBe("canceled");
   });
 
+  it.each([
+    [["clinica"], "devolver valores aos pacientes"],
+    [["clinica", "salao"], "devolver valores aos clientes"],
+  ])("o e-mail à dona usa a palavra do ramo: %j", async (ramos, trecho) => {
+    banco({ shops: [novaLoja("loja-1", "ana", { ramos })] });
+    assinar("sub_1", { loja: "loja-1", dona: "ana" });
+    contestar("ch_sub_1_0", "needs_response");
+    await avisarContestacao("ch_sub_1_0");
+    expect(estado.emails[0]!.text).toContain(trecho);
+  });
+
   const daPlataforma = () => estado.emails.filter((e) => e.to === "equipe@exemplo.test");
 
   it("o banco reverte a perda depois do cancelamento: a plataforma é avisada uma vez, com o caminho", async () => {

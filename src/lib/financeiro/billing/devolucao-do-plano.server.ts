@@ -11,12 +11,13 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { DEFAULT_TZ } from "@/lib/comum/datetime";
 import { EM_ABERTO } from "@/lib/estados-agendamento";
 import {
-  O_QUE_CONTINUA,
+  oQueContinua,
   PIX_EM_PARTE,
   REGISTRO_DO_DESFEITO,
   avisarPessoa,
   registrarDevolucaoQueFalhou,
 } from "@/lib/financeiro/billing/aviso-pagamento-desfeito.server";
+import { textoDoRamo, type TextoDoRamo } from "@/lib/loja/ramos";
 import {
   MARCA_DA_DEVOLUCAO,
   estornoNaoSaiu,
@@ -551,12 +552,13 @@ export function textoDaDevolucao(
   loja: string | null,
   /** até quando o plano segue, se ele não renova */
   planoAte: string | null,
+  doRamo: TextoDoRamo,
 ) {
   const prazo =
     d.meio === "pix" ? "O Pix costuma voltar em minutos." : "O prazo depende do banco do cartão.";
   const plano =
     d.escolha === "encerrar"
-      ? `O plano foi encerrado agora, e não haverá novas cobranças. ${O_QUE_CONTINUA}`
+      ? `O plano foi encerrado agora, e não haverá novas cobranças. ${oQueContinua(doRamo)}`
       : d.escolha === "fim_do_periodo"
         ? `O plano continua${planoAte ? ` até ${dia(planoAte)}` : " até o fim do período já pago"} e não renova.`
         : "Nada muda no seu plano.";
@@ -581,7 +583,7 @@ async function avisarQuemPagou(d: Devolucao): Promise<void> {
   try {
     const { data: a, error } = await supabaseAdmin
       .from("stripe_subscriptions")
-      .select("user_id, current_period_end, shops:shop_id(name)")
+      .select("user_id, current_period_end, shops:shop_id(name, ramos)")
       .eq("stripe_subscription_id", d.assinatura)
       .maybeSingle();
     if (error) throw new Error("COBRANCA_INDISPONIVEL");
@@ -589,7 +591,12 @@ async function avisarQuemPagou(d: Devolucao): Promise<void> {
       !a ||
       (await avisarPessoa(
         { userId: a.user_id, shopId: d.shop_id },
-        textoDaDevolucao(d, a.shops?.name ?? null, a.current_period_end),
+        textoDaDevolucao(
+          d,
+          a.shops?.name ?? null,
+          a.current_period_end,
+          textoDoRamo(a.shops?.ramos),
+        ),
         "devolucao_do_plano",
       ));
   } catch {

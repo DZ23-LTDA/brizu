@@ -18,7 +18,6 @@ import {
   previewRecurringAppointments,
   type DataDaPrevia,
 } from "@/lib/agenda-v2.functions";
-import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 type Freq = "WEEKLY" | "BIWEEKLY" | "MONTHLY";
 
@@ -105,7 +104,6 @@ export function RepetirAtendimento({
   /** a série entrou: a agenda recarrega */
   onCriadas: () => void;
 }) {
-  const doRamo = useTextoDoRamo();
   const [aberto, setAberto] = useState(false);
   const [freq, setFreq] = useState<Freq>("WEEKLY");
   const [quantidade, setQuantidade] = useState("4");
@@ -158,7 +156,7 @@ export function RepetirAtendimento({
       setConfirmadas(new Set());
       setEtapa({ tipo: "datas", datas: r.datas, freq, count });
     } catch (e) {
-      if (minha === geracao.current) setErro(doRamo(recusaDaSerie(e)));
+      if (minha === geracao.current) setErro(recusaDaSerie(e));
     } finally {
       if (minha === geracao.current) setCarregando(false);
     }
@@ -209,7 +207,7 @@ export function RepetirAtendimento({
         recarregarAoFechar.current = true;
         return;
       }
-      setErro(doRamo(recusaDaSerie(e)));
+      setErro(recusaDaSerie(e));
     } finally {
       if (minha === geracao.current) setCarregando(false);
     }

@@ -4,6 +4,7 @@
  * vale tanto para o que foi enviado quanto para o de entrega incerta, então a tela nunca diz "enviado"
  * pela marca.
  */
+import type { TextoDoRamo } from "@/lib/loja/ramos";
 
 type Resposta = { sent?: boolean; skipped?: string } | null | undefined;
 
@@ -18,18 +19,20 @@ const SEM_WHATSAPP =
 const INSTAVEL =
   "Não foi possível falar com o WhatsApp do estabelecimento agora. Tente de novo em instantes.";
 
-const TEXTO_DO_MOTIVO: Record<string, string> = {
+const textosDoMotivo = (doRamo: TextoDoRamo): Record<string, string> => ({
   not_completed: "O atendimento ainda não foi concluído.",
   already_sent: "O pedido já foi feito agora há pouco. Atualize a tela.",
-  no_phone: "O cliente não tem telefone cadastrado.",
-  invalid_phone: "O telefone do cliente não está num formato que o WhatsApp aceita.",
-  no_client: "Este atendimento não tem ficha de cliente.",
-  opt_out: "O cliente pediu para não receber mensagens.",
-  envio_bloqueado: "O cliente pediu para não receber mensagens.",
-  numero_saiu_da_conta:
+  no_phone: doRamo("O cliente não tem telefone cadastrado."),
+  invalid_phone: doRamo("O telefone do cliente não está num formato que o WhatsApp aceita."),
+  no_client: doRamo("Este atendimento não tem ficha de cliente."),
+  opt_out: doRamo("O cliente pediu para não receber mensagens."),
+  envio_bloqueado: doRamo("O cliente pediu para não receber mensagens."),
+  numero_saiu_da_conta: doRamo(
     "O telefone saiu da conta do cliente e pode ser de outra pessoa. Confirme o número na ficha antes de pedir.",
-  portao_indisponivel:
+  ),
+  portao_indisponivel: doRamo(
     "Não foi possível conferir se o cliente aceita mensagens agora. Tente de novo.",
+  ),
   no_instance: SEM_WHATSAPP,
   not_connected: SEM_WHATSAPP,
   provider_not_configured: SEM_WHATSAPP,
@@ -37,19 +40,22 @@ const TEXTO_DO_MOTIVO: Record<string, string> = {
   provider_unreachable: INSTAVEL,
   shop_not_found: INSTAVEL,
   status_check_failed: INSTAVEL,
-};
+});
 
-export const TEXTO_PEDIDO_INCERTO =
-  "Não deu para confirmar se o pedido chegou ao cliente. Ele pode já ter recebido; confira com o cliente antes de pedir de novo.";
+const textoPedidoIncerto = (doRamo: TextoDoRamo) =>
+  doRamo(
+    "Não deu para confirmar se o pedido chegou ao cliente. Ele pode já ter recebido; confira com o cliente antes de pedir de novo.",
+  );
 
 export const TEXTO_PEDIDO_ENVIADO = "Pedido de avaliação enviado.";
 
 /** A resposta do servidor → o que mostrar. Resposta desconhecida nunca vira "enviado". */
-export function desfechoDoPedido(resposta: Resposta): DesfechoDoPedido {
+export function desfechoDoPedido(resposta: Resposta, doRamo: TextoDoRamo): DesfechoDoPedido {
   if (resposta?.sent === true) return { tipo: "enviado", texto: TEXTO_PEDIDO_ENVIADO };
   const motivo = resposta?.skipped ?? "";
-  if (motivo === "send_error") return { tipo: "incerto", texto: TEXTO_PEDIDO_INCERTO };
-  const texto = Object.hasOwn(TEXTO_DO_MOTIVO, motivo) ? TEXTO_DO_MOTIVO[motivo] : undefined;
+  if (motivo === "send_error") return { tipo: "incerto", texto: textoPedidoIncerto(doRamo) };
+  const textos = textosDoMotivo(doRamo);
+  const texto = Object.hasOwn(textos, motivo) ? textos[motivo] : undefined;
   return {
     tipo: "nao_enviado",
     texto: texto ?? "Não foi possível pedir a avaliação agora. Tente de novo em instantes.",

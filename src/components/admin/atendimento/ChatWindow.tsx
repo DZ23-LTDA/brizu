@@ -692,7 +692,7 @@ export function ChatWindow({
               </div>
               {msg.direction === "outbound" && msg.status === "failed" && (
                 <div className="mt-2 border-t border-white/20 pt-2 text-xs">
-                  <p>{doRamo(avisoDeEnvio(msg.error))}</p>
+                  <p>{avisoDeEnvio(msg.error)}</p>
                   {/* mídia não se reenvia daqui: o botão mandaria só a legenda como texto. O que
                       pode ter saído também não: a pessoa confere antes */}
                   {messages.some((m) => m.id === idDoReenvio(msg.id)) ? (
@@ -715,7 +715,7 @@ export function ChatWindow({
                 msg.status === "queued" &&
                 msg.error?.startsWith("delivery_confirmation_pending:") && (
                   <p className="mt-2 border-t border-white/20 pt-2 text-xs">
-                    {doRamo(AVISO_DE_ENVIO_INCERTO)}
+                    {AVISO_DE_ENVIO_INCERTO}
                   </p>
                 )}
             </div>

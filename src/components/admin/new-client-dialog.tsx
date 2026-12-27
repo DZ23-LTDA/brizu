@@ -44,7 +44,7 @@ export function NewClientDialog({
       setName("");
       setPhone("");
     } catch (e) {
-      toast.error(doRamo(mensagemDeErroParaTela(e)));
+      toast.error(mensagemDeErroParaTela(e));
     } finally {
       setSaving(false);
     }

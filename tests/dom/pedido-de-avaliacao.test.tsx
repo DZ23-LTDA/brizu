@@ -21,8 +21,11 @@ vi.mock("sonner", () => ({
 }));
 
 const { PedidoDeAvaliacao } = await import("@/components/agenda/pedido-de-avaliacao");
-const { desfechoDoPedido, textoDoErroDoPedido, TEXTO_PEDIDO_INCERTO } =
+const { desfechoDoPedido: desfecho, textoDoErroDoPedido } =
   await import("@/lib/agenda/pedir-avaliacao-de-novo");
+const { textoDoRamo } = await import("@/lib/loja/ramos");
+const desfechoDoPedido = (r: Parameters<typeof desfecho>[0], ramo = "salao") =>
+  desfecho(r, textoDoRamo([ramo]));
 
 const MARCA = "2026-12-24T15:00:00Z"; // 12:00 em São Paulo
 
@@ -133,7 +136,11 @@ describe("pedir de novo", () => {
     fireEvent.click(screen.getByRole("button", { name: "Pedir avaliação de novo" }));
     await screen.findByRole("alertdialog");
     fireEvent.click(screen.getByRole("button", { name: "Pedir de novo" }));
-    await waitFor(() => expect(mocks.aviso).toHaveBeenCalledWith(TEXTO_PEDIDO_INCERTO));
+    await waitFor(() =>
+      expect(mocks.aviso).toHaveBeenCalledWith(
+        expect.stringMatching(/confira com o cliente antes/),
+      ),
+    );
     expect(mocks.ok).not.toHaveBeenCalled();
   });
 
@@ -185,6 +192,12 @@ describe("textos das recusas", () => {
     const d = desfechoDoPedido({ sent: false, skipped: motivo });
     expect(d.tipo).toBe("nao_enviado");
     expect(d.texto).toMatch(texto);
+  });
+
+  it("numa clínica diz paciente", () => {
+    expect(desfechoDoPedido({ skipped: "opt_out" }, "clinica").texto).toBe(
+      "O paciente pediu para não receber mensagens.",
+    );
   });
 
   it("motivo desconhecido e resposta vazia nunca viram 'enviado'", () => {

@@ -1,4 +1,5 @@
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import type { TextoDoRamo } from "@/lib/loja/ramos";
 // Fidelidade: níveis e tradução das recusas do resgate.
 //
 // A hierarquia é a do CHECK de loyalty_accounts.tier / loyalty_rewards.min_tier
@@ -44,7 +45,7 @@ export function exigeAgendamento(kind: string | null | undefined): boolean {
 }
 
 /** Recusa do resgate (texto da RPC/servidor) em frase para a dona. */
-export function mensagemDeResgate(bruta: string | null | undefined): string {
+export function mensagemDeResgate(bruta: string | null | undefined, doRamo: TextoDoRamo): string {
   const msg = (bruta ?? "").trim();
   if (!msg) return "Não foi possível fazer o resgate agora. Tente de novo.";
 
@@ -56,24 +57,26 @@ export function mensagemDeResgate(bruta: string | null | undefined): string {
     const atual = nivel[1].trim();
     const exigido = nomeDoNivel(nivel[2]);
     return ehNivel(atual)
-      ? `Esta recompensa é a partir do nível ${exigido}, e o cliente está no nível ${nomeDoNivel(atual)}.`
-      : `Esta recompensa é a partir do nível ${exigido}, e o cliente ainda não tem nível no programa.`;
+      ? doRamo`Esta recompensa é a partir do nível ${exigido}, e o cliente está no nível ${nomeDoNivel(atual)}.`
+      : doRamo`Esta recompensa é a partir do nível ${exigido}, e o cliente ainda não tem nível no programa.`;
   }
   const saldo = msg.match(/saldo insuficiente:\s*(-?\d+)\s*pts,\s*necess[aá]rio\s+(\d+)/i);
   if (saldo) {
-    return `Pontos insuficientes: o cliente tem ${saldo[1]} pontos e a recompensa custa ${saldo[2]}.`;
+    return doRamo`Pontos insuficientes: o cliente tem ${saldo[1]} pontos e a recompensa custa ${saldo[2]}.`;
   }
   if (/cashback insuficiente/i.test(msg)) {
     return "Cashback insuficiente para esta recompensa.";
   }
   if (/exige um agendamento/i.test(msg)) {
-    return "Recompensa de desconto ou serviço só vale num agendamento do cliente. Escolha o agendamento.";
+    return doRamo(
+      "Recompensa de desconto ou serviço só vale num agendamento do cliente. Escolha o agendamento.",
+    );
   }
   if (/agendamento n[aã]o est[aá] ativo/i.test(msg)) {
     return "Esse agendamento não está mais ativo (cancelado, concluído, falta ou já passou). Escolha outro.";
   }
   if (/agendamento foi cancelado ou o cliente faltou/i.test(msg)) {
-    return "Esse agendamento foi cancelado ou o cliente faltou. Escolha outro.";
+    return doRamo("Esse agendamento foi cancelado ou o cliente faltou. Escolha outro.");
   }
   if (/brinde vale s[oó] para agendamento do servi[cç]o/i.test(msg)) {
     return "Este brinde só vale num agendamento do mesmo serviço da recompensa.";

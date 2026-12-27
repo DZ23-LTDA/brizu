@@ -23,6 +23,7 @@ import { renderTemplate } from "@/lib/email/templates";
 import { formatBRLCents } from "@/data/stripe-catalog";
 import { DEFAULT_TZ } from "@/lib/comum/datetime";
 import { logger } from "@/lib/infra/logger";
+import { textoDoRamo, type TextoDoRamo } from "@/lib/loja/ramos";
 
 export const REGISTRO_DO_DESFEITO = "plano_desfeito";
 export type MotivoDoRegistro = MotivoDoDesfazimento | "pix_estornado";
@@ -64,26 +65,29 @@ const AVISO_ATE_DIAS = 7;
 
 const chave = (assinatura: string, referencia: string) => `${assinatura}:${referencia}`;
 
-export const O_QUE_CONTINUA =
-  "Seus dados continuam guardados. Você ainda pode ver tudo, atender os horários já marcados, devolver valores aos clientes e exportar.";
+export const oQueContinua = (doRamo: TextoDoRamo) =>
+  doRamo(
+    "Seus dados continuam guardados. Você ainda pode ver tudo, atender os horários já marcados, devolver valores aos clientes e exportar.",
+  );
 
-export function textoDoAviso(motivo: MotivoDoRegistro, loja: string | null) {
+export function textoDoAviso(motivo: MotivoDoRegistro, loja: string | null, doRamo: TextoDoRamo) {
+  const continua = oQueContinua(doRamo);
   const de = loja ? ` de ${loja}` : "";
   switch (motivo) {
     case "contestacao_aberta":
       return {
         assunto: "Sua assinatura do Brizu está pausada",
-        mensagem: `O banco emissor do cartão abriu uma contestação do pagamento da assinatura do Brizu${de}. Enquanto ela é analisada, o plano fica pausado. ${O_QUE_CONTINUA} Se a contestação for encerrada a favor do pagamento, o plano volta sozinho. Se ela foi feita por engano, fale com o banco emissor e com a equipe do Brizu.`,
+        mensagem: `O banco emissor do cartão abriu uma contestação do pagamento da assinatura do Brizu${de}. Enquanto ela é analisada, o plano fica pausado. ${continua} Se a contestação for encerrada a favor do pagamento, o plano volta sozinho. Se ela foi feita por engano, fale com o banco emissor e com a equipe do Brizu.`,
       };
     case "contestacao_perdida":
       return {
         assunto: "Sua assinatura do Brizu foi encerrada",
-        mensagem: `A contestação do pagamento da assinatura do Brizu${de} terminou, e o valor voltou para o cartão. Por isso a assinatura foi encerrada e não haverá novas cobranças. ${O_QUE_CONTINUA} Para voltar a usar tudo, escolha um plano quando quiser.`,
+        mensagem: `A contestação do pagamento da assinatura do Brizu${de} terminou, e o valor voltou para o cartão. Por isso a assinatura foi encerrada e não haverá novas cobranças. ${continua} Para voltar a usar tudo, escolha um plano quando quiser.`,
       };
     default:
       return {
         assunto: "Sua assinatura do Brizu foi encerrada",
-        mensagem: `O pagamento da assinatura do Brizu${de} foi devolvido. Por isso o período pago foi encerrado. ${O_QUE_CONTINUA} Para voltar a usar tudo, escolha um plano quando quiser.`,
+        mensagem: `O pagamento da assinatura do Brizu${de} foi devolvido. Por isso o período pago foi encerrado. ${continua} Para voltar a usar tudo, escolha um plano quando quiser.`,
       };
   }
 }
@@ -91,14 +95,14 @@ export function textoDoAviso(motivo: MotivoDoRegistro, loja: string | null) {
 async function avisarResponsavel(shopId: string, motivo: MotivoDoRegistro): Promise<boolean> {
   const { data: loja, error } = await supabaseAdmin
     .from("shops")
-    .select("name, owner_id")
+    .select("name, owner_id, ramos")
     .eq("id", shopId)
     .maybeSingle();
   if (error) return false;
   if (!loja?.owner_id) return true;
   return avisarPessoa(
     { userId: loja.owner_id, shopId },
-    textoDoAviso(motivo, loja.name),
+    textoDoAviso(motivo, loja.name, textoDoRamo(loja.ramos)),
     "pagamento_desfeito",
   );
 }
