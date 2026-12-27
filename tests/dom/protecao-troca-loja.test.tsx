@@ -229,4 +229,30 @@ describe("Proteção de receita na troca de loja", () => {
       mocks.faltas = [];
     }
   });
+
+  it("a cobrança que falhou mostra a frase nossa, nunca o texto gravado", async () => {
+    mocks.shop = { id: "shop-a", timezone: "America/Sao_Paulo" };
+    mocks.faltas = [
+      {
+        id: "f2",
+        scheduled_at: "2026-12-25T02:00:00Z",
+        charged_at: null,
+        charge_status: "failed",
+        charge_amount: 50,
+        client: { name: "Caio" },
+        stripe_error: "No such customer: 'cus_123'",
+      },
+    ];
+    try {
+      renderizar();
+      expect(
+        await screen.findByText(
+          "Não foi possível concluir esta cobrança. Confira na Stripe antes de tentar de novo. Se continuar, avise o suporte.",
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByText(/cus_123/)).toBeNull();
+    } finally {
+      mocks.faltas = [];
+    }
+  });
 });

@@ -6,6 +6,11 @@ import {
   type DestinoDaStripe,
 } from "@/lib/config/ambiente.server";
 import { origemDoSite } from "@/lib/config/publico";
+import {
+  FRASE_DO_MOTIVO,
+  STRIPE_FORA_DO_AR,
+  STRIPE_RECUSOU_O_PEDIDO,
+} from "@/lib/financeiro/motivo-da-cobranca";
 import { semDadoPessoal } from "@/lib/infra/erro-para-o-navegador";
 import { logger } from "@/lib/infra/logger";
 import { conferirAssinaturaStripe } from "@/lib/seguranca/assinatura.server";
@@ -203,18 +208,6 @@ function destinoDaStripe(env: StripeEnv): DestinoDaStripe {
   return destino;
 }
 
-/** Motivo conhecido da Stripe (`decline_code` ou `code`) na frase que a equipe lê. */
-const FRASE_DO_MOTIVO: Record<string, string> = {
-  card_declined: "O banco recusou o cartão. O cliente pode falar com o banco ou usar outro cartão.",
-  insufficient_funds: "O cartão está sem saldo ou sem limite.",
-  expired_card: "O cartão está vencido. Peça outro cartão ao cliente.",
-  authentication_required: "O banco pede que o próprio cliente confirme a compra.",
-  payment_intent_authentication_failure:
-    "O banco não confirmou que era o cliente. Ele pode tentar de novo ou usar outro cartão.",
-  incorrect_cvc: "O código de segurança do cartão está errado.",
-  incorrect_number: "O número do cartão está errado.",
-  processing_error: "O banco não conseguiu processar o cartão agora. Tente de novo mais tarde.",
-};
 const MESMO_MOTIVO: Record<string, string> = {
   invalid_cvc: "incorrect_cvc",
   invalid_number: "incorrect_number",
@@ -250,9 +243,7 @@ export function getStripeErrorMessage(error: unknown): string {
     return FRASE_DO_MOTIVO[conhecido]!;
   }
   logger.error("[stripe] erro trocado pela frase da equipe", registro);
-  return PASSAGEIRO.has(e.type ?? "")
-    ? "A Stripe não respondeu agora. Tente de novo em instantes."
-    : "A Stripe não aceitou o pedido. Avise o suporte.";
+  return PASSAGEIRO.has(e.type ?? "") ? STRIPE_FORA_DO_AR : STRIPE_RECUSOU_O_PEDIDO;
 }
 
 export const STRIPE_WEBHOOK_MAX_BYTES = 512 * 1024;

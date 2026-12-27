@@ -37,6 +37,7 @@ import type { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/integrations/supabase/types";
 import { lerFusoDaLoja } from "@/lib/loja/fuso-da-loja.server";
 import { diaNaLoja } from "@/lib/shop-clock";
+import { semDadoPessoal } from "@/lib/infra/erro-para-o-navegador";
 import { logger } from "@/lib/infra/logger";
 
 type Admin = typeof supabaseAdmin;
@@ -1126,7 +1127,12 @@ export async function conferirFaltasPendentes(
     try {
       r = await conferirFalta(deps, id, { carenciaMs, agora, prazo });
     } catch (e) {
-      r = { eventoId: id, desfecho: "erro", motivo: (e as Error).message };
+      // o motivo aparece na tela de proteção: o texto original fica só no log
+      logger.error("[cobranca-falta] conferência interrompida", {
+        eventId: id,
+        erro: semDadoPessoal(e instanceof Error ? e.message : String(e)),
+      });
+      r = { eventoId: id, desfecho: "erro", motivo: "erro inesperado; a próxima tenta de novo" };
     }
     if (r.desfecho === "erro") {
       // só a marca (a falta segue 'pending'), e NUNCA por cima de um alerta de

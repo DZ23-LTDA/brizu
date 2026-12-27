@@ -748,6 +748,39 @@ describe("receita da falta paga: lançada uma vez, retomada se cair no meio", ()
     expect(quebrada.charge_status).toBe("pending");
     expect(String(quebrada.stripe_error)).toContain("conferência falhou");
   });
+
+  it.each([[new Error("falha com Maria Souza")], ["texto solto"], [undefined]])(
+    "varredura: interrupção inesperada (%s) não grava o texto original nem para as outras",
+    async (lancado) => {
+      banco.barber_no_show_events = [
+        eventoPendente(),
+        eventoPendente({
+          id: "55555555-5555-4555-8555-555555555555",
+          updated_at: new Date(relogio - 50 * 60 * 1000).toISOString(),
+        }),
+      ];
+      const { stripe } = criarStripe([]);
+      const admin = criarAdmin(banco) as unknown as { from: (tabela: string) => unknown };
+      const from = admin.from.bind(admin);
+      let interrompeu = false;
+      admin.from = (tabela) => {
+        if (tabela === "clients" && !interrompeu) {
+          interrompeu = true;
+          throw lancado;
+        }
+        return from(tabela);
+      };
+      const r = await conferencia.conferirFaltasPendentes(
+        { admin: admin as never, stripe: stripe as never },
+        { agora: new Date(relogio) },
+      );
+      expect(r.conferidas).toBe(2);
+      expect(r.resultados.filter((x) => x.desfecho === "erro")).toHaveLength(1);
+      const marcas = banco.barber_no_show_events.map((e) => String(e.stripe_error));
+      expect(marcas.join()).toContain("erro inesperado; a próxima tenta de novo");
+      expect(marcas.join()).not.toMatch(/Maria|texto solto|undefined/);
+    },
+  );
 });
 
 describe("cobrança que chega à Stripe depois de a conferência liberar a falta", () => {

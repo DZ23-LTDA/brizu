@@ -27,6 +27,7 @@ import {
 } from "@/lib/financeiro/revenue-charges.functions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { rotulo, LISTA_DE_ESPERA } from "@/lib/comum/rotulos";
+import { motivoDaCobranca } from "@/lib/financeiro/motivo-da-cobranca";
 import { AVISO_CONTA_SO_LEITURA, mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { relogioDaLoja } from "@/lib/shop-clock";
 
@@ -354,7 +355,9 @@ function NoShowEventsCard({ shopId, fuso }: { shopId: string; fuso: string }) {
                 {e.charged_at ? `, cobrado em ${formatDateTimeLocal(e.charged_at, fuso)}` : ""}
               </div>
               {e.stripe_error ? (
-                <div className="text-xs text-destructive break-words mt-0.5">{e.stripe_error}</div>
+                <div className="text-xs text-destructive break-words mt-0.5">
+                  {motivoDaCobranca(e.stripe_error)}
+                </div>
               ) : null}
             </div>
             <div className="flex items-center gap-2">
