@@ -52,8 +52,8 @@ DECLARE
   v_res text; v_n integer; v_item record;
 BEGIN
   SET LOCAL session_replication_role = replica;
-  INSERT INTO auth.users (id, email)
-  SELECT u, 'prova-3390-' || u || '@teste.invalid' FROM unnest(ARRAY[v_dona, v_socia, v_gerente, v_ana, v_bia, v_dona2]) u;
+  INSERT INTO auth.users (id, email, email_confirmed_at)
+  SELECT u, 'prova-3390-' || u || '@teste.invalid', now() FROM unnest(ARRAY[v_dona, v_socia, v_gerente, v_ana, v_bia, v_dona2]) u;
   INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
   VALUES (v_dona, 'Prova 3390 A', 'prova-3390-a-' || replace(v_dona::text, '-', ''), 'active', now() + interval '7 days',
           'America/Sao_Paulo') RETURNING id INTO v_loja;
@@ -176,7 +176,7 @@ BEGIN
     FROM (VALUES ('sócia', 'owner'), ('administração', 'admin'), ('gerência', 'manager'), ('recepção', 'reception'),
                  ('profissional', 'professional'), ('cliente', NULL), ('plataforma', NULL), ('estranho', NULL)) x (quem, papel);
   SET LOCAL session_replication_role = replica;
-  INSERT INTO auth.users (id, email) SELECT x.id, 'prova-3390-' || x.id || '@teste.invalid' FROM papeis x;
+  INSERT INTO auth.users (id, email, email_confirmed_at) SELECT x.id, 'prova-3390-' || x.id || '@teste.invalid', now() FROM papeis x;
   INSERT INTO public.shop_members (shop_id, user_id, role) SELECT v_loja, x.id, x.papel::public.member_role FROM papeis x WHERE x.papel IS NOT NULL;
   INSERT INTO public.clients (shop_id, name, phone, auth_user_id)
   SELECT v_loja, 'Cliente com conta 3390', '+5511900013390', x.id FROM papeis x WHERE x.quem = 'cliente';

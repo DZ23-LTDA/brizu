@@ -6,6 +6,8 @@ DO $t$
 DECLARE
   t text;
   v_faltando text[] := '{}';
+  v_da_tela constant text[] := ARRAY['public.brizu_contato_das_minhas_lojas()', 'public.brizu_google_sem_acesso(uuid)',
+    'public.brizu_desligar_google_sem_acesso(uuid,uuid)'];
 BEGIN
   FOREACH t IN ARRAY array['client_google_contacts','google_oauth_tentativas','google_envios_em_voo'] LOOP
     IF NOT has_table_privilege('service_role', 'public.' || t, 'SELECT,INSERT,UPDATE,DELETE') THEN
@@ -16,13 +18,24 @@ BEGIN
       v_faltando := array_append(v_faltando, 'navegador enxerga ' || t);
     END IF;
   END LOOP;
-  -- funções do Google: só o servidor executa; o navegador nunca
+  -- as que a tela chama com a sessão da pessoa, e que conferem por dentro quem pede (20261124003376 e 20261124003390):
+  -- quem entrou executa; quem não entrou, nunca
+  FOREACH t IN ARRAY v_da_tela LOOP
+    IF NOT has_function_privilege('authenticated', t, 'EXECUTE') THEN
+      v_faltando := array_append(v_faltando, 'a tela não executa ' || t);
+    END IF;
+    IF has_function_privilege('anon', t, 'EXECUTE') THEN
+      v_faltando := array_append(v_faltando, 'quem não entrou executa ' || t);
+    END IF;
+  END LOOP;
+  -- as outras funções do Google: só o servidor executa; o navegador nunca
   FOR t IN
     SELECT p.oid::regprocedure::text
       FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
      WHERE n.nspname = 'public'
        AND (p.proname LIKE 'brizu_%google%' OR p.proname LIKE 'brizu_%contato%'
             OR p.proname LIKE 'brizu_%envio%')
+       AND p.oid <> ALL (v_da_tela::regprocedure[]::oid[])
   LOOP
     IF NOT has_function_privilege('service_role', t, 'EXECUTE') THEN
       v_faltando := array_append(v_faltando, 'service_role sem EXECUTE em ' || t);

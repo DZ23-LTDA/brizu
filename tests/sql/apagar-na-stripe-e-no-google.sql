@@ -41,7 +41,8 @@ DECLARE
   v_enc uuid; v_reserva uuid; v_res text; q text; v_linha record;
 BEGIN
   SET LOCAL session_replication_role = replica;
-  INSERT INTO auth.users (id, email) SELECT u, 'prova-3391-' || u || '@teste.invalid' FROM unnest(ARRAY[v_dona, v_paga, v_fica]) u;
+  INSERT INTO auth.users (id, email, email_confirmed_at)
+  SELECT u, 'prova-3391-' || u || '@teste.invalid', now() FROM unnest(ARRAY[v_dona, v_paga, v_fica]) u;
   INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
   VALUES (v_dona, 'Prova 3391', 'prova-3391-' || replace(v_dona::text, '-', ''), 'active', now() + interval '7 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja;
