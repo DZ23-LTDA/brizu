@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
+import { GorjetasNoCaixa } from "@/components/gorjetas/gorjetas-no-caixa";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -727,6 +728,9 @@ function CloseSessionDialog({
                   </p>
                 ) : null}
                 {!conta && previa === "atualizando" ? <p>Conferindo o esperado…</p> : null}
+                {conta ? (
+                  <GorjetasNoCaixa key={conta.consultadoEm.getTime()} sessao={session.id} />
+                ) : null}
                 {/* fica enquanto houver conta anterior: uma atualização que falha depois não
                     apaga o registro de que o número mudou desde a contagem */}
                 {conta && contaAnterior ? (

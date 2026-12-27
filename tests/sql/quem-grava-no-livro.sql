@@ -14,7 +14,7 @@ DECLARE
   v_grava constant text := '\m(insert\s+into|merge\s+into|update|delete\s+from|truncate(\s+table)?|copy)\s+(only\s+)?("?public"?\s*\.\s*)?"?finance_entries"?(\W|$)';
   v_lista constant text[] := ARRAY[
     -- fecha a comanda: confere is_shop_staff e soma os itens no banco; a receita é a da comanda
-    'public.dz23_close_comanda(uuid,uuid,text,integer,text,uuid,integer,jsonb) authenticated,service_role',
+    'public.dz23_close_comanda(uuid,uuid,text,integer,text,uuid,integer,jsonb,jsonb) authenticated,service_role',
     -- 003156: a dona ou a sócia fica com o valor de uma devolução que falhou; o valor é calculado no banco
     'public.brizu_ficar_com_o_valor(uuid) authenticated',
     -- 003157: a venda de pacote, só pela gestão, uma receita por venda. O valor pode ser informado por quem vende, como no

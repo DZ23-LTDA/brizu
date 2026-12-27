@@ -286,8 +286,13 @@ BEGIN
       PERFORM pg_temp.como(pg_temp.id('recepcao'));
       -- a tela manda o que leu, não o que esta conta espera
       SELECT * INTO r FROM public.dz23_close_comanda(pg_temp.id('loja'), v_comanda_id, 'pix', v_valor, NULL, NULL,
-        coalesce((SELECT x.pago_cents FROM public.brizu_pago_online_da_comanda(pg_temp.id('loja'), v_comanda_id) AS x), 0));
+        coalesce((SELECT x.pago_cents FROM public.brizu_pago_online_da_comanda(pg_temp.id('loja'), v_comanda_id) AS x), 0),
+        -- em metade dos fechamentos, com gorjeta: a conta do livro, conferida a cada passo, não pode mudar (20261124003483)
+        _gorjetas => CASE WHEN v_arg % 2 = 1 THEN jsonb_build_array(jsonb_build_object('profissional', pg_temp.id('prof'), 'forma', CASE WHEN v_arg % 4 = 1 THEN 'cash' ELSE 'pix' END, 'valor_cents', 1 + v_arg)) END);
       RESET SESSION AUTHORIZATION;
+      IF v_arg % 2 = 1 AND r.ok AND (SELECT sum(g.valor_cents) FROM private.brizu_gorjetas AS g WHERE g.comanda_id = v_comanda_id) IS DISTINCT FROM 1 + v_arg THEN
+        RAISE EXCEPTION 'FALHOU: semente %: a gorjeta não ficou registrada depois de %', _semente, v_feito;
+      END IF;
       IF r.ok IS NOT TRUE THEN RAISE EXCEPTION 'FALHOU: semente %: fechar recusado (%) depois de %', _semente, r.reason, v_feito; END IF;
       v_total := v_itens - v_valor;
       IF v_comanda = 'do_atendimento' THEN

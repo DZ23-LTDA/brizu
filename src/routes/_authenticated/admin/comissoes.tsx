@@ -9,6 +9,7 @@ import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { ChaveDoPacote } from "@/components/comissoes/chave-do-pacote";
 import { FimDaLista } from "@/components/comissoes/fim-da-lista";
 import { OrigemDaComissao } from "@/components/comissoes/origem-da-comissao";
+import { GorjetasAEntregar } from "@/components/gorjetas/gorjetas-a-entregar";
 import { usePaginasDeComissoes } from "@/components/comissoes/use-paginas-de-comissoes";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -17,6 +18,7 @@ import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCents } from "@/lib/comum/format";
+import { relogioDaLoja } from "@/lib/shop-clock";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import {
   ComissoesMudaram,
@@ -223,6 +225,7 @@ function ComissoesPage() {
           ))}
         </div>
       )}
+      {shop ? <GorjetasAEntregar key={shop.id} loja={shop.id} fuso={relogioDaLoja(shop)} /> : null}
       <ConfirmarAcao
         aberto={aPagar !== null}
         onFechar={() => setConfirmar(null)}

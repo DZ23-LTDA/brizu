@@ -18,8 +18,14 @@ import {
   somaDaForma,
   trocoDe,
   type ContaDoBanco,
+  type Formas,
   type Parte,
 } from "@/lib/financeiro/formas-de-pagamento";
+import {
+  gorjetasDasPartes,
+  TEXTOS_DA_GORJETA,
+  type ParteDaGorjeta,
+} from "@/lib/financeiro/gorjetas";
 import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 import { mensagemDoErro, mensagemDoMotivo } from "@/lib/financeiro/comanda-acoes";
 import { contaComOnline, lerPagoOnline } from "@/lib/financeiro/pago-online-na-comanda";
@@ -39,6 +45,7 @@ import { DevolucoesDaComanda } from "@/components/comandas/devolucoes-da-comanda
 import { ReciboDaComanda } from "@/components/comandas/recibo-da-comanda";
 import { comandaDoRecibo } from "@/lib/financeiro/recibo-da-comanda";
 import { EditorDeFormas } from "@/components/comandas/editor-de-formas";
+import { EditorDeGorjeta } from "@/components/gorjetas/editor-de-gorjeta";
 import { FormasDaComanda } from "@/components/comandas/formas-da-comanda";
 import { PrecosDiferentes } from "@/components/comandas/precos-diferentes";
 import { CampoDeReais } from "@/components/campo-de-reais";
@@ -447,6 +454,8 @@ function ComandaDetail({
   // nulo = uma forma só, no campo de sempre
   const [partes, setPartes] = useState<Parte[] | null>(null);
   const [recebido, setRecebido] = useState("");
+  // a gorjeta é do profissional: vai no mesmo fechamento, fora da conta
+  const [gorjetas, setGorjetas] = useState<ParteDaGorjeta[]>([]);
   // com cupom só o banco sabe a conta: a recusa traz a certa, e ela vale até o cupom ou o desconto mudar
   const [contaDoBanco, setContaDoBanco] = useState<ContaDoBanco | null>(null);
   const [discount, setDiscount] = useState("");
@@ -459,6 +468,7 @@ function ComandaDetail({
     setDiscount(comanda?.discount_cents ? centavosParaTexto(comanda.discount_cents) : "");
     setPartes(null);
     setRecebido("");
+    setGorjetas([]);
   }, [comanda?.id, comanda?.payment_method, comanda?.discount_cents]);
 
   // total_cents já é o líquido (o desconto não é subtraído de novo; R27)
@@ -565,14 +575,15 @@ function ComandaDetail({
   const conta = temAtendimento && !online.isSuccess ? null : contaComOnline(previsto, pagoOnline);
   const semFalta = pagoOnline > 0 && conta?.falta === 0;
   const falta = conta?.falta ?? contaDoBanco?.falta ?? null;
-  // com cupom e uma forma só, a tela não sabe quanto entra em dinheiro: não promete troco
-  const emDinheiro = semFalta
-    ? 0
+  // com cupom e uma forma só, a tela não sabe a conta: não promete troco nem total
+  const venda: Formas | null = semFalta
+    ? {}
     : partes
-      ? somaDaForma(partes, "cash")
-      : payment === "cash"
-        ? (falta ?? 0)
-        : 0;
+      ? Object.fromEntries(FORMAS_DO_BALCAO.map((f) => [f, somaDaForma(partes, f)]))
+      : falta === null
+        ? null
+        : { [payment]: falta };
+  const emDinheiro = venda ? (venda.cash ?? 0) + somaDaForma(gorjetas, "cash") : 0;
   const troco = emDinheiro > 0 ? trocoDe(recebido, emDinheiro) : null;
   const somaDosItens = items.reduce((soma, i) => soma + i.total_cents, 0);
   useEffect(() => setContaDoBanco(null), [comandaId, couponCode, discount, somaDosItens]);
@@ -582,6 +593,8 @@ function ComandaDetail({
     if (dividida && "erro" in dividida) return toast.error(dividida.erro);
     if (!payment && !semFalta && !dividida) return toast.error("Selecione a forma de pagamento");
     if (!items.length) return toast.error("Adicione ao menos um item");
+    const comGorjeta = gorjetasDasPartes(gorjetas);
+    if ("erro" in comGorjeta) return toast.error(comGorjeta.erro);
     if (troco && "falta" in troco) return toast.error(TEXTO_FALTA_DINHEIRO(troco.falta));
     setClosing(true);
 
@@ -609,6 +622,7 @@ function ComandaDetail({
         _comanda_id: comandaId,
         _payment_method: semFalta || dividida ? null : payment,
         ...(dividida ? { _formas: dividida.formas } : {}),
+        ...(comGorjeta.gorjetas.length ? { _gorjetas: comGorjeta.gorjetas } : {}),
         _discount_cents: Number.isFinite(manual) ? manual : 0,
         _coupon_code: code || null,
         _created_by: userId,
@@ -631,7 +645,11 @@ function ComandaDetail({
       return toast.error(
         /shop_is_read_only/.test(error.message)
           ? AVISO_SUSPENSO_NAO_FECHA_COMANDA
-          : "Não foi possível fechar a comanda. Tente de novo.",
+          : /gorjeta_sem_caixa/.test(error.message)
+            ? TEXTOS_DA_GORJETA.semCaixa
+            : /gorjeta_invalida/.test(error.message)
+              ? TEXTOS_DA_GORJETA.recusada
+              : "Não foi possível fechar a comanda. Tente de novo.",
       );
     const res = (Array.isArray(data) ? data[0] : data) as unknown as
       | {
@@ -655,6 +673,7 @@ function ComandaDetail({
         comanda_nao_esta_aberta: "Essa comanda já foi fechada.",
         comanda_sem_itens: "Adicione ao menos um item antes de fechar.",
         forma_de_pagamento_invalida: "Escolha uma forma de pagamento válida.",
+        gorjeta_invalida: TEXTOS_DA_GORJETA.recusada,
       };
       return toast.error(motivos[res?.reason ?? ""] ?? "Não foi possível fechar a comanda.");
     }
@@ -961,30 +980,40 @@ function ComandaDetail({
               >
                 {partes ? "Usar uma forma só" : "Dividir em mais de uma forma"}
               </Button>
-              {emDinheiro > 0 ? (
-                <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-2">
-                  <div>
-                    <label htmlFor="comanda-recebido" className="text-xs text-muted-foreground">
-                      Recebido em dinheiro (R$)
-                    </label>
-                    <CampoDeReais
-                      id="comanda-recebido"
-                      value={recebido}
-                      onValueChange={setRecebido}
-                      disabled={closing}
-                    />
-                  </div>
-                  {troco ? (
-                    <p role="status" className="text-sm font-semibold tabular-nums">
-                      {"falta" in troco
-                        ? TEXTO_FALTA_DINHEIRO(troco.falta)
-                        : `Troco: ${fmt(troco.troco)}`}
-                    </p>
-                  ) : null}
-                </div>
-              ) : null}
             </div>
           )}
+
+          <EditorDeGorjeta
+            shopId={shopId}
+            profissional={comanda.professional_id}
+            forma={partes || semFalta ? "" : payment}
+            partes={gorjetas}
+            onPartes={setGorjetas}
+            venda={venda}
+            disabled={closing}
+          />
+          {emDinheiro > 0 ? (
+            <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-2">
+              <div>
+                <label htmlFor="comanda-recebido" className="text-xs text-muted-foreground">
+                  Recebido em dinheiro (R$)
+                </label>
+                <CampoDeReais
+                  id="comanda-recebido"
+                  value={recebido}
+                  onValueChange={setRecebido}
+                  disabled={closing}
+                />
+              </div>
+              {troco ? (
+                <p role="status" className="text-sm font-semibold tabular-nums">
+                  {"falta" in troco
+                    ? TEXTO_FALTA_DINHEIRO(troco.falta)
+                    : `Troco: ${fmt(troco.troco)}`}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
 
           {temAtendimento && online.isError ? (
             <div

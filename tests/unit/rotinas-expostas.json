@@ -232,6 +232,48 @@
       "arquivo": "src/lib/cliente/contatos-das-lojas.ts"
     }
   },
+  "brizu_desfazer_entrega_da_gorjeta": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/gorjetas.ts"
+    }
+  },
+  "brizu_devolver_gorjeta": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/gorjetas.ts"
+    }
+  },
+  "brizu_entregar_gorjetas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/gorjetas.ts"
+    }
+  },
+  "brizu_gorjetas_da_loja": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/gorjetas.ts"
+    }
+  },
+  "brizu_gorjetas_do_caixa": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/gorjetas.ts"
+    }
+  },
+  "brizu_minhas_gorjetas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/gorjetas.ts"
+    }
+  },
   "brizu_corrigir_formas": {
     "papeis": ["authenticated"],
     "chamador": {

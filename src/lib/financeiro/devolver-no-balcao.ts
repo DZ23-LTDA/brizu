@@ -1,6 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import type { Formas, NaoCorrige } from "@/lib/financeiro/formas-de-pagamento";
+import type { GorjetaDaComanda } from "@/lib/financeiro/gorjetas";
 import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 import { formatarReais } from "@/lib/financeiro/pagamento-agendamento";
 
@@ -120,6 +121,14 @@ export async function lerDevolucoes(comandaId: string) {
       nao_desfaz: NaoDesfaz | "JA_DESFEITA" | null;
     }[];
     formas: { forma: string; valor_cents: number }[];
+    gorjetas?: {
+      id: string;
+      nome: string;
+      valor_cents: number;
+      forma: string;
+      devolvida_em: string | null;
+      entregue: boolean | null;
+    }[];
     nao_corrige: NaoCorrige | null;
     correcoes:
       | { antes: Formas; depois: Formas; feita_em: string; feita_por: string | null }[]
@@ -129,6 +138,16 @@ export async function lerDevolucoes(comandaId: string) {
     podeDevolver: r.pode_devolver,
     saldo: r.saldo_cents ?? 0,
     formas: r.formas.map((f) => ({ forma: f.forma, centavos: f.valor_cents })),
+    gorjetas: (r.gorjetas ?? []).map(
+      (g): GorjetaDaComanda => ({
+        id: g.id,
+        nome: g.nome,
+        centavos: g.valor_cents,
+        forma: g.forma,
+        devolvida: g.devolvida_em !== null,
+        entregue: g.entregue,
+      }),
+    ),
     naoCorrige: r.nao_corrige,
     correcoes: (r.correcoes ?? []).map(
       (c): CorrecaoDeForma => ({

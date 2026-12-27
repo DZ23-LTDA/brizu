@@ -346,6 +346,8 @@ const USUARIO = new Map([
   // teste-gratis-por-responsavel: um teste só por conta, e-mail e documento, e reivindicação sem equipe ativa
   // (20261124003340, R64); os gatilhos liberam session_user = postgres, então a prova vai via authenticator
   ["tests/sql/teste-gratis-por-responsavel.sql", "supabase_admin"],
+  // gorjeta: registrada no fechamento, fora da receita, entregue uma vez, vista só por quem deve (20261124003483)
+  ["tests/sql/gorjeta.sql", "supabase_admin"],
   // formas-da-comanda: várias formas na mesma comanda, corrigir a forma e devolver por forma (20261124003465)
   ["tests/sql/formas-da-comanda.sql", "supabase_admin"],
   // suspenso-nao-fecha-comanda: suspenso e bloqueado não fecham comanda, vencido fecha, e o caixa fecha sempre (20261124003458)

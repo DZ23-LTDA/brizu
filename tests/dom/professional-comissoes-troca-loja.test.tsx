@@ -36,6 +36,7 @@ vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), 
 vi.mock("@/components/context-switcher", () => ({
   ContextSwitcher: () => <button type="button">trocar loja</button>,
 }));
+vi.mock("@/components/gorjetas/minhas-gorjetas", () => ({ MinhasGorjetas: () => null }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (nome: string, args: { _shop_id: string; _antes_id?: string }) => {

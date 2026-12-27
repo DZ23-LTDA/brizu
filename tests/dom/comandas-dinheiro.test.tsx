@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({
   // serviços do cadastro e o preço de cadastro gravado no item da comanda
   servicos: [] as Array<{ id: string; name: string; price: number; preco_tipo: string }>,
   precoDeCadastro: null as number | null,
+  profissionais: [] as Array<{ id: string; name: string }>,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -164,6 +165,7 @@ vi.mock("@/integrations/supabase/client", () => ({
           };
         }
         if (tabela === "services") return { data: mocks.servicos, error: null };
+        if (tabela === "professionals") return { data: mocks.profissionais, error: null };
         return { data: [], error: null };
       };
       const consulta = {
@@ -239,6 +241,7 @@ beforeEach(() => {
   mocks.erroDoInsert = null;
   mocks.servicos = [];
   mocks.precoDeCadastro = null;
+  mocks.profissionais = [];
   mocks.sucesso.mockReset();
 });
 afterEach(() => {
@@ -400,6 +403,89 @@ describe("Comandas: mais de uma forma de pagamento e troco (20261124003465)", ()
     fechar();
     expect(await screen.findByText(/As formas precisam somar R\$\s45,00/)).toBeTruthy();
     expect(screen.getByText(/R\$\s5,00 a mais/)).toBeTruthy();
+  });
+});
+
+describe("Comandas: gorjeta (20261124003483)", () => {
+  const seletores = () => screen.getAllByRole("combobox") as HTMLSelectElement[];
+  const comOpcao = (valor: string) =>
+    seletores().filter((s) => Array.from(s.options).some((o) => o.value === valor));
+  const fechamento = () => mocks.rpcs.filter((r) => r.nome === "dz23_close_comanda");
+  async function registrar(valor: string) {
+    mocks.profissionais = [{ id: "ana", name: "Ana Prova" }];
+    renderizar();
+    await screen.findByRole("button", { name: /Fechar comanda \(/ });
+    fireEvent.change(selectDePagamento(), { target: { value: "cash" } });
+    fireEvent.click(screen.getByRole("button", { name: "Registrar gorjeta" }));
+    await waitFor(() => expect(comOpcao("ana")).toHaveLength(1));
+    // nada sugerido: valor vazio e, sem profissional no atendimento, ninguém escolhido
+    expect(screen.getByLabelText("Valor da gorjeta 1 (R$)")).toHaveValue("");
+    expect(comOpcao("ana")[0]).toHaveValue("");
+    fireEvent.change(comOpcao("ana")[0], { target: { value: "ana" } });
+    fireEvent.change(comOpcao("cash")[1], { target: { value: "cash" } });
+    fireEvent.change(screen.getByLabelText("Valor da gorjeta 1 (R$)"), {
+      target: { value: valor },
+    });
+  }
+
+  it("sem gorjeta, o fechamento vai como sempre", async () => {
+    renderizar();
+    await screen.findByRole("button", { name: /Fechar comanda \(/ });
+    fireEvent.change(selectDePagamento(), { target: { value: "pix" } });
+    fireEvent.click(screen.getByRole("button", { name: /Fechar comanda \(/ }));
+    await waitFor(() => expect(fechamento()).toHaveLength(1));
+    expect(fechamento()[0].args).not.toHaveProperty("_gorjetas");
+  });
+
+  it("vai separada da conta, a tela mostra o total a cobrar e o troco desconta a gorjeta", async () => {
+    await registrar("10,00");
+    expect(
+      screen.getByText(/Dinheiro: R\$\s60,00 \(R\$\s50,00 \+ R\$\s10,00 de gorjeta\)/),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Recebido em dinheiro (R$)"), {
+      target: { value: "100" },
+    });
+    expect(await screen.findByText(/Troco: R\$\s40,00/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Fechar comanda \(R\$\s50,00\)/ }));
+    await waitFor(() => expect(fechamento()).toHaveLength(1));
+    expect(fechamento()[0].args).toMatchObject({
+      _payment_method: "cash",
+      _gorjetas: [{ profissional: "ana", forma: "cash", valor_cents: 1000 }],
+    });
+  });
+
+  it("linha incompleta não fecha a comanda; tirar a linha fecha sem gorjeta", async () => {
+    await registrar("");
+    fireEvent.click(screen.getByRole("button", { name: /Fechar comanda \(/ }));
+    expect(mocks.erro).toHaveBeenCalledWith(expect.stringMatching(/valor da gorjeta/));
+    expect(fechamento()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Tirar a gorjeta 1" }));
+    fireEvent.click(screen.getByRole("button", { name: /Fechar comanda \(/ }));
+    await waitFor(() => expect(fechamento()).toHaveLength(1));
+    expect(fechamento()[0].args).not.toHaveProperty("_gorjetas");
+  });
+
+  it.each([
+    ["gorjeta_sem_caixa", /abra o caixa/],
+    ["gorjeta_invalida", /confira o profissional/],
+  ])("o banco desfaz o fechamento com %s: a tela diz o que fazer", async (message, frase) => {
+    mocks.respostas.dz23_close_comanda = { data: null, error: { message } };
+    await registrar("10,00");
+    fireEvent.click(screen.getByRole("button", { name: /Fechar comanda \(/ }));
+    await waitFor(() => expect(mocks.erro).toHaveBeenCalledWith(expect.stringMatching(frase)));
+  });
+
+  it("o banco recusa a gorjeta: a tela diz que a comanda não fechou", async () => {
+    mocks.respostas.dz23_close_comanda = {
+      data: { ok: false, reason: "gorjeta_invalida" },
+      error: null,
+    };
+    await registrar("10,00");
+    fireEvent.click(screen.getByRole("button", { name: /Fechar comanda \(/ }));
+    await waitFor(() =>
+      expect(mocks.erro).toHaveBeenCalledWith(expect.stringMatching(/comanda não foi fechada/)),
+    );
+    expect(mocks.sucesso).not.toHaveBeenCalled();
   });
 });
 

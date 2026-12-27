@@ -2433,6 +2433,20 @@ sócia. Devolver mais do que entrou por uma forma pede confirmação. Comanda an
   Se já houver comanda com mais de uma forma, as partes, a gaveta e o relatório ficam como estão: sem isso, o dinheiro delas
   sumiria da conta do caixa. O arquivo avisa. O registro das correções também fica.
 
+### 1.224 Gorjeta (migração 003483)
+
+No fechamento da comanda dá para registrar a gorjeta que passou pelo caixa, para um ou mais profissionais. Ela não entra em
+receita, meta, comissão, pontos nem base da nota, e a taxa da maquininha não é descontada. A dona e a sócia veem quanto devem a
+cada pessoa, inclusive a quem saiu da equipe, e marcam entregue. O profissional vê as próprias.
+
+- **Ordem:** depois da 003465, e a migração ANTES do app novo. A tela aberta desde antes continua fechando, sem gorjeta.
+- **Antes:** o passo 224 do pré-voo conta os caixas abertos. Não bloqueia.
+- **Depois:** o passo 224 do pós-voo tem de dar "ok". O 205 confere a assinatura nova do fechamento.
+- **ACL do corte:** muda (seis rotinas novas e uma assinatura). Regere na Etapa 4.
+- **Impostos e folha:** sem regra no Brizu. As perguntas estão com o contador, e nenhuma tela afirma nada sobre isso.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003483-desfaz-gorjeta.sql`, ANTES do da 003465. Se já
+  houver gorjeta gravada, a tabela e a conta da gaveta ficam, e o arquivo mostra como listar quem falta receber.
+
 ### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)
 
 Falha alta fechada: todo estabelecimento novo ganhava 7 dias, sem limite por pessoa. Agora a mesma conta ou o mesmo e-mail

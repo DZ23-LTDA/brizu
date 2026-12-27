@@ -100,6 +100,7 @@ function banco(nome: string, args: Record<string, unknown>) {
   throw new Error(`rotina inesperada: ${nome}`);
 }
 
+vi.mock("@/components/gorjetas/gorjetas-a-entregar", () => ({ GorjetasAEntregar: () => null }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     // a tela não lê nem grava comissões na tabela: só pelas rotinas

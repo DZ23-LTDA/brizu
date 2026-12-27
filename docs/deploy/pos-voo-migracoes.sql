@@ -1214,7 +1214,7 @@ select case when funcoes = 3 and assinaturas = 3 and tabelas_fechadas and nao_so
                   || tabelas_fechadas || ', nao_somam=' || nao_somam)::int::text end as resultado
   from (
     select (select count(*)
-              from unnest(array['public.dz23_close_comanda(uuid,uuid,text,integer,text,uuid,integer,jsonb)',
+              from unnest(array['public.dz23_close_comanda(uuid,uuid,text,integer,text,uuid,integer,jsonb,jsonb)',
                                 'public.brizu_corrigir_formas(uuid,jsonb)',
                                 'public.brizu_devolver_no_balcao(uuid,integer,text,text,uuid,boolean)']) as f(assinatura)
              where to_regprocedure(f.assinatura) is not null
@@ -1230,6 +1230,28 @@ select case when funcoes = 3 and assinaturas = 3 and tabelas_fechadas and nao_so
                and f.amount_cents - f.pago_online_cents is distinct from
                    (select sum(p.valor_cents) from private.brizu_formas_da_comanda p where p.comanda_id = f.comanda_id)) as nao_somam
   ) passo205;
+
+-- 224) TRAVA: gorjeta (20261124003483, roteiro item 1.224). Dá ERRO se falta uma função das telas, se anon ou o servidor chama
+--      alguma, se a API lê a tabela, se a gaveta não conta a gorjeta, ou se alguma gorjeta apareceu como receita. Tudo certo =
+--      uma linha "ok".
+select case when funcoes = 6 and tabela_fechada and na_gaveta and no_livro = 0 then 'ok: a gorjeta é do profissional'
+            else ('BLOQUEADOR 003483: funcoes_certas=' || funcoes || ' (esperado 6), tabela_fechada=' || tabela_fechada
+                  || ', na_gaveta=' || na_gaveta || ', no_livro=' || no_livro)::int::text end as resultado
+  from (
+    select (select count(*)
+              from unnest(array['public.brizu_gorjetas_da_loja(uuid)', 'public.brizu_entregar_gorjetas(uuid,uuid[],text)',
+                                'public.brizu_desfazer_entrega_da_gorjeta(uuid)', 'public.brizu_devolver_gorjeta(uuid,text)',
+                                'public.brizu_minhas_gorjetas(uuid)', 'public.brizu_gorjetas_do_caixa(uuid)']) as f(assinatura)
+             where to_regprocedure(f.assinatura) is not null
+               and has_function_privilege('authenticated', to_regprocedure(f.assinatura), 'EXECUTE')
+               and not has_function_privilege('anon', to_regprocedure(f.assinatura), 'EXECUTE')
+               and not has_function_privilege('service_role', to_regprocedure(f.assinatura), 'EXECUTE')) as funcoes,
+           (select bool_and(coalesce(not has_table_privilege(r.papel, to_regclass('private.brizu_gorjetas'), 'SELECT, INSERT, UPDATE, DELETE'), false))
+              from unnest(array['anon', 'authenticated', 'service_role']) as r(papel)) as tabela_fechada,
+           coalesce((select p.prosrc ~ 'brizu_gorjetas_na_gaveta' from pg_proc p
+                      where p.oid = to_regprocedure('private.brizu_esperado_do_caixa(uuid)')), false) as na_gaveta,
+           (select count(*) from public.finance_entries f where f.description ~* 'gorjeta' and f.external_ref is not null) as no_livro
+  ) passo224;
 
 -- 109) TRAVA: o teste grátis é um só por responsável (20261124003340). Dá ERRO e mostra o que falta: gatilho, segredo que
 --      sumiu ou mudou (o resumo de controle não bate), rotina de 24 meses parada ou lista da plataforma aberta à API.

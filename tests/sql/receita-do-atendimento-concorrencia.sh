@@ -581,5 +581,72 @@ espera_r repetida "a mesma correção duas vezes"
 printf '%s\n%s;\n' "$DONA" "$(fechar_caixa)" | $DB -q >/dev/null
 espera_22 varias:varias:5000:1:3000 "a mesma correção duas vezes"
 
+# 23) gorjeta em dinheiro enquanto o caixa fecha, nas duas ordens (20261124003483): ou entra na conta do caixa, ou é recusada. E
+#     duas entregas, ou entrega e devolução, ao mesmo tempo: o dinheiro sai uma vez só
+com_gorjeta() {
+  CAIXA=$($DB -q -c "INSERT INTO public.cash_register_sessions (shop_id, opened_by, opening_amount_cents, status) VALUES ('$LOJA', '$DONO', 1000, 'open') RETURNING id")
+  C23=$($DB -q -c "WITH c AS (INSERT INTO public.comandas (shop_id, client_id) VALUES ('$LOJA', '$CLI') RETURNING id),
+    i AS (INSERT INTO public.comanda_items (comanda_id, shop_id, kind, name, unit_price_cents, quantity, total_cents)
+          SELECT id, '$LOJA', 'other', 'Pomada', 5000, 1, 5000 FROM c)
+    SELECT id FROM c")
+  printf '%s\n%s;\n' "$DONA" "SELECT ok FROM public.dz23_close_comanda('$LOJA', '$C23', 'pix', _gorjetas => '[{\"profissional\": \"$PROF\", \"forma\": \"cash\", \"valor_cents\": 700}]')" | $DB -q >/dev/null
+  G23=$($DB -q -c "SELECT id FROM private.brizu_gorjetas WHERE comanda_id = '$C23'")
+  [ -n "$G23" ] || { echo "FALHOU: a gorjeta da prova não foi registrada"; exit 1; }
+}
+resposta_23() { printf "SELECT coalesce(r->>'code', CASE WHEN (r->>'repetida')::boolean THEN 'repetida' ELSE 'ok' END) FROM %s AS r" "$1"; }
+entregar() { resposta_23 "public.brizu_entregar_gorjetas('$LOJA', ARRAY['$G23']::uuid[], 'cash')"; }
+devolver_gorjeta() { resposta_23 "public.brizu_devolver_gorjeta('$G23', 'cash')"; }
+espera_23() {
+  L=$($DB -c "select (g.entregue_em is not null) || ':' || (g.devolvida_em is not null) || ':' || (select s.expected_amount_cents from public.cash_register_sessions s where s.id = '$CAIXA') from private.brizu_gorjetas g where g.id = '$G23'")
+  [ "$L" = "$1" ] || { echo "FALHOU ($2): devia ser $1; tem $L"; exit 1; }
+}
+com_gorjeta
+segurar "$DONA" "$(fechar_caixa)" instrucao
+no_meio "$DONA" "$(entregar);" "entregar gorjeta durante o fechamento do caixa"
+espera_r CAIXA_FECHADO "entregar gorjeta durante o fechamento do caixa"
+espera_23 false:false:1700 "entregar gorjeta durante o fechamento do caixa"
+com_gorjeta
+segurar "$DONA" "$(entregar)" instrucao
+no_meio "$DONA" "$(fechar_caixa);" "fechar o caixa durante a entrega da gorjeta"
+espera_r true:1000 "fechar o caixa durante a entrega da gorjeta"
+espera_23 true:false:1000 "fechar o caixa durante a entrega da gorjeta"
+com_gorjeta
+segurar "$DONA" "$(entregar)" instrucao
+no_meio "$DONA" "$(entregar);" "a mesma entrega duas vezes"
+espera_r repetida "a mesma entrega duas vezes"
+printf '%s\n%s;\n' "$DONA" "$(fechar_caixa)" | $DB -q >/dev/null
+espera_23 true:false:1000 "a mesma entrega duas vezes"
+com_gorjeta
+segurar "$DONA" "$(devolver_gorjeta)" instrucao
+no_meio "$DONA" "$(entregar);" "entregar a gorjeta durante a devolução ao cliente"
+espera_r MUDOU "entregar a gorjeta durante a devolução ao cliente"
+printf '%s\n%s;\n' "$DONA" "$(fechar_caixa)" | $DB -q >/dev/null
+espera_23 false:true:1000 "entregar a gorjeta durante a devolução ao cliente"
+# fechar a comanda com gorjeta enquanto o caixa fecha, ou enquanto o cadastro do profissional é apagado: nada fecha pela metade
+fechar_com_gorjeta() { # rótulo, profissional, erro esperado
+  NO_MEIO_EXIGE_SUCESSO=0
+  no_meio "$DONA" "SELECT ok FROM public.dz23_close_comanda('$LOJA', '$C23', 'pix', _gorjetas => '[{\"profissional\": \"$2\", \"forma\": \"cash\", \"valor_cents\": 700}]');" "$1"
+  NO_MEIO_EXIGE_SUCESSO=1
+  case "$TUDO" in *"$3"*) ;; *) echo "FALHOU: $1 devia dar $3; veio '$TUDO'"; exit 1 ;; esac
+  L=$($DB -c "select c.status || ':' || (select count(*) from public.finance_entries f where f.comanda_id = c.id) || ':' || (select count(*) from private.brizu_gorjetas g where g.comanda_id = c.id) from public.comandas c where c.id = '$C23'")
+  [ "$L" = "open:0:0" ] || { echo "FALHOU ($1): a comanda devia continuar aberta, sem receita e sem gorjeta; está $L"; exit 1; }
+}
+aberta_23() {
+  CAIXA=$($DB -q -c "INSERT INTO public.cash_register_sessions (shop_id, opened_by, opening_amount_cents, status) VALUES ('$LOJA', '$DONO', 1000, 'open') RETURNING id")
+  C23=$($DB -q -c "WITH c AS (INSERT INTO public.comandas (shop_id, client_id) VALUES ('$LOJA', '$CLI') RETURNING id),
+    i AS (INSERT INTO public.comanda_items (comanda_id, shop_id, kind, name, unit_price_cents, quantity, total_cents)
+          SELECT id, '$LOJA', 'other', 'Pomada', 5000, 1, 5000 FROM c)
+    SELECT id FROM c")
+}
+aberta_23
+segurar "$DONA" "$(fechar_caixa)" instrucao
+fechar_com_gorjeta "comanda com gorjeta em dinheiro durante o fechamento do caixa" "$PROF" gorjeta_sem_caixa
+aberta_23
+P23=$($DB -q -c "INSERT INTO public.professionals (shop_id, name) VALUES ('$LOJA', 'Sai Agora') RETURNING id")
+segurar "" "WITH s AS (SELECT id FROM public.cash_register_sessions WHERE id = '$CAIXA' FOR UPDATE), p AS (DELETE FROM public.professionals WHERE id = '$P23' RETURNING 1)
+  SELECT count(*) FROM s, p" instrucao
+fechar_com_gorjeta "comanda com gorjeta de quem teve o cadastro apagado" "$P23" gorjeta_invalida
+printf '%s\n%s;\n' "$DONA" "$(fechar_caixa)" | $DB -q >/dev/null
+
 # o "ok" sai no limpar, depois de conferida a limpeza
 OK=1

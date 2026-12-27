@@ -28,6 +28,7 @@ vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: mocks.loja, loading: false }),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: mocks.erro } }));
+vi.mock("@/components/gorjetas/gorjetas-no-caixa", () => ({ GorjetasNoCaixa: () => null }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (nome: string, args: Record<string, unknown>) => {

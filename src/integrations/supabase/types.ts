@@ -17126,6 +17126,24 @@ export type Database = {
         Returns: boolean
       }
       brizu_confirmar_numero_da_ficha: { Args: { _client: string }; Returns: Json }
+      brizu_desfazer_entrega_da_gorjeta: {
+        Args: { _gorjeta_id: string }
+        Returns: Json
+      }
+      brizu_devolver_gorjeta: {
+        Args: { _forma: string; _gorjeta_id: string }
+        Returns: Json
+      }
+      brizu_entregar_gorjetas: {
+        Args: { _forma: string; _ids: string[]; _shop_id: string }
+        Returns: Json
+      }
+      brizu_gorjetas_da_loja: { Args: { _shop_id: string }; Returns: Json }
+      brizu_gorjetas_do_caixa: {
+        Args: { _session_id: string }
+        Returns: Json
+      }
+      brizu_minhas_gorjetas: { Args: { _shop_id: string }; Returns: Json }
       brizu_corrigir_formas: {
         Args: { _comanda_id: string; _formas: Json }
         Returns: Json
@@ -18963,6 +18981,7 @@ export type Database = {
           _created_by?: string
           _discount_cents?: number
           _formas?: Json
+          _gorjetas?: Json
           _pago_online_esperado?: number
           _payment_method: string
           _shop_id: string

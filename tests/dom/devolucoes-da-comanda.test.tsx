@@ -10,8 +10,9 @@ const mocks = vi.hoisted(() => ({
   rpcs: [] as Array<{ nome: string; args: Record<string, unknown> }>,
   respostas: {} as Record<string, unknown>,
   sucesso: vi.fn(),
+  falha: vi.fn(),
 }));
-vi.mock("sonner", () => ({ toast: { success: mocks.sucesso, error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { success: mocks.sucesso, error: mocks.falha } }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (nome: string, args: Record<string, unknown>) => {
@@ -52,6 +53,16 @@ vi.mock("@/components/ui/select", () => {
   };
 });
 
+// o Checkbox do Radix mede o próprio tamanho, e o jsdom não tem ResizeObserver
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  },
+);
+
 const { DevolucoesDaComanda } = await import("@/components/comandas/devolucoes-da-comanda");
 
 const DEVOLUCAO = {
@@ -70,12 +81,14 @@ const le = (r: {
   saldo?: number | null;
   devolucoes?: unknown[];
   formas?: unknown[];
+  gorjetas?: unknown[];
 }): Resposta => ({
   data: {
     pode_devolver: r.pode ?? true,
     saldo_cents: r.saldo === undefined ? 5000 : r.saldo,
     devolucoes: r.devolucoes ?? [],
     formas: r.formas ?? [],
+    gorjetas: r.gorjetas ?? [],
   },
   error: null,
 });
@@ -117,6 +130,7 @@ const escrever = (rotulo: string, value: string) =>
 beforeEach(() => {
   mocks.rpcs = [];
   mocks.sucesso.mockReset();
+  mocks.falha.mockReset();
   mocks.respostas = { brizu_devolucoes_da_comanda: le({}) };
 });
 
@@ -288,6 +302,66 @@ describe("devolver", () => {
       fireEvent.click(screen.getByRole("button", { name: /^Devolver R\$/ }));
       await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(texto!));
     }
+  });
+});
+
+describe("a gorjeta ao devolver o serviço (20261124003483)", () => {
+  const G = {
+    id: "g1",
+    nome: "Ana Prova",
+    valor_cents: 1000,
+    forma: "pix",
+    devolvida_em: null,
+    entregue: true,
+  };
+  async function devolverServico(marcar: boolean) {
+    mocks.respostas.brizu_devolucoes_da_comanda = le({
+      gorjetas: [G, { ...G, id: "g2", devolvida_em: "2026-12-25T17:30:00Z" }],
+    });
+    mocks.respostas.brizu_devolver_no_balcao = { data: { ok: true }, error: null };
+    renderizar();
+    await abrir();
+    const caixa = screen.getByRole("checkbox", {
+      name: /Devolver também a gorjeta de R\$\s10,00\?/,
+    });
+    expect(caixa).not.toBeChecked();
+    if (marcar) {
+      fireEvent.click(caixa);
+      expect(screen.getByText(/sai do estabelecimento/)).toBeInTheDocument();
+    }
+    escrever("Motivo", "não gostou");
+    const enviar = screen.getByRole("button", { name: /^Devolver R\$/ });
+    await waitFor(() => expect(enviar).toBeEnabled());
+    fireEvent.click(enviar);
+    await waitFor(() => expect(chamadas("brizu_devolver_no_balcao")).toHaveLength(1));
+  }
+
+  it("não volta sozinha", async () => {
+    await devolverServico(false);
+    await waitFor(() => expect(mocks.sucesso).toHaveBeenCalled());
+    expect(chamadas("brizu_devolver_gorjeta")).toEqual([]);
+  });
+
+  it("marcada, volta pela mesma forma, só a que ainda não voltou", async () => {
+    mocks.respostas.brizu_devolver_gorjeta = { data: { ok: true }, error: null };
+    await devolverServico(true);
+    await waitFor(() =>
+      expect(chamadas("brizu_devolver_gorjeta")).toEqual([{ _gorjeta_id: "g1", _forma: "cash" }]),
+    );
+  });
+
+  it("o serviço voltou e a gorjeta não: a tela diz os dois", async () => {
+    mocks.respostas.brizu_devolver_gorjeta = {
+      data: { ok: false, code: "CAIXA_FECHADO" },
+      error: null,
+    };
+    await devolverServico(true);
+    await waitFor(() =>
+      expect(mocks.falha).toHaveBeenCalledWith(
+        expect.stringMatching(/devolução do serviço foi registrada, mas a da gorjeta não/),
+        { description: expect.stringMatching(/caixa/i) },
+      ),
+    );
   });
 });
 

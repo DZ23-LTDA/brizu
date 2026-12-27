@@ -9,8 +9,10 @@ import { useActiveShop } from "@/hooks/use-active-shop";
 import { ContextSwitcher } from "@/components/context-switcher";
 import { FimDaLista } from "@/components/comissoes/fim-da-lista";
 import { OrigemDaComissao } from "@/components/comissoes/origem-da-comissao";
+import { MinhasGorjetas } from "@/components/gorjetas/minhas-gorjetas";
 import { usePaginasDeComissoes } from "@/components/comissoes/use-paginas-de-comissoes";
 import { formatCents } from "@/lib/comum/format";
+import { relogioDaLoja } from "@/lib/shop-clock";
 import { lerMinhasComissoes, type MinhasComissoes } from "@/lib/financeiro/comissoes";
 
 export const Route = createFileRoute("/_authenticated/professional/comissoes")({
@@ -146,6 +148,8 @@ function ProComissoes() {
           <Historico key={`${shop.id}|${tentativa}`} loja={shop.id} />
         )}
       </Card>
+
+      {shop ? <MinhasGorjetas key={shop.id} loja={shop.id} fuso={relogioDaLoja(shop)} /> : null}
     </div>
   );
 }
