@@ -317,6 +317,18 @@ export const platformLicenseUsage = createServerFn({ method: "GET" })
     return usoDasLicencas();
   });
 
+/** Consumo e custo estimado de IA de cada estabelecimento em um mês (AAAA-MM). Só leitura. */
+export const platformCustosDeIa = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) =>
+    z.object({ mes: z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/) }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertSuperAdmin(context);
+    const { custosDeIa } = await import("@/lib/plataforma/custos-de-ia.server");
+    return custosDeIa(data.mes);
+  });
+
 /* ============================================================
  * M16 — Health Center
  * ============================================================ */

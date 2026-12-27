@@ -59,6 +59,7 @@ const EXCECOES: Record<Regra, Record<string, string>> = {
     "routes/_authenticated/platform.contestacoes.tsx": "painel da plataforma",
     "routes/_authenticated/platform.denuncias.tsx": "painel da plataforma",
     "routes/_authenticated/platform.exclusoes.tsx": "painel da plataforma",
+    "lib/plataforma/custos-de-ia.server.ts": "meses dos custos, painel da plataforma",
     "routes/_authenticated/platform.remocoes-do-catalogo.tsx": "painel da plataforma",
     "routes/_authenticated/platform.comunicados.tsx": "painel da plataforma",
     "components/comunicados/formulario-do-comunicado.tsx": "painel da plataforma",

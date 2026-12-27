@@ -34,6 +34,9 @@ export const TETOS_DA_IA = {
  */
 export const PARTE_DE_QUEM_NAO_E_CLIENTE = 0.7;
 
+/** Parte do teto do mês a partir da qual a tela de custos mostra o estabelecimento como perto do limite. */
+export const PERTO_DO_TETO = 0.8;
+
 export type UsoDaIa = keyof typeof TETOS_DA_IA;
 
 /** kinds dos avisos em platform_notifications, lidos pelo sino do painel (brizu_avisos_do_sino). */
@@ -59,3 +62,9 @@ export const mesDoTeto = (agora: Date): string => diaNaLoja(agora, FUSO_PLATAFOR
 /** Instante em que o mês do teto começou (Brasília, sem horário de verão). */
 export const inicioDoMesDoTeto = (agora: Date): string =>
   new Date(`${mesDoTeto(agora)}-01T00:00:00-03:00`).toISOString();
+
+/** Contador do estabelecimento no mês, em rate_limit_buckets. */
+export const chaveDoMes = (uso: UsoDaIa, shopId: string, agora: Date): string =>
+  `sofia-wa:${uso}:mes:${shopId}:${mesDoTeto(agora)}`;
+/** Filtro (like) dos contadores de todos os estabelecimentos no mês. */
+export const chavesDoMes = (uso: UsoDaIa, agora: Date): string => chaveDoMes(uso, "%", agora);

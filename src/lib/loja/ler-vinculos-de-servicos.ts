@@ -1,21 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
+import { lerTodas } from "@/lib/comum/ler-todas";
 import type { SituacaoDeVinculos } from "@/lib/loja/servicos-sem-profissional";
-
-const PAGINA = 1000;
-
-/** Lê tudo, página a página: o limite de linhas da API não pode virar "serviço sem ninguém" falso. */
-async function lerTodas<T>(
-  pagina: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
-): Promise<T[]> {
-  const todas: T[] = [];
-  for (let de = 0; ; de += PAGINA) {
-    const { data, error } = await pagina(de, de + PAGINA - 1);
-    if (error) throw error instanceof Error ? error : new Error("falha na leitura");
-    const lote = data ?? [];
-    todas.push(...lote);
-    if (lote.length < PAGINA) return todas;
-  }
-}
 
 /**
  * O retrato de vínculos da loja (serviços, profissionais e `professional_services`), sob a RLS de quem lê.

@@ -8,6 +8,7 @@ import {
   AVISO_SEM_AUDIOS,
   AVISO_SEM_CONTATOS_NOVOS,
   AVISO_TETO_DO_MES,
+  chaveDoMes,
   gastoAcelerado,
   mesDoTeto,
   PARTE_DE_QUEM_NAO_E_CLIENTE,
@@ -89,7 +90,7 @@ export async function contarUsoDaIa(
     }
   }
   const doMes = await checkRateLimit(
-    `sofia-wa:${uso}:mes:${shopId}:${mesDoTeto(agora)}`,
+    chaveDoMes(uso, shopId, agora),
     teto.porEstabelecimentoNoMes,
     JANELA_DO_MES_S,
   );

@@ -20,7 +20,8 @@ import {
 const PLANO = "free|starter|growth|pro|business|premium|enterprise";
 /** número amarrado a um plano, texto com quantidade de profissionais, ou lista de planos escrita à mão */
 const PROIBIDOS = [
-  new RegExp(`\\b(${PLANO})["']?\\s*:\\s*(\\{[^}]*?:\\s*)?\\d`),
+  // "deepseek-v4-pro" é modelo de IA, não o plano pro
+  new RegExp(`(?<!deepseek-v4-)\\b(${PLANO})["']?\\s*:\\s*(\\{[^}]*?:\\s*)?\\d`),
   /\d+\s+profissiona(l|is)\b/i,
   /\b(professionals|profissionais)(_limit|_limite)?\s*:\s*\d/,
   new RegExp(`["'](${PLANO})["']\\s*,\\s*["'](${PLANO})["']\\s*,\\s*["'](${PLANO})["']`),

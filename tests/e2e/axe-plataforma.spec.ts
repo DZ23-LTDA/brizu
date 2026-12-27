@@ -48,6 +48,7 @@ const TELAS = [
   "/platform/billing",
   "/platform/contestacoes",
   "/platform/licenses",
+  "/platform/custos",
   "/platform/recovery",
   "/platform/resgates",
   "/platform/termos",
