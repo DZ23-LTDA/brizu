@@ -66,6 +66,8 @@ const OWNER_ONLY_PATHS = [
   // comissões e relatórios: o banco só entrega os números à dona principal (commissions e
   // finance_entries); aberta para admin e gerente, a tela mostrava zero (R59 item 15)
   "/admin/comissoes",
+  // só a dona e a sócia definem e veem as metas de todos (20261124003441)
+  "/admin/metas",
   "/admin/relatorios",
 ];
 

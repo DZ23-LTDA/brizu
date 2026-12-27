@@ -189,9 +189,11 @@ describe("matriz de papéis", () => {
       "teste_de_voz_por_whatsapp",
       "trocar_papel_direto",
       "vender_pacote",
+      "ver_a_propria_meta",
       "ver_atendido_no_proprio_horario",
       "ver_devolucao_que_falhou",
       "ver_devolucoes_da_comanda",
+      "ver_e_definir_metas_da_equipe",
       "ver_preco_de_hoje",
       "ver_preco_de_outro_dia",
       "ver_precos_diferentes_do_cadastro",
@@ -222,6 +224,8 @@ describe("matriz de papéis", () => {
     expect(matriz.acoes.filter((a) => camada(a) === "declarada").map((a) => a.acao)).toEqual([
       "abrir_e_movimentar_caixa",
       "ver_precos_diferentes_do_cadastro",
+      "ver_e_definir_metas_da_equipe",
+      "ver_a_propria_meta",
       "confirmar_atendimento_proprio",
       "confirmar_atendimento_de_colega",
       "voltar_atendimento_a_pendente",
@@ -307,6 +311,7 @@ describe("matriz de papéis", () => {
       "previa_do_esperado_em_caixa_confere",
       "salvar_ficha_com_observacao",
       "vender_pacote",
+      "ver_e_definir_metas_da_equipe",
     ]);
     for (const a of telas) {
       // a rota é uma tela que existe (um erro de digitação não passa calado); a subtela é tela.subtela.tsx

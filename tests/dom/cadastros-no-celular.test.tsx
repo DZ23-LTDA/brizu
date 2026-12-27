@@ -27,6 +27,7 @@ const telas = {
   Acessos: await import("@/routes/_authenticated/admin/acessos"),
   Caixa: await import("@/routes/_authenticated/admin/caixa"),
   Comissões: await import("@/routes/_authenticated/admin/comissoes"),
+  Metas: await import("@/routes/_authenticated/admin/metas"),
 };
 
 afterEach(cleanup);

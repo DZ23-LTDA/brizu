@@ -92,7 +92,9 @@ vi.mock("@/integrations/supabase/client", () => {
               ? [{ id: "pro-m", shop_id: "loja-m" }]
               : nome === "brizu_comissoes_minhas"
                 ? { mes_centavos: 3000 }
-                : [],
+                : nome === "brizu_minha_meta"
+                  ? null
+                  : [],
           error: null,
         });
       },

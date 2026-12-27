@@ -145,12 +145,16 @@ describe("beforeLoad de /admin com o contexto ativo", () => {
 // R59 item 15 (decisão do orquestrador, 24/12): Comissões e Relatórios são só da dona, e quem é
 // recusado numa tela da dona lê por quê e a quem pedir, seja qual for o destino da recusa.
 describe("beforeLoad de /admin: aviso de tela só da dona", () => {
-  const AVISO = "Esta tela é só da dona da loja. Se você precisa do que está nela, peça a ela.";
+  const AVISO =
+    "Esta tela é só da dona do estabelecimento. Se você precisa do que está nela, peça a ela.";
 
   it.each([
     ["admin na loja ativa", "admin", "/admin/comissoes"],
     ["gerente na loja ativa", "manager", "/admin/relatorios"],
     ["recepção na loja ativa", "reception", "/admin/comissoes"],
+    ["admin na loja ativa", "admin", "/admin/metas"],
+    ["gerente na loja ativa", "manager", "/admin/metas"],
+    ["recepção na loja ativa", "reception", "/admin/metas"],
   ])("%s em %s volta ao Início com o aviso", async (_caso, papel, rota) => {
     mocks.papeisDaConta = [papel];
     mocks.membro = { role: papel };
@@ -171,11 +175,12 @@ describe("beforeLoad de /admin: aviso de tela só da dona", () => {
     expect(mocks.avisos.map((a) => a.texto)).toEqual([AVISO]);
   });
 
-  it("a dona abre Comissões e Relatórios, sem aviso", async () => {
+  it("a dona abre Comissões, Metas e Relatórios, sem aviso", async () => {
     mocks.papeisDaConta = ["owner"];
     mocks.membro = { role: "owner" };
     window.localStorage.setItem("dz23.active_context_key", "admin:owner:loja-b");
     expect(await destino("/admin/comissoes")).toBe("passa");
+    expect(await destino("/admin/metas")).toBe("passa");
     expect(await destino("/admin/relatorios")).toBe("passa");
     expect(mocks.avisos).toEqual([]);
   });

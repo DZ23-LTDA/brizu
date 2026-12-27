@@ -119,6 +119,23 @@
       "permitido": ["dona", "dona_socia"]
     },
     {
+      "acao": "ver_e_definir_metas_da_equipe",
+      "item": 1181,
+      "rota": "/admin/metas",
+      "prova": "declarada",
+      "provado_em": ["tests/sql/metas-por-profissional.sql"],
+      "regra": "Decisão do orquestrador (26/12, passo 1.181): só a dona e a sócia veem e definem as metas de todos (brizu_metas_da_equipe, brizu_definir_meta e brizu_repetir_metas, public.brizu_dona_da_loja, 20261124003441).",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "ver_a_propria_meta",
+      "item": 1181,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/metas-por-profissional.sql"],
+      "regra": "Decisão do orquestrador (26/12, passo 1.181): o profissional vê só a própria meta, pela sessão (brizu_minha_meta não aceita id de ninguém, 20261124003441). Aqui só o profissional tem ficha; a dona que atende também vê a dela.",
+      "permitido": ["profissional"]
+    },
+    {
       "acao": "apagar_profissional_com_historico",
       "item": 15,
       "regra": "Pedido do orquestrador (24/12, R63): ninguém apaga profissional com comissão ou atendimento, dona inclusive, porque a comissão devida sumiria junto; o caminho é desativar. Gatilho professionals_05_historico_nao_se_apaga, migração 20261124003146.",

@@ -86,6 +86,7 @@ import { Route as AuthenticatedAdminHojeRouteImport } from './routes/_authentica
 import { Route as AuthenticatedAdminLembretesRouteImport } from './routes/_authenticated/admin/lembretes'
 import { Route as AuthenticatedAdminMarketplaceRouteImport } from './routes/_authenticated/admin/marketplace'
 import { Route as AuthenticatedAdminMensagensRouteImport } from './routes/_authenticated/admin/mensagens'
+import { Route as AuthenticatedAdminMetasRouteImport } from './routes/_authenticated/admin/metas'
 import { Route as AuthenticatedAdminPacotesRouteImport } from './routes/_authenticated/admin/pacotes'
 import { Route as AuthenticatedAdminPacotesVendidosRouteImport } from './routes/_authenticated/admin/pacotes-vendidos'
 import { Route as AuthenticatedAdminPedidosLgpdRouteImport } from './routes/_authenticated/admin/pedidos-lgpd'
@@ -649,6 +650,11 @@ const AuthenticatedAdminMensagensRoute =
     path: '/mensagens',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
+const AuthenticatedAdminMetasRoute = AuthenticatedAdminMetasRouteImport.update({
+  id: '/metas',
+  path: '/metas',
+  getParentRoute: () => AuthenticatedAdminRouteRoute,
+} as any)
 const AuthenticatedAdminPacotesRoute =
   AuthenticatedAdminPacotesRouteImport.update({
     id: '/pacotes',
@@ -1606,6 +1612,7 @@ export interface FileRoutesByFullPath {
   '/admin/lembretes': typeof AuthenticatedAdminLembretesRoute
   '/admin/marketplace': typeof AuthenticatedAdminMarketplaceRoute
   '/admin/mensagens': typeof AuthenticatedAdminMensagensRoute
+  '/admin/metas': typeof AuthenticatedAdminMetasRoute
   '/admin/pacotes': typeof AuthenticatedAdminPacotesRoute
   '/admin/pacotes-vendidos': typeof AuthenticatedAdminPacotesVendidosRoute
   '/admin/pedidos-lgpd': typeof AuthenticatedAdminPedidosLgpdRoute
@@ -1831,6 +1838,7 @@ export interface FileRoutesByTo {
   '/admin/lembretes': typeof AuthenticatedAdminLembretesRoute
   '/admin/marketplace': typeof AuthenticatedAdminMarketplaceRoute
   '/admin/mensagens': typeof AuthenticatedAdminMensagensRoute
+  '/admin/metas': typeof AuthenticatedAdminMetasRoute
   '/admin/pacotes': typeof AuthenticatedAdminPacotesRoute
   '/admin/pacotes-vendidos': typeof AuthenticatedAdminPacotesVendidosRoute
   '/admin/pedidos-lgpd': typeof AuthenticatedAdminPedidosLgpdRoute
@@ -2064,6 +2072,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/lembretes': typeof AuthenticatedAdminLembretesRoute
   '/_authenticated/admin/marketplace': typeof AuthenticatedAdminMarketplaceRoute
   '/_authenticated/admin/mensagens': typeof AuthenticatedAdminMensagensRoute
+  '/_authenticated/admin/metas': typeof AuthenticatedAdminMetasRoute
   '/_authenticated/admin/pacotes': typeof AuthenticatedAdminPacotesRoute
   '/_authenticated/admin/pacotes-vendidos': typeof AuthenticatedAdminPacotesVendidosRoute
   '/_authenticated/admin/pedidos-lgpd': typeof AuthenticatedAdminPedidosLgpdRoute
@@ -2297,6 +2306,7 @@ export interface FileRouteTypes {
     | '/admin/lembretes'
     | '/admin/marketplace'
     | '/admin/mensagens'
+    | '/admin/metas'
     | '/admin/pacotes'
     | '/admin/pacotes-vendidos'
     | '/admin/pedidos-lgpd'
@@ -2522,6 +2532,7 @@ export interface FileRouteTypes {
     | '/admin/lembretes'
     | '/admin/marketplace'
     | '/admin/mensagens'
+    | '/admin/metas'
     | '/admin/pacotes'
     | '/admin/pacotes-vendidos'
     | '/admin/pedidos-lgpd'
@@ -2754,6 +2765,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/lembretes'
     | '/_authenticated/admin/marketplace'
     | '/_authenticated/admin/mensagens'
+    | '/_authenticated/admin/metas'
     | '/_authenticated/admin/pacotes'
     | '/_authenticated/admin/pacotes-vendidos'
     | '/_authenticated/admin/pedidos-lgpd'
@@ -3580,6 +3592,13 @@ declare module '@tanstack/react-router' {
       path: '/mensagens'
       fullPath: '/admin/mensagens'
       preLoaderRoute: typeof AuthenticatedAdminMensagensRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/metas': {
+      id: '/_authenticated/admin/metas'
+      path: '/metas'
+      fullPath: '/admin/metas'
+      preLoaderRoute: typeof AuthenticatedAdminMetasRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
     '/_authenticated/admin/pacotes': {
@@ -4734,6 +4753,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminLembretesRoute: typeof AuthenticatedAdminLembretesRoute
   AuthenticatedAdminMarketplaceRoute: typeof AuthenticatedAdminMarketplaceRoute
   AuthenticatedAdminMensagensRoute: typeof AuthenticatedAdminMensagensRoute
+  AuthenticatedAdminMetasRoute: typeof AuthenticatedAdminMetasRoute
   AuthenticatedAdminPacotesRoute: typeof AuthenticatedAdminPacotesRoute
   AuthenticatedAdminPacotesVendidosRoute: typeof AuthenticatedAdminPacotesVendidosRoute
   AuthenticatedAdminPedidosLgpdRoute: typeof AuthenticatedAdminPedidosLgpdRoute
@@ -4784,6 +4804,7 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminLembretesRoute: AuthenticatedAdminLembretesRoute,
     AuthenticatedAdminMarketplaceRoute: AuthenticatedAdminMarketplaceRoute,
     AuthenticatedAdminMensagensRoute: AuthenticatedAdminMensagensRoute,
+    AuthenticatedAdminMetasRoute: AuthenticatedAdminMetasRoute,
     AuthenticatedAdminPacotesRoute: AuthenticatedAdminPacotesRoute,
     AuthenticatedAdminPacotesVendidosRoute:
       AuthenticatedAdminPacotesVendidosRoute,

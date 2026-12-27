@@ -34,7 +34,8 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
-const AVISO = "Esta tela é só da dona da loja. Se você precisa do que está nela, peça a ela.";
+const AVISO =
+  "Esta tela é só da dona do estabelecimento. Se você precisa do que está nela, peça a ela.";
 type BeforeLoad = (ctx: { location: { pathname: string } }) => Promise<unknown>;
 
 const textos = () =>

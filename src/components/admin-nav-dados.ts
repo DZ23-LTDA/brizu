@@ -40,6 +40,7 @@ export type NomeDoIcone =
   | "Sparkles"
   | "Star"
   | "Tag"
+  | "Target"
   | "Ticket"
   | "TrendingUp"
   | "Truck"
@@ -110,6 +111,7 @@ export const NAV_DADOS: NavEntryDados[] = [
         icone: "Banknote",
       },
       { to: "/admin/comissoes", label: "Comissões", icone: "Percent" },
+      { to: "/admin/metas", label: "Metas da equipe", icone: "Target" },
       // "Assinatura DZ23" saiu daqui: e configuracao da conta, nao lancamento
       // do salao. Foi para o grupo Configuracoes (mesmo padrao do Beleza).
       { to: "/admin/protecao", label: "Proteção de receita", icone: "Shield" },

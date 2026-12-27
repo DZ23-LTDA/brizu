@@ -59,7 +59,7 @@ describe("metas da equipe", () => {
   it("diz que não é prêmio e que o Financeiro pode ser outro número", () => {
     abrir([pessoa({})]);
     expect(pagina()).toContain("não muda a comissão nem gera pagamento");
-    expect(pagina()).toContain("Desconto, produto e devolução aparecem só no Financeiro.");
+    expect(pagina()).toContain("Desconto e devolução não diminuem esse valor.");
   });
 
   it("devolução aparece ao lado e não sai do valor; sessão de pacote em linha própria", () => {

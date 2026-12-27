@@ -128,20 +128,24 @@ describe("matriz de acesso das rotas do admin", () => {
     }
   });
 
-  // Decisões anteriores: I1 F2 (17/12/2026, a recepção perde a conversa da Sofia no painel) no
+  // Decisões anteriores: R59 item 15 (24/12/2026, Comissões e Relatórios só da dona) no commit 8a7ee8a8; I1 F2 (17/12/2026, a recepção perde a conversa da Sofia no painel) no
   // commit 6a28af03; LGPD fase 2 (15/12/2026) no 87b2f1d1; recepção (02/12/2026) no a3b3ae7.
-  it("R59 item 15 (24/12/2026): só admin e gerente perdem Comissões e Relatórios", () => {
-    const resumo = ARQUIVO.origem.mudancas
-      .map((m) => `${m.papel} ${m.rota} ${m.antes} => ${m.depois}`)
-      .sort();
-    expect(resumo).toEqual(
-      [
-        "admin /admin/comissoes ok => ->/admin",
-        "manager /admin/comissoes ok => ->/admin",
-        "admin /admin/relatorios ok => ->/admin",
-        "manager /admin/relatorios ok => ->/admin",
-      ].sort(),
+  it("Metas da equipe (26/12/2026): tela nova, com a mesma régua de Comissões, e mais nada", () => {
+    expect(ARQUIVO.origem.mudancas).toEqual(
+      Object.entries(FOTO["/admin/comissoes"]!).map(([papel, depois]) => ({
+        rota: "/admin/metas",
+        papel,
+        antes: "(sem)",
+        depois,
+      })),
     );
+    expect(FOTO["/admin/metas"]).toMatchObject({
+      owner: "ok",
+      admin: "->/admin",
+      manager: "->/admin",
+      reception: "->/admin",
+      professional: "->/app",
+    });
   });
 
   const anterior = arquivoNoCommit(ARQUIVO.origem.commit_anterior, ARQUIVO.origem.foto_anterior);

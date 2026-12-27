@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -16,11 +17,22 @@ const mocks = vi.hoisted(() => ({
   segurarB: false,
   pendentesB: [] as Array<() => void>,
   chamadasRpc: 0,
+  cliente: null as unknown,
+  // meta do mês por loja; ausente = sem meta. "erro" = leitura recusada
+  metas: {} as Record<string, unknown>,
+  leiturasDaMeta: 0,
+  segurarMeta: false,
+  pessoa: "pessoa-a",
 }));
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: { component: () => ReactNode }) => {
-    mocks.componente = opcoes.component;
+    const Painel = opcoes.component;
+    mocks.componente = () => (
+      <QueryClientProvider client={mocks.cliente as QueryClient}>
+        <Painel />
+      </QueryClientProvider>
+    );
     return opcoes;
   },
 }));
@@ -32,6 +44,7 @@ vi.mock("@/hooks/use-active-shop", () => ({
     precisaEscolher: mocks.precisaEscolher,
   }),
 }));
+vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: mocks.pessoa } }) }));
 vi.mock("@/components/context-switcher", () => ({
   ContextSwitcher: () => <button type="button">trocar loja</button>,
 }));
@@ -39,6 +52,16 @@ vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (nome: string, args?: { _shop_id: string }) => {
+      if (nome === "brizu_minha_meta") {
+        mocks.leiturasDaMeta += 1;
+        if (mocks.segurarMeta) return new Promise(() => {});
+        const meta = mocks.metas[args!._shop_id] ?? null;
+        return Promise.resolve(
+          meta === "erro"
+            ? { data: null, error: { message: "permission denied" } }
+            : { data: meta, error: null },
+        );
+      }
       if (nome === "brizu_comissoes_minhas") {
         const resposta: Resposta = mocks.comissoesComErro
           ? { data: null, error: { message: "permission denied" } }
@@ -106,6 +129,11 @@ beforeEach(() => {
   mocks.segurarB = false;
   mocks.pendentesB = [];
   mocks.chamadasRpc = 0;
+  mocks.cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  mocks.metas = {};
+  mocks.leiturasDaMeta = 0;
+  mocks.segurarMeta = false;
+  mocks.pessoa = "pessoa-a";
 });
 afterEach(cleanup);
 
@@ -199,6 +227,66 @@ describe("Painel do profissional", () => {
     });
     await waitFor(() => expect(valorDoCard("Hoje")).toBe("6"));
     expect(valorDoCard("Próximos atendimentos")).toBe("14");
+  });
+
+  const metaDe = (centavos: number) => ({
+    mes: "2026-12-01",
+    meta: { valor_centavos: centavos, atendimentos: null, alterada: null },
+    realizado: { atendimentos_centavos: 250_00, sessoes_centavos: 0, atendimentos: 5 },
+  });
+
+  it("com meta, mostra a do profissional; na troca de estabelecimento, a do outro", async () => {
+    mocks.metas = { "shop-a": metaDe(1000_00), "shop-b": metaDe(500_00) };
+    const Tela = mocks.componente!;
+    const r = render(<Tela />);
+    await screen.findByRole("heading", { name: "Sua meta de dezembro de 2026" });
+    expect(document.body.textContent).toMatch(/faltam R\$\s750,00/);
+
+    mocks.shop = { id: "shop-b" };
+    r.rerender(<Tela />);
+    await waitFor(() => expect(document.body.textContent).toMatch(/faltam R\$\s250,00/));
+    expect(document.body.textContent).not.toMatch(/750,00/);
+  });
+
+  it("sem meta, o painel não fala de meta", async () => {
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await waitFor(() => expect(valorDoCard("Hoje")).toBe("3"));
+    const cache = (mocks.cliente as QueryClient).getQueryCache();
+    await waitFor(() =>
+      expect(cache.find({ queryKey: ["minha-meta", "pessoa-a", "shop-a"] })?.state.status).toBe(
+        "success",
+      ),
+    );
+    expect(mocks.leiturasDaMeta).toBe(1);
+    expect(document.body.textContent).not.toMatch(/meta/i);
+  });
+
+  it("outra pessoa entra no mesmo aparelho: a meta de quem saiu não aparece nem enquanto a dela carrega", async () => {
+    mocks.metas = { "shop-a": metaDe(1000_00) };
+    const Tela = mocks.componente!;
+    const { rerender } = render(<Tela />);
+    await waitFor(() => expect(document.body.textContent).toMatch(/meta/i));
+
+    // a conta mudou em outra aba, com o painel aberto
+    mocks.pessoa = "pessoa-b";
+    mocks.segurarMeta = true;
+    rerender(<Tela />);
+    await waitFor(() => expect(mocks.leiturasDaMeta).toBe(2));
+    expect(document.body.textContent).not.toMatch(/meta/i);
+  });
+
+  it("a leitura da meta falhou: avisa, não esconde os números do painel e tenta de novo", async () => {
+    mocks.metas = { "shop-a": "erro" };
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    expect((await screen.findByRole("alert")).textContent).toMatch(/conferir se você tem meta/);
+    await waitFor(() => expect(valorDoCard("Hoje")).toBe("3"));
+
+    mocks.metas = { "shop-a": metaDe(1000_00) };
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await screen.findByRole("heading", { name: /Sua meta/ });
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("sem loja de profissional: avisa e não fica carregando", () => {

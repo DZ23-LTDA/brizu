@@ -10,6 +10,7 @@ import { logger } from "@/lib/infra/logger";
 import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { ContextSwitcher } from "@/components/context-switcher";
+import { MinhaMetaNoPainel } from "@/components/metas/minha-meta-no-painel";
 import { hojeNaLoja, instanteNaLoja, rotuloDia, somarDias } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/professional/")({
@@ -187,6 +188,7 @@ function ProDashboard() {
           </Card>
         ))}
       </div>
+      {shop && <MinhaMetaNoPainel key={shop.id} loja={shop.id} />}
     </div>
   );
 }

@@ -59,8 +59,8 @@ export function ListaDeMetas({ dados, onSalvar }: { dados: MetasDaEquipe; onSalv
       </Card>
       <p className="max-w-prose text-sm text-muted-foreground">
         A meta é só acompanhamento: não muda a comissão nem gera pagamento. O valor é o preço dos
-        atendimentos concluídos, como em Relatórios, mais as sessões de pacote. Desconto, produto e
-        devolução aparecem só no Financeiro.
+        atendimentos concluídos, como em Relatórios, mais as sessões de pacote. Desconto e devolução
+        não diminuem esse valor.
       </p>
     </div>
   );

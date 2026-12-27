@@ -20,6 +20,7 @@ const TELAS = [
   { caminho: "/admin/financeiro/cartoes", titulo: /^Total por forma de pagamento/ },
   { caminho: "/admin/financeiro/recebimentos", titulo: /^Pagamentos dos clientes/ },
   { caminho: "/admin/comissoes", titulo: /^Comissões/ },
+  { caminho: "/admin/metas", titulo: /^Metas da equipe/ },
   { caminho: "/admin/relatorios", titulo: /^Relatórios/ },
   // Satisfação não tem título próprio: o cartão "Promotores" a identifica
   { caminho: "/admin/satisfacao", titulo: /./ },
