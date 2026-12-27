@@ -555,7 +555,7 @@ export const listWaitingList = createServerFn({ method: "POST" })
     const { data: rows, error } = await context.supabase
       .from("barber_waiting_list")
       .select(
-        "id, status, window_start, window_end, offered_at, notes, client:clients(name, phone), service:services(name), professional:professionals(name)",
+        "id, status, window_start, window_end, offered_at, client:clients(name, phone), service:services(name), professional:professionals(name)",
       )
       .eq("shop_id", data.shopId)
       .order("created_at", { ascending: false })

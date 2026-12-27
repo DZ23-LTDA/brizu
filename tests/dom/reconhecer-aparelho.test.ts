@@ -11,6 +11,7 @@ const segredos = () => rpc.mock.calls.map((c) => (c[1] as { _segredo: string }).
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   rpc.mockReset().mockResolvedValue({ error: null });
 });
 
@@ -50,6 +51,13 @@ describe("reconhecer aparelho", () => {
     await expect(reconhecerAparelho({ rpc }, token("s1"))).resolves.toBeUndefined();
     await reconhecerAparelho({ rpc }, token("s1"));
     expect(rpc).toHaveBeenCalledTimes(3);
+  });
+
+  it("ATAQUE: na aba do suporte, o computador de quem atende não vira aparelho da pessoa", async () => {
+    sessionStorage.setItem("brizu-suporte", "1");
+    await reconhecerAparelho({ rpc }, token("s1"));
+    expect(rpc).not.toHaveBeenCalled();
+    expect(localStorage).toHaveLength(0);
   });
 
   it("segredo estragado é trocado; token sem sessão não chama o banco", async () => {

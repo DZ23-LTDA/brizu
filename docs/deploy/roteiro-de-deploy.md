@@ -3398,10 +3398,31 @@ pelo cliente dono do horário e pelo profissional. Agora só o servidor lê. As 
 - **Depois da migração:** o passo 200 do `pos-voo-migracoes.sql` responde `ok`.
 - **Coluna nova em `appointments`:** precisa de `GRANT SELECT (coluna) ... TO authenticated` na migração que a cria. Sem
   isso, a tela que a pede mostra erro, e o passo 200 bloqueia.
-- **Falta a parte B:** a sessão de suporte ainda lê pela API a observação da fila de espera. O item 1.200 só fecha com ela,
-  depois da migração 003453.
+- **Parte B** (item logo abaixo): a observação da fila de espera.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003460-desfaz-anotacao-do-horario-so-no-servidor.sql`; o cliente volta a
   ler a anotação pela API.
+
+### 1.200 A observação da fila sai da API, parte B (migração 003514, R64)
+
+A sessão do suporte (item 1.165) lia pela API a observação da fila de espera, que pode trazer dado de saúde. Agora a tabela não
+entrega essa coluna: a equipe lê pela visão `fila_de_espera`, e para o suporte ela vem vazia. A mesma migração leva a trava
+do suporte ao que nasceu depois da 003453: o reconhecimento do aparelho (003479) e as três visões `client_booked_*` (003496).
+
+- **BLOQUEADOR da publicação:** só vai para a produção junto da 003453 e da 003572 (item 1.165).
+- **Ordem no banco:** depois da 003453, da 003479, da 003496 e de tudo que recriar essas funções e visões. Sem ela, o passo 165
+  bloqueia e ninguém consegue abrir suporte (`suporte_sem_trava`): entre a 003453 e a 003514 nada fica aberto.
+- **Banco e aplicativo juntos, o banco primeiro:** o aplicativo novo lê a visão, e o antigo pede a coluna que sai. Entre um e
+  outro, a fila de espera e a lista ao lado da agenda mostram erro com "Tentar de novo". Nada se perde.
+- **Quem estava com o aplicativo aberto** precisa recarregar a página para a fila voltar.
+- **Coluna nova em `barber_waiting_list`:** `GRANT SELECT (coluna) ... TO authenticated` na migração que a cria, e a coluna na visão e no
+  texto que o passo 200 confere (`tests/unit/pos-voo-migracoes.test.ts` cobra).
+- **Versão do Postgres:** o texto do passo 200 foi tirado no 17. Se a produção for outra e escrever a visão de outro jeito, ele responde
+  `CONFERIR À MÃO` e diz o que comparar, em vez de bloquear.
+- **Migração nova que recriar uma dessas funções ou visões** repete o trecho com `private.brizu_em_suporte()`; o passo 165 cobra.
+- **Depois da migração:** os passos 165 e 200 do `pos-voo-migracoes.sql` respondem `ok`.
+- **Voltar atrás:** volte o aplicativo antes; `docs/deploy/rollback/20261124003514-desfaz-observacao-da-fila-so-da-equipe.sql`.
+  Ela encerra os suportes abertos e deixa a entrada fechada. Para tirar o suporte de vez, volte em seguida a 003453.
+  Se a 003572 já estiver no banco, volte-a antes destas duas.
 
 ### 1.136 A função dos serviços prontos sai (migração 003398, R62)
 
@@ -4685,7 +4706,7 @@ tabela nova nasce recusada. A pessoa recebe e-mail, vê em `/conta/suporte` e en
   provado no projeto gerenciado, e gatilho em `auth.mfa_factors` e em `auth.identities` não está confirmado nela. Se um dos três não puder existir,
   a entrada fica fechada sozinha (`suporte_sem_trava`): não contorne, e não volte a publicar a entrada por link.
 - **Ordem:** banco primeiro; depois o app, com nenhuma instância antiga no ar (a antiga ainda entrega o link). No banco:
-  003176, 003383, 003409, 003414, 003415, 003431, 003433, 003434, 003444, 003445, 003447 e só então 003453. Ela para sozinha
+  003176, 003383, 003409, 003414, 003415, 003431, 003433, 003434, 003444, 003445, 003447, 003449 e só então 003453; a 003572 e a 003514 sobem no mesmo lote. Ela para sozinha
   se faltar a ficha do cliente (003176 e 003444), a 003414 (segundo fator), a 003433 (login recente) ou se
   a trava das credenciais não for a combinada com o resgate de conta.
 - **De quem são as travas da conta** (`aa_brizu_guarda_credencial` em `auth.users` e `aa_brizu_guarda_identidade` em

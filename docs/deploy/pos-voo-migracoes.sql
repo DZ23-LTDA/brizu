@@ -1735,23 +1735,50 @@ select case
              to_regprocedure('private.brizu_emitente(uuid)'), 'EXECUTE'), false) as ajudante
   ) passo167;
 
--- 200) TRAVA: a anotação do horário fora da API (20261124003460, roteiro item 1.200, parte A). Dá ERRO se authenticated ou anon
---      lê appointments.notes, se o servidor deixou de ler, ou se alguma outra coluna ficou sem leitura (coluna nova sem GRANT:
---      a tela que a pede mostra erro).
-select case when not aberta and servidor and faltam is null
-            then 'ok: anotação do horário só no servidor; as outras colunas continuam lendo'
-            else ('BLOQUEADOR anotação do horário: aberta=' || aberta || ' servidor=' || servidor
+-- 200) TRAVA: a anotação do horário e a observação da fila de espera fora da API (20261124003460 e 20261124003514, roteiro item 1.200).
+--      Dá ERRO se authenticated ou anon lê a coluna notes de uma das duas, se o servidor deixou de ler, se alguma outra coluna ficou
+--      sem leitura (coluna nova sem GRANT: a tela que a pede mostra erro), se a visão da equipe falta ou aceita gravação,
+--      ou se a definição dela não é a esperada (mostraria a observação ao suporte ou a quem não é da equipe).
+--      O texto esperado foi tirado no Postgres 17. Em outra versão, texto diferente não é erro: o passo pede para CONFERIR À MÃO.
+--      Sem a condição da equipe, sem a do suporte ou com OR ou UNION, é erro em qualquer versão.
+select case when not aberta and servidor and faltam is null and visao and not texto and versao <> 17
+            then 'CONFERIR À MÃO: o Postgres aqui é o ' || versao || ' e pode escrever a visão fila_de_espera de outro jeito. Compare o '
+                 || 'pg_get_viewdef dela com a 20261124003514: só a equipe, e a observação vazia para o suporte'
+            when not aberta and servidor and faltam is null and visao and texto
+            then 'ok: anotação do horário só no servidor, observação da fila só para a equipe; as outras colunas continuam lendo'
+            else ('BLOQUEADOR anotação do horário e da fila: aberta=' || aberta || ' servidor=' || servidor || ' visao=' || visao || ' texto=' || texto
                   || ' colunas sem leitura=' || coalesce(faltam, 'nenhuma'))::int::text
        end as resultado
   from (
-    select has_column_privilege('authenticated', 'public.appointments', 'notes', 'SELECT')
-             or has_any_column_privilege('anon', 'public.appointments', 'SELECT') as aberta,
-           has_column_privilege('service_role', 'public.appointments', 'notes', 'SELECT') as servidor,
-           (select string_agg(a.attname, ', ' order by a.attnum)
+    select bool_or(has_column_privilege('authenticated', t.tabela, 'notes', 'SELECT')
+                   or has_any_column_privilege('anon', t.tabela, 'SELECT')) as aberta,
+           bool_and(has_column_privilege('service_role', t.tabela, 'notes', 'SELECT')) as servidor,
+           coalesce(has_table_privilege('authenticated', to_regclass('public.fila_de_espera'), 'SELECT')
+                    and not has_any_column_privilege('authenticated', to_regclass('public.fila_de_espera'), 'INSERT, UPDATE')
+                    and not has_any_column_privilege('anon', to_regclass('public.fila_de_espera'), 'SELECT')
+                    and (select c.reloptions @> array['security_barrier=true', 'security_invoker=false']
+                           from pg_class c where c.oid = to_regclass('public.fila_de_espera'))
+                    -- as três funções pela identidade, e não pelo nome escrito
+                    and (select count(distinct d.refobjid) from pg_depend d join pg_rewrite r on r.oid = d.objid
+                          where d.classid = 'pg_rewrite'::regclass and d.refclassid = 'pg_proc'::regclass
+                            and r.ev_class = to_regclass('public.fila_de_espera')
+                            and d.refobjid in (to_regprocedure('private.brizu_em_suporte()'), to_regprocedure('public.is_shop_staff(uuid,uuid)'),
+                                               to_regprocedure('auth.uid()'))) = 3
+                    and pg_get_viewdef(to_regclass('public.fila_de_espera')) !~* '\m(or|union)\M', false) as visao,
+           -- a definição inteira, sem espaços nem parênteses: um OR a mais abriria a fila a quem não é da equipe, e outra coluna
+           -- levaria a observação ao suporte. O nome do esquema também sai, porque depende do search_path
+           -- de quem roda. Quem mudar a visão muda este texto junto: tests/unit/pos-voo-migracoes.test.ts cobra
+           coalesce(regexp_replace(pg_get_viewdef(to_regclass('public.fila_de_espera')), '\m(public|private|auth|f)\.|\s+|[();]', '', 'g')
+                        = 'SELECTid,shop_id,client_id,service_id,professional_id,window_start,window_end,status,offered_at,offered_appointment_id,'
+                          || 'CASEWHENNOTSELECTbrizu_em_suporteASbrizu_em_suporteTHENnotesELSENULL::textENDASnotes,created_at,updated_at'
+                          || 'FROMbarber_waiting_listfWHEREis_shop_staffshop_id,SELECTuidASuid', false) as texto,
+           current_setting('server_version_num')::int / 10000 as versao,
+           (select string_agg(a.attrelid::regclass || '.' || a.attname, ', ' order by a.attrelid, a.attnum)
               from pg_attribute a
-             where a.attrelid = 'public.appointments'::regclass and a.attnum > 0 and not a.attisdropped
-               and a.attname <> 'notes'
+             where a.attrelid in ('public.appointments'::regclass, 'public.barber_waiting_list'::regclass)
+               and a.attnum > 0 and not a.attisdropped and a.attname <> 'notes'
                and not has_column_privilege('authenticated', a.attrelid, a.attnum, 'SELECT')) as faltam
+      from (values ('public.appointments'::regclass), ('public.barber_waiting_list'::regclass)) t (tabela)
   ) passo200;
 
 -- 154) TRAVA: o segundo fator é exigido no banco (20261124003414). Dá ERRO se a regra saiu de brizu_sessao_viva, se o gatilho do
@@ -2183,6 +2210,9 @@ select case when abertas is null then 'ok: a sessão de suporte está travada'
         union all
         select 'o suporte aceita os termos no lugar da pessoa (private.brizu_sessao_pode_aceitar)'
          where coalesce(pg_get_functiondef(to_regprocedure('private.brizu_sessao_pode_aceitar()')), '') not like '%NOT private.brizu_em_suporte()%'
+        union all
+        select 'o computador do suporte vira aparelho da conta (public.brizu_reconhecer_aparelho)'
+         where coalesce(pg_get_functiondef(to_regprocedure('public.brizu_reconhecer_aparelho(text)')), '') not like '%OR private.brizu_em_suporte()%'
         union all
         -- tabela que a sessão de suporte lê sem estar escrita na lista, ou de saúde sem estar fechada
         select 'tabela ' || c.relname || ' legível pelo suporte sem decisão'

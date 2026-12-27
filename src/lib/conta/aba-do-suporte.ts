@@ -14,7 +14,7 @@ export function emSuporte(): boolean {
   }
 }
 
-/** Texto livre sobre o cliente pode trazer saúde: na aba do suporte a tela não mostra. Pela API direta a coluna ainda sai. */
+/** Texto livre sobre o cliente pode trazer saúde: na aba do suporte a tela diz isto no lugar dela. */
 export const OBSERVACAO_OCULTA = "Observação oculta para o suporte";
 
 export function marcarAbaDoSuporte(): void {

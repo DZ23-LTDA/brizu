@@ -89,6 +89,8 @@ function FilaPage() {
       title="Lista de espera / Fila"
       description={`Clientes aguardando vaga em horários ocupados.${suporte ? ` ${OBSERVACAO_OCULTA}.` : ""}`}
       table="barber_waiting_list"
+      // a tabela não entrega a observação (20261124003514)
+      leitura="fila_de_espera"
       orderBy={{ column: "created_at", ascending: true }}
       defaults={{ status: "waiting" }}
       fields={[

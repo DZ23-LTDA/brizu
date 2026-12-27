@@ -58,7 +58,7 @@ export function AgendaSidePanel({
     (async () => {
       try {
         const { data, error } = await supabase
-          .from("barber_waiting_list")
+          .from("fila_de_espera")
           .select("id, window_start, notes, client:clients(name)")
           .eq("shop_id", shopId)
           .eq("status", "waiting")
@@ -180,6 +180,7 @@ export function AgendaSidePanel({
           <p className="text-xs text-muted-foreground">Lista vazia.</p>
         ) : (
           <ul className="space-y-2 text-sm">
+            {emSuporte() && <li className="text-xs text-muted-foreground">{OBSERVACAO_OCULTA}</li>}
             {waiting.map((w) => (
               <li key={w.id} className="border-b border-border/50 pb-2 last:border-0">
                 <div className="font-medium">{w.client?.name ?? "Cliente"}</div>
@@ -188,10 +189,8 @@ export function AgendaSidePanel({
                     Preferência: {formatDateBR(w.window_start, fuso)}
                   </div>
                 )}
-                {w.notes && (
-                  <div className="text-xs text-muted-foreground">
-                    {emSuporte() ? OBSERVACAO_OCULTA : w.notes}
-                  </div>
+                {w.notes && !emSuporte() && (
+                  <div className="text-xs text-muted-foreground">{w.notes}</div>
                 )}
               </li>
             ))}

@@ -84,6 +84,8 @@ interface SimpleCrudProps<T extends Record<string, unknown> = Record<string, unk
   title: string;
   description?: string;
   table: string;
+  /** De onde a lista é lida, quando a tabela não entrega todas as colunas. Gravar continua na tabela. */
+  leitura?: string;
   fields: FieldDef[];
   columns: Column[];
   defaults?: Partial<T>;
@@ -102,6 +104,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
   title,
   description,
   table,
+  leitura = table,
   fields,
   columns,
   defaults,
@@ -176,7 +179,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
     setLoading(true);
     setLoadError(null);
     let q = supabase
-      .from(table as never)
+      .from(leitura as never)
       .select("*", { count: "exact" })
       .eq("shop_id", shop.id);
 
@@ -215,7 +218,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
     } finally {
       if (geracao === geracaoRef.current) setLoading(false);
     }
-  }, [deferredSearch, orderBy, page, pageSize, searchField, shop, table]);
+  }, [deferredSearch, leitura, orderBy, page, pageSize, searchField, shop]);
 
   useEffect(() => {
     setPage(0);

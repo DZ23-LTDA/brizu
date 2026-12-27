@@ -3,7 +3,12 @@ import type { ComponentType } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Item 1.165: o texto livre sobre o cliente pode trazer saúde. Na aba do suporte, as telas não o mostram.
-const m = vi.hoisted(() => ({ crud: vi.fn(), linhas: [] as unknown[], loja: { id: "loja-a" } }));
+const m = vi.hoisted(() => ({
+  crud: vi.fn(),
+  de: vi.fn(),
+  linhas: [] as unknown[],
+  loja: { id: "loja-a" },
+}));
 vi.mock("@tanstack/react-start", () => ({
   useServerFn: () => async () => ({ slots: [], notes: [] }),
 }));
@@ -25,7 +30,14 @@ vi.mock("@/integrations/supabase/client", () => {
       Promise.resolve({ data: m.linhas, error: null }).then(ok),
   };
   for (const passo of ["select", "eq", "order", "range", "limit"]) consulta[passo] = () => consulta;
-  return { supabase: { from: () => consulta } };
+  return {
+    supabase: {
+      from: (tabela: string) => {
+        m.de(tabela);
+        return consulta;
+      },
+    },
+  };
 });
 
 import { AgendaSidePanel } from "@/components/agenda/agenda-side-panel";
@@ -59,6 +71,9 @@ describe("lista de espera ao lado da agenda", () => {
   it("a equipe lê a observação", async () => {
     await abrir();
     expect(screen.getByText(NOTA)).toBeTruthy();
+    expect(screen.queryByText("Observação oculta para o suporte")).toBeNull();
+    // a tabela não entrega a observação (20261124003514)
+    expect(m.de.mock.calls.flat()).toEqual(["fila_de_espera"]);
   });
 
   it("ATAQUE: o suporte não lê", async () => {
@@ -73,12 +88,18 @@ describe("tela da fila", () => {
   const campos = async () => {
     render(<Fila />);
     await vi.waitFor(() => expect(m.crud).toHaveBeenCalled());
-    const props = m.crud.mock.lastCall![0] as { fields: { name: string }[]; description: string };
-    return { nomes: props.fields.map((c) => c.name), aviso: props.description };
+    const props = m.crud.mock.lastCall![0] as {
+      fields: { name: string }[];
+      description: string;
+      table: string;
+      leitura?: string;
+    };
+    return { ...props, nomes: props.fields.map((c) => c.name), aviso: props.description };
   };
 
   it("a equipe tem o campo", async () => {
-    const { nomes, aviso } = await campos();
+    const { nomes, aviso, table, leitura } = await campos();
+    expect([table, leitura]).toEqual(["barber_waiting_list", "fila_de_espera"]);
     expect(nomes).toContain("notes");
     expect(aviso).not.toContain("oculta");
   });

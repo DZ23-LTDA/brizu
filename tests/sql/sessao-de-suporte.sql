@@ -6,7 +6,7 @@ BEGIN;
 
 CREATE TEMP TABLE s425 (chave text PRIMARY KEY, id uuid DEFAULT gen_random_uuid());
 INSERT INTO s425 (chave) VALUES ('equipe'), ('equipe_s'), ('dona'), ('dona_s'), ('dona_antiga_s'), ('cliente'),
-  ('colega'), ('loja_a'), ('loja_b'), ('ficha_a'), ('ficha_b'), ('ficha_dela'), ('prof'), ('serv'), ('horario'), ('pedido'), ('estranha_s');
+  ('colega'), ('loja_a'), ('loja_b'), ('ficha_a'), ('ficha_b'), ('ficha_dela'), ('prof'), ('serv'), ('horario'), ('pedido'), ('estranha_s'), ('espera_a'), ('espera_b');
 GRANT SELECT ON s425 TO anon, authenticated, service_role;
 CREATE FUNCTION pg_temp.id(_c text) RETURNS uuid LANGUAGE sql AS 'SELECT id FROM s425 WHERE chave = _c';
 
@@ -31,6 +31,9 @@ ON CONFLICT DO NOTHING;
 INSERT INTO public.clients (id, shop_id, name, phone)
 VALUES (pg_temp.id('ficha_a'), pg_temp.id('loja_a'), 'Ficha A', '11900000421'),
        (pg_temp.id('ficha_b'), pg_temp.id('loja_b'), 'Ficha B', '11900000422');
+INSERT INTO public.barber_waiting_list (id, shop_id, client_id, window_start, window_end, notes)
+VALUES (pg_temp.id('espera_a'), pg_temp.id('loja_a'), pg_temp.id('ficha_a'), now(), now() + interval '1 day', 'alergia'),
+       (pg_temp.id('espera_b'), pg_temp.id('loja_b'), pg_temp.id('ficha_b'), now(), now() + interval '1 day', 'alergia');
 INSERT INTO public.professionals (shop_id, user_id, name, active)
 VALUES (pg_temp.id('loja_a'), pg_temp.id('dona'), 'Atende A', true), (pg_temp.id('loja_b'), pg_temp.id('dona'), 'Atende B', true);
 INSERT INTO public.client_consents (shop_id, client_id, consent_type, document_reference, document_version, status, accepted_at)
@@ -85,6 +88,11 @@ ALTER TABLE auth.identities ENABLE TRIGGER aa_brizu_guarda_identidade;
 ALTER TABLE auth.users DISABLE TRIGGER aa_brizu_guarda_credencial;
 SELECT pg_temp.confere('sem a trava da senha a entrada fica fechada', NOT private.brizu_suporte_protegido());
 ALTER TABLE auth.users ENABLE TRIGGER aa_brizu_guarda_credencial;
+-- o que a 20261124003514 fecha: se a leitura reabrir, ninguém abre suporte
+GRANT SELECT (notes) ON public.barber_waiting_list TO authenticated;
+SELECT pg_temp.confere('com a observação da fila aberta a entrada fica fechada', NOT private.brizu_suporte_protegido());
+REVOKE SELECT (notes) ON public.barber_waiting_list FROM authenticated;
+SELECT pg_temp.confere('com tudo no lugar a entrada abre', private.brizu_suporte_protegido());
 
 -- 2) Quem pode entrar, e em quem
 CREATE FUNCTION pg_temp.preparar(_ator text, _sessao text, _usuario text, _loja text) RETURNS text LANGUAGE sql AS $f$
@@ -205,6 +213,15 @@ BEGIN
     PERFORM pg_temp.confere(format('sessão comum: %s %s', porta.metodo, porta.caminho),
       pg_temp.como(ds, d, porta.caminho, porta.metodo, 'SELECT 1') = '1');
   END LOOP;
+  -- a observação da fila (20261124003514): o suporte vê quem espera, não o que foi escrito sobre a pessoa
+  PERFORM pg_temp.confere('ATAQUE: observação da fila pela tabela', pg_temp.como(s, d, '/barber_waiting_list', 'GET',
+    'SELECT notes FROM public.barber_waiting_list WHERE id = pg_temp.id(''espera_a'')') LIKE 'erro 42501 %');
+  PERFORM pg_temp.confere('ATAQUE: observação da fila pela visão', pg_temp.como(s, d, '/fila_de_espera', 'GET',
+    'SELECT count(*) || ''/'' || count(notes) FROM public.fila_de_espera WHERE id IN (pg_temp.id(''espera_a''), pg_temp.id(''espera_b''))') = '1/0');
+  PERFORM pg_temp.confere('ATAQUE: adivinhar a observação pelo filtro', pg_temp.como(s, d, '/fila_de_espera', 'GET',
+    'SELECT count(*) FROM public.fila_de_espera WHERE notes ILIKE ''%alergia%''') = '0');
+  PERFORM pg_temp.confere('a dona lê a observação', pg_temp.como(ds, d, '/fila_de_espera', 'GET',
+    'SELECT count(*) || ''/'' || count(notes) FROM public.fila_de_espera WHERE id IN (pg_temp.id(''espera_a''), pg_temp.id(''espera_b''))') = '2/2');
   -- exportar clientes: o login do suporte é de agora, e mesmo assim não vale como o da pessoa
   PERFORM pg_temp.confere('ATAQUE: exportar clientes pela tela', pg_temp.como(s, d, '/rpc/brizu_exportar_clientes', 'POST', exportar, agora)
     = 'erro PT403 suporte_nao_pode');
@@ -280,7 +297,7 @@ BEGIN
   END LOOP;
 END $$;
 
--- o suporte não aceita os termos pela pessoa (003449)
+-- o suporte não aceita os termos pela pessoa (003449) nem faz do computador dele um aparelho provado da conta (003479)
 DO $$
 DECLARE
   s uuid := (SELECT sessao FROM aberta);
@@ -291,6 +308,7 @@ DECLARE
   v_falta constant text := 'SELECT public.brizu_meus_termos() ->> ''falta_eu''';
   v_aceita constant text := 'SELECT public.brizu_aceitar_termos((public.brizu_meus_termos() ->> ''versao'')::int, ''versao_nova'', '
                             || 'pg_temp.id(''loja_a''))::text';
+  v_aparelho constant text := 'SELECT public.brizu_reconhecer_aparelho(repeat(''a'', 64))::text';
 BEGIN
   FOREACH v_def IN ARRAY ARRAY['brizu_meus_termos', 'brizu_aceitar_termos', 'brizu_publicar_termos', 'brizu_reconhecer_aparelho',
                                'brizu_meu_aparelho', 'brizu_responder_aparelho', 'brizu_codigo_deste_aparelho',
@@ -303,10 +321,14 @@ BEGIN
   PERFORM pg_temp.confere('o suporte não vê pedido de aceite', pg_temp.como(s, d, NULL, NULL, v_falta) = 'false');
   PERFORM pg_temp.confere('ATAQUE: aceitar os termos sem o gancho', pg_temp.como(s, d, NULL, NULL, v_aceita) LIKE 'erro 42501 termos:%');
   PERFORM pg_temp.confere('nada foi aceito', NOT EXISTS (SELECT 1 FROM private.brizu_termos_aceites a WHERE a.user_id = d));
-  -- contraprova: sem o trecho da 003453, o aceite passa
+  PERFORM pg_temp.confere('ATAQUE: apresentar o aparelho sem o gancho', pg_temp.como(s, d, NULL, NULL, v_aparelho) = 'erro 42501 sem sessão');
+  PERFORM pg_temp.confere('nenhum aparelho entrou na conta', NOT EXISTS (SELECT 1 FROM private.brizu_aparelhos a WHERE a.user_id = d));
+  -- contraprova: sem o trecho da 003453, as duas passam, e o aparelho do suporte sai provado
   FOR c IN SELECT * FROM (VALUES
       ('private.brizu_sessao_pode_aceitar()', ' AND NOT private.brizu_em_suporte()', v_aceita,
-       'SELECT count(*) FROM private.brizu_termos_aceites a WHERE a.shop_id = pg_temp.id(''loja_a'')')
+       'SELECT count(*) FROM private.brizu_termos_aceites a WHERE a.shop_id = pg_temp.id(''loja_a'')'),
+      ('public.brizu_reconhecer_aparelho(text)', ' OR private.brizu_em_suporte()', v_aparelho,
+       'SELECT count(*) FROM private.brizu_aparelhos a WHERE a.user_id = pg_temp.id(''dona'') AND a.provado_em IS NOT NULL')
     ) x (funcao, trecho, chamada, conta) LOOP
     BEGIN
       EXECUTE replace(pg_get_functiondef(c.funcao::regprocedure), c.trecho, '');

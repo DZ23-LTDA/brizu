@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 // docs/deploy/pos-voo-migracoes.sql: o passo 1 mostra a permissão do
@@ -120,5 +120,68 @@ describe("pós-voo: índices depois do deploy", () => {
       expect(passo2()).toContain(`'CREATE INDEX ${nome} ON ${tabela} USING btree (${cols})')`);
     }
     expect(codigo).not.toMatch(/\b(BEGIN|START\s+TRANSACTION)\b/i);
+  });
+});
+
+// passo 200: a definição da visão fila_de_espera é copiada para o passo. Migração que recria a visão muda o texto junto
+describe("pós-voo: a visão da fila de espera", () => {
+  const semComentario = (texto: string) => texto.replace(/--[^\n]*/g, "").replaceAll('"', "");
+  // a mesma limpeza do passo, e o que o Postgres 17 acrescenta quando escreve a visão
+  const comoOPostgresEscreve = (texto: string) =>
+    texto
+      .replace(/\b(public|private|auth|f)\.|\s+|[();]/g, "")
+      .replace("SELECTbrizu_em_suporte", "SELECTbrizu_em_suporteASbrizu_em_suporte")
+      .replace("THENnotesEND", "THENnotesELSENULL::textEND")
+      .replace("SELECTuid", "SELECTuidASuid");
+  const definicaoNa = (migracao: string) =>
+    [
+      ...semComentario(migracao).matchAll(
+        /CREATE\s+(?:OR\s+REPLACE\s+)?VIEW\s+(?:public\.)?fila_de_espera\b[^;]*?\bAS\s+(SELECT\b[^;]*);/gi,
+      ),
+    ].at(-1)?.[1];
+
+  const passo = sql.slice(sql.indexOf("-- 200) TRAVA"), sql.indexOf(") passo200;"));
+  const doPasso = [...passo.matchAll(/'((?:SELECTid|CASEWHEN|FROMbarber)[^']*)'/g)]
+    .map((m) => m[1])
+    .join("");
+
+  const pasta = "supabase/migrations";
+  const migracoes = readdirSync(pasta)
+    .filter((nome) => nome.endsWith(".sql"))
+    .sort()
+    .map((nome) => ({ nome, texto: readFileSync(`${pasta}/${nome}`, "utf8") }))
+    .filter(({ texto }) => /\bfila_de_espera\b/.test(texto));
+  const ultima = migracoes.findLast(({ texto }) => definicaoNa(texto) !== undefined);
+
+  it("o texto do passo é o da última migração que cria a visão", () => {
+    expect(ultima).toBeDefined();
+    expect(doPasso).toBe(comoOPostgresEscreve(definicaoNa(ultima!.texto)!));
+    expect(passo).toMatch(/'g'\)\s+= 'SELECTid,/);
+  });
+
+  it("nenhuma migração muda, apaga ou cria a visão de um jeito que este teste não lê", () => {
+    const porFora = migracoes.filter(
+      ({ texto }) =>
+        /\b(ALTER|DROP)\s+VIEW\s+(IF\s+EXISTS\s+)?(public\.)?fila_de_espera\b/i.test(
+          semComentario(texto),
+        ) ||
+        (/\bVIEW\s+(public\.)?fila_de_espera\b[^;]*?\bAS\b/i.test(semComentario(texto)) &&
+          definicaoNa(texto) === undefined),
+    );
+    expect(porFora.map(({ nome }) => nome)).toEqual([]);
+  });
+
+  it("a visão recriada com OR, sem a máscara ou com outra coluna não bate", () => {
+    const certa = definicaoNa(ultima!.texto)!;
+    const quebras = [
+      `${certa} OR true`,
+      certa.replace(/CASE[\s\S]*?END AS notes/, "f.notes"),
+      certa.replace("f.updated_at", "f.updated_at, f.notes AS observacao"),
+    ];
+    for (const quebra of quebras) {
+      expect(quebra).not.toBe(certa);
+      const recriada = definicaoNa(`CREATE OR REPLACE VIEW public.fila_de_espera AS ${quebra};`)!;
+      expect(comoOPostgresEscreve(recriada)).not.toBe(doPasso);
+    }
   });
 });

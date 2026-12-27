@@ -1109,6 +1109,21 @@
 "shop_id",
 "updated_at"
 ],
+"fila_de_espera": [
+"client_id",
+"created_at",
+"id",
+"notes",
+"offered_appointment_id",
+"offered_at",
+"professional_id",
+"service_id",
+"shop_id",
+"status",
+"updated_at",
+"window_end",
+"window_start"
+],
 "finance_categories": [
 "active",
 "color",

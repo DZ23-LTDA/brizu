@@ -1,8 +1,9 @@
--- A anotação do horário não sai pela API (20261124003460, roteiro item 1.200, parte A).
+-- A anotação do horário não sai pela API (20261124003460, e 20261124003514, roteiro item 1.200).
 --   1. ATAQUE: ninguém com login lê appointments.notes, nem filtrando ou ordenando por ela, nem com *;
 --   2. as OUTRAS colunas continuam lendo, uma a uma, para quem a política libera;
 --   3. coluna nova sem GRANT é acusada;
---   4. a observação da fila de espera só chega à equipe do estabelecimento (cliente e profissional: nada);
+--   4. a observação da fila de espera não sai pela tabela, e pela visão fila_de_espera só chega à equipe do estabelecimento
+--      (cliente e profissional: nada; suporte: tests/sql/sessao-de-suporte.sql), e a equipe segue gravando (20261124003514);
 --   5. o servidor segue lendo a anotação;
 --   6. com o Realtime carregado (tests/sql/sessao-revogada-realtime-trava.sh), a mudança do horário chega ao
 --      cliente, à equipe e ao profissional, sem a anotação.
@@ -110,12 +111,36 @@ BEGIN
         CASE WHEN p = 'visitante' THEN 'SEM PERMISSÃO' WHEN v_ve THEN '1' ELSE '0' END);
     END LOOP;
 
-    -- 4) a fila de espera: só a equipe
-    PERFORM pg_temp.confere(p || ' lê a observação da fila',
-      pg_temp.como(p, 'SELECT notes FROM public.barber_waiting_list WHERE id = ' || v_espera),
-      CASE WHEN p IN ('dona', 'socia', 'admin', 'gerente', 'recepcao') THEN 'OBSERVACAO-DA-FILA'
-           WHEN p = 'visitante' THEN 'SEM PERMISSÃO' ELSE 'NADA' END);
+    -- 4) a fila de espera: a tabela não entrega a observação a ninguém; a visão, só à equipe
+    v_ve := p IN ('dona', 'socia', 'admin', 'gerente', 'recepcao');
+    PERFORM pg_temp.confere(p || ' lê a observação da fila na tabela',
+      pg_temp.como(p, 'SELECT notes FROM public.barber_waiting_list WHERE id = ' || v_espera), 'SEM PERMISSÃO');
+    PERFORM pg_temp.confere(p || ' adivinha a observação da fila pelo filtro',
+      pg_temp.como(p, 'SELECT id::text FROM public.barber_waiting_list WHERE notes LIKE ''OBS%'''), 'SEM PERMISSÃO');
+    PERFORM pg_temp.confere(p || ' lê a observação da fila na visão',
+      pg_temp.como(p, 'SELECT notes FROM public.fila_de_espera WHERE id = ' || v_espera),
+      CASE WHEN v_ve THEN 'OBSERVACAO-DA-FILA' WHEN p = 'visitante' THEN 'SEM PERMISSÃO' ELSE 'NADA' END);
+    PERFORM pg_temp.confere(p || ' busca pela observação da fila',
+      pg_temp.como(p, 'SELECT count(*)::text FROM public.fila_de_espera WHERE notes ILIKE ''%da-fila%'' AND id = ' || v_espera),
+      CASE WHEN v_ve THEN '1' WHEN p = 'visitante' THEN 'SEM PERMISSÃO' ELSE '0' END);
+    -- a visão roda com os direitos de quem a criou: gravar por ela passaria por cima das políticas
+    PERFORM pg_temp.confere(p || ' grava pela visão',
+      pg_temp.como(p, 'UPDATE public.fila_de_espera SET status = ''canceled'' WHERE id = ' || v_espera || ' RETURNING status'), 'SEM PERMISSÃO');
+    PERFORM pg_temp.confere(p || ' grava a observação na tabela',
+      pg_temp.como(p, 'UPDATE public.barber_waiting_list SET notes = ''OBSERVACAO-DA-FILA'' WHERE id = ' || v_espera || ' RETURNING id::text'),
+      CASE WHEN v_ve THEN pg_temp.id('espera')::text WHEN p = 'visitante' THEN 'SEM PERMISSÃO' ELSE 'NADA' END);
+    FOR c IN SELECT a.attname FROM pg_attribute a
+              WHERE a.attrelid = 'public.barber_waiting_list'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+                AND a.attname <> 'notes' LOOP
+      PERFORM pg_temp.confere(p || ' lê a fila, coluna ' || c,
+        pg_temp.como(p, format('SELECT count(*)::text FROM (SELECT %I FROM public.barber_waiting_list WHERE id = %s) x', c, v_espera)),
+        CASE WHEN p = 'visitante' THEN 'SEM PERMISSÃO' WHEN v_ve THEN '1' ELSE '0' END);
+    END LOOP;
   END LOOP;
+  PERFORM pg_temp.confere('a visão tem as colunas da tabela', (
+    SELECT coalesce(string_agg(a.attname, ','), '') FROM pg_attribute a
+     WHERE a.attrelid = 'public.barber_waiting_list'::regclass AND a.attnum > 0 AND NOT a.attisdropped
+       AND NOT EXISTS (SELECT 1 FROM pg_attribute v WHERE v.attrelid = 'public.fila_de_espera'::regclass AND v.attname = a.attname)), '');
 
   -- 3) hoje só notes fica de fora; coluna nova sem GRANT aparece na conferência, e com GRANT some
   PERFORM pg_temp.confere('colunas fora da leitura', pg_temp.colunas_sem_leitura(), 'notes');

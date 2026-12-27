@@ -16411,6 +16411,124 @@ export type Database = {
           },
         ]
       }
+      fila_de_espera: {
+        Row: {
+          client_id: string | null
+          created_at: string | null
+          id: string | null
+          notes: string | null
+          offered_appointment_id: string | null
+          offered_at: string | null
+          professional_id: string | null
+          service_id: string | null
+          shop_id: string | null
+          status: string | null
+          updated_at: string | null
+          window_end: string | null
+          window_start: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "barber_waiting_list_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "birthday_clients_today"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "barber_waiting_list_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_intelligence"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "barber_waiting_list_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "barber_waiting_list_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "customer_360"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "barber_waiting_list_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "customer_churn_score"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "barber_waiting_list_offered_appointment_id_fkey"
+            columns: ["offered_appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "barber_waiting_list_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_professionals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "barber_waiting_list_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "professionals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "barber_waiting_list_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "barber_waiting_list_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "barber_waiting_list_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "barber_waiting_list_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "barber_waiting_list_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "barber_waiting_list_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       marketplace_ranking: {
         Row: {
           activity_7d: number | null
