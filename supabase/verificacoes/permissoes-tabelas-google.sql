@@ -10,7 +10,9 @@ DECLARE
     'public.brizu_desligar_google_sem_acesso(uuid,uuid)'];
 BEGIN
   FOREACH t IN ARRAY array['client_google_contacts','google_oauth_tentativas','google_envios_em_voo'] LOOP
-    IF NOT has_table_privilege('service_role', 'public.' || t, 'SELECT,INSERT,UPDATE,DELETE') THEN
+    -- uma por uma: com a lista junta, bastaria UMA permissão para passar
+    IF NOT (has_table_privilege('service_role', 'public.' || t, 'SELECT') AND has_table_privilege('service_role', 'public.' || t, 'INSERT')
+       AND has_table_privilege('service_role', 'public.' || t, 'UPDATE') AND has_table_privilege('service_role', 'public.' || t, 'DELETE')) THEN
       v_faltando := array_append(v_faltando, 'service_role sem acesso a ' || t);
     END IF;
     IF has_table_privilege('authenticated', 'public.' || t, 'SELECT,INSERT,UPDATE,DELETE')
