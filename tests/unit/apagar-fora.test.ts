@@ -3,7 +3,7 @@
  * contra uma Stripe e um Google simulados, que guardam estado e respondem como as APIs deles.
  */
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const FICHA = "11111111-1111-4111-8111-111111111111";
@@ -436,4 +436,18 @@ it("a rotina agendada é a mesma na migração, na trava do deploy e no roteiro"
   expect(readFileSync("docs/deploy/roteiro-de-deploy.md", "utf8")).toContain(
     "select public.brizu_agendar_apagar_fora();",
   );
+});
+
+// A regra dos motivos é uma lista. Escrita inteira por duas migrações, a de número maior apaga o motivo da outra sem
+// conflito nenhum. Quem acrescenta parte da lista que está no banco, como a 20261124003530.
+it("nenhuma migração depois da fila escreve a lista de motivos inteira", () => {
+  const pasta = "supabase/migrations";
+  const fixas = readdirSync(pasta)
+    .filter((n) => n.endsWith(".sql") && n > "20261124003392")
+    .filter((n) =>
+      /ADD CONSTRAINT brizu_fora_a_apagar_motivo_check\s+CHECK\s*\(+\s*motivo\s+(IN\s*\(\s*'|=\s*ANY)/i.test(
+        readFileSync(`${pasta}/${n}`, "utf8"),
+      ),
+    );
+  expect(fixas).toEqual([]);
 });

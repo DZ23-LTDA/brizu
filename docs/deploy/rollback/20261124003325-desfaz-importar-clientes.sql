@@ -1,4 +1,5 @@
--- Rollback da 20261124003325 (importar clientes). Volte o app ANTES: a tela nova chama as funções. As fichas já importadas
+-- Rollback da 20261124003325 (importar clientes). Volta JUNTO com a 20261124003530, e DEPOIS dela. Volte o app ANTES: a tela
+-- nova chama as funções. As fichas já importadas
 -- ficam. O que se perde é o registro de quem importou e o poder de desfazer: desfaça antes o que ainda precisar.
 BEGIN;
 SET LOCAL lock_timeout = '5s';

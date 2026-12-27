@@ -238,6 +238,13 @@ BEGIN
   IF v_res IS DISTINCT FROM '{"apagadas": 1, "mantidas": 9, "ja_desfeita": false}' THEN RAISE EXCEPTION 'desfazer errado: %', v_res; END IF;
   SELECT string_agg(name, ' ' ORDER BY name) INTO v_txt FROM public.clients WHERE shop_id = v_loja AND name LIKE 'Uso %';
   IF v_txt IS DISTINCT FROM 'Uso 10 Uso 2 Uso 3 Uso 4 Uso 5 Uso 6 Uso 7 Uso 8 Uso 9' THEN RAISE EXCEPTION 'ficaram as erradas: %', v_txt; END IF;
+  -- pagamento não tem chave estrangeira: a ficha que tem um foi poupada, e nenhum aponta para ficha apagada
+  IF (SELECT count(*) FROM public.customer_payments p JOIN public.clients c ON c.id = p.client_id
+       WHERE p.shop_id = v_loja AND c.name = 'Uso 3') <> 1
+     OR EXISTS (SELECT 1 FROM public.customer_payments p WHERE p.shop_id = v_loja AND p.client_id IS NOT NULL
+                   AND NOT EXISTS (SELECT 1 FROM public.clients c WHERE c.id = p.client_id)) THEN
+    RAISE EXCEPTION 'o pagamento ficou sem a ficha';
+  END IF;
   SELECT string_agg(concat_ws(' ', f.tipo, f.motivo, f.referencia, f.conta = private.brizu_conta_em_codigo('dona@teste.invalid'),
                               f.professional_id = v_prof, f.proxima_em > now() + interval '50 minutes'), ',')
     INTO v_txt FROM private.brizu_fora_a_apagar f WHERE f.shop_id = v_loja;

@@ -2,6 +2,7 @@
 # Importar clientes (migrações 20261124003325 e 20261124003530) com outra coisa acontecendo ao mesmo tempo: a mesma planilha
 # em dois envios juntos entra uma vez; desfazer enquanto alguém marca um horário, a Sofia grava uma análise ou o contato
 # está sendo criado no Google nunca deixa linha apontando para uma ficha que sumiu. A segunda espera a primeira.
+# E a trava que a análise da Sofia passou a pegar não prende a anonimização nem a exclusão da conta, nas duas ordens.
 # Rodar: sh tests/sql/importar-clientes-concorrencia.sh   (apaga os dados no fim)
 set -eu
 . "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
@@ -17,6 +18,10 @@ conectar
 DONO=00000000-0000-4000-8000-000000003325
 SLUG=conc-importar-teste
 EMAIL=conc-importar@teste.invalid
+# as duas contas de cliente que a prova exclui
+CLI1=00000000-0000-4000-8000-000000013325
+CLI2=00000000-0000-4000-8000-000000023325
+DAS_CONTAS="((id='$CLI1' and email='conc-importar-1@teste.invalid') or (id='$CLI2' and email='conc-importar-2@teste.invalid'))"
 
 # ── limpeza por MARCADOR (R15): a dona de id fixo COM o e-mail desta prova e a
 # loja de slug fixo dela; sessões 'conc-importar-<token>...'. Os dados de
@@ -26,14 +31,20 @@ EMAIL=conc-importar@teste.invalid
 SESSOES_DA_PROVA="application_name ~ '^conc-importar-[0-9a-f]{12}(-|\$)'"
 DA_LOJA="(select id from public.shops where slug='$SLUG' and owner_id='$DONO')"
 CONTAR_MARCADOR="select (select count(*) from public.shops where slug='$SLUG' and owner_id='$DONO')
-  + (select count(*) from auth.users where id='$DONO' and email='$EMAIL')"
+  + (select count(*) from auth.users where (id='$DONO' and email='$EMAIL') or $DAS_CONTAS)
+  + (select count(*) from public.account_deletion_requests where user_id in ('$CLI1', '$CLI2'))"
 apagar_sobras() {
-  ALHEIO=$($DB -c "select count(*) from auth.users where id='$DONO' and coalesce(email, '') <> '$EMAIL'")
-  [ "$ALHEIO" = "0" ] || { echo "AVISO: o id da dona desta prova é de outro usuário; nada apagado"; return 1; }
+  ALHEIO=$($DB -c "select count(*) from auth.users where id in ('$DONO', '$CLI1', '$CLI2')
+                     and not ((id='$DONO' and coalesce(email, '')='$EMAIL') or coalesce($DAS_CONTAS, false))")
+  [ "$ALHEIO" = "0" ] || { echo "AVISO: um id fixo desta prova é de outro usuário; nada apagado"; return 1; }
   # a fila do Google e as análises não têm chave estrangeira: saem antes da loja, que é o marcador delas. O histórico do
   # atendimento segura o DELETE: sai com session_replication_role = replica, só nesta conexão, só nesta loja
   apagar_e_conferir "delete from private.brizu_fora_a_apagar where shop_id in $DA_LOJA;
     delete from public.sofia_opportunities where shop_id in $DA_LOJA;
+    delete from public.sofia_customer_profiles where shop_id in $DA_LOJA;
+    delete from public.platform_audit_log where target_shop_id in $DA_LOJA or target_user_id in ('$CLI1', '$CLI2');
+    delete from public.lgpd_pedidos_titular where shop_id in $DA_LOJA;
+    delete from public.account_deletion_requests where user_id in ('$CLI1', '$CLI2');
     delete from public.outbox_events where tenant_id in $DA_LOJA;
     delete from public.domain_events where tenant_id in $DA_LOJA;
     delete from private.brizu_ficha_criada where client_id in (select id from public.clients where shop_id in $DA_LOJA);
@@ -53,7 +64,8 @@ apagar_sobras() {
     set session_replication_role = origin;
     delete from public.shops where slug='$SLUG' and owner_id='$DONO';
     delete from auth.users where id='$DONO' and email='$EMAIL'
-      and not exists (select 1 from public.shops s where s.owner_id = auth.users.id);" \
+      and not exists (select 1 from public.shops s where s.owner_id = auth.users.id);
+    delete from auth.users where $DAS_CONTAS;" \
     "$CONTAR_MARCADOR + (select count(*) from pg_stat_activity
        where $SESSOES_DA_PROVA and not $(registrada_desta) and pid <> pg_backend_pid())"
 }
@@ -181,7 +193,7 @@ espera_banco() {
 # uma importação de um cliente só, já confirmada: deixa IMP e FICHA
 nova() {
   K=$(chave)
-  V=$(printf '%s\n%s;\n' "$DONA" "$(importar "$K" "[{\"linha\": 2, \"nome\": \"Conc $1\", \"telefone\": \"1197777000$1\"}]")" | $DB -q | tail -1)
+  V=$(printf '%s\n%s;\n' "$DONA" "$(importar "$K" "[{\"linha\": 2, \"nome\": \"Conc $1\", \"telefone\": \"119777700$(printf %02d "$1")\"}]")" | $DB -q | tail -1)
   [ "$V" = "1:false" ] || { echo "FALHOU: a importação da prova não entrou ('$V')"; exit 1; }
   IMP=$($DB -c "select id from private.brizu_importacoes_de_clientes where shop_id='$LOJA' and chave='$K'")
   FICHA=$($DB -c "select client_id from private.brizu_fichas_importadas where importacao_id='$IMP'")
@@ -245,6 +257,70 @@ no_meio "$DONA" "$(desfazer "$IMP");" "desfazer durante a criação do contato"
 espera_r "1:0" "desfazer durante a criação do contato"
 espera_banco "$(SOBRA)" "0:0:0:1" "desfazer durante a criação do contato"
 espera_banco "select motivo || ':' || (referencia is null) from private.brizu_fora_a_apagar where client_id='$FICHA'" "importacao_desfeita:true" "desfazer durante a criação do contato"
+
+# 8) o pagamento de um horário está sendo gravado, e a gestão desfaz: o horário já prende a ficha, e o pagamento não fica órfão
+nova 8
+R=$(printf '%s\n%s;\n' "$SERVIDOR" "$(marcar 9)" | $DB -q | tail -1)
+[ "$R" = "marcou:true" ] || { echo "FALHOU: o horário da prova não foi marcado ('$R')"; exit 1; }
+segurar "$SERVIDOR" "INSERT INTO public.customer_payments (shop_id, appointment_id, client_id, amount_cents, method, provider)
+  SELECT a.shop_id, a.id, a.client_id, 5000, 'PIX', 'LOCAL' FROM public.appointments a WHERE a.client_id='$FICHA'" instrucao
+no_meio "$DONA" "$(desfazer "$IMP");" "desfazer durante o pagamento" na-hora
+espera_r "0:1" "desfazer durante o pagamento"
+espera_banco "select count(*) from public.customer_payments p join public.clients c on c.id = p.client_id where c.id='$FICHA'" "1" "desfazer durante o pagamento"
+
+# 9 a 12) a trava da análise contra a anonimização e a exclusão da conta. A análise é como a do servidor: grava por cima do
+# perfil que já existe. Cada comando tem 30 s: preso para sempre, a prova falha
+perfil() { printf "INSERT INTO public.sofia_customer_profiles (shop_id, customer_id, customer_type, source) VALUES ('%s', '%s', 'loyal', 'prova') ON CONFLICT (shop_id, customer_id) DO UPDATE SET shop_id = excluded.shop_id, customer_id = excluded.customer_id, source = excluded.source RETURNING 'analisou'" "$LOJA" "$FICHA"; }
+com_perfil() {
+  R=$(printf '%s\n%s;\n' "$SERVIDOR" "$(perfil)" | $DB -q | tail -1)
+  [ "$R" = "analisou" ] || { echo "FALHOU: o perfil da prova não entrou ('$R')"; exit 1; }
+}
+pedido() {
+  $DB -q -c "insert into public.lgpd_pedidos_titular (shop_id, loja_nome, client_id, prazo_em, origem)
+    values ('$LOJA', 'Conc importar', '$FICHA', now() + interval '15 days', 'conta_excluida') returning id" | head -1
+}
+anonimizar() { printf "SELECT public.lgpd_anonimizar_ficha('%s', '%s')->>'situacao'" "$DONO" "$1"; }
+PERFIS() { echo "select (select (anonimizada_em is not null)::text from public.clients where id='$FICHA') || ':' || (select count(*) from public.sofia_customer_profiles where customer_id='$FICHA')"; }
+# liga a ficha à conta $1 (número $2) e pede a exclusão dela
+com_conta() {
+  $DB -q >/dev/null <<SQL
+SET session_replication_role = replica;
+INSERT INTO auth.users (id, email) VALUES ('$1', 'conc-importar-$2@teste.invalid');
+UPDATE public.clients SET auth_user_id = '$1' WHERE id = '$FICHA';
+INSERT INTO public.account_deletion_requests (user_id, tipo, status, email, motivo)
+VALUES ('$1', 'pendente', 'pendente', 'conc-importar-$2@teste.invalid', 'corrida');
+SET session_replication_role = origin;
+SQL
+}
+excluir() { printf "SELECT public.excluir_conta_de_cliente('%s', (SELECT id FROM public.account_deletion_requests WHERE user_id='%s'))" "$1" "$1"; }
+CONTA() { echo "select (select count(*) from auth.users where id='$1') || ':' || (select coalesce(auth_user_id::text, 'sem conta') from public.clients where id='$FICHA') || ':' || (select count(*) from public.sofia_customer_profiles where customer_id='$FICHA')"; }
+
+nova 9; com_perfil; P=$(pedido)
+segurar "$SERVIDOR" "$(perfil)" instrucao
+no_meio "$SERVIDOR" "$(anonimizar "$P");" "anonimizar durante a análise"
+espera_r "anonimizado" "anonimizar durante a análise"
+espera_banco "$(PERFIS)" "true:0" "anonimizar durante a análise"
+
+nova 10; com_perfil; P=$(pedido)
+segurar "$SERVIDOR" "$(anonimizar "$P")" instrucao
+NO_MEIO_EXIGE_SUCESSO=0
+no_meio "$SERVIDOR" "$(perfil);" "análise durante a anonimização"
+case "$TUDO" in *ficha_anonimizada*) ;; *) echo "FALHOU (análise durante a anonimização): devia ser recusada; veio '$R'"; exit 1 ;; esac
+espera_banco "$(PERFIS)" "true:0" "análise durante a anonimização"
+
+# excluir a conta só solta a ficha dela, que fica: nenhum dos dois espera o outro
+nova 11; com_perfil; com_conta "$CLI1" 1
+NO_MEIO_EXIGE_SUCESSO=1
+segurar "$SERVIDOR" "$(perfil)" instrucao
+no_meio "$SERVIDOR" "$(excluir "$CLI1");" "excluir a conta durante a análise" na-hora
+espera_r "excluida" "excluir a conta durante a análise"
+espera_banco "$(CONTA "$CLI1")" "0:sem conta:1" "excluir a conta durante a análise"
+
+nova 12; com_perfil; com_conta "$CLI2" 2
+segurar "$SERVIDOR" "$(excluir "$CLI2")" instrucao
+no_meio "$SERVIDOR" "$(perfil);" "análise durante a exclusão da conta" na-hora
+espera_r "analisou" "análise durante a exclusão da conta"
+espera_banco "$(CONTA "$CLI2")" "0:sem conta:1" "análise durante a exclusão da conta"
 
 # o "ok" sai no limpar, depois de conferida a limpeza
 OK=1
