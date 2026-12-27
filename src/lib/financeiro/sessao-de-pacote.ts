@@ -8,6 +8,15 @@ export async function lerSessaoDaComanda(comandaId: string): Promise<SessaoDePac
   return data as unknown as SessaoDePacote | null;
 }
 
+/** Só se há o que mostrar, sem montar o papel. */
+export async function haSessaoPelaEquipe(agendamentoId: string): Promise<boolean> {
+  const { data, error } = await supabase.rpc("brizu_ha_sessao_pela_equipe", {
+    _appointment_id: agendamentoId,
+  });
+  if (error) throw error;
+  return data === true;
+}
+
 export async function lerSessaoPelaEquipe(
   agendamentoId: string,
 ): Promise<ComprovanteDeSessao | null> {

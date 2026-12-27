@@ -17756,6 +17756,10 @@ export type Database = {
         Args: { _ids: string[] }
         Returns: string[]
       }
+      brizu_ha_sessao_pela_equipe: {
+        Args: { _appointment_id: string }
+        Returns: boolean
+      }
       brizu_minha_sessao: {
         Args: { _appointment_id: string }
         Returns: Json

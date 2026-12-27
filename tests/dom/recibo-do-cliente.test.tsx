@@ -133,6 +133,7 @@ const SESSAO = {
   pacote: "Dez barbas",
   sessao: 3,
   total: 10,
+  outros_itens: false,
 };
 
 function abrirSessao() {
@@ -159,6 +160,15 @@ describe("comprovante da sessão de pacote", () => {
     );
     expect(t).toContain("Não é nota fiscal.");
     expect(t).not.toMatch(/recibo|R\$/i);
+  });
+
+  it("com produto no mesmo atendimento: sem valor nenhum, e manda ao recibo do estabelecimento", async () => {
+    banco.rpc.mockResolvedValue({ data: { ...SESSAO, outros_itens: true }, error: null });
+    abrirSessao();
+    await within(await screen.findByRole("dialog")).findAllByText(/Sessão 3 de 10/);
+    const t = texto();
+    expect(t).toContain("Os outros itens deste atendimento estão no recibo do estabelecimento.");
+    expect(t).not.toMatch(/Sem valor a pagar|R\$/);
   });
 
   it("devolvida ou de outra conta (o banco responde vazio): não há comprovante", async () => {

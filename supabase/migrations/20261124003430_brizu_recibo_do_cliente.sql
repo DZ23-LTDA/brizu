@@ -9,8 +9,9 @@
 --     de cliente, motivo de devolução nem quem da equipe registrou.
 --   * plano vencido não esconde: é leitura, sem o portão de escrita.
 --   * sessão de pacote: o atendimento de preço zero não vira item. O recibo leva o nome do pacote para a tela
---     escrever a linha de R$ 0,00; sem item nenhum na comanda, há o comprovante da sessão (só atendimento
---     concluído, não devolvido). O número é o da sessão ATENDIDA (private.sessoes_atendidas_do_pacote, 003179),
+--     escrever a linha de R$ 0,00. Há também o comprovante da sessão, sem valor nenhum (só atendimento
+--     concluído, não devolvido), para quem não tem o recibo desse atendimento: com item cobrado, o papel só
+--     diz que os outros itens estão no recibo do estabelecimento. O número é o da sessão ATENDIDA (private.sessoes_atendidas_do_pacote, 003179),
 --     gravado na conclusão; o sessions_used do evento é o da reserva e pode repetir. Sem linha lá, nada sai.
 --   * depende da 003179 aplicada antes.
 --   * posse do comprovante da sessão: a conta da ficha, com o corte do histórico (003336), porque quem agenda
@@ -56,7 +57,26 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION private.brizu_sessao_de_pacote(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
--- o comprovante da sessão: só atendimento concluído e sem nada cobrado em comanda
+-- a regra de existir comprovante, num lugar só: concluído, sessão que vale e numerada. Sem fuso nem texto
+CREATE OR REPLACE FUNCTION private.brizu_tem_comprovante_de_sessao(_appointment_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+  SELECT EXISTS (
+    SELECT 1
+      FROM public.appointments ap
+      JOIN private.sessoes_atendidas_do_pacote n ON n.appointment_id = ap.id
+      JOIN public.client_packages cp ON cp.id = n.client_package_id AND cp.shop_id = ap.shop_id
+     WHERE ap.id = _appointment_id
+       AND ap.status = 'completed'
+       AND private.brizu_sessao_de_pacote(ap.id) IS NOT NULL)
+$$;
+REVOKE ALL ON FUNCTION private.brizu_tem_comprovante_de_sessao(uuid) FROM PUBLIC, anon, authenticated, service_role;
+
+-- o papel: nenhum valor e nenhum nome de item; outros_itens só diz que há algo cobrado à parte
 CREATE OR REPLACE FUNCTION private.brizu_comprovante_de_sessao(_appointment_id uuid)
 RETURNS jsonb
 LANGUAGE sql
@@ -64,24 +84,22 @@ STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
 AS $$
-  SELECT private.brizu_emitente(ap.shop_id) || x.sessao || jsonb_build_object(
+  SELECT private.brizu_emitente(ap.shop_id) || private.brizu_sessao_de_pacote(ap.id) || jsonb_build_object(
       'sessao', n.numero,
       'total', cp.total_sessions,
-      'fuso', CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_timezone_names n WHERE n.name = s.timezone)
+      'fuso', CASE WHEN EXISTS (SELECT 1 FROM pg_catalog.pg_timezone_names z WHERE z.name = s.timezone)
                    THEN s.timezone ELSE 'America/Sao_Paulo' END,
       'inicio', ap.starts_at,
-      'profissional', (SELECT p.name FROM public.professionals p WHERE p.id = ap.professional_id))
+      'profissional', (SELECT p.name FROM public.professionals p WHERE p.id = ap.professional_id),
+      'outros_itens', EXISTS (SELECT 1 FROM public.comandas k
+                                JOIN public.comanda_items i ON i.comanda_id = k.id
+                               WHERE k.appointment_id = ap.id AND k.shop_id = ap.shop_id AND k.status <> 'canceled'))
     FROM public.appointments ap
     JOIN public.shops s ON s.id = ap.shop_id
     JOIN private.sessoes_atendidas_do_pacote n ON n.appointment_id = ap.id
     JOIN public.client_packages cp ON cp.id = n.client_package_id AND cp.shop_id = ap.shop_id
-   CROSS JOIN LATERAL (SELECT private.brizu_sessao_de_pacote(ap.id) AS sessao) x
    WHERE ap.id = _appointment_id
-     AND ap.status = 'completed'
-     AND x.sessao IS NOT NULL
-     AND NOT EXISTS (SELECT 1 FROM public.comandas k
-                       JOIN public.comanda_items i ON i.comanda_id = k.id
-                      WHERE k.appointment_id = ap.id AND k.status <> 'canceled')
+     AND private.brizu_tem_comprovante_de_sessao(ap.id)
 $$;
 REVOKE ALL ON FUNCTION private.brizu_comprovante_de_sessao(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
@@ -117,6 +135,45 @@ COMMENT ON FUNCTION public.brizu_sessao_da_comanda(uuid) IS
 REVOKE ALL ON FUNCTION public.brizu_sessao_da_comanda(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.brizu_sessao_da_comanda(uuid) TO authenticated;
 
+-- balcão: com comanda fechada o recibo já leva a linha do pacote, então não há um segundo papel
+CREATE OR REPLACE FUNCTION private.brizu_sessao_no_balcao(_appointment_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.appointments ap
+     WHERE ap.id = _appointment_id
+       AND private.brizu_atende_no_balcao(ap.shop_id)
+       AND private.brizu_tem_comprovante_de_sessao(ap.id)
+       AND NOT EXISTS (SELECT 1 FROM public.comandas k
+                        WHERE k.appointment_id = ap.id AND k.shop_id = ap.shop_id AND k.status = 'closed'))
+$$;
+REVOKE ALL ON FUNCTION private.brizu_sessao_no_balcao(uuid) FROM PUBLIC, anon, authenticated, service_role;
+
+-- cliente: só a conta da ficha (quem marcou pela equipe não lê por aqui); quem já tem o recibo não ganha outro
+CREATE OR REPLACE FUNCTION private.brizu_sessao_do_cliente(_appointment_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.appointments ap
+     WHERE auth.uid() IS NOT NULL
+       AND ap.id = _appointment_id
+       AND public.eh_cliente_do_usuario(ap.client_id)
+       AND public.brizu_horario_mostra(ap.id)
+       AND private.brizu_tem_comprovante_de_sessao(ap.id)
+       AND NOT (ap.agendado_por IS NOT DISTINCT FROM auth.uid()
+                AND EXISTS (SELECT 1 FROM public.comandas k
+                             WHERE k.appointment_id = ap.id AND k.shop_id = ap.shop_id AND k.status = 'closed')))
+$$;
+REVOKE ALL ON FUNCTION private.brizu_sessao_do_cliente(uuid) FROM PUBLIC, anon, authenticated, service_role;
+
 CREATE OR REPLACE FUNCTION public.brizu_sessao_pela_equipe(_appointment_id uuid)
 RETURNS jsonb
 LANGUAGE sql
@@ -124,14 +181,27 @@ STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
 AS $$
-  SELECT private.brizu_comprovante_de_sessao(ap.id)
-    FROM public.appointments ap
-   WHERE ap.id = _appointment_id AND private.brizu_atende_no_balcao(ap.shop_id)
+  SELECT private.brizu_comprovante_de_sessao(_appointment_id)
+   WHERE private.brizu_sessao_no_balcao(_appointment_id)
 $$;
 COMMENT ON FUNCTION public.brizu_sessao_pela_equipe(uuid) IS
   'Brizu 3430: comprovante da sessão de pacote para o balcão; NULL para os demais.';
 REVOKE ALL ON FUNCTION public.brizu_sessao_pela_equipe(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.brizu_sessao_pela_equipe(uuid) TO authenticated;
+
+CREATE OR REPLACE FUNCTION public.brizu_ha_sessao_pela_equipe(_appointment_id uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, public, pg_temp
+AS $$
+  SELECT private.brizu_sessao_no_balcao(_appointment_id)
+$$;
+COMMENT ON FUNCTION public.brizu_ha_sessao_pela_equipe(uuid) IS
+  'Brizu 3430: se o balcão tem comprovante de sessão a mostrar, sem montar o papel.';
+REVOKE ALL ON FUNCTION public.brizu_ha_sessao_pela_equipe(uuid) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.brizu_ha_sessao_pela_equipe(uuid) TO authenticated;
 
 CREATE OR REPLACE FUNCTION public.brizu_minha_sessao(_appointment_id uuid)
 RETURNS jsonb
@@ -140,15 +210,11 @@ STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog, public, pg_temp
 AS $$
-  SELECT private.brizu_comprovante_de_sessao(ap.id)
-    FROM public.appointments ap
-   WHERE auth.uid() IS NOT NULL AND ap.id = _appointment_id
-     -- só a conta da ficha: quem marcou (a equipe) não lê por este caminho
-     AND public.eh_cliente_do_usuario(ap.client_id)
-     AND public.brizu_horario_mostra(ap.id)
+  SELECT private.brizu_comprovante_de_sessao(_appointment_id)
+   WHERE private.brizu_sessao_do_cliente(_appointment_id)
 $$;
 COMMENT ON FUNCTION public.brizu_minha_sessao(uuid) IS
-  'Brizu 3430: comprovante da sessão de pacote de um atendimento que a conta lê no histórico.';
+  'Brizu 3430: comprovante da sessão de pacote para a conta da ficha, sem valores.';
 REVOKE ALL ON FUNCTION public.brizu_minha_sessao(uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.brizu_minha_sessao(uuid) TO authenticated;
 
@@ -161,7 +227,7 @@ SET search_path = pg_catalog, public, pg_temp
 AS $$
   SELECT coalesce(array_agg(u.id), ARRAY[]::uuid[])
     FROM (SELECT DISTINCT unnest(_ids[1:100]) AS id) u
-   WHERE public.brizu_minha_sessao(u.id) IS NOT NULL
+   WHERE private.brizu_sessao_do_cliente(u.id)
 $$;
 COMMENT ON FUNCTION public.brizu_minhas_sessoes(uuid[]) IS
   'Brizu 3430: quais destes atendimentos têm comprovante de sessão para a conta de quem chama.';

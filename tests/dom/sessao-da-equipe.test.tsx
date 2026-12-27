@@ -27,14 +27,16 @@ afterEach(() => {
 
 describe("comprovante da sessão para a equipe", () => {
   it("há comprovante: mostra o botão", async () => {
-    banco.rpc.mockResolvedValue({ data: { sessao: 3 }, error: null });
+    banco.rpc.mockResolvedValue({ data: true, error: null });
     montar();
     await screen.findByRole("button", { name: "Comprovante da sessão" });
-    expect(banco.rpc).toHaveBeenCalledWith("brizu_sessao_pela_equipe", { _appointment_id: "ag-1" });
+    expect(banco.rpc).toHaveBeenCalledWith("brizu_ha_sessao_pela_equipe", {
+      _appointment_id: "ag-1",
+    });
   });
 
-  it("o banco responde vazio (profissional, estranho, devolvida): nada aparece", async () => {
-    banco.rpc.mockResolvedValue({ data: null, error: null });
+  it("o banco responde que não (profissional, estranho, devolvida, já no recibo): nada aparece", async () => {
+    banco.rpc.mockResolvedValue({ data: false, error: null });
     montar();
     await waitFor(() => expect(banco.rpc).toHaveBeenCalled());
     expect(screen.queryByRole("button")).toBeNull();

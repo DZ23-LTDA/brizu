@@ -3,7 +3,10 @@
 --     leitura da equipe;
 --   * o cliente dono lê o dele pela regra do histórico, mesmo com o horário marcado pela equipe;
 --   * o número é o da sessão atendida (003179), não o sessions_used da reserva nem o uso de hoje;
---   * agendado, cancelado, devolvido, com valor, com item em comanda ou sem número gravado: não há comprovante.
+--   * agendado, cancelado, devolvido, com valor no atendimento ou sem número gravado: não há comprovante;
+--   * com produto na comanda, o cliente ganha o papel SEM valores nem nomes; o balcão, com a comanda fechada,
+--     usa o recibo (sem segundo papel); quem marcou pela própria conta e tem o recibo não ganha outro;
+--   * equipe de outro estabelecimento não lê nada.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
 --   npm run test:db-local
 BEGIN;
@@ -26,16 +29,22 @@ DECLARE
   v_cliente constant uuid := gen_random_uuid();
   v_estranho constant uuid := gen_random_uuid();
   v_ex constant uuid := gen_random_uuid();      -- foi da recepção, marcou o horário e saiu
-  v_loja uuid; v_prof uuid; v_ficha uuid; v_serv uuid; v_modelo uuid; v_pac uuid;
+  v_fora constant uuid := gen_random_uuid();    -- dona de OUTRO estabelecimento
+  v_loja uuid; v_outra uuid; v_prof uuid; v_ficha uuid; v_serv uuid; v_modelo uuid; v_pac uuid;
   v_a uuid; v_outro uuid; v_k uuid; v_j jsonb; v_quem uuid; v_caso text;
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
   SELECT u, 'ses-' || u || '@teste.invalid'
-    FROM unnest(ARRAY[v_dona, v_socia, v_adm, v_gerencia, v_recepcao, v_profissional, v_cliente, v_estranho, v_ex]) u;
+    FROM unnest(ARRAY[v_dona, v_socia, v_adm, v_gerencia, v_recepcao, v_profissional, v_cliente, v_estranho, v_ex, v_fora]) u;
   INSERT INTO public.shops (owner_id, name, slug, plan_status)
   VALUES (v_dona, 'Estúdio do Pacote', 'prova-sessao-' || replace(v_dona::text, '-', ''), 'active')
   RETURNING id INTO v_loja;
+  INSERT INTO public.shops (owner_id, name, slug, plan_status)
+  VALUES (v_fora, 'Outro Estúdio', 'prova-outro-' || replace(v_fora::text, '-', ''), 'active')
+  RETURNING id INTO v_outra;
+  INSERT INTO public.shop_members (shop_id, user_id, role)
+  SELECT v_outra, v_fora, r::public.member_role FROM unnest(ARRAY['owner']) r;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, v_socia, 'owner'), (v_loja, v_adm, 'admin'), (v_loja, v_gerencia, 'manager'),
     (v_loja, v_recepcao, 'reception'), (v_loja, v_profissional, 'professional');
@@ -75,9 +84,10 @@ BEGIN
       RAISE EXCEPTION 'o comprovante entregou dado a mais: %', v_j;
     END IF;
   END LOOP;
-  FOREACH v_quem IN ARRAY ARRAY[v_profissional, v_cliente, v_estranho, v_ex] LOOP
+  FOREACH v_quem IN ARRAY ARRAY[v_profissional, v_cliente, v_estranho, v_ex, v_fora] LOOP
     PERFORM pg_temp.como(v_quem);
     v_j := public.brizu_sessao_pela_equipe(v_a);
+    IF public.brizu_ha_sessao_pela_equipe(v_a) THEN RAISE EXCEPTION '% não é balcão e soube', v_quem; END IF;
     RESET ROLE;
     IF v_j IS NOT NULL THEN RAISE EXCEPTION '% não é balcão e leu', v_quem; END IF;
   END LOOP;
@@ -90,7 +100,7 @@ BEGIN
   RESET ROLE;
   IF v_j IS NULL OR v_j->>'sessao' <> '2' THEN RAISE EXCEPTION 'cliente dono leu errado: %', v_j; END IF;
   -- nenhum papel da equipe lê pela conta, nem quem marcou e saiu
-  FOREACH v_quem IN ARRAY ARRAY[v_estranho, v_dona, v_socia, v_adm, v_gerencia, v_recepcao, v_profissional, v_ex] LOOP
+  FOREACH v_quem IN ARRAY ARRAY[v_estranho, v_dona, v_socia, v_adm, v_gerencia, v_recepcao, v_profissional, v_ex, v_fora] LOOP
     PERFORM pg_temp.como(v_quem);
     v_j := public.brizu_minha_sessao(v_a);
     IF cardinality(public.brizu_minhas_sessoes(ARRAY[v_a])) <> 0 THEN
@@ -125,6 +135,40 @@ BEGIN
       v_j := public.brizu_sessao_pela_equipe(v_a);
       RESET ROLE;
       IF v_j IS NOT NULL THEN RAISE EXCEPTION 'caso %: não devia haver comprovante', v_caso; END IF;
+      PERFORM pg_temp.como(v_cliente);
+      v_j := public.brizu_minha_sessao(v_a);
+      RESET ROLE;
+      IF v_caso <> 'com_item' AND v_j IS NOT NULL THEN RAISE EXCEPTION 'caso %: o cliente leu', v_caso; END IF;
+      IF v_caso = 'com_item' THEN
+        IF v_j IS NULL OR v_j->>'outros_itens' <> 'true' THEN
+          RAISE EXCEPTION 'com produto, o cliente ficou sem o comprovante: %', v_j;
+        END IF;
+        -- a lista exata de campos: nenhum valor e nenhum nome de item tem onde sair
+        IF (SELECT array_agg(c ORDER BY c) FROM jsonb_object_keys(v_j) c) IS DISTINCT FROM ARRAY[
+             'cnpj','estabelecimento','fuso','inicio','outros_itens','pacote','profissional','razao_social',
+             'servico','sessao','total']::text[] OR v_j::text ~* 'pomada|1500|cents|price' THEN
+          RAISE EXCEPTION 'o papel com produto entregou valor ou item: %', v_j;
+        END IF;
+        -- quem marcou pela própria conta já tem o recibo: não ganha outro papel
+        SET LOCAL session_replication_role = replica;
+        UPDATE public.appointments SET agendado_por = v_cliente WHERE id = v_a;
+        SET LOCAL session_replication_role = origin;
+        PERFORM pg_temp.como(v_cliente);
+        v_j := public.brizu_minha_sessao(v_a);
+        RESET ROLE;
+        IF v_j IS NOT NULL THEN RAISE EXCEPTION 'quem tem o recibo ganhou segundo papel'; END IF;
+        -- comanda ainda aberta: não há recibo, o balcão tem o comprovante
+        SET LOCAL session_replication_role = replica;
+        UPDATE public.comandas SET status = 'open', closed_at = NULL WHERE id = v_k;
+        SET LOCAL session_replication_role = origin;
+        PERFORM pg_temp.como(v_recepcao);
+        v_j := public.brizu_sessao_pela_equipe(v_a);
+        RESET ROLE;
+        IF v_j IS NULL OR v_j->>'outros_itens' <> 'true' THEN RAISE EXCEPTION 'balcão sem papel: %', v_j; END IF;
+        SET LOCAL session_replication_role = replica;
+        UPDATE public.comandas SET status = 'closed', closed_at = now() WHERE id = v_k;
+        SET LOCAL session_replication_role = origin;
+      END IF;
       IF v_caso = 'com_item' THEN
         -- com produto junto, o recibo leva a linha do pacote; o profissional não a lê
         PERFORM pg_temp.como(v_gerencia);
@@ -141,7 +185,7 @@ BEGIN
           RESET ROLE;
           IF v_j IS NULL THEN RAISE EXCEPTION 'balcão % sem a linha do pacote', v_quem; END IF;
         END LOOP;
-        FOREACH v_quem IN ARRAY ARRAY[v_cliente, v_estranho, v_ex] LOOP
+        FOREACH v_quem IN ARRAY ARRAY[v_cliente, v_estranho, v_ex, v_fora] LOOP
           PERFORM pg_temp.como(v_quem);
           v_j := public.brizu_sessao_da_comanda(v_k);
           RESET ROLE;
@@ -157,6 +201,8 @@ BEGIN
   IF has_function_privilege('anon', 'public.brizu_minha_sessao(uuid)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.brizu_minhas_sessoes(uuid[])', 'EXECUTE')
      OR has_function_privilege('anon', 'public.brizu_sessao_pela_equipe(uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.brizu_ha_sessao_pela_equipe(uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'private.brizu_sessao_do_cliente(uuid)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.brizu_sessao_da_comanda(uuid)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'private.brizu_comprovante_de_sessao(uuid)', 'EXECUTE') THEN
     RAISE EXCEPTION 'permissão sobrando';

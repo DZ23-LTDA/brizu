@@ -2,12 +2,12 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { BotaoDaSessao } from "@/components/comandas/comprovante-de-sessao";
-import { lerSessaoPelaEquipe } from "@/lib/financeiro/sessao-de-pacote";
+import { haSessaoPelaEquipe, lerSessaoPelaEquipe } from "@/lib/financeiro/sessao-de-pacote";
 
 export function SessaoDaEquipe({ agendamentoId }: { agendamentoId: string }) {
   const ha = useQuery({
     queryKey: ["ha-comprovante-de-sessao", agendamentoId],
-    queryFn: async () => (await lerSessaoPelaEquipe(agendamentoId)) !== null,
+    queryFn: () => haSessaoPelaEquipe(agendamentoId),
   });
   if (ha.isError) {
     return (

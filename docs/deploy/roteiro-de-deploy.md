@@ -4103,7 +4103,7 @@ O recibo da comanda vira cupom em A4 e em bobina de 80 e 58 mm, com razão socia
 - **Não provado:** impressora térmica física, largura útil das bobinas e impressão dentro do aplicativo. Passo a passo para conferir: `docs/deploy/teste-de-impressao-do-cupom.md`.
 
 ### 1.170 Recibo na conta do cliente (migração 003430)
-- Inclui a sessão de pacote: linha de R$ 0,00 no recibo e, sem nada cobrado em comanda, o comprovante da sessão
+- Inclui a sessão de pacote: linha de R$ 0,00 no recibo e o comprovante da sessão, sem valores, para quem não tem o recibo
   (balcão na Agenda; cliente no Histórico, pela mesma leitura do histórico). Prova:
   `tests/sql/comprovante-de-sessao.sql`.
 - **Ordem:** a 003179 antes (a migração recusa sem ela). Regerar `reconciliar-acl-funcoes.sql` no encaixe.
