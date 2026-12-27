@@ -112,7 +112,7 @@ describe("painel: o que o Brizu devolveu e o que falta voltar", () => {
     await montar();
     await screen.findByText(/O Brizu devolveu/);
     expect(texto()).toContain(
-      "O Brizu devolveu R$ 10,00 ao cliente. Esse valor continua com o estabelecimento.",
+      "O Brizu devolveu R$ 10,00 ao cliente com dinheiro próprio. Nada saiu do seu Financeiro.",
     );
     expect(screen.getByRole("button", { name: "Estornar" })).toBeTruthy();
   });
@@ -121,7 +121,9 @@ describe("painel: o que o Brizu devolveu e o que falta voltar", () => {
     banco.linhas = com("PARTIALLY_REFUNDED", { repasse_cents: 400 });
     await montar();
     await screen.findByText(/O Brizu devolveu/);
-    expect(texto()).toContain("Saiu R$ 4,00 do seu Financeiro.");
+    expect(texto()).toContain(
+      "O Brizu devolveu R$ 10,00 ao cliente. Saiu R$ 4,00 do seu Financeiro.",
+    );
   });
 
   it("pedido no app e confirmado: nada além do estornado", async () => {

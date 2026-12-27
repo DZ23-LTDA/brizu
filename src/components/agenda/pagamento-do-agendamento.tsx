@@ -227,10 +227,10 @@ export function PagamentoDoAgendamento({
       )}
       {repasse.peloBrizu > 0 && (
         <span className="text-muted-foreground">
-          O Brizu devolveu {formatMoney(repasse.peloBrizu / 100)} ao cliente.{" "}
+          O Brizu devolveu {formatMoney(repasse.peloBrizu / 100)} ao cliente
           {repasse.saiuDoEstabelecimento > 0
-            ? `Saiu ${formatMoney(repasse.saiuDoEstabelecimento / 100)} do seu Financeiro.`
-            : "Esse valor continua com o estabelecimento."}
+            ? `. Saiu ${formatMoney(repasse.saiuDoEstabelecimento / 100)} do seu Financeiro.`
+            : " com dinheiro próprio. Nada saiu do seu Financeiro."}
         </span>
       )}
       {repasse.aRefazer > 0 && (
