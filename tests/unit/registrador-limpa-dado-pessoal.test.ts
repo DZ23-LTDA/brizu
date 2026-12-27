@@ -266,3 +266,20 @@ it("nome composto do cliente e token com `+`, `/` e `=` saem inteiros", () => {
   expect(linha).toContain("access_token=[token] fim");
   expect(linha).not.toContain("Pessoa ");
 });
+
+it("o endereço do WhatsApp não leva o telefone nem o identificador da pessoa", () => {
+  const limpo = limparTexto("envio a 5561999998888@s.whatsapp.net e 123456789012345@lid falhou");
+
+  expect(limpo).not.toMatch(/999998888|123456789012345/);
+  expect(limpo).toContain("falhou");
+});
+
+it("100 mil caracteres de dígitos, espaços e parênteses não travam a limpeza", () => {
+  const textos = ["1 (".repeat(34_000), "1" + "(".repeat(100_000), "9 ".repeat(50_000)];
+
+  for (const texto of textos) {
+    const inicio = performance.now();
+    limparTexto(texto);
+    expect(performance.now() - inicio).toBeLessThan(2000);
+  }
+});
