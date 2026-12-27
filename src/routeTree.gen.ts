@@ -209,6 +209,7 @@ import { Route as ApiPublicHooksGoogleAgendaRenovarRouteImport } from './routes/
 import { Route as ApiPublicHooksGoogleCalendarWebhookRouteImport } from './routes/api/public/hooks/google-calendar-webhook'
 import { Route as ApiPublicHooksGoogleEncerrarRouteImport } from './routes/api/public/hooks/google-encerrar'
 import { Route as ApiPublicHooksLgpdArquivosRouteImport } from './routes/api/public/hooks/lgpd-arquivos'
+import { Route as ApiPublicHooksListaDeApagamentosRouteImport } from './routes/api/public/hooks/lista-de-apagamentos'
 import { Route as ApiPublicHooksLimpezaFotosPerfilRouteImport } from './routes/api/public/hooks/limpeza-fotos-perfil'
 import { Route as ApiPublicHooksPlatformCleanupRouteImport } from './routes/api/public/hooks/platform-cleanup'
 import { Route as ApiPublicHooksReviewRequestsRouteImport } from './routes/api/public/hooks/review-requests'
@@ -1362,6 +1363,12 @@ const ApiPublicHooksLgpdArquivosRoute =
     path: '/api/public/hooks/lgpd-arquivos',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksListaDeApagamentosRoute =
+  ApiPublicHooksListaDeApagamentosRouteImport.update({
+    id: '/api/public/hooks/lista-de-apagamentos',
+    path: '/api/public/hooks/lista-de-apagamentos',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksLimpezaFotosPerfilRoute =
   ApiPublicHooksLimpezaFotosPerfilRouteImport.update({
     id: '/api/public/hooks/limpeza-fotos-perfil',
@@ -1825,6 +1832,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
   '/api/public/hooks/google-encerrar': typeof ApiPublicHooksGoogleEncerrarRoute
   '/api/public/hooks/lgpd-arquivos': typeof ApiPublicHooksLgpdArquivosRoute
+  '/api/public/hooks/lista-de-apagamentos': typeof ApiPublicHooksListaDeApagamentosRoute
   '/api/public/hooks/limpeza-fotos-perfil': typeof ApiPublicHooksLimpezaFotosPerfilRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
   '/api/public/hooks/review-requests': typeof ApiPublicHooksReviewRequestsRoute
@@ -2065,6 +2073,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
   '/api/public/hooks/google-encerrar': typeof ApiPublicHooksGoogleEncerrarRoute
   '/api/public/hooks/lgpd-arquivos': typeof ApiPublicHooksLgpdArquivosRoute
+  '/api/public/hooks/lista-de-apagamentos': typeof ApiPublicHooksListaDeApagamentosRoute
   '/api/public/hooks/limpeza-fotos-perfil': typeof ApiPublicHooksLimpezaFotosPerfilRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
   '/api/public/hooks/review-requests': typeof ApiPublicHooksReviewRequestsRoute
@@ -2313,6 +2322,7 @@ export interface FileRoutesById {
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
   '/api/public/hooks/google-encerrar': typeof ApiPublicHooksGoogleEncerrarRoute
   '/api/public/hooks/lgpd-arquivos': typeof ApiPublicHooksLgpdArquivosRoute
+  '/api/public/hooks/lista-de-apagamentos': typeof ApiPublicHooksListaDeApagamentosRoute
   '/api/public/hooks/limpeza-fotos-perfil': typeof ApiPublicHooksLimpezaFotosPerfilRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
   '/api/public/hooks/review-requests': typeof ApiPublicHooksReviewRequestsRoute
@@ -2561,6 +2571,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/google-calendar-webhook'
     | '/api/public/hooks/google-encerrar'
     | '/api/public/hooks/lgpd-arquivos'
+    | '/api/public/hooks/lista-de-apagamentos'
     | '/api/public/hooks/limpeza-fotos-perfil'
     | '/api/public/hooks/platform-cleanup'
     | '/api/public/hooks/review-requests'
@@ -2801,6 +2812,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/google-calendar-webhook'
     | '/api/public/hooks/google-encerrar'
     | '/api/public/hooks/lgpd-arquivos'
+    | '/api/public/hooks/lista-de-apagamentos'
     | '/api/public/hooks/limpeza-fotos-perfil'
     | '/api/public/hooks/platform-cleanup'
     | '/api/public/hooks/review-requests'
@@ -3048,6 +3060,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/google-calendar-webhook'
     | '/api/public/hooks/google-encerrar'
     | '/api/public/hooks/lgpd-arquivos'
+    | '/api/public/hooks/lista-de-apagamentos'
     | '/api/public/hooks/limpeza-fotos-perfil'
     | '/api/public/hooks/platform-cleanup'
     | '/api/public/hooks/review-requests'
@@ -3188,6 +3201,7 @@ export interface RootRouteChildren {
   ApiPublicHooksGoogleCalendarWebhookRoute: typeof ApiPublicHooksGoogleCalendarWebhookRoute
   ApiPublicHooksGoogleEncerrarRoute: typeof ApiPublicHooksGoogleEncerrarRoute
   ApiPublicHooksLgpdArquivosRoute: typeof ApiPublicHooksLgpdArquivosRoute
+  ApiPublicHooksListaDeApagamentosRoute: typeof ApiPublicHooksListaDeApagamentosRoute
   ApiPublicHooksLimpezaFotosPerfilRoute: typeof ApiPublicHooksLimpezaFotosPerfilRoute
   ApiPublicHooksPlatformCleanupRoute: typeof ApiPublicHooksPlatformCleanupRoute
   ApiPublicHooksReviewRequestsRoute: typeof ApiPublicHooksReviewRequestsRoute
@@ -4637,6 +4651,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksLgpdArquivosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/lista-de-apagamentos': {
+      id: '/api/public/hooks/lista-de-apagamentos'
+      path: '/api/public/hooks/lista-de-apagamentos'
+      fullPath: '/api/public/hooks/lista-de-apagamentos'
+      preLoaderRoute: typeof ApiPublicHooksListaDeApagamentosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/limpeza-fotos-perfil': {
       id: '/api/public/hooks/limpeza-fotos-perfil'
       path: '/api/public/hooks/limpeza-fotos-perfil'
@@ -5429,6 +5450,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksGoogleCalendarWebhookRoute,
   ApiPublicHooksGoogleEncerrarRoute: ApiPublicHooksGoogleEncerrarRoute,
   ApiPublicHooksLgpdArquivosRoute: ApiPublicHooksLgpdArquivosRoute,
+  ApiPublicHooksListaDeApagamentosRoute: ApiPublicHooksListaDeApagamentosRoute,
   ApiPublicHooksLimpezaFotosPerfilRoute: ApiPublicHooksLimpezaFotosPerfilRoute,
   ApiPublicHooksPlatformCleanupRoute: ApiPublicHooksPlatformCleanupRoute,
   ApiPublicHooksReviewRequestsRoute: ApiPublicHooksReviewRequestsRoute,

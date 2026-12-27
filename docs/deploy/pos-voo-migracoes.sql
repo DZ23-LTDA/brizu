@@ -143,7 +143,9 @@ with esperado(indice, tabela, definicao) as (
          ('comandas_loja_fechadas_cursor_idx', 'public.comandas',
           'CREATE INDEX comandas_loja_fechadas_cursor_idx ON public.comandas USING btree (shop_id, closed_at, id) WHERE (status = ''closed''::text)'),
          ('comandas_loja_abertura_idx', 'public.comandas',
-          'CREATE INDEX comandas_loja_abertura_idx ON public.comandas USING btree (shop_id, opened_at, id)')
+          'CREATE INDEX comandas_loja_abertura_idx ON public.comandas USING btree (shop_id, opened_at, id)'),
+         ('whatsapp_messages_apagada_em_idx', 'public.whatsapp_messages',
+          'CREATE INDEX whatsapp_messages_apagada_em_idx ON public.whatsapp_messages USING btree (apagada_em) WHERE (apagada_em IS NOT NULL)')
 ),
 medido as (
   select e.indice,
@@ -180,12 +182,12 @@ select indice,
 
 -- 2b) TRAVA do passo 2: mesmo cálculo; dá ERRO (e, no psql com ON_ERROR_STOP,
 --     código de saída diferente de zero) se algum índice não estiver certo
---     ou se faltar linha (são 3 índices). Tudo certo = uma linha "ok".
+--     ou se faltar linha (são 4 índices). Tudo certo = uma linha "ok".
 select case
-         when count(*) = 3 and bool_and(certo) then 'ok: índices pós-deploy válidos'
+         when count(*) = 4 and bool_and(certo) then 'ok: índices pós-deploy válidos'
          else ('BLOQUEADOR índices: ' ||
                coalesce(string_agg(case when not certo then indice || ' (' || coalesce(motivo, 'sem motivo') || ')' end, ', '),
-                        'esperadas 3 linhas, vieram ' || count(*)))::int::text
+                        'esperadas 4 linhas, vieram ' || count(*)))::int::text
        end as resultado
   from (
 with esperado(indice, tabela, definicao) as (
@@ -194,7 +196,9 @@ with esperado(indice, tabela, definicao) as (
          ('comandas_loja_fechadas_cursor_idx', 'public.comandas',
           'CREATE INDEX comandas_loja_fechadas_cursor_idx ON public.comandas USING btree (shop_id, closed_at, id) WHERE (status = ''closed''::text)'),
          ('comandas_loja_abertura_idx', 'public.comandas',
-          'CREATE INDEX comandas_loja_abertura_idx ON public.comandas USING btree (shop_id, opened_at, id)')
+          'CREATE INDEX comandas_loja_abertura_idx ON public.comandas USING btree (shop_id, opened_at, id)'),
+         ('whatsapp_messages_apagada_em_idx', 'public.whatsapp_messages',
+          'CREATE INDEX whatsapp_messages_apagada_em_idx ON public.whatsapp_messages USING btree (apagada_em) WHERE (apagada_em IS NOT NULL)')
 ),
 medido as (
   select e.indice,
@@ -2654,3 +2658,15 @@ select case
                               'brizu_apagada_nao_volta', 'brizu_copias_do_destinatario', 'brizu_copias_do_pedido')
                and tgenabled <> 'D') as travas
   ) passo133;
+
+-- 177) TRAVA: a lista de apagamentos é gravada de hora em hora e só o servidor a lê (20261124003437). Que o
+-- arquivo chega à pasta permanente confere-se no servidor (roteiro, item 1.177).
+select case
+         when fechada and rotina = 1 then 'ok: lista de apagamentos fechada ao navegador e agendada'
+         else ('BLOQUEADOR lista de apagamentos: fechada=' || fechada || ', rotina=' || rotina)::int::text
+       end as resultado
+  from (
+    select not has_function_privilege('anon', 'public.brizu_lista_de_apagamentos()', 'execute')
+           and not has_function_privilege('authenticated', 'public.brizu_lista_de_apagamentos()', 'execute') as fechada,
+           (select count(*) from cron.job where jobname = 'brizu-lista-de-apagamentos' and active) as rotina
+  ) passo177;

@@ -181,6 +181,7 @@ export const ESQUEMA = {
   DZ23_CONNECT_API_KEY: r("automacao"),
   // Rotinas e segurança
   CRON_SECRET: r("rotinas"),
+  BRIZU_PASTA_DOS_APAGAMENTOS: r("rotinas"),
   OTP_HMAC_SECRET: r("rotinas"),
   BLOG_GENERATION_ENABLED: r("rotinas", booleano),
   BLOG_GENERATION_TIME: r("rotinas"),

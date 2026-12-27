@@ -60,3 +60,12 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS comandas_loja_fechadas_cursor_idx
 --    numa loja do banco local: ver tests/sql/comandas-indice-abertura.sql.
 CREATE INDEX CONCURRENTLY IF NOT EXISTS comandas_loja_abertura_idx
   ON public.comandas (shop_id, opened_at, id);
+
+-- 4) Lista de apagamentos (migração 20261124003437): a rotina de hora em hora
+--    procura as mensagens apagadas nos últimos 35 dias. Sem o índice, cada
+--    rodada lê a tabela de mensagens inteira. Parcial: quase nenhuma é apagada.
+--    Fora das migrações porque o CREATE INDEX normal pararia a entrada de
+--    mensagens enquanto constrói.
+CREATE INDEX CONCURRENTLY IF NOT EXISTS whatsapp_messages_apagada_em_idx
+  ON public.whatsapp_messages (apagada_em)
+  WHERE apagada_em IS NOT NULL;

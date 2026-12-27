@@ -3285,6 +3285,14 @@ promete prazo para os backups; a cópia excluída sai deles quando expiram, no p
 da lista ainda apontam para pessoas: guarde o arquivo com acesso só de quem restaura. Conta apagada direto no
 painel do Supabase não entra na lista: exclua sempre pelo app ou por `/platform/exclusoes`.
 
+**Se uma conta for apagada direto no painel do Supabase** (só em emergência), registre no mesmo dia, no editor
+SQL, com o identificador da conta (aparece no painel antes de apagar; sem nome nem e-mail):
+
+```sql
+insert into public.account_deletion_requests (user_id, tipo, status, completed_at)
+values ('<identificador da conta>', 'imediata', 'concluida', now());
+```
+
 Se precisar restaurar, **nesta ordem**:
 
 1. Tire o app do ar (ninguém usa, nenhuma rotina roda) e anote a hora do ponto de volta.
@@ -3690,6 +3698,27 @@ importações. Agora o ramo é obrigatório em todos os caminhos, e a busca não
 - **Criação pela plataforma começada antes e não terminada:** a intenção gravada não tem ramo. Comece de novo pela tela.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003451-desfaz-ramo-sem-chute.sql`. Volta o padrão
   "barbearia"; os ramos que as donas escolheram ficam.
+### 1.177 Lista de apagamentos fora do banco (migração 003437, R64-C)
+
+De hora em hora o app grava num arquivo do servidor o que foi apagado nos últimos 35 dias (conta, ficha,
+mensagem): só identificador, tipo e data. Serve para refazer os apagamentos depois de restaurar um backup,
+mesmo com o banco perdido. O que se apagar entre a última gravação e o incidente (até 1 hora) não está nela.
+
+- **Antes do app (no Coolify):** crie um volume (Persistent Storage) montado em `/dados/apagamentos`, gravável
+  pelo usuário `node` (uid 1000), e a variável `BRIZU_PASTA_DOS_APAGAMENTOS=/dados/apagamentos`. **Inclua essa
+  pasta na cópia de segurança do servidor**; o disco do contêiner se perde a cada publicação.
+- **Ordem:** depois da 003369.
+- **Prova (não se dá por feito sem ela):** depois de publicar, espere o minuto 7 e liste a pasta no terminal do
+  contêiner; **reinicie o app** e liste de novo: o arquivo tem de continuar lá. Sem volume ou com falha, o sino
+  da plataforma avisa "A lista de apagamentos não está sendo guardada".
+- **Na restauração:** com o app fora do ar e antes de reabrir, copie a pasta para a máquina de quem restaura e
+  rode, trocando a pasta e a hora:
+  `node scripts/db/unir-lista-de-apagamentos.mjs ./lista-copiada 2026-12-26T11:00:00Z`. A hora é a do
+  **incidente**, com fuso, e nunca a do backup que vai ser restaurado: o que se apagou entre os dois é
+  justamente o que a lista traz de volta. Ele une todos os arquivos
+  anteriores ao incidente e avisa os ilegíveis. A saída é o que se passa a
+  `private.brizu_reaplicar_apagamentos` (item 1.133, passo 4), no lugar da exportação do passo 2 se o banco se
+  perdeu.
 
 ### 1.137 Avisos de fim do teste grátis (migração 003399, R64)
 

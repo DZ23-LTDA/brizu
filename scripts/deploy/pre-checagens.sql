@@ -281,6 +281,8 @@ with esperadas(nome, agenda, md5_comando) as (
     ('brizu-limpeza-baldes-vencidos', '53 * * * *', '108b430fc01631ef3d6b1a25065a9d21'),
     ('brizu-limpeza-fotos-perfil', '*/10 * * * *', '6d25a5a14149d06f0378572e915b7d8e'),
     ('brizu-limpeza-sofia', '30 3 * * *', 'b1c1cadce2ba2200085e9cce89e20cea'),
+    -- lista de apagamentos fora do banco (20261124003437)
+    ('brizu-lista-de-apagamentos', '7 * * * *', '7fa2492809f6de11f6717f3581e0a4e3'),
     ('brizu-religar-cadastros', '*/10 * * * *', '9cb758278b2747fa430b5ebd6fe547da'),
     ('brizu-renovar-canais-google', '15 * * * *', 'be155a1d7cba692f9439de45c39f460c'),
     ('brizu-reavaliar-prontidao', '*/15 * * * *', '6a332f4bd6f0e9d82bc0c4003e2277d2'),
