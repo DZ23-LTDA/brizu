@@ -55,8 +55,8 @@ insert into casos values
   (29, 'importado com nota',               'free',       'active',   null,       null,       '1 year',   null);
 create function pg_temp.loja(_n int) returns uuid language sql immutable as
   $f$ select ('40000000-0000-4000-8000-' || lpad(_n::text, 12, '0'))::uuid $f$;
-insert into public.shops (id, owner_id, name, slug, plan, plan_status, plan_expires_at, trial_ends_at, created_at)
-select pg_temp.loja(n), '40000000-0000-4000-8000-0000000000ff', 'Prova passo 40', 'prova-passo-40-' || n, plano, situacao,
+insert into public.shops (ramos, id, owner_id, name, slug, plan, plan_status, plan_expires_at, trial_ends_at, created_at)
+select ARRAY['barbearia'], pg_temp.loja(n), '40000000-0000-4000-8000-0000000000ff', 'Prova passo 40', 'prova-passo-40-' || n, plano, situacao,
        now() + vence, now() + teste, now() - criada
   from casos;
 update public.shops set ai_plan = 'premium' where id in (pg_temp.loja(7), pg_temp.loja(17));

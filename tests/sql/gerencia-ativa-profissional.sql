@@ -69,12 +69,12 @@ BEGIN
   INSERT INTO auth.users (id, email)
   SELECT u, 'prova-3388-' || u || '@teste.invalid'
     FROM unnest(ARRAY[v_dona, v_socia, v_gerente, v_recepcao, v_prof_conta, v_dona2, v_gerente2]) u;
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
-  VALUES (v_dona, 'Prova 3388 A', 'prova-3388-a-' || replace(v_dona::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova 3388 A', 'prova-3388-a-' || replace(v_dona::text, '-', ''),
           'active', now() + interval '7 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
-  VALUES (v_dona2, 'Prova 3388 B', 'prova-3388-b-' || replace(v_dona2::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona2, 'Prova 3388 B', 'prova-3388-b-' || replace(v_dona2::text, '-', ''),
           'active', now() + interval '7 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja2;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES

@@ -28,8 +28,8 @@ DECLARE
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email) VALUES (v_dona, 'prova-resgate-ativo-' || v_dona || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug, timezone, plan_status, city)
-  VALUES (v_dona, 'Prova resgate ativo', 'prova-resgate-ativo-' || replace(v_dona::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, timezone, plan_status, city)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova resgate ativo', 'prova-resgate-ativo-' || replace(v_dona::text, '-', ''),
           'America/Sao_Paulo', 'active', 'Prova') RETURNING id INTO v_loja;
   INSERT INTO public.clients (shop_id, name, phone) VALUES (v_loja, 'Cliente', '11944440201')
     RETURNING id INTO v_cli;

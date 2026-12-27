@@ -20,8 +20,8 @@ DECLARE
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email) VALUES (v_dona, 'prova-concluir-' || v_dona || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
-  VALUES (v_dona, 'Prova concluir', 'prova-concluir-' || replace(v_dona::text, '-', ''), 'active', now() + interval '10 days', 'America/Sao_Paulo')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova concluir', 'prova-concluir-' || replace(v_dona::text, '-', ''), 'active', now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja;
   INSERT INTO public.professionals (shop_id, name, active) VALUES (v_loja, 'P', true) RETURNING id INTO v_prof;
   INSERT INTO public.services (shop_id, name, price, duration_minutes) VALUES (v_loja, 'Corte', 50, 30) RETURNING id INTO v_serv;

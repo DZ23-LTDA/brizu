@@ -17,8 +17,8 @@ DECLARE
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email) VALUES (v_dona, 'prova-duracao-zero-' || v_dona || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug, timezone)
-  VALUES (v_dona, 'Prova duracao zero', 'prova-duracao-zero-' || replace(v_dona::text, '-', ''), v_tz)
+  INSERT INTO public.shops (ramos, owner_id, name, slug, timezone)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova duracao zero', 'prova-duracao-zero-' || replace(v_dona::text, '-', ''), v_tz)
   RETURNING id INTO v_loja;
   -- a quarta é uma linha ANTIGA inválida (a 3030 só recusa linha nova): o CHECK sai e volta NOT VALID
   ALTER TABLE public.business_hours DROP CONSTRAINT IF EXISTS business_hours_duracao_check;

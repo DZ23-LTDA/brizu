@@ -32,9 +32,9 @@ INSERT INTO auth.users (id, instance_id, aud, role, email, email_confirmed_at, c
   ('00000000-0000-4000-8000-0000000000e3', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'dona-outra@teste.invalid', now(), now(), now()),
   ('00000000-0000-4000-8000-0000000000e4', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'gerente-outra@teste.invalid', now(), now(), now());
 
-INSERT INTO public.shops (id, owner_id, name, slug, plan_status) VALUES
-  ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000e1', 'Fila A', 'verif-fila-a', 'active'),
-  ('00000000-0000-4000-8000-0000000000a2', '00000000-0000-4000-8000-0000000000e3', 'Fila B', 'verif-fila-b', 'active');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan_status) VALUES
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000e1', 'Fila A', 'verif-fila-a', 'active'),
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-0000000000a2', '00000000-0000-4000-8000-0000000000e3', 'Fila B', 'verif-fila-b', 'active');
 
 INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
   ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-4000-8000-0000000000e2', 'reception'),

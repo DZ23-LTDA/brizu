@@ -194,11 +194,11 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
   SELECT u, 'prova-lgpd-anon-' || u || '@teste.invalid' FROM unnest(ARRAY[v_t, v_p, v_g1, v_d1, v_r1, v_g2]) AS u;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_d1, 'Prova Anon Loja Um', 'prova-anon-um-' || replace(v_t::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_d1, 'Prova Anon Loja Um', 'prova-anon-um-' || replace(v_t::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_l1;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (gen_random_uuid(), 'Prova Anon Loja Dois', 'prova-anon-dois-' || replace(v_t::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], gen_random_uuid(), 'Prova Anon Loja Dois', 'prova-anon-dois-' || replace(v_t::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_l2;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_l1, v_g1, 'manager'), (v_l1, v_r1, 'reception'), (v_l2, v_g2, 'manager');

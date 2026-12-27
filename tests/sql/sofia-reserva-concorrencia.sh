@@ -182,8 +182,8 @@ set --
 $DB >/dev/null <<SQL
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, email) VALUES ('$DONO', '$EMAIL');
-INSERT INTO public.shops (id, owner_id, name, slug, timezone, marketplace_visible, plan_status, bookings_enabled, city)
-VALUES ('$LOJA', '$DONO', 'Conc Sofia reserva', '$SLUG', 'America/Sao_Paulo', true, 'active', true, 'Prova');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, timezone, marketplace_visible, plan_status, bookings_enabled, city)
+VALUES (ARRAY['barbearia'], '$LOJA', '$DONO', 'Conc Sofia reserva', '$SLUG', 'America/Sao_Paulo', true, 'active', true, 'Prova');
 INSERT INTO public.professionals (id, shop_id, name, active) VALUES ('$PROF', '$LOJA', 'P1', true), ('$PROF2', '$LOJA', 'P2', true);
 INSERT INTO public.services (id, shop_id, name, price, duration_minutes, active, public_visible)
 VALUES ('$SERV', '$LOJA', 'Corte', 50, 30, true, true);

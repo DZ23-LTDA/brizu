@@ -48,14 +48,14 @@ BEGIN
   INSERT INTO auth.users (id, email)
   SELECT u, 'prova-venda-pacote-' || u || '@teste.invalid'
     FROM unnest(ARRAY[v_dona, v_gerente, v_recep, v_prof_u, v_fora]) AS u;
-  INSERT INTO public.shops (owner_id, name, slug, timezone, marketplace_visible, plan_status,
+  INSERT INTO public.shops (ramos, owner_id, name, slug, timezone, marketplace_visible, plan_status,
                             bookings_enabled, city)
-  VALUES (v_dona, 'Prova venda pacote', 'prova-venda-pacote-' || replace(v_dona::text, '-', ''), v_tz,
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova venda pacote', 'prova-venda-pacote-' || replace(v_dona::text, '-', ''), v_tz,
           true, 'active', true, 'Prova')
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, timezone, marketplace_visible, plan_status,
+  INSERT INTO public.shops (ramos, owner_id, name, slug, timezone, marketplace_visible, plan_status,
                             bookings_enabled, city)
-  VALUES (v_fora, 'Prova venda pacote B', 'prova-venda-pacote-' || replace(v_fora::text, '-', ''), v_tz,
+  VALUES (ARRAY['barbearia'], v_fora, 'Prova venda pacote B', 'prova-venda-pacote-' || replace(v_fora::text, '-', ''), v_tz,
           true, 'active', true, 'Prova')
   RETURNING id INTO v_loja2;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES

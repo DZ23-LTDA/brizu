@@ -167,7 +167,7 @@ LOJA=$($DB <<SQL | tail -1
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, instance_id, aud, role, email, email_confirmed_at, created_at, updated_at)
 VALUES ('$DONO','00000000-0000-0000-0000-000000000000','authenticated','authenticated','$EMAIL',now(),now(),now());
-INSERT INTO public.shops (owner_id, name, slug) VALUES ('$DONO', 'Conc contatos', '$SLUG');
+INSERT INTO public.shops (ramos, owner_id, name, slug) VALUES (ARRAY['barbearia'], '$DONO', 'Conc contatos', '$SLUG');
 INSERT INTO public.professionals (id, shop_id, name, user_id) SELECT '$PROF', id, 'Dona', '$DONO' FROM $LOJA_SQL AS s(id);
 INSERT INTO public.professionals (id, shop_id, name, user_id, created_at)
   SELECT '$P2', id, 'Dona 2', '$DONO', now() + interval '1 second' FROM $LOJA_SQL AS s(id);

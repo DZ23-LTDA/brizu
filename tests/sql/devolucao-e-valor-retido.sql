@@ -55,8 +55,8 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email, email_confirmed_at) SELECT u, 'prova-devolucao-' || u || '@teste.invalid', now() FROM unnest(ARRAY[v_dona, v_ana, v_rec, v_socia, v_ger, v_adm]) AS u;
   SET LOCAL session_replication_role = origin;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (v_dona, 'Prova Devolução', 'prova-devolucao-' || replace(v_dona::text, '-', ''), now() + interval '10 days', 'America/Sao_Paulo')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova Devolução', 'prova-devolucao-' || replace(v_dona::text, '-', ''), now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja;
   INSERT INTO public.shop_members (shop_id, user_id, role)
   VALUES (v_loja, v_dona, 'owner'), (v_loja, v_ana, 'professional'), (v_loja, v_rec, 'reception'), (v_loja, v_socia, 'owner'), (v_loja, v_ger, 'manager'), (v_loja, v_adm, 'admin') ON CONFLICT DO NOTHING;
@@ -485,7 +485,7 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dona2, 'prova-devolucao-' || v_dona2 || '@teste.invalid', now());
   SET LOCAL session_replication_role = origin;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at) VALUES (v_dona2, 'Outra Prova', 'prova-devolucao-' || replace(v_dona2::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at) VALUES (ARRAY['barbearia'], v_dona2, 'Outra Prova', 'prova-devolucao-' || replace(v_dona2::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_outra;
   INSERT INTO public.customer_payments (shop_id, amount_cents, method, status, provider, provider_payment_id)
   VALUES (v_outra, 900, 'CARD', 'PAID', 'STRIPE', 'pi_prova' || replace(v_outra::text, '-', '')) RETURNING id INTO v_pag;

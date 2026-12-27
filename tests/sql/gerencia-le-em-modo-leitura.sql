@@ -86,12 +86,12 @@ BEGIN
     (v_gerente_b, 'prova-2690-gerente-b-' || v_gerente_b || '@teste.invalid'),
     (v_recepcao_b, 'prova-2690-recepcao-b-' || v_recepcao_b || '@teste.invalid');
   -- A: teste grátis vigente (TRIAL); B: teste vencido, sem plano (RESTRICTED)
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
-  VALUES (v_dona_a, 'Prova 2690 A', 'prova-2690-a-' || replace(v_dona_a::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona_a, 'Prova 2690 A', 'prova-2690-a-' || replace(v_dona_a::text, '-', ''),
           'active', now() + interval '7 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja_a;
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
-  VALUES (v_dona_b, 'Prova 2690 B', 'prova-2690-b-' || replace(v_dona_b::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona_b, 'Prova 2690 B', 'prova-2690-b-' || replace(v_dona_b::text, '-', ''),
           'active', now() - interval '1 day', 'America/Sao_Paulo')
   RETURNING id INTO v_loja_b;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES

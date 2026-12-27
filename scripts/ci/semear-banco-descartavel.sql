@@ -69,9 +69,9 @@ BEGIN
   LOOP
     -- created_at distintos: "a primeira loja" (ORDER BY created_at) é sempre a A
     INSERT INTO public.shops
-      (owner_id, name, slug, business_type, address, city, state, phone,
+      (ramos, owner_id, name, slug, business_type, address, city, state, phone,
        plan_status, marketplace_visible, bookings_enabled, created_at)
-    VALUES (v_par.dona, v_par.nome, v_par.slug, v_par.tipo,
+    VALUES (ARRAY['barbearia'], v_par.dona, v_par.nome, v_par.slug, v_par.tipo,
             'Rua da Semente, 100', 'Brasília', 'DF', '61900000000', 'active', true, true,
             now() - v_par.antes)
     RETURNING id INTO v_loja;

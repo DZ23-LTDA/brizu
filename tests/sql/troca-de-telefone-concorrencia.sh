@@ -61,8 +61,8 @@ $DB <<SQL >/dev/null
 insert into auth.users (id, email, email_confirmed_at) values ('$DONA', 'conc-troca-2420-dona@teste.invalid', now());
 insert into auth.users (id, email, phone, phone_confirmed_at)
 values ('$CONTA', '$EMAIL', '5511977782420', now() - interval '1 day');
-insert into public.shops (id, owner_id, name, slug, trial_ends_at)
-values ('$LOJA', '$DONA', 'Prova Concorrência Troca', 'prova-conc-troca-2420', now() + interval '10 days');
+insert into public.shops (ramos, id, owner_id, name, slug, trial_ends_at)
+values (ARRAY['barbearia'], '$LOJA', '$DONA', 'Prova Concorrência Troca', 'prova-conc-troca-2420', now() + interval '10 days');
 insert into public.clients (id, shop_id, name, phone, auth_user_id)
 values ('$FICHA', '$LOJA', 'Ficha da conta', '11977782420', '$CONTA');
 -- uma pendência velha da mesma conta (outro número), que a sessão A também segura

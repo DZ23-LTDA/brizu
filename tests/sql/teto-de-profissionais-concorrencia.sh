@@ -111,8 +111,8 @@ DA_VEZ=1
 R=$(reg_db -q <<SQL | tail -1
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, email, email_confirmed_at) VALUES ('$DONA', 'conc-teto-dona@teste.invalid', now()), ('$SOCIA', 'conc-teto-socia@teste.invalid', now());
-INSERT INTO public.shops (id, owner_id, name, slug, plan, plan_status, trial_ends_at, timezone)
-VALUES ('$LOJA', '$DONA', 'Conc Teto', '$SLUG', 'starter', 'active', now() - interval '1 day', 'America/Sao_Paulo');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan, plan_status, trial_ends_at, timezone)
+VALUES (ARRAY['barbearia'], '$LOJA', '$DONA', 'Conc Teto', '$SLUG', 'starter', 'active', now() - interval '1 day', 'America/Sao_Paulo');
 INSERT INTO public.shop_members (shop_id, user_id, role) VALUES ('$LOJA', '$DONA', 'owner'), ('$LOJA', '$SOCIA', 'admin');
 INSERT INTO public.professionals (id, shop_id, name, active) VALUES ('$F1', '$LOJA', 'Ficha 1', false), ('$F2', '$LOJA', 'Ficha 2', false);
 SET session_replication_role = origin;

@@ -39,9 +39,9 @@ INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-4000-8000-00000000f105', 'cli-c-1870@teste.invalid'),
   ('00000000-0000-4000-8000-00000000f106', 'cli-d-1870@teste.invalid'),
   ('00000000-0000-4000-8000-00000000f107', 'prof-e-1870@teste.invalid');
-INSERT INTO public.shops (id, owner_id, name, slug, timezone, marketplace_visible, plan_status, bookings_enabled, city) VALUES
-  ('00000000-0000-4000-8000-00000000f110', '00000000-0000-4000-8000-00000000f101', 'Loja X 1870', 'loja-x-1870', 'America/Sao_Paulo', false, 'active', true, 'Prova'),
-  ('00000000-0000-4000-8000-00000000f111', '00000000-0000-4000-8000-00000000f102', 'Loja Y 1870', 'loja-y-1870', 'America/Sao_Paulo', false, 'active', true, 'Prova');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, timezone, marketplace_visible, plan_status, bookings_enabled, city) VALUES
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-00000000f110', '00000000-0000-4000-8000-00000000f101', 'Loja X 1870', 'loja-x-1870', 'America/Sao_Paulo', false, 'active', true, 'Prova'),
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-00000000f111', '00000000-0000-4000-8000-00000000f102', 'Loja Y 1870', 'loja-y-1870', 'America/Sao_Paulo', false, 'active', true, 'Prova');
 INSERT INTO public.professionals (id, shop_id, name, active) VALUES
   ('00000000-0000-4000-8000-00000000f120', '00000000-0000-4000-8000-00000000f110', 'Pro X 1870', true),
   ('00000000-0000-4000-8000-00000000f121', '00000000-0000-4000-8000-00000000f111', 'Pro Y 1870', true);

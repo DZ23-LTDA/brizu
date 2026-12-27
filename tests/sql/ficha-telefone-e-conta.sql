@@ -71,8 +71,8 @@ BEGIN
     FROM unnest(ARRAY[v_dona, v_recep, v_prof, v_cliente, v_legado, v_solto, v_novo]) AS u;
   -- v_novo: conta sem ficha na loja (o INSERT ligado não esbarra na chave única)
   INSERT INTO ids VALUES ('novo', v_novo);
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona, 'Prova Ficha', 'prova-ficha-' || replace(v_dona::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova Ficha', 'prova-ficha-' || replace(v_dona::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_loja;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, v_dona, 'owner'), (v_loja, v_recep, 'reception'), (v_loja, v_prof, 'professional')
@@ -91,8 +91,8 @@ BEGIN
   INSERT INTO public.clients (shop_id, name, phone, auth_user_id) VALUES (v_loja, 'Outro', '11911110004', v_solto)
     RETURNING id INTO v_f; INSERT INTO ids VALUES ('ficha_do_outro', v_f);
   -- loja em modo SOMENTE LEITURA (teste vencido há 60 dias) com ficha do mesmo cliente
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona, 'Prova Ficha RO', 'prova-ficha-ro-' || replace(v_dona::text, '-', ''), now() - interval '60 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova Ficha RO', 'prova-ficha-ro-' || replace(v_dona::text, '-', ''), now() - interval '60 days')
   RETURNING id INTO v_f; INSERT INTO ids VALUES ('loja_ro', v_f);
   INSERT INTO public.clients (shop_id, name, phone, auth_user_id) VALUES (pg_temp.id('loja_ro'), 'Na RO', '11911110005', v_cliente)
     RETURNING id INTO v_f; INSERT INTO ids VALUES ('ficha_ro', v_f);

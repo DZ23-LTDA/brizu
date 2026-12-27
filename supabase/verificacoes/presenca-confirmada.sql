@@ -20,9 +20,9 @@ INSERT INTO auth.users (id, instance_id, aud, role, email, email_confirmed_at, c
 SELECT pg_temp.id(n), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
        'presenca-' || n || '@teste.invalid', now(), now(), now()
   FROM generate_series(1, 2) n;
-INSERT INTO public.shops (id, owner_id, name, slug, plan_status, timezone) VALUES
-  (pg_temp.id(100), pg_temp.id(1), 'Presença A', 'verif-presenca-a', 'active', 'America/Sao_Paulo'),
-  (pg_temp.id(200), pg_temp.id(2), 'Presença B', 'verif-presenca-b', 'active', 'America/Sao_Paulo');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan_status, timezone) VALUES
+  (ARRAY['barbearia'], pg_temp.id(100), pg_temp.id(1), 'Presença A', 'verif-presenca-a', 'active', 'America/Sao_Paulo'),
+  (ARRAY['barbearia'], pg_temp.id(200), pg_temp.id(2), 'Presença B', 'verif-presenca-b', 'active', 'America/Sao_Paulo');
 
 SET LOCAL session_replication_role = replica;
 INSERT INTO public.professionals (id, shop_id, name) VALUES

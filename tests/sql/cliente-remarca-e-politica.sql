@@ -44,11 +44,11 @@ BEGIN
     (v_u2, 'prova-remarca-u2-' || v_u2 || '@teste.invalid'),
     (v_u3, 'prova-remarca-u3-' || v_u3 || '@teste.invalid'),
     (v_dona_b, 'prova-remarca-donab-' || v_dona_b || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Prova remarca A', 'prova-remarca-a-' || replace(v_dona::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova remarca A', 'prova-remarca-a-' || replace(v_dona::text, '-', ''))
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona_b, 'Prova remarca B', 'prova-remarca-b-' || replace(v_dona_b::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona_b, 'Prova remarca B', 'prova-remarca-b-' || replace(v_dona_b::text, '-', ''))
   RETURNING id INTO v_loja_b;
   -- expediente de dia inteiro (00:00 a 00:00) nas duas lojas, fuso de São Paulo
   UPDATE public.shops SET timezone = 'America/Sao_Paulo' WHERE id IN (v_loja, v_loja_b);

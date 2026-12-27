@@ -44,9 +44,9 @@ SELECT pg_temp.id(n), '00000000-0000-0000-0000-000000000000', 'authenticated', '
 
 INSERT INTO public.user_roles (user_id, role) VALUES (pg_temp.id(5), 'super_admin');
 
-INSERT INTO public.shops (id, owner_id, name, slug, plan_status, timezone) VALUES
-  (pg_temp.id(100), pg_temp.id(1), 'Sumidos A', 'verif-sumidos-a', 'active', 'America/Sao_Paulo'),
-  (pg_temp.id(200), pg_temp.id(6), 'Sumidos B', 'verif-sumidos-b', 'active', 'America/Sao_Paulo');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan_status, timezone) VALUES
+  (ARRAY['barbearia'], pg_temp.id(100), pg_temp.id(1), 'Sumidos A', 'verif-sumidos-a', 'active', 'America/Sao_Paulo'),
+  (ARRAY['barbearia'], pg_temp.id(200), pg_temp.id(6), 'Sumidos B', 'verif-sumidos-b', 'active', 'America/Sao_Paulo');
 
 INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
   (pg_temp.id(100), pg_temp.id(2), 'manager'),

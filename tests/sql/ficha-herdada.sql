@@ -48,8 +48,8 @@ BEGIN
   VALUES (v_b, v_email_b, now()), (v_c, v_email_c, now()), (v_e, v_email_e, now());
   INSERT INTO private.brizu_cadastro_prova_canal (user_id, canal, valor) VALUES
     (v_b, 'phone', '11988887777'), (v_e, 'phone', '11977776666'), (v_f, 'phone', '11955554444'), (v_g, 'phone', '11933332222');
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Estúdio FH', 'prova-fh-' || replace(v_dona::text, '-', '')) RETURNING id INTO v_loja;
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Estúdio FH', 'prova-fh-' || replace(v_dona::text, '-', '')) RETURNING id INTO v_loja;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, v_recepcao, 'reception'), (v_loja, v_gerente, 'manager');
   INSERT INTO public.professionals (shop_id, name, active) VALUES (v_loja, 'P', true) RETURNING id INTO v_prof;

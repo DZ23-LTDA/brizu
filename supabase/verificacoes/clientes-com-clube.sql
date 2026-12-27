@@ -35,9 +35,9 @@ INSERT INTO auth.users (id, instance_id, aud, role, email, email_confirmed_at, c
   ('00000000-0000-4000-8000-0000000017e4', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'gerente-outra-clube@teste.invalid', now(), now(), now()),
   ('00000000-0000-4000-8000-0000000017e5', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'sem-vinculo-clube@teste.invalid', now(), now(), now());
 
-INSERT INTO public.shops (id, owner_id, name, slug, plan_status) VALUES
-  ('00000000-0000-4000-8000-0000000017a1', '00000000-0000-4000-8000-0000000017e1', 'Clube A', 'verif-clube-a', 'active'),
-  ('00000000-0000-4000-8000-0000000017a2', '00000000-0000-4000-8000-0000000017e3', 'Clube B', 'verif-clube-b', 'active');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan_status) VALUES
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-0000000017a1', '00000000-0000-4000-8000-0000000017e1', 'Clube A', 'verif-clube-a', 'active'),
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-0000000017a2', '00000000-0000-4000-8000-0000000017e3', 'Clube B', 'verif-clube-b', 'active');
 
 INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
   ('00000000-0000-4000-8000-0000000017a1', '00000000-0000-4000-8000-0000000017e2', 'reception'),

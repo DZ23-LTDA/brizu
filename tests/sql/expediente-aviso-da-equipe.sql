@@ -26,8 +26,8 @@ DECLARE
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email) VALUES (v_dono, 'expediente-aviso-' || v_dono || '@teste.invalid');
-  INSERT INTO public.shops (id, owner_id, name, slug, timezone, trial_ends_at, bookings_enabled)
-  VALUES (v_loja, v_dono, 'Expediente com aviso', 'expediente-aviso-' || v_loja, 'America/Sao_Paulo', now() + interval '20 days', true);
+  INSERT INTO public.shops (ramos, id, owner_id, name, slug, timezone, trial_ends_at, bookings_enabled)
+  VALUES (ARRAY['barbearia'], v_loja, v_dono, 'Expediente com aviso', 'expediente-aviso-' || v_loja, 'America/Sao_Paulo', now() + interval '20 days', true);
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja, v_dono, 'owner');
   INSERT INTO public.business_hours (shop_id, weekday, opens_at, closes_at, break_start, break_end, closed)
   SELECT v_loja, d, '09:00', '18:00', '12:00', '13:00', false FROM generate_series(0, 6) d;

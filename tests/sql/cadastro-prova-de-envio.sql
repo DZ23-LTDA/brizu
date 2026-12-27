@@ -94,10 +94,10 @@ BEGIN
   END IF;
 
   INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dona, 'prova-envio-dona-' || v_tag || '@teste.invalid', now());
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Prova envio', 'prova-envio-' || v_tag) RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Prova envio 2', 'prova-envio-2-' || v_tag) RETURNING id INTO v_loja2;
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova envio', 'prova-envio-' || v_tag) RETURNING id INTO v_loja;
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova envio 2', 'prova-envio-2-' || v_tag) RETURNING id INTO v_loja2;
 
   -- ── conta com senha + confirmação automática: NÃO liga ───────────────────
   INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente)
@@ -403,8 +403,8 @@ BEGIN
     RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public', 'pg_temp'
     AS $g$ BEGIN RAISE EXCEPTION 'falha simulada do desarme' USING ERRCODE = '42501'; END $g$ $f$;
   INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dona, 'prova-envio-dona2-' || v_tag || '@teste.invalid', now());
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Prova envio 3', 'prova-envio-3-' || v_tag) RETURNING id INTO v_loja;
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova envio 3', 'prova-envio-3-' || v_tag) RETURNING id INTO v_loja;
   INSERT INTO public.clients (shop_id, name, phone)
   VALUES (v_loja, 'FALHA', '11988881391') RETURNING id INTO v_cfalha;
   INSERT INTO auth.users (id, phone, encrypted_password, confirmation_sent_at, raw_app_meta_data)
@@ -433,8 +433,8 @@ BEGIN
   -- transação não anda: o carimbo do banco, que é o corte desde a
   -- 20261124002150, vai um minuto à frente)
   INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dona2, 'prova-envio-dona4-' || v_tag || '@teste.invalid', now());
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona2, 'Prova envio 4', 'prova-envio-4-' || v_tag) RETURNING id INTO v_loja2;
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona2, 'Prova envio 4', 'prova-envio-4-' || v_tag) RETURNING id INTO v_loja2;
   INSERT INTO public.clients (shop_id, name, phone)
   VALUES (v_loja2, 'DEPOIS', '11988881391') RETURNING id INTO v_cdepois;
   UPDATE private.brizu_ficha_criada SET criado_em = now() + interval '1 minute' WHERE client_id = v_cdepois;

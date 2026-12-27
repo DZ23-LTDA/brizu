@@ -72,9 +72,9 @@ SELECT pg_temp.id_semente('8000', i),
   FROM generate_series(0, 1000) i;
 INSERT INTO public.marketplace_imports (id, created_by, filename, vertical)
 VALUES (pg_temp.id_semente('a000', 1), pg_temp.id_semente('8000', 0), 'escala-perfil.csv', 'BARBER');
-INSERT INTO public.shops (id, owner_id, name, slug, marketplace_visible, claim_status, business_type,
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, marketplace_visible, claim_status, business_type,
                           bookings_enabled, plan_status, address, city, timezone)
-SELECT pg_temp.id_semente('9000', i), pg_temp.id_semente('8000', i),
+SELECT ARRAY['barbearia'], pg_temp.id_semente('9000', i), pg_temp.id_semente('8000', i),
        'Loja escala ' || i, 'escala-perfil-loja-' || i, true, 'claimed', 'barbearia', true, 'active',
        'Rua ' || i, 'São Paulo', 'America/Sao_Paulo'
   FROM generate_series(1, 1000) i;

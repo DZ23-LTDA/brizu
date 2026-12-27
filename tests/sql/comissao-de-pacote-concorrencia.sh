@@ -123,8 +123,8 @@ DA_VEZ=1
 R=$(reg_db -q <<SQL | tail -1
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, email) VALUES ('$DONA', 'conc-sessao-pacote-dona@teste.invalid');
-INSERT INTO public.shops (id, owner_id, name, slug, plan_status, trial_ends_at, timezone)
-VALUES ('$LOJA', '$DONA', 'Conc Sessão', '$SLUG', 'active', now() + interval '10 days', 'America/Sao_Paulo');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan_status, trial_ends_at, timezone)
+VALUES (ARRAY['barbearia'], '$LOJA', '$DONA', 'Conc Sessão', '$SLUG', 'active', now() + interval '10 days', 'America/Sao_Paulo');
 INSERT INTO public.professionals (id, shop_id, name, commission_pct) VALUES ('$F1', '$LOJA', 'Ana', 100), ('$F2', '$LOJA', 'Bia', 0);
 INSERT INTO public.clients (id, shop_id, name, phone) VALUES ('$CLI', '$LOJA', 'Cliente', '11955550031');
 INSERT INTO public.services (id, shop_id, name, price, duration_minutes) VALUES ('$SV', '$LOJA', 'Corte', 80, 30);

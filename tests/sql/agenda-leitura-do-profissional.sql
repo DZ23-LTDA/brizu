@@ -33,8 +33,8 @@ BEGIN
   INSERT INTO auth.users (id, email)
   SELECT u, 'prova-agd-' || u || '@teste.invalid'
     FROM unnest(ARRAY[v_dona, v_ana, v_bia, v_solto]) AS u;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (v_dona, 'Prova Agd', 'prova-agd-' || replace(v_dona::text, '-', ''), now() + interval '10 days',
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova Agd', 'prova-agd-' || replace(v_dona::text, '-', ''), now() + interval '10 days',
           'America/Sao_Paulo')
   RETURNING id INTO v_loja;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES

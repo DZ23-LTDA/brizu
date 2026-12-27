@@ -88,8 +88,8 @@ BEGIN
   DELETE FROM public.clients WHERE shop_id = v_loja AND private.brizu_cadastro_fone_nacional(phone) LIKE '119244400%';
   INSERT INTO auth.users (id, email) VALUES (v_joao, 'prova-atendido-' || v_joao || '@teste.invalid'),
                                             (v_dona2, 'prova-atendido-' || v_dona2 || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (v_dona2, 'Prova Atendido 2', 'prova-atendido-' || replace(v_dona2::text, '-', ''), now() + interval '10 days', 'America/Sao_Paulo')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona2, 'Prova Atendido 2', 'prova-atendido-' || replace(v_dona2::text, '-', ''), now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja2;
   INSERT INTO public.clients (shop_id, name, phone, auth_user_id)
   VALUES (v_loja, 'João Titular', '11924440001', v_joao) RETURNING id INTO v_fj;

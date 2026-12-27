@@ -30,10 +30,10 @@ BEGIN
   INSERT INTO auth.users (id, email)
   SELECT u, 'equipe-' || u || '@teste.invalid'
     FROM unnest(ARRAY[v_dona, v_socia, v_gerente, v_recepcao, v_prof_conta, v_outra, v_cliente]) AS u;
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Estúdio EQ', 'prova-eq-' || replace(v_dona::text, '-', '')) RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_outra, 'Outro', 'prova-eq-' || replace(v_outra::text, '-', '')) RETURNING id INTO v_outra_loja;
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Estúdio EQ', 'prova-eq-' || replace(v_dona::text, '-', '')) RETURNING id INTO v_loja;
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_outra, 'Outro', 'prova-eq-' || replace(v_outra::text, '-', '')) RETURNING id INTO v_outra_loja;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, v_socia, 'admin'), (v_loja, v_gerente, 'manager'), (v_loja, v_recepcao, 'reception'),
     (v_loja, v_prof_conta, 'professional'), (v_outra_loja, v_outra, 'owner');

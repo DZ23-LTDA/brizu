@@ -92,9 +92,9 @@ BEGIN
   -- a loja vazia: a dona, um profissional sem atendimento, nada mais
   PERFORM pg_temp.e2e_login_por_senha(v_dona, 'e2e-homolog-vazia@example.test', v_senha, true);
   INSERT INTO public.shops
-    (id, owner_id, name, slug, source_url, business_type, address, city, state, phone,
+    (ramos, id, owner_id, name, slug, source_url, business_type, address, city, state, phone,
      plan_status, marketplace_visible, bookings_enabled)
-  VALUES (v_loja, v_dona, 'Studio Exemplo Vazio', 'e2e-homologacao-vazia-' || v_token,
+  VALUES (ARRAY['barbearia'], v_loja, v_dona, 'Studio Exemplo Vazio', 'e2e-homologacao-vazia-' || v_token,
           'https://e2e.exemplo.test/vazia/' || v_token, 'barbearia',
           'Rua Exemplo, 200', 'Brasília', 'DF', '61900000200', 'active', false, false);
   INSERT INTO public.shop_members (shop_id, user_id, role)

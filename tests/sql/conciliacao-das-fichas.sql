@@ -103,15 +103,15 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
   SELECT u, 'prova-2840-' || u || '@teste.invalid' FROM unnest(ARRAY[v_dona, v_ger, v_rec, v_outra, v_dona_ro, v_prof_u, v_rec_b]) AS u;
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
-  VALUES (v_dona, 'Prova 2840', 'prova-2840-' || replace(v_dona::text, '-', ''), 'active', now() + interval '10 days', 'America/Sao_Paulo')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova 2840', 'prova-2840-' || replace(v_dona::text, '-', ''), 'active', now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
-  VALUES (v_outra, 'Prova 2840 B', 'prova-2840-b-' || replace(v_outra::text, '-', ''), 'active', now() + interval '10 days', 'America/Sao_Paulo')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_outra, 'Prova 2840 B', 'prova-2840-b-' || replace(v_outra::text, '-', ''), 'active', now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja_b;
   -- loja em modo de leitura: teste vencido, sem plano
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
-  VALUES (v_dona_ro, 'Prova 2840 RO', 'prova-2840-ro-' || replace(v_dona_ro::text, '-', ''), 'active', now() - interval '1 day', 'America/Sao_Paulo')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona_ro, 'Prova 2840 RO', 'prova-2840-ro-' || replace(v_dona_ro::text, '-', ''), 'active', now() - interval '1 day', 'America/Sao_Paulo')
   RETURNING id INTO v_loja_ro;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, v_dona, 'owner'), (v_loja, v_ger, 'manager'), (v_loja, v_rec, 'reception'),

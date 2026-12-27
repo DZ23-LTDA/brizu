@@ -73,9 +73,9 @@ BEGIN
     FROM ids i WHERE i.nome NOT LIKE 'loja%' AND i.nome NOT LIKE 'ficha%';
   INSERT INTO public.profiles (id, full_name) VALUES (pg_temp.id('ana'), 'Ana de Verdade') ON CONFLICT (id) DO NOTHING;
   INSERT INTO public.user_roles (user_id, role) SELECT pg_temp.id('ana'), 'customer' ON CONFLICT DO NOTHING;
-  INSERT INTO public.shops (id, owner_id, name, slug) VALUES
-    (pg_temp.id('loja'), pg_temp.id('dona'), 'Prova Equipe', 'prova-equipe-' || pg_temp.id('loja')),
-    (pg_temp.id('loja_b'), pg_temp.id('dona_b'), 'Prova Equipe B', 'prova-equipe-' || pg_temp.id('loja_b'));
+  INSERT INTO public.shops (ramos, id, owner_id, name, slug) VALUES
+    (ARRAY['barbearia'], pg_temp.id('loja'), pg_temp.id('dona'), 'Prova Equipe', 'prova-equipe-' || pg_temp.id('loja')),
+    (ARRAY['barbearia'], pg_temp.id('loja_b'), pg_temp.id('dona_b'), 'Prova Equipe B', 'prova-equipe-' || pg_temp.id('loja_b'));
   SET LOCAL session_replication_role = origin;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (pg_temp.id('loja'), pg_temp.id('dona'), 'owner'), (pg_temp.id('loja'), pg_temp.id('admin'), 'admin'),
@@ -311,8 +311,8 @@ SELECT pg_temp.igual('exclusão de quem já tinha saído', pg_temp.excluir('caio
 INSERT INTO ids (nome) VALUES ('dona_c'), ('dona_d'), ('dona_e'), ('func'), ('loja_c'), ('loja_d'), ('loja_e');
 INSERT INTO auth.users (id, email, email_confirmed_at)
 SELECT i.id, pg_temp.email(i.nome), now() FROM ids i WHERE i.nome IN ('dona_c', 'dona_d', 'dona_e', 'func');
-INSERT INTO public.shops (id, owner_id, name, slug)
-SELECT pg_temp.id('loja_' || l), pg_temp.id('dona_' || l), 'Prova ' || l, 'prova-equipe-' || pg_temp.id('loja_' || l)
+INSERT INTO public.shops (ramos, id, owner_id, name, slug)
+SELECT ARRAY['barbearia'], pg_temp.id('loja_' || l), pg_temp.id('dona_' || l), 'Prova ' || l, 'prova-equipe-' || pg_temp.id('loja_' || l)
   FROM unnest(ARRAY['c', 'd', 'e']) AS l;
 INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
   (pg_temp.id('loja_c'), pg_temp.id('dona_c'), 'owner'), (pg_temp.id('loja_c'), pg_temp.id('func'), 'admin')

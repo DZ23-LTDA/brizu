@@ -40,8 +40,8 @@ BEGIN
     FROM ids WHERE nome <> 'loja';
   SET LOCAL session_replication_role = origin;
 END $$;
-INSERT INTO public.shops (id, owner_id, name, slug)
-SELECT l.id, d.id, 'Prova 3331', 'prova-3331-' || replace(l.id::text, '-', '')
+INSERT INTO public.shops (ramos, id, owner_id, name, slug)
+SELECT ARRAY['barbearia'], l.id, d.id, 'Prova 3331', 'prova-3331-' || replace(l.id::text, '-', '')
   FROM ids l, ids d WHERE l.nome = 'loja' AND d.nome = 'dona';
 INSERT INTO public.shop_members (shop_id, user_id, role)
 SELECT l.id, p.id, p.nome::public.member_role FROM ids l, ids p WHERE l.nome = 'loja' AND p.nome IN ('admin', 'manager')
@@ -102,8 +102,8 @@ BEGIN
     (SELECT whatsapp_instance_name || '|' || whatsapp_status FROM public.shops WHERE id = v_loja),
     'dz23_prova3331|connected');
   -- o nome da conexão usa só parte do id: dois estabelecimentos nunca ficam com o mesmo nome gravado
-  INSERT INTO public.shops (id, owner_id, name, slug)
-  SELECT gen_random_uuid(), id, 'Prova 3331 B', 'prova-3331-b-' || replace(v_loja::text, '-', '') FROM ids WHERE nome = 'dona';
+  INSERT INTO public.shops (ramos, id, owner_id, name, slug)
+  SELECT ARRAY['barbearia'], gen_random_uuid(), id, 'Prova 3331 B', 'prova-3331-b-' || replace(v_loja::text, '-', '') FROM ids WHERE nome = 'dona';
   BEGIN
     UPDATE public.shops SET whatsapp_instance_name = 'dz23_prova3331'
      WHERE slug = 'prova-3331-b-' || replace(v_loja::text, '-', '');

@@ -53,12 +53,12 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dona, 'prova-receita-' || v_dona || '@teste.invalid', now());
   SET LOCAL session_replication_role = origin;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (v_dona, 'Prova Receita A', 'prova-receita-a-' || replace(v_dona::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova Receita A', 'prova-receita-a-' || replace(v_dona::text, '-', ''),
           now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja_a;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (v_dona, 'Prova Receita B', 'prova-receita-b-' || replace(v_dona::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova Receita B', 'prova-receita-b-' || replace(v_dona::text, '-', ''),
           now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja_b;
   INSERT INTO public.shop_members (shop_id, user_id, role)

@@ -60,14 +60,14 @@ BEGIN
     (v_dona, 'prova-contatos-fila-' || v_dona || '@teste.invalid'),
     (v_dona2, 'prova-contatos-fila-' || v_dona2 || '@teste.invalid'),
     (v_dona3, 'prova-contatos-fila-' || v_dona3 || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Prova contatos fila', 'prova-contatos-fila-' || replace(v_dona::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova contatos fila', 'prova-contatos-fila-' || replace(v_dona::text, '-', ''))
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona2, 'Prova contatos sem dono', 'prova-contatos-fila-' || replace(v_dona2::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona2, 'Prova contatos sem dono', 'prova-contatos-fila-' || replace(v_dona2::text, '-', ''))
   RETURNING id INTO v_loja_sem_dono;
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona3, 'Prova contatos sem escopo', 'prova-contatos-fila-' || replace(v_dona3::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona3, 'Prova contatos sem escopo', 'prova-contatos-fila-' || replace(v_dona3::text, '-', ''))
   RETURNING id INTO v_loja_sem_escopo;
   -- dono com Google + Contatos
   INSERT INTO public.professionals (shop_id, name, user_id)

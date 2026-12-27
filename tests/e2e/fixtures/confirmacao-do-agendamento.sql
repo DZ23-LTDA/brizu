@@ -60,10 +60,10 @@ BEGIN
           '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now());
 
   INSERT INTO public.shops
-    (id, owner_id, name, slug, business_type, address, city, state, phone,
+    (ramos, id, owner_id, name, slug, business_type, address, city, state, phone,
      plan_status, marketplace_visible, bookings_enabled,
      active_whatsapp_provider, whatsapp_instance_name, whatsapp_status)
-  VALUES (v_loja, v_dona, 'CI E2E Confirmacao ' || v_token, 'e2e-confirmacao-do-agendamento',
+  VALUES (ARRAY['barbearia'], v_loja, v_dona, 'CI E2E Confirmacao ' || v_token, 'e2e-confirmacao-do-agendamento',
           'barbearia', 'Rua do E2E, 500', 'Brasília', 'DF', '61900000031', 'active', true, true,
           'evolution', 'dz23_e3f000000000400080000000', 'connected');
   INSERT INTO public.shop_members (shop_id, user_id, role)

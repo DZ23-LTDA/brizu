@@ -118,12 +118,12 @@ BEGIN
   INSERT INTO auth.users (id, email, email_confirmed_at)
   SELECT u, 'prova-matriz-' || u || '@teste.invalid', now()
     FROM unnest(ARRAY[v_dona, v_socia, v_admin, v_gerente, v_recep, v_prof, v_colega, v_dona_b, v_prof_b, v_solto, v_ex]) AS u;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (v_ex, 'Prova Matriz A', 'prova-matriz-a-' || replace(v_dona::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_ex, 'Prova Matriz A', 'prova-matriz-a-' || replace(v_dona::text, '-', ''),
           now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (v_dona_b, 'Prova Matriz B', 'prova-matriz-b-' || replace(v_dona_b::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona_b, 'Prova Matriz B', 'prova-matriz-b-' || replace(v_dona_b::text, '-', ''),
           now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja_b;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
@@ -511,8 +511,8 @@ BEGIN
     END;
   WHEN 'criar_estabelecimento_direto' THEN
     BEGIN
-      INSERT INTO public.shops (owner_id, name, slug, plan)
-      VALUES (auth.uid(), 'Prova Direta', 'prova-direta-3330', 'enterprise');
+      INSERT INTO public.shops (ramos, owner_id, name, slug, plan)
+      VALUES (ARRAY['barbearia'], auth.uid(), 'Prova Direta', 'prova-direta-3330', 'enterprise');
       GET DIAGNOSTICS n = ROW_COUNT;
       RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
     EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;

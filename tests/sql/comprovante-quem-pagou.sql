@@ -28,8 +28,8 @@ BEGIN
   INSERT INTO auth.users (id, email) VALUES
     (v_dona, 'quem-pagou-dona-' || v_dona || '@teste.invalid'), (v_a, 'qp-a-' || v_a || '@teste.invalid'),
     (v_b, 'qp-b-' || v_b || '@teste.invalid'), (v_c, 'qp-c-' || v_c || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Estúdio QP', 'prova-qp-' || replace(v_dona::text, '-', '')) RETURNING id INTO v_loja;
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Estúdio QP', 'prova-qp-' || replace(v_dona::text, '-', '')) RETURNING id INTO v_loja;
   INSERT INTO public.professionals (shop_id, name, user_id, active) VALUES (v_loja, 'Ana', v_dona, true) RETURNING id INTO v_prof;
   INSERT INTO public.services (shop_id, name, price, duration_minutes) VALUES (v_loja, 'Corte', 80, 60) RETURNING id INTO v_serv;
   INSERT INTO public.clients (shop_id, name, phone, auth_user_id)

@@ -32,15 +32,15 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email, email_confirmed_at)
   SELECT u, 'prova-cps-' || u || '@teste.invalid', now() FROM unnest(ARRAY[v_dona, v_adm, v_func, v_dona2, v_nova, v_fk]) AS u;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (v_dona, 'Prova CPS', 'prova-cps-' || replace(v_dona::text, '-', ''), now() + interval '10 days', 'America/Sao_Paulo')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova CPS', 'prova-cps-' || replace(v_dona::text, '-', ''), now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (v_dona2, 'Prova CPS 2', 'prova-cps2-' || replace(v_dona2::text, '-', ''), now() + interval '10 days', 'America/Sao_Paulo')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona2, 'Prova CPS 2', 'prova-cps2-' || replace(v_dona2::text, '-', ''), now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja2;
   -- a segunda loja da MESMA dona: destino de quem tenta levar uma ficha com conta
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (v_dona, 'Prova CPS 3', 'prova-cps3-' || replace(v_dona::text, '-', ''), now() + interval '10 days', 'America/Sao_Paulo')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova CPS 3', 'prova-cps3-' || replace(v_dona::text, '-', ''), now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja3;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, v_dona, 'owner'), (v_loja, v_adm, 'admin'), (v_loja, v_func, 'professional'),

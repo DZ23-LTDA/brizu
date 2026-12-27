@@ -45,13 +45,13 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
   VALUES (v_dona, 'prova-reserva-contato-' || v_dona || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Prova reserva contato', 'prova-reserva-contato-' || replace(v_dona::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova reserva contato', 'prova-reserva-contato-' || replace(v_dona::text, '-', ''))
   RETURNING id INTO v_loja;
   INSERT INTO auth.users (id, email)
   VALUES (v_dona2, 'prova-reserva-contato-' || v_dona2 || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona2, 'Prova reserva contato (outra)', 'prova-reserva-contato-' || replace(v_dona2::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona2, 'Prova reserva contato (outra)', 'prova-reserva-contato-' || replace(v_dona2::text, '-', ''))
   RETURNING id INTO v_outra_loja;
   INSERT INTO public.professionals (shop_id, name, user_id)
   VALUES (v_loja, 'Prova reserva contato (dona)', v_dona)

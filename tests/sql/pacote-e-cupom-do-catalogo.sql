@@ -26,8 +26,8 @@ GRANT EXECUTE ON FUNCTION pg_temp.confere(boolean, text), pg_temp.tenta(text) TO
 INSERT INTO auth.users (id, instance_id, aud, role, email, email_confirmed_at, created_at, updated_at) VALUES
   ('00000000-0000-4000-8000-0000003371a1', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'dona-3371@teste.invalid', now(), now(), now()),
   ('00000000-0000-4000-8000-0000003371a3', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'gerente-3371@teste.invalid', now(), now(), now());
-INSERT INTO public.shops (id, owner_id, name, slug, plan_status, trial_ends_at) VALUES
-  ('00000000-0000-4000-8000-0000003371b1', '00000000-0000-4000-8000-0000003371a1', 'Prova 3371 A', 'prova-3371-a', 'active', now() + interval '10 days');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan_status, trial_ends_at) VALUES
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-0000003371b1', '00000000-0000-4000-8000-0000003371a1', 'Prova 3371 A', 'prova-3371-a', 'active', now() + interval '10 days');
 INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
   ('00000000-0000-4000-8000-0000003371b1', '00000000-0000-4000-8000-0000003371a3', 'manager');
 INSERT INTO public.clients (id, shop_id, name, phone) VALUES

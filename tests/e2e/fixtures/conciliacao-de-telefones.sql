@@ -72,9 +72,9 @@ BEGIN
   PERFORM pg_temp.e2e_login_por_senha(v_recepcao, 'e2e-conciliacao-recepcao@teste.invalid', v_senha, true);
 
   INSERT INTO public.shops
-    (id, owner_id, name, slug, business_type, address, city, state, phone,
+    (ramos, id, owner_id, name, slug, business_type, address, city, state, phone,
      plan_status, trial_ends_at, timezone, marketplace_visible, bookings_enabled)
-  VALUES (v_loja, v_dona, 'CI E2E Conciliação ' || v_token, 'e2e-conciliacao-de-telefones', 'barbearia',
+  VALUES (ARRAY['barbearia'], v_loja, v_dona, 'CI E2E Conciliação ' || v_token, 'e2e-conciliacao-de-telefones', 'barbearia',
           'Rua do E2E, 800', 'Brasília', 'DF', '61900000061',
           'active', now() + interval '10 days', 'America/Sao_Paulo', true, true);
   INSERT INTO public.shop_members (shop_id, user_id, role)

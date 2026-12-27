@@ -39,15 +39,15 @@ BEGIN
   INSERT INTO auth.users (id, email)
   SELECT u, 'prova-troca-' || u || '@teste.invalid'
     FROM unnest(ARRAY[v_dona, v_recep, v_beto_u, v_colega_u, v_dona_b, v_dona_s]) AS u;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona, 'Prova troca A', 'prova-troca-a-' || replace(v_dona::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova troca A', 'prova-troca-a-' || replace(v_dona::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona_b, 'Prova troca B', 'prova-troca-b-' || replace(v_dona_b::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona_b, 'Prova troca B', 'prova-troca-b-' || replace(v_dona_b::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_loja_b;
   -- loja S: nenhum vínculo profissional-serviço cadastrado
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona_s, 'Prova troca S', 'prova-troca-s-' || replace(v_dona_s::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona_s, 'Prova troca S', 'prova-troca-s-' || replace(v_dona_s::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_loja_s;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, v_dona, 'owner'), (v_loja, v_recep, 'reception'), (v_loja, v_beto_u, 'professional'),

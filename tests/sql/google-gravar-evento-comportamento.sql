@@ -39,8 +39,8 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
   VALUES (v_dona, 'prova-gravar-evento-' || v_dona || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Prova gravar evento', 'prova-gravar-evento-' || replace(v_dona::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova gravar evento', 'prova-gravar-evento-' || replace(v_dona::text, '-', ''))
   RETURNING id INTO v_loja;
   INSERT INTO public.professionals (shop_id, name, user_id)
   VALUES (v_loja, 'Prova gravar evento (dona)', v_dona)

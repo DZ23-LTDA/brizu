@@ -170,10 +170,10 @@ psql_db <<SQL >/dev/null
 INSERT INTO auth.users (id, email, aud, role, instance_id, email_confirmed_at)
 VALUES ('$DONO_REAL', 'prova-remover-d8-real@exemplo.test', 'authenticated', 'authenticated',
         '00000000-0000-0000-0000-000000000000', now());
-INSERT INTO public.shops (id, owner_id, name, slug, business_type, city, state)
-VALUES ('$REAL', '$DONO_REAL', 'Studio Exemplo Vazio', 'prova-remover-studio-real', 'barbearia',
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, business_type, city, state)
+VALUES (ARRAY['barbearia'], '$REAL', '$DONO_REAL', 'Studio Exemplo Vazio', 'prova-remover-studio-real', 'barbearia',
         'Brasília', 'DF'),
-       ('$OUTRA', '$DONO_REAL', 'Studio Exemplo Vazio', 'e2e-homologacao-vazia-$T2', 'barbearia',
+       (ARRAY['barbearia'], '$OUTRA', '$DONO_REAL', 'Studio Exemplo Vazio', 'e2e-homologacao-vazia-$T2', 'barbearia',
         'Brasília', 'DF');
 UPDATE public.shops SET source_url = 'https://e2e.exemplo.test/vazia/$T2' WHERE id = '$OUTRA';
 SQL

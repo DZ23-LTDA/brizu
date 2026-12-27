@@ -41,7 +41,7 @@ $DB >/dev/null <<SQL
 begin;
 set local session_replication_role = replica;
 insert into auth.users (id, email) values ('$DONA', 'conc-resposta-atendimento@teste.invalid');
-insert into public.shops (id, owner_id, name, slug) values ('$LOJA', '$DONA', 'Conc resposta', 'conc-resposta-atendimento');
+insert into public.shops (ramos, id, owner_id, name, slug) values (ARRAY['barbearia'], '$LOJA', '$DONA', 'Conc resposta', 'conc-resposta-atendimento');
 insert into public.whatsapp_conversations (id, shop_id, phone, pipeline_status, assigned_to)
 values ('$CONVERSA', '$LOJA', '5511955553386', 'human_active', '$DONA');
 commit;

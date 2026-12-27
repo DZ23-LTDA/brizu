@@ -49,8 +49,8 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
   VALUES (v_dona, 'prova-renovacao-google-' || v_dona || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Prova renovação Google', 'prova-renovacao-google-' || replace(v_dona::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova renovação Google', 'prova-renovacao-google-' || replace(v_dona::text, '-', ''))
   RETURNING id INTO v_loja;
   SET LOCAL session_replication_role = origin;
   -- as conexões que já existem no banco local esperam (só nesta transação)

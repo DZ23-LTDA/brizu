@@ -43,8 +43,8 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email, email_confirmed_at)
   SELECT u, 'prova-3391-' || u || '@teste.invalid', now() FROM unnest(ARRAY[v_dona, v_paga, v_fica]) u;
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
-  VALUES (v_dona, 'Prova 3391', 'prova-3391-' || replace(v_dona::text, '-', ''), 'active', now() + interval '7 days', 'America/Sao_Paulo')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova 3391', 'prova-3391-' || replace(v_dona::text, '-', ''), 'active', now() + interval '7 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja, v_dona, 'owner');
   INSERT INTO public.professionals (shop_id, name, user_id) VALUES (v_loja, 'Dona 3391', v_dona) RETURNING id INTO f_dona;

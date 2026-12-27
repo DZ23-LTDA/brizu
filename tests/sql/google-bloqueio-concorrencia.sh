@@ -134,9 +134,9 @@ DA_VEZ=1
 LOJA=$(reg_db <<SQL | tail -1
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, email) VALUES ('$DONO', '$EMAIL'), ('$CLI', '$EMAIL_CLI');
-INSERT INTO public.shops (owner_id, name, slug, timezone, marketplace_visible, plan_status,
+INSERT INTO public.shops (ramos, owner_id, name, slug, timezone, marketplace_visible, plan_status,
                           bookings_enabled, city)
-VALUES ('$DONO', 'Conc Google', '$SLUG', 'America/Sao_Paulo', true, 'active', true, 'Prova')
+VALUES (ARRAY['barbearia'], '$DONO', 'Conc Google', '$SLUG', 'America/Sao_Paulo', true, 'active', true, 'Prova')
 RETURNING id \gset
 INSERT INTO public.professionals (id, shop_id, name, active) VALUES ('$PROF', :'id', 'Conc Google', true);
 INSERT INTO public.services (id, shop_id, name, price, duration_minutes, active, public_visible)

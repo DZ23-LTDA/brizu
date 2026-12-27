@@ -164,10 +164,10 @@ CREATE FUNCTION pg_temp.loja_pronta(_slug text, _cidade text) RETURNS void
 LANGUAGE plpgsql AS $$
 DECLARE _id uuid := gen_random_uuid(); _svc uuid := gen_random_uuid(); _pro uuid := gen_random_uuid();
 BEGIN
-  INSERT INTO public.shops (id, owner_id, name, slug, timezone, business_type, marketplace_visible,
+  INSERT INTO public.shops (ramos, id, owner_id, name, slug, timezone, business_type, marketplace_visible,
                             plan_status, bookings_enabled, trial_ends_at, city, state, address,
                             seo_indexable)
-  VALUES (_id, '00000000-0000-4000-8000-00000000f001', 'Prova ' || _slug, _slug, 'America/Sao_Paulo',
+  VALUES (ARRAY['barbearia'], _id, '00000000-0000-4000-8000-00000000f001', 'Prova ' || _slug, _slug, 'America/Sao_Paulo',
           'barbearia', true, 'active', true, now() + interval '30 days', _cidade, 'SP',
           'Rua da Prova, 2', false);
   INSERT INTO public.services (id, shop_id, name, price, duration_minutes, active, public_visible)

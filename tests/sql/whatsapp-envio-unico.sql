@@ -23,9 +23,9 @@ SET LOCAL session_replication_role = replica;
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-4000-8000-00000000f301', 'dona-a-1900@teste.invalid'),
   ('00000000-0000-4000-8000-00000000f302', 'dona-b-1900@teste.invalid');
-INSERT INTO public.shops (id, owner_id, name, slug, timezone) VALUES
-  ('00000000-0000-4000-8000-00000000f310', '00000000-0000-4000-8000-00000000f301', 'Loja A 1900', 'loja-a-1900', 'America/Sao_Paulo'),
-  ('00000000-0000-4000-8000-00000000f311', '00000000-0000-4000-8000-00000000f302', 'Loja B 1900', 'loja-b-1900', 'America/Sao_Paulo');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, timezone) VALUES
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-00000000f310', '00000000-0000-4000-8000-00000000f301', 'Loja A 1900', 'loja-a-1900', 'America/Sao_Paulo'),
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-00000000f311', '00000000-0000-4000-8000-00000000f302', 'Loja B 1900', 'loja-b-1900', 'America/Sao_Paulo');
 SET LOCAL session_replication_role = origin;
 
 -- 0) ACL

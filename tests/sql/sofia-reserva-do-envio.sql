@@ -64,8 +64,8 @@ DECLARE
   v_conversa uuid;
 BEGIN
   INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dono, 'prova-r50e-' || v_dono || '@teste.invalid', now());
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, ai_auto_reply_enabled)
-  VALUES (v_dono, 'Prova R50 envio', 'prova-r50e-' || replace(v_dono::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, ai_auto_reply_enabled)
+  VALUES (ARRAY['barbearia'], v_dono, 'Prova R50 envio', 'prova-r50e-' || replace(v_dono::text, '-', ''),
           now() + interval '10 days', true)
   RETURNING id INTO v_loja;
   INSERT INTO prova VALUES ('dono', v_dono), ('loja', v_loja);

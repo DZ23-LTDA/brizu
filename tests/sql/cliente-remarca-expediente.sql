@@ -71,8 +71,8 @@ BEGIN
   INSERT INTO auth.users (id, email) VALUES
     (v_dona, 'prova-expediente-dona-' || v_dona || '@teste.invalid'),
     (v_u1, 'prova-expediente-u1-' || v_u1 || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug, timezone)
-  VALUES (v_dona, 'Prova expediente', 'prova-expediente-' || replace(v_dona::text, '-', ''), v_tz)
+  INSERT INTO public.shops (ramos, owner_id, name, slug, timezone)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova expediente', 'prova-expediente-' || replace(v_dona::text, '-', ''), v_tz)
   RETURNING id INTO v_loja;
   INSERT INTO public.services (shop_id, name, price, duration_minutes) VALUES (v_loja, 'Corte', 80, 60)
   RETURNING id INTO v_serv;

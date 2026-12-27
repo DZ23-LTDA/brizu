@@ -49,8 +49,8 @@ BEGIN
     INSERT INTO ids VALUES (n, v);
   END LOOP;
   SET LOCAL session_replication_role = origin;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (pg_temp.id('dona'), 'Prova Livro', 'prova-livro-' || gen_random_uuid(), now() + interval '10 days', 'America/Sao_Paulo')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], pg_temp.id('dona'), 'Prova Livro', 'prova-livro-' || gen_random_uuid(), now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja;
   INSERT INTO ids VALUES ('loja', v_loja);
   INSERT INTO public.shop_members (shop_id, user_id, role)

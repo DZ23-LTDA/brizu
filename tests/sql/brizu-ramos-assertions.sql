@@ -99,8 +99,8 @@ RESET ROLE;
 -- o motor Beleza é recusado até para o servidor (a API não insere: estabelecimento-so-pelo-servidor.sql)
 DO $teste$
 BEGIN
-  INSERT INTO public.shops (owner_id, name, slug, business_type)
-  VALUES ('00000000-0000-4000-8000-0000000000a1', 'Direto', 'direto-salao', 'salao');
+  INSERT INTO public.shops (ramos, owner_id, name, slug, business_type)
+  VALUES (ARRAY['barbearia'], '00000000-0000-4000-8000-0000000000a1', 'Direto', 'direto-salao', 'salao');
   RAISE EXCEPTION 'aceitou loja nova no motor Beleza';
 EXCEPTION WHEN check_violation THEN NULL;
 END;

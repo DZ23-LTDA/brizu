@@ -64,14 +64,14 @@ BEGIN
     INSERT INTO ids VALUES (q, gen_random_uuid());
     INSERT INTO auth.users (id, email) VALUES (pg_temp.id(q), 'prova-semanal-' || pg_temp.id(q) || '@teste.invalid');
   END LOOP;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (pg_temp.id('dona'), 'Prova Semanal A', 'prova-semanal-a-' || pg_temp.id('dona'), now() + interval '10 days', 'America/Sao_Paulo')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], pg_temp.id('dona'), 'Prova Semanal A', 'prova-semanal-a-' || pg_temp.id('dona'), now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (pg_temp.id('dona_b'), 'Prova Semanal B', 'prova-semanal-b-' || pg_temp.id('dona_b'), now() + interval '10 days', 'America/Sao_Paulo')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], pg_temp.id('dona_b'), 'Prova Semanal B', 'prova-semanal-b-' || pg_temp.id('dona_b'), now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja_b;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (pg_temp.id('dona'), 'Prova Semanal RO', 'prova-semanal-ro-' || pg_temp.id('dona'), now() - interval '60 days', 'America/Sao_Paulo')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], pg_temp.id('dona'), 'Prova Semanal RO', 'prova-semanal-ro-' || pg_temp.id('dona'), now() - interval '60 days', 'America/Sao_Paulo')
   RETURNING id INTO v_ro;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, pg_temp.id('dona'), 'owner'), (v_loja, pg_temp.id('admin'), 'admin'),

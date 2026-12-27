@@ -115,8 +115,8 @@ R=$(reg_db -q <<SQL | tail -1
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, email, email_confirmed_at) VALUES ('$DONA', 'conc-conta-dona@teste.invalid', now()),
   ('$ADM', 'conc-conta-adm@teste.invalid', now()), ('$PROF', 'conc-conta-prof@teste.invalid', now());
-INSERT INTO public.shops (id, owner_id, name, slug, trial_ends_at, timezone)
-VALUES ('$LOJA', '$DONA', 'Conc Conta', '$SLUG', now() + interval '10 days', 'America/Sao_Paulo');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, trial_ends_at, timezone)
+VALUES (ARRAY['barbearia'], '$LOJA', '$DONA', 'Conc Conta', '$SLUG', now() + interval '10 days', 'America/Sao_Paulo');
 INSERT INTO public.shop_members (shop_id, user_id, role) VALUES ('$LOJA', '$DONA', 'owner'), ('$LOJA', '$ADM', 'admin');
 INSERT INTO public.professionals (id, shop_id, name) VALUES ('$F1', '$LOJA', 'Ficha 1'), ('$F2', '$LOJA', 'Ficha 2');
 SET session_replication_role = origin;

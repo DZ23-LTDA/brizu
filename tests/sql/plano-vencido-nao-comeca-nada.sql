@@ -8,12 +8,12 @@ INSERT INTO p SELECT l||'_'||k, gen_random_uuid() FROM unnest(array['teste','pla
 SET LOCAL session_replication_role = replica;
 INSERT INTO auth.users(id,instance_id,aud,role,email,email_confirmed_at,created_at,updated_at)
  SELECT v,'00000000-0000-0000-0000-000000000000','authenticated','authenticated',k||'-3395@teste.invalid',now(),now(),now() FROM p WHERE k ~ '_(dona|equipe|nova|cliente)$';
-INSERT INTO public.shops(id,owner_id,name,slug,plan,plan_status,trial_ends_at,plan_expires_at,timezone,business_type,bookings_enabled)
- VALUES (pg_temp.v('teste_loja'),pg_temp.v('teste_dona'),'Teste vencido','prova-3395-teste','free','active',now()-interval '10 days',NULL,'America/Sao_Paulo','barbearia',true),
-        (pg_temp.v('plano_loja'),pg_temp.v('plano_dona'),'Plano vencido','prova-3395-plano','pro','past_due',now()-interval '60 days',now()-interval '10 days','America/Sao_Paulo','barbearia',true),
-        (pg_temp.v('ativa_loja'),pg_temp.v('ativa_dona'),'Em dia','prova-3395-ativa','pro','active',now()-interval '60 days',now()+interval '20 days','America/Sao_Paulo','barbearia',true),
-        (pg_temp.v('suspensa_loja'),pg_temp.v('suspensa_dona'),'Suspenso','prova-3395-suspensa','pro','active',now()-interval '60 days',now()+interval '20 days','America/Sao_Paulo','barbearia',true),
-        (pg_temp.v('bloqueada_loja'),pg_temp.v('bloqueada_dona'),'Bloqueado','prova-3395-bloqueada','pro','active',now()-interval '60 days',now()+interval '20 days','America/Sao_Paulo','barbearia',true);
+INSERT INTO public.shops(ramos, id,owner_id,name,slug,plan,plan_status,trial_ends_at,plan_expires_at,timezone,business_type,bookings_enabled)
+ VALUES (ARRAY['barbearia'], pg_temp.v('teste_loja'),pg_temp.v('teste_dona'),'Teste vencido','prova-3395-teste','free','active',now()-interval '10 days',NULL,'America/Sao_Paulo','barbearia',true),
+        (ARRAY['barbearia'], pg_temp.v('plano_loja'),pg_temp.v('plano_dona'),'Plano vencido','prova-3395-plano','pro','past_due',now()-interval '60 days',now()-interval '10 days','America/Sao_Paulo','barbearia',true),
+        (ARRAY['barbearia'], pg_temp.v('ativa_loja'),pg_temp.v('ativa_dona'),'Em dia','prova-3395-ativa','pro','active',now()-interval '60 days',now()+interval '20 days','America/Sao_Paulo','barbearia',true),
+        (ARRAY['barbearia'], pg_temp.v('suspensa_loja'),pg_temp.v('suspensa_dona'),'Suspenso','prova-3395-suspensa','pro','active',now()-interval '60 days',now()+interval '20 days','America/Sao_Paulo','barbearia',true),
+        (ARRAY['barbearia'], pg_temp.v('bloqueada_loja'),pg_temp.v('bloqueada_dona'),'Bloqueado','prova-3395-bloqueada','pro','active',now()-interval '60 days',now()+interval '20 days','America/Sao_Paulo','barbearia',true);
 UPDATE public.shops SET suspensa_em=now() WHERE id=pg_temp.v('suspensa_loja');
 INSERT INTO public.subscription_overrides(shop_id,new_plan,action,source,reason,granted_by,active) VALUES(pg_temp.v('bloqueada_loja'),'free','block','manual','prova',pg_temp.v('bloqueada_dona'),true);
 INSERT INTO public.shop_members(shop_id,user_id,role) SELECT pg_temp.v(l||'_loja'),pg_temp.v(l||'_dona'),'owner'::public.member_role FROM unnest(array['teste','plano','ativa','suspensa','bloqueada']) l

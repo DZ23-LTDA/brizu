@@ -45,9 +45,9 @@ INSERT INTO auth.users (id, instance_id, aud, role, email, email_confirmed_at, c
 INSERT INTO public.user_roles (user_id, role) VALUES
   ('00000000-0000-4000-8000-0000000000c4', 'super_admin');
 
-INSERT INTO public.shops (id, owner_id, name, slug, plan_status) VALUES
-  ('00000000-0000-4000-8000-0000000000d7', '00000000-0000-4000-8000-0000000000c1', 'Cartao A', 'verif-cartao-a', 'active'),
-  ('00000000-0000-4000-8000-0000000000d8', '00000000-0000-4000-8000-0000000000c1', 'Cartao B', 'verif-cartao-b', 'active');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan_status) VALUES
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-0000000000d7', '00000000-0000-4000-8000-0000000000c1', 'Cartao A', 'verif-cartao-a', 'active'),
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-0000000000d8', '00000000-0000-4000-8000-0000000000c1', 'Cartao B', 'verif-cartao-b', 'active');
 
 INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
   ('00000000-0000-4000-8000-0000000000d7', '00000000-0000-4000-8000-0000000000c2', 'reception'),

@@ -10,12 +10,12 @@ DECLARE
 BEGIN
   INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dona, 'telefone-3352@teste.invalid', now());
   -- 'publicado' está nas duas listas; 'importado' só em marketplace_shops, que não separa o reivindicado
-  INSERT INTO public.shops (owner_id, name, slug, business_type, address, city, state, phone, plan_status,
+  INSERT INTO public.shops (ramos, owner_id, name, slug, business_type, address, city, state, phone, plan_status,
                             claim_status, marketplace_visible, bookings_enabled)
   VALUES
-    (v_dona, 'Prova 3352 a', 'prova-3352-publicado', 'barbearia', 'Rua 1', 'Brasília', 'DF', '61933520001', 'active', 'claimed',  true,  true),
-    (v_dona, 'Prova 3352 b', 'prova-3352-importado', 'barbearia', 'Rua 2', 'Brasília', 'DF', '61933520002', 'active', 'imported', true,  true),
-    (v_dona, 'Prova 3352 c', 'prova-3352-oculto',    'barbearia', 'Rua 3', 'Brasília', 'DF', '61933520003', 'active', 'claimed',  false, true);
+    (ARRAY['barbearia'], v_dona, 'Prova 3352 a', 'prova-3352-publicado', 'barbearia', 'Rua 1', 'Brasília', 'DF', '61933520001', 'active', 'claimed',  true,  true),
+    (ARRAY['barbearia'], v_dona, 'Prova 3352 b', 'prova-3352-importado', 'barbearia', 'Rua 2', 'Brasília', 'DF', '61933520002', 'active', 'imported', true,  true),
+    (ARRAY['barbearia'], v_dona, 'Prova 3352 c', 'prova-3352-oculto',    'barbearia', 'Rua 3', 'Brasília', 'DF', '61933520003', 'active', 'claimed',  false, true);
   UPDATE private.brizu_prontidao_loja p SET pronta = true, reavaliar_em = now() + interval '1 hour'
     FROM public.shops s WHERE s.id = p.shop_id AND s.slug LIKE 'prova-3352-%';
 END $$;

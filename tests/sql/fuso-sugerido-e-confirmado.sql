@@ -93,8 +93,8 @@ BEGIN
   INSERT INTO auth.users (id, email)
   SELECT u, 'prova-3260-' || u || '@teste.invalid'
     FROM unnest(ARRAY[v_dona, v_admin, v_gerente, v_recepcao, v_outra]) AS u;
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone, city, state, codigo_ibge)
-  VALUES (v_dona, 'Prova 3260', 'prova-3260-' || replace(v_dona::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone, city, state, codigo_ibge)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova 3260', 'prova-3260-' || replace(v_dona::text, '-', ''),
           'active', now() + interval '7 days', 'America/Sao_Paulo', 'São Paulo', 'SP', 3550308)
   RETURNING id INTO v_loja;
   INSERT INTO public.shop_members (shop_id, user_id, role)
@@ -113,7 +113,7 @@ BEGIN
     'UPDATE public.shops SET fuso_escolhido = ''America/Sao_Paulo'', fuso_confirmado_em = now() WHERE id = %L', v_loja)),
     'erro:42501');
   PERFORM pg_temp.confere('no cadastro', pg_temp.tenta(v_outra, format(
-    'INSERT INTO public.shops (owner_id, name, slug, fuso_escolhido) VALUES (%L, ''X 3260'', %L, ''America/Sao_Paulo'')',
+    'INSERT INTO public.shops (ramos, owner_id, name, slug, fuso_escolhido) VALUES (ARRAY[''barbearia''], %L, ''X 3260'', %L, ''America/Sao_Paulo'')',
     v_outra, 'x-3260-' || replace(v_outra::text, '-', ''))), 'erro:42501');
   PERFORM pg_temp.confere('ninguém gravou', pg_temp.estado(v_loja), 'nulo|false|America/Sao_Paulo');
 

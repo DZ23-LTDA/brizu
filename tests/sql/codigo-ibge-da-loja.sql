@@ -76,8 +76,8 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email, email_confirmed_at)
   SELECT u, 'prova-2730-' || u || '@teste.invalid', now() FROM unnest(ARRAY[v_dona, v_outra]) AS u;
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
-  VALUES (v_dona, 'Prova 2730', 'prova-2730-' || replace(v_dona::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova 2730', 'prova-2730-' || replace(v_dona::text, '-', ''),
           'active', now() + interval '7 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja;
   SET LOCAL session_replication_role = origin;
@@ -199,8 +199,8 @@ BEGIN
 
   -- 7) loja nova, criada pelo servidor (gatilho no INSERT): casa e põe o nome oficial
   PERFORM pg_temp.como(v_outra, 'service_role');
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone, city, state)
-  VALUES (v_outra, 'Prova 2730 B', 'prova-2730-b-' || replace(v_outra::text, '-', ''), 'active',
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone, city, state)
+  VALUES (ARRAY['barbearia'], v_outra, 'Prova 2730 B', 'prova-2730-b-' || replace(v_outra::text, '-', ''), 'active',
           now() + interval '7 days', 'America/Sao_Paulo', 'campinas', 'sp')
   RETURNING coalesce(codigo_ibge::text, 'nulo') || '|' || city || '|' || state INTO v_res;
   PERFORM pg_temp.volta();

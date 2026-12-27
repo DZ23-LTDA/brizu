@@ -256,8 +256,8 @@ BEGIN
   INSERT INTO auth.users (id, email)
   SELECT u, 'prova-lgpd-descarte-' || u || '@teste.invalid' FROM unnest(ARRAY[v_sa, v_g, v_d]) AS u;
   INSERT INTO public.user_roles (user_id, role) VALUES (v_sa, 'super_admin');
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_d, 'Prova Descarte', 'prova-descarte-' || replace(v_sa::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_d, 'Prova Descarte', 'prova-descarte-' || replace(v_sa::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_l;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_l, v_g, 'manager');
   INSERT INTO ids VALUES ('sa', v_sa), ('g', v_g), ('l', v_l);

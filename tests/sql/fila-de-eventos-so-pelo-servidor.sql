@@ -40,8 +40,8 @@ BEGIN
     FROM ids WHERE nome NOT IN ('loja', 'evento');
   SET LOCAL session_replication_role = origin;
 END $$;
-INSERT INTO public.shops (id, owner_id, name, slug)
-SELECT l.id, d.id, 'Prova 3332', 'prova-3332-' || replace(l.id::text, '-', '')
+INSERT INTO public.shops (ramos, id, owner_id, name, slug)
+SELECT ARRAY['barbearia'], l.id, d.id, 'Prova 3332', 'prova-3332-' || replace(l.id::text, '-', '')
   FROM ids l, ids d WHERE l.nome = 'loja' AND d.nome = 'owner';
 INSERT INTO public.shop_members (shop_id, user_id, role)
 SELECT l.id, p.id, p.nome::public.member_role FROM ids l, ids p WHERE l.nome = 'loja' AND p.nome NOT IN ('loja', 'evento')

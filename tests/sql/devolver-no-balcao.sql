@@ -77,10 +77,10 @@ BEGIN
     INSERT INTO public.profiles (id, full_name) VALUES (pg_temp.id(q), 'Prova ' || q) ON CONFLICT (id) DO UPDATE SET full_name = excluded.full_name;
   END LOOP;
   SET LOCAL session_replication_role = origin;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (pg_temp.id('dona'), 'Prova Balcão', 'prova-balcao-' || replace(pg_temp.id('dona')::text, '-', ''), now() + interval '10 days', 'America/Sao_Paulo') RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (pg_temp.id('dona2'), 'Prova Balcão 2', 'prova-balcao-' || replace(pg_temp.id('dona2')::text, '-', ''), now() + interval '10 days', 'America/Sao_Paulo') RETURNING id INTO v_loja2;
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], pg_temp.id('dona'), 'Prova Balcão', 'prova-balcao-' || replace(pg_temp.id('dona')::text, '-', ''), now() + interval '10 days', 'America/Sao_Paulo') RETURNING id INTO v_loja;
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], pg_temp.id('dona2'), 'Prova Balcão 2', 'prova-balcao-' || replace(pg_temp.id('dona2')::text, '-', ''), now() + interval '10 days', 'America/Sao_Paulo') RETURNING id INTO v_loja2;
   INSERT INTO ids VALUES ('loja', v_loja), ('loja2', v_loja2);
   INSERT INTO public.shop_members (shop_id, user_id, role)
   VALUES (v_loja, pg_temp.id('dona'), 'owner'), (v_loja, pg_temp.id('socia'), 'owner'), (v_loja, pg_temp.id('admin'), 'admin'), (v_loja, pg_temp.id('gerente'), 'manager'),

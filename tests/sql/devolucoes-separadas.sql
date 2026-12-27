@@ -62,11 +62,11 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email) SELECT i.id, 'prova-devolucoes-' || i.id || '@teste.invalid' FROM ids i;
   INSERT INTO public.user_roles (user_id, role) VALUES (pg_temp.id('plataforma'), 'super_admin');
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
-  VALUES (pg_temp.id('dona'), 'Prova Devoluções A', 'prova-devolucoes-a-' || replace(pg_temp.id('dona')::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], pg_temp.id('dona'), 'Prova Devoluções A', 'prova-devolucoes-a-' || replace(pg_temp.id('dona')::text, '-', ''),
           'active', now() + interval '10 days', 'America/Manaus') RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at)
-  VALUES (pg_temp.id('dona_b'), 'Prova Devoluções B', 'prova-devolucoes-b-' || replace(pg_temp.id('dona_b')::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at)
+  VALUES (ARRAY['barbearia'], pg_temp.id('dona_b'), 'Prova Devoluções B', 'prova-devolucoes-b-' || replace(pg_temp.id('dona_b')::text, '-', ''),
           'active', now() + interval '10 days') RETURNING id INTO v_loja_b;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, pg_temp.id('dona'), 'owner'), (v_loja, pg_temp.id('socia'), 'owner'), (v_loja, pg_temp.id('admin'), 'admin'),

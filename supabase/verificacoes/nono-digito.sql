@@ -49,9 +49,9 @@ INSERT INTO auth.users (id, instance_id, aud, role, email, email_confirmed_at, c
 SELECT pg_temp.id(n), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
        'nono-' || n || '@teste.invalid', now(), now(), now()
   FROM unnest(ARRAY[1, 2, 10, 11]) AS n;
-INSERT INTO public.shops (id, owner_id, name, slug, plan_status, timezone) VALUES
-  (pg_temp.id(100), pg_temp.id(1), 'Nono A', 'verif-nono-a', 'active', 'America/Sao_Paulo'),
-  (pg_temp.id(200), pg_temp.id(2), 'Nono B', 'verif-nono-b', 'active', 'America/Sao_Paulo');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan_status, timezone) VALUES
+  (ARRAY['barbearia'], pg_temp.id(100), pg_temp.id(1), 'Nono A', 'verif-nono-a', 'active', 'America/Sao_Paulo'),
+  (ARRAY['barbearia'], pg_temp.id(200), pg_temp.id(2), 'Nono B', 'verif-nono-b', 'active', 'America/Sao_Paulo');
 
 DROP INDEX public.clients_shop_fone_nacional_uniq;
 SET LOCAL session_replication_role = replica;

@@ -59,11 +59,11 @@ BEGIN
     (v_dona, 'prova-atend-' || v_dona || '@teste.invalid', now()), (v_ana, 'prova-atend-' || v_ana || '@teste.invalid', now()),
     (v_socia, 'prova-atend-' || v_socia || '@teste.invalid', now()), (v_gerente, 'prova-atend-' || v_gerente || '@teste.invalid', now());
   SET LOCAL session_replication_role = origin;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (v_dona, 'Prova Atendimento', 'prova-atend-' || replace(v_dona::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova Atendimento', 'prova-atend-' || replace(v_dona::text, '-', ''),
           now() + interval '10 days', 'America/Sao_Paulo') RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (v_dona, 'Prova Atendimento 2', 'prova-atend2-' || replace(v_dona::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova Atendimento 2', 'prova-atend2-' || replace(v_dona::text, '-', ''),
           now() + interval '10 days', 'America/Sao_Paulo') RETURNING id INTO v_outra;
   INSERT INTO public.shop_members (shop_id, user_id, role)
   VALUES (v_loja, v_dona, 'owner'), (v_outra, v_dona, 'owner'), (v_loja, v_ana, 'professional'),

@@ -54,8 +54,8 @@ DECLARE
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email) VALUES (v_dona, 'sofia-ro-' || v_dona || '@teste.invalid');
-  INSERT INTO public.shops (id, owner_id, name, slug, timezone, trial_ends_at, bookings_enabled, city)
-  VALUES (v_loja, v_dona, 'Sofia somente leitura', 'sofia-ro-' || v_loja, 'America/Sao_Paulo',
+  INSERT INTO public.shops (ramos, id, owner_id, name, slug, timezone, trial_ends_at, bookings_enabled, city)
+  VALUES (ARRAY['barbearia'], v_loja, v_dona, 'Sofia somente leitura', 'sofia-ro-' || v_loja, 'America/Sao_Paulo',
           now() + interval '20 days', true, 'Prova');
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja, v_dona, 'owner');
   INSERT INTO public.business_hours (shop_id, weekday, opens_at, closes_at, closed)

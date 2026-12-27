@@ -32,14 +32,14 @@ BEGIN
   INSERT INTO auth.users (id, email, email_confirmed_at)
   SELECT u, 'prova-vinculo-' || u || '@teste.invalid', now()
     FROM unnest(ARRAY[v_dona, v_cli, v_prof, v_mista, v_dona_b, v_dona_c, v_nova_c]) AS u;
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Prova vínculo A', 'prova-vinculo-a-' || replace(v_dona::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova vínculo A', 'prova-vinculo-a-' || replace(v_dona::text, '-', ''))
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona_b, 'Prova vínculo B', 'prova-vinculo-b-' || replace(v_dona_b::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona_b, 'Prova vínculo B', 'prova-vinculo-b-' || replace(v_dona_b::text, '-', ''))
   RETURNING id INTO v_loja_b;
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona_c, 'Prova vínculo C', 'prova-vinculo-c-' || replace(v_dona_c::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona_c, 'Prova vínculo C', 'prova-vinculo-c-' || replace(v_dona_c::text, '-', ''))
   RETURNING id INTO v_loja_c;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, v_dona, 'owner'), (v_loja_b, v_dona_b, 'owner'),

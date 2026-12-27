@@ -40,10 +40,10 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email) SELECT u, 'prova-3373-' || u || '@teste.invalid'
     FROM unnest(ARRAY[v_dona, v_admin, v_gerente, v_recep, v_ana, v_bia]) AS u;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (v_dona, 'Prova 3373', 'prova-3373-' || left(v_dona::text, 8), now() + interval '10 days', 'America/Sao_Paulo') RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (v_admin, 'Prova 3373 B', 'prova-3373-b-' || left(v_dona::text, 8), now() + interval '10 days', 'America/Sao_Paulo') RETURNING id INTO v_loja_b;
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova 3373', 'prova-3373-' || left(v_dona::text, 8), now() + interval '10 days', 'America/Sao_Paulo') RETURNING id INTO v_loja;
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_admin, 'Prova 3373 B', 'prova-3373-b-' || left(v_dona::text, 8), now() + interval '10 days', 'America/Sao_Paulo') RETURNING id INTO v_loja_b;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, v_dona, 'owner'), (v_loja, v_admin, 'admin'), (v_loja, v_gerente, 'manager'), (v_loja, v_recep, 'reception'),
     (v_loja, v_ana, 'professional'), (v_loja, v_bia, 'professional'), (v_loja_b, v_ana, 'professional');

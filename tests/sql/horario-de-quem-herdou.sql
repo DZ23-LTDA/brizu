@@ -19,8 +19,8 @@ BEGIN
   INSERT INTO auth.users (id, email, email_confirmed_at)
   SELECT u, 'hh-' || u || '@teste.invalid', now() FROM unnest(ARRAY[v_dona, v_b]) u;
   INSERT INTO private.brizu_cadastro_prova_canal (user_id, canal, valor) VALUES (v_b, 'phone', '11966665555');
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Estúdio HH', 'prova-hh-' || replace(v_dona::text, '-', '')) RETURNING id INTO v_loja;
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Estúdio HH', 'prova-hh-' || replace(v_dona::text, '-', '')) RETURNING id INTO v_loja;
   INSERT INTO public.professionals (shop_id, name, active) VALUES (v_loja, 'P', true) RETURNING id INTO v_prof;
   INSERT INTO public.services (shop_id, name, price, duration_minutes) VALUES (v_loja, 'Corte', 80, 60)
   RETURNING id INTO v_serv;

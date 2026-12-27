@@ -38,9 +38,9 @@ DELETE FROM private.brizu_cadastro_prova_canal WHERE user_id IN (pg_temp.id(10),
 INSERT INTO private.brizu_cadastro_prova_canal (user_id, canal, valor)
 SELECT pg_temp.id(v.n), 'phone', v.fone FROM (VALUES (10, '61990000010'), (11, '61990000011')) AS v(n, fone);
 
-INSERT INTO public.shops (id, owner_id, name, slug, plan_status, timezone) VALUES
-  (pg_temp.id(100), pg_temp.id(1), 'Portao A', 'verif-portao-a', 'active', 'America/Sao_Paulo'),
-  (pg_temp.id(200), pg_temp.id(6), 'Portao B', 'verif-portao-b', 'active', 'America/Sao_Paulo');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan_status, timezone) VALUES
+  (ARRAY['barbearia'], pg_temp.id(100), pg_temp.id(1), 'Portao A', 'verif-portao-a', 'active', 'America/Sao_Paulo'),
+  (ARRAY['barbearia'], pg_temp.id(200), pg_temp.id(6), 'Portao B', 'verif-portao-b', 'active', 'America/Sao_Paulo');
 INSERT INTO public.clients (id, shop_id, name, phone, auth_user_id) VALUES
   (pg_temp.id(1001), pg_temp.id(100), 'Cliente Dez', '61990000010', pg_temp.id(10)),
   (pg_temp.id(1002), pg_temp.id(100), 'Cliente Onze', '61990000011', pg_temp.id(11)),

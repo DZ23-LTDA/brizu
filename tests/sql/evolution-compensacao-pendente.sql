@@ -42,11 +42,11 @@ BEGIN
   INSERT INTO auth.users (id, email) VALUES
     (v_dona, 'prova-compensacao-pendente-' || v_dona || '@teste.invalid'),
     (v_dona2, 'prova-compensacao-pendente-' || v_dona2 || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug, whatsapp_instance_name)
-  VALUES (v_dona, 'Prova compensação pendente', 'prova-compensacao-pendente-' || replace(v_dona::text, '-', ''), NULL)
+  INSERT INTO public.shops (ramos, owner_id, name, slug, whatsapp_instance_name)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova compensação pendente', 'prova-compensacao-pendente-' || replace(v_dona::text, '-', ''), NULL)
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, whatsapp_instance_name)
-  VALUES (v_dona2, 'Prova compensação pendente (outra)', 'prova-compensacao-pendente-' || replace(v_dona2::text, '-', ''), 'prova-pend-2')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, whatsapp_instance_name)
+  VALUES (ARRAY['barbearia'], v_dona2, 'Prova compensação pendente (outra)', 'prova-compensacao-pendente-' || replace(v_dona2::text, '-', ''), 'prova-pend-2')
   RETURNING id INTO v_loja2;
   SET LOCAL session_replication_role = origin;
 

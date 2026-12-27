@@ -29,9 +29,9 @@ INSERT INTO public.profiles (id, full_name) VALUES
   ('00000000-0000-4000-8000-00000000e204', 'Outro'),
   ('00000000-0000-4000-8000-00000000e205', 'Pro X')
 ON CONFLICT (id) DO NOTHING;
-INSERT INTO public.shops (id, owner_id, name, slug, timezone, marketplace_visible, plan_status, bookings_enabled, city) VALUES
-  ('00000000-0000-4000-8000-00000000e210', '00000000-0000-4000-8000-00000000e201', 'Loja X 2010', 'loja-x-2010', 'America/Sao_Paulo', true, 'active', true, 'Prova'),
-  ('00000000-0000-4000-8000-00000000e211', '00000000-0000-4000-8000-00000000e202', 'Loja Y 2010', 'loja-y-2010', 'America/Sao_Paulo', false, 'active', true, 'Prova');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, timezone, marketplace_visible, plan_status, bookings_enabled, city) VALUES
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-00000000e210', '00000000-0000-4000-8000-00000000e201', 'Loja X 2010', 'loja-x-2010', 'America/Sao_Paulo', true, 'active', true, 'Prova'),
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-00000000e211', '00000000-0000-4000-8000-00000000e202', 'Loja Y 2010', 'loja-y-2010', 'America/Sao_Paulo', false, 'active', true, 'Prova');
 INSERT INTO public.professionals (id, shop_id, name, active, user_id, photo_url) VALUES
   ('00000000-0000-4000-8000-00000000e220', '00000000-0000-4000-8000-00000000e210', 'Pro X 2010', true,
    '00000000-0000-4000-8000-00000000e205', 'https://exemplo.invalid/foto-da-gerencia.jpg');

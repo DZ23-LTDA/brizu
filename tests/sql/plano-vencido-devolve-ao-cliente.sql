@@ -14,8 +14,8 @@ SET LOCAL session_replication_role = replica;
 INSERT INTO auth.users(id, instance_id, aud, role, email, email_confirmed_at, created_at, updated_at)
   SELECT v, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', k || '-3397@teste.invalid', now(), now(), now()
     FROM p WHERE k ~ '_(dona|recepcao)$';
-INSERT INTO public.shops(id, owner_id, name, slug, plan, plan_status, trial_ends_at, plan_expires_at, suspensa_em, timezone, created_at)
-  SELECT pg_temp.v(l || '_loja'), pg_temp.v(l || '_dona'), 'Prova ' || l, 'prova-3397-' || l,
+INSERT INTO public.shops(ramos, id, owner_id, name, slug, plan, plan_status, trial_ends_at, plan_expires_at, suspensa_em, timezone, created_at)
+  SELECT ARRAY['barbearia'], pg_temp.v(l || '_loja'), pg_temp.v(l || '_dona'), 'Prova ' || l, 'prova-3397-' || l,
          CASE l WHEN 'teste' THEN 'free' ELSE 'pro' END, CASE l WHEN 'plano' THEN 'past_due' ELSE 'active' END,
          now() - interval '10 days',
          CASE l WHEN 'teste' THEN NULL WHEN 'plano' THEN now() - interval '10 days' ELSE now() + interval '20 days' END,

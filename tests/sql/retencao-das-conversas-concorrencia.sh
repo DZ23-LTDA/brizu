@@ -34,7 +34,7 @@ $DB >/dev/null <<SQL
 begin;
 set local session_replication_role = replica;
 insert into auth.users (id, email) values ('$DONA', 'conc-retencao-conversas@teste.invalid');
-insert into public.shops (id, owner_id, name, slug) values ('$LOJA', '$DONA', 'Conc retenção', 'conc-retencao-conversas');
+insert into public.shops (ramos, id, owner_id, name, slug) values (ARRAY['barbearia'], '$LOJA', '$DONA', 'Conc retenção', 'conc-retencao-conversas');
 set local session_replication_role = origin;
 insert into public.whatsapp_conversations (id, shop_id, phone, contact_name)
 values ('$CONVERSA', '$LOJA', '5511955553367', 'Conc');

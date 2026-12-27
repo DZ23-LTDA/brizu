@@ -76,8 +76,8 @@ BEGIN
   INSERT INTO auth.users (id, email)
   SELECT u, 'prova-agendado-por-' || u || '@teste.invalid'
     FROM unnest(ARRAY[v_dona, v_z, v_f, v_o]) AS u;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona, 'Prova Agendado Por', 'prova-agendado-por-' || replace(v_dona::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova Agendado Por', 'prova-agendado-por-' || replace(v_dona::text, '-', ''),
           now() + interval '10 days')
   RETURNING id INTO v_loja;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja, v_dona, 'owner')

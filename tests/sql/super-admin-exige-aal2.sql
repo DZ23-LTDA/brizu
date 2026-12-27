@@ -60,9 +60,9 @@ INSERT INTO public.user_roles (user_id, role) VALUES
   ('00000000-0000-4000-8000-0000002100a1', 'super_admin'),
   ('00000000-0000-4000-8000-0000002100a2', 'owner')
 ON CONFLICT DO NOTHING;
-INSERT INTO public.shops (id, owner_id, name, slug, plan_status) VALUES
-  ('00000000-0000-4000-8000-0000002100b1', '00000000-0000-4000-8000-0000002100a2', 'Loja A aal2', 'loja-a-aal2', 'active'),
-  ('00000000-0000-4000-8000-0000002100b2', '00000000-0000-4000-8000-0000002100a3', 'Loja B aal2', 'loja-b-aal2', 'active');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan_status) VALUES
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-0000002100b1', '00000000-0000-4000-8000-0000002100a2', 'Loja A aal2', 'loja-a-aal2', 'active'),
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-0000002100b2', '00000000-0000-4000-8000-0000002100a3', 'Loja B aal2', 'loja-b-aal2', 'active');
 INSERT INTO public.whatsapp_templates (id, shop_id, name, body) VALUES
   ('00000000-0000-4000-8000-0000002100c1', '00000000-0000-4000-8000-0000002100b1', 'modelo A', 'oi A'),
   ('00000000-0000-4000-8000-0000002100c2', '00000000-0000-4000-8000-0000002100b2', 'modelo B', 'oi B');

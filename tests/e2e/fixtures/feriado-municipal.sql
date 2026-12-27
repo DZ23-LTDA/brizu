@@ -100,9 +100,9 @@ BEGIN
   PERFORM pg_temp.e2e_login_por_senha(v_dona, 'e2e-feriado-dona@teste.invalid', v_senha, true);
 
   INSERT INTO public.shops
-    (id, owner_id, name, slug, business_type, address, city, state, codigo_ibge, phone,
+    (ramos, id, owner_id, name, slug, business_type, address, city, state, codigo_ibge, phone,
      timezone, plan_status, marketplace_visible, bookings_enabled)
-  VALUES (v_loja, v_dona, 'CI E2E Feriado ' || v_token, 'e2e-feriado-municipal', 'barbearia',
+  VALUES (ARRAY['barbearia'], v_loja, v_dona, 'CI E2E Feriado ' || v_token, 'e2e-feriado-municipal', 'barbearia',
           'Rua do E2E, 900', 'Campinas', 'SP', v_codigo, '19900000091',
           'America/Sao_Paulo', 'active', true, true);
   INSERT INTO public.shop_members (shop_id, user_id, role)

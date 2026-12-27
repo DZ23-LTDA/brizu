@@ -131,8 +131,8 @@ SELECT gen_random_uuid() AS id, row_number() OVER () AS n, p.plano, s.situacao, 
 
 -- sem gatilhos nem chaves estrangeiras: são lojas de mentira, desfeitas no fim
 SET LOCAL session_replication_role = replica;
-INSERT INTO public.shops (id, owner_id, name, slug, plan, plan_status, plan_expires_at, trial_ends_at)
-SELECT id, gen_random_uuid(), 'Paridade ' || n, 'paridade-3160-' || n, plano, situacao, now() + vence, now() + teste
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan, plan_status, plan_expires_at, trial_ends_at)
+SELECT ARRAY['barbearia'], id, gen_random_uuid(), 'Paridade ' || n, 'paridade-3160-' || n, plano, situacao, now() + vence, now() + teste
   FROM t_loja;
 INSERT INTO public.subscription_overrides (shop_id, new_plan, source, action, granted_by, granted_at, expires_at, active)
 SELECT l.id, o.plano, 'manual', o.acao, gen_random_uuid(), now() + o.quando, now() + o.vence, o.ativo

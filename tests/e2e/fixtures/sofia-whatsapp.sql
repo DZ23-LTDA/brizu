@@ -75,11 +75,11 @@ BEGIN
           '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now());
 
   INSERT INTO public.shops
-    (id, owner_id, name, slug, business_type, address, city, state, phone,
+    (ramos, id, owner_id, name, slug, business_type, address, city, state, phone,
      plan_status, marketplace_visible, bookings_enabled,
      active_whatsapp_provider, whatsapp_instance_name, whatsapp_status,
      ai_auto_reply_enabled)
-  VALUES (v_loja, v_dona, 'CI E2E Sofia ' || v_token, 'e2e-sofia-whatsapp',
+  VALUES (ARRAY['barbearia'], v_loja, v_dona, 'CI E2E Sofia ' || v_token, 'e2e-sofia-whatsapp',
           'barbearia', 'Rua do E2E, 700', 'Brasília', 'DF', '61900000032', 'active', true, true,
           'evolution', 'dz23_e17f00000000400080000000', 'connected',
           true);

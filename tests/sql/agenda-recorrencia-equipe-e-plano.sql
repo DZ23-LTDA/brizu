@@ -39,14 +39,14 @@ BEGIN
     (v_dona_b, 'prova-recorrencia-b-' || v_dona_b || '@teste.invalid'),
     (v_dona_c, 'prova-recorrencia-c-' || v_dona_c || '@teste.invalid'),
     (v_fora, 'prova-recorrencia-fora-' || v_fora || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona, 'Prova recorrência A', 'prova-recorrencia-a-' || replace(v_dona::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova recorrência A', 'prova-recorrencia-a-' || replace(v_dona::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona_b, 'Prova recorrência B', 'prova-recorrencia-b-' || replace(v_dona_b::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona_b, 'Prova recorrência B', 'prova-recorrencia-b-' || replace(v_dona_b::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_loja_b;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona_c, 'Prova recorrência C', 'prova-recorrencia-c-' || replace(v_dona_c::text, '-', ''), NULL)
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona_c, 'Prova recorrência C', 'prova-recorrencia-c-' || replace(v_dona_c::text, '-', ''), NULL)
   RETURNING id INTO v_loja_c;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, v_dona, 'owner'), (v_loja_b, v_dona_b, 'owner'), (v_loja_c, v_dona_c, 'owner')

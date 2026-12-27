@@ -51,8 +51,8 @@ set local session_replication_role = replica;
 insert into auth.users (id, email, email_confirmed_at) values
   ('$ANA', 'posse-conc-ana@teste.invalid', now()), ('$BIA', 'posse-conc-bia@teste.invalid', now()),
   ('$IMPORTADOR', 'posse-conc-imp@teste.invalid', now());
-insert into public.shops (id, owner_id, name, slug, claim_status)
-values ('$LOJA', '$IMPORTADOR', 'Prova Posse', 'prova-posse-concorrencia', 'invited');
+insert into public.shops (ramos, id, owner_id, name, slug, claim_status)
+values (ARRAY['barbearia'], '$LOJA', '$IMPORTADOR', 'Prova Posse', 'prova-posse-concorrencia', 'invited');
 insert into public.shop_claim_invites (shop_id, token_hash, status, expires_at) values
   ('$LOJA', 'posse-conc-1', 'active', now() + interval '1 day'),
   ('$LOJA', 'posse-conc-2', 'active', now() + interval '1 day');

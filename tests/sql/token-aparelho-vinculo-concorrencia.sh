@@ -120,7 +120,7 @@ DA_VEZ=1
 R=$(reg_db -q <<SQL | tail -1
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, email, email_confirmed_at) VALUES ('$DONA', '$EMAIL_DONA', now()), ('$PROF', '$EMAIL_PROF', now());
-INSERT INTO public.shops (id, owner_id, name, slug) VALUES ('$LOJA', '$DONA', 'Conc Vinculo', '$SLUG');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug) VALUES (ARRAY['barbearia'], '$LOJA', '$DONA', 'Conc Vinculo', '$SLUG');
 INSERT INTO public.shop_members (shop_id, user_id, role) VALUES ('$LOJA', '$DONA', 'owner') ON CONFLICT DO NOTHING;
 SET session_replication_role = origin;
 SELECT 'montado';

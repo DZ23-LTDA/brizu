@@ -50,8 +50,8 @@ BEGIN
          CASE WHEN i.nome = 'banida' THEN now() + interval '1 day' END,
          CASE WHEN i.nome = 'excluida' THEN now() END
     FROM ids i WHERE i.nome NOT LIKE 'loja%';
-  INSERT INTO public.shops (id, owner_id, name, slug, claim_status)
-  SELECT i.id, pg_temp.id('importador'), 'Prova Posse', 'prova-posse-' || i.id,
+  INSERT INTO public.shops (ramos, id, owner_id, name, slug, claim_status)
+  SELECT ARRAY['barbearia'], i.id, pg_temp.id('importador'), 'Prova Posse', 'prova-posse-' || i.id,
          CASE WHEN i.nome = 'loja_removida' THEN 'removed' ELSE 'invited' END
     FROM ids i WHERE i.nome LIKE 'loja%';
   INSERT INTO ids (nome) VALUES ('fantasma'); -- um id que não está em auth.users

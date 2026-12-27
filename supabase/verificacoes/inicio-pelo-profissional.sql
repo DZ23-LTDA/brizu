@@ -14,10 +14,10 @@ INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-4000-8000-00000027f002', 'gerente-2700@teste.invalid'),
   ('00000000-0000-4000-8000-00000027f003', 'prof-2700@teste.invalid'),
   ('00000000-0000-4000-8000-00000027f004', 'estranho-2700@teste.invalid');
-INSERT INTO public.shops (id, owner_id, name, slug, timezone, marketplace_visible, plan_status, bookings_enabled, city) VALUES
-  ('00000000-0000-4000-8000-00000027f010', '00000000-0000-4000-8000-00000027f001', 'Loja 2700', 'loja-2700', 'America/Sao_Paulo', true, 'active', true, 'Prova'),
-  ('00000000-0000-4000-8000-00000027f011', '00000000-0000-4000-8000-00000027f001', 'Loja 2700 fora', 'loja-2700-fora', 'America/Sao_Paulo', false, 'active', true, 'Prova'),
-  ('00000000-0000-4000-8000-00000027f012', '00000000-0000-4000-8000-00000027f001', 'Loja 2700 sem horário', 'loja-2700-sem-horario', 'America/Sao_Paulo', true, 'active', true, 'Prova');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, timezone, marketplace_visible, plan_status, bookings_enabled, city) VALUES
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-00000027f010', '00000000-0000-4000-8000-00000027f001', 'Loja 2700', 'loja-2700', 'America/Sao_Paulo', true, 'active', true, 'Prova'),
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-00000027f011', '00000000-0000-4000-8000-00000027f001', 'Loja 2700 fora', 'loja-2700-fora', 'America/Sao_Paulo', false, 'active', true, 'Prova'),
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-00000027f012', '00000000-0000-4000-8000-00000027f001', 'Loja 2700 sem horário', 'loja-2700-sem-horario', 'America/Sao_Paulo', true, 'active', true, 'Prova');
 -- teste em curso libera o link de agendamento; só a 010 recebe horário de funcionamento
 UPDATE public.shops SET trial_ends_at = now() + interval '10 days'
   WHERE id IN ('00000000-0000-4000-8000-00000027f010', '00000000-0000-4000-8000-00000027f012');

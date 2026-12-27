@@ -24,8 +24,8 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
   VALUES (v_dona, 'prova-retencao-f23-' || v_dona || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Prova retenção F23', 'prova-retencao-f23-' || replace(v_dona::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova retenção F23', 'prova-retencao-f23-' || replace(v_dona::text, '-', ''))
   RETURNING id INTO v_loja;
   INSERT INTO public.clients (shop_id, name, phone) VALUES (v_loja, 'Ficha 31', '11926500031')
   RETURNING id INTO v_c31;

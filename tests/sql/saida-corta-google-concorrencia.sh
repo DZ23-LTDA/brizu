@@ -110,8 +110,8 @@ DA_VEZ=1
 LOJA=$(reg_db <<SQL | tail -1
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, email, email_confirmed_at) VALUES ('$DONO', '$EMAIL', now()), ('$PESSOA', '$EMAIL_PES', now());
-INSERT INTO public.shops (owner_id, name, slug, timezone, plan_status, trial_ends_at)
-VALUES ('$DONO', 'Conc Saida', '$SLUG', 'America/Sao_Paulo', 'active', now() + interval '7 days')
+INSERT INTO public.shops (ramos, owner_id, name, slug, timezone, plan_status, trial_ends_at)
+VALUES (ARRAY['barbearia'], '$DONO', 'Conc Saida', '$SLUG', 'America/Sao_Paulo', 'active', now() + interval '7 days')
 RETURNING id \gset
 INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (:'id', '$PESSOA', 'professional');
 INSERT INTO public.professionals (id, shop_id, name, user_id) VALUES ('$PROF', :'id', 'Conc Saida', '$PESSOA');

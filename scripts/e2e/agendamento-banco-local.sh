@@ -499,9 +499,9 @@ DELETE FROM public.shop_claim_invites WHERE shop_id IN (SELECT id FROM public.sh
 DELETE FROM public.shops WHERE slug = 'ci-semente-loja-convite';
 WITH loja AS (
   INSERT INTO public.shops
-    (owner_id, name, slug, business_type, address, city, state, phone,
+    (ramos, owner_id, name, slug, business_type, address, city, state, phone,
      plan_status, marketplace_visible, bookings_enabled, claim_status)
-  SELECT owner_id, 'CI Semente Convite', 'ci-semente-loja-convite', 'barbearia', 'Rua da Semente, 200',
+  SELECT ARRAY['barbearia'], owner_id, 'CI Semente Convite', 'ci-semente-loja-convite', 'barbearia', 'Rua da Semente, 200',
          'Brasília', 'DF', '61900000001', 'active', false, false, 'invited'
   FROM public.shops WHERE slug = 'ci-semente-loja-b'
   RETURNING id

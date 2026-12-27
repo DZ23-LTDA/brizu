@@ -115,7 +115,7 @@ DA_VEZ=1
 R=$(reg_db -q <<SQL | tail -1
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, email) VALUES ('$DONA', '$EMAIL_DONA'), ('$CLI', '$EMAIL_CLI');
-INSERT INTO public.shops (id, owner_id, name, slug) VALUES ('$LOJA', '$DONA', 'Conc Token', '$SLUG');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug) VALUES (ARRAY['barbearia'], '$LOJA', '$DONA', 'Conc Token', '$SLUG');
 INSERT INTO public.shop_members (shop_id, user_id, role) VALUES ('$LOJA', '$DONA', 'owner') ON CONFLICT DO NOTHING;
 INSERT INTO public.clients (shop_id, name, phone, user_id) VALUES ('$LOJA', 'Cliente Conc Token', '11900000299', '$CLI');
 SET session_replication_role = origin;

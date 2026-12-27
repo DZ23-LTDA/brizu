@@ -28,9 +28,9 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
   SELECT u, 'preco-prof-' || u || '@teste.invalid' FROM unnest(ARRAY[v_dono, v_prof, v_outro, v_gerente, v_socia]) u;
-  INSERT INTO public.shops (id, owner_id, name, slug, city, timezone, trial_ends_at, bookings_enabled, marketplace_visible, plan_status)
-  VALUES (v_loja, v_dono, 'Preço por profissional', 'preco-prof-' || v_loja, 'São Paulo', 'America/Sao_Paulo', now() + interval '20 days', true, true, 'active'),
-         (v_loja2, v_outro, 'Outra loja', 'preco-prof-' || v_loja2, 'São Paulo', 'America/Sao_Paulo', now() + interval '20 days', true, true, 'active');
+  INSERT INTO public.shops (ramos, id, owner_id, name, slug, city, timezone, trial_ends_at, bookings_enabled, marketplace_visible, plan_status)
+  VALUES (ARRAY['barbearia'], v_loja, v_dono, 'Preço por profissional', 'preco-prof-' || v_loja, 'São Paulo', 'America/Sao_Paulo', now() + interval '20 days', true, true, 'active'),
+         (ARRAY['barbearia'], v_loja2, v_outro, 'Outra loja', 'preco-prof-' || v_loja2, 'São Paulo', 'America/Sao_Paulo', now() + interval '20 days', true, true, 'active');
   INSERT INTO public.shop_members (shop_id, user_id, role)
   VALUES (v_loja, v_dono, 'owner'), (v_loja, v_prof, 'professional'), (v_loja2, v_outro, 'owner'),
          (v_loja, v_gerente, 'manager'), (v_loja, v_socia, 'admin');

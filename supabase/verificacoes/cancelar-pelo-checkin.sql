@@ -46,8 +46,8 @@ SELECT pg_temp.id(n), '00000000-0000-0000-0000-000000000000', 'authenticated', '
        'qr-' || n || '@teste.invalid', now(), now(), now()
   FROM generate_series(1, 2) n;
 -- 1 = dona, 2 = cliente com conta
-INSERT INTO public.shops (id, owner_id, name, slug, plan_status, timezone) VALUES
-  (pg_temp.id(100), pg_temp.id(1), 'QR A', 'verif-qr-a', 'active', 'America/Sao_Paulo');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan_status, timezone) VALUES
+  (ARRAY['barbearia'], pg_temp.id(100), pg_temp.id(1), 'QR A', 'verif-qr-a', 'active', 'America/Sao_Paulo');
 INSERT INTO public.barber_cancellation_policies
   (shop_id, free_window_hours, partial_window_hours, partial_percent, no_show_percent, enabled)
 VALUES (pg_temp.id(100), 24, 2, 50, 100, true);

@@ -32,8 +32,8 @@ BEGIN
   INSERT INTO auth.users (id, email) VALUES
     (v_dono, 'qualquer-prof-' || v_dono || '@teste.invalid'),
     (v_cliu, 'qualquer-prof-cli-' || v_cliu || '@teste.invalid');
-  INSERT INTO public.shops (id, owner_id, name, slug, timezone, trial_ends_at, bookings_enabled, marketplace_visible, plan_status)
-  VALUES (v_loja, v_dono, 'Qualquer profissional', 'qualquer-prof-' || v_loja, 'America/Sao_Paulo',
+  INSERT INTO public.shops (ramos, id, owner_id, name, slug, timezone, trial_ends_at, bookings_enabled, marketplace_visible, plan_status)
+  VALUES (ARRAY['barbearia'], v_loja, v_dono, 'Qualquer profissional', 'qualquer-prof-' || v_loja, 'America/Sao_Paulo',
           now() + interval '20 days', true, true, 'active');
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja, v_dono, 'owner');
   -- expediente o dia inteiro: o aviso do expediente (20261124002370) não entra

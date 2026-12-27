@@ -20,8 +20,8 @@ BEGIN
     (v_dona, 'ce-dona-' || v_dona || '@teste.invalid', now()),
     (v_conta, 'ce-conta-' || v_conta || '@teste.invalid', now()),
     (v_ana, 'ce-ana-' || v_ana || '@teste.invalid', now());
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Estúdio CE', 'prova-ce-' || replace(v_dona::text, '-', '')) RETURNING id INTO v_loja;
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Estúdio CE', 'prova-ce-' || replace(v_dona::text, '-', '')) RETURNING id INTO v_loja;
   INSERT INTO public.professionals (shop_id, name, active) VALUES (v_loja, 'P', true) RETURNING id INTO v_prof;
   INSERT INTO public.services (shop_id, name, price, duration_minutes) VALUES (v_loja, 'Corte', 80, 60) RETURNING id INTO v_serv;
   INSERT INTO public.clients (shop_id, name, phone, email, auth_user_id)

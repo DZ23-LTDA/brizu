@@ -59,10 +59,10 @@ INSERT INTO auth.users (id, instance_id, aud, role, email, email_confirmed_at, c
 INSERT INTO public.user_roles (user_id, role) VALUES
   ('00000000-0000-4000-8000-0000000179e4', 'super_admin');
 
-INSERT INTO public.shops (id, owner_id, name, slug, plan_status) VALUES
-  ('00000000-0000-4000-8000-0000000179a1', '00000000-0000-4000-8000-0000000179e1', 'Comissão A', 'verif-comissao-a', 'active'),
-  ('00000000-0000-4000-8000-0000000179a2', '00000000-0000-4000-8000-0000000179e2', 'Comissão B', 'verif-comissao-b', 'active'),
-  ('00000000-0000-4000-8000-0000000179a3', '00000000-0000-4000-8000-0000000179e1', 'Comissão C', 'verif-comissao-c', 'active');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan_status) VALUES
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-0000000179a1', '00000000-0000-4000-8000-0000000179e1', 'Comissão A', 'verif-comissao-a', 'active'),
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-0000000179a2', '00000000-0000-4000-8000-0000000179e2', 'Comissão B', 'verif-comissao-b', 'active'),
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-0000000179a3', '00000000-0000-4000-8000-0000000179e1', 'Comissão C', 'verif-comissao-c', 'active');
 
 INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
   ('00000000-0000-4000-8000-0000000179a1', '00000000-0000-4000-8000-0000000179e3', 'manager');

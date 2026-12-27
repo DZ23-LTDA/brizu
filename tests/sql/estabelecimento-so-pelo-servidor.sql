@@ -33,16 +33,16 @@ END $f$;
 CREATE FUNCTION pg_temp.ataque(_caso text, _dona uuid) RETURNS text LANGUAGE sql IMMUTABLE AS $f$
   SELECT format(CASE _caso
     WHEN 'plano pago' THEN
-      'INSERT INTO public.shops (owner_id, name, slug, plan, plan_status) VALUES (%L, ''Ataque'', %L, ''enterprise'', ''active'')'
+      'INSERT INTO public.shops (ramos, owner_id, name, slug, plan, plan_status) VALUES (ARRAY[''barbearia''], %L, ''Ataque'', %L, ''enterprise'', ''active'')'
     WHEN 'teste sem fim' THEN
-      'INSERT INTO public.shops (owner_id, name, slug, trial_ends_at) VALUES (%L, ''Ataque'', %L, ''2099-01-01'')'
+      'INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at) VALUES (ARRAY[''barbearia''], %L, ''Ataque'', %L, ''2099-01-01'')'
     WHEN 'sem nada marcado' THEN
-      'INSERT INTO public.shops (owner_id, name, slug) VALUES (%L, ''Ataque'', %L)'
+      'INSERT INTO public.shops (ramos, owner_id, name, slug) VALUES (ARRAY[''barbearia''], %L, ''Ataque'', %L)'
     WHEN 'upsert' THEN
-      'INSERT INTO public.shops (owner_id, name, slug, plan) VALUES (%L, ''Ataque'', %L, ''enterprise'')
+      'INSERT INTO public.shops (ramos, owner_id, name, slug, plan) VALUES (ARRAY[''barbearia''], %L, ''Ataque'', %L, ''enterprise'')
        ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name'
     WHEN 'lote' THEN
-      'INSERT INTO public.shops (owner_id, name, slug, plan) SELECT %L, ''Ataque'', %L || g, ''enterprise'' FROM generate_series(1, 3) g'
+      'INSERT INTO public.shops (ramos, owner_id, name, slug, plan) SELECT ARRAY[''barbearia''], %L, ''Ataque'', %L || g, ''enterprise'' FROM generate_series(1, 3) g'
     END, _dona, 'ataque-3330-' || replace(_dona::text, '-', ''))
 $f$;
 
@@ -121,8 +121,8 @@ DO $$
 DECLARE n int; v_loja uuid;
 BEGIN
   SET LOCAL ROLE service_role;
-  INSERT INTO public.shops (owner_id, name, slug, claim_status)
-  VALUES ((SELECT id FROM ids WHERE nome = 'atacante'), 'Importada', 'importada-3330', 'imported') RETURNING id INTO v_loja;
+  INSERT INTO public.shops (ramos, owner_id, name, slug, claim_status)
+  VALUES (ARRAY['barbearia'], (SELECT id FROM ids WHERE nome = 'atacante'), 'Importada', 'importada-3330', 'imported') RETURNING id INTO v_loja;
   DELETE FROM public.shops WHERE id = v_loja;
   GET DIAGNOSTICS n = ROW_COUNT;
   RESET ROLE;

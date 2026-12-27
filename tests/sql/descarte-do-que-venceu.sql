@@ -23,9 +23,9 @@ INSERT INTO auth.users (id, email) VALUES
   (pg_temp.id(1), 'dona-3382@teste.invalid'), (pg_temp.id(2), 'cliente-3382@teste.invalid'),
   (pg_temp.id(3), 'outra-3382@teste.invalid'), (pg_temp.id(4), 'super-3382@teste.invalid');
 INSERT INTO public.user_roles (user_id, role) VALUES (pg_temp.id(4), 'super_admin');
-INSERT INTO public.shops (id, owner_id, name, slug) VALUES
-  (pg_temp.id(10), pg_temp.id(1), 'Prova 3382 A', 'prova-3382-a'),
-  (pg_temp.id(11), pg_temp.id(1), 'Prova 3382 B', 'prova-3382-b');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug) VALUES
+  (ARRAY['barbearia'], pg_temp.id(10), pg_temp.id(1), 'Prova 3382 A', 'prova-3382-a'),
+  (ARRAY['barbearia'], pg_temp.id(11), pg_temp.id(1), 'Prova 3382 B', 'prova-3382-b');
 INSERT INTO public.clients (id, shop_id, name, phone, user_id) VALUES
   (pg_temp.id(20), pg_temp.id(10), 'Maria Teste', '61981110020', pg_temp.id(2)),
   (pg_temp.id(21), pg_temp.id(10), 'Joana Teste', '61981110021', pg_temp.id(3));

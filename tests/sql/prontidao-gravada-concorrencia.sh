@@ -119,9 +119,9 @@ DA_VEZ=1
 LOJA=$($DB <<SQL | tail -1
 INSERT INTO auth.users (id, email, email_confirmed_at) VALUES ('$DONO', '$EMAIL', now());
 WITH loja AS (
-  INSERT INTO public.shops (owner_id, name, slug, business_type, address, city, state, phone,
+  INSERT INTO public.shops (ramos, owner_id, name, slug, business_type, address, city, state, phone,
                             plan_status, marketplace_visible, bookings_enabled)
-  VALUES ('$DONO', 'Conc Prontidão', '$SLUG', 'barbearia', 'Rua 1', 'Brasília', 'DF', '61900000002',
+  VALUES (ARRAY['barbearia'], '$DONO', 'Conc Prontidão', '$SLUG', 'barbearia', 'Rua 1', 'Brasília', 'DF', '61900000002',
           'active', true, true)
   RETURNING id
 ), prof AS (

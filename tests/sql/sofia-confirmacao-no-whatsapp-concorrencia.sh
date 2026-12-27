@@ -65,8 +65,8 @@ $DB >/dev/null <<SQL
 begin;
 set local session_replication_role = replica;
 insert into auth.users (id, email) values ('$DONA', 'conc-confirmacao-whatsapp@teste.invalid');
-insert into public.shops (id, owner_id, name, slug, ai_auto_reply_enabled)
-values ('$LOJA', '$DONA', 'Conc confirmação', 'conc-confirmacao-whatsapp', true);
+insert into public.shops (ramos, id, owner_id, name, slug, ai_auto_reply_enabled)
+values (ARRAY['barbearia'], '$LOJA', '$DONA', 'Conc confirmação', 'conc-confirmacao-whatsapp', true);
 insert into public.clients (id, shop_id, name, phone) values ('$FICHA', '$LOJA', 'Cliente', '11955553350');
 insert into public.whatsapp_conversations (id, shop_id, phone, client_id)
 values ('$CONVERSA', '$LOJA', '5511955553350', '$FICHA');

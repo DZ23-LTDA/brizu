@@ -172,8 +172,8 @@ BEGIN
   -- ── dados: uma loja com clientes à espera de conta ───────────────────────
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email) VALUES (v_dona, 'prova-cad-dona-' || v_tag || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Prova cadastro', 'prova-cadastro-' || v_tag) RETURNING id INTO v_loja;
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova cadastro', 'prova-cadastro-' || v_tag) RETURNING id INTO v_loja;
   INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'C3', '11900000003', 'prova-cad-u3-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_c3;
   INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'C4', '11900000004', 'prova-cad-u4-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_c4;
   INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente) VALUES (v_loja, 'C5', '11900000014', 'prova-cad-u5-' || v_tag || '@teste.invalid', true) RETURNING id INTO v_c5;

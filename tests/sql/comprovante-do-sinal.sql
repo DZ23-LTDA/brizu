@@ -46,8 +46,8 @@ BEGIN
     (v_u1, 'prova-comprovante-u1-' || v_u1 || '@teste.invalid'),
     (v_u2, 'prova-comprovante-u2-' || v_u2 || '@teste.invalid'),
     (v_u3, 'prova-comprovante-u3-' || v_u3 || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Estúdio da Prova', 'prova-comprovante-' || replace(v_dona::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Estúdio da Prova', 'prova-comprovante-' || replace(v_dona::text, '-', ''))
   RETURNING id INTO v_loja;
   INSERT INTO public.professionals (shop_id, name, user_id, active) VALUES (v_loja, 'Ana', v_dona, true)
   RETURNING id INTO v_prof;

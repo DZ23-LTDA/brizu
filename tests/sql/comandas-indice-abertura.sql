@@ -43,11 +43,11 @@ BEGIN
   INSERT INTO auth.users (id, email) VALUES
     (v_dona, 'prova-indice-abertura-' || v_dona || '@teste.invalid'),
     (v_dona_b, 'prova-indice-abertura-b-' || v_dona_b || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Prova índice abertura', 'prova-indice-abertura-' || replace(v_dona::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova índice abertura', 'prova-indice-abertura-' || replace(v_dona::text, '-', ''))
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona_b, 'Prova índice abertura B', 'prova-indice-abertura-b-' || replace(v_dona_b::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona_b, 'Prova índice abertura B', 'prova-indice-abertura-b-' || replace(v_dona_b::text, '-', ''))
   RETURNING id INTO v_loja_b;
   SET LOCAL session_replication_role = origin;
 

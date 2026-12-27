@@ -44,8 +44,8 @@ BEGIN
     (v_u1, 'prova-presenca-u1-' || v_u1 || '@teste.invalid'),
     (v_u2, 'prova-presenca-u2-' || v_u2 || '@teste.invalid'),
     (v_u3, 'prova-presenca-u3-' || v_u3 || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Prova presença', 'prova-presenca-' || replace(v_dona::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova presença', 'prova-presenca-' || replace(v_dona::text, '-', ''))
   RETURNING id INTO v_loja;
   INSERT INTO public.professionals (shop_id, name, user_id, active) VALUES (v_loja, 'Ana', v_dona, true)
   RETURNING id INTO v_prof;
@@ -135,8 +135,8 @@ BEGIN
     (v_u1, 'prova-pres2-u1-' || v_u1 || '@teste.invalid'),
     (v_u2, 'prova-pres2-u2-' || v_u2 || '@teste.invalid'),
     (v_u3, 'prova-pres2-u3-' || v_u3 || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Prova presença 2', 'prova-presenca2-' || replace(v_dona::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova presença 2', 'prova-presenca2-' || replace(v_dona::text, '-', ''))
   RETURNING id INTO v_loja;
   INSERT INTO public.professionals (shop_id, name, user_id, active) VALUES (v_loja, 'Ana', v_dona, true)
   RETURNING id INTO v_prof;

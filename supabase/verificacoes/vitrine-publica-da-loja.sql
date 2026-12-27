@@ -25,9 +25,9 @@ INSERT INTO auth.users (id, instance_id, aud, role, email, email_confirmed_at, c
 
 -- Loja PUBLICADA (entra na projeção pública: visível, reivindicada, ramo barbearia)
 -- e loja OCULTA (marketplace_visible = false).
-INSERT INTO public.shops (id, owner_id, name, slug, plan_status, business_type, claim_status, marketplace_visible) VALUES
-  ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000f1', 'Vitrine Publicada', 'verif-vitrine-publicada', 'active', 'barbearia', 'claimed', true),
-  ('00000000-0000-4000-8000-0000000000b2', '00000000-0000-4000-8000-0000000000f1', 'Vitrine Oculta', 'verif-vitrine-oculta', 'active', 'barbearia', 'claimed', false);
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan_status, business_type, claim_status, marketplace_visible) VALUES
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000f1', 'Vitrine Publicada', 'verif-vitrine-publicada', 'active', 'barbearia', 'claimed', true),
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-0000000000b2', '00000000-0000-4000-8000-0000000000f1', 'Vitrine Oculta', 'verif-vitrine-oculta', 'active', 'barbearia', 'claimed', false);
 
 INSERT INTO public.loyalty_rewards (shop_id, name, description, kind, cost_points, active, min_tier) VALUES
   ('00000000-0000-4000-8000-0000000000b1', 'Corte grátis', 'Um corte por 100 pontos', 'service', 100, true, 'gold'),
@@ -66,10 +66,10 @@ INSERT INTO public.service_packages (shop_id, name, price_cents, validity_days, 
 --   b3: pré-cadastro PUBLISHED, loja visível      -> vitrine
 --   b4: pré-cadastro CLAIMED (não publicado)      -> NULL
 --   b5: pré-cadastro PUBLISHED, loja OCULTA       -> NULL
-INSERT INTO public.shops (id, owner_id, name, slug, plan_status, business_type, claim_status, marketplace_visible) VALUES
-  ('00000000-0000-4000-8000-0000000000b3', '00000000-0000-4000-8000-0000000000f1', 'Pre Publicado', 'verif-loja-pre-publicado', 'active', 'barbearia', 'claimed', true),
-  ('00000000-0000-4000-8000-0000000000b4', '00000000-0000-4000-8000-0000000000f1', 'Pre Rascunho', 'verif-loja-pre-rascunho', 'active', 'barbearia', 'claimed', true),
-  ('00000000-0000-4000-8000-0000000000b5', '00000000-0000-4000-8000-0000000000f1', 'Pre Oculto', 'verif-loja-pre-oculto', 'active', 'barbearia', 'claimed', false);
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan_status, business_type, claim_status, marketplace_visible) VALUES
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-0000000000b3', '00000000-0000-4000-8000-0000000000f1', 'Pre Publicado', 'verif-loja-pre-publicado', 'active', 'barbearia', 'claimed', true),
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-0000000000b4', '00000000-0000-4000-8000-0000000000f1', 'Pre Rascunho', 'verif-loja-pre-rascunho', 'active', 'barbearia', 'claimed', true),
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-0000000000b5', '00000000-0000-4000-8000-0000000000f1', 'Pre Oculto', 'verif-loja-pre-oculto', 'active', 'barbearia', 'claimed', false);
 
 INSERT INTO public.marketplace_imports (id, created_by, filename, vertical) VALUES
   ('00000000-0000-4000-8000-0000000000d1', '00000000-0000-4000-8000-0000000000f1', 'verif-vitrine.csv', 'BARBER');
@@ -93,9 +93,9 @@ INSERT INTO public.subscription_plans (shop_id, name, price_cents, billing_cycle
 
 -- COLISÃO de slug entre os dois ramos: pré-cadastro publicado (ligado à loja b6)
 -- e uma loja direta b7 com o MESMO slug. A função tem de falhar fechada (NULL).
-INSERT INTO public.shops (id, owner_id, name, slug, plan_status, business_type, claim_status, marketplace_visible) VALUES
-  ('00000000-0000-4000-8000-0000000000b6', '00000000-0000-4000-8000-0000000000f1', 'Colisao Pre', 'verif-loja-colisao-pre', 'active', 'barbearia', 'claimed', true),
-  ('00000000-0000-4000-8000-0000000000b7', '00000000-0000-4000-8000-0000000000f2', 'Colisao Loja', 'verif-colisao', 'active', 'barbearia', 'claimed', true);
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan_status, business_type, claim_status, marketplace_visible) VALUES
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-0000000000b6', '00000000-0000-4000-8000-0000000000f1', 'Colisao Pre', 'verif-loja-colisao-pre', 'active', 'barbearia', 'claimed', true),
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-0000000000b7', '00000000-0000-4000-8000-0000000000f2', 'Colisao Loja', 'verif-colisao', 'active', 'barbearia', 'claimed', true);
 INSERT INTO public.pre_registered_businesses
   (import_id, source, source_url, slug, status, identity_classification, record_hash, name, normalized_name,
    vertical, catalog_classification, provenance_status, catalog_visible, claimed_shop_id)

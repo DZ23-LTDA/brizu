@@ -66,15 +66,15 @@ BEGIN
     (v_cliente, 'prova-rpcs-cliente-' || v_cliente || '@teste.invalid'),
     (v_outro, 'prova-rpcs-outro-' || v_outro || '@teste.invalid');
   -- loja A aberta a agendamento online (em teste, com o link de agendamento)
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, marketplace_visible, plan_status, bookings_enabled)
-  VALUES (v_dona, 'Prova RPCs A', 'prova-rpcs-a-' || replace(v_dona::text, '-', ''), now() + interval '10 days', true, 'active', true)
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, marketplace_visible, plan_status, bookings_enabled)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova RPCs A', 'prova-rpcs-a-' || replace(v_dona::text, '-', ''), now() + interval '10 days', true, 'active', true)
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona_b, 'Prova RPCs B', 'prova-rpcs-b-' || replace(v_dona_b::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona_b, 'Prova RPCs B', 'prova-rpcs-b-' || replace(v_dona_b::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_loja_b;
   -- loja R: suspensa pela plataforma (só vencida, ela encerraria o que existe: 20261124003389)
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, plan_status)
-  VALUES (v_dona_r, 'Prova RPCs R', 'prova-rpcs-r-' || replace(v_dona_r::text, '-', ''), NULL, 'canceled')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, plan_status)
+  VALUES (ARRAY['barbearia'], v_dona_r, 'Prova RPCs R', 'prova-rpcs-r-' || replace(v_dona_r::text, '-', ''), NULL, 'canceled')
   RETURNING id INTO v_loja_r;
   UPDATE public.shops SET suspensa_em = now() WHERE id = v_loja_r;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES

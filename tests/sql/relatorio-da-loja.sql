@@ -54,11 +54,11 @@ BEGIN
   END LOOP;
   INSERT INTO auth.users (id, email) SELECT i.id, 'prova-relatorio-' || i.id || '@teste.invalid' FROM ids i;
   INSERT INTO public.user_roles (user_id, role) VALUES (pg_temp.id('plataforma'), 'super_admin');
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at)
-  VALUES (pg_temp.id('dona'), 'Prova Relatório A', 'prova-relatorio-a-' || replace(pg_temp.id('dona')::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at)
+  VALUES (ARRAY['barbearia'], pg_temp.id('dona'), 'Prova Relatório A', 'prova-relatorio-a-' || replace(pg_temp.id('dona')::text, '-', ''),
           'active', now() + interval '10 days') RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at)
-  VALUES (pg_temp.id('dona_b'), 'Prova Relatório B', 'prova-relatorio-b-' || replace(pg_temp.id('dona_b')::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at)
+  VALUES (ARRAY['barbearia'], pg_temp.id('dona_b'), 'Prova Relatório B', 'prova-relatorio-b-' || replace(pg_temp.id('dona_b')::text, '-', ''),
           'active', now() + interval '10 days') RETURNING id INTO v_loja_b;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, pg_temp.id('dona'), 'owner'), (v_loja, pg_temp.id('socia'), 'owner'), (v_loja, pg_temp.id('admin'), 'admin'),
@@ -127,8 +127,8 @@ BEGIN
 
   -- loja C: a receita entra no livro no dia em que a comanda fecha, com o desconto; o ranking segue o
   -- preço e o dia do atendimento
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at)
-  VALUES (pg_temp.id('dona_c'), 'Prova Relatório C', 'prova-relatorio-c-' || replace(pg_temp.id('dona_c')::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at)
+  VALUES (ARRAY['barbearia'], pg_temp.id('dona_c'), 'Prova Relatório C', 'prova-relatorio-c-' || replace(pg_temp.id('dona_c')::text, '-', ''),
           'active', now() + interval '10 days') RETURNING id INTO v_loja_c;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja_c, pg_temp.id('dona_c'), 'owner') ON CONFLICT DO NOTHING;
   INSERT INTO public.services (shop_id, name) VALUES (v_loja_c, 'De C') RETURNING id INTO v_servico_c;

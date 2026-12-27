@@ -107,8 +107,8 @@ DECLARE
   c_conf uuid; c_conf2 uuid;
 BEGIN
   INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dona, 'r43-dona-' || v_dona || '@teste.invalid', now());
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona, 'Prova R43', 'prova-r43-' || replace(v_dona::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova R43', 'prova-r43-' || replace(v_dona::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_loja;
   -- fichas brasileiras (DDD 79 e 11), sem conta
   INSERT INTO public.clients (shop_id, name, phone) VALUES (v_loja, 'RU1 alvo DDD 79', '79991234567') RETURNING id INTO c_ru1;
@@ -255,8 +255,8 @@ DECLARE
   r jsonb;
 BEGIN
   INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dona, 'r43d-dona-' || v_dona || '@teste.invalid', now());
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona, 'Prova R43 desliga', 'prova-r43d-' || replace(v_dona::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova R43 desliga', 'prova-r43d-' || replace(v_dona::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_loja;
   INSERT INTO auth.users (id, email, email_confirmed_at, phone, phone_confirmed_at) VALUES
     (u1, 'r43d-u1-' || u1 || '@teste.invalid', now(), '79991230441', now()),

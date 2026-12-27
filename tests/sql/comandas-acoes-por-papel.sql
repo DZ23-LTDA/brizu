@@ -43,11 +43,11 @@ BEGIN
   INSERT INTO auth.users (id, email)
   SELECT u, 'prova-acao-' || u || '@teste.invalid'
     FROM unnest(ARRAY[v_dona, v_admin, v_gerente, v_recep, v_prof, v_cliente, v_solto, v_dona_b]) AS u;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona, 'Prova Ação A', 'prova-acao-a-' || replace(v_dona::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova Ação A', 'prova-acao-a-' || replace(v_dona::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona_b, 'Prova Ação B', 'prova-acao-b-' || replace(v_dona_b::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona_b, 'Prova Ação B', 'prova-acao-b-' || replace(v_dona_b::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_loja_b;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, v_dona, 'owner'), (v_loja, v_admin, 'admin'), (v_loja, v_gerente, 'manager'),
@@ -68,8 +68,8 @@ BEGIN
     RETURNING id INTO v_c; INSERT INTO ids VALUES ('fechada_antiga', v_c);
   -- loja em modo SOMENTE LEITURA (suspensa; só vencida, encerraria o que existe: 20261124003389), com a
   -- mesma dona e a mesma recepção, uma comanda aberta e um item
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona, 'Prova Ação RO', 'prova-acao-ro-' || replace(v_dona::text, '-', ''), now() - interval '60 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova Ação RO', 'prova-acao-ro-' || replace(v_dona::text, '-', ''), now() - interval '60 days')
   RETURNING id INTO v_c; INSERT INTO ids VALUES ('loja_ro', v_c);
   UPDATE public.shops SET suspensa_em = now() WHERE id = v_c;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_c, v_dona, 'owner'), (v_c, v_recep, 'reception')

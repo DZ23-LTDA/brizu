@@ -33,11 +33,11 @@ BEGIN
     (v_dona_a, 'prova-loja-a-' || v_dona_a || '@teste.invalid'),
     (v_dona_b, 'prova-loja-b-' || v_dona_b || '@teste.invalid'),
     (v_func_a, 'prova-func-a-' || v_func_a || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona_a, 'Prova loja A', 'prova-loja-a-' || replace(v_dona_a::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona_a, 'Prova loja A', 'prova-loja-a-' || replace(v_dona_a::text, '-', ''))
   RETURNING id INTO v_loja_a;
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona_b, 'Prova loja B', 'prova-loja-b-' || replace(v_dona_b::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona_b, 'Prova loja B', 'prova-loja-b-' || replace(v_dona_b::text, '-', ''))
   RETURNING id INTO v_loja_b;
   INSERT INTO public.professionals (shop_id, name, user_id) VALUES (v_loja_a, 'Dona A', v_dona_a)
   RETURNING id INTO v_pro_a;

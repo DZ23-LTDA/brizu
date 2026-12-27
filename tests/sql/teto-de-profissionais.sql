@@ -47,12 +47,12 @@ BEGIN
     FROM ids WHERE nome IN ('dona', 'socia');
   SET LOCAL session_replication_role = origin;
 END $$;
-INSERT INTO public.shops (id, owner_id, name, slug, business_type, plan, plan_status, trial_ends_at)
-SELECT id, pg_temp.id('dona'), 'Prova 3335 ' || nome, 'prova-3335-' || replace(id::text, '-', ''), 'barbearia',
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, business_type, plan, plan_status, trial_ends_at)
+SELECT ARRAY['barbearia'], id, pg_temp.id('dona'), 'Prova 3335 ' || nome, 'prova-3335-' || replace(id::text, '-', ''), 'barbearia',
        CASE nome WHEN 'outra' THEN 'enterprise' WHEN 'nova_pro' THEN 'pro' ELSE 'starter' END, 'active', now() - interval '1 day'
   FROM ids WHERE nome IN ('loja', 'outra', 'nova', 'nova_pro');
-INSERT INTO public.shops (id, owner_id, name, slug, business_type, plan, plan_status, trial_ends_at)
-SELECT id, pg_temp.id('dona'), 'Prova 3335 novo', 'prova-3335-' || replace(id::text, '-', ''), 'barbearia', 'free', 'active',
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, business_type, plan, plan_status, trial_ends_at)
+SELECT ARRAY['barbearia'], id, pg_temp.id('dona'), 'Prova 3335 novo', 'prova-3335-' || replace(id::text, '-', ''), 'barbearia', 'free', 'active',
        now() + interval '7 days' FROM ids WHERE nome = 'no_teste';
 INSERT INTO public.shop_members (shop_id, user_id, role)
 SELECT id, pg_temp.id('socia'), 'admin' FROM ids WHERE nome IN ('loja', 'outra', 'nova', 'nova_pro')
@@ -185,8 +185,8 @@ VALUES ('free', interval '3 days', 'gravou'),
        ('growth', NULL, 'erro:limite_de_profissionais');
 GRANT SELECT ON situacoes TO authenticator;
 DELETE FROM public.plan_entitlements WHERE feature = 'profissionais_limite' AND tier = 'growth';
-INSERT INTO public.shops (id, owner_id, name, slug, business_type, plan, plan_status, trial_ends_at)
-SELECT id, pg_temp.id('dona'), 'Prova 3335', 'prova-3335-' || replace(id::text, '-', ''), 'barbearia', plano, 'active', now() + teste
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, business_type, plan, plan_status, trial_ends_at)
+SELECT ARRAY['barbearia'], id, pg_temp.id('dona'), 'Prova 3335', 'prova-3335-' || replace(id::text, '-', ''), 'barbearia', plano, 'active', now() + teste
   FROM situacoes;
 SET SESSION AUTHORIZATION authenticator;
 DO $$

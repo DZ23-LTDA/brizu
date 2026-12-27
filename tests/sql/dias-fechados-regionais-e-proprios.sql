@@ -95,12 +95,12 @@ BEGIN
   INSERT INTO auth.users (id, email)
   SELECT u, 'prova-2750-' || u || '@teste.invalid'
     FROM unnest(ARRAY[v_dona, v_gerente, v_admin, v_recepcao, v_prof_u, v_cliente, v_dona_b]) AS u;
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone, city, state, codigo_ibge)
-  VALUES (v_dona, 'Prova 2750', 'prova-2750-' || replace(v_dona::text, '-', ''), 'active',
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone, city, state, codigo_ibge)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova 2750', 'prova-2750-' || replace(v_dona::text, '-', ''), 'active',
           now() + interval '7 days', 'America/Sao_Paulo', 'Campinas', 'SP', 3509502)
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone, city, state, codigo_ibge)
-  VALUES (v_dona_b, 'Prova 2750 B', 'prova-2750-b-' || replace(v_dona_b::text, '-', ''), 'active',
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone, city, state, codigo_ibge)
+  VALUES (ARRAY['barbearia'], v_dona_b, 'Prova 2750 B', 'prova-2750-b-' || replace(v_dona_b::text, '-', ''), 'active',
           now() - interval '1 day', 'America/Sao_Paulo', 'Campinas', 'SP', 3509502)
   RETURNING id INTO v_loja_b;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES

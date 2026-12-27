@@ -62,8 +62,8 @@ limpar >/dev/null
 $DB <<SQL >/dev/null
 set session_replication_role = replica;
 insert into auth.users (id, email) values ('$DONA', 'conc-2840-dona@teste.invalid');
-insert into public.shops (id, owner_id, name, slug, trial_ends_at)
-values ('$LOJA', '$DONA', 'Prova Concorrência 2840', 'prova-conc-2840', now() + interval '10 days');
+insert into public.shops (ramos, id, owner_id, name, slug, trial_ends_at)
+values (ARRAY['barbearia'], '$LOJA', '$DONA', 'Prova Concorrência 2840', 'prova-conc-2840', now() + interval '10 days');
 insert into public.clients (id, shop_id, name, phone) values ('$TITULAR', '$LOJA', 'Titular', '11933332840');
 insert into public.clients (id, shop_id, name, phone, telefone_em_conciliacao)
 values ('$IRMA', '$LOJA', 'Irmã', '11933332840', true);

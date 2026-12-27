@@ -130,8 +130,8 @@ DECLARE
   v_n int;
 BEGIN
   INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dono, 'prova-rotinas-do-app-' || v_dono || '@teste.invalid', now());
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, ai_auto_reply_enabled)
-  VALUES (v_dono, 'Prova Rotinas do App', 'prova-rotinas-do-app-' || replace(v_dono::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, ai_auto_reply_enabled)
+  VALUES (ARRAY['barbearia'], v_dono, 'Prova Rotinas do App', 'prova-rotinas-do-app-' || replace(v_dono::text, '-', ''),
           now() + interval '10 days', true)
   RETURNING id INTO v_loja;
   INSERT INTO public.whatsapp_conversations (shop_id, phone, contact_name)

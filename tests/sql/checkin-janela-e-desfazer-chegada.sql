@@ -55,15 +55,15 @@ BEGIN
     (v_prof_u, 'prova-chegada-prof-' || v_prof_u || '@teste.invalid'),
     (v_dona_b, 'prova-chegada-donab-' || v_dona_b || '@teste.invalid'),
     (v_dona_r, 'prova-chegada-donar-' || v_dona_r || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona, 'Prova chegada A', 'prova-chegada-a-' || replace(v_dona::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova chegada A', 'prova-chegada-a-' || replace(v_dona::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona_b, 'Prova chegada B', 'prova-chegada-b-' || replace(v_dona_b::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona_b, 'Prova chegada B', 'prova-chegada-b-' || replace(v_dona_b::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_loja_b;
   -- loja R: suspensa pela plataforma (só vencida, ela encerraria o que existe: 20261124003389)
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, plan_status)
-  VALUES (v_dona_r, 'Prova chegada R', 'prova-chegada-r-' || replace(v_dona_r::text, '-', ''), NULL, 'canceled')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, plan_status)
+  VALUES (ARRAY['barbearia'], v_dona_r, 'Prova chegada R', 'prova-chegada-r-' || replace(v_dona_r::text, '-', ''), NULL, 'canceled')
   RETURNING id INTO v_loja_r;
   UPDATE public.shops SET suspensa_em = now() WHERE id = v_loja_r;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES

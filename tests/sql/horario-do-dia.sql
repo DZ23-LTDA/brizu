@@ -38,11 +38,11 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
   SELECT u, 'prova-horario-' || u || '@teste.invalid' FROM unnest(ARRAY[v_dona, v_outro]) AS u;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona, 'Prova horario A', 'prova-horario-a-' || replace(v_dona::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova horario A', 'prova-horario-a-' || replace(v_dona::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_outro, 'Prova horario B', 'prova-horario-b-' || replace(v_outro::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_outro, 'Prova horario B', 'prova-horario-b-' || replace(v_outro::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_loja_b;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja, v_dona, 'owner'), (v_loja_b, v_outro, 'owner');
   DELETE FROM public.business_hours WHERE shop_id IN (v_loja, v_loja_b);

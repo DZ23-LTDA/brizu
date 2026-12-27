@@ -19,8 +19,8 @@ INSERT INTO auth.users(id, email, raw_user_meta_data, email_confirmed_at) VALUES
   ('d223a028-0000-4000-8000-000000000003', 'rbac-reception@qa.invalid', '{}', now()),
   ('d223a028-0000-4000-8000-000000000004', 'rbac-professional@qa.invalid', '{}', now());
 
-INSERT INTO public.shops(id, owner_id, name, slug, plan_status)
-VALUES (
+INSERT INTO public.shops(ramos, id, owner_id, name, slug, plan_status)
+VALUES (ARRAY['barbearia'], 
   'd223a028-0000-4000-8000-000000000011',
   'd223a028-0000-4000-8000-000000000001',
   'RBAC Barber QA', 'rbac-barber-qa', 'active'

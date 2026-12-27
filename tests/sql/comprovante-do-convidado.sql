@@ -25,11 +25,11 @@ BEGIN
   INSERT INTO auth.users (id, email) VALUES
     (v_dona, 'prova-convidado-dona-' || v_dona || '@teste.invalid'),
     (v_u1, 'prova-convidado-u1-' || v_u1 || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Estúdio Convidado', 'prova-convidado-' || replace(v_dona::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Estúdio Convidado', 'prova-convidado-' || replace(v_dona::text, '-', ''))
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Outra Loja', 'prova-convidado-b-' || replace(v_dona::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Outra Loja', 'prova-convidado-b-' || replace(v_dona::text, '-', ''))
   RETURNING id INTO v_outra;
   INSERT INTO public.professionals (shop_id, name, user_id, active) VALUES (v_loja, 'Ana', v_dona, true)
   RETURNING id INTO v_prof;

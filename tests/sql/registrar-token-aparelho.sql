@@ -35,11 +35,11 @@ BEGIN
     (v_cli, 'prova-token-cli-' || v_cli || '@teste.invalid'),
     (v_fora, 'prova-token-fora-' || v_fora || '@teste.invalid'),
     (v_dona_b, 'prova-token-dona-b-' || v_dona_b || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Prova token A', 'prova-token-a-' || replace(v_dona::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova token A', 'prova-token-a-' || replace(v_dona::text, '-', ''))
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona_b, 'Prova token B', 'prova-token-b-' || replace(v_dona_b::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona_b, 'Prova token B', 'prova-token-b-' || replace(v_dona_b::text, '-', ''))
   RETURNING id INTO v_loja_b;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, v_dona, 'owner'), (v_loja_b, v_dona_b, 'owner'), (v_loja_b, v_dona, 'admin')

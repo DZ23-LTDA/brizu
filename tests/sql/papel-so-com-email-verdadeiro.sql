@@ -45,7 +45,7 @@ DECLARE
 BEGIN
   v_dona := pg_temp.conta('dona-' || v_tag || '@teste.invalid');
   v_nova := pg_temp.conta('nova-' || v_tag || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug) VALUES (v_dona, 'Prova 3377', 'prova-3377-' || v_tag) RETURNING id INTO v_loja;
+  INSERT INTO public.shops (ramos, owner_id, name, slug) VALUES (ARRAY['barbearia'], v_dona, 'Prova 3377', 'prova-3377-' || v_tag) RETURNING id INTO v_loja;
 
   -- o ataque, com o papel de antes da trava (gravado sem gatilhos)
   FOREACH v_caso IN ARRAY ARRAY['dona', 'recepcao', 'profissional', 'plataforma'] LOOP
@@ -54,7 +54,7 @@ BEGIN
     v_wa := pg_temp.conta('wa_' || v_fone || '@dz23.local');
     SET LOCAL session_replication_role = replica;
     CASE v_caso
-      WHEN 'dona' THEN INSERT INTO public.shops (owner_id, name, slug) VALUES (v_wa, 'Herdada', 'herdada-' || v_tag);
+      WHEN 'dona' THEN INSERT INTO public.shops (ramos, owner_id, name, slug) VALUES (ARRAY['barbearia'], v_wa, 'Herdada', 'herdada-' || v_tag);
       WHEN 'recepcao' THEN INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja, v_wa, 'reception');
       WHEN 'profissional' THEN INSERT INTO public.professionals (shop_id, name, user_id) VALUES (v_loja, 'Pro', v_wa);
       ELSE INSERT INTO public.user_roles (user_id, role) VALUES (v_wa, 'super_admin');
@@ -83,11 +83,11 @@ BEGIN
   -- nenhuma porta: conta só de telefone, e-mail sem confirmar, conta excluída e convite com senha
   v_solta := pg_temp.conta('solta-' || v_tag || '@teste.invalid', false);
   v_convidada := pg_temp.conta('convite-' || v_tag || '@teste.invalid', false);
-  INSERT INTO public.shops (owner_id, name, slug, claim_status) VALUES (v_dona, 'Catálogo', 'catalogo-' || v_tag, 'invited') RETURNING id INTO v_catalogo;
+  INSERT INTO public.shops (ramos, owner_id, name, slug, claim_status) VALUES (ARRAY['barbearia'], v_dona, 'Catálogo', 'catalogo-' || v_tag, 'invited') RETURNING id INTO v_catalogo;
   INSERT INTO public.shop_claim_invites (shop_id, token_hash, expires_at, status) VALUES (v_catalogo, 'hash-' || v_tag, now() + interval '1 day', 'active');
   INSERT INTO public.professionals (shop_id, name) VALUES (v_loja, 'Sem conta') RETURNING id INTO v_prof;
   FOREACH v_x IN ARRAY ARRAY[v_cliente, v_solta] LOOP
-    PERFORM pg_temp.recusa('estabelecimento novo', format('INSERT INTO public.shops (owner_id, name, slug) VALUES (%L, ''N'', ''n-%s'')', v_x, v_tag));
+    PERFORM pg_temp.recusa('estabelecimento novo', format('INSERT INTO public.shops (ramos, owner_id, name, slug) VALUES (ARRAY[''barbearia''], %L, ''N'', ''n-%s'')', v_x, v_tag));
     PERFORM pg_temp.recusa('troca de dona', format('UPDATE public.shops SET owner_id = %L WHERE id = %L', v_x, v_loja));
     PERFORM pg_temp.recusa('equipe', format('INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (%L, %L, ''reception'')', v_loja, v_x));
     -- a ficha exige vínculo com a loja: com o vínculo (gravado sem gatilhos), quem recusa é a regra do e-mail

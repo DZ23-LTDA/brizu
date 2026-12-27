@@ -62,12 +62,12 @@ BEGIN
     (v_u2, 'prova-ativa-u2-' || v_u2 || '@teste.invalid'),
     (v_u3, 'prova-ativa-u3-' || v_u3 || '@teste.invalid');
   -- A: teste grátis vigente (TRIAL); B: teste vencido e suspensa (RESTRICTED)
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
-  VALUES (v_dona_a, 'Prova ativa A', 'prova-ativa-a-' || replace(v_dona_a::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona_a, 'Prova ativa A', 'prova-ativa-a-' || replace(v_dona_a::text, '-', ''),
           'active', now() + interval '7 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja_a;
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
-  VALUES (v_dona_b, 'Prova ativa B', 'prova-ativa-b-' || replace(v_dona_b::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona_b, 'Prova ativa B', 'prova-ativa-b-' || replace(v_dona_b::text, '-', ''),
           'active', now() - interval '1 day', 'America/Sao_Paulo')
   RETURNING id INTO v_loja_b;
   UPDATE public.shops SET suspensa_em = now() WHERE id = v_loja_b;

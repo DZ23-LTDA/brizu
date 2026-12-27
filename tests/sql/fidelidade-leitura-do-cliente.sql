@@ -42,12 +42,12 @@ BEGIN
   INSERT INTO auth.users (id, email)
   SELECT u, 'prova-fidelidade-leitura-' || u || '@teste.invalid'
     FROM unnest(ARRAY[v_dona_a, v_dona_b, v_user_a, v_user_b, v_user_c, v_alheio]) u;
-  INSERT INTO public.shops (owner_id, name, slug, timezone, plan_status, city)
-  VALUES (v_dona_a, 'Prova leitura fidelidade A',
+  INSERT INTO public.shops (ramos, owner_id, name, slug, timezone, plan_status, city)
+  VALUES (ARRAY['barbearia'], v_dona_a, 'Prova leitura fidelidade A',
           'prova-fid-leitura-' || replace(v_dona_a::text, '-', ''), 'America/Sao_Paulo', 'active', 'Prova')
   RETURNING id INTO v_loja_a;
-  INSERT INTO public.shops (owner_id, name, slug, timezone, plan_status, city)
-  VALUES (v_dona_b, 'Prova leitura fidelidade B',
+  INSERT INTO public.shops (ramos, owner_id, name, slug, timezone, plan_status, city)
+  VALUES (ARRAY['barbearia'], v_dona_b, 'Prova leitura fidelidade B',
           'prova-fid-leitura-' || replace(v_dona_b::text, '-', ''), 'America/Sao_Paulo', 'active', 'Prova')
   RETURNING id INTO v_loja_b;
   INSERT INTO public.clients (shop_id, name, phone, auth_user_id)

@@ -25,8 +25,8 @@ DECLARE
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email) VALUES (v_dono, 'google-aviso-' || v_dono || '@teste.invalid');
-  INSERT INTO public.shops (id, owner_id, name, slug, timezone, trial_ends_at, bookings_enabled)
-  VALUES (v_loja, v_dono, 'Google com aviso', 'google-aviso-' || v_loja, 'America/Sao_Paulo', now() + interval '20 days', true);
+  INSERT INTO public.shops (ramos, id, owner_id, name, slug, timezone, trial_ends_at, bookings_enabled)
+  VALUES (ARRAY['barbearia'], v_loja, v_dono, 'Google com aviso', 'google-aviso-' || v_loja, 'America/Sao_Paulo', now() + interval '20 days', true);
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja, v_dono, 'owner');
   -- expediente o dia inteiro: o aviso do expediente (20261124002370) não entra
   -- no caminho deste teste, que é o do Google

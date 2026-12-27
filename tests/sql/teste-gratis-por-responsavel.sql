@@ -231,7 +231,7 @@ BEGIN
 END $f$;
 CREATE FUNCTION pg_temp.importa(_slug text, _cnpj text) RETURNS text LANGUAGE sql AS $f$
   SELECT pg_temp.pede('service_role', NULL, format(
-    'INSERT INTO public.shops (owner_id, name, slug, cnpj, plan, plan_status, claim_status) VALUES (%L, %L, %L, %L, ''free'', ''active'', ''imported'') RETURNING ''gravou''',
+    'INSERT INTO public.shops (ramos, owner_id, name, slug, cnpj, plan, plan_status, claim_status) VALUES (ARRAY[''barbearia''], %L, %L, %L, %L, ''free'', ''active'', ''imported'') RETURNING ''gravou''',
     pg_temp.id('admin'), 'Prova ' || _slug, 'prova-3340-' || _slug, _cnpj))
 $f$;
 CREATE FUNCTION pg_temp.convida(_slug text) RETURNS void LANGUAGE sql SECURITY DEFINER AS $f$

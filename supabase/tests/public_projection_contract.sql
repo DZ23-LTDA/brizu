@@ -121,8 +121,8 @@ BEGIN
     INSERT INTO auth.users (id, email, email_confirmed_at)
     VALUES (v_dona, 'contrato-projecao-' || v_dona || '@teste.invalid', now());
     INSERT INTO public.shops
-      (owner_id, name, slug, address, city, state, plan_status, marketplace_visible, bookings_enabled)
-    VALUES (v_dona, 'Contrato projeção pública',
+      (ramos, owner_id, name, slug, address, city, state, plan_status, marketplace_visible, bookings_enabled)
+    VALUES (ARRAY['barbearia'], v_dona, 'Contrato projeção pública',
             'contrato-projecao-' || substr(replace(v_dona::text, '-', ''), 1, 12),
             'Rua do Contrato, 1', 'Brasília', 'DF', 'active', true, true)
     RETURNING id INTO v_loja;

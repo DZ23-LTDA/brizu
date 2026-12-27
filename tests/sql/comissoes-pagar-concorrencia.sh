@@ -109,8 +109,8 @@ DA_VEZ=1
 R=$(reg_db -q <<SQL | tail -1
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, email) VALUES ('$DONA', 'conc-comissoes-dona@teste.invalid');
-INSERT INTO public.shops (id, owner_id, name, slug, plan_status, trial_ends_at, timezone)
-VALUES ('$LOJA', '$DONA', 'Conc Comissões', '$SLUG', 'active', now() + interval '10 days', 'America/Sao_Paulo');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan_status, trial_ends_at, timezone)
+VALUES (ARRAY['barbearia'], '$LOJA', '$DONA', 'Conc Comissões', '$SLUG', 'active', now() + interval '10 days', 'America/Sao_Paulo');
 INSERT INTO public.professionals (id, shop_id, name) VALUES ('$F1', '$LOJA', 'Ana');
 INSERT INTO public.commissions (id, shop_id, professional_id, amount, status, created_at)
 SELECT CASE WHEN g = 1 THEN '$C1'::uuid ELSE gen_random_uuid() END, '$LOJA', '$F1', 10, 'pending', now() - interval '1 day'

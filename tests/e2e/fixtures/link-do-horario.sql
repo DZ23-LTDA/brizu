@@ -82,9 +82,9 @@ BEGIN
           '{"provider":"email","providers":["email"]}'::jsonb, '{}'::jsonb, now());
 
   INSERT INTO public.shops
-    (id, owner_id, name, slug, business_type, address, city, state, phone,
+    (ramos, id, owner_id, name, slug, business_type, address, city, state, phone,
      plan_status, marketplace_visible, bookings_enabled)
-  VALUES (v_loja, v_dona, 'CI E2E Link ' || v_token, 'e2e-link-do-horario', 'barbearia',
+  VALUES (ARRAY['barbearia'], v_loja, v_dona, 'CI E2E Link ' || v_token, 'e2e-link-do-horario', 'barbearia',
           'Rua do E2E, 400', 'Brasília', 'DF', '61900000021', 'active', false, true);
   INSERT INTO public.shop_members (shop_id, user_id, role)
   VALUES (v_loja, v_dona, 'owner')

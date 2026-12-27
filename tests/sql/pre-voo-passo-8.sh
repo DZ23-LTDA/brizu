@@ -35,8 +35,8 @@ SAIDA=$({
 begin;
 set local session_replication_role = replica;
 insert into auth.users (id, email) values ('$DONA', 'pre-voo-passo-8@teste.invalid');
-insert into public.shops (id, owner_id, name, slug, trial_ends_at)
-values ('$LOJA', '$DONA', 'Prova passo 8', 'prova-pre-voo-passo-8', now() + interval '10 days');
+insert into public.shops (ramos, id, owner_id, name, slug, trial_ends_at)
+values (ARRAY['barbearia'], '$LOJA', '$DONA', 'Prova passo 8', 'prova-pre-voo-passo-8', now() + interval '10 days');
 -- as cópias do mesmo número entram marcadas (o índice único ignora as marcadas)
 insert into public.clients (shop_id, name, phone, telefone_em_conciliacao) values
   ('$LOJA', 'celular 11 dígitos', '11991234567', false),

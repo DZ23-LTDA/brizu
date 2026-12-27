@@ -73,14 +73,14 @@ BEGIN
     INSERT INTO ids VALUES (n, gen_random_uuid());
   END LOOP;
   INSERT INTO auth.users (id, email) SELECT i.id, 'prova-metas-' || i.id || '@teste.invalid' FROM ids i;
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
-  VALUES (pg_temp.id('dona_b'), 'Prova Metas B', 'prova-metas-b-' || replace(pg_temp.id('dona_b')::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], pg_temp.id('dona_b'), 'Prova Metas B', 'prova-metas-b-' || replace(pg_temp.id('dona_b')::text, '-', ''),
           'active', now() + interval '10 days', 'America/Sao_Paulo') RETURNING id INTO v;
   INSERT INTO ids VALUES ('loja_b', v);
   INSERT INTO public.professionals (shop_id, name, active) VALUES (v, 'De B', true) RETURNING id INTO v;
   INSERT INTO ids VALUES ('de_b', v);
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
-  VALUES (pg_temp.id('dona'), 'Prova Metas A', 'prova-metas-a-' || replace(pg_temp.id('dona')::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], pg_temp.id('dona'), 'Prova Metas A', 'prova-metas-a-' || replace(pg_temp.id('dona')::text, '-', ''),
           'active', now() + interval '10 days', 'America/Rio_Branco') RETURNING id INTO v_loja;
   INSERT INTO ids VALUES ('loja', v_loja);
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES

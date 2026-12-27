@@ -25,10 +25,10 @@ INSERT INTO auth.users (id, instance_id, aud, role, email, email_confirmed_at, c
 SELECT pg_temp.id(n), '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
        'b2-' || n || '@teste.invalid', now(), now(), now()
   FROM generate_series(1, 3) n;
-INSERT INTO public.shops (id, owner_id, name, slug, plan_status, timezone) VALUES
-  (pg_temp.id(100), pg_temp.id(1), 'Remarca A', 'verif-remarca-a', 'active', 'America/Sao_Paulo'),
-  (pg_temp.id(200), pg_temp.id(2), 'Remarca B', 'verif-remarca-b', 'canceled', 'America/Sao_Paulo'),
-  (pg_temp.id(300), pg_temp.id(3), 'Remarca C', 'verif-remarca-c', 'active', 'America/Sao_Paulo');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan_status, timezone) VALUES
+  (ARRAY['barbearia'], pg_temp.id(100), pg_temp.id(1), 'Remarca A', 'verif-remarca-a', 'active', 'America/Sao_Paulo'),
+  (ARRAY['barbearia'], pg_temp.id(200), pg_temp.id(2), 'Remarca B', 'verif-remarca-b', 'canceled', 'America/Sao_Paulo'),
+  (ARRAY['barbearia'], pg_temp.id(300), pg_temp.id(3), 'Remarca C', 'verif-remarca-c', 'active', 'America/Sao_Paulo');
 -- suspensa pela plataforma: só vencida, ela encerraria o que existe (20261124003389)
 UPDATE public.shops SET suspensa_em = now() WHERE id = pg_temp.id(200);
 INSERT INTO public.business_hours (shop_id, weekday, opens_at, closes_at, closed)

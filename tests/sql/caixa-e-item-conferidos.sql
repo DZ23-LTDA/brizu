@@ -53,12 +53,12 @@ BEGIN
   INSERT INTO public.profiles (id, full_name) VALUES (pg_temp.id('recepcao'), 'Rita Prova')
   ON CONFLICT (id) DO UPDATE SET full_name = EXCLUDED.full_name;
   SET LOCAL session_replication_role = origin;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (pg_temp.id('dona'), 'Prova Caixa', 'prova-caixa-' || gen_random_uuid(), now() + interval '10 days') RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (pg_temp.id('dona_b'), 'Prova Caixa B', 'prova-caixa-b-' || gen_random_uuid(), now() + interval '10 days') RETURNING id INTO v_loja_b;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (pg_temp.id('dona'), 'Prova Caixa RO', 'prova-caixa-ro-' || gen_random_uuid(), now() - interval '60 days') RETURNING id INTO v_ro;
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], pg_temp.id('dona'), 'Prova Caixa', 'prova-caixa-' || gen_random_uuid(), now() + interval '10 days') RETURNING id INTO v_loja;
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], pg_temp.id('dona_b'), 'Prova Caixa B', 'prova-caixa-b-' || gen_random_uuid(), now() + interval '10 days') RETURNING id INTO v_loja_b;
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], pg_temp.id('dona'), 'Prova Caixa RO', 'prova-caixa-ro-' || gen_random_uuid(), now() - interval '60 days') RETURNING id INTO v_ro;
   INSERT INTO public.shop_members (shop_id, user_id, role)
   VALUES (v_loja, pg_temp.id('socia'), 'owner'), (v_loja, pg_temp.id('gerente'), 'manager'), (v_loja, pg_temp.id('recepcao'), 'reception'), (v_loja, pg_temp.id('prof'), 'professional'),
          (v_ro, pg_temp.id('recepcao'), 'reception');

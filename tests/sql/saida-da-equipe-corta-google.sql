@@ -54,11 +54,11 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email, email_confirmed_at)
   SELECT u, 'prova-3390-' || u || '@teste.invalid', now() FROM unnest(ARRAY[v_dona, v_socia, v_gerente, v_ana, v_bia, v_dona2]) u;
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
-  VALUES (v_dona, 'Prova 3390 A', 'prova-3390-a-' || replace(v_dona::text, '-', ''), 'active', now() + interval '7 days',
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova 3390 A', 'prova-3390-a-' || replace(v_dona::text, '-', ''), 'active', now() + interval '7 days',
           'America/Sao_Paulo') RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
-  VALUES (v_dona2, 'Prova 3390 B', 'prova-3390-b-' || replace(v_dona2::text, '-', ''), 'active', now() + interval '7 days',
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona2, 'Prova 3390 B', 'prova-3390-b-' || replace(v_dona2::text, '-', ''), 'active', now() + interval '7 days',
           'America/Sao_Paulo') RETURNING id INTO v_loja2;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, v_dona, 'owner'), (v_loja, v_socia, 'owner'), (v_loja, v_gerente, 'manager'), (v_loja, v_ana, 'professional'),

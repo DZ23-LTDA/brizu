@@ -73,12 +73,12 @@ BEGIN
   INSERT INTO public.profiles (id, full_name, phone)
   VALUES (v_t, 'Titular Da Prova', '11933330001'), (v_d, 'Dona Da Prova', '11933330003')
   ON CONFLICT (id) DO UPDATE SET full_name = EXCLUDED.full_name;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, phone, email)
-  VALUES (v_d, 'Prova LGPD Loja Um', 'prova-lgpd-um-' || replace(v_d::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, phone, email)
+  VALUES (ARRAY['barbearia'], v_d, 'Prova LGPD Loja Um', 'prova-lgpd-um-' || replace(v_d::text, '-', ''),
           now() + interval '10 days', '1130000001', 'loja-um@teste.invalid')
   RETURNING id INTO v_l1;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, phone)
-  VALUES (gen_random_uuid(), 'Prova LGPD Loja Dois', 'prova-lgpd-dois-' || replace(v_t::text, '-', ''),
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, phone)
+  VALUES (ARRAY['barbearia'], gen_random_uuid(), 'Prova LGPD Loja Dois', 'prova-lgpd-dois-' || replace(v_t::text, '-', ''),
           now() + interval '10 days', '1130000002')
   RETURNING id INTO v_l2;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_l1, v_d, 'owner')

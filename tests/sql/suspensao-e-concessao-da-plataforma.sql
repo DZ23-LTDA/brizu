@@ -48,9 +48,9 @@ BEGIN
   INSERT INTO public.user_roles (user_id, role) VALUES (pg_temp.id('plataforma'), 'super_admin');
   SET LOCAL session_replication_role = origin;
 END $$;
-INSERT INTO public.shops (id, owner_id, name, slug, plan, plan_status, plan_expires_at, trial_ends_at,
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan, plan_status, plan_expires_at, trial_ends_at,
                           marketplace_visible, bookings_enabled)
-VALUES (pg_temp.id('loja'), pg_temp.id('owner'), 'Prova 3333', 'prova-3333-' || replace(pg_temp.id('loja')::text, '-', ''),
+VALUES (ARRAY['barbearia'], pg_temp.id('loja'), pg_temp.id('owner'), 'Prova 3333', 'prova-3333-' || replace(pg_temp.id('loja')::text, '-', ''),
         'free', 'active', NULL, now() - interval '1 day', true, true);
 INSERT INTO public.shop_members (shop_id, user_id, role)
 SELECT pg_temp.id('loja'), id, nome::public.member_role FROM ids

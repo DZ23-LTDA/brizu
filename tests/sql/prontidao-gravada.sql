@@ -231,9 +231,9 @@ DECLARE
   v_loja uuid;
 BEGIN
   INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dona, 'prontidao-gravada-teste@teste.invalid', now());
-  INSERT INTO public.shops (owner_id, name, slug, business_type, address, city, state, phone,
+  INSERT INTO public.shops (ramos, owner_id, name, slug, business_type, address, city, state, phone,
                             plan_status, marketplace_visible, bookings_enabled)
-  VALUES (v_dona, 'Prontidão Teste', 'prontidao-gravada-teste', 'barbearia', 'Rua 1', 'Brasília', 'DF',
+  VALUES (ARRAY['barbearia'], ARRAY['barbearia'], v_dona, 'Prontidão Teste', 'prontidao-gravada-teste', 'barbearia', 'Rua 1', 'Brasília', 'DF',
           '61900000001', 'active', true, true)
   RETURNING id INTO v_loja;
   -- sem serviço, profissional nem expediente: não está pronta, e a linha diz isso

@@ -88,8 +88,8 @@ DECLARE
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email) VALUES (v_dono, 'ordem-travas-' || v_dono || '@teste.invalid');
-  INSERT INTO public.shops (id, owner_id, name, slug, timezone, trial_ends_at, bookings_enabled)
-  VALUES (v_loja, v_dono, 'Ordem das travas', 'ordem-travas-' || v_loja, 'America/Sao_Paulo', now() + interval '20 days', true);
+  INSERT INTO public.shops (ramos, id, owner_id, name, slug, timezone, trial_ends_at, bookings_enabled)
+  VALUES (ARRAY['barbearia'], v_loja, v_dono, 'Ordem das travas', 'ordem-travas-' || v_loja, 'America/Sao_Paulo', now() + interval '20 days', true);
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja, v_dono, 'owner');
   INSERT INTO public.professionals (id, shop_id, name, active) VALUES (v_prof, v_loja, 'P', true);
   INSERT INTO public.services (id, shop_id, name, price, duration_minutes, active)

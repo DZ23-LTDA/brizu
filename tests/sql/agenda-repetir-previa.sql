@@ -67,11 +67,11 @@ BEGIN
     (v_recepcao, 'prova-repetir-rec-' || v_recepcao || '@teste.invalid'),
     (v_dona_b, 'prova-repetir-b-' || v_dona_b || '@teste.invalid'),
     (v_fora, 'prova-repetir-fora-' || v_fora || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (v_dona, 'Prova repetir A', 'prova-repetir-a-' || replace(v_dona::text, '-', ''), now() + interval '400 days', v_tz)
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova repetir A', 'prova-repetir-a-' || replace(v_dona::text, '-', ''), now() + interval '400 days', v_tz)
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (v_dona_b, 'Prova repetir B', 'prova-repetir-b-' || replace(v_dona_b::text, '-', ''), now() + interval '400 days', v_tz)
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], v_dona_b, 'Prova repetir B', 'prova-repetir-b-' || replace(v_dona_b::text, '-', ''), now() + interval '400 days', v_tz)
   RETURNING id INTO v_loja_b;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, v_dona, 'owner'), (v_loja, v_recepcao, 'reception'), (v_loja_b, v_dona_b, 'owner')

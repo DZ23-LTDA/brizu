@@ -51,11 +51,11 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
   SELECT u, 'prova-lgpd-pedidos-' || u || '@teste.invalid' FROM unnest(ARRAY[v_t, v_p, v_g1, v_d1, v_r1, v_g2, v_s]) AS u;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_d1, 'Prova Pedidos Loja Um', 'prova-pedidos-um-' || replace(v_t::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_d1, 'Prova Pedidos Loja Um', 'prova-pedidos-um-' || replace(v_t::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_l1;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (gen_random_uuid(), 'Prova Pedidos Loja Dois', 'prova-pedidos-dois-' || replace(v_t::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], gen_random_uuid(), 'Prova Pedidos Loja Dois', 'prova-pedidos-dois-' || replace(v_t::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_l2;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_l1, v_g1, 'manager'), (v_l1, v_r1, 'reception'), (v_l2, v_g2, 'manager');
@@ -221,8 +221,8 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   -- uma ficha por pessoa em cada loja: cada ficha extra numa loja nova
   FOR i IN 1..9 LOOP
-    INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-    VALUES (gen_random_uuid(), 'Prova Pedidos Extra ' || i, 'prova-pedidos-extra-' || i || '-' || replace(pg_temp.id('t')::text, '-', ''),
+    INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+    VALUES (ARRAY['barbearia'], gen_random_uuid(), 'Prova Pedidos Extra ' || i, 'prova-pedidos-extra-' || i || '-' || replace(pg_temp.id('t')::text, '-', ''),
             now() + interval '10 days') RETURNING id INTO v_l;
     INSERT INTO public.clients (shop_id, name, phone, auth_user_id)
     VALUES (v_l, 'Ficha extra ' || i, '119777710' || lpad(i::text, 2, '0'), pg_temp.id('t')) RETURNING id INTO v_c;

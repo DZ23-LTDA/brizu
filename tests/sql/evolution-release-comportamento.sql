@@ -38,11 +38,11 @@ BEGIN
   INSERT INTO auth.users (id, email) VALUES
     (v_dona, 'prova-release-evolution-' || v_dona || '@teste.invalid'),
     (v_dona2, 'prova-release-evolution-' || v_dona2 || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug, whatsapp_instance_name)
-  VALUES (v_dona, 'Prova release evolution', 'prova-release-evolution-' || replace(v_dona::text, '-', ''), 'prova-inst-1')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, whatsapp_instance_name)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova release evolution', 'prova-release-evolution-' || replace(v_dona::text, '-', ''), 'prova-inst-1')
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, whatsapp_instance_name)
-  VALUES (v_dona2, 'Prova release evolution (outra)', 'prova-release-evolution-' || replace(v_dona2::text, '-', ''), 'prova-inst-2')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, whatsapp_instance_name)
+  VALUES (ARRAY['barbearia'], v_dona2, 'Prova release evolution (outra)', 'prova-release-evolution-' || replace(v_dona2::text, '-', ''), 'prova-inst-2')
   RETURNING id INTO v_loja2;
   SET LOCAL session_replication_role = origin;
 

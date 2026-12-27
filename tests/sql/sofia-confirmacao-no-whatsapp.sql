@@ -13,9 +13,9 @@ END $f$;
 SET LOCAL session_replication_role = replica;
 INSERT INTO auth.users (id, email) VALUES
   ('00000000-0000-4000-8000-000000335009', 'dona-3350@teste.invalid');
-INSERT INTO public.shops (id, owner_id, name, slug, ai_auto_reply_enabled) VALUES
-  ('00000000-0000-4000-8000-000000335001', '00000000-0000-4000-8000-000000335009', 'Prova 3350', 'prova-3350', true),
-  ('00000000-0000-4000-8000-000000335002', '00000000-0000-4000-8000-000000335009', 'Outra 3350', 'outra-3350', true);
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, ai_auto_reply_enabled) VALUES
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-000000335001', '00000000-0000-4000-8000-000000335009', 'Prova 3350', 'prova-3350', true),
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-000000335002', '00000000-0000-4000-8000-000000335009', 'Outra 3350', 'outra-3350', true);
 INSERT INTO public.clients (id, shop_id, name, phone) VALUES
   ('00000000-0000-4000-8000-000000335011', '00000000-0000-4000-8000-000000335001', 'Cliente A', '11955550001'),
   ('00000000-0000-4000-8000-000000335012', '00000000-0000-4000-8000-000000335002', 'Cliente B', '11955550002');

@@ -58,9 +58,9 @@ INSERT INTO private.brizu_cadastro_prova_canal (user_id, canal, valor)
 SELECT pg_temp.id(v.n), 'phone', v.fone
   FROM (VALUES (10, '61990000010'), (11, '61990000011'), (3, '61990000003')) AS v(n, fone);
 
-INSERT INTO public.shops (id, owner_id, name, slug, plan_status, timezone) VALUES
-  (pg_temp.id(100), pg_temp.id(1), 'Aceite A', 'verif-aceite-a', 'active', 'America/Sao_Paulo'),
-  (pg_temp.id(200), pg_temp.id(6), 'Aceite B', 'verif-aceite-b', 'active', 'America/Sao_Paulo');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan_status, timezone) VALUES
+  (ARRAY['barbearia'], pg_temp.id(100), pg_temp.id(1), 'Aceite A', 'verif-aceite-a', 'active', 'America/Sao_Paulo'),
+  (ARRAY['barbearia'], pg_temp.id(200), pg_temp.id(6), 'Aceite B', 'verif-aceite-b', 'active', 'America/Sao_Paulo');
 
 INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
   (pg_temp.id(100), pg_temp.id(2), 'manager'),
@@ -245,8 +245,8 @@ END $versao$;
 
 -- 9b) o caminho do cúmplice: ficha ligada à conta, mas com o telefone de outra
 --     pessoa. Não aceita (nem a tela oferece); recusar pode
-INSERT INTO public.shops (id, owner_id, name, slug, plan_status, timezone) VALUES
-  (pg_temp.id(300), pg_temp.id(1), 'Aceite C', 'verif-aceite-c', 'active', 'America/Sao_Paulo');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan_status, timezone) VALUES
+  (ARRAY['barbearia'], pg_temp.id(300), pg_temp.id(1), 'Aceite C', 'verif-aceite-c', 'active', 'America/Sao_Paulo');
 INSERT INTO public.clients (id, shop_id, name, phone, auth_user_id) VALUES
   (pg_temp.id(3001), pg_temp.id(300), 'Telefone de terceiro', '61988887777', pg_temp.id(11));
 SET LOCAL ROLE authenticated;

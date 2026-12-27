@@ -25,8 +25,8 @@ BEGIN
   INSERT INTO auth.users (id, email) VALUES
     (v_dona, 'prova-paridade-dona-' || v_dona || '@teste.invalid'),
     (v_user, 'prova-paridade-cli-' || v_user || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Prova paridade', 'prova-paridade-' || replace(v_dona::text, '-', ''))
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova paridade', 'prova-paridade-' || replace(v_dona::text, '-', ''))
   RETURNING id INTO v_loja;
   INSERT INTO public.professionals (shop_id, name, user_id, active) VALUES (v_loja, 'Ana', v_dona, true)
   RETURNING id INTO v_prof;

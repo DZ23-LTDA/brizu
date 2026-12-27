@@ -33,11 +33,11 @@ BEGIN
   INSERT INTO auth.users (id, email)
   SELECT x, 'prova-escopo-' || x || '@teste.invalid'
     FROM unnest(ARRAY[v_dona, v_dona_b, v_ana, v_beto, v_caio, v_eva, v_dora, v_nada, v_super]) AS x;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona, 'Prova escopo A', 'prova-esc-a-' || replace(v_dona::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova escopo A', 'prova-esc-a-' || replace(v_dona::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona_b, 'Prova escopo B', 'prova-esc-b-' || replace(v_dona_b::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona_b, 'Prova escopo B', 'prova-esc-b-' || replace(v_dona_b::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_loja_b;
   -- um membro de cada papel de operação, cada um com seu usuário
   FOR u IN SELECT * FROM (VALUES ('owner'), ('admin'), ('manager'), ('reception')) AS t(papel) LOOP

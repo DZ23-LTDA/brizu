@@ -88,8 +88,8 @@ BEGIN
     INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (pg_temp.id(v_n), 'prova-troca-' || pg_temp.id(v_n) || '@teste.invalid', now());
   END LOOP;
   FOREACH v_n IN ARRAY ARRAY['loja', 'loja2', 'loja3'] LOOP
-    INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-    VALUES (pg_temp.id('ana'), 'Prova Troca', 'prova-troca-' || gen_random_uuid(), now() + interval '10 days', 'America/Sao_Paulo')
+    INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+    VALUES (ARRAY['barbearia'], pg_temp.id('ana'), 'Prova Troca', 'prova-troca-' || gen_random_uuid(), now() + interval '10 days', 'America/Sao_Paulo')
     RETURNING id INTO v_loja;
     INSERT INTO ids VALUES (v_n, v_loja);
   END LOOP;

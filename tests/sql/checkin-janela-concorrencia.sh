@@ -156,8 +156,8 @@ TOKF=conc-checkin-janela-fim-$TOKEN
 $DB >/dev/null <<SQL
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, email) VALUES ('$DONO', '$EMAIL');
-INSERT INTO public.shops (id, owner_id, name, slug, timezone, trial_ends_at, city)
-VALUES ('$LOJA', '$DONO', 'Conc check-in janela', '$SLUG', 'America/Sao_Paulo', now() + interval '10 days', 'Prova');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, timezone, trial_ends_at, city)
+VALUES (ARRAY['barbearia'], '$LOJA', '$DONO', 'Conc check-in janela', '$SLUG', 'America/Sao_Paulo', now() + interval '10 days', 'Prova');
 INSERT INTO public.shop_members (shop_id, user_id, role) VALUES ('$LOJA', '$DONO', 'owner') ON CONFLICT DO NOTHING;
 INSERT INTO public.professionals (id, shop_id, name, active) VALUES ('$PROF', '$LOJA', 'P1', true), ('$PROF2', '$LOJA', 'P2', true);
 INSERT INTO public.services (id, shop_id, name, price, duration_minutes, active) VALUES ('$SERV', '$LOJA', 'Corte', 50, 60, true);

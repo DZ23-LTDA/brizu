@@ -117,9 +117,9 @@ BEGIN
     ) AS t(id, nome, slug, com_horario, prof, serv, cliente)
   LOOP
     INSERT INTO public.shops
-      (id, owner_id, name, slug, business_type, address, city, state, phone,
+      (ramos, id, owner_id, name, slug, business_type, address, city, state, phone,
        plan_status, marketplace_visible, bookings_enabled)
-    VALUES (v_loja.id, v_dona, v_loja.nome, v_loja.slug, 'barbearia',
+    VALUES (ARRAY['barbearia'], v_loja.id, v_dona, v_loja.nome, v_loja.slug, 'barbearia',
             'Rua do E2E, 200', 'Brasília', 'DF', '61900000001', 'active', false, true);
 
     -- o painel (contexto "Dono" e "Recepção") sai de shop_members

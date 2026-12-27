@@ -45,9 +45,9 @@ BEGIN
   END IF;
 
   INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dona, 'r48-dona-' || v_tag || '@teste.invalid', now());
-  INSERT INTO public.shops (owner_id, name, slug) VALUES (v_dona, 'R48', 'r48-' || v_tag) RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug) VALUES (v_dona, 'R48b', 'r48b-' || v_tag) RETURNING id INTO v_loja2;
-  INSERT INTO public.shops (owner_id, name, slug) VALUES (v_dona, 'R48c', 'r48c-' || v_tag) RETURNING id INTO v_loja3;
+  INSERT INTO public.shops (ramos, owner_id, name, slug) VALUES (ARRAY['barbearia'], v_dona, 'R48', 'r48-' || v_tag) RETURNING id INTO v_loja;
+  INSERT INTO public.shops (ramos, owner_id, name, slug) VALUES (ARRAY['barbearia'], v_dona, 'R48b', 'r48b-' || v_tag) RETURNING id INTO v_loja2;
+  INSERT INTO public.shops (ramos, owner_id, name, slug) VALUES (ARRAY['barbearia'], v_dona, 'R48c', 'r48c-' || v_tag) RETURNING id INTO v_loja3;
 
   -- ficha recente liga; a de 13 meses sem visita não; a antiga COM visita liga
   v_cnovo := pg_temp.ficha(v_loja, '11977770001');

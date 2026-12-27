@@ -66,8 +66,8 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
   SELECT u, 'prova-3404-' || u || '@teste.invalid' FROM unnest(ARRAY[v_dona, v_curiosa, v_cliente]) AS u;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, marketplace_visible, plan_status, bookings_enabled)
-  VALUES (v_dona, 'Prova 3404', 'prova-3404-' || replace(v_dona::text, '-', ''), now() + interval '10 days', true, 'active', true)
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, marketplace_visible, plan_status, bookings_enabled)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova 3404', 'prova-3404-' || replace(v_dona::text, '-', ''), now() + interval '10 days', true, 'active', true)
   RETURNING id INTO v_loja;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja, v_dona, 'owner') ON CONFLICT DO NOTHING;
   INSERT INTO public.clients (shop_id, name, phone) VALUES (v_loja, 'Cliente de verdade', '11911114041');

@@ -91,8 +91,8 @@ create temp table antes as select item, linhas from passo_29;
 create temp table plantio (item text, tabela text, sai boolean, id uuid, chave text default 'id',
                            modo text default 'linha');
 insert into auth.users (id, email, email_confirmed_at) values ('$DONA', 'retencao-sofia-2990@teste.invalid', now());
-insert into public.shops (id, owner_id, name, slug, trial_ends_at)
-values ('$LOJA', '$DONA', 'Prova retenção 2990', 'prova-retencao-2990', now() + interval '10 days');
+insert into public.shops (ramos, id, owner_id, name, slug, trial_ends_at)
+values (ARRAY['barbearia'], '$LOJA', '$DONA', 'Prova retenção 2990', 'prova-retencao-2990', now() + interval '10 days');
 
 -- fila: o payload da entregue há mais de 7 dias (da chegada) é zerado; o da
 -- de 6 dias fica

@@ -24,20 +24,20 @@ INSERT INTO auth.users(id, email, raw_user_meta_data, email_confirmed_at) VALUES
   ('d223a026-0000-4000-8000-000000000004', 'customer@qa.invalid', '{}', now()),
   ('d223a026-0000-4000-8000-000000000005', 'foreign@qa.invalid', '{}', now());
 
-INSERT INTO public.shops(
+INSERT INTO public.shops(ramos, 
   id, owner_id, name, slug, plan_status, marketplace_visible, bookings_enabled
 ) VALUES
-  (
+  (ARRAY['barbearia'], 
     'd223a026-0000-4000-8000-000000000011',
     'd223a026-0000-4000-8000-000000000001',
     'QA Public Shop', 'qa-auth-public', 'active', true, true
   ),
-  (
+  (ARRAY['barbearia'], 
     'd223a026-0000-4000-8000-000000000012',
     'd223a026-0000-4000-8000-000000000001',
     'QA Private Shop', 'qa-auth-private', 'active', false, true
   ),
-  (
+  (ARRAY['barbearia'], 
     'd223a026-0000-4000-8000-000000000013',
     'd223a026-0000-4000-8000-000000000005',
     'QA Foreign Shop', 'qa-auth-foreign', 'active', true, true

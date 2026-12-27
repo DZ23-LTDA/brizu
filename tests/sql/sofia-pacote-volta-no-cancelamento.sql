@@ -42,9 +42,9 @@ DECLARE
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email) VALUES (v_dona, 'prova-sofia-pacote-' || v_dona || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug, timezone, marketplace_visible, plan_status,
+  INSERT INTO public.shops (ramos, owner_id, name, slug, timezone, marketplace_visible, plan_status,
                             bookings_enabled, city)
-  VALUES (v_dona, 'Prova Sofia pacote', 'prova-sofia-pacote-' || replace(v_dona::text, '-', ''), v_tz,
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova Sofia pacote', 'prova-sofia-pacote-' || replace(v_dona::text, '-', ''), v_tz,
           true, 'active', true, 'Prova')
   RETURNING id INTO v_loja;
   INSERT INTO public.professionals (shop_id, name, active) VALUES (v_loja, 'Prova Sofia pacote', true)

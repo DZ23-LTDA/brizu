@@ -68,12 +68,12 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
   SELECT u, 'prova-obs-' || u || '@teste.invalid' FROM unnest(ARRAY[v_dona, v_recep, v_prof, v_cli, v_legado, v_dona_b]) AS u;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona, 'Prova Obs A', 'prova-obs-a-' || v_dona, now() + interval '10 days') RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona_b, 'Prova Obs B', 'prova-obs-b-' || v_dona_b, now() + interval '10 days') RETURNING id INTO v_loja_b;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_dona, 'Prova Obs RO', 'prova-obs-ro-' || v_dona, now() - interval '60 days') RETURNING id INTO v_ro;
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova Obs A', 'prova-obs-a-' || v_dona, now() + interval '10 days') RETURNING id INTO v_loja;
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona_b, 'Prova Obs B', 'prova-obs-b-' || v_dona_b, now() + interval '10 days') RETURNING id INTO v_loja_b;
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova Obs RO', 'prova-obs-ro-' || v_dona, now() - interval '60 days') RETURNING id INTO v_ro;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, v_dona, 'owner'), (v_loja, v_recep, 'reception'), (v_loja, v_prof, 'professional'),
     (v_loja_b, v_dona_b, 'owner'), (v_ro, v_dona, 'owner')

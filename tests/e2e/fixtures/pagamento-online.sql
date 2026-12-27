@@ -67,9 +67,9 @@ BEGIN
   PERFORM pg_temp.e2e_login_por_senha(v_dona, 'e2e-pagamento-dona@teste.invalid', v_senha, true);
 
   INSERT INTO public.shops
-    (id, owner_id, name, slug, business_type, address, city, state, phone,
+    (ramos, id, owner_id, name, slug, business_type, address, city, state, phone,
      plan_status, marketplace_visible, bookings_enabled)
-  VALUES (v_loja, v_dona, 'CI E2E Pagamento ' || v_token, 'e2e-pagamento-online', 'barbearia',
+  VALUES (ARRAY['barbearia'], v_loja, v_dona, 'CI E2E Pagamento ' || v_token, 'e2e-pagamento-online', 'barbearia',
           'Rua do E2E, 900', 'Brasília', 'DF', '61900000071', 'active', true, true);
   INSERT INTO public.shop_members (shop_id, user_id, role)
   VALUES (v_loja, v_dona, 'owner')

@@ -81,14 +81,14 @@ BEGIN
   INSERT INTO auth.users (id, email) VALUES
     (v_dona, 'prova-sofia-msg-' || v_dona || '@teste.invalid'),
     (v_dona2, 'prova-sofia-msg-' || v_dona2 || '@teste.invalid');
-  INSERT INTO public.shops (owner_id, name, slug, timezone, marketplace_visible, plan_status,
+  INSERT INTO public.shops (ramos, owner_id, name, slug, timezone, marketplace_visible, plan_status,
                             bookings_enabled, city)
-  VALUES (v_dona, 'Prova Sofia msg', 'prova-sofia-msg-' || replace(v_dona::text, '-', ''), v_tz,
+  VALUES (ARRAY['barbearia'], v_dona, 'Prova Sofia msg', 'prova-sofia-msg-' || replace(v_dona::text, '-', ''), v_tz,
           true, 'active', true, 'Prova')
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, timezone, marketplace_visible, plan_status,
+  INSERT INTO public.shops (ramos, owner_id, name, slug, timezone, marketplace_visible, plan_status,
                             bookings_enabled, city)
-  VALUES (v_dona2, 'Prova Sofia msg B', 'prova-sofia-msg-' || replace(v_dona2::text, '-', ''), v_tz,
+  VALUES (ARRAY['barbearia'], v_dona2, 'Prova Sofia msg B', 'prova-sofia-msg-' || replace(v_dona2::text, '-', ''), v_tz,
           true, 'active', true, 'Prova')
   RETURNING id INTO v_loja2;
   INSERT INTO public.professionals (shop_id, name, active) VALUES (v_loja, 'Prova Sofia msg', true)

@@ -52,11 +52,11 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
   SELECT u, 'prova-lgpd-completa-' || u || '@teste.invalid' FROM unnest(ARRAY[v_t, v_p, v_eq]) AS u;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (v_eq, 'Prova Completa Loja Um', 'prova-completa-um-' || replace(v_t::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], v_eq, 'Prova Completa Loja Um', 'prova-completa-um-' || replace(v_t::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_l1;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at)
-  VALUES (gen_random_uuid(), 'Prova Completa Loja Dois', 'prova-completa-dois-' || replace(v_t::text, '-', ''), now() + interval '10 days')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
+  VALUES (ARRAY['barbearia'], gen_random_uuid(), 'Prova Completa Loja Dois', 'prova-completa-dois-' || replace(v_t::text, '-', ''), now() + interval '10 days')
   RETURNING id INTO v_l2;
   INSERT INTO public.services (shop_id, name, price, duration_minutes) VALUES (v_l1, 'Servico Prova', 50, 30) RETURNING id INTO v_serv1;
   INSERT INTO public.professionals (shop_id, name, active) VALUES (v_l1, 'Prof Prova', true) RETURNING id INTO v_prof1;

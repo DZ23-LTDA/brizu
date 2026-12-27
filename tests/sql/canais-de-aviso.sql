@@ -52,8 +52,8 @@ BEGIN
     (v_nc2, 'nc2-' || v_nc2 || '@teste.invalid');
   INSERT INTO public.profiles (id, full_name) VALUES (v_a, 'Alice Agendadora'), (v_b, 'Bruno Dono'), (v_c, 'Carla Conta')
   ON CONFLICT (id) DO UPDATE SET full_name = EXCLUDED.full_name;
-  INSERT INTO public.shops (owner_id, name, slug)
-  VALUES (v_dona, 'Estúdio Um', 'prova-aviso-' || replace(v_dona::text, '-', '')) RETURNING id INTO v_loja;
+  INSERT INTO public.shops (ramos, owner_id, name, slug)
+  VALUES (ARRAY['barbearia'], v_dona, 'Estúdio Um', 'prova-aviso-' || replace(v_dona::text, '-', '')) RETURNING id INTO v_loja;
   INSERT INTO public.professionals (shop_id, name, user_id, active) VALUES (v_loja, 'Ana', v_dona, true) RETURNING id INTO v_prof;
   INSERT INTO public.services (shop_id, name, price, duration_minutes) VALUES (v_loja, 'Corte', 50, 30) RETURNING id INTO v_serv;
   INSERT INTO public.clients (shop_id, name, phone, auth_user_id, email, email_informado_pelo_cliente)

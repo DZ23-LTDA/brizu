@@ -110,9 +110,9 @@ INSERT INTO public.user_roles (user_id, role) VALUES
   ('00000000-0000-4000-8000-000000173009', 'super_admin');
 
 -- loja A (a da prova) e loja B (a "outra")
-INSERT INTO public.shops (id, owner_id, name, slug, plan_status) VALUES
-  ('00000000-0000-4000-8000-0000001730a1', '00000000-0000-4000-8000-000000173001', 'Gerencia A', 'verif-1730-a', 'active'),
-  ('00000000-0000-4000-8000-0000001730b1', '00000000-0000-4000-8000-00000017300a', 'Gerencia B', 'verif-1730-b', 'active');
+INSERT INTO public.shops (ramos, id, owner_id, name, slug, plan_status) VALUES
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-0000001730a1', '00000000-0000-4000-8000-000000173001', 'Gerencia A', 'verif-1730-a', 'active'),
+  (ARRAY['barbearia'], '00000000-0000-4000-8000-0000001730b1', '00000000-0000-4000-8000-00000017300a', 'Gerencia B', 'verif-1730-b', 'active');
 
 INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
   ('00000000-0000-4000-8000-0000001730a1', '00000000-0000-4000-8000-000000173002', 'owner'),

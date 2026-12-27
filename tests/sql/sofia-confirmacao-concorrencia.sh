@@ -172,8 +172,8 @@ DA_VEZ=1
 LOJA=$(reg_db <<SQL | tail -1
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, email) VALUES ('$DONO', '$EMAIL');
-INSERT INTO public.shops (owner_id, name, slug, timezone, plan_status, city)
-VALUES ('$DONO', 'Conc Sofia confirmação', '$SLUG', 'America/Sao_Paulo', 'active', 'Prova')
+INSERT INTO public.shops (ramos, owner_id, name, slug, timezone, plan_status, city)
+VALUES (ARRAY['barbearia'], '$DONO', 'Conc Sofia confirmação', '$SLUG', 'America/Sao_Paulo', 'active', 'Prova')
 RETURNING id \gset
 INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (:'id', '$DONO', 'owner');
 INSERT INTO public.sofia_threads (id, shop_id, user_id) VALUES ('$THREAD', :'id', '$DONO');
