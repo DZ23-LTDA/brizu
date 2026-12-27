@@ -147,6 +147,29 @@ function semConferencia(nome: string, codigo: string): Achada[] {
   return achadas;
 }
 
+/**
+ * Analisar é o caro: fica de fora o arquivo sem update nem delete, e aquele em que todo `from` é do cliente do servidor, que a
+ * varredura ignora. O `from` de import não conta. Na dúvida (comentário, texto), o arquivo é analisado.
+ *
+ * Sem update nem delete não há linha de tabela a conferir: por isso ficam de fora, desde sempre, os `storage.from(...)` guardados em
+ * variável de whatsapp-media-retention.server.ts e arquivos-lgpd.server.ts, que são pastas de arquivos.
+ */
+function podeTerGravacao(codigo: string) {
+  if (!/\.(update|delete)\b/.test(codigo)) return false;
+  const todos = codigo.match(/\bfrom\b(?!\s*["'])/g)?.length ?? 0;
+  const doServidor = codigo.match(/[aA]dmin\s*\.\s*from\b(?!\s*["'])/g)?.length ?? 0;
+  return todos > doServidor;
+}
+
+// lido e analisado aqui, e não no caso: com a máquina cheia, só a análise levou de 3,9 a 6,1 s, e o prazo do caso é de 5 s
+const FONTES = readdirSync("src", { recursive: true, encoding: "utf8" })
+  .filter((f) => /\.tsx?$/.test(f))
+  .map((f) => {
+    const caminho = join("src", f).replaceAll("\\", "/");
+    const codigo = readFileSync(caminho, "utf8");
+    return { caminho, achados: podeTerGravacao(codigo) ? semConferencia(caminho, codigo) : [] };
+  });
+
 describe("gravação com a sessão confere a linha mudada", () => {
   it("a varredura reprova o que diz ok sem conferir", () => {
     const ruins = [
@@ -170,8 +193,46 @@ describe("gravação com a sessão confere a linha mudada", () => {
       `const db = context.supabase; const q = db.from("shops"); await q.update(v).eq("id", x);`,
       `void supabase.from("shops").update({ count: 1 }).eq("id", x).then(() => ok());`,
     ];
-    for (const codigo of ruins) expect(semConferencia("a.ts", codigo), codigo).toHaveLength(1);
+    for (const codigo of ruins) {
+      expect(semConferencia("a.ts", codigo), codigo).toHaveLength(1);
+      expect(podeTerGravacao(codigo), codigo).toBe(/update|delete/.test(codigo));
+    }
     expect(semConferencia("a.ts", ruins[0])).toEqual([{ linha: 1, alvo: "update shops" }]);
+  });
+
+  it("o filtro que poupa a análise mantém todo arquivo com update ou delete que a varredura reprova", () => {
+    const doServidor = `await supabaseAdmin.from("logs").update(v).eq("id", x);\n`;
+    const formas = [
+      `const db = supabaseAdmin; await db.from("shops").update(v).eq("id", x);`,
+      `import { supabase as banco } from "@/x"; await banco.from("shops").delete().eq("id", x);`,
+      `await supabase\n  .from("shops")\n  .update(v)\n  .eq("id", x);`,
+      `await supabase\n  .  from("shops").update(v).eq("id", x);`,
+      `await supabase. /* nota */ from("shops").update(v).eq("id", x);`,
+      `await context.supabase!.from("shops").update(v).eq("id", x);`,
+      `await context.supabase?.from("shops").update(v).eq("id", x);`,
+      `await (await cliente()).from("shops").delete().eq("id", x);`,
+      `await clientes["sessao"].from("shops").update(v).eq("id", x);`,
+      `await sb.from<Loja>("shops").update(v).eq("id", x);`,
+      `await sb.from("shops").update<Loja>(v).eq("id", x);`,
+      `await sb.from("shops").delete<Loja>().eq("id", x);`,
+    ];
+    for (const forma of formas) {
+      const codigo = doServidor + forma;
+      expect(semConferencia("a.ts", codigo), codigo).toHaveLength(1);
+      expect(podeTerGravacao(codigo), codigo).toBe(true);
+    }
+    // o que ele pula, a varredura também não reprova
+    const puladas = [
+      `import { a } from "@/a";\n${doServidor}`,
+      `const q = supabaseAdmin.from("shops"); await q.update(v).eq("id", x);`,
+      `await admin.from("shops").delete().eq("id", x);`,
+      `await supabaseAdmin\n  .from("shops")\n  .update(v)\n  .eq("id", x);`,
+      `await supabase.from("shops").select("id").eq("id", x);`,
+    ];
+    for (const codigo of puladas) {
+      expect(podeTerGravacao(codigo), codigo).toBe(false);
+      expect(semConferencia("a.ts", codigo), codigo).toEqual([]);
+    }
   });
 
   it("a varredura aceita a conferida e a do servidor", () => {
@@ -195,13 +256,10 @@ describe("gravação com a sessão confere a linha mudada", () => {
   it("src: nenhuma gravação nova sem conferência, e a lista de exceções só diminui", () => {
     const achadas: Record<string, string[]> = {};
     const onde: string[] = [];
-    for (const f of readdirSync("src", { recursive: true, encoding: "utf8" })) {
-      if (!/\.tsx?$/.test(f)) continue;
-      const caminho = join("src", f).replaceAll("\\", "/");
-      const codigo = readFileSync(caminho, "utf8");
-      if (!/\.(update|delete)\(/.test(codigo)) continue;
+    expect(FONTES.length, "o src não foi lido por inteiro").toBeGreaterThan(900);
+    for (const { caminho, achados } of FONTES) {
       const restam = [...(SEM_CONFERENCIA[caminho] ?? [])];
-      for (const { linha, alvo } of semConferencia(caminho, codigo)) {
+      for (const { linha, alvo } of achados) {
         (achadas[caminho] ??= []).push(alvo);
         const i = restam.indexOf(alvo);
         if (i < 0) onde.push(`${caminho}:${linha} ${alvo}`);
