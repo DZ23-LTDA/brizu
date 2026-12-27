@@ -21,6 +21,8 @@ const montar = () =>
       professionals={[]}
       date={new Date("2099-07-04T12:00:00.000Z")}
       onPick={() => {}}
+      onOutraData={() => {}}
+      avisoDeVaga={<p>convite da lista de espera</p>}
     />,
   );
 
@@ -63,6 +65,7 @@ describe("horários ocupados riscados", () => {
     montar();
     expect(await screen.findByRole("button", { name: "10:00" })).toBeTruthy();
     expect(screen.queryByTestId("horario-ocupado")).toBeNull();
+    expect(screen.queryByText("convite da lista de espera")).toBeNull();
   });
 
   it("dia todo tomado: avisa e mostra os riscados", async () => {
@@ -73,6 +76,7 @@ describe("horários ocupados riscados", () => {
     });
     montar();
     expect(await screen.findByTestId("horario-ocupado")).toBeTruthy();
+    expect(screen.getByText("convite da lista de espera")).toBeTruthy();
     expect(screen.getByText("Sem horários livres neste dia.")).toBeTruthy();
   });
 

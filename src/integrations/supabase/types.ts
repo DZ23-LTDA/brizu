@@ -1531,6 +1531,7 @@ export type Database = {
           notes: string | null
           offered_appointment_id: string | null
           offered_at: string | null
+          pedido_por: string | null
           professional_id: string | null
           service_id: string | null
           shop_id: string
@@ -1547,6 +1548,7 @@ export type Database = {
           notes?: string | null
           offered_appointment_id?: string | null
           offered_at?: string | null
+          pedido_por?: string | null
           professional_id?: string | null
           service_id?: string | null
           shop_id: string
@@ -1562,6 +1564,7 @@ export type Database = {
           notes?: string | null
           offered_appointment_id?: string | null
           offered_at?: string | null
+          pedido_por?: string | null
           professional_id?: string | null
           service_id?: string | null
           shop_id?: string
@@ -16661,6 +16664,7 @@ export type Database = {
           notes: string | null
           offered_appointment_id: string | null
           offered_at: string | null
+          pedido_por: string | null
           professional_id: string | null
           service_id: string | null
           shop_id: string | null
@@ -17943,6 +17947,16 @@ export type Database = {
         Returns: Json
       }
 
+      brizu_entrar_na_fila: {
+        Args: {
+          _dia: string
+          _professional_id?: string
+          _service_id: string
+          _shop_id: string
+        }
+        Returns: Json
+      }
+      brizu_fila_disponivel: { Args: { _shop_id: string }; Returns: boolean }
       brizu_fila_quem_reservou: {
         Args: { _shop_id: string }
         Returns: string[]
@@ -18371,6 +18385,7 @@ export type Database = {
         Args: { _shop_id: string; _telefone: string }
         Returns: boolean
       }
+      brizu_minhas_esperas: { Args: never; Returns: Json }
       brizu_ofertas_da_vaga: {
         Args: { _appointment_id: string; _shop_id: string }
         Returns: {
@@ -18389,6 +18404,7 @@ export type Database = {
         Args: { _centavos?: number; _pedido_id: number; _resposta: string }
         Returns: Json
       }
+      brizu_sair_da_fila: { Args: { _id: string }; Returns: boolean }
       brizu_resposta_a_conferir: {
         Args: { _conversation_id: string; _shop_id: string; _telefone: string }
         Returns: boolean

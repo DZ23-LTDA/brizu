@@ -4312,6 +4312,19 @@ A dona e as sócias veem quem entrou, saiu ou mudou de papel, quando e por quem.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003558-desfaz-quem-fez-o-servico-da-comanda.sql`, ANTES do da 003532. As comissões criadas ficam, sem dizer de onde vieram; as duas consultas do cabeçalho guardam a origem. Havendo serviço
   marcado, o arquivo só roda com `SET brizu.historico_guardado = 'sim';` antes, na mesma sessão. Depois, regere a ACL do corte.
 
+### 1.158 O cliente entra na lista de espera (migração 003590)
+
+- **O que muda:** no dia sem horário, a página de agendamento oferece o aviso de vaga. Só quem entrou na conta e confirmou o
+  telefone por SMS entra na lista; os outros leem o que falta fazer. A pessoa vê os pedidos e sai em Minha conta. A equipe
+  vê, na lista, quem foi pedido pelo cliente.
+- **Limites:** 3 pedidos em aberto por pessoa em cada estabelecimento, para os 14 dias que a página oferece. Ficam em
+  `private.brizu_limites_da_fila`.
+- **Sem WhatsApp ligado:** a página não promete aviso e manda falar com o estabelecimento.
+- **Ordem:** depois da 003417 (item 1.157). Migração primeiro, app depois. O app antigo segue funcionando com o banco novo.
+- **Depois da migração:** o passo 158 do `pos-voo-migracoes.sql` responde "ok".
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003590-desfaz-cliente-entra-na-fila.sql`, antes do
+  da 003417; regere a ACL do corte. Ninguém sai da lista: some só a marca de quem pediu.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

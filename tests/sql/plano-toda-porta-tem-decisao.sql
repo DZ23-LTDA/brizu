@@ -59,6 +59,8 @@ INSERT INTO livre(porta, motivo) VALUES
    'liga o agendamento, e o gatilho do plano de shops confere'),
   ('função brizu_bloquear_ficha(uuid,text)',
    'proteção contra abuso: bloquear e desbloquear não dependem do plano'),
+  ('função brizu_entrar_na_fila(uuid,date,uuid,uuid)',
+   'recusa sem plano por brizu_fila_disponivel, e o gatilho a0_exige_plano da lista de espera confere'),
   ('função brizu_comunicado_apagar_rascunho(uuid)',
    'comunicado do Brizu, escrito pela plataforma'),
   ('função brizu_comunicado_encerrar(uuid)',

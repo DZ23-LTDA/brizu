@@ -24,6 +24,8 @@ export const SH_PERMITIDOS = new Map([
   // sangria e fechamento do caixa ao mesmo tempo (20261124003372)
   ["tests/sql/caixa-concorrencia.sh", "ok: caixa concorrência"],
   ["tests/sql/checkin-janela-concorrencia.sh", "ok: check-in janela concorrência"],
+  // dois pedidos juntos na lista de espera (20261124003590)
+  ["tests/sql/cliente-na-fila-concorrencia.sh", "ok: cliente na fila concorrência"],
   ["tests/sql/cliente-remarca-concorrencia.sh", "ok: remarca concorrência"],
   ["tests/sql/conciliacao-das-fichas-trava.sh", "OK: conciliação das fichas sob concorrência"],
   // a sessão de checkout sendo gravada durante a troca de dona (20261124003327)

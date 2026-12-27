@@ -357,6 +357,7 @@
 "notes",
 "offered_appointment_id",
 "offered_at",
+"pedido_por",
 "professional_id",
 "service_id",
 "shop_id",

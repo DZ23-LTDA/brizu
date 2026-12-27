@@ -223,7 +223,8 @@ DECLARE
     'brizu_confirmar_presenca_do_cliente', -- idem
     'book_appointment_customer',      -- marca horário novo; não devolve dado da ficha
     'caller_was_served_by_shop',      -- só diz se pode avaliar o estabelecimento que já escolheu
-    'brizu_meus_canais_de_aviso'      -- canais da conta, sem estabelecimento nem horário
+    'brizu_meus_canais_de_aviso',     -- canais da conta, sem estabelecimento nem horário
+    'brizu_entrar_na_fila'            -- grava o pedido de quem chama e responde sim ou a recusa; não devolve dado da ficha
   ];
 BEGIN
   SELECT string_agg(p.proname, ', ' ORDER BY p.proname) INTO v_faltam

@@ -23,6 +23,7 @@ import {
   conferirNumeroNovo,
   ESPERA_PARA_REENVIAR_S,
   MENSAGEM_CODIGO_VAZIO,
+  MENSAGEM_CONFIRMAR_SEM_CODIGO,
   MENSAGEM_SEM_REDE,
   MENSAGEM_VINCULO_SEM_CODIGO,
   mensagemAoConfirmar,
@@ -69,10 +70,17 @@ const TEXTOS = {
       "Digite o telefone que você usa nos estabelecimentos, com DDD. Vamos mandar um código por SMS para ele; os cadastros com esse número só são ligados à sua conta depois do código.",
     rotulo: "Seu telefone",
   },
+  // na página de agendamento: quem quer ser avisado de vaga precisa do número provado
+  confirmar: {
+    botao: "Confirmar meu telefone",
+    titulo: "Confirmar telefone",
+    descricao: "Digite o seu telefone com DDD. Vamos mandar um código por SMS para ele.",
+    rotulo: "Seu telefone",
+  },
 } as const;
 
 type Props = {
-  /** "trocar" (padrão) ou "vincular" (conta sem telefone, R031). */
+  /** "trocar" (padrão), "vincular" (conta sem telefone, R031) ou "confirmar" (aviso de vaga). */
   modo?: keyof typeof TEXTOS;
   /** Números que a pessoa já tem (o da ficha e o da conta): o novo precisa ser outro. */
   atuais: ReadonlyArray<string | null | undefined>;
@@ -195,8 +203,8 @@ export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: 
     if (soDigitos(usuario?.phone) === alvo.paraOAuth) {
       // sem código o banco não prova o número nem liga ficha: na vinculação,
       // nada de dizer que ligou (o resultado só vem depois do verifyOtp)
-      if (modo === "vincular") {
-        setErro(MENSAGEM_VINCULO_SEM_CODIGO);
+      if (modo !== "trocar") {
+        setErro(modo === "vincular" ? MENSAGEM_VINCULO_SEM_CODIGO : MENSAGEM_CONFIRMAR_SEM_CODIGO);
         return;
       }
       await concluir(alvo);

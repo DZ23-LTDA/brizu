@@ -40,6 +40,10 @@ export const MENSAGEM_NUMERO_NAO_PODE =
 export const MENSAGEM_VINCULO_SEM_CODIGO =
   "Não conseguimos confirmar o número por SMS, e os seus cadastros não foram ligados. Fale com o estabelecimento onde você é atendido.";
 
+/** Entrar na lista de espera pede o número confirmado por SMS (20261124003590). */
+export const MENSAGEM_CONFIRMAR_SEM_CODIGO =
+  "Não conseguimos confirmar o número por SMS agora. Para ser avisado, fale direto com o estabelecimento.";
+
 /** Avisos de /app/perfil depois de vincular os cadastros pelo telefone (R031). */
 export const AVISO_VINCULO_NENHUM =
   "Telefone confirmado, mas nenhum cadastro com este número foi ligado. Se você é cliente de um estabelecimento, peça para ele conferir o seu cadastro.";

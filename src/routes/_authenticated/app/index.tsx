@@ -14,6 +14,7 @@ import {
   SemEnderecoDaLoja,
   SemNomeDaLoja,
 } from "@/components/app/avisos-de-leitura";
+import { MinhasEsperas } from "@/components/app/minhas-esperas";
 import { ChegadaEPresenca } from "@/components/app/chegada-e-presenca";
 import { DadosDoAgendamento } from "@/components/app/dados-do-agendamento";
 import { ComprovanteDoSinal } from "@/components/app/comprovante-do-sinal";
@@ -94,6 +95,8 @@ function AppHome() {
           <p className="text-xs text-muted-foreground">{ONDE_PEDIR_O_COMPROVANTE}</p>
         </div>
       )}
+
+      <MinhasEsperas />
 
       <ConviteParaCriarBarbearia />
     </div>

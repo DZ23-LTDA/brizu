@@ -651,6 +651,13 @@
       "arquivo": "src/lib/agenda-v2.functions.ts"
     }
   },
+  "brizu_entrar_na_fila": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/fila-de-espera.ts"
+    }
+  },
   "brizu_exportacoes_de_clientes": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -714,6 +721,13 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/clientes/clientes-que-sumiram.ts"
+    }
+  },
+  "brizu_fila_disponivel": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/fila-de-espera.ts"
     }
   },
   "brizu_financeiro_do_mes": {
@@ -925,6 +939,13 @@
       "arquivo": "src/lib/clientes/titular-da-ficha.ts"
     }
   },
+  "brizu_minhas_esperas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/fila-de-espera.ts"
+    }
+  },
   "brizu_minhas_fichas": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -1078,6 +1099,13 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/components/agenda/contestacoes-de-pagamento.tsx"
+    }
+  },
+  "brizu_sair_da_fila": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/fila-de-espera.ts"
     }
   },
   "brizu_salvar_ficha": {

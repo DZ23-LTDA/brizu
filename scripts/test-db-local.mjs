@@ -494,6 +494,8 @@ const USUARIO = new Map([
   ["tests/sql/profissional-bloqueia-a-propria-agenda.sql", "supabase_admin"],
   // fila-de-espera-continua: quem é avisado de uma vaga, uma vez, e continua na lista (20261124003417, R62)
   ["tests/sql/fila-de-espera-continua.sql", "supabase_admin"],
+  // cliente-na-fila: a pessoa logada entra, vê e sai (20261124003590); grava em auth.users
+  ["tests/sql/cliente-na-fila.sql", "supabase_admin"],
   // convite-de-equipe: ninguém entra na equipe sem aceitar, e o papel global sai com o
   // último vínculo (20261124003370); grava em auth.users
   ["tests/sql/convite-de-equipe.sql", "supabase_admin"],

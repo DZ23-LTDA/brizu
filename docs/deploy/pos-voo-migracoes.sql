@@ -3558,3 +3558,22 @@ select case
            coalesce(has_function_privilege('service_role', to_regprocedure('public.brizu_avisos_de_exclusao_a_enviar(integer)'), 'EXECUTE')
              and not has_function_privilege('authenticated', to_regprocedure('public.brizu_avisos_de_exclusao_falhos()'), 'EXECUTE'), false) as rotinas
   ) passo201;
+
+-- 158) TRAVA: o cliente entra na lista de espera (20261124003590, roteiro item 1.158). Dá ERRO se a visita sem conta puder
+--      entrar, ver ou sair, se a tabela tiver sido aberta ao cliente, ou se a API puder dizer quem pediu. Tudo certo = "ok".
+select case
+         when conta = 3 and visita = 0 and pagina and abertas = 0 and gatilho = 1 then 'ok: cliente entra na lista de espera'
+         else ('BLOQUEADOR cliente na lista de espera: conta=' || conta || ' visita=' || visita || ' pagina=' || pagina
+               || ' abertas=' || abertas || ' gatilho=' || gatilho)::int::text
+       end as resultado
+  from (
+    select (select count(*) from unnest(r.f) as f where has_function_privilege('authenticated', f, 'EXECUTE')) as conta,
+           (select count(*) from unnest(r.f) as f where has_function_privilege('anon', f, 'EXECUTE')) as visita,
+           has_function_privilege('anon', 'public.brizu_fila_disponivel(uuid)', 'EXECUTE') as pagina,
+           (select count(*) from pg_policies where schemaname = 'public' and tablename = 'barber_waiting_list'
+               and permissive = 'PERMISSIVE' and coalesce(qual, with_check) not like '%is_shop_%') as abertas,
+           (select count(*) from pg_trigger where tgrelid = 'public.barber_waiting_list'::regclass
+               and tgname = 'brizu_fila_quem_pediu_nao_muda' and tgenabled = 'O') as gatilho
+      from (select array['public.brizu_entrar_na_fila(uuid, date, uuid, uuid)', 'public.brizu_minhas_esperas()',
+                         'public.brizu_sair_da_fila(uuid)'] as f) as r
+  ) passo158;

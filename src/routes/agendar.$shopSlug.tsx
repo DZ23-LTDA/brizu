@@ -20,6 +20,7 @@ import { format } from "date-fns";
 import { toast } from "@/lib/aviso";
 
 import { carregarSupabase } from "@/integrations/supabase/client-sob-demanda";
+import { AvisoDeVaga } from "@/components/booking-wizard/aviso-de-vaga";
 import { useSessaoDoAgendar } from "@/components/booking-wizard/sessao-do-agendar";
 import { logger } from "@/lib/infra/logger";
 import { useFocarTituloDaEtapa } from "@/lib/focar-titulo-da-etapa";
@@ -1518,6 +1519,17 @@ function BookingWizard() {
             tz={fusoValido(shop.timezone)}
             diasFechados={diasFechados}
             onOutraData={escolherData}
+            avisoDeVaga={
+              <AvisoDeVaga
+                slug={shopSlug}
+                pedido={{
+                  shopId: shop.id,
+                  dia: format(date, "yyyy-MM-dd"),
+                  servicoId: service.id,
+                  profissionalId: professional?.id ?? null,
+                }}
+              />
+            }
             onTrocarData={() => {
               setHorarioOcupado(false);
               setDate(null);

@@ -178,6 +178,11 @@ function FilaPage() {
         { key: "window_end", label: "Até" },
         { key: "offered_at", label: "Último aviso" },
         { key: "created_at", label: "Entrou em" },
+        {
+          key: "pedido_por",
+          label: "Quem pediu",
+          render: (conta) => (conta ? doRamo("O cliente, pelo app") : "A equipe"),
+        },
       ]}
     />
   );

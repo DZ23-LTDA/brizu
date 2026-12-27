@@ -1,7 +1,7 @@
 import { logger } from "@/lib/infra/logger";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
-import { useMemo, useState, useEffect, useRef, useSyncExternalStore } from "react";
+import { useMemo, useState, useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "@/lib/aviso";
 import { EsqueletoDeHorarios } from "./Esqueletos";
@@ -263,7 +263,10 @@ export function StepTime({
   onHorariosNaTela,
   tz,
   diasFechados = [],
+  avisoDeVaga,
 }: {
+  /** convite para ser avisado de vaga, mostrado só no dia sem horário */
+  avisoDeVaga?: ReactNode;
   /** Leva para o próximo dia com horário, quando este não tem nenhum livre. */
   onOutraData?: (date: Date) => void;
   /** Avisa que a consulta do dia terminou (com ou sem horários): a banda ficou livre. */
@@ -602,6 +605,7 @@ export function StepTime({
                 Ver o próximo dia com horário
               </Button>
             ))}
+          {ofereceOutroDia && avisoDeVaga}
         </div>
       )}
     </div>

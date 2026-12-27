@@ -172,7 +172,9 @@ BEGIN
                                                    'public.brizu_conciliacao_da_loja(uuid)'::regprocedure,
                                                    'public.brizu_devolver_conta_pela_plataforma(uuid,text[],text)'::regprocedure,
                                                    'public.brizu_confirmar_pelo_codigo(uuid,text,boolean)'::regprocedure,
-                                                   'public.brizu_mover_horario_para_a_ficha(uuid,uuid)'::regprocedure)), '{}')
+                                                   'public.brizu_mover_horario_para_a_ficha(uuid,uuid)'::regprocedure,
+                                                   -- cria a ficha do número provado de quem chama, como a reserva (20261124003590)
+                                                   'public.brizu_entrar_na_fila(uuid,date,uuid,uuid)'::regprocedure)), '{}')
        FROM w JOIN f ON f.oid = w.oid
       WHERE f.prosecdef
         AND (has_function_privilege('anon', f.oid, 'EXECUTE')
@@ -187,6 +189,7 @@ BEGIN
     AND NOT has_function_privilege('anon', 'public.brizu_devolver_conta_pela_plataforma(uuid,text[],text)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.brizu_confirmar_pelo_codigo(uuid,text,boolean)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.brizu_mover_horario_para_a_ficha(uuid,uuid)', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'public.brizu_entrar_na_fila(uuid,date,uuid,uuid)', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.brizu_ficha_corrigir_telefone(uuid,text)', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.brizu_conciliacao_da_loja(uuid)', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.brizu_mover_horario_para_a_ficha(uuid,uuid)', 'EXECUTE'),
