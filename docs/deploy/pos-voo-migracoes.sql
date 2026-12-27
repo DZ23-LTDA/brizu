@@ -1833,3 +1833,19 @@ select case when motivo and exclusao and prazos and horario and servidor = 6 and
                and proname in ('brizu_entrada_whatsapp', 'brizu_confirmar_entrada', 'brizu_comecar_conta_vazia', 'brizu_liberar_pelo_numero',
                                'brizu_conta_ficou_sem_porta', 'brizu_numero_recebe', 'brizu_situacao_do_numero', 'brizu_responder_pedido_do_numero')) p
   ) passo187;
+
+-- 189) TRAVA: aceite dos termos com versão (20261124003449). Dá ERRO se a versão 1 não vale, se termos ou aceites podem ser mudados, se a
+--      função da contestação ainda responde "nenhuma" para todos, ou se uma função daqui ficou aberta a quem não deve.
+select case when versao = 1 and travas = 2 and contestacao and abertas = 0
+            then 'ok: os termos têm versão e o aceite não muda'
+            else ('BLOQUEADOR aceite dos termos: versao=' || versao || ' travas=' || travas || ' contestacao=' || contestacao || ' abertas=' || abertas)::int::text
+       end as resultado
+  from (
+    select (select count(*) from public.brizu_termos_versoes where numero = 1 and vale_desde < now()) as versao,
+           (select count(*) from pg_trigger where tgname = 'brizu_termos_nao_mudam' and tgenabled in ('O', 'A')
+             and tgrelid in ('public.brizu_termos_versoes'::regclass, 'private.brizu_termos_aceites'::regclass)) as travas,
+           coalesce(pg_get_functiondef(to_regprocedure('private.brizu_termos_aceitos(uuid,timestamp with time zone)')) like '%brizu_termos_aceites%', false) as contestacao,
+           (select count(*) from pg_proc p cross join (values ('anon'), ('authenticated'), ('service_role')) as r (papel)
+             where p.pronamespace = 'public'::regnamespace and p.proname in ('brizu_aceitar_termos', 'brizu_meus_termos', 'brizu_publicar_termos')
+               and has_function_privilege(r.papel, p.oid, 'EXECUTE')) as abertas
+  ) passo189;

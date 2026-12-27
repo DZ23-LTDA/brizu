@@ -2730,6 +2730,20 @@ cobrança até o estabelecimento confirmar ou trocar o telefone na ficha.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003447-desfaz-segunda-barreira-do-numero.sql`. Se a 003453 já
   entrou, desfaça essa antes.
 
+### 1.189 Aceite dos termos com versão (migração 003449)
+
+Cria as versões dos termos, com o texto inteiro, e a prova de quem aceitou cada uma. A versão 1 é o texto que já está em `/termos`. Só a dona
+aceita pelo estabelecimento. Esta parte é só banco: nenhuma tela muda, ninguém é cobrado e nada é bloqueado.
+
+- **Ordem:** depois das migrações 003414 e 003445. E depois da 003396, se ela já estiver na pasta: a 003396 cria a
+  função que esta completa, e falha se vier em seguida.
+- **Depois da migração:** o passo 189 do `pos-voo-migracoes.sql` responde `ok`.
+- **Publicar outra versão:** só com o texto aprovado pela dona e pelo advogado. A tela de publicar ainda não existe.
+- **Decisão pendente:** por quanto tempo guardar o aceite depois que a conta é excluída. Até lá, ele fica, só com o identificador da conta.
+- **ACL do corte:** `scripts/cutover/reconciliar-acl-funcoes.sql` já está regerado.
+- **Voltar atrás:** guarde antes uma cópia dos aceites (os comandos estão no arquivo) e use
+  `docs/deploy/rollback/20261124003449-desfaz-aceite-dos-termos.sql`.
+
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)
 
 A 003270 deixava a conta ligada à ficha ler o comprovante; com número reciclado, telefone trocado pela equipe ou

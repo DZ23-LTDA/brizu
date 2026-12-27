@@ -17278,6 +17278,9 @@ export type Database = {
         Returns: Json
       }
       brizu_situacao_do_numero: { Args: { _segredo: string }; Returns: Json }
+      brizu_aceitar_termos: { Args: { _versao: number; _tela: string; _shop_id?: string }; Returns: undefined }
+      brizu_meus_termos: { Args: never; Returns: Json }
+      brizu_publicar_termos: { Args: { _vale_desde: string; _resumo: string; _texto: string; _exige_novo_aceite: boolean; _clausula_contestacao: boolean }; Returns: number }
       brizu_responder_pedido_do_numero: { Args: { _segredo: string; _pedido_em: string; _fui_eu: boolean }; Returns: string }
       brizu_conta_ficou_sem_porta: { Args: { _user_id: string }; Returns: boolean }
       brizu_numero_recebe: { Args: { _shop_id: string; _fone: string }; Returns: boolean }
