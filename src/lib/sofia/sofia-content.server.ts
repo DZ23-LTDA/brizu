@@ -6,7 +6,11 @@ import {
   MODELO_DE_IMAGEM_OPENAI,
 } from "@/lib/sofia/ai/ai-router.server";
 import { avisarSeRespostaSemModelo } from "@/lib/sofia/ai/modelo-indisponivel.server";
-import { tipoDoErro } from "@/lib/sofia/registro-de-uso-de-ia.server";
+import {
+  registrarUsoDeIa,
+  tipoDoErro,
+  type UsoDeIa,
+} from "@/lib/sofia/registro-de-uso-de-ia.server";
 import { gatewayDaLovablePermitido, lerAmbiente } from "@/lib/config/ambiente.server";
 import {
   imageExtensionForMime,
@@ -120,33 +124,9 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
 
   const imgPrompt = `Editorial photography, cinematic lighting, high-end barbershop scene related to: "${topic}". Brazilian modern barbershop, masculine, premium aesthetic. No text, no letters, no watermark, no logos. Clean composition, sharp focus, 16:9.`;
 
-  async function logUsage(args: {
-    provider: string;
-    model: string;
-    // Vocabulário do banco (CHECK ai_usage_logs.status = ok|error). Era
-    // "success", que a CHECK recusa: todo registro de uso bem-sucedido de IA
-    // falhava em silêncio, deixando o controle de consumo cego no caminho feliz.
-    status: "ok" | "error";
-    latency: number;
-    error?: string;
-    fallback_from?: string;
-    fallback_reason?: string;
-  }) {
-    try {
-      await supabaseAdmin.from("ai_usage_logs").insert({
-        feature: "blog_image",
-        provider: args.provider,
-        model: args.model,
-        status: args.status,
-        latency_ms: args.latency,
-        error_message: args.error ?? null,
-        fallback_from: args.fallback_from ?? null,
-        fallback_reason: args.fallback_reason ?? null,
-      });
-    } catch {
-      /* telemetry best-effort */
-    }
-  }
+  /** capa do blog: gasto da plataforma, sem estabelecimento; o provedor cobra por imagem e não informa tokens */
+  const registrarCapa = (uso: Omit<UsoDeIa, "shopId" | "userId" | "feature">) =>
+    registrarUsoDeIa({ shopId: null, userId: null, feature: "blog_image", ...uso });
 
   async function uploadCover(bytes: Uint8Array): Promise<string | null> {
     let inspected;
@@ -210,36 +190,41 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
         }
         if (bytes) {
           coverUrl = await uploadCover(bytes);
-          await logUsage({ provider: "openai", model: openaiModel, status: "ok", latency });
+          await registrarCapa({
+            provider: "openai",
+            model: openaiModel,
+            status: "ok",
+            latencyMs: latency,
+          });
         } else {
           openaiFailReason = "empty_response";
-          await logUsage({
+          await registrarCapa({
             provider: "openai",
             model: openaiModel,
             status: "error",
-            latency,
-            error: "empty_response",
+            latencyMs: latency,
+            errorMessage: "empty_response",
           });
         }
       } else {
         openaiFailReason = `http_${res.status}`;
         await avisarSeRespostaSemModelo("openai", openaiModel, res);
-        await logUsage({
+        await registrarCapa({
           provider: "openai",
           model: openaiModel,
           status: "error",
-          latency,
-          error: openaiFailReason,
+          latencyMs: latency,
+          errorMessage: openaiFailReason,
         });
       }
     } catch (e) {
       openaiFailReason = "exception";
-      await logUsage({
+      await registrarCapa({
         provider: "openai",
         model: openaiModel,
         status: "error",
-        latency: Date.now() - t0,
-        error: tipoDoErro(e),
+        latencyMs: Date.now() - t0,
+        errorMessage: tipoDoErro(e),
       });
     }
   } else if (provider === "openai" && !openaiKey) {
@@ -272,36 +257,36 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
             const [, b64] = dataUrl.split(",");
             const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
             coverUrl = await uploadCover(bytes);
-            await logUsage({
+            await registrarCapa({
               provider: "lovable",
               model: lovableModel,
               status: "ok",
-              latency,
-              fallback_from: "openai",
-              fallback_reason: openaiFailReason ?? "openai_disabled",
+              latencyMs: latency,
+              fallbackFrom: "openai",
+              fallbackReason: openaiFailReason ?? "openai_disabled",
             });
           }
         } else {
           await avisarSeRespostaSemModelo("lovable", lovableModel, imgRes);
-          await logUsage({
+          await registrarCapa({
             provider: "lovable",
             model: lovableModel,
             status: "error",
-            latency,
-            error: `http_${imgRes.status}`,
-            fallback_from: "openai",
-            fallback_reason: openaiFailReason ?? "openai_disabled",
+            latencyMs: latency,
+            errorMessage: `http_${imgRes.status}`,
+            fallbackFrom: "openai",
+            fallbackReason: openaiFailReason ?? "openai_disabled",
           });
         }
       } catch (e) {
-        await logUsage({
+        await registrarCapa({
           provider: "lovable",
           model: lovableModel,
           status: "error",
-          latency: Date.now() - t0,
-          error: tipoDoErro(e),
-          fallback_from: "openai",
-          fallback_reason: openaiFailReason ?? "openai_disabled",
+          latencyMs: Date.now() - t0,
+          errorMessage: tipoDoErro(e),
+          fallbackFrom: "openai",
+          fallbackReason: openaiFailReason ?? "openai_disabled",
         });
       }
     }
@@ -310,13 +295,13 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
   // 3) Default editorial local — nunca bloqueia publicação.
   if (!coverUrl) {
     coverUrl = DEFAULT_COVER;
-    await logUsage({
+    await registrarCapa({
       provider: "default",
       model: "static",
       status: "ok",
-      latency: 0,
-      fallback_from: provider,
-      fallback_reason: openaiFailReason ?? "all_providers_failed",
+      latencyMs: 0,
+      fallbackFrom: provider,
+      fallbackReason: openaiFailReason ?? "all_providers_failed",
     });
   }
 

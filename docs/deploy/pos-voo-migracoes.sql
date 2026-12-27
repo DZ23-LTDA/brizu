@@ -3024,3 +3024,21 @@ select case when gatilho and remendos = 5 then 'ok: o fuso leva ausência e atra
               ('private.brizu_atraso_termina()', 'private.brizu_mesma_hora')) as r(funcao, trecho)
              where position(r.trecho in (select p.prosrc from pg_proc p where p.oid = r.funcao::regprocedure)) > 0) as remendos
   ) passo309;
+
+-- 208) TRAVA: a soma do uso de IA é só do servidor (20261124003468, roteiro item 1.208). Dá ERRO se faltar medida, se o
+-- navegador puder somar ou ler, ou se o servidor não puder somar.
+select case when medidas = 3 and servidor and not aberto then 'ok: custo de IA'
+            else ('BLOQUEADOR custo de IA: medidas=' || medidas || ' servidor=' || servidor || ' aberto=' || aberto)::int::text
+       end as resultado
+  from (
+    select (select count(*) from pg_attribute a
+             where a.attrelid = 'public.ai_usage_logs'::regclass and not a.attisdropped
+               and a.attname in ('cached_tokens', 'audio_segundos', 'caracteres')) as medidas,
+           coalesce(has_function_privilege('service_role', f, 'EXECUTE'), false) as servidor,
+           coalesce(has_function_privilege('anon', f, 'EXECUTE') or has_function_privilege('authenticated', f, 'EXECUTE'), false)
+             or has_any_column_privilege('anon', 'public.ai_usage_logs', 'SELECT, INSERT, UPDATE')
+             or has_any_column_privilege('authenticated', 'public.ai_usage_logs', 'SELECT, INSERT, UPDATE')
+             or has_table_privilege('anon', 'public.ai_usage_logs', 'DELETE, TRUNCATE')
+             or has_table_privilege('authenticated', 'public.ai_usage_logs', 'DELETE, TRUNCATE') as aberto
+      from (values (to_regprocedure('public.brizu_plataforma_uso_de_ia(date)'))) v(f)
+  ) passo208;

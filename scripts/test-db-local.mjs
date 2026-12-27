@@ -462,6 +462,8 @@ const USUARIO = new Map([
   ["tests/sql/hora-nova-ao-remarcar.sql", "supabase_admin"],
   // horarios-para-resolver: a lista, o sinal da dona, o aviso único e a ausência sem taxa (20261124003563 e 20261124003564)
   ["tests/sql/horarios-para-resolver.sql", "supabase_admin"],
+  // custo-de-ia: soma do uso por estabelecimento e mês, e só pelo servidor (20261124003468), via authenticator
+  ["tests/sql/custo-de-ia.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,
   // R24), a matriz em tests/fixtures/matriz-de-papeis.json, via authenticator
   ["tests/sql/matriz-de-papeis.sql", "supabase_admin"],

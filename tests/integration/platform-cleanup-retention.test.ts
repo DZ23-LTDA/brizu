@@ -23,6 +23,7 @@ function montar(
     payment_provider_events?: Row[];
     whatsapp_audit_logs?: Row[];
     whatsapp_message_logs?: Row[];
+    ai_usage_logs?: Row[];
   },
   erros: OpcoesSupabaseMock["erros"] = {},
   conversas: () => unknown = () => ({ mensagens: 0 }),
@@ -33,6 +34,7 @@ function montar(
       payment_provider_events: t.payment_provider_events ?? [],
       whatsapp_audit_logs: t.whatsapp_audit_logs ?? [],
       whatsapp_message_logs: t.whatsapp_message_logs ?? [],
+      ai_usage_logs: t.ai_usage_logs ?? [],
     },
     {
       gravar: true,
@@ -227,6 +229,21 @@ it("registros do WhatsApp: passados 30 dias saem", async () => {
   expect(response.status).toBe(200);
   expect(await response.json()).toMatchObject({ ok: true, data: { whatsappMessageLogs: 1 } });
   expect(tabela("whatsapp_message_logs").map((r) => r.id)).toEqual(["no-prazo"]);
+});
+
+it("consumo de IA: passados 13 meses sai, e falhar aparece no resultado", async () => {
+  process.env.CRON_SECRET = "qa-synthetic-token";
+  const ai_usage_logs = [
+    { id: "velho", created_at: daysAgo(401) },
+    { id: "mesmo-mes-do-ano-anterior", created_at: daysAgo(397) },
+  ];
+  montar({ ai_usage_logs });
+  const response = await post({ request: autorizado() });
+  expect(await response.json()).toMatchObject({ ok: true, data: { aiUsageLogs: 1 } });
+  expect(tabela("ai_usage_logs").map((r) => r.id)).toEqual(["mesmo-mes-do-ano-anterior"]);
+
+  montar({ ai_usage_logs }, { "ai_usage_logs.delete": { message: "db down" } });
+  expect((await post({ request: autorizado() })).status).toBe(503);
 });
 
 const chamadasDasConversas = () =>

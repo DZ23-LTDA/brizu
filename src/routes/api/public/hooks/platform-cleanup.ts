@@ -10,6 +10,7 @@
  * - payment_provider_events processados/skipped > 90 dias
  * - whatsapp_audit_logs > 180 dias
  * - whatsapp_message_logs > 30 dias (registro técnico; R64-C)
+ * - ai_usage_logs > 13 meses (consumo de IA: dá para comparar o mês com o mesmo do ano anterior)
  * - mensagens do WhatsApp > 12 meses, cada uma (função do banco, em lotes; 003367)
  * Observável: retorna contagens por categoria; sem secrets em log (§47).
  */
@@ -113,7 +114,19 @@ export const Route = createFileRoute("/api/public/hooks/platform-cleanup")({
             error: e4.message,
           });
 
-        // 5) Conversas: 12 meses contados de cada mensagem. Lotes até acabar, com teto por rodada.
+        // 5) Consumo de IA: 13 meses, que chegam a 397 dias, com folga.
+        const cutoffUso = daysAgo(400);
+        const { count: uso, error: c7 } = await supabaseAdmin
+          .from("ai_usage_logs")
+          .select("id", { count: "exact", head: true })
+          .lt("created_at", cutoffUso);
+        const { error: e7 } = await supabaseAdmin
+          .from("ai_usage_logs")
+          .delete()
+          .lt("created_at", cutoffUso);
+        if (e7) logger.warn("[platform-cleanup] ai usage cleanup failed", { error: e7.message });
+
+        // 6) Conversas: 12 meses contados de cada mensagem. Lotes até acabar, com teto por rodada.
         let mensagensVencidas = 0;
         let arquivosSemRastro = 0;
         let restaram = false;
@@ -152,12 +165,13 @@ export const Route = createFileRoute("/api/public/hooks/platform-cleanup")({
           });
 
         const result = {
-          ok: !e6 && !e5 && !c1 && !c2 && !c3 && !c4 && !e1 && !e2 && !e3 && !e4,
+          ok: ![e5, c1, c2, c3, c4, c7, e1, e2, e3, e4, e6, e7].some(Boolean),
           removed: {
             idempotencyKeys: idem ?? 0,
             providerEvents: evts ?? 0,
             whatsappAuditLogs: wal ?? 0,
             whatsappMessageLogs: wml ?? 0,
+            aiUsageLogs: e7 ? 0 : (uso ?? 0),
             expiredMessages: mensagensVencidas,
             unidentifiedFiles: arquivosSemRastro,
           },

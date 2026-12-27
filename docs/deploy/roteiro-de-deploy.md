@@ -546,6 +546,11 @@ v2.197.0):
   `gemini-3.6-flash` é o que vale a partir de 01/01/2027); dólar a R$ 5,6779, PTAX de venda de 24/12/2026 do Banco
   Central. A conta ignora o desconto de cache: o valor real é igual ou menor.
 
+- **Comparar com a fatura:** no dia seguinte, veja no painel de uso da OpenAI e no do Google quanto foi cobrado no horário da
+  prova e compare com os dois valores anotados. A documentação do Google não diz se a API usada aqui informa o raciocínio do
+  modelo dentro da saída; o código usa o total quando ele é maior. Cobrança do Google acima do calculado: avise quem
+  desenvolve antes de confiar na tela de custos. Não bloqueia ligar a Sofia.
+
 - **Esperado:** os cinco passos certos nas duas rodadas, com as respostas inteiras (sem frase cortada), e só as linhas de
   `modelo-de-prova` com `status = 'error'`.
 - **Se der diferente:** BLOQUEADOR: deixe a Sofia desligada e guarde a hora da mensagem que falhou. Resposta cortada ou
@@ -4009,6 +4014,17 @@ plano, inclui o cliente e marca "Recebi". O benefício é descontado no atendime
 - **Depois da migração:** o passo 157 do `pos-voo-migracoes.sql` responde "ok".
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003417-desfaz-fila-de-espera-continua.sql`; regere
   a ACL do corte. Quem já foi avisado volta para "Oferecida".
+
+### 1.208 Custo de IA por estabelecimento (migração 003468)
+
+- **O que muda:** `ai_usage_logs` ganha as medidas de cache, áudio e voz, e a plataforma uma soma por mês. Nada do que
+  existe é reescrito: os meses anteriores ficam sem áudio e voz.
+- **Ordem:** migração antes do app. O app novo sem ela não grava consumo nenhum (as colunas não existem), sem derrubar a
+  Sofia. O app antigo com ela continua gravando como antes.
+- **Depois da migração:** o passo 208 do `pos-voo-migracoes.sql` responde "ok".
+- **Limpeza:** a rotina diária passa a apagar o registro de consumo com mais de 13 meses.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003468-desfaz-custo-de-ia.sql`. Perde as medidas
+  novas; os tokens de texto ficam.
 
 ## Etapa 2 — Abrir a janela
 

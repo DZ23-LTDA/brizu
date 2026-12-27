@@ -12,8 +12,10 @@ const estado = vi.hoisted(() => ({
   superAdmin: false,
   cotaCheia: false,
   /** O que o provedor faz em cada passo. */
-  passos: [] as Array<"texto" | "ferramenta" | "erro">,
+  passos: [] as Array<"texto" | "ferramenta" | "erro" | "sem consumo">,
   chamadasAoModelo: 0,
+  /** chaves passadas ao limite de uso */
+  contadas: [] as string[],
 }));
 
 vi.mock("@/lib/sofia/sofia-telas-internas", () => ({ TELAS_INTERNAS_DA_SOFIA_LIBERADAS: true }));
@@ -33,9 +35,10 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 vi.mock("@/lib/infra/rate-limit.server", async (original) => ({
   ...(await original<typeof import("@/lib/infra/rate-limit.server")>()),
-  checkRateLimit: async (chave: string) => ({
-    allowed: !(estado.cotaCheia && chave.startsWith("sofia:tenant:")),
-  }),
+  checkRateLimit: async (chave: string) => {
+    estado.contadas.push(chave);
+    return { allowed: !(estado.cotaCheia && chave.startsWith("sofia:tenant:")) };
+  },
 }));
 vi.mock("@/lib/sofia/ai/ai-router.server", () => ({
   getModelForTask: () => ({
@@ -66,7 +69,10 @@ vi.mock("@/lib/sofia/ai/ai-router.server", () => ({
               unified: passo === "ferramenta" ? "tool-calls" : "stop",
               raw: undefined,
             },
-            usage: { inputTokens: { total: 100 }, outputTokens: { total: 10 } },
+            usage:
+              passo === "sem consumo"
+                ? { inputTokens: {}, outputTokens: {} }
+                : { inputTokens: { total: 100 }, outputTokens: { total: 10 } },
           },
         ];
         return {
@@ -117,6 +123,7 @@ beforeEach(() => {
     cotaCheia: false,
     passos: ["texto"],
     chamadasAoModelo: 0,
+    contadas: [],
   });
   const banco = () =>
     makeSupabaseMock(
@@ -178,6 +185,23 @@ describe("consumo de IA do chat interno", () => {
     expect(estado.chamadasAoModelo).toBe(0);
     for (const banco of [estado.servidor!, estado.sessao!])
       expect(banco.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
+  });
+
+  it("provedor que não devolve o consumo: a linha fica sem medida, nunca zero, e a chamada gasta a cota do mês", async () => {
+    estado.passos = ["sem consumo"];
+    expect(await conversar(NA_LOJA)).toBe(200);
+    expect(usos(estado.servidor)).toEqual([
+      expect.objectContaining({
+        shop_id: "loja-h",
+        status: "ok",
+        prompt_tokens: null,
+        completion_tokens: null,
+        total_tokens: null,
+      }),
+    ]);
+    expect(
+      estado.contadas.filter((c) => c.startsWith("sofia:tenant:monthly:loja-h:")),
+    ).toHaveLength(1);
   });
 
   it("provedor que falha: grava erro, sem a mensagem dele", async () => {

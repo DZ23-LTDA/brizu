@@ -6,6 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { generateText, jsonSchema, stepCountIs, streamText, tool, type JSONSchema7 } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { somarConsumo } from "@/lib/sofia/registro-de-uso-de-ia.server";
 import { makeSupabaseMock } from "../setup/supabase-mock";
 
 const estado = vi.hoisted(() => ({
@@ -324,6 +325,41 @@ it("chat do painel: modelo desligado passa para a reserva, e o uso sai no nome d
   expect(recebido).toBe("oi");
   expect(escolhido).toMatchObject({ providerId: "gemini", modelId: "gemini-3.6-flash" });
   expect(avisos()).toHaveLength(1);
+});
+
+/** Total maior que entrada + saída: o raciocínio, cobrado como saída, ficou de fora de completion_tokens. */
+describe("consumo do Gemini com o raciocínio só no total", () => {
+  const usage = { prompt_tokens: 62, completion_tokens: 171, total_tokens: 530 };
+
+  it("resposta em partes: o pedido pede o consumo, e a saída gravável inclui o raciocínio", async () => {
+    // o consumo vem num pedaço próprio, no fim e sem choices:
+    // https://developers.openai.com/api/docs/api-reference/chat/create (stream_options.include_usage)
+    const pedacos = [
+      { choices: [{ delta: { role: "assistant", content: "oi" }, finish_reason: "stop" }] },
+      { choices: [], usage },
+    ];
+    provedor(
+      () =>
+        new Response(
+          pedacos.map((p) => `data: ${JSON.stringify(p)}\n\n`).join("") + "data: [DONE]\n\n",
+          { headers: { "Content-Type": "text/event-stream" } },
+        ),
+    );
+    const { consumo, onStepFinish } = somarConsumo();
+    const { model } = roteador.getModelForTask("fast", "gemini");
+    expect(await streamText({ model, prompt: "oi", onStepFinish }).text).toBe("oi");
+    expect(corpos[0]).toMatchObject({ stream: true, stream_options: { include_usage: true } });
+    expect(consumo).toMatchObject({ promptTokens: 62, completionTokens: 468, totalTokens: 530 });
+  });
+
+  it("aiChat grava a saída com o raciocínio", async () => {
+    vi.stubEnv("AI_PRIMARY_PROVIDER", "gemini");
+    provedor(() => json(200, { choices: [{ message: { content: "oi" } }], usage }));
+    await roteador.aiChat({ task: "fast", messages: [{ role: "user", content: "oi" }] });
+    expect(estado.sb!.tabelas.ai_usage_logs).toEqual([
+      expect.objectContaining({ prompt_tokens: 62, completion_tokens: 468, total_tokens: 530 }),
+    ]);
+  });
 });
 
 it("a reserva Gemini assume depois de uma ferramenta: não repete a ação e a chamada alheia vai com o valor previsto", async () => {

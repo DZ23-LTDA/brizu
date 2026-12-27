@@ -375,6 +375,9 @@ export type Database = {
       }
       ai_usage_logs: {
         Row: {
+          audio_segundos: number | null
+          cached_tokens: number | null
+          caracteres: number | null
           completion_tokens: number | null
           created_at: string
           error_message: string | null
@@ -394,6 +397,9 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          audio_segundos?: number | null
+          cached_tokens?: number | null
+          caracteres?: number | null
           completion_tokens?: number | null
           created_at?: string
           error_message?: string | null
@@ -412,6 +418,9 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          audio_segundos?: number | null
+          cached_tokens?: number | null
+          caracteres?: number | null
           completion_tokens?: number | null
           created_at?: string
           error_message?: string | null
@@ -19113,6 +19122,23 @@ export type Database = {
       brizu_plataforma_concluir_loja: {
         Args: { _ator: string; _chave: string; _dono: string }
         Returns: Json
+      }
+      brizu_plataforma_uso_de_ia: {
+        Args: { _mes: string }
+        Returns: {
+          audio_segundos: number
+          cached_tokens: number
+          caracteres: number
+          chamadas: number
+          completion_tokens: number
+          feature: string
+          model: string
+          perdidos: number
+          prompt_tokens: number
+          provider: string
+          sem_medida: number
+          shop_id: string
+        }[]
       }
       brizu_plataforma_iniciar_loja: {
         Args: { _ator: string; _chave: string; _dados: Json }

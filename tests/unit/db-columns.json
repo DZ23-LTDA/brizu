@@ -50,6 +50,9 @@
 "versao_formulario"
 ],
 "ai_usage_logs": [
+"audio_segundos",
+"cached_tokens",
+"caracteres",
 "completion_tokens",
 "created_at",
 "error_message",

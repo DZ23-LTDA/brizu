@@ -10,7 +10,7 @@
  * (dado pessoal só vai a provedor aprovado, F27-4C).
  *
  * Todos os provedores são consumidos via OpenAI-compatible API.
- * Logs são gravados em `public.ai_usage_logs` (best-effort, nunca quebra a chamada).
+ * Logs são gravados em `public.ai_usage_logs` (registrarUsoDeIa: nunca quebra a chamada).
  */
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { wrapLanguageModel } from "ai";
@@ -25,7 +25,11 @@ import {
   avisarSeModeloSumiu,
   avisarSeRespostaSemModelo,
 } from "@/lib/sofia/ai/modelo-indisponivel.server";
-import { tipoDoErro } from "@/lib/sofia/registro-de-uso-de-ia.server";
+import {
+  registrarUsoDeIa,
+  saidaCobrada,
+  tipoDoErro,
+} from "@/lib/sofia/registro-de-uso-de-ia.server";
 
 type TaskType = "fast" | "primary" | "reasoning" | "image";
 type ProviderId = "ollama" | "openai" | "gemini" | "groq" | "deepseek" | "lovable";
@@ -261,34 +265,6 @@ type AIChatResult = {
   error?: string;
 };
 
-async function logUsage(row: {
-  shop_id?: string | null;
-  user_id?: string | null;
-  feature: string;
-  provider: ProviderId | null;
-  model: string | null;
-  fallback_from?: ProviderId | null;
-  fallback_reason?: string | null;
-  prompt_tokens?: number | null;
-  completion_tokens?: number | null;
-  total_tokens?: number | null;
-  latency_ms: number;
-  status: "ok" | "error";
-  error_message?: string | null;
-}) {
-  try {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // Tipos do supabase ainda não geraram a tabela; cast é seguro pois schema corresponde.
-    await (
-      supabaseAdmin.from("ai_usage_logs") as unknown as {
-        insert: (r: typeof row) => Promise<unknown>;
-      }
-    ).insert(row);
-  } catch {
-    /* best-effort */
-  }
-}
-
 /**
  * Chat completion central com cadeia de fallback.
  */
@@ -342,15 +318,15 @@ export async function aiChat(params: AIChatParams): Promise<AIChatResult> {
         // sem o corpo: ele pode repetir a conversa ou parte da chave
         lastError = `[${p.id}] http_${res.status}`;
         if (!firstTriedProvider) firstTriedProvider = p.id;
-        await logUsage({
-          shop_id: params.shopId ?? null,
-          user_id: params.userId ?? null,
+        await registrarUsoDeIa({
+          shopId: params.shopId ?? null,
+          userId: params.userId ?? null,
           feature,
           provider: p.id,
           model,
-          latency_ms: latencyMs,
+          latencyMs,
           status: "error",
-          error_message: lastError,
+          errorMessage: lastError,
         });
         const semModelo = await avisarSeRespostaSemModelo(p.id, model, res);
         // só faz fallback em erros recuperáveis
@@ -371,24 +347,30 @@ export async function aiChat(params: AIChatParams): Promise<AIChatResult> {
 
       const json = (await res.json()) as {
         choices?: Array<{ message?: { content?: string } }>;
-        usage?: { prompt_tokens?: number; completion_tokens?: number; total_tokens?: number };
+        usage?: {
+          prompt_tokens?: number;
+          completion_tokens?: number;
+          total_tokens?: number;
+          prompt_tokens_details?: { cached_tokens?: number } | null;
+        };
       };
       const text = (json.choices?.[0]?.message?.content ?? "").trim();
       const fallbackFrom = i > 0 ? firstTriedProvider : null;
       const fallbackReason = i > 0 ? lastError.slice(0, 240) : null;
 
-      await logUsage({
-        shop_id: params.shopId ?? null,
-        user_id: params.userId ?? null,
+      await registrarUsoDeIa({
+        shopId: params.shopId ?? null,
+        userId: params.userId ?? null,
         feature,
         provider: p.id,
         model,
-        fallback_from: fallbackFrom,
-        fallback_reason: fallbackReason,
-        prompt_tokens: json.usage?.prompt_tokens ?? null,
-        completion_tokens: json.usage?.completion_tokens ?? null,
-        total_tokens: json.usage?.total_tokens ?? null,
-        latency_ms: latencyMs,
+        fallbackFrom,
+        fallbackReason,
+        promptTokens: json.usage?.prompt_tokens,
+        completionTokens: json.usage && saidaCobrada(json.usage),
+        totalTokens: json.usage?.total_tokens,
+        cachedTokens: json.usage?.prompt_tokens_details?.cached_tokens,
+        latencyMs,
         status: "ok",
       });
 
@@ -406,15 +388,15 @@ export async function aiChat(params: AIChatParams): Promise<AIChatResult> {
       const latencyMs = Date.now() - startedAt;
       lastError = `[${p.id}] ${tipoDoErro(e)}`;
       if (!firstTriedProvider) firstTriedProvider = p.id;
-      await logUsage({
-        shop_id: params.shopId ?? null,
-        user_id: params.userId ?? null,
+      await registrarUsoDeIa({
+        shopId: params.shopId ?? null,
+        userId: params.userId ?? null,
         feature,
         provider: p.id,
         model,
-        latency_ms: latencyMs,
+        latencyMs,
         status: "error",
-        error_message: lastError,
+        errorMessage: lastError,
       });
     } finally {
       clearTimeout(t);
@@ -438,6 +420,8 @@ function modeloDe(p: ProviderCfg, task: TaskType) {
     // passo seguinte a uma ferramenta vai incompleto
     name: p.id === "gemini" ? "google" : `ai-router-${p.id}`,
     baseURL: p.baseURL,
+    // resposta em partes só traz o consumo se ele for pedido
+    includeUsage: true,
     transformRequestBody: (corpo) => corpoPara(p, corpo),
     headers:
       p.authHeader === "none"
