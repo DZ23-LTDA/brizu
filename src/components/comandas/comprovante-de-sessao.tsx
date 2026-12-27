@@ -22,6 +22,7 @@ import { NAO_E_NOTA_FISCAL } from "@/lib/comum/nota-fiscal";
 import {
   diaDoAtendimento,
   fraseDaSessao,
+  numeroDaSessao,
   textoDoComprovanteDeSessao,
   type ComprovanteDeSessao,
 } from "@/lib/comum/sessao-de-pacote";
@@ -60,7 +61,10 @@ function Conteudo({ agendamentoId, ler }: { agendamentoId: string; ler: Ler }) {
     queryKey: ["comprovante-de-sessao", agendamentoId],
     // nunca mostra a leitura guardada de antes
     gcTime: 0,
-    queryFn: async () => ({ dados: await ler(), emitidoEm: new Date().toISOString() }),
+    queryFn: async () => ({
+      dados: await ler(),
+      emitidoEm: new Date().toISOString(),
+    }),
   });
   if (leitura.isError) {
     return (
@@ -90,19 +94,29 @@ function Conteudo({ agendamentoId, ler }: { agendamentoId: string; ler: Ler }) {
   const emissao = `Emitido em ${formatDateBR(emitidoEm, c.fuso)} às ${formatTimeBR(emitidoEm, c.fuso)}`;
   return (
     <CupomImpresso titulo="Comprovante" texto={() => textoDoComprovanteDeSessao(c, emissao)}>
-      <p className="text-base font-semibold [overflow-wrap:anywhere]">{c.estabelecimento}</p>
-      {c.razao_social ? (
-        <p className="[overflow-wrap:anywhere]">Razão social: {c.razao_social}</p>
-      ) : null}
-      {c.cnpj ? <p>CNPJ: {formatarCnpj(c.cnpj)}</p> : null}
-      <p className="text-muted-foreground">Comprovante de sessão de pacote</p>
-      <p className="[overflow-wrap:anywhere]">
-        {c.servico} em {diaDoAtendimento(c)}
+      <div>
+        <p className="text-base font-semibold text-balance [overflow-wrap:anywhere]">
+          {c.estabelecimento}
+        </p>
+        {c.razao_social ? (
+          <p className="[overflow-wrap:anywhere]">Razão social: {c.razao_social}</p>
+        ) : null}
+        {c.cnpj ? <p>CNPJ: {formatarCnpj(c.cnpj)}</p> : null}
+      </div>
+      <div>
+        <p className="text-muted-foreground">Comprovante de sessão de pacote</p>
+        <p className="[overflow-wrap:anywhere]">
+          {c.servico} em {diaDoAtendimento(c)}
+        </p>
+        {c.profissional ? (
+          <p className="[overflow-wrap:anywhere]">Atendimento com {c.profissional}</p>
+        ) : null}
+      </div>
+      {/* a sessão é o que se procura neste papel */}
+      <p className="border-y border-border py-2 [overflow-wrap:anywhere]">
+        <strong className="text-base font-semibold">{numeroDaSessao(c)}</strong>
+        {fraseDaSessao(c).slice(numeroDaSessao(c).length)}
       </p>
-      {c.profissional ? (
-        <p className="[overflow-wrap:anywhere]">Atendimento com {c.profissional}</p>
-      ) : null}
-      <p className="border-y border-border py-2 [overflow-wrap:anywhere]">{fraseDaSessao(c)}</p>
       <p className="text-xs text-muted-foreground">
         {emissao}. {NAO_E_NOTA_FISCAL}
       </p>

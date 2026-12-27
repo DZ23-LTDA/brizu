@@ -33,19 +33,28 @@ export function ReciboImpresso({
 
   const cupom = (
     <>
-      <p className="text-base font-semibold [overflow-wrap:anywhere]">{estabelecimento}</p>
-      {razaoSocial ? <p className="[overflow-wrap:anywhere]">Razão social: {razaoSocial}</p> : null}
-      {cnpj ? <p>CNPJ: {formatarCnpj(cnpj)}</p> : null}
-      <p className="text-muted-foreground">
-        Comanda #{comanda.id.slice(0, 8)}
-        {fechamento ? `, fechada em ${fechamento}` : null}
-      </p>
-      {comanda.cliente ? (
-        <p className="[overflow-wrap:anywhere]">Cliente: {comanda.cliente}</p>
-      ) : null}
-      {comanda.profissional ? (
-        <p className="[overflow-wrap:anywhere]">Atendimento com {comanda.profissional}</p>
-      ) : null}
+      {/* quem emitiu e, separado, de que atendimento se trata */}
+      <div>
+        <p className="text-base font-semibold text-balance [overflow-wrap:anywhere]">
+          {estabelecimento}
+        </p>
+        {razaoSocial ? (
+          <p className="[overflow-wrap:anywhere]">Razão social: {razaoSocial}</p>
+        ) : null}
+        {cnpj ? <p>CNPJ: {formatarCnpj(cnpj)}</p> : null}
+      </div>
+      <div>
+        <p className="text-muted-foreground">
+          Comanda #{comanda.id.slice(0, 8)}
+          {fechamento ? `, fechada em ${fechamento}` : null}
+        </p>
+        {comanda.cliente ? (
+          <p className="[overflow-wrap:anywhere]">Cliente: {comanda.cliente}</p>
+        ) : null}
+        {comanda.profissional ? (
+          <p className="[overflow-wrap:anywhere]">Atendimento com {comanda.profissional}</p>
+        ) : null}
+      </div>
       <ul className="space-y-1 border-y border-border py-2">
         {comanda.itens.map((item, i) => (
           <li key={i} className="flex justify-between gap-3">

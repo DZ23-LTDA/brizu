@@ -81,7 +81,7 @@ export function CupomImpresso({
           </select>
         </label>
       ) : null}
-      <div className="nao-imprimir flex flex-wrap gap-2">
+      <div className="nao-imprimir flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         {temImpressao ? (
           <Button type="button" variant="outline" className="min-h-11" onClick={imprimir}>
             <Printer className="h-4 w-4 shrink-0" aria-hidden="true" />

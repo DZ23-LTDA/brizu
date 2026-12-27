@@ -23,14 +23,22 @@ export type ComprovanteDeSessao = SessaoDePacote & {
 
 /** A linha do serviço no recibo: vale zero e não entra em nenhuma soma. */
 export function itemDoPacote(s: SessaoDePacote) {
-  return { nome: `${s.servico}, pago pelo pacote ${s.pacote}`, quantidade: 1, totalCentavos: 0 };
+  return {
+    nome: `${s.servico}, pago pelo pacote ${s.pacote}`,
+    quantidade: 1,
+    totalCentavos: 0,
+  };
+}
+
+export function numeroDaSessao(s: ComprovanteDeSessao): string {
+  return `Sessão ${s.sessao} de ${s.total}`;
 }
 
 export function fraseDaSessao(s: ComprovanteDeSessao): string {
   const resto = s.outros_itens
     ? "Os outros itens deste atendimento estão no recibo do estabelecimento."
     : "Sem valor a pagar neste atendimento.";
-  return `Sessão ${s.sessao} de ${s.total} do pacote ${s.pacote}. ${resto}`;
+  return `${numeroDaSessao(s)} do pacote ${s.pacote}. ${resto}`;
 }
 
 export function diaDoAtendimento(c: ComprovanteDeSessao): string {
