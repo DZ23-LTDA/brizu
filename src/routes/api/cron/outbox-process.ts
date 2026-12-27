@@ -37,6 +37,12 @@ export const Route = createFileRoute("/api/cron/outbox-process")({
             logger.error("[avisos] rotina falhou", { erro: (e as Error).message });
             return null;
           });
+        const resgates = import("@/lib/conta/resgate.server")
+          .then((m) => m.cuidarDosResgates())
+          .catch((e: unknown) => {
+            logger.error("[resgate] rotina falhou", { erro: (e as Error).message });
+            return null;
+          });
 
         try {
           const { processOutboxBatch, getOutboxStats } =
@@ -53,6 +59,7 @@ export const Route = createFileRoute("/api/cron/outbox-process")({
               ok: true,
               processed,
               avisos: await envioDosAvisos,
+              resgates: await resgates,
               stats: {
                 pending: stats.pending,
                 processing: stats.processing,
@@ -64,7 +71,7 @@ export const Route = createFileRoute("/api/cron/outbox-process")({
           );
         } catch (err) {
           logger.error("outbox_cron_error", err);
-          await envioDosAvisos;
+          await Promise.all([envioDosAvisos, resgates]);
           return new Response(JSON.stringify({ ok: false, error: "internal_error" }), {
             status: 500,
             headers: json(),

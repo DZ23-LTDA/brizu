@@ -2584,7 +2584,7 @@ Quem herdava o número de uma dona ou de alguém da equipe pedia o código do Wh
 - **Precisa de:** envio de e-mail funcionando. Sem ele, o cartão do perfil diz que não conseguiu enviar.
 - **Depois da migração:** o passo 134 do `pos-voo-migracoes.sql` responde "ok".
 - **ACL do corte:** três funções públicas novas, só do `service_role`; `scripts/cutover/reconciliar-acl-funcoes.sql` já está regerado.
-- **Pessoa pede a conta antiga de volta:** só depois de provar quem é por outro meio que não o número. No SQL, pela plataforma:
+- **Pessoa pede a conta antiga de volta:** pela tela `/platform/resgates` (item 1.185). Numa emergência, no SQL:
   `select private.brizu_devolver_conta_guardada('<conta>', '<motivo e como provou>');`. Volta só a ficha que continua sem dono, e o
   pedido fica em `platform_audit_log`. O número não volta: ela entra por e-mail. Se a conta só tinha o número
   (`wa_guardada_…@dz23.local`), troque antes o e-mail dela no painel do Auth pelo que ela provou ser seu; ela escolhe a senha em
@@ -2673,6 +2673,42 @@ aviso é cancelado. Senão, ele sai em até 5 minutos: dia, hora, tipo de aparel
 - **Limpar os dados do navegador ou usar janela anônima** conta como aparelho novo.
 - **ACL do corte:** `scripts/cutover/reconciliar-acl-funcoes.sql` já está regerado.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003434-desfaz-aviso-de-entrada-nova.sql`.
+
+### 1.185 Resgate de conta por quem perdeu o e-mail (migração 003445)
+
+Dona, sócia ou equipe pede em `/auth/recuperar-conta`. A super administração confere e aprova em `/platform/resgates`. A espera é de 7 dias,
+ou 14 quando não há como avisar ninguém ou quando falta a confirmação de outra pessoa da super administração (só pedida se houver outra). No fim, o link para criar a senha vai só ao e-mail novo. Durante a espera e por 72 horas depois, o
+estabelecimento não troca a conta de recebimento, não exporta clientes e não muda de dona nem de sócia. A mesma tela devolve conta guardada (003378):
+com e-mail, na hora; só com o número, a pessoa faz o pedido com o telefone antigo e recebe o link em 7 dias,
+ou na hora em que outra pessoa da super administração confirmar.
+
+- **Ordem:** depois das migrações 003378, 003414, 003415, 003433 e 003434; antes ou junto das 003447 e 003453. A migração ANTES do app.
+- **Depois da migração:** o passo 185 do `pos-voo-migracoes.sql` responde `ok`. Se `guardas` vier menor que 8, o papel que aplicou a migração
+  não pôde criar os gatilhos em `auth.users` e `auth.identities`, e a conta em resgate fica sem trava: não siga.
+- **Se o passo 185 bloquear por `guardas`:** quem executa é a pessoa do deploy, com o papel dono de `auth.users`. Antes de tudo, o passo 185 do
+  `pre-voo-migracoes.sql` já diz se o papel tem a permissão. Descubra o dono com
+  `select tableowner from pg_tables where schemaname = 'auth' and tablename = 'users';`. Conectada com esse papel, rode o trecho da migração
+  003445 que cria os gatilhos (procure por `aa_brizu_guarda_credencial` e `aa_brizu_guarda_identidade`) e repita o passo 185. Sem acesso a
+  esse papel, não publique o app: abra chamado no provedor do banco.
+- **Antes de aprovar o primeiro pedido:** a dona do Brizu decide com o advogado a lista do que conferir e grava no fim da tela. Ela nasce
+  vazia, e com menos de três itens o banco recusa toda aprovação. SUGESTÃO, ainda sem o aval da dona nem do advogado:
+  1. Liguei para o telefone que já estava no cadastro do estabelecimento, e não só para o do pedido.
+  2. Falei com a pessoa por vídeo, e o rosto e o nome combinam com o perfil e com as redes do estabelecimento.
+  3. A pessoa disse, sem ajuda, o mês em que abriu a conta e o plano que usa.
+  4. A pessoa disse o nome de duas pessoas da equipe e de dois serviços do estabelecimento.
+  5. Falei com a sócia ou com alguém da equipe, por um contato que já estava no cadastro.
+     Nunca peça: foto ou número de documento, senha, código recebido por mensagem, nem dados do cartão.
+- **O que precisa estar ligado:** `OTP_HMAC_SECRET`, a chave do Resend com o `EMAIL_FROM`, e a rotina de um minuto
+  (`/api/cron/outbox-process`). Os avisos por WhatsApp e por aparelho usam `OTP_WA_INSTANCE` e as chaves de push; sem eles, a tela mostra
+  "Falhou" e os outros canais seguem.
+- **Trocar o `OTP_HMAC_SECRET` com resgate aberto** invalida os links "não fui eu" e o de criar a senha: mande outro pela tela.
+- **Teste:** com uma conta de teste, faça o pedido, aprove, abra o aviso e cancele. Ninguém deve conseguir trocar a senha durante a espera.
+- **Prazo dos dados:** o pedido encerrado sai em 6 meses, pela lista única do descarte. A dona do Brizu confirma esse prazo com o advogado.
+- **ACL do corte:** `scripts/cutover/reconciliar-acl-funcoes.sql` já está regerado.
+- **Limite conhecido:** quem toma o e-mail antigo também pode cancelar o pedido. A plataforma recebe um aviso e pode aprovar outro, com nova
+  espera.
+- **Voltar atrás:** cancele pela tela o que estiver em espera, volte o app e rode
+  `docs/deploy/rollback/20261124003445-desfaz-resgate-de-conta.sql`. Se as 003447 ou 003453 já entraram, desfaça essas antes.
 
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)
 

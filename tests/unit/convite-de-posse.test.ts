@@ -147,6 +147,7 @@ describe("convite de posse da loja", () => {
     expect(comConfirmacao).toEqual([
       "lib/conta/auth-otp.functions.ts",
       "lib/conta/email-da-conta.functions.ts",
+      "lib/conta/resgate.functions.ts",
     ]);
     // o segundo não cria conta, e confere o código enviado àquela caixa antes de confirmar
     const doEmail = readFileSync("src/lib/conta/email-da-conta.functions.ts", "utf8");
@@ -154,6 +155,12 @@ describe("convite de posse da loja", () => {
     const conferencia = doEmail.indexOf("brizu_conferir_email_da_conta");
     expect(conferencia).toBeGreaterThan(0);
     expect(conferencia).toBeLessThan(doEmail.search(/email_confirm\s*:/));
+    // o terceiro também não cria: o e-mail foi provado por código no pedido, e o link do fim só chega nele
+    const doResgate = readFileSync("src/lib/conta/resgate.functions.ts", "utf8");
+    expect(doResgate).not.toContain("createUser");
+    const link = doResgate.indexOf("brizu_abrir_conclusao_do_resgate");
+    expect(link).toBeGreaterThan(0);
+    expect(link).toBeLessThan(doResgate.search(/email_confirm\s*:/));
   }, 30_000);
 });
 

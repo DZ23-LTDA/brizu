@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { MfaGate } from "@/components/auth/mfa-gate";
 import { PasswordInput } from "@/components/auth/password-input";
 import { CartaoPasskeys } from "@/components/conta/cartao-passkeys";
+import { FaixaDeResgate } from "@/components/conta/faixa-de-resgate";
 import { LinkParaCriarSenha } from "@/components/conta/link-para-criar-senha";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
@@ -30,6 +31,7 @@ function ResetPasswordPage() {
   const [pedeAtual, setPedeAtual] = useState(false);
   const [semAtual, setSemAtual] = useState(false);
   const [email, setEmail] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(null);
   const [pedeFator, setPedeFator] = useState(false);
   const [pw1, setPw1] = useState("");
   const [pw2, setPw2] = useState("");
@@ -75,6 +77,7 @@ function ResetPasswordPage() {
           if (!vivo || !data.session) return;
           setEntrarDeNovo(!podeTrocar(data.session.access_token));
           // conta que só tem WhatsApp usa um endereço interno, que não recebe e-mail
+          setUserId(data.session.user?.id ?? null);
           const endereco = data.session.user?.email;
           setEmail(endereco && !endereco.endsWith("@dz23.local") ? endereco : null);
           setPedeAtual(!entrouPorLinkOuCodigo(conteudoDoToken(data.session.access_token)));
@@ -175,6 +178,7 @@ function ResetPasswordPage() {
   return (
     <div className="min-h-screen bg-muted/30 flex items-center justify-center px-4 py-12">
       <div className="w-full max-w-md space-y-4">
+        {userId && <FaixaDeResgate userId={userId} />}
         <Card className="p-8">
           <h1 className="text-2xl font-bold tracking-tight">Redefinir senha</h1>
           <p className="mt-2 text-sm text-muted-foreground">

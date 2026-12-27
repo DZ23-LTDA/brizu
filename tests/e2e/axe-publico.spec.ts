@@ -28,6 +28,10 @@ const TELAS = [
   { caminho: "/ajuda", titulo: /^Central de Ajuda$/ },
   // sem o link do e-mail, a tela de recuperação espera 5 s e avisa que o link não vale
   { caminho: "/reset-password", titulo: /Redefinir senha/ },
+  { caminho: "/auth/recuperar-conta", titulo: /Perdi o acesso ao meu e-mail/ },
+  // sem o que vem no link do aviso, as duas dizem que ele não vale; os formulários têm teste próprio
+  { caminho: "/auth/cancelar-resgate", titulo: /O link veio incompleto/ },
+  { caminho: "/auth/concluir-resgate", titulo: /Este link não vale mais/ },
   { caminho: "/sem-acesso", titulo: /não tem acesso a esta área/ },
 ];
 

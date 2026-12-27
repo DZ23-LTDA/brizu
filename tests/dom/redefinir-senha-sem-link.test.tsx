@@ -32,6 +32,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     },
   },
 }));
+vi.mock("@/components/conta/faixa-de-resgate", () => ({ FaixaDeResgate: () => null }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const { Route } = await import("@/routes/reset-password");

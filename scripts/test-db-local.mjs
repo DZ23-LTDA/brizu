@@ -381,6 +381,8 @@ const USUARIO = new Map([
   ["tests/sql/segundo-fator-no-login.sql", "supabase_admin"],
   // codigos-de-recuperacao: uso único, e perder o aparelho derruba as outras sessões (20261124003415); grava em auth
   ["tests/sql/codigos-de-recuperacao.sql", "supabase_admin"],
+  // resgate-de-conta: ninguém pula a espera nem troca o recebimento durante ela (20261124003445); grava em auth
+  ["tests/sql/resgate-de-conta.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,
   // R24), a matriz em tests/fixtures/matriz-de-papeis.json, via authenticator
   ["tests/sql/matriz-de-papeis.sql", "supabase_admin"],

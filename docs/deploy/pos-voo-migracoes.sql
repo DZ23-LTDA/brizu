@@ -1786,3 +1786,27 @@ select case when gatilho and app and not anonimo and servidor and not aberta
            coalesce(has_function_privilege('service_role', to_regprocedure('public.brizu_sessao_da_conferencia(uuid)'), 'EXECUTE'), false) as servidor,
            coalesce(has_function_privilege('authenticated', to_regprocedure('public.brizu_sessao_da_conferencia(uuid)'), 'EXECUTE'), true) as aberta
   ) passo174;
+
+-- 185) TRAVA: resgate de conta (20261124003445). Dá ERRO se falta uma das guardas (a do Auth é criada só quando o papel da migração pode),
+--      se a exportação ou o descarte perderam o trecho, ou se alguma função ficou com o papel errado.
+select case when guardas = 8 and exporta and prazos and abertas = 0 and servidor = 9 and app = 12
+            then 'ok: resgate de conta com as travas ligadas'
+            else ('BLOQUEADOR resgate de conta: guardas=' || guardas || ' exporta=' || exporta || ' prazos=' || prazos
+                  || ' abertas=' || abertas || ' servidor=' || servidor || ' app=' || app)::int::text
+       end as resultado
+  from (
+    select (select count(*) from pg_trigger where tgenabled = 'O' and tgname in ('aa_brizu_guarda_credencial',
+              'aa_brizu_guarda_identidade', 'aa_brizu_guarda_fator_no_resgate', 'aa_brizu_guarda_loja_no_resgate')) as guardas,
+           coalesce(pg_get_functiondef(to_regprocedure('public.brizu_exportar_clientes(uuid,boolean)')) like '%brizu_loja_travada_por_resgate%', false) as exporta,
+           coalesce(pg_get_functiondef(to_regprocedure('private.brizu_descartar_vencidos(integer)')) like '%private.brizu_resgates%', false) as prazos,
+           count(*) filter (where has_function_privilege('anon', p.oid, 'EXECUTE')
+                               or (servidor_so and has_function_privilege('authenticated', p.oid, 'EXECUTE'))) as abertas,
+           count(*) filter (where servidor_so and has_function_privilege('service_role', p.oid, 'EXECUTE')) as servidor,
+           count(*) filter (where not servidor_so and has_function_privilege('authenticated', p.oid, 'EXECUTE')) as app
+      from (select oid, proname in ('brizu_abrir_pedido_de_resgate', 'brizu_confirmar_pedido_de_resgate', 'brizu_cancelar_resgate_pelo_aviso',
+                     'brizu_abrir_conclusao_do_resgate', 'brizu_fechar_resgate', 'brizu_tarefas_do_resgate',
+                     'brizu_registrar_mensagem_do_resgate', 'brizu_gravar_link_do_resgate', 'brizu_link_do_resgate_enviado') as servidor_so
+              from pg_proc
+             where pronamespace = 'public'::regnamespace
+               and (proname ~ '^brizu_.*resgate' or proname in ('brizu_buscar_conta_guardada', 'brizu_devolver_conta_pela_plataforma'))) p
+  ) passo185;

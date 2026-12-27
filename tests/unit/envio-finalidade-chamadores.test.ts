@@ -88,15 +88,22 @@ describe("finalidade do envio de WhatsApp", () => {
     );
   });
 
-  it("a primitiva da Evolution (sendText por instância) só serve ao código de acesso da conta", () => {
+  it("a primitiva da Evolution (sendText por instância) só serve à conta: o código de acesso e o aviso de resgate", () => {
     // o OTP é de LOGIN (conta, não loja): transacional por natureza, sem loja nem
-    // cliente para o portão. Qualquer outro uso da primitiva quebra aqui.
+    // cliente para o portão. O aviso de resgate (20261124003445) também: vai ao número da própria conta, pela
+    // instância da plataforma. Qualquer outro uso da primitiva quebra aqui.
     const usaPrimitiva =
       /\{[^}]*\bsendText\b[^}]*\}\s*=\s*await import\("@\/lib\/atendimento\/evolution\.server"\)|import \{[^}]*\bsendText\b[^}]*\} from "@\/lib\/atendimento\/evolution\.server"/;
     const quem = FONTES.filter((f) => !DEFINICOES.has(f.caminho) && usaPrimitiva.test(f.texto)).map(
       (f) => f.caminho,
     );
-    expect(quem).toEqual(["src/lib/conta/auth-otp.functions.ts"]);
+    expect(quem).toEqual([
+      "src/lib/conta/auth-otp.functions.ts",
+      "src/lib/conta/resgate.server.ts",
+    ]);
+    expect(FONTES.find((f) => f.caminho === "src/lib/conta/resgate.server.ts")!.texto).toContain(
+      "pareceInstanciaDeLoja(instancia)",
+    );
   });
 
   it("o pedido de avaliação do cron lê o cliente do agendamento (o portão depende dele)", () => {

@@ -17247,6 +17247,52 @@ export type Database = {
       }
       brizu_sessao_da_conferencia: { Args: { _sessao: string }; Returns: undefined }
       brizu_confirmacao_recente: { Args: never; Returns: boolean }
+      brizu_loja_em_resgate: { Args: { _shop_id: string }; Returns: string | null }
+      brizu_lista_do_resgate: { Args: never; Returns: string[] }
+      brizu_gravar_lista_do_resgate: { Args: { _itens: string[] }; Returns: undefined }
+      brizu_resgates_da_plataforma: { Args: never; Returns: Json }
+      brizu_aprovar_resgate: {
+        Args: {
+          _id: string
+          _conta: string
+          _conferido: string[]
+          _motivo: string
+          _sei_que_ninguem_foi_avisado?: boolean
+        }
+        Returns: string
+      }
+      brizu_confirmar_resgate: { Args: { _id: string }; Returns: string }
+      brizu_encerrar_resgate: { Args: { _id: string; _motivo: string }; Returns: string }
+      brizu_reenviar_link_do_resgate: { Args: { _id: string }; Returns: undefined }
+      brizu_cancelar_resgate_da_conta: { Args: { _id: string }; Returns: boolean }
+      brizu_cancelar_resgate_pelo_aviso: { Args: { _id: string; _quem: string }; Returns: boolean }
+      brizu_resgates_para_mim: { Args: never; Returns: Json }
+      brizu_buscar_conta_guardada: {
+        Args: { _telefone: string; _nome: string; _estabelecimento: string }
+        Returns: Json
+      }
+      brizu_devolver_conta_pela_plataforma: {
+        Args: { _conta: string; _conferido: string[]; _motivo: string }
+        Returns: number
+      }
+      brizu_abrir_pedido_de_resgate: {
+        Args: {
+          _id: string
+          _informado: string
+          _estabelecimento: string
+          _email_novo: string
+          _contato: string
+          _codigo_hash: string
+        }
+        Returns: boolean
+      }
+      brizu_confirmar_pedido_de_resgate: { Args: { _id: string; _codigo_hash: string }; Returns: boolean }
+      brizu_abrir_conclusao_do_resgate: { Args: { _link_hash: string }; Returns: Json }
+      brizu_fechar_resgate: { Args: { _id: string }; Returns: boolean }
+      brizu_tarefas_do_resgate: { Args: never; Returns: Json }
+      brizu_registrar_mensagem_do_resgate: { Args: { _id: string; _enviada: boolean }; Returns: undefined }
+      brizu_gravar_link_do_resgate: { Args: { _id: string; _link_hash: string }; Returns: boolean }
+      brizu_link_do_resgate_enviado: { Args: { _id: string; _link_hash: string }; Returns: undefined }
       brizu_segundo_fator_pendente: { Args: never; Returns: boolean }
       brizu_segundo_fator_da_conta: { Args: { _user_id: string }; Returns: string }
       brizu_sessao_por_chave: { Args: { _user_id: string; _sessao: string }; Returns: boolean }

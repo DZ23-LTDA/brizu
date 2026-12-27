@@ -6,8 +6,8 @@
 import { z } from "zod";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { curto, semLink, umaLinha } from "@/lib/avisos/email-de-lembrete";
-import { blocoDeLink, escapeHtml, layoutDoEmail, linhaDeLinkEmTexto } from "@/lib/email/layout";
+import { limpo, montarTexto, type TextoDeAviso } from "@/lib/avisos/texto-de-aviso";
+import { montarAvisoDeResgate } from "@/lib/conta/resgate.server";
 import { sendEmail } from "@/lib/email/send.server";
 import { PUBLIC_APP_URL } from "@/lib/infra/public-url";
 import { logger } from "@/lib/infra/logger";
@@ -54,24 +54,7 @@ const EntradaNova = z.object({
 const SE_NAO_FOI_VOCE =
   "Se não foi você, toque em “Esqueci minha senha” na tela de entrada e crie uma nova: isso tira da conta, em até 10 minutos, todos os outros aparelhos. Depois, em Perfil, confira o telefone e as chaves de acesso.";
 
-/** O nome vem de cadastro livre: uma linha, curto e sem virar link. */
-const limpo = (v: string) => semLink(curto(umaLinha(v), 80));
-
-type Texto = Omit<Mensagem, "to">;
-
-function montar(titulo: string, frases: string[], link: string, rotulo: string): Texto {
-  return {
-    subject: titulo,
-    html: layoutDoEmail({
-      titulo,
-      corpo: `${frases.map((f) => `<p>${escapeHtml(f)}</p>`).join("\n    ")}
-    ${blocoDeLink(link, rotulo)}`,
-    }),
-    text: [titulo, ...frases, linhaDeLinkEmTexto(link, rotulo)].join("\n\n"),
-  };
-}
-
-function avisoDeEntradaNova(dados: unknown): Texto | null {
+function avisoDeEntradaNova(dados: unknown): TextoDeAviso | null {
   const lido = EntradaNova.safeParse(dados);
   if (!lido.success) return null;
   const { quando, navegador, ultimo_do_dia } = lido.data;
@@ -80,7 +63,7 @@ function avisoDeEntradaNova(dados: unknown): Texto | null {
   const aparelho = navegador?.startsWith("Mozilla/") ? nomeSugeridoDoAparelho(navegador) : null;
   const qual = aparelho && aparelho !== "Meu aparelho" ? ` O navegador informou: ${aparelho}.` : "";
   const dia = dataCurta(diaNaLoja(quando, FUSO_PLATAFORMA), FUSO_PLATAFORMA);
-  return montar(
+  return montarTexto(
     "Entrada na sua conta por um aparelho novo",
     [
       `Alguém entrou na sua conta do Brizu em ${dia} às ${horarioNaLoja(quando, FUSO_PLATAFORMA)} (horário de Brasília), por um aparelho ou navegador que ainda não conhecíamos.${qual}`,
@@ -98,8 +81,19 @@ function avisoDeEntradaNova(dados: unknown): Texto | null {
 }
 
 /** Um texto por tipo de aviso. Tipo desconhecido ou dado incompleto: null, e o aviso é encerrado com o motivo. */
-export function montarAviso(tipo: string, dados: unknown): Texto | null {
+export function montarAviso(tipo: string, dados: unknown): TextoDeAviso | null {
   if (tipo === "conta.entrada_nova") return avisoDeEntradaNova(dados);
+  if (tipo === "conta.guardada_devolvida") {
+    return montarTexto(
+      "Sua conta do Brizu voltou",
+      [
+        "A sua conta estava guardada porque o número ficou muito tempo sem uso. O Brizu conferiu quem é você e devolveu a conta, com o que havia nela.",
+        "Se não foi você quem pediu, fale com o Brizu.",
+      ],
+      `${PUBLIC_APP_URL}/contato`,
+      "Falar com o Brizu",
+    );
+  }
   if (tipo !== "clientes.exportados") return null;
   const lido = ClientesExportados.safeParse(dados);
   if (!lido.success) return null;
@@ -109,7 +103,7 @@ export function montarAviso(tipo: string, dados: unknown): Texto | null {
   const dia = dataCurta(diaNaLoja(d.quando, d.fuso), d.fuso);
   const fato = `de ${limpo(d.estabelecimento)} em ${dia} às ${horarioNaLoja(d.quando, d.fuso)}: ${quantos}${d.com_arquivados ? ", com os arquivados" : ""}.`;
   if (d.pela_dona) {
-    return montar(
+    return montarTexto(
       "A lista de clientes foi baixada pela sua conta",
       [
         `A sua conta baixou a lista de clientes ${fato}`,
@@ -120,7 +114,7 @@ export function montarAviso(tipo: string, dados: unknown): Texto | null {
       "Abrir a tela de entrada",
     );
   }
-  return montar(
+  return montarTexto(
     "A lista de clientes foi exportada",
     [
       `${quem} baixou a lista de clientes ${fato}`,
@@ -153,7 +147,9 @@ const repete = (status: number | undefined) =>
 async function enviarUm(item: z.infer<typeof Item>): Promise<"enviado" | "desistido" | "depois"> {
   let mensagem = item.mensagem;
   if (!mensagem) {
-    const texto = item.destino ? montarAviso(item.tipo, item.dados) : null;
+    const texto = item.destino
+      ? (montarAviso(item.tipo, item.dados) ?? (await montarAvisoDeResgate(item.tipo, item.dados)))
+      : null;
     if (!item.destino || !texto) {
       await registrar(item.id, "desistido", {
         motivo: item.destino ? "sem_texto" : "sem_destinatario",

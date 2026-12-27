@@ -45,6 +45,9 @@ import { Route as AuthenticatedProfessionalRouteImport } from './routes/_authent
 import { Route as AgendamentoPagamentoRouteImport } from './routes/agendamento.pagamento'
 import { Route as AgendarShopSlugRouteImport } from './routes/agendar.$shopSlug'
 import { Route as AtivarTokenRouteImport } from './routes/ativar.$token'
+import { Route as AuthCancelarResgateRouteImport } from './routes/auth/cancelar-resgate'
+import { Route as AuthConcluirResgateRouteImport } from './routes/auth/concluir-resgate'
+import { Route as AuthRecuperarContaRouteImport } from './routes/auth/recuperar-conta'
 import { Route as AuthSegundoFatorRouteImport } from './routes/auth/segundo-fator'
 import { Route as BShopSlugRouteImport } from './routes/b.$shopSlug'
 import { Route as BarbeariaSlugRouteImport } from './routes/barbearia.$slug'
@@ -129,6 +132,7 @@ import { Route as AuthenticatedPlatformNotificationsRouteImport } from './routes
 import { Route as AuthenticatedPlatformPedidosLgpdRouteImport } from './routes/_authenticated/platform.pedidos-lgpd'
 import { Route as AuthenticatedPlatformRecoveryRouteImport } from './routes/_authenticated/platform.recovery'
 import { Route as AuthenticatedPlatformRemocoesDoCatalogoRouteImport } from './routes/_authenticated/platform.remocoes-do-catalogo'
+import { Route as AuthenticatedPlatformResgatesRouteImport } from './routes/_authenticated/platform.resgates'
 import { Route as AuthenticatedPlatformSecurityRouteImport } from './routes/_authenticated/platform.security'
 import { Route as AuthenticatedPlatformSofiaRouteImport } from './routes/_authenticated/platform.sofia'
 import { Route as AuthenticatedPlatformSofiaQualidadeRouteImport } from './routes/_authenticated/platform.sofia-qualidade'
@@ -422,6 +426,21 @@ const AgendarShopSlugRoute = AgendarShopSlugRouteImport.update({
 const AtivarTokenRoute = AtivarTokenRouteImport.update({
   id: '/ativar/$token',
   path: '/ativar/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthCancelarResgateRoute = AuthCancelarResgateRouteImport.update({
+  id: '/auth/cancelar-resgate',
+  path: '/auth/cancelar-resgate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthConcluirResgateRoute = AuthConcluirResgateRouteImport.update({
+  id: '/auth/concluir-resgate',
+  path: '/auth/concluir-resgate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRecuperarContaRoute = AuthRecuperarContaRouteImport.update({
+  id: '/auth/recuperar-conta',
+  path: '/auth/recuperar-conta',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthSegundoFatorRoute = AuthSegundoFatorRouteImport.update({
@@ -899,6 +918,12 @@ const AuthenticatedPlatformRemocoesDoCatalogoRoute =
   AuthenticatedPlatformRemocoesDoCatalogoRouteImport.update({
     id: '/remocoes-do-catalogo',
     path: '/remocoes-do-catalogo',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformResgatesRoute =
+  AuthenticatedPlatformResgatesRouteImport.update({
+    id: '/resgates',
+    path: '/resgates',
     getParentRoute: () => AuthenticatedPlatformRoute,
   } as any)
 const AuthenticatedPlatformSecurityRoute =
@@ -1585,6 +1610,9 @@ export interface FileRoutesByFullPath {
   '/agendamento/pagamento': typeof AgendamentoPagamentoRoute
   '/agendar/$shopSlug': typeof AgendarShopSlugRoute
   '/ativar/$token': typeof AtivarTokenRoute
+  '/auth/cancelar-resgate': typeof AuthCancelarResgateRoute
+  '/auth/concluir-resgate': typeof AuthConcluirResgateRoute
+  '/auth/recuperar-conta': typeof AuthRecuperarContaRoute
   '/auth/segundo-fator': typeof AuthSegundoFatorRoute
   '/b/$shopSlug': typeof BShopSlugRoute
   '/barbearia/$slug': typeof BarbeariaSlugRoute
@@ -1666,6 +1694,7 @@ export interface FileRoutesByFullPath {
   '/platform/pedidos-lgpd': typeof AuthenticatedPlatformPedidosLgpdRoute
   '/platform/recovery': typeof AuthenticatedPlatformRecoveryRoute
   '/platform/remocoes-do-catalogo': typeof AuthenticatedPlatformRemocoesDoCatalogoRoute
+  '/platform/resgates': typeof AuthenticatedPlatformResgatesRoute
   '/platform/security': typeof AuthenticatedPlatformSecurityRoute
   '/platform/sofia': typeof AuthenticatedPlatformSofiaRoute
   '/platform/sofia-qualidade': typeof AuthenticatedPlatformSofiaQualidadeRoute
@@ -1813,6 +1842,9 @@ export interface FileRoutesByTo {
   '/agendamento/pagamento': typeof AgendamentoPagamentoRoute
   '/agendar/$shopSlug': typeof AgendarShopSlugRoute
   '/ativar/$token': typeof AtivarTokenRoute
+  '/auth/cancelar-resgate': typeof AuthCancelarResgateRoute
+  '/auth/concluir-resgate': typeof AuthConcluirResgateRoute
+  '/auth/recuperar-conta': typeof AuthRecuperarContaRoute
   '/auth/segundo-fator': typeof AuthSegundoFatorRoute
   '/b/$shopSlug': typeof BShopSlugRoute
   '/barbearia/$slug': typeof BarbeariaSlugRoute
@@ -1894,6 +1926,7 @@ export interface FileRoutesByTo {
   '/platform/pedidos-lgpd': typeof AuthenticatedPlatformPedidosLgpdRoute
   '/platform/recovery': typeof AuthenticatedPlatformRecoveryRoute
   '/platform/remocoes-do-catalogo': typeof AuthenticatedPlatformRemocoesDoCatalogoRoute
+  '/platform/resgates': typeof AuthenticatedPlatformResgatesRoute
   '/platform/security': typeof AuthenticatedPlatformSecurityRoute
   '/platform/sofia': typeof AuthenticatedPlatformSofiaRoute
   '/platform/sofia-qualidade': typeof AuthenticatedPlatformSofiaQualidadeRoute
@@ -2049,6 +2082,9 @@ export interface FileRoutesById {
   '/agendamento/pagamento': typeof AgendamentoPagamentoRoute
   '/agendar/$shopSlug': typeof AgendarShopSlugRoute
   '/ativar/$token': typeof AtivarTokenRoute
+  '/auth/cancelar-resgate': typeof AuthCancelarResgateRoute
+  '/auth/concluir-resgate': typeof AuthConcluirResgateRoute
+  '/auth/recuperar-conta': typeof AuthRecuperarContaRoute
   '/auth/segundo-fator': typeof AuthSegundoFatorRoute
   '/b/$shopSlug': typeof BShopSlugRoute
   '/barbearia/$slug': typeof BarbeariaSlugRoute
@@ -2130,6 +2166,7 @@ export interface FileRoutesById {
   '/_authenticated/platform/pedidos-lgpd': typeof AuthenticatedPlatformPedidosLgpdRoute
   '/_authenticated/platform/recovery': typeof AuthenticatedPlatformRecoveryRoute
   '/_authenticated/platform/remocoes-do-catalogo': typeof AuthenticatedPlatformRemocoesDoCatalogoRoute
+  '/_authenticated/platform/resgates': typeof AuthenticatedPlatformResgatesRoute
   '/_authenticated/platform/security': typeof AuthenticatedPlatformSecurityRoute
   '/_authenticated/platform/sofia': typeof AuthenticatedPlatformSofiaRoute
   '/_authenticated/platform/sofia-qualidade': typeof AuthenticatedPlatformSofiaQualidadeRoute
@@ -2285,6 +2322,9 @@ export interface FileRouteTypes {
     | '/agendamento/pagamento'
     | '/agendar/$shopSlug'
     | '/ativar/$token'
+    | '/auth/cancelar-resgate'
+    | '/auth/concluir-resgate'
+    | '/auth/recuperar-conta'
     | '/auth/segundo-fator'
     | '/b/$shopSlug'
     | '/barbearia/$slug'
@@ -2366,6 +2406,7 @@ export interface FileRouteTypes {
     | '/platform/pedidos-lgpd'
     | '/platform/recovery'
     | '/platform/remocoes-do-catalogo'
+    | '/platform/resgates'
     | '/platform/security'
     | '/platform/sofia'
     | '/platform/sofia-qualidade'
@@ -2513,6 +2554,9 @@ export interface FileRouteTypes {
     | '/agendamento/pagamento'
     | '/agendar/$shopSlug'
     | '/ativar/$token'
+    | '/auth/cancelar-resgate'
+    | '/auth/concluir-resgate'
+    | '/auth/recuperar-conta'
     | '/auth/segundo-fator'
     | '/b/$shopSlug'
     | '/barbearia/$slug'
@@ -2594,6 +2638,7 @@ export interface FileRouteTypes {
     | '/platform/pedidos-lgpd'
     | '/platform/recovery'
     | '/platform/remocoes-do-catalogo'
+    | '/platform/resgates'
     | '/platform/security'
     | '/platform/sofia'
     | '/platform/sofia-qualidade'
@@ -2748,6 +2793,9 @@ export interface FileRouteTypes {
     | '/agendamento/pagamento'
     | '/agendar/$shopSlug'
     | '/ativar/$token'
+    | '/auth/cancelar-resgate'
+    | '/auth/concluir-resgate'
+    | '/auth/recuperar-conta'
     | '/auth/segundo-fator'
     | '/b/$shopSlug'
     | '/barbearia/$slug'
@@ -2829,6 +2877,7 @@ export interface FileRouteTypes {
     | '/_authenticated/platform/pedidos-lgpd'
     | '/_authenticated/platform/recovery'
     | '/_authenticated/platform/remocoes-do-catalogo'
+    | '/_authenticated/platform/resgates'
     | '/_authenticated/platform/security'
     | '/_authenticated/platform/sofia'
     | '/_authenticated/platform/sofia-qualidade'
@@ -2978,6 +3027,9 @@ export interface RootRouteChildren {
   AgendamentoPagamentoRoute: typeof AgendamentoPagamentoRoute
   AgendarShopSlugRoute: typeof AgendarShopSlugRoute
   AtivarTokenRoute: typeof AtivarTokenRoute
+  AuthCancelarResgateRoute: typeof AuthCancelarResgateRoute
+  AuthConcluirResgateRoute: typeof AuthConcluirResgateRoute
+  AuthRecuperarContaRoute: typeof AuthRecuperarContaRoute
   AuthSegundoFatorRoute: typeof AuthSegundoFatorRoute
   BShopSlugRoute: typeof BShopSlugRoute
   BarbeariaSlugRoute: typeof BarbeariaSlugRoute
@@ -3331,6 +3383,27 @@ declare module '@tanstack/react-router' {
       path: '/ativar/$token'
       fullPath: '/ativar/$token'
       preLoaderRoute: typeof AtivarTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/cancelar-resgate': {
+      id: '/auth/cancelar-resgate'
+      path: '/auth/cancelar-resgate'
+      fullPath: '/auth/cancelar-resgate'
+      preLoaderRoute: typeof AuthCancelarResgateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/concluir-resgate': {
+      id: '/auth/concluir-resgate'
+      path: '/auth/concluir-resgate'
+      fullPath: '/auth/concluir-resgate'
+      preLoaderRoute: typeof AuthConcluirResgateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/recuperar-conta': {
+      id: '/auth/recuperar-conta'
+      path: '/auth/recuperar-conta'
+      fullPath: '/auth/recuperar-conta'
+      preLoaderRoute: typeof AuthRecuperarContaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/segundo-fator': {
@@ -3919,6 +3992,13 @@ declare module '@tanstack/react-router' {
       path: '/remocoes-do-catalogo'
       fullPath: '/platform/remocoes-do-catalogo'
       preLoaderRoute: typeof AuthenticatedPlatformRemocoesDoCatalogoRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/resgates': {
+      id: '/_authenticated/platform/resgates'
+      path: '/resgates'
+      fullPath: '/platform/resgates'
+      preLoaderRoute: typeof AuthenticatedPlatformResgatesRouteImport
       parentRoute: typeof AuthenticatedPlatformRoute
     }
     '/_authenticated/platform/security': {
@@ -4921,6 +5001,7 @@ interface AuthenticatedPlatformRouteChildren {
   AuthenticatedPlatformPedidosLgpdRoute: typeof AuthenticatedPlatformPedidosLgpdRoute
   AuthenticatedPlatformRecoveryRoute: typeof AuthenticatedPlatformRecoveryRoute
   AuthenticatedPlatformRemocoesDoCatalogoRoute: typeof AuthenticatedPlatformRemocoesDoCatalogoRoute
+  AuthenticatedPlatformResgatesRoute: typeof AuthenticatedPlatformResgatesRoute
   AuthenticatedPlatformSecurityRoute: typeof AuthenticatedPlatformSecurityRoute
   AuthenticatedPlatformSofiaRoute: typeof AuthenticatedPlatformSofiaRoute
   AuthenticatedPlatformSofiaQualidadeRoute: typeof AuthenticatedPlatformSofiaQualidadeRoute
@@ -4951,6 +5032,7 @@ const AuthenticatedPlatformRouteChildren: AuthenticatedPlatformRouteChildren = {
   AuthenticatedPlatformRecoveryRoute: AuthenticatedPlatformRecoveryRoute,
   AuthenticatedPlatformRemocoesDoCatalogoRoute:
     AuthenticatedPlatformRemocoesDoCatalogoRoute,
+  AuthenticatedPlatformResgatesRoute: AuthenticatedPlatformResgatesRoute,
   AuthenticatedPlatformSecurityRoute: AuthenticatedPlatformSecurityRoute,
   AuthenticatedPlatformSofiaRoute: AuthenticatedPlatformSofiaRoute,
   AuthenticatedPlatformSofiaQualidadeRoute:
@@ -5111,6 +5193,9 @@ const rootRouteChildren: RootRouteChildren = {
   AgendamentoPagamentoRoute: AgendamentoPagamentoRoute,
   AgendarShopSlugRoute: AgendarShopSlugRoute,
   AtivarTokenRoute: AtivarTokenRoute,
+  AuthCancelarResgateRoute: AuthCancelarResgateRoute,
+  AuthConcluirResgateRoute: AuthConcluirResgateRoute,
+  AuthRecuperarContaRoute: AuthRecuperarContaRoute,
   AuthSegundoFatorRoute: AuthSegundoFatorRoute,
   BShopSlugRoute: BShopSlugRoute,
   BarbeariaSlugRoute: BarbeariaSlugRoute,

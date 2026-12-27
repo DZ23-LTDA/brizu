@@ -2,13 +2,13 @@
  * A segunda etapa da entrada: código do aplicativo, código do e-mail, chave de acesso ou código de recuperação.
  * Usar um código de recuperação não desliga nada; a pergunta "Perdeu o aparelho?" é que oferece desligar.
  */
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { KeyRound, Loader2, ShieldCheck } from "lucide-react";
+import { KeyRound, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { Moldura } from "@/components/auth/moldura";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { usePasskey, usePasskeySupport } from "@/hooks/use-passkey";
@@ -31,29 +31,6 @@ type Fase =
   | { nome: "perdeu"; restantes: number };
 
 const TENTE = "Não foi possível agora. Tente de novo.";
-
-function Moldura({
-  titulo,
-  texto,
-  children,
-}: {
-  titulo: string;
-  texto?: string;
-  children: ReactNode;
-}) {
-  return (
-    <main className="flex min-h-screen items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md space-y-5 p-6 sm:p-8">
-        <div>
-          <ShieldCheck className="h-9 w-9 text-gold-ink" aria-hidden="true" />
-          <h1 className="mt-3 text-xl font-bold">{titulo}</h1>
-          {texto && <p className="mt-2 text-sm text-muted-foreground">{texto}</p>}
-        </div>
-        {children}
-      </Card>
-    </main>
-  );
-}
 
 export function EntradaComSegundoFator({ onPronto }: { onPronto: () => void }) {
   const verSituacao = useServerFn(situacaoDaEntrada);

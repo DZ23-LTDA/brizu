@@ -1297,5 +1297,89 @@
       "tipo": "app",
       "arquivo": "src/lib/conta/segundo-fator-na-entrada.ts"
     }
+  },
+  "brizu_loja_em_resgate": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/api/shops/$shopId/payments/stripe/onboarding.ts"
+    }
+  },
+  "brizu_lista_do_resgate": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.resgates.tsx"
+    }
+  },
+  "brizu_gravar_lista_do_resgate": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/plataforma/resgates/lista-da-conferencia.tsx"
+    }
+  },
+  "brizu_resgates_da_plataforma": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.resgates.tsx"
+    }
+  },
+  "brizu_aprovar_resgate": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/plataforma/resgates/pedido-de-resgate.tsx"
+    }
+  },
+  "brizu_encerrar_resgate": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/plataforma/resgates/pedido-de-resgate.tsx"
+    }
+  },
+  "brizu_reenviar_link_do_resgate": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/plataforma/resgates/pedido-de-resgate.tsx"
+    }
+  },
+  "brizu_cancelar_resgate_da_conta": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/conta/faixa-de-resgate.tsx"
+    }
+  },
+  "brizu_resgates_para_mim": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/conta/faixa-de-resgate.tsx"
+    }
+  },
+  "brizu_buscar_conta_guardada": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/plataforma/resgates/contas-guardadas.tsx"
+    }
+  },
+  "brizu_devolver_conta_pela_plataforma": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/plataforma/resgates/contas-guardadas.tsx"
+    }
+  },
+  "brizu_confirmar_resgate": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/plataforma/resgates/pedido-de-resgate.tsx"
+    }
   }
 }

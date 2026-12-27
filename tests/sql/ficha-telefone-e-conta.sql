@@ -140,6 +140,9 @@ BEGIN
   --     a equipe lê, mas só a gestão grava, pela revisão sob demanda (tira a
   --     marca de quem ficou como único dono do número e fecha grupo), nunca
   --     conta nem telefone.
+  --   - brizu_devolver_conta_pela_plataforma (20261124003445): só a super administração, com
+  --     segundo fator, entrada recente, lista conferida e motivo; religa as fichas da própria
+  --     conta guardada.
   -- Qualquer outra nessa lista precisa de revisão (pode contornar o gatilho do
   -- R4 ou ligar conta sem prova).
   PERFORM pg_temp.confere(
@@ -160,7 +163,8 @@ BEGIN
      )
      SELECT coalesce(array_agg(DISTINCT f.oid::regprocedure::text ORDER BY f.oid::regprocedure::text)
                        FILTER (WHERE f.oid NOT IN ('public.brizu_ficha_corrigir_telefone(uuid,text)'::regprocedure,
-                                                   'public.brizu_conciliacao_da_loja(uuid)'::regprocedure)), '{}')
+                                                   'public.brizu_conciliacao_da_loja(uuid)'::regprocedure,
+                                                   'public.brizu_devolver_conta_pela_plataforma(uuid,text[],text)'::regprocedure)), '{}')
        FROM w JOIN f ON f.oid = w.oid
       WHERE f.prosecdef
         AND (has_function_privilege('anon', f.oid, 'EXECUTE')
@@ -172,9 +176,10 @@ BEGIN
   PERFORM pg_temp.confere(
     NOT has_function_privilege('anon', 'public.brizu_ficha_corrigir_telefone(uuid,text)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.brizu_conciliacao_da_loja(uuid)', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'public.brizu_devolver_conta_pela_plataforma(uuid,text[],text)', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.brizu_ficha_corrigir_telefone(uuid,text)', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.brizu_conciliacao_da_loja(uuid)', 'EXECUTE'),
-    'as funções do painel do R40 devem ser só de authenticated, nunca de anon');
+    'as funções da lista devem ser só de authenticated, nunca de anon');
   -- o inventário acima lê o texto das funções: SQL dinâmico (EXECUTE de texto
   -- montado) escapa dele. Por isso toda SECURITY DEFINER exposta a anon ou
   -- authenticated com SQL dinâmico precisa estar nesta lista, revisada à mão

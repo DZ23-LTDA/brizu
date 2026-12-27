@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * trocar a senha e ficar com a conta. Agora pede login recente; o link do e-mail continua funcionando.
  */
 const auth = vi.hoisted(() => ({
-  sessao: null as { access_token: string; user: { email: string } } | null,
+  sessao: null as { access_token: string; user: { id: string; email: string } } | null,
   evento: undefined as ((e: string, s: unknown) => void) | undefined,
   updateUser: vi.fn(),
   pedirLink: vi.fn(),
@@ -64,6 +64,9 @@ vi.mock("@/components/auth/mfa-gate", () => ({
     );
   },
 }));
+vi.mock("@/components/conta/faixa-de-resgate", () => ({
+  FaixaDeResgate: ({ userId }: { userId: string }) => <p>resgates de {userId}</p>,
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: auth.erro } }));
 
 const { Route } = await import("@/routes/reset-password");
@@ -77,7 +80,7 @@ function tokenDeLogin(minutosAtras: number, metodo = "password", sessao = "s1") 
   };
   return {
     access_token: `x.${btoa(JSON.stringify(conteudo)).replace(/=+$/, "")}.y`,
-    user: { email: "dona@exemplo.test" },
+    user: { id: "u1", email: "dona@exemplo.test" },
   };
 }
 async function digitarEEnviar(senhaAtual?: string) {
@@ -104,6 +107,12 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("trocar a senha com a sessão aberta", () => {
+  it("com recuperação da conta em andamento, a página avisa: o Auth vai recusar a troca", async () => {
+    auth.sessao = tokenDeLogin(1);
+    render(<Pagina />);
+    expect(await screen.findByText("resgates de u1")).toBeTruthy();
+  });
+
   it("ataque: sessão antiga não mostra o formulário; entrar de novo sai daqui e volta", async () => {
     auth.sessao = tokenDeLogin(60);
     render(<Pagina />);

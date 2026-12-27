@@ -86,6 +86,9 @@ describe("confirmar", () => {
   it("grava o e-mail que o banco devolveu, não um que venha da tela", async () => {
     m.rpc.mockResolvedValue({ data: "ana@exemplo.test", error: null });
     await expect(confirmar()).resolves.toEqual({ ok: true });
+    // uma chamada só, com os dois: separados, o Auth cria o login por e-mail antes de trocar o endereço, e a trava das
+    // credenciais (20261124003462) recusa a conclusão pelo número
+    expect(m.atualizar).toHaveBeenCalledTimes(1);
     expect(m.atualizar).toHaveBeenCalledWith("u1", {
       email: "ana@exemplo.test",
       password: "uma-senha-1",

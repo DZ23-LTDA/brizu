@@ -24,6 +24,7 @@
  */
 
 import { MENSAGEM_DURACAO_ZERO } from "@/lib/agenda/expediente/horario-valido";
+import { AVISO_RESGATE_EM_ANDAMENTO, RECUSA_POR_RESGATE } from "@/lib/conta/aviso-de-resgate";
 import { AVISO_CONTA_SEM_EMAIL, RECUSA_SEM_EMAIL } from "@/lib/conta/email-verdadeiro";
 import { mensagemConhecidaDeAuth } from "@/lib/conta/erro-de-autenticacao";
 
@@ -105,6 +106,7 @@ export function mensagemDeErroParaTela(
   if (MARCAS_SO_LEITURA.test(`${codigo} ${tudo}`))
     return opcoes.publico ? AVISO_LOJA_SEM_ALTERACOES_PUBLICO : AVISO_CONTA_SO_LEITURA;
   if (texto.includes(RECUSA_SEM_EMAIL)) return AVISO_CONTA_SEM_EMAIL;
+  if (texto.includes(RECUSA_POR_RESGATE)) return AVISO_RESGATE_EM_ANDAMENTO;
   if (MARCAS_LIMITE_DE_PROFISSIONAIS.test(texto)) return AVISO_LIMITE_DE_PROFISSIONAIS;
   if (MARCAS_SESSAO.test(`${codigo} ${texto}`) || codigo === "PGRST301" || codigo === "PGRST303")
     return AVISO_SESSAO_VENCIDA;

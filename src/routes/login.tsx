@@ -869,6 +869,14 @@ function LoginPage() {
                     {magicSending ? "Enviando link mágico..." : "Entrar com link mágico"}
                   </button>
                 )}
+                {!isSignup && (
+                  <Link
+                    to="/auth/recuperar-conta"
+                    className="text-center text-sm font-medium text-muted-foreground hover:text-foreground any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center any-pointer-coarse:justify-center"
+                  >
+                    Perdi o acesso ao meu e-mail
+                  </Link>
+                )}
               </form>
 
               <div className="my-6 flex items-center gap-3">
