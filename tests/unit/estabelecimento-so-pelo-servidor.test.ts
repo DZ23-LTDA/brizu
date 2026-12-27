@@ -90,6 +90,7 @@ describe("importação do marketplace", () => {
     rows: [{ Nome: "Studio Prova", Cidade: "Campinas" }],
     mapping: { Nome: "name", Cidade: "city" },
     filename: "prova.csv",
+    ramos: ["tattoo"],
   };
 
   it("cria com a chave de serviço, no plano grátis, e nunca pela sessão", async () => {
@@ -101,6 +102,7 @@ describe("importação do marketplace", () => {
     expect(emShops(admin, "insert")[0]!.dados).toMatchObject({
       owner_id: "admin-1",
       name: "Studio Prova",
+      ramos: ["tattoo"],
       plan: "free",
       claim_status: "imported",
     });

@@ -6,15 +6,18 @@ import { haSessaoPelaEquipe, lerSessaoPelaEquipe } from "@/lib/financeiro/sessao
 
 type Props = { agendamentoId: string; situacao: string; preco: number | string | null };
 
+/** sessão de pacote é atendimento concluído sem nada a pagar; nos outros nem se pergunta ao banco */
 export function SessaoDaEquipe({ agendamentoId, situacao, preco }: Props) {
-  // sessão de pacote é atendimento concluído sem nada a pagar; nos outros nem se pergunta ao banco
-  const podeHaver = situacao === "completed" && Number(preco) === 0;
+  return situacao === "completed" && Number(preco) === 0 ? (
+    <SessaoSeHouver agendamentoId={agendamentoId} />
+  ) : null;
+}
+
+function SessaoSeHouver({ agendamentoId }: { agendamentoId: string }) {
   const ha = useQuery({
     queryKey: ["ha-comprovante-de-sessao", agendamentoId],
     queryFn: () => haSessaoPelaEquipe(agendamentoId),
-    enabled: podeHaver,
   });
-  if (!podeHaver) return null;
   if (ha.isError) {
     return (
       <p className="mt-1 text-sm text-muted-foreground" role="alert">
