@@ -582,7 +582,7 @@ describe("Hoje: abrir a comanda do atendimento", () => {
     await abrir({ data: null, error: { code: "42501", message: "forbidden" } });
     expect(mocks.navegar).not.toHaveBeenCalled();
     expect(mocks.toastErro).toHaveBeenCalledWith(
-      "Você não tem permissão para abrir a comanda nesta loja.",
+      "Você não tem permissão para abrir a comanda neste estabelecimento.",
     );
   });
 });

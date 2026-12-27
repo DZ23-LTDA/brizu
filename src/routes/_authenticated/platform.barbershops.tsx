@@ -181,7 +181,7 @@ function BarbershopsPage() {
             Painel completo: suspender, trocar plano, marketplace e owner.
           </p>
         </div>
-        <Badge variant="secondary">{shops.length} lojas</Badge>
+        <Badge variant="secondary">{shops.length} estabelecimentos</Badge>
       </div>
 
       {/* Filtros */}
@@ -247,12 +247,14 @@ function BarbershopsPage() {
       {isLoading ? (
         <Card className="p-6 text-sm text-muted-foreground">Carregando…</Card>
       ) : !data ? null : !shops.length ? (
-        <Card className="p-6 text-sm text-muted-foreground">Nenhuma loja encontrada.</Card>
+        <Card className="p-6 text-sm text-muted-foreground">
+          Nenhum estabelecimento encontrado.
+        </Card>
       ) : (
         <Card>
           {/* região que rola nomeada e alcançável pelo teclado (WCAG 2.1.1); a 1ª coluna (a loja) fica
               fixa à esquerda ao rolar, para o nome nunca sair da vista */}
-          <Table rotuloDaRolagem="Lojas da plataforma">
+          <Table rotuloDaRolagem="Estabelecimentos da plataforma">
             <thead className="bg-muted text-xs">
               <tr className="text-left">
                 <th className="sticky left-0 z-[1] border-r border-border bg-muted p-2">

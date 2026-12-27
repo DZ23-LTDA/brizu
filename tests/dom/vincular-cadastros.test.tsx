@@ -80,8 +80,10 @@ describe("Vincular meus cadastros: diálogo", () => {
   it("abre com os textos da vinculação, não os da troca", () => {
     renderizar();
     const dialogo = screen.getByRole("dialog");
-    expect(screen.getByRole("heading", { name: "Vincular cadastros das lojas" })).toBeTruthy();
-    expect(dialogo.textContent).toContain("Digite o telefone que você usa nas lojas");
+    expect(
+      screen.getByRole("heading", { name: "Vincular cadastros dos estabelecimentos" }),
+    ).toBeTruthy();
+    expect(dialogo.textContent).toContain("Digite o telefone que você usa nos estabelecimentos");
     expect(dialogo.textContent).toContain("só são ligados à sua conta depois do código");
   });
 
@@ -153,7 +155,7 @@ describe("Vincular meus cadastros: diálogo", () => {
     expect(alerta).toBe(MENSAGEM_NUMERO_NAO_PODE);
     expect(alerta).not.toMatch(/outra conta|já está|cadastrad/i);
     // com caminho de ajuda
-    expect(alerta).toContain("fale com a loja");
+    expect(alerta).toContain("fale com o estabelecimento");
     expect(screen.getByLabelText("Seu telefone")).toBeTruthy();
   });
 

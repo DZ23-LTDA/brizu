@@ -85,7 +85,7 @@ describe("FeriadosDaLoja", () => {
     expect(await screen.findByText("Natal")).toBeInTheDocument();
     expect(screen.queryAllByRole("switch")).toHaveLength(0);
     expect(screen.queryByRole("button", { name: "Fechar em todos" })).not.toBeInTheDocument();
-    expect(screen.getByText(/Só a gestão da loja muda os feriados/)).toBeInTheDocument();
+    expect(screen.getByText(/Só a gestão do estabelecimento muda os feriados/)).toBeInTheDocument();
     expect(screen.getAllByText("Fechado")).toHaveLength(1);
   });
 
@@ -167,10 +167,12 @@ describe("FeriadosDaLoja", () => {
   it("mostra erro do servidor sem mudar o estado", async () => {
     render(<FeriadosDaLoja shopId={SHOP} anoInicial={2026} />);
     const natal = await screen.findByRole("switch", { name: /Natal/ });
-    mocks.definir.mockRejectedValue(new Error("Só a gestão da loja pode mudar os feriados."));
+    mocks.definir.mockRejectedValue(
+      new Error("Só a gestão do estabelecimento pode mudar os feriados."),
+    );
     fireEvent.click(natal);
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Só a gestão da loja pode mudar os feriados.",
+      "Só a gestão do estabelecimento pode mudar os feriados.",
     );
     expect(screen.getByRole("switch", { name: /Natal/ })).toHaveAttribute("aria-checked", "false");
   });

@@ -130,7 +130,7 @@ describe("Semana: arrastar com os avisos da equipe", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "soltar a1" }));
     });
-    await screen.findByText(/Esse horário está fora do expediente da loja\./);
+    await screen.findByText(/Esse horário está fora do expediente do estabelecimento\./);
     // nada mudou ainda: a grade não recarrega enquanto a equipe decide
     expect(onReload).not.toHaveBeenCalled();
     await act(async () => {
@@ -164,7 +164,7 @@ describe("Semana: arrastar com os avisos da equipe", () => {
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "soltar a1" }));
     });
-    await screen.findByText(/Esse horário está fora do expediente da loja\./);
+    await screen.findByText(/Esse horário está fora do expediente do estabelecimento\./);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
     });

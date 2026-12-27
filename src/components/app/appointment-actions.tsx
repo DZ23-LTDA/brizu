@@ -72,17 +72,19 @@ type SlotOut = {
 const ERROS: Record<string, string> = {
   appointment_not_found: "Este agendamento não existe mais.",
   already_closed: "Este agendamento já foi encerrado ou já passou e não pode mais ser alterado.",
-  shop_read_only: "A loja não está aceitando alterações pelo app agora. Fale com a loja.",
+  shop_read_only:
+    "O estabelecimento não está aceitando alterações pelo app agora. Fale com o estabelecimento.",
   not_authorized: "Você não tem permissão para alterar este agendamento.",
   forbidden: "Você não tem permissão para alterar este agendamento.",
   slot_taken: "Esse horário acabou de ser ocupado. Escolha outro.",
-  blocked: "A loja bloqueou esse horário na agenda.",
+  blocked: "O estabelecimento bloqueou esse horário na agenda.",
   invalid_date: "Data inválida.",
   prazo_maximo: "Essa data está longe demais. Escolha uma data mais próxima.",
   invalid_time: "Horário inválido.",
-  outside_business_hours: "A loja não atende nesse horário. Escolha um horário da lista.",
+  outside_business_hours:
+    "O estabelecimento não atende nesse horário. Escolha um horário da lista.",
   reschedule_window_closed:
-    "Está perto demais do horário para remarcar pelo app. Fale com a loja ou cancele.",
+    "Está perto demais do horário para remarcar pelo app. Fale com o estabelecimento ou cancele.",
   // reserva viva de pagamento online nesse horário, inclusive a sua, de outro
   // agendamento (20261124002310)
   horario_reservado_pagamento:
@@ -250,11 +252,12 @@ function CancelDialog({
           </div>
         ) : semPolitica ? (
           <p className="text-sm text-destructive" data-testid="erro-politica">
-            Não foi possível carregar a política de cancelamento da loja. Feche e tente de novo.
+            Não foi possível carregar a política de cancelamento do estabelecimento. Feche e tente
+            de novo.
           </p>
         ) : politica?.cobra ? (
           <p className="text-sm" data-testid="aviso-taxa">
-            A loja cobra <strong>{politica.percentual}%</strong> do valor (
+            O estabelecimento cobra <strong>{politica.percentual}%</strong> do valor (
             {formatMoney(politica.valor)}) para cancelamentos feitos com menos de{" "}
             {politica.janela_gratuita_horas} horas de antecedência. Faltam{" "}
             {politica.horas_ate_o_horario} horas para o seu horário.

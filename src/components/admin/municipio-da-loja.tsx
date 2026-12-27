@@ -118,8 +118,8 @@ export function MunicipioDaLoja({
     <div className="grid gap-1.5">
       <Label htmlFor={id}>Município (para os feriados da cidade e do estado)</Label>
       <p id={`${id}-ajuda`} className="text-xs text-muted-foreground">
-        Escolha o município da loja na lista oficial do IBGE: é por ele que vêm os feriados da
-        cidade e do estado.
+        Escolha o município do estabelecimento na lista oficial do IBGE: é por ele que vêm os
+        feriados da cidade e do estado.
         {cidade.trim() ? ` Cidade digitada: "${cidade.trim()}".` : ""}
       </p>
       <select

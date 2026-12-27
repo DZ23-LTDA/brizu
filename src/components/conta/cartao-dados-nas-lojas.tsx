@@ -100,7 +100,7 @@ export function CartaoDadosNasLojas() {
         toast.info(`Já existe um pedido aberto para o seu cadastro em ${loja.loja}.`);
       } else {
         toast.success(
-          `Pedido enviado a ${loja.loja}. A loja tem até ${dataCurta(r.prazoEm)} para responder.`,
+          `Pedido enviado a ${loja.loja}. O estabelecimento tem até ${dataCurta(r.prazoEm)} para responder.`,
         );
       }
       await carregar();
@@ -119,9 +119,9 @@ export function CartaoDadosNasLojas() {
       if (situacao === "cancelado") toast.success("Pedido cancelado.");
       else if (situacao === "encerrado")
         toast.info(
-          "Este pedido já estava encerrado: seu cadastro nesta loja foi apagado ou passou a outra conta.",
+          "Este pedido já estava encerrado: seu cadastro neste estabelecimento foi apagado ou passou a outra conta.",
         );
-      else toast.info("A loja já tinha respondido a este pedido.");
+      else toast.info("O estabelecimento já tinha respondido a este pedido.");
       await carregar();
     } catch (e) {
       toast.error(mensagemDeErroParaTela(e, "Não foi possível concluir o pedido. Tente de novo."));
@@ -135,32 +135,38 @@ export function CartaoDadosNasLojas() {
       <div>
         <h2 className="font-semibold">Seus dados nas lojas</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Cada loja guarda o seu cadastro com ela. Você pode pedir a uma loja que apague seus dados.
-          No Brizu, a loja tem 15 dias para responder: apagar ou explicar o que precisa manter (por
-          exemplo, registros de venda que a lei obriga a guardar).
+          Cada estabelecimento guarda o seu cadastro com ele. Você pode pedir a um estabelecimento
+          que apague seus dados. No Brizu, o estabelecimento tem 15 dias para responder: apagar ou
+          explicar o que precisa manter (por exemplo, registros de venda que a lei obriga a
+          guardar).
         </p>
       </div>
       <div aria-live="polite" className="text-sm">
         {estado.tipo === "carregando" && (
           <p className="flex items-center gap-2 text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Carregando suas lojas…
+            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Carregando seus
+            estabelecimentos…
           </p>
         )}
         {estado.tipo === "erro" && (
           <div className="space-y-2">
-            <p className="text-destructive">Não conseguimos carregar suas lojas agora.</p>
+            <p className="text-destructive">
+              Não conseguimos carregar seus estabelecimentos agora.
+            </p>
             <Button
               type="button"
               variant="outline"
               className="min-h-11"
               onClick={() => void carregar()}
             >
-              Tentar carregar suas lojas de novo
+              Carregar de novo
             </Button>
           </div>
         )}
         {estado.tipo === "pronto" && estado.lojas.length === 0 && (
-          <p className="text-muted-foreground">Você ainda não tem cadastro em nenhuma loja.</p>
+          <p className="text-muted-foreground">
+            Você ainda não tem cadastro em nenhum estabelecimento.
+          </p>
         )}
         {estado.tipo === "pronto" &&
           estado.mesesDosRegistros === "indisponivel" &&
@@ -179,7 +185,7 @@ export function CartaoDadosNasLojas() {
                   <p className="font-medium">{loja.loja}</p>
                   {loja.sem_cadastro && (
                     <p className="text-xs text-muted-foreground">
-                      Seu cadastro nesta loja não existe mais no Brizu.
+                      Seu cadastro neste estabelecimento não existe mais no Brizu.
                     </p>
                   )}
                   {atual && (
@@ -239,9 +245,10 @@ export function CartaoDadosNasLojas() {
                       className="min-h-11 w-full sm:w-auto"
                       disabled={esta}
                       aria-busy={esta}
+                      aria-label={`Pedir para apagar meus dados em ${loja.loja}`}
                       onClick={() => setConfirmar(loja)}
                     >
-                      Pedir para apagar meus dados nesta loja
+                      Pedir para apagar meus dados
                     </Button>
                   )}
                   {semAparelho === chave(loja) && (
@@ -264,9 +271,9 @@ export function CartaoDadosNasLojas() {
           <AlertDialogHeader>
             <AlertDialogTitle>Pedir a {confirmar?.loja} que apague seus dados?</AlertDialogTitle>
             <AlertDialogDescription>
-              A loja recebe o pedido e, no Brizu, tem 15 dias para responder. Ela pode manter o que
-              a lei obriga a guardar, como registros de venda. Você acompanha a resposta aqui e pode
-              cancelar o pedido enquanto ele estiver aberto.
+              O estabelecimento recebe o pedido e, no Brizu, tem 15 dias para responder. Ele pode
+              manter o que a lei obriga a guardar, como registros de venda. Você acompanha a
+              resposta aqui e pode cancelar o pedido enquanto ele estiver aberto.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

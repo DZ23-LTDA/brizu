@@ -307,7 +307,7 @@ function FidelidadePage() {
       {catalogo.length > 0 && (
         <section aria-labelledby="recompensas-por-loja" className="space-y-3">
           <h2 id="recompensas-por-loja" className="font-semibold">
-            Recompensas por loja
+            Recompensas por estabelecimento
           </h2>
           {semNomeDaLoja && <SemNomeDaLoja onTentar={() => setTentativa((n) => n + 1)} />}
           {catalogo.map((loja) => {
@@ -323,8 +323,8 @@ function FidelidadePage() {
                 {loja.recompensas.length === 0 ? (
                   <p className="text-sm text-muted-foreground">
                     {loja.soInalcancaveis
-                      ? "Por enquanto, nenhuma recompensa desta loja está disponível para você."
-                      : "Esta loja ainda não tem recompensas no clube."}
+                      ? "Por enquanto, nenhuma recompensa deste estabelecimento está disponível para você."
+                      : "Este estabelecimento ainda não tem recompensas no clube."}
                   </p>
                 ) : (
                   <ul className="divide-y divide-border">
@@ -360,7 +360,8 @@ function FidelidadePage() {
                           </div>
                           {s.estado === "pode_resgatar" && (
                             <p className="text-status-sucesso-fg font-medium">
-                              Você já pode resgatar. Peça na loja no seu próximo atendimento.
+                              Você já pode resgatar. Peça no estabelecimento no seu próximo
+                              atendimento.
                             </p>
                           )}
                           {s.estado === "faltam" && (

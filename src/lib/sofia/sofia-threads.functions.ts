@@ -71,9 +71,9 @@ export const getSofiaThreadMessages = createServerFn({ method: "POST" })
     if (!escopo.ok) {
       throw new Error(
         escopo.motivo === "outra_loja"
-          ? "Esta conversa é de outra loja."
+          ? "Esta conversa é de outro estabelecimento."
           : escopo.motivo === "sem_vinculo"
-            ? "Você não tem acesso a esta loja."
+            ? "Você não tem acesso a este estabelecimento."
             : "Conversa não encontrada.",
       );
     }

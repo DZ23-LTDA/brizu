@@ -87,7 +87,7 @@ export function criterio(c: ClienteQueSumiu): string {
   if (c.ciclo_proprio) return `Costuma voltar a cada ${c.ciclo_dias} dias.`;
   const historico =
     c.visitas === 1 ? `Primeira visita há ${c.dias_desde_primeira} dias` : `${c.visitas} visitas`;
-  return `${historico}: vale o padrão da loja, de ${c.ciclo_dias} dias.`;
+  return `${historico}: vale o padrão do estabelecimento, de ${c.ciclo_dias} dias.`;
 }
 
 export function mensagemDeRetorno(

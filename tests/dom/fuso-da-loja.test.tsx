@@ -1,4 +1,4 @@
-// "Agora são 14:32 aí na loja?" (migração 20261124003260).
+// "Agora são 14:32 aí no estabelecimento?" (migração 20261124003260).
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -51,7 +51,9 @@ afterEach(() => {
 describe("FusoDaLoja", () => {
   it("loja de Manaus: pergunta pela hora de Manaus e o Sim grava o fuso do município", async () => {
     montar();
-    expect(await screen.findByRole("group", { name: "Agora são 13:32 aí na loja?" })).toBeVisible();
+    expect(
+      await screen.findByRole("group", { name: "Agora são 13:32 aí no estabelecimento?" }),
+    ).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Sim, é essa hora" }));
     await waitFor(() =>
       expect(onResposta).toHaveBeenCalledWith({ escolhido: "America/Manaus", confirmadoEm: null }),
@@ -83,13 +85,17 @@ describe("FusoDaLoja", () => {
 
   it("sem município definido, pergunta pelo relógio em uso", () => {
     montar({ codigoIbge: null });
-    expect(screen.getByRole("group", { name: "Agora são 14:32 aí na loja?" })).toBeVisible();
+    expect(
+      screen.getByRole("group", { name: "Agora são 14:32 aí no estabelecimento?" }),
+    ).toBeVisible();
   });
 
   it("a hora da pergunta anda com o relógio", async () => {
     montar({ codigoIbge: null });
     await act(() => vi.advanceTimersByTimeAsync(60_000));
-    expect(screen.getByRole("group", { name: "Agora são 14:33 aí na loja?" })).toBeVisible();
+    expect(
+      screen.getByRole("group", { name: "Agora são 14:33 aí no estabelecimento?" }),
+    ).toBeVisible();
   });
 
   it("confirmado: mostra o relógio e não pergunta; dá para corrigir com todas as opções", async () => {
@@ -99,7 +105,7 @@ describe("FusoDaLoja", () => {
       resposta: { escolhido: "America/Sao_Paulo", confirmadoEm: "2026-12-24T12:00:00Z" },
     });
     expect(screen.getByTestId("fuso-respondido")).toHaveTextContent(
-      "Relógio da loja: 14:32, horário de Brasília.",
+      "Relógio do estabelecimento: 14:32, horário de Brasília.",
     );
     expect(screen.queryByRole("status")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Corrigir o relógio" }));
@@ -129,9 +135,9 @@ describe("FusoDaLoja", () => {
     mocks.municipio = { data: null, error: { message: "Failed to fetch" } };
     montar();
     expect(await screen.findByRole("alert")).toHaveTextContent("relógio da sua cidade");
-    expect(screen.queryByText(/aí na loja/)).toBeNull();
+    expect(screen.queryByText(/aí no estabelecimento/)).toBeNull();
     mocks.municipio = { data: { fuso: "America/Manaus" }, error: null };
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
-    expect(await screen.findByText(/aí na loja/)).toBeVisible();
+    expect(await screen.findByText(/aí no estabelecimento/)).toBeVisible();
   });
 });

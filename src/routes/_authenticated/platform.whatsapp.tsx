@@ -41,7 +41,9 @@ function WhatsAppOpsPage() {
     <div className="space-y-6">
       <header>
         <h1 className="text-2xl font-bold">WhatsApp Operations (M20)</h1>
-        <p className="text-sm text-muted-foreground">Instâncias, conversas e falhas por loja.</p>
+        <p className="text-sm text-muted-foreground">
+          Instâncias, conversas e falhas por estabelecimento.
+        </p>
       </header>
 
       {error && (

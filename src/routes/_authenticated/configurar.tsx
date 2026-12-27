@@ -67,7 +67,7 @@ export const Route = createFileRoute("/_authenticated/configurar")({
     passo: s.passo === "google" ? ("google" as const) : undefined,
     gcal: s.gcal === "ok" || s.gcal === "error" ? (s.gcal as "ok" | "error") : undefined,
   }),
-  head: () => ({ meta: [{ title: "Configure sua loja | Brizu" }] }),
+  head: () => ({ meta: [{ title: "Configure seu estabelecimento | Brizu" }] }),
   component: ConfigurarPage,
 });
 
@@ -346,7 +346,7 @@ function PassoHorario({ shopId, onPronto }: { shopId: string; onPronto: () => vo
         // Toda loja NASCE com os 7 dias fechados (create_shop_with_owner), então
         // "tudo fechado" quase sempre é "ainda não configurou": o modelo segue
         // como sugestão, mas "manter fechada" fica disponível para quem quer.
-        setResumoAtual("loja fechada todos os dias");
+        setResumoAtual("estabelecimento fechado todos os dias");
       }
       setLeitura("ok");
     })();
@@ -808,7 +808,7 @@ function PassoFotos({
         campo,
         msg:
           campo === "tel"
-            ? "Informe o telefone ou WhatsApp da loja com DDD."
+            ? "Informe o telefone ou WhatsApp do estabelecimento com DDD."
             : "Informe endereço, cidade e UF: o cliente precisa saber onde ir.",
       });
       document.getElementById(campo)?.focus();
@@ -833,7 +833,7 @@ function PassoFotos({
       .maybeSingle();
     if (!error && !gravada) {
       setSalvando(false);
-      toast.error("Esta loja não está mais disponível para você. Recarregue a página.");
+      toast.error("Este estabelecimento não está mais disponível para você. Recarregue a página.");
       return;
     }
     setSalvando(false);
@@ -855,11 +855,11 @@ function PassoFotos({
           Contato, endereço e fotos
         </h1>
         <p className="text-sm text-muted-foreground">
-          Lojas com foto recebem mais agendamentos. Pode tirar com o celular agora.
+          Estabelecimentos com foto recebem mais agendamentos. Pode tirar com o celular agora.
         </p>
       </div>
       <div className="space-y-1">
-        <Label htmlFor="tel">Telefone ou WhatsApp da loja (com DDD)</Label>
+        <Label htmlFor="tel">Telefone ou WhatsApp do estabelecimento (com DDD)</Label>
         <Input
           id="tel"
           type="tel"
@@ -1111,12 +1111,12 @@ const ROTULO_PENDENCIA: Record<string, { rotulo: string; to: string }> = {
     rotulo: "Serviço ligado a quem atende",
     to: "/admin/profissionais",
   },
-  no_location: { rotulo: "Endereço da loja", to: "/admin/configuracoes" },
-  invalid_slug: { rotulo: "Link da loja", to: "/admin/configuracoes" },
+  no_location: { rotulo: "Endereço do estabelecimento", to: "/admin/configuracoes" },
+  invalid_slug: { rotulo: "Link do estabelecimento", to: "/admin/configuracoes" },
   bookings_disabled: { rotulo: "Agendamento online ligado", to: "/admin/configuracoes" },
   plan_not_active: { rotulo: "Plano ativo", to: "/admin/assinaturas" },
   business_contact_incomplete: {
-    rotulo: "Telefone, endereço, cidade e UF da loja",
+    rotulo: "Telefone, endereço, cidade e UF do estabelecimento",
     to: "/admin/configuracoes",
   },
   no_bookable_service_assignment: {
@@ -1224,7 +1224,7 @@ function PassoPronto({ shopId, slug }: { shopId: string; slug: string }) {
         <PartyPopper className="mx-auto h-8 w-8 text-primary" aria-hidden="true" />
         <h1 id="t-pronto" className="text-xl font-semibold">
           {pronta
-            ? "Sua loja está no ar!"
+            ? "Seu estabelecimento está no ar!"
             : erroPublicar
               ? "Não consegui publicar agora"
               : "Quase lá"}

@@ -513,7 +513,7 @@ function SofiaQualityDashboardPage() {
         <Card>
           <CardHeader>
             <CardTitle className="text-base">
-              Saúde da loja: {shopHealth.index.overall_index}/100{" "}
+              Saúde do estabelecimento: {shopHealth.index.overall_index}/100{" "}
               <Badge
                 variant={
                   shopHealth.index.overall_band === "critical" ||
@@ -1199,7 +1199,7 @@ function SofiaQualityDashboardPage() {
                   </div>
                 </div>
                 <div>
-                  <div className="text-muted-foreground">Lojas em degradação</div>
+                  <div className="text-muted-foreground">Estabelecimentos em degradação</div>
                   <div className="font-mono">{relationship.drift.shops_in_degradation}</div>
                 </div>
                 <div>
@@ -1236,7 +1236,7 @@ function SofiaQualityDashboardPage() {
                   <div className="font-mono">{relationship.alerts.stale_backtests}</div>
                 </div>
                 <div>
-                  <div className="text-muted-foreground">Lojas em degradação</div>
+                  <div className="text-muted-foreground">Estabelecimentos em degradação</div>
                   <div className="font-mono">{relationship.alerts.shops_in_degradation}</div>
                 </div>
                 <div>
@@ -1248,7 +1248,7 @@ function SofiaQualityDashboardPage() {
                   <div className="font-mono">{relationship.alerts.overdue_spikes}</div>
                 </div>
                 <div>
-                  <div className="text-muted-foreground">Lojas avaliadas</div>
+                  <div className="text-muted-foreground">Estabelecimentos avaliados</div>
                   <div className="font-mono">{relationship.alerts.shops_evaluated}</div>
                 </div>
                 <div>

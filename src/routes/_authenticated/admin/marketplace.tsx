@@ -85,7 +85,7 @@ function MarketplaceAnalyticsPage() {
         <div>
           <h1 className="text-2xl font-bold">Marketplace Analytics</h1>
           <p className="text-sm text-muted-foreground">
-            Métricas de visibilidade e conversão da sua loja no marketplace.
+            Métricas de visibilidade e conversão do seu estabelecimento no marketplace.
           </p>
         </div>
         <SeletorDePeriodo valor={period} onMudar={setPeriod} />
@@ -151,7 +151,7 @@ function MarketplaceAnalyticsPage() {
                     Agendamentos concluídos: <b>{kpis.booking_completed}</b>
                   </li>
                   <li>
-                    Buscas com sua loja: <b>{kpis.search}</b>
+                    Buscas com seu estabelecimento: <b>{kpis.search}</b>
                   </li>
                 </ul>
               </Card>

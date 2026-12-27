@@ -169,7 +169,9 @@ export function AvisoDeProntidao({
                 {falta.texto}
               </span>
               {falta.deServico && !gere ? (
-                <span className="text-xs text-muted-foreground">Avise quem gerencia a loja.</span>
+                <span className="text-xs text-muted-foreground">
+                  Avise quem gerencia o estabelecimento.
+                </span>
               ) : !abre(falta.para) ? (
                 <span className="text-xs text-muted-foreground">
                   Peça à dona ou à sócia do estabelecimento.

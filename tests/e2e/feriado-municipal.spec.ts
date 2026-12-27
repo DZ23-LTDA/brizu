@@ -74,7 +74,7 @@ test("feriado municipal: a dona fecha e o cliente não agenda no dia", async ({ 
     await expect(botaoDoAno).toHaveAttribute("aria-pressed", "true");
 
     const interruptor = cartao.getByRole("switch", {
-      name: new RegExp(`^Fechar a loja em ${FERIADO} \\(`),
+      name: new RegExp(`^Fechar o estabelecimento em ${FERIADO} \\(`),
     });
     await expect(interruptor).toHaveCount(1, { timeout: 30_000 });
     await expect(interruptor).not.toBeChecked();

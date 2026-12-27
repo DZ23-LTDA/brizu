@@ -156,7 +156,8 @@ const TEXTO_DA_RECUSA: Record<string, string> = {
   SEM_SESSAO: "Sua sessão acabou. Entre de novo para ver a ficha.",
   NAO_ENCONTRADO: "Não encontramos esta ficha para o seu acesso.",
   SEM_PERMISSAO: "Seu acesso não permite gravar a ficha de saúde.",
-  LOJA_SOMENTE_LEITURA: "A loja está em modo leitura: a ficha pode ser lida, não alterada.",
+  LOJA_SOMENTE_LEITURA:
+    "O estabelecimento está em modo leitura: a ficha pode ser lida, não alterada.",
   CLIENTE_ARQUIVADO: "Este cliente está arquivado. Reative o cliente para alterar a ficha.",
   CURSOR_INVALIDO: "A lista mudou. Atualize a tela e tente de novo.",
   CLIENTE_ANONIMIZADO:
@@ -164,7 +165,7 @@ const TEXTO_DA_RECUSA: Record<string, string> = {
   FICHA_INVALIDA: "A ficha veio incompleta. Confira os campos e tente de novo.",
   VERSAO_DESCONHECIDA: "O formulário mudou. Atualize a página e preencha de novo.",
   SAUDE_OBRIGATORIA: "Preencha o bloco de saúde e alergias.",
-  BLOCO_NAO_EXISTE: "Um bloco da ficha não existe para esta loja. Atualize a página.",
+  BLOCO_NAO_EXISTE: "Um bloco da ficha não existe para este estabelecimento. Atualize a página.",
   BLOCO_INVALIDO:
     "Algum campo da ficha está fora do permitido (texto longo demais ou valor inválido).",
   FICHA_GRANDE_DEMAIS: "A ficha ficou grande demais. Reduza os textos.",

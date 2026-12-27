@@ -190,8 +190,8 @@ export function ClientesQueSumiram({ loja }: { loja: { id: string; name: string;
           <AlertDialogHeader>
             <AlertDialogTitle>Não chamar mais {aConfirmar?.nome}?</AlertDialogTitle>
             <AlertDialogDescription>
-              A pessoa sai desta lista e das campanhas de marketing da loja. Fica registrado quem
-              marcou e quando. Os horários e o cadastro continuam como estão.
+              A pessoa sai desta lista e das campanhas de marketing do estabelecimento. Fica
+              registrado quem marcou e quando. Os horários e o cadastro continuam como estão.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

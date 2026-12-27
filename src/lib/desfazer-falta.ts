@@ -17,7 +17,10 @@ export function mensagemDoDesfazer(r: RespostaDesfazerFalta): { ok: boolean; tex
     case "MOTIVO_OBRIGATORIO":
       return { ok: false, texto: "Escreva o motivo para desfazer a falta." };
     case "NAO_ENCONTRADO":
-      return { ok: false, texto: "Só a dona ou a gerência da loja pode desfazer uma falta." };
+      return {
+        ok: false,
+        texto: "Só a dona ou a gerência do estabelecimento pode desfazer uma falta.",
+      };
     case "NAO_ESTA_EM_FALTA":
       return { ok: false, texto: "Este atendimento não está mais marcado como falta." };
     case "COBRANCA_EM_ANDAMENTO":

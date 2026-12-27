@@ -87,7 +87,9 @@ export const platformCreateShopWizard = createServerFn({ method: "POST" })
     // já concluída (envio repetido): a mesma loja
     if (inicio.status === "CONCLUIDA") {
       if (!inicio.shop_id) {
-        throw new Error("Este envio já criou uma loja que depois foi removida. Envie de novo.");
+        throw new Error(
+          "Este envio já criou um estabelecimento que depois foi removido. Envie de novo.",
+        );
       }
       return {
         ok: true,
@@ -189,17 +191,17 @@ export function mensagemDaCriacaoDeLoja(mensagem: string | null | undefined): st
   }
   if (mensagem?.includes("forbidden")) return "Forbidden: super_admin only";
   if (mensagem?.includes("slug_unavailable")) {
-    return "Não foi possível gerar um endereço (slug) único para a loja.";
+    return "Não foi possível gerar um endereço (slug) único para o estabelecimento.";
   }
   if (mensagem?.includes("ramo_required")) return ERRO_SEM_RAMO;
-  if (mensagem?.includes("dados_invalidos")) return "Dados da loja inválidos.";
+  if (mensagem?.includes("dados_invalidos")) return "Dados do estabelecimento inválidos.";
   if (mensagem?.includes("conta_nao_verificada")) {
-    return "Já existe uma conta NÃO confirmada com este e-mail. Peça ao dono para confirmar o e-mail (ou remova a conta) antes de criar a loja.";
+    return "Já existe uma conta NÃO confirmada com este e-mail. Peça ao dono para confirmar o e-mail (ou remova a conta) antes de criar o estabelecimento.";
   }
   if (mensagem?.includes("dono_invalido")) {
     return "A conta do proprietário não confere com o e-mail informado.";
   }
-  return "Não foi possível criar a loja. Tente de novo (o envio é retomado sem duplicar).";
+  return "Não foi possível criar o estabelecimento. Tente de novo (o envio é retomado sem duplicar).";
 }
 
 /* ============================================================

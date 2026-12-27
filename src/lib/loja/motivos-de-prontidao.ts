@@ -59,7 +59,7 @@ export const MOTIVOS: Record<string, MotivoDeProntidao> = {
     acao: "Cadastrar profissional",
   },
   no_bookable_service_professional: {
-    texto: "Serviço sem profissional vinculado: é isto que deixa a loja fora do link",
+    texto: "Serviço sem profissional vinculado: é isto que deixa o estabelecimento fora do link",
     para: "/admin/profissionais",
     acao: "Vincular serviço ao profissional",
   },

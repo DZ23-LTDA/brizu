@@ -98,7 +98,7 @@ const ESPERA_PARA_COBRAR_DE_NOVO_MS = 60 * 60 * 1000;
  * conferência fecha.
  */
 export const SO_GERENCIA =
-  "Só a administração ou a gerência da loja pode cadastrar o cartão do cliente ou cobrar a falta.";
+  "Só a administração ou a gerência do estabelecimento pode cadastrar o cartão do cliente ou cobrar a falta.";
 
 type ClienteRpc = {
   rpc: (
@@ -405,7 +405,10 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
       logger.error("[revenue-charges] evento aponta cliente de outra loja (não cobra)", {
         eventId: evt.id,
       });
-      return { error: "cliente não pertence a esta loja", codigo: "OUTRA_LOJA" } as const;
+      return {
+        error: "cliente não pertence a este estabelecimento",
+        codigo: "OUTRA_LOJA",
+      } as const;
     }
     if (evt.appointment_id) {
       const { data: apt } = await admin
@@ -417,7 +420,10 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
         logger.error("[revenue-charges] agendamento do evento não bate com loja/cliente", {
           eventId: evt.id,
         });
-        return { error: "agendamento não pertence a esta loja", codigo: "OUTRA_LOJA" } as const;
+        return {
+          error: "agendamento não pertence a este estabelecimento",
+          codigo: "OUTRA_LOJA",
+        } as const;
       }
     }
 
@@ -606,7 +612,9 @@ export const chargeNoShowEvent = createServerFn({ method: "POST" })
         .eq("id", evt.appointment_id)
         .maybeSingle();
       if (!aptAgora || aptAgora.shop_id !== evt.shop_id || aptAgora.client_id !== evt.client_id) {
-        return naoConfere("o agendamento desta falta não é mais deste cliente nesta loja");
+        return naoConfere(
+          "o agendamento desta falta não é mais deste cliente neste estabelecimento",
+        );
       }
     }
     try {

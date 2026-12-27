@@ -91,8 +91,10 @@ describe("mensagemDeErroParaTela", () => {
       "Esse horário acabou de ser ocupado.",
     );
     expect(
-      mensagemDeErroParaTela("Não foi possível ler a política de cancelamento desta loja."),
-    ).toBe("Não foi possível ler a política de cancelamento desta loja.");
+      mensagemDeErroParaTela(
+        "Não foi possível ler a política de cancelamento deste estabelecimento.",
+      ),
+    ).toBe("Não foi possível ler a política de cancelamento deste estabelecimento.");
   });
 
   it("erro do Supabase Auth com código conhecido usa a frase de autenticação", () => {
@@ -181,7 +183,7 @@ describe("mensagemDeErroParaTela", () => {
     expect(
       mensagemDeErroParaTela(new Error("LOJA_SOMENTE_LEITURA"), undefined, { publico: true }),
     ).toBe(
-      "A loja não está aceitando agendamentos nem alterações pelo site agora. Fale com a loja.",
+      "O estabelecimento não está aceitando agendamentos nem alterações pelo site agora. Fale com o estabelecimento.",
     );
     expect(mensagemDeErroParaTela(new Error("deadlock detected"), "x")).toBe("x");
     expect(mensagemDeErroParaTela(new Error("ECONNREFUSED"), "x")).toBe("x");

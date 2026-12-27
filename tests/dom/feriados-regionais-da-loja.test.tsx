@@ -122,7 +122,7 @@ describe("FeriadosRegionaisDaLoja", () => {
     await waitFor(() =>
       expect(mocks.listar).toHaveBeenLastCalledWith({ data: { shopId: SHOP, ano: 2027 } }),
     );
-    fireEvent.click(screen.getByRole("button", { name: /Reabrir a loja em Recesso/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Reabrir o estabelecimento em Recesso/ }));
     await waitFor(() =>
       expect(mocks.definir).toHaveBeenLastCalledWith({
         data: { tipo: "proprio", shopId: SHOP, ano: 2026, data: "2026-12-30", fechado: false },
@@ -133,7 +133,9 @@ describe("FeriadosRegionaisDaLoja", () => {
   it("sem município escolhido, manda para Configurações", async () => {
     mocks.listar.mockResolvedValue(resposta({ municipio: null, carregado: true, feriados: [] }));
     render(<FeriadosRegionaisDaLoja shopId={SHOP} />);
-    expect(await screen.findByRole("status")).toHaveTextContent("Escolha o município da loja");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Escolha o município do estabelecimento",
+    );
     expect(screen.getByRole("link", { name: "Configurações" })).toHaveAttribute(
       "href",
       "/admin/configuracoes",
@@ -156,15 +158,17 @@ describe("FeriadosRegionaisDaLoja", () => {
     expect(screen.queryAllByRole("switch")).toHaveLength(0);
     expect(screen.queryByRole("button", { name: /Reabrir/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Fechar este dia" })).not.toBeInTheDocument();
-    expect(screen.getByText(/Só a gestão da loja muda os feriados/)).toBeInTheDocument();
+    expect(screen.getByText(/Só a gestão do estabelecimento muda os feriados/)).toBeInTheDocument();
   });
 
   it("erro ao salvar aparece e a lista é relida", async () => {
-    mocks.definir.mockRejectedValue(new Error("Só a gestão da loja pode mudar os feriados."));
+    mocks.definir.mockRejectedValue(
+      new Error("Só a gestão do estabelecimento pode mudar os feriados."),
+    );
     render(<FeriadosRegionaisDaLoja shopId={SHOP} />);
     fireEvent.click(await screen.findByRole("switch", { name: /Nossa Senhora da Conceição/ }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Só a gestão da loja pode mudar os feriados.",
+      "Só a gestão do estabelecimento pode mudar os feriados.",
     );
     await waitFor(() => expect(mocks.listar).toHaveBeenCalledTimes(2));
   });
@@ -185,7 +189,9 @@ describe("FeriadosRegionaisDaLoja", () => {
     );
     render(<FeriadosRegionaisDaLoja shopId={SHOP} />);
     expect(await screen.findByText("Consciência Negra municipal")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Reabrir a loja em Consciência Negra/ }));
+    fireEvent.click(
+      screen.getByRole("button", { name: /Reabrir o estabelecimento em Consciência Negra/ }),
+    );
     await waitFor(() =>
       expect(mocks.definir).toHaveBeenCalledWith({
         data: { tipo: "regional", shopId: SHOP, ano: 2026, datas: ["2026-11-20"], fechado: false },
@@ -202,7 +208,9 @@ describe("FeriadosRegionaisDaLoja", () => {
     );
     render(<FeriadosRegionaisDaLoja shopId={SHOP} />);
     expect(await screen.findByText("Antigo")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /Reabrir a loja em Antigo/ })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /Reabrir o estabelecimento em Antigo/ }),
+    ).toBeNull();
   });
 
   it("axe sem violações: gestão, só leitura e ano sem carga", async () => {

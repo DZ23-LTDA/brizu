@@ -33,7 +33,7 @@ describe("o que a Sofia fala do expediente (F20)", () => {
   });
   it("abertura igual ao fechamento: manda confirmar com a loja, sem inventar horário", () => {
     expect(textoDoExpediente(dia("09:00", "09:00"), "sábado")).toBe(
-      "sábado: horário a confirmar com a loja",
+      "sábado: horário a confirmar com o estabelecimento",
     );
   });
 });

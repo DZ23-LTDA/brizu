@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Assistente "Configure sua loja", passo dos serviços: o preço é TEXTO enquanto se digita
+// Assistente "Configure seu estabelecimento", passo dos serviços: o preço é TEXTO enquanto se digita
 // (antes, String(Number(...)) comia a vírgula: "12," virava 12 na hora) e só vira número ao
 // salvar, pelo leitor de dinheiro só com inteiros. A RPC recebe reais (centavos / 100).
 

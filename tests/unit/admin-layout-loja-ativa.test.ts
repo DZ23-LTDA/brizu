@@ -15,8 +15,8 @@ describe("AdminLayout e a loja ativa", () => {
 
   it("com várias lojas e nenhuma escolhida, pede a escolha", () => {
     expect(layout).toMatch(/: precisaEscolher \? \(/);
-    expect(layout).toContain("Escolha a loja para continuar");
-    expect(layout).toMatch(/precisaEscolher \? "Escolha a loja" : "Painel"/);
+    expect(layout).toMatch(/Escolha o estabelecimento para\s+continuar/);
+    expect(layout).toMatch(/precisaEscolher \? "Escolha o estabelecimento" : "Painel"/);
   });
 
   it("mantém as 3 classes de contraste da barra lateral", () => {
@@ -30,10 +30,10 @@ describe("AdminLayout e a loja ativa", () => {
     expect(layout).toMatch(/\{montaSemLoja \? \(\s*<Outlet \/>\s*\) : precisaEscolher \? \(/);
     expect(layout).toContain("rbacCheck?.ok === true && rotaSoDaPlataforma(pathname)");
     expect(layout.match(/<Outlet \/>/g)?.length).toBe(2);
-    expect(layout).toContain("Nenhuma loja encontrada para a sua conta.");
+    expect(layout).toContain("Nenhum estabelecimento encontrado para a sua conta.");
     // erro ao ler a loja vem antes do "sem loja" (não oferece cadastrar outra)
-    expect(layout.indexOf("Não foi possível carregar a loja agora.")).toBeLessThan(
-      layout.indexOf("Nenhuma loja encontrada para a sua conta."),
+    expect(layout.indexOf("Não foi possível carregar o estabelecimento agora.")).toBeLessThan(
+      layout.indexOf("Nenhum estabelecimento encontrado para a sua conta."),
     );
     // a central humana só monta com loja: o comportamento está em
     // tests/dom/central-humana-do-cabecalho.test.tsx; aqui só o layout a usa com a loja

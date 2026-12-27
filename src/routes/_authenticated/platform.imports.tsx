@@ -810,9 +810,12 @@ function ImportsPage() {
       <Card className="p-6">
         <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
           <div>
-            <h2 className="font-semibold">Lojas importadas: convites de reivindicação</h2>
+            <h2 className="font-semibold">
+              Estabelecimentos importados: convites de reivindicação
+            </h2>
             <p className="text-muted-foreground text-sm">
-              Apenas lojas com status <code>imported</code> ou <code>invited</code> aparecem aqui.
+              Apenas estabelecimentos com status <code>imported</code> ou <code>invited</code>{" "}
+              aparecem aqui.
             </p>
           </div>
           <div className="flex gap-2">
@@ -833,13 +836,13 @@ function ImportsPage() {
               variant="outline"
               onClick={generateMissingAndExport}
               disabled={bulkMut.isPending}
-              title="Gera convites para lojas sem link ativo e exporta CSV completo"
+              title="Gera convites para estabelecimentos sem link ativo e exporta CSV completo"
             >
               <Download className="size-4 mr-1" /> Gerar faltantes + CSV
             </Button>
           </div>
         </div>
-        <Table rotuloDaRolagem="Lojas importadas para convidar">
+        <Table rotuloDaRolagem="Estabelecimentos importados para convidar">
           <TableHeader>
             <TableRow>
               <TableHead className="w-8">
@@ -988,7 +991,7 @@ function ImportsPage() {
             {(claimable.data?.shops?.length ?? 0) === 0 && (
               <TableRow>
                 <TableCell colSpan={9} className="text-center text-muted-foreground py-6">
-                  Nenhuma loja importada pendente.
+                  Nenhum estabelecimento importado pendente.
                 </TableCell>
               </TableRow>
             )}

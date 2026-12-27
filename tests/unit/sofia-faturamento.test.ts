@@ -93,7 +93,7 @@ describe("query_financial (receitaDosAtendimentos)", () => {
     const { cliente } = banco({ brizu_sofia_receita_atendimentos: NEGADO });
     const r = await receitaDosAtendimentos(cliente, LOJA, 30, AGORA);
     expect(r).toEqual({ info: FATURAMENTO_SO_DA_DONA });
-    expect(r).toEqual({ info: "O faturamento é só da dona da loja." });
+    expect(r).toEqual({ info: "O faturamento é só da dona do estabelecimento." });
     expect(log).not.toHaveBeenCalled();
   });
 

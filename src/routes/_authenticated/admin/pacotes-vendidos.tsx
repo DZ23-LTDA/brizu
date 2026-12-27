@@ -422,7 +422,7 @@ function PacotesVendidosPage() {
 
       {!carregado && falhou ? (
         <Card className="p-8 text-center text-sm" role="alert">
-          Não foi possível carregar os pacotes desta loja.{" "}
+          Não foi possível carregar os pacotes deste estabelecimento.{" "}
           <Button size="sm" variant="outline" onClick={() => void reload()}>
             Tentar de novo
           </Button>

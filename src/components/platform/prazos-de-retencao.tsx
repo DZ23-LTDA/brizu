@@ -135,9 +135,9 @@ export function PrazosDeRetencao() {
           Prazos de retenção
         </h2>
         <p className="mt-1 text-sm text-muted-foreground">
-          Por quanto tempo ficam os dados que a lei manda guardar depois que a loja apaga os dados
-          de um cliente. Nada é apagado enquanto o prazo não for aprovado. Depois de aprovado, uma
-          rotina diária apaga o que venceu, e isso não volta.
+          Por quanto tempo ficam os dados que a lei manda guardar depois que o estabelecimento apaga
+          os dados de um cliente. Nada é apagado enquanto o prazo não for aprovado. Depois de
+          aprovado, uma rotina diária apaga o que venceu, e isso não volta.
         </p>
       </div>
       <div aria-live="polite">
@@ -291,8 +291,8 @@ export function PrazosDeRetencao() {
             </AlertDialogTitle>
             <AlertDialogDescription>
               {confirmando?.aprovar
-                ? "Na próxima execução da rotina diária (de madrugada), o que passou desse prazo é apagado de vez, em todas as lojas. O que for apagado não volta. O prazo aprovado também aparece para os clientes e para as lojas."
-                : "O prazo aprovado deixa de valer: enquanto o novo número for só proposta, a rotina diária para de apagar nesta categoria, e clientes e lojas deixam de ver um prazo. Para voltar a apagar, aprove de novo."}
+                ? "Na próxima execução da rotina diária (de madrugada), o que passou desse prazo é apagado de vez, em todos os estabelecimentos. O que for apagado não volta. O prazo aprovado também aparece para os clientes e para os estabelecimentos."
+                : "O prazo aprovado deixa de valer: enquanto o novo número for só proposta, a rotina diária para de apagar nesta categoria, e clientes e estabelecimentos deixam de ver um prazo. Para voltar a apagar, aprove de novo."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

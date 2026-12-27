@@ -56,10 +56,10 @@ function PlatformPedidosLgpdPage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-semibold">Pedidos LGPD das lojas</h1>
+        <h1 className="text-2xl font-semibold">Pedidos LGPD dos estabelecimentos</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Pedidos abertos dos clientes para as lojas apagarem os dados. Prazo de resposta do Brizu:
-          15 dias. Os atrasados e vencidos pedem contato com a loja.
+          Pedidos abertos dos clientes para os estabelecimentos apagarem os dados. Prazo de resposta
+          do Brizu: 15 dias. Os atrasados e vencidos pedem contato com o estabelecimento.
         </p>
       </div>
       <div aria-live="polite">

@@ -64,9 +64,9 @@ const TEXTOS = {
   },
   vincular: {
     botao: "Vincular meus cadastros",
-    titulo: "Vincular cadastros das lojas",
+    titulo: "Vincular cadastros dos estabelecimentos",
     descricao:
-      "Digite o telefone que você usa nas lojas, com DDD. Vamos mandar um código por SMS para ele; os cadastros com esse número só são ligados à sua conta depois do código.",
+      "Digite o telefone que você usa nos estabelecimentos, com DDD. Vamos mandar um código por SMS para ele; os cadastros com esse número só são ligados à sua conta depois do código.",
     rotulo: "Seu telefone",
   },
 } as const;

@@ -72,7 +72,7 @@ describe("CartaoDadosNasLojas", () => {
     let soltar: (v: unknown) => void = () => {};
     mocks.meus.mockReturnValue(new Promise((r) => (soltar = r)));
     render(<CartaoDadosNasLojas />);
-    expect(screen.getByText(/Carregando suas lojas/)).toBeTruthy();
+    expect(screen.getByText(/Carregando seus estabelecimentos/)).toBeTruthy();
     soltar([]);
     await waitFor(() => expect(screen.getByText(/ainda não tem cadastro/)).toBeTruthy());
   });
@@ -81,11 +81,11 @@ describe("CartaoDadosNasLojas", () => {
     mocks.meus.mockRejectedValueOnce(new Error("x")).mockResolvedValueOnce([]);
     render(<CartaoDadosNasLojas />);
     await waitFor(() =>
-      expect(screen.getByText(/Não conseguimos carregar suas lojas/)).toBeTruthy(),
+      expect(screen.getByText(/Não conseguimos carregar seus estabelecimentos/)).toBeTruthy(),
     );
     // nome próprio: no /app/perfil há outros cartões com "Tentar de novo"
     expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Tentar carregar suas lojas de novo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Carregar de novo" }));
     await waitFor(() => expect(screen.getByText(/ainda não tem cadastro/)).toBeTruthy());
   });
 
@@ -108,7 +108,7 @@ describe("CartaoDadosNasLojas", () => {
     mocks.pedir.mockResolvedValue({ resultado: "criado", id: "p1", prazoEm: aberto.prazo_em });
     render(<CartaoDadosNasLojas />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Pedir para apagar meus dados nesta loja" }),
+      await screen.findByRole("button", { name: "Pedir para apagar meus dados em Barbearia Um" }),
     );
     const dialogo = await screen.findByRole("alertdialog");
     expect(within(dialogo).getByText(/pode manter o que a lei obriga/)).toBeTruthy();
@@ -139,7 +139,7 @@ describe("CartaoDadosNasLojas", () => {
       expect(screen.getByText("A loja recusou em 20/12/2026: Obrigação fiscal")).toBeTruthy(),
     );
     expect(
-      screen.getByRole("button", { name: "Pedir para apagar meus dados nesta loja" }),
+      screen.getByRole("button", { name: "Pedir para apagar meus dados em Barbearia Um" }),
     ).toBeTruthy();
   });
 
@@ -172,7 +172,9 @@ describe("CartaoDadosNasLojas", () => {
     render(<CartaoDadosNasLojas />);
     fireEvent.click(await screen.findByRole("button", { name: "Cancelar pedido" }));
     await waitFor(() =>
-      expect(mocks.info).toHaveBeenCalledWith("A loja já tinha respondido a este pedido."),
+      expect(mocks.info).toHaveBeenCalledWith(
+        "O estabelecimento já tinha respondido a este pedido.",
+      ),
     );
     expect(mocks.sucesso).not.toHaveBeenCalled();
   });
@@ -197,7 +199,7 @@ describe("CartaoDadosNasLojas", () => {
     mocks.pedir.mockResolvedValue({ resultado: "ja_aberto", prazoEm: aberto.prazo_em });
     render(<CartaoDadosNasLojas />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Pedir para apagar meus dados nesta loja" }),
+      await screen.findByRole("button", { name: "Pedir para apagar meus dados em Barbearia Um" }),
     );
     fireEvent.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Enviar pedido" }),
@@ -217,7 +219,9 @@ describe("CartaoDadosNasLojas", () => {
     mocks.cancelar.mockResolvedValue("cancelado");
     render(<CartaoDadosNasLojas />);
     await waitFor(() => expect(screen.getByText("Loja que saiu")).toBeTruthy());
-    expect(screen.getByText("Seu cadastro nesta loja não existe mais no Brizu.")).toBeTruthy();
+    expect(
+      screen.getByText("Seu cadastro neste estabelecimento não existe mais no Brizu."),
+    ).toBeTruthy();
     expect(
       screen.getByText(
         "Seu cadastro nesta loja foi apagado ou passou a outra conta. Você pode encerrar este pedido.",
@@ -277,7 +281,7 @@ describe("CartaoDadosNasLojas", () => {
     const texto = (await screen.findByText(/A loja apagou seus dados/)).textContent ?? "";
     expect(texto).toContain("não conseguimos mostrar o prazo agora");
     expect(texto).not.toMatch(/por \d+ (anos|meses)/);
-    expect(screen.queryByText(/Não conseguimos carregar suas lojas/)).toBeNull();
+    expect(screen.queryByText(/Não conseguimos carregar seus estabelecimentos/)).toBeNull();
     // tentar de novo lê só o prazo e o texto passa a mostrar o aprovado
     mocks.prazo.mockReset();
     mocks.prazo.mockResolvedValue(60);
@@ -306,7 +310,7 @@ describe("CartaoDadosNasLojas", () => {
     mocks.pedir.mockRejectedValue(new Error("duplicate key value violates unique constraint"));
     render(<CartaoDadosNasLojas />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Pedir para apagar meus dados nesta loja" }),
+      await screen.findByRole("button", { name: "Pedir para apagar meus dados em Barbearia Um" }),
     );
     fireEvent.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Enviar pedido" }),
@@ -321,7 +325,7 @@ describe("CartaoDadosNasLojas", () => {
     mocks.pedir.mockResolvedValue({ resultado: "confirme_o_aparelho" });
     render(<CartaoDadosNasLojas />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Pedir para apagar meus dados nesta loja" }),
+      await screen.findByRole("button", { name: "Pedir para apagar meus dados em Barbearia Um" }),
     );
     fireEvent.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Enviar pedido" }),
@@ -341,7 +345,7 @@ describe("CartaoDadosNasLojas", () => {
     mocks.pedir.mockResolvedValue({ resultado: "limite" });
     render(<CartaoDadosNasLojas />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Pedir para apagar meus dados nesta loja" }),
+      await screen.findByRole("button", { name: "Pedir para apagar meus dados em Barbearia Um" }),
     );
     fireEvent.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Enviar pedido" }),
@@ -532,7 +536,9 @@ describe("Página Pedidos LGPD (painel)", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Registrar recusa" }));
     await waitFor(() =>
-      expect(mocks.erro).toHaveBeenCalledWith("Você não tem permissão para fazer isso nesta loja."),
+      expect(mocks.erro).toHaveBeenCalledWith(
+        "Você não tem permissão para fazer isso neste estabelecimento.",
+      ),
     );
   });
 

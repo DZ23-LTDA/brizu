@@ -34,6 +34,6 @@ export default function CaminhoDoHorario({ lojaId }: { lojaId: string }) {
       Cadastrar o horário de funcionamento
     </a>
   ) : (
-    <>Peça a quem administra a loja para cadastrar o horário.</>
+    <>Peça a quem administra o estabelecimento para cadastrar o horário.</>
   );
 }

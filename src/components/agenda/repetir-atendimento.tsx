@@ -28,13 +28,13 @@ const FREQUENCIAS: Array<{ valor: Freq; rotulo: string }> = [
 ];
 
 const AVISO: Record<string, string> = {
-  fora_do_expediente: "fora do expediente da loja",
+  fora_do_expediente: "fora do expediente do estabelecimento",
   conflito_google: "compromisso na agenda do Google",
 };
 
 /** por que uma data não foi (ou não será) criada, em português */
 const MOTIVO_DA_DATA: Record<string, string> = {
-  feriado: "feriado, loja fechada",
+  feriado: "feriado, estabelecimento fechado",
   bloqueio: "horário bloqueado na agenda",
   ocupado: "o profissional já tem atendimento nesse horário",
   reservado_pagamento: "horário reservado por um pagamento online em andamento",
@@ -42,21 +42,21 @@ const MOTIVO_DA_DATA: Record<string, string> = {
   fora_do_expediente: "fora do expediente (não confirmado)",
   conflito_google: "compromisso no Google (não confirmado)",
   // a 2450: o plano da loja deixou de incluir a agenda no meio da série
-  shop_read_only: "a loja não está aceitando novos agendamentos agora (plano)",
+  shop_read_only: "o estabelecimento não está aceitando novos agendamentos agora (plano)",
 };
 const motivo = (m: string) => MOTIVO_DA_DATA[m] ?? "horário indisponível";
 
 /** recusa da série inteira (o banco decide), em português */
 const RECUSA_DA_SERIE: Record<string, string> = {
   not_authorized: "Você não pode repetir este atendimento.",
-  plan_no_agenda: "O plano da loja não inclui a agenda.",
+  plan_no_agenda: "O plano do estabelecimento não inclui a agenda.",
   JA_RECORRENTE: "Este atendimento já tem repetições.",
   PACOTE_SEM_RECORRENCIA: "Atendimento pago por pacote não se repete por aqui.",
   PRECO_ZERO_SEM_RECORRENCIA:
     "Atendimento sem preço não se repete por aqui: agende cada cortesia separadamente.",
   ESTADO_INVALIDO: "Atendimento cancelado ou com falta não se repete.",
   DADOS_INCOMPLETOS: "Falta profissional, serviço ou cliente neste atendimento.",
-  LOJA_SOMENTE_LEITURA: "A loja está em modo somente leitura.",
+  LOJA_SOMENTE_LEITURA: "O estabelecimento está em modo somente leitura.",
   DADOS_INVALIDOS: "Escolha de 1 a 52 repetições.",
   SEM_SESSAO: "Sua sessão expirou. Entre de novo para continuar.",
 };

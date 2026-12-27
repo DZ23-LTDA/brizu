@@ -50,7 +50,7 @@ button:focus-visible{outline:3px solid #1d1b22;outline-offset:2px}
 const expirado = () =>
   pagina(
     "Convite indisponível",
-    "<h1>Convite expirado ou já utilizado</h1><p>Peça um novo link ao responsável pela loja.</p>",
+    "<h1>Convite expirado ou já utilizado</h1><p>Peça um novo link ao responsável pelo estabelecimento.</p>",
     410,
   );
 

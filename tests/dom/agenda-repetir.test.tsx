@@ -90,10 +90,12 @@ describe("Agenda: Repetir atendimento", () => {
     expect(itens).toHaveLength(4);
     expect(within(itens[0]!).getByText("Livre.")).toBeInTheDocument();
     expect(
-      within(itens[1]!).getByText(/Não será criada: feriado, loja fechada/),
+      within(itens[1]!).getByText(/Não será criada: feriado, estabelecimento fechado/),
     ).toBeInTheDocument();
     expect(
-      within(itens[2]!).getByText(/fora do expediente da loja e compromisso na agenda do Google/),
+      within(itens[2]!).getByText(
+        /fora do expediente do estabelecimento e compromisso na agenda do Google/,
+      ),
     ).toBeInTheDocument();
     expect(within(itens[3]!).getByText("último dia do mês")).toBeInTheDocument();
     expect(mocks.prever).toHaveBeenCalledWith({
@@ -146,7 +148,7 @@ describe("Agenda: Repetir atendimento", () => {
     });
     expect(await screen.findByText("2 agendamentos criados.")).toBeInTheDocument();
     const fora = screen.getByRole("list", { name: "Datas que ficaram de fora" });
-    expect(within(fora).getByText(/feriado, loja fechada/)).toBeInTheDocument();
+    expect(within(fora).getByText(/feriado, estabelecimento fechado/)).toBeInTheDocument();
     expect(within(fora).getByText(/compromisso no Google \(não confirmado\)/)).toBeInTheDocument();
     expect(
       within(fora).getByText(/não está aceitando novos agendamentos agora/),

@@ -22,7 +22,7 @@ type Ctx = { supabase: SupabaseClient<Database>; userId: string };
 
 export const AVISO_MODO_DE_LEITURA = AVISO_CONTA_SO_LEITURA;
 export const AVISO_SESSAO_EXPIRADA = "Sua sessão expirou. Entre de novo para continuar.";
-export const AVISO_SO_O_DONO = "Só o dono da loja pode usar o assistente.";
+export const AVISO_SO_O_DONO = "Só o dono do estabelecimento pode usar o assistente.";
 
 /**
  * Texto do erro de uma função do assistente para a tela. O middleware de
@@ -77,7 +77,7 @@ async function exigirDono(ctx: Ctx, shopId: string): Promise<void> {
     // Só loja do motor do Brizu (o mesmo que as RPCs do assistente exigem).
     .eq("business_type", MOTOR_DE_AGENDA)
     .maybeSingle();
-  if (error) throw new Error("Não foi possível conferir a loja.");
+  if (error) throw new Error("Não foi possível conferir o estabelecimento.");
   if (!data || (data as { owner_id: string }).owner_id !== ctx.userId) {
     throw new Error(AVISO_SO_O_DONO);
   }

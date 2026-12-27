@@ -328,7 +328,7 @@ describe("Painel do profissional", () => {
     mocks.shop = null;
     const Tela = mocks.componente!;
     render(<Tela />);
-    expect(screen.getByRole("status").textContent).toMatch(/nenhuma loja/i);
+    expect(screen.getByRole("status").textContent).toMatch(/nenhum estabelecimento/i);
   });
 
   it("mais de uma loja sem escolha: pede para escolher", () => {
@@ -336,7 +336,7 @@ describe("Painel do profissional", () => {
     mocks.precisaEscolher = true;
     const Tela = mocks.componente!;
     render(<Tela />);
-    expect(screen.getByRole("status").textContent).toMatch(/mais de uma loja/i);
+    expect(screen.getByRole("status").textContent).toMatch(/mais de um estabelecimento/i);
     expect(screen.getByRole("button", { name: "trocar loja" })).toBeTruthy();
   });
 });

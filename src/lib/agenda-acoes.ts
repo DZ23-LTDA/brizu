@@ -74,7 +74,8 @@ export function ehConflitoGoogle(code: string | null | undefined): boolean {
  * Horário fora do expediente da loja (decisão E2, migração 20261124002370): a equipe
  * pode marcar (encaixe fora de hora), mas só confirmando. A Sofia nunca.
  */
-export const MENSAGEM_FORA_DO_EXPEDIENTE = "Esse horário está fora do expediente da loja.";
+export const MENSAGEM_FORA_DO_EXPEDIENTE =
+  "Esse horário está fora do expediente do estabelecimento.";
 
 /** O banco recusou por estar fora do expediente (a equipe pode confirmar)? */
 export function ehForaDoExpediente(code: string | null | undefined): boolean {
@@ -99,7 +100,7 @@ export function mensagemDoMover(code: string, fuso: string, ate?: string | null)
     case "ESTADO_INVALIDO":
       return "Este atendimento já foi encerrado e não pode ser movido.";
     case "PROFISSIONAL_INVALIDO":
-      return "Esse profissional não está ativo nesta loja.";
+      return "Esse profissional não está ativo neste estabelecimento.";
     case "PROFISSIONAL_NAO_ATENDE":
       return "Esse profissional não faz este serviço. Escolha outro profissional ou ajuste os serviços dele no cadastro.";
     case "LOJA_SOMENTE_LEITURA":
@@ -109,7 +110,7 @@ export function mensagemDoMover(code: string, fuso: string, ate?: string | null)
     case "SEM_SESSAO":
       return MENSAGEM_SESSAO_EXPIRADA;
     case "NAO_ENCONTRADO":
-      return "Esse agendamento não é mais desta loja ou você não pode movê-lo. A agenda foi atualizada.";
+      return "Esse agendamento não é mais deste estabelecimento ou você não pode movê-lo. A agenda foi atualizada.";
     default:
       return "Não foi possível mover o agendamento.";
   }
@@ -150,7 +151,7 @@ export function mensagemDoAgendarComPacote(
     case "NAO_AUTORIZADO":
       return "Você não tem permissão para agendar nesta agenda.";
     case "PACOTE_INVALIDO":
-      return "Esse pacote não é deste cliente nesta loja.";
+      return "Esse pacote não é deste cliente neste estabelecimento.";
     case "PACOTE_INATIVO":
       return "Esse pacote não está ativo.";
     case "PACOTE_VENCIDO":
@@ -212,7 +213,10 @@ export function mensagemDoDesfazerChegada(r: RespostaDesfazerChegada): {
     case "MOTIVO_OBRIGATORIO":
       return { ok: false, texto: "Escreva o motivo para desfazer a chegada." };
     case "NAO_ENCONTRADO":
-      return { ok: false, texto: "Só a dona ou a gerência da loja pode desfazer uma chegada." };
+      return {
+        ok: false,
+        texto: "Só a dona ou a gerência do estabelecimento pode desfazer uma chegada.",
+      };
     case "ENCERRADO":
       return {
         ok: false,

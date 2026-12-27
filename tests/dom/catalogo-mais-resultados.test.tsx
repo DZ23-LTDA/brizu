@@ -220,7 +220,7 @@ describe("mostrar mais resultados", () => {
     ]);
     // o cabeçalho muda um instante depois da lista: o resumo do lote chega por efeito
     expect(await screen.findByText("Com horário primeiro em cada grupo carregado")).toBeTruthy();
-    expect(screen.getByText(/^2 de 4 lojas/)).toBeTruthy();
+    expect(screen.getByText(/^2 de 4 estabelecimentos/)).toBeTruthy();
   });
 
   it("perto de mim: pede com a mesma posição, raio e filtros; sair devolve os lotes da cidade", async () => {

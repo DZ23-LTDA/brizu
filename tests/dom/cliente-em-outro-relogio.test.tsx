@@ -110,7 +110,9 @@ describe("cancelar e remarcar na conta", () => {
     render(<AppointmentActions appointment={AG} onChanged={vi.fn()} />);
     fireEvent.click(screen.getByTestId("btn-remarcar"));
     expect(
-      await screen.findByText("horário de Manaus: 09:00 na loja são 10:00 no seu aparelho."),
+      await screen.findByText(
+        "horário de Manaus: 09:00 no estabelecimento são 10:00 no seu aparelho.",
+      ),
     ).toBeTruthy();
     expect((screen.getByTestId("input-nova-data") as HTMLInputElement).value).toBe("2030-11-30");
     expect(m.horarios).toHaveBeenCalledWith({

@@ -222,7 +222,8 @@ function AdminLayout() {
   }
 
   const shopName =
-    shop?.name ?? (loading ? "Carregando..." : precisaEscolher ? "Escolha a loja" : "Painel");
+    shop?.name ??
+    (loading ? "Carregando..." : precisaEscolher ? "Escolha o estabelecimento" : "Painel");
   // selo pelo estado que o banco resolve (cancelado, inadimplente, teste...)
   const estadoDoPlano = useEstadoDoPlano(shop?.id);
   const seloPlano = rotuloDoPlano(estadoDoPlano);
@@ -397,7 +398,8 @@ function AdminLayout() {
                 // (antes caía na "primeira"); a pessoa escolhe no seletor
                 <div className="mb-4 flex flex-wrap items-center gap-3 rounded-md border border-border bg-muted px-4 py-3 text-sm">
                   <span role="status">
-                    Você tem acesso a mais de uma loja. Escolha a loja para continuar:
+                    Você tem acesso a mais de um estabelecimento. Escolha o estabelecimento para
+                    continuar:
                   </span>
                   <ContextSwitcher compact />
                 </div>
@@ -409,7 +411,7 @@ function AdminLayout() {
                   role="alert"
                   className="rounded-md border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm"
                 >
-                  Não foi possível carregar a loja agora.{" "}
+                  Não foi possível carregar o estabelecimento agora.{" "}
                   <button
                     type="button"
                     className="underline"
@@ -422,7 +424,7 @@ function AdminLayout() {
                 <div className="flex justify-center py-12">
                   <Loader2
                     className="h-6 w-6 animate-spin text-muted-foreground"
-                    aria-label="Carregando a loja"
+                    aria-label="Carregando o estabelecimento"
                   />
                 </div>
               ) : (
@@ -430,13 +432,13 @@ function AdminLayout() {
                   role="status"
                   className="rounded-md border border-border bg-muted px-4 py-3 text-sm"
                 >
-                  Nenhuma loja encontrada para a sua conta.{" "}
+                  Nenhum estabelecimento encontrado para a sua conta.{" "}
                   <Link
                     to="/configurar"
                     search={{ passo: undefined, gcal: undefined }}
                     className="underline"
                   >
-                    Cadastrar uma loja
+                    Cadastrar um estabelecimento
                   </Link>
                 </div>
               )}

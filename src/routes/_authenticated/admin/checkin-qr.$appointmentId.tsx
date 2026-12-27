@@ -58,7 +58,7 @@ function CheckinQrPage() {
         return;
       }
       if (!data) {
-        setLido({ chave, apt: null, erro: "Agendamento não encontrado nesta loja." });
+        setLido({ chave, apt: null, erro: "Agendamento não encontrado neste estabelecimento." });
         return;
       }
       // o código só depois de conferido o estabelecimento ativo

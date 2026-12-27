@@ -148,7 +148,7 @@ describe("Comissões do profissional na troca de loja", () => {
     mocks.carregandoLoja = false;
     const Tela = mocks.componente!;
     render(<Tela />);
-    expect(screen.getByRole("status").textContent).toMatch(/nenhuma loja/i);
+    expect(screen.getByRole("status").textContent).toMatch(/nenhum estabelecimento/i);
     expect(screen.queryByText(/carregando/i)).toBeNull();
   });
   it("loja resolvida cujo objeto ainda não chegou não aparece como 'nenhuma loja'", async () => {
@@ -158,7 +158,7 @@ describe("Comissões do profissional na troca de loja", () => {
     mocks.carregandoLoja = false;
     const Tela = mocks.componente!;
     render(<Tela />);
-    expect(screen.queryByText(/nenhuma loja/i)).toBeNull();
+    expect(screen.queryByText(/nenhum estabelecimento/i)).toBeNull();
     // contagens e totais em "…" até chegar
     expect(screen.getAllByText("…").length).toBeGreaterThanOrEqual(4);
     mocks.resolvidaSemObjeto = null;

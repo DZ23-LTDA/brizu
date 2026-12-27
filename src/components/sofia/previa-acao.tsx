@@ -28,7 +28,7 @@ const MOTIVOS: Record<string, string> = {
   ja_usada: "Esta prévia já foi usada. Se precisar, peça à Sofia para preparar de novo.",
   vencida: "A prévia venceu. Peça à Sofia para preparar de novo.",
   nao_encontrada: "Prévia não encontrada para esta conversa.",
-  sem_permissao: "Você não tem mais permissão para esta ação nesta loja.",
+  sem_permissao: "Você não tem mais permissão para esta ação neste estabelecimento.",
   pedido_alterado: "O pedido da prévia não confere. Nada foi feito.",
   confirmacao_indisponivel: "Não foi possível confirmar agora. Nada foi feito.",
   plano_sem_agenda: "A agenda pela Sofia é do plano pago.",
@@ -43,30 +43,31 @@ const MOTIVOS: Record<string, string> = {
     "Esse horário está ocupado na agenda do Google do profissional. Nada foi feito; peça à Sofia outro horário.",
   // fora do expediente da loja: a Sofia nunca marca (20261124002370)
   fora_do_expediente:
-    "Esse horário está fora do expediente da loja. Nada foi feito; peça à Sofia outro horário.",
+    "Esse horário está fora do expediente do estabelecimento. Nada foi feito; peça à Sofia outro horário.",
   // impasse de travas no banco ou profissional trocado no meio: nada gravado
   try_again: "Não deu para concluir agora. Tente de novo.",
-  not_authorized: "Você não tem permissão para esta ação nesta loja.",
+  not_authorized: "Você não tem permissão para esta ação neste estabelecimento.",
   resultado_incerto:
     "Não deu para confirmar se foi feito. Confira na Agenda; se não aparecer, peça à Sofia de novo.",
   resultado_desconhecido:
     "Não deu para confirmar se foi feito. Confira na Agenda; se não aparecer, peça à Sofia de novo.",
-  reschedule_window_closed: "Fora do prazo para remarcar pela política da loja. Fale com a loja.",
+  reschedule_window_closed:
+    "Fora do prazo para remarcar pela política do estabelecimento. Fale com o estabelecimento.",
   prazo_maximo: "Essa data está longe demais. Escolha uma data mais próxima.",
-  shop_read_only: "A loja está em modo somente leitura. Nada foi feito.",
+  shop_read_only: "O estabelecimento está em modo somente leitura. Nada foi feito.",
   invalid_date: "Data ou horário inválido. Peça à Sofia outro horário.",
   invalid_time: "Horário inválido. Peça à Sofia outro horário.",
   servico_mudou:
     "O serviço mudou de preço ou duração depois da prévia. Nada foi feito; peça à Sofia de novo.",
   already_closed: "Este atendimento já não está em aberto. Nada foi feito.",
-  appointment_not_found: "Atendimento não encontrado nesta loja. Nada foi feito.",
-  loja_somente_leitura: "A loja está em modo somente leitura. Nada foi feito.",
+  appointment_not_found: "Atendimento não encontrado neste estabelecimento. Nada foi feito.",
+  loja_somente_leitura: "O estabelecimento está em modo somente leitura. Nada foi feito.",
   pedido_desatualizado:
     "O atendimento mudou depois da prévia (profissional, horário ou situação). Nada foi feito; peça à Sofia de novo.",
   conferencia_indisponivel:
     "Não foi possível conferir o pedido agora. Nada foi feito; peça à Sofia de novo.",
   cancelamento_pelo_cliente_indisponivel:
-    "O cancelamento pelo cliente é feito na área do cliente, com a política da loja. Nada foi feito.",
+    "O cancelamento pelo cliente é feito na área do cliente, com a política do estabelecimento. Nada foi feito.",
 };
 
 function hora(iso: unknown, fuso: string): string {

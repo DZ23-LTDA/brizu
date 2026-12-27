@@ -58,7 +58,7 @@ export async function temVinculoComLoja(
       .maybeSingle(),
   ]);
   if (membro.error || profissionais.error || cliente.error) {
-    throw new Error("Não foi possível conferir o vínculo com a loja.");
+    throw new Error("Não foi possível conferir o vínculo com o estabelecimento.");
   }
   if (membro.data === true || cliente.data) return true;
   const linhas = (profissionais.data ?? []) as Array<{ shop_id: string; active: boolean }>;

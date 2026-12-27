@@ -32,7 +32,7 @@ function HelpPage() {
         <Card
           icon={MessageCircle}
           title="WhatsApp"
-          desc="Conecte o número da loja para enviar confirmações e lembretes automáticos."
+          desc="Conecte o número do estabelecimento para enviar confirmações e lembretes automáticos."
         />
         <Card
           icon={FileText}

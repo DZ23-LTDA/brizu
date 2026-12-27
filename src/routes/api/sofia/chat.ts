@@ -1114,7 +1114,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
                     return {
                       status: "error",
                       error:
-                        "Você não tem permissão para enviar WhatsApp por esta loja nesta conversa.",
+                        "Você não tem permissão para enviar WhatsApp por este estabelecimento nesta conversa.",
                     };
                   }
                   if (msg === "sofia_confirmacao_conteudo_invalido") {

@@ -30,7 +30,7 @@ export const MOTIVO_AMBIGUO = "ambiguo_com_ficha_estrangeira";
  * orquestrador, 2026-12-10).
  */
 export const MENSAGEM_ENCAMINHADO_PARA_EQUIPE =
-  "Vou passar seu atendimento para a equipe da loja, que te responde por aqui em breve.";
+  "Vou passar seu atendimento para a equipe do estabelecimento, que te responde por aqui em breve.";
 
 /** Resposta quando nem o encaminhamento pôde ser gravado: não promete nada. */
 export const MENSAGEM_TENTE_DE_NOVO =
@@ -45,7 +45,7 @@ export const MOTIVO_LOJA_SOMENTE_LEITURA = "loja_somente_leitura";
  * encaminhamento falhar.
  */
 export const MENSAGEM_LOJA_SEM_AGENDAMENTO =
-  "No momento a loja não está recebendo agendamentos por aqui. Fale direto com a loja.";
+  "No momento o estabelecimento não está recebendo agendamentos por aqui. Fale direto com o estabelecimento.";
 
 export async function fichaPeloWhatsApp(
   shopId: string,

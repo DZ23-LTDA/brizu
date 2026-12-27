@@ -113,7 +113,9 @@ async function avisoSemHorario() {
       onConfirmar={() => {}}
     />,
   );
-  await screen.findByText(/Sua loja ainda não tem horário de funcionamento cadastrado\./);
+  await screen.findByText(
+    /Seu estabelecimento ainda não tem horário de funcionamento cadastrado\./,
+  );
 }
 
 describe("aviso de conflito com a agenda do Google", () => {
@@ -140,7 +142,9 @@ describe("aviso de conflito com a agenda do Google", () => {
 
   it("fora do expediente (20261124002370): o texto do expediente, não o do Google", () => {
     render(<Tela motivo="expediente" onConfirmar={() => {}} onCancelar={() => {}} />);
-    expect(screen.getByText(/Esse horário está fora do expediente da loja\./)).toBeTruthy();
+    expect(
+      screen.getByText(/Esse horário está fora do expediente do estabelecimento\./),
+    ).toBeTruthy();
     expect(screen.queryByText(/agenda do Google/)).toBeNull();
     expect(screen.getByRole("button", { name: "Mover mesmo assim" })).toBeTruthy();
   });
@@ -195,7 +199,9 @@ describe("aviso de conflito com a agenda do Google", () => {
         onConfirmar={() => {}}
       />,
     );
-    await screen.findByText(/Sua loja ainda não tem horário de funcionamento cadastrado\./);
+    await screen.findByText(
+      /Seu estabelecimento ainda não tem horário de funcionamento cadastrado\./,
+    );
     // o caminho por papel carrega sob demanda
     const link = await screen.findByRole("link", { name: "Cadastrar o horário de funcionamento" });
     expect(link.getAttribute("href")).toBe(LINK_DO_EXPEDIENTE);
@@ -227,7 +233,7 @@ describe("aviso de conflito com a agenda do Google", () => {
     pessoa.roles = roles;
     pessoa.active = active;
     await avisoSemHorario();
-    await screen.findByText(/Peça a quem administra a loja para cadastrar o horário\./);
+    await screen.findByText(/Peça a quem administra o estabelecimento para cadastrar o horário\./);
     expect(screen.queryByRole("link")).toBeNull();
     // a confirmação continua valendo
     expect(screen.getByRole("button", { name: "Marcar mesmo assim" })).toBeTruthy();
@@ -269,7 +275,9 @@ describe("aviso de conflito com a agenda do Google", () => {
     );
     await waitFor(() => expect(banco.lojas).toEqual(["loja-a"]));
     await new Promise((r) => setTimeout(r, 10));
-    expect(screen.getByText(/Esse horário está fora do expediente da loja\./)).toBeTruthy();
+    expect(
+      screen.getByText(/Esse horário está fora do expediente do estabelecimento\./),
+    ).toBeTruthy();
     expect(screen.queryByText(/ainda não tem horário de funcionamento/)).toBeNull();
     expect(screen.queryByRole("link")).toBeNull();
   });
@@ -297,7 +305,9 @@ describe("aviso de conflito com a agenda do Google", () => {
       await new Promise((r) => setTimeout(r, 10));
       expect(screen.queryByText(/ainda não tem horário de funcionamento/)).toBeNull();
       expect(screen.queryByRole("link")).toBeNull();
-      expect(screen.getByText(/Esse horário está fora do expediente da loja\./)).toBeTruthy();
+      expect(
+        screen.getByText(/Esse horário está fora do expediente do estabelecimento\./),
+      ).toBeTruthy();
       banco.falha = null;
     },
   );

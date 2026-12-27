@@ -159,7 +159,7 @@ describe("/app/perfil: telefone", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Trocar telefone" }));
     await waitFor(() =>
       expect(screen.getByRole("status").textContent).toBe(
-        "Telefone trocado. As mensagens da loja passam a ir para este número.",
+        "Telefone trocado. As mensagens do estabelecimento passam a ir para este número.",
       ),
     );
     expect((screen.getByLabelText("Telefone") as HTMLInputElement).value).toBe("61911112222");
@@ -197,7 +197,7 @@ describe("/app/perfil: telefone", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Trocar telefone" }));
     await waitFor(() =>
       expect(screen.getByRole("status").textContent).toBe(
-        "Telefone da conta trocado. O cadastro em uma das lojas ainda mostra o número antigo; a loja vai conferir.",
+        "Telefone da conta trocado. O cadastro em um dos estabelecimentos ainda mostra o número antigo; o estabelecimento vai conferir.",
       ),
     );
   });
@@ -209,7 +209,7 @@ describe("/app/perfil: telefone", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Trocar telefone" }));
     await waitFor(() =>
       expect(screen.getByRole("status").textContent).toBe(
-        "Telefone da conta trocado. Não conseguimos conferir o cadastro na loja agora; recarregue a página daqui a pouco.",
+        "Telefone da conta trocado. Não conseguimos conferir o cadastro no estabelecimento agora; recarregue a página daqui a pouco.",
       ),
     );
   });
@@ -247,7 +247,7 @@ describe("/app/perfil: telefone", () => {
     fireEvent.click(botao);
     await waitFor(() =>
       expect(screen.getByRole("status").textContent).toBe(
-        "Telefone da conta trocado. Não conseguimos conferir o cadastro na loja agora; recarregue a página daqui a pouco.",
+        "Telefone da conta trocado. Não conseguimos conferir o cadastro no estabelecimento agora; recarregue a página daqui a pouco.",
       ),
     );
     expect((screen.getByLabelText("Telefone") as HTMLInputElement).value).toBe("61999990000");

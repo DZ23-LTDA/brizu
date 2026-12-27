@@ -39,7 +39,7 @@ export const inviteShopMember = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     if (!(await ehDonaPrincipal(context, data.shopId))) {
-      throw new Error("forbidden: apenas o dono da loja pode conceder acesso");
+      throw new Error("forbidden: apenas o dono do estabelecimento pode conceder acesso");
     }
     const { emitirConviteDeEquipe } = await import("@/lib/loja/convite-de-equipe.server");
     const r = await emitirConviteDeEquipe({
@@ -79,7 +79,7 @@ export const cancelarConvite = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     if (!(await ehDonaPrincipal(context, data.shopId))) {
-      throw new Error("forbidden: apenas o dono da loja cancela convites");
+      throw new Error("forbidden: apenas o dono do estabelecimento cancela convites");
     }
     const { cancelarConviteDeEquipe } = await import("@/lib/loja/convite-de-equipe.server");
     return {

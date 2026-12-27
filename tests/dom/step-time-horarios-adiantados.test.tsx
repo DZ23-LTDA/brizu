@@ -59,7 +59,9 @@ describe("etapa de horário com pedido adiantado", () => {
       adiantados.adiantar(PEDIDO, async () => resposta("09:00"));
       abrir(adiantados, "America/Manaus");
       expect(
-        await screen.findByText("horário de Manaus: 09:00 na loja são 10:00 no seu aparelho."),
+        await screen.findByText(
+          "horário de Manaus: 09:00 no estabelecimento são 10:00 no seu aparelho.",
+        ),
       ).toBeTruthy();
     } finally {
       aparelho.mockRestore();

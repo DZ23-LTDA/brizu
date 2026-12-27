@@ -72,7 +72,7 @@ describe("useCurrentShop sem o fallback da primeira loja", () => {
     const { result } = renderHook(() => useCurrentShop("pessoa-2", "shop-b"));
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.shop).toBeNull();
-    expect(result.current.error).toBe("sem acesso a esta loja");
+    expect(result.current.error).toBe("sem acesso a este estabelecimento");
     expect(tabelas()).toContain("shop_members");
     expect(tabelas()).not.toContain("shops");
   });

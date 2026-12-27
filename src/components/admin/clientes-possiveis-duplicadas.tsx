@@ -87,7 +87,7 @@ export function ClientesPossiveisDuplicadas({
         Estas fichas dividem um telefone ou têm um número que o sistema não aceita.{" "}
         {podeCorrigir
           ? "Dê o número certo a cada uma: o grupo sai da lista sozinho quando nenhum número se repete."
-          : "Peça à gestão da loja para corrigir o telefone de cada uma: o grupo sai da lista sozinho quando nenhum número se repete."}{" "}
+          : "Peça à gestão do estabelecimento para corrigir o telefone de cada uma: o grupo sai da lista sozinho quando nenhum número se repete."}{" "}
         Juntar fichas da mesma pessoa ainda não está disponível.
       </p>
       <ul className="space-y-4">

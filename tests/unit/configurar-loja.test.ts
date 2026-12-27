@@ -261,7 +261,7 @@ describe("assistente: falha ao ler o horário não vira 'sem horário'", () => {
 describe("assistente: loja com todos os dias fechados", () => {
   it("oferece manter a loja fechada, sem impor (toda loja nasce assim)", () => {
     const tela = readFileSync("src/routes/_authenticated/configurar.tsx", "utf8");
-    expect(tela).toContain('setResumoAtual("loja fechada todos os dias");');
+    expect(tela).toContain('setResumoAtual("estabelecimento fechado todos os dias");');
   });
   it("a verificação pós-deploy da faxina usa o segredo do Vault e exige 200", () => {
     const v = readFileSync("scripts/verificar-faxina-deploy.mjs", "utf8");

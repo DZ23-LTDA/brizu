@@ -115,7 +115,7 @@ function erroDoDisparo(mensagem: string): Error {
     return new Error("forbidden: only shop owners, admins or managers can manage campaigns");
   }
   if (mensagem.includes("campaign_plan_access_restricted")) {
-    return new Error("O plano da loja não permite disparar campanhas agora.");
+    return new Error("O plano do estabelecimento não permite disparar campanhas agora.");
   }
   if (mensagem.includes("campaign_status_not_startable")) {
     return new Error("Status atual não permite envio.");

@@ -126,7 +126,7 @@ function TemplatesPanel({ shopId }: { shopId: string }) {
         .select("id")
         .maybeSingle();
       if (error) throw error;
-      if (!data) throw new Error("Modelo não encontrado nesta loja");
+      if (!data) throw new Error("Modelo não encontrado neste estabelecimento");
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["wa-templates", shopId] }),
   });
@@ -141,7 +141,7 @@ function TemplatesPanel({ shopId }: { shopId: string }) {
         .select("id")
         .maybeSingle();
       if (error) throw error;
-      if (!data) throw new Error("Modelo não encontrado nesta loja");
+      if (!data) throw new Error("Modelo não encontrado neste estabelecimento");
     },
     onSuccess: () => {
       toast.success("Removido");
@@ -310,7 +310,7 @@ function AutoRepliesPanel({ shopId }: { shopId: string }) {
         .select("id")
         .maybeSingle();
       if (error) throw error;
-      if (!data) throw new Error("Regra não encontrada nesta loja");
+      if (!data) throw new Error("Regra não encontrada neste estabelecimento");
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["wa-auto", shopId] }),
   });
@@ -325,7 +325,7 @@ function AutoRepliesPanel({ shopId }: { shopId: string }) {
         .select("id")
         .maybeSingle();
       if (error) throw error;
-      if (!data) throw new Error("Regra não encontrada nesta loja");
+      if (!data) throw new Error("Regra não encontrada neste estabelecimento");
     },
     onSuccess: () => {
       toast.success("Removido");

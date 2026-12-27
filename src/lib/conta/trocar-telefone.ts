@@ -31,18 +31,18 @@ export const MENSAGEM_SEM_REDE = "Sem conexão com a internet. Confira a rede e 
  * neutra, com um caminho de ajuda (R031).
  */
 export const MENSAGEM_NUMERO_NAO_PODE =
-  "Não foi possível usar este número. Confira se digitou certo; se continuar, fale com a loja onde você é atendido.";
+  "Não foi possível usar este número. Confira se digitou certo; se continuar, fale com o estabelecimento onde você é atendido.";
 /**
  * Vincular (R031): o Auth trocou o telefone sem mandar código (confirmação
  * automática de telefone, que o passo 0.6 do deploy bloqueia em produção); o
  * banco não prova nem liga nada assim, e não há como confirmar por esta tela.
  */
 export const MENSAGEM_VINCULO_SEM_CODIGO =
-  "Não conseguimos confirmar o número por SMS, e os seus cadastros não foram ligados. Fale com a loja onde você é atendido.";
+  "Não conseguimos confirmar o número por SMS, e os seus cadastros não foram ligados. Fale com o estabelecimento onde você é atendido.";
 
 /** Avisos de /app/perfil depois de vincular os cadastros pelo telefone (R031). */
 export const AVISO_VINCULO_NENHUM =
-  "Telefone confirmado, mas nenhum cadastro com este número foi ligado. Se você é cliente de uma loja, peça para ela conferir o seu cadastro.";
+  "Telefone confirmado, mas nenhum cadastro com este número foi ligado. Se você é cliente de um estabelecimento, peça para ele conferir o seu cadastro.";
 export const AVISO_VINCULO_A_CONFIRMAR =
   "Telefone confirmado. O seu cadastro aparece aqui depois que o estabelecimento confirmar que é seu.";
 export const AVISO_VINCULO_SEM_CONFERIR =
@@ -56,11 +56,12 @@ const ESPERA_MAXIMA_S = 600;
 export const TAMANHO_DO_CODIGO = 6;
 
 /** Avisos de /app/perfil depois do código certo (R111). */
-export const AVISO_TROCADO = "Telefone trocado. As mensagens da loja passam a ir para este número.";
+export const AVISO_TROCADO =
+  "Telefone trocado. As mensagens do estabelecimento passam a ir para este número.";
 export const AVISO_CONFLITO =
-  "Telefone da conta trocado. O cadastro em uma das lojas ainda mostra o número antigo; a loja vai conferir.";
+  "Telefone da conta trocado. O cadastro em um dos estabelecimentos ainda mostra o número antigo; o estabelecimento vai conferir.";
 export const AVISO_SEM_CONFERIR =
-  "Telefone da conta trocado. Não conseguimos conferir o cadastro na loja agora; recarregue a página daqui a pouco.";
+  "Telefone da conta trocado. Não conseguimos conferir o cadastro no estabelecimento agora; recarregue a página daqui a pouco.";
 
 type NumeroNovo =
   | { ok: true; nacional: string; paraOAuth: string }

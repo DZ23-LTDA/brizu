@@ -36,7 +36,7 @@ function AnalyticsPage() {
     { label: "ARR", value: brl(data.arr_cents) },
     { label: "ARPU", value: brl(data.arpu_cents) },
     { label: "LTV (estimado)", value: brl(data.ltv_cents) },
-    { label: "GMV 30d (lojas)", value: brl(data.gmv_30d_cents) },
+    { label: "GMV 30d (estabelecimentos)", value: brl(data.gmv_30d_cents) },
     { label: "Taxa de cancelamento", value: `${data.churn_rate_30d.toFixed(1)}%` },
     { label: "Teste → pago", value: `${data.trial_conversion_rate.toFixed(1)}%` },
     { label: "Novos 30d", value: `${data.growth.new_30d} (vs ${data.growth.new_prev_30d})` },

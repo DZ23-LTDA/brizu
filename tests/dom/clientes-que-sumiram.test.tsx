@@ -159,7 +159,9 @@ describe("F27-5: aba Sumiram", () => {
     expect(await screen.findByRole("heading", { name: "Pessoa 1" })).toBeTruthy();
     expect(screen.getByText("Última visita há 60 dias: Corte com Mateo.")).toBeTruthy();
     expect(
-      screen.getByText("Primeira visita há 100 dias: vale o padrão da loja, de 45 dias."),
+      screen.getByText(
+        "Primeira visita há 100 dias: vale o padrão do estabelecimento, de 45 dias.",
+      ),
     ).toBeTruthy();
     expect(screen.getByText(/^Oi, Pessoa! Aqui é a equipe de Loja A\. Faz 60 dias/)).toBeTruthy();
     const links = screen.getAllByRole("link");

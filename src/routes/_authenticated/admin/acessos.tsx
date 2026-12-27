@@ -180,7 +180,7 @@ function AcessosPage() {
     } catch (e) {
       toast.error(
         (e as Error).message?.includes("forbidden")
-          ? "Apenas o dono da loja pode conceder acesso."
+          ? "Apenas o dono do estabelecimento pode conceder acesso."
           : mensagemDeErroParaTela(e, "Não foi possível enviar o convite."),
       );
     } finally {

@@ -177,7 +177,8 @@ const ABAS: Aba[] = [
       {
         icone: MapPin,
         titulo: "Endereço e mapa",
-        texto: "Com o endereço da loja cadastrado, o lembrete leva o link de rota até ela.",
+        texto:
+          "Com o endereço do estabelecimento cadastrado, o lembrete leva o link de rota até ele.",
         selo: "No lembrete",
       },
       {
@@ -857,7 +858,7 @@ function Balao({ de, children }: { de: "cliente" | "loja"; children: ReactNode }
         )}
       >
         {/* quem fala, para o leitor de tela (na tela, o lado e a cor dizem isso) */}
-        <span className="sr-only">{de === "cliente" ? "Cliente: " : "Loja: "}</span>
+        <span className="sr-only">{de === "cliente" ? "Cliente: " : "Estabelecimento: "}</span>
         {children}
       </p>
     </div>
@@ -1095,7 +1096,7 @@ const PAPEIS = [
     icone: Heart,
     papel: "Clientes",
     texto:
-      "Agendam pelo link da loja ou pelo Brizu, e recebem a confirmação e o lembrete no WhatsApp.",
+      "Agendam pelo link do estabelecimento ou pelo Brizu, e recebem a confirmação e o lembrete no WhatsApp.",
   },
 ];
 

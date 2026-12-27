@@ -174,7 +174,7 @@ export const platformListarPedidosDeExclusao = createServerFn({ method: "POST" }
 
 /** Respostas de concluir_pedido_de_exclusao que impedem apagar a conta. */
 const IMPEDIMENTOS: Record<string, string> = {
-  loja: "A conta ainda é dona de um estabelecimento: transfira ou encerre a loja antes de concluir.",
+  loja: "A conta ainda é dona de um estabelecimento: transfira o estabelecimento ou encerre-o antes de concluir.",
   assinatura:
     "Há assinatura Stripe que ainda não está encerrada: cancele-a imediatamente no Stripe e espere a confirmação (canceled).",
   concessao: "A conta concedeu assinaturas como administradora: reatribua as concessões antes.",

@@ -33,7 +33,7 @@ export const FAQ_HOME: { q: string; a: string }[] = [
   {
     // Sofia atendendo no WhatsApp só volta a ser anunciada depois do I1
     q: "Como o Brizu lembra meus clientes?",
-    a: "Pelo WhatsApp que você conectar: o cliente recebe a confirmação do horário e lembretes automáticos antes do atendimento, com o link do mapa quando o endereço da sua loja está cadastrado.",
+    a: "Pelo WhatsApp que você conectar: o cliente recebe a confirmação do horário e lembretes automáticos antes do atendimento, com o link do mapa quando o endereço do seu estabelecimento está cadastrado.",
   },
 ];
 
@@ -93,7 +93,7 @@ export const FAQ: { q: string; a: string }[] = [
   },
   {
     q: "Como pagar a comissão de cada profissional automaticamente?",
-    a: "O Brizu calcula a comissão de cada profissional por serviço e mostra o que está pendente e o que já foi pago. O pagamento online vai para a conta da loja; o repasse aos profissionais é feito pela loja.",
+    a: "O Brizu calcula a comissão de cada profissional por serviço e mostra o que está pendente e o que já foi pago. O pagamento online vai para a conta do estabelecimento; o repasse aos profissionais é feito pelo estabelecimento.",
   },
   {
     q: "Como fazer meu salão aparecer no Google?",

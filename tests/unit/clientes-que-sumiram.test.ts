@@ -97,11 +97,11 @@ describe("critério à vista", () => {
       criterio(
         cliente({ visitas: 1, ciclo_proprio: false, ciclo_dias: 25, dias_desde_primeira: 100 }),
       ),
-    ).toBe("Primeira visita há 100 dias: vale o padrão da loja, de 25 dias.");
+    ).toBe("Primeira visita há 100 dias: vale o padrão do estabelecimento, de 25 dias.");
   });
   it("duas visitas também usam o padrão da loja", () => {
     expect(criterio(cliente({ visitas: 2, ciclo_proprio: false, ciclo_dias: 45 }))).toBe(
-      "2 visitas: vale o padrão da loja, de 45 dias.",
+      "2 visitas: vale o padrão do estabelecimento, de 45 dias.",
     );
   });
 });

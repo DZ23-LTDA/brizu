@@ -188,7 +188,9 @@ describe("o que a tela lê continua chegando", () => {
     });
     expect(JSON.stringify(limpo)).not.toMatch(/policy|clients/);
     expect(mensagemDeErroParaTela(limpo)).toMatch(/regularizado pela dona/);
-    expect(mensagemDeErroParaTela(limpo, undefined, { publico: true })).toMatch(/Fale com a loja/);
+    expect(mensagemDeErroParaTela(limpo, undefined, { publico: true })).toMatch(
+      /Fale com o estabelecimento/,
+    );
   });
 
   it("loja em modo de leitura marcada só no detalhe não vira falta de permissão", () => {

@@ -200,7 +200,7 @@ describe("Trocar telefone: número novo", () => {
     const alerta = (await screen.findByRole("alert")).textContent ?? "";
     expect(alerta).toBe(MENSAGEM_NUMERO_NAO_PODE);
     expect(alerta).not.toMatch(/outra conta|já está|cadastrad/i);
-    expect(alerta).toContain("fale com a loja");
+    expect(alerta).toContain("fale com o estabelecimento");
     expect(screen.getByLabelText("Número novo")).toBeTruthy();
   });
 

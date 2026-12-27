@@ -156,7 +156,7 @@ function PagamentoDoAgendamentoPage() {
         fase: "erro",
         mensagem:
           codigo === "TOKEN_INVALIDO"
-            ? "O prazo deste navegador acabou. Se você já pagou, o pagamento fica registrado no estabelecimento: peça o comprovante a ele ou entre na sua conta. Para pagar, peça um novo link à loja."
+            ? "O prazo deste navegador acabou. Se você já pagou, o pagamento fica registrado no estabelecimento: peça o comprovante a ele ou entre na sua conta. Para pagar, peça um novo link ao estabelecimento."
             : "Não foi possível consultar o pagamento agora.",
       });
     } finally {
@@ -258,7 +258,7 @@ function PagamentoDoAgendamentoPage() {
             <Estado
               icone="alerta"
               titulo="Abra o pagamento pelo mesmo navegador"
-              texto="Não encontramos o agendamento nesta janela. Se você agendou em outro aparelho ou fechou o navegador, peça à loja um novo link de pagamento."
+              texto="Não encontramos o agendamento nesta janela. Se você agendou em outro aparelho ou fechou o navegador, peça ao estabelecimento um novo link de pagamento."
             />
           ) : tela.fase === "erro" ? (
             <Estado icone="alerta" titulo="Algo não saiu como esperado" texto={tela.mensagem} />
@@ -278,13 +278,13 @@ function PagamentoDoAgendamentoPage() {
             <Estado
               icone="alerta"
               titulo="Pagamento contestado"
-              texto="O pagamento deste agendamento foi contestado junto ao banco. Fale com a loja."
+              texto="O pagamento deste agendamento foi contestado junto ao banco. Fale com o estabelecimento."
             />
           ) : situacao === "estornado" ? (
             <Estado
               icone="alerta"
               titulo="Pagamento devolvido"
-              texto="O valor deste agendamento foi estornado. Fale com a loja se tiver dúvidas."
+              texto="O valor deste agendamento foi estornado. Fale com o estabelecimento se tiver dúvidas."
             />
           ) : esperando ? (
             <Estado
@@ -339,7 +339,7 @@ function PagamentoDoAgendamentoPage() {
 
           {semCobranca ? (
             <p className="text-sm text-muted-foreground">
-              Esta loja não cobra este agendamento online: o pagamento é feito no local.
+              Este estabelecimento não cobra este agendamento online: o pagamento é feito no local.
             </p>
           ) : null}
 

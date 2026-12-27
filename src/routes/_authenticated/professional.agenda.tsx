@@ -443,13 +443,15 @@ function ProAgenda() {
       {precisaEscolher && (
         // você atende em mais de uma loja e nenhuma está escolhida: a tela não adivinha
         <Card className="flex flex-wrap items-center gap-3 p-4 text-sm">
-          <span role="status">Você atende em mais de uma loja. Escolha a loja para continuar:</span>
+          <span role="status">
+            Você atende em mais de um estabelecimento. Escolha o estabelecimento para continuar:
+          </span>
           <ContextSwitcher compact />
         </Card>
       )}
       {semLoja && (
         <Card role="status" className="p-4 text-sm">
-          Nenhuma loja encontrada para o seu perfil de profissional.
+          Nenhum estabelecimento encontrado para o seu perfil de profissional.
         </Card>
       )}
       <div className="flex flex-wrap items-center justify-between gap-3">

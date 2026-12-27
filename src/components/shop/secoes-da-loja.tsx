@@ -333,8 +333,8 @@ export function FidelidadeDaLoja({ recompensas }: { recompensas: RecompensaPubli
         Fidelidade
       </TituloDaSecao>
       <p className="mt-2 text-sm text-muted-foreground">
-        Recompensas do programa de fidelidade desta loja. Pergunte no atendimento como acumular
-        pontos e quais condições valem para você.
+        Recompensas do programa de fidelidade deste estabelecimento. Pergunte no atendimento como
+        acumular pontos e quais condições valem para você.
       </p>
       <ul className="mt-4 divide-y divide-border border-y border-border">
         {recompensas.map((r, i) => {

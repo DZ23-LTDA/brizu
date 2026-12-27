@@ -95,7 +95,7 @@ describe("resumo no passo dos dados", () => {
   it("previsão incerta também guarda a altura (o aviso não encolhe o bloco)", async () => {
     consulta.resposta = { falhou: true };
     render(dados);
-    const aviso = await screen.findByText(/Se esta loja cobrar online/);
+    const aviso = await screen.findByText(/Se este estabelecimento cobrar online/);
     expect(aviso.parentElement?.className).toContain("min-h-[3.9rem]");
   });
 

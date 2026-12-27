@@ -506,7 +506,7 @@ export function HumanAlertCenter() {
     mutationFn: (id: string) =>
       shopId
         ? assumeFn({ data: { conversationId: id, shopId } })
-        : Promise.reject(new Error("A loja ainda não carregou. Tente de novo.")),
+        : Promise.reject(new Error("O estabelecimento ainda não carregou. Tente de novo.")),
     onMutate: (id: string) => {
       dismissAlertsFor(id);
     },

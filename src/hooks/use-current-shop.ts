@@ -59,13 +59,13 @@ export function useCurrentShop(userId: string | null | undefined, activeShopId: 
       if (cancelled) return;
       if (mErr) {
         setShop(null);
-        setError(mensagemDeErroParaTela(mErr, "Não foi possível carregar a loja."));
+        setError(mensagemDeErroParaTela(mErr, "Não foi possível carregar o estabelecimento."));
         setLoading(false);
         return;
       }
       if (!membership) {
         setShop(null);
-        setError("sem acesso a esta loja");
+        setError("sem acesso a este estabelecimento");
         setLoading(false);
         return;
       }
@@ -77,7 +77,9 @@ export function useCurrentShop(userId: string | null | undefined, activeShopId: 
         .maybeSingle();
       if (cancelled) return;
       setShop((s as unknown as Shop | null) ?? null);
-      setError(sErr ? mensagemDeErroParaTela(sErr, "Não foi possível carregar a loja.") : null);
+      setError(
+        sErr ? mensagemDeErroParaTela(sErr, "Não foi possível carregar o estabelecimento.") : null,
+      );
       setLoading(false);
     })();
     return () => {

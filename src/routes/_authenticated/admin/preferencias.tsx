@@ -131,7 +131,7 @@ function PreferenciasPage() {
           </div>
           <p className="text-xs text-muted-foreground">
             Define qual estabelecimento a Sofia e o painel admin usam quando você tem acesso a mais
-            de uma loja.
+            de um.
           </p>
           <div className="space-y-2">
             <Label className="text-sm">Selecionar empresa</Label>

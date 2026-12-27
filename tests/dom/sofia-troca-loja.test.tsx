@@ -148,7 +148,9 @@ describe("Sofia na troca de loja", () => {
 
     mocks.shop = { id: "shop-b" };
     rerender();
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/outra loja/i));
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toMatch(/outro estabelecimento/i),
+    );
     expect(mocks.leituras).toBe(1);
     const campo = screen.getByPlaceholderText(/pergunte algo/i) as HTMLInputElement;
     expect(campo.value).toBe("");
@@ -161,7 +163,9 @@ describe("Sofia na troca de loja", () => {
     mocks.shop = { id: "shop-b" };
     mocks.lojaDaThread = null;
     montar();
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/outra loja/i));
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toMatch(/outro estabelecimento/i),
+    );
     expect(mocks.leituras).toBe(0);
   });
   it("papel da loja por precedência fixa: dona vence profissional, mesmo com plataforma na lista", async () => {
@@ -193,7 +197,9 @@ describe("Sofia na troca de loja", () => {
     mocks.ativo = { kind: "platform", role: "super_admin", shopId: null };
     mocks.contextos = [{ kind: "platform", role: "super_admin", shopId: null }];
     montar();
-    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/escolha a loja/i));
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toMatch(/escolha o estabelecimento/i),
+    );
     expect(mocks.leituras).toBe(0);
   });
   it("sem loja e sem plataforma: pede a loja e não carrega nada", async () => {
@@ -201,7 +207,9 @@ describe("Sofia na troca de loja", () => {
     mocks.lojaDaThread = null;
     mocks.contextos = CONTEXTOS_PADRAO;
     montar();
-    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/escolha a loja/i));
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toMatch(/escolha o estabelecimento/i),
+    );
     expect(mocks.leituras).toBe(0);
   });
   it("conversa de plataforma não abre na tela da loja, mesmo com plataforma ativa", async () => {
@@ -213,7 +221,9 @@ describe("Sofia na troca de loja", () => {
       { kind: "admin", role: "owner", shopId: "shop-a" },
     ];
     montar();
-    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/outra loja/i));
+    await waitFor(() =>
+      expect(screen.getByRole("alert").textContent).toMatch(/outro estabelecimento/i),
+    );
     expect(mocks.leituras).toBe(0);
   });
   it("não envia enquanto o histórico ainda está carregando", async () => {

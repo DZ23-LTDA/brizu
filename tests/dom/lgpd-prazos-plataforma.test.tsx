@@ -111,7 +111,7 @@ describe("PrazosDeRetencao", () => {
     fireEvent.change(campo, { target: { value: "72" } });
     fireEvent.click(screen.getByRole("button", { name: "Aprovar 72 meses" }));
     const dialogo = await screen.findByRole("alertdialog");
-    expect(within(dialogo).getByText(/apagado de vez, em todas as lojas/)).toBeTruthy();
+    expect(within(dialogo).getByText(/apagado de vez, em todos os estabelecimentos/)).toBeTruthy();
     expect(mocks.definir).not.toHaveBeenCalled();
     fireEvent.click(within(dialogo).getByRole("button", { name: "Aprovar prazo" }));
     await waitFor(() =>

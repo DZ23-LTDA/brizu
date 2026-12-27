@@ -85,10 +85,10 @@ export function CartaoBaixarMeusDados() {
       <div>
         <h2 className="font-semibold">Seus dados</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Baixe um arquivo com sua conta, seus cadastros nas lojas, agendamentos, pagamentos,
-          anamnese, fichas técnicas, fotos, conversas de WhatsApp e o que a assistente calculou
-          sobre você. Ele pode ter dados de saúde: guarde com cuidado. Notas internas das lojas,
-          senhas e dados de outras pessoas não entram.
+          Baixe um arquivo com sua conta, seus cadastros nos estabelecimentos, agendamentos,
+          pagamentos, anamnese, fichas técnicas, fotos, conversas de WhatsApp e o que a assistente
+          calculou sobre você. Ele pode ter dados de saúde: guarde com cuidado. Notas internas dos
+          estabelecimentos, senhas e dados de outras pessoas não entram.
         </p>
       </div>
       <Button
@@ -113,7 +113,7 @@ export function CartaoBaixarMeusDados() {
         {estado.tipo === "pronto" && (
           <p className="text-muted-foreground">
             {estado.vazio
-              ? "Arquivo baixado. Sua conta ainda não tem cadastro em loja nem agendamentos, então ele tem só os dados da conta."
+              ? "Arquivo baixado. Sua conta ainda não tem cadastro em nenhum estabelecimento nem agendamentos, então ele tem só os dados da conta."
               : "Arquivo baixado. Procure por ele na pasta de downloads do aparelho."}
           </p>
         )}

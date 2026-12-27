@@ -123,7 +123,8 @@ function FuncionamentoPage() {
           <>
             {semHorario && (
               <p className="text-sm text-muted-foreground">
-                Nenhum horário cadastrado ainda. Abra os dias em que a loja atende e salve.
+                Nenhum horário cadastrado ainda. Abra os dias em que o estabelecimento atende e
+                salve.
               </p>
             )}
             <HorarioDaSemana

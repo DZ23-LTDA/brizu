@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// Assistente "Configure sua loja", passo 4 (contato, endereço e fotos): o campo
+// Assistente "Configure seu estabelecimento", passo 4 (contato, endereço e fotos): o campo
 // faltando aparecia só num aviso passageiro que sumia antes de a dona ler
 // (PLANO-BRIZU 2.3). Agora a mensagem fica na tela, o campo é marcado e recebe
 // o foco, e nada é gravado.
@@ -126,8 +126,8 @@ describe("Assistente, passo 4: campo faltando fica na tela", () => {
       fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     });
     const alerta = screen.getByRole("alert");
-    expect(alerta.textContent).toBe("Informe o telefone ou WhatsApp da loja com DDD.");
-    const tel = screen.getByLabelText(/telefone ou whatsapp da loja/i);
+    expect(alerta.textContent).toBe("Informe o telefone ou WhatsApp do estabelecimento com DDD.");
+    const tel = screen.getByLabelText(/telefone ou whatsapp do estabelecimento/i);
     expect(tel.getAttribute("aria-invalid")).toBe("true");
     expect(tel.getAttribute("aria-describedby")).toBe(alerta.id);
     expect(document.activeElement).toBe(tel);
@@ -137,7 +137,7 @@ describe("Assistente, passo 4: campo faltando fica na tela", () => {
 
   it("telefone certo e UF inválida: a mensagem troca e aponta a UF", async () => {
     await irAoPassoDoContato();
-    fireEvent.change(screen.getByLabelText(/telefone ou whatsapp da loja/i), {
+    fireEvent.change(screen.getByLabelText(/telefone ou whatsapp do estabelecimento/i), {
       target: { value: "(61) 99999-9999" },
     });
     fireEvent.change(screen.getByLabelText(/endereço \(rua/i), {
@@ -164,7 +164,7 @@ describe("Assistente, passo 4: campo faltando fica na tela", () => {
       fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
     });
     expect(screen.getByRole("alert")).toBeTruthy();
-    fireEvent.change(screen.getByLabelText(/telefone ou whatsapp da loja/i), {
+    fireEvent.change(screen.getByLabelText(/telefone ou whatsapp do estabelecimento/i), {
       target: { value: "(61) 99999-9999" },
     });
     fireEvent.change(screen.getByLabelText(/endereço \(rua/i), {

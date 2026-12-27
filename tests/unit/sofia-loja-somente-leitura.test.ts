@@ -73,7 +73,7 @@ function motivoDoLog(): unknown {
 describe("frase da Sofia na loja somente leitura", () => {
   it("é a combinada e não revela plano nem cobrança", () => {
     expect(MENSAGEM_LOJA_SEM_AGENDAMENTO).toBe(
-      "No momento a loja não está recebendo agendamentos por aqui. Fale direto com a loja.",
+      "No momento o estabelecimento não está recebendo agendamentos por aqui. Fale direto com o estabelecimento.",
     );
     expect(MENSAGEM_LOJA_SEM_AGENDAMENTO).not.toMatch(REVELA);
     expect(CODIGO_SHOP_READ_ONLY).toBe("shop_read_only");

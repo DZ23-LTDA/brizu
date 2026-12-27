@@ -59,7 +59,7 @@ beforeEach(() => {
 async function abrirLoja() {
   montar(Sofia);
   await screen.findByRole("option", { name: "Loja Prova" });
-  fireEvent.change(screen.getByLabelText("Loja"), { target: { value: LOJA } });
+  fireEvent.change(screen.getByLabelText("Estabelecimento"), { target: { value: LOJA } });
   await screen.findByText("Sem pausa agora");
 }
 

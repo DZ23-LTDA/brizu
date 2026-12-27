@@ -32,7 +32,7 @@ function LembretesPage() {
       title="Lembretes"
       description={
         papelNaLoja && soLeitura
-          ? `${DESCRICAO} Só a gestão da loja cria e altera os lembretes.`
+          ? `${DESCRICAO} Só a gestão do estabelecimento cria e altera os lembretes.`
           : DESCRICAO
       }
       table="appointment_reminders"

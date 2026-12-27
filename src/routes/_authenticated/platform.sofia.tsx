@@ -72,7 +72,9 @@ function SofiaOpsPage() {
     <div className="space-y-6">
       <header>
         <h1 className="text-2xl font-bold">Sofia Operations (M19)</h1>
-        <p className="text-sm text-muted-foreground">Threads, ações e controle de IA por loja.</p>
+        <p className="text-sm text-muted-foreground">
+          Threads, ações e controle de IA por estabelecimento.
+        </p>
       </header>
 
       {error && (
@@ -101,12 +103,12 @@ function SofiaOpsPage() {
       <Card className="p-4 space-y-3">
         <div className="flex flex-wrap items-center gap-3">
           <select
-            aria-label="Loja"
+            aria-label="Estabelecimento"
             className="rounded-md border border-input bg-background px-3 py-2 text-sm any-pointer-coarse:min-h-11"
             value={shopId}
             onChange={(e) => setShopId(e.target.value)}
           >
-            <option value="">Todas as lojas</option>
+            <option value="">Todos os estabelecimentos</option>
             {shops.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.name}

@@ -92,8 +92,8 @@ export function FeriadosDaLoja({ shopId, anoInicial }: { shopId: string; anoInic
           </h2>
           <p className="text-sm text-muted-foreground">
             {podeEditar || !resposta
-              ? "Escolha em quais feriados a loja fecha. Nesses dias ninguém consegue agendar."
-              : "Só a gestão da loja muda os feriados. Aqui você vê em quais a loja fecha."}
+              ? "Escolha em quais feriados o estabelecimento fecha. Nesses dias ninguém consegue agendar."
+              : "Só a gestão do estabelecimento muda os feriados. Aqui você vê em quais o estabelecimento fecha."}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -180,7 +180,7 @@ export function FeriadosDaLoja({ shopId, anoInicial }: { shopId: string; anoInic
                     <Switch
                       checked={f.fechado}
                       disabled={!f.podeFechar || salvando || carregando}
-                      aria-label={`Fechar a loja em ${rotulo}`}
+                      aria-label={`Fechar o estabelecimento em ${rotulo}`}
                       onCheckedChange={(v) => void aplicar([f.data], v)}
                     />
                   )}

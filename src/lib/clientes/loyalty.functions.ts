@@ -160,7 +160,7 @@ async function exigirGestaoDaLoja(
 ): Promise<void> {
   const { data: gestor, error } = await conferencia;
   if (error || gestor !== true) {
-    throw new Error("Só a dona, o admin ou o gerente da loja mexem nas recompensas.");
+    throw new Error("Só a dona, o admin ou o gerente do estabelecimento mexem nas recompensas.");
   }
 }
 // Nova recompensa: a validação por TIPO é do servidor (o formulário é só
@@ -283,7 +283,8 @@ export const createLoyaltyReward = createServerFn({ method: "POST" })
         .eq("active", true)
         .maybeSingle();
       if (sErr) throw new Error(sErr.message);
-      if (!servico) throw new Error("Escolha um serviço ativo desta loja para o brinde.");
+      if (!servico)
+        throw new Error("Escolha um serviço ativo deste estabelecimento para o brinde.");
     }
 
     const { data: row, error } = await admin
@@ -321,6 +322,6 @@ export const setRewardMinTier = createServerFn({ method: "POST" })
       .eq("shop_id", data.shopId)
       .select("id");
     if (error) throw new Error(error.message);
-    if (!rows?.length) throw new Error("Recompensa não encontrada nesta loja.");
+    if (!rows?.length) throw new Error("Recompensa não encontrada neste estabelecimento.");
     return { ok: true };
   });

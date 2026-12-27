@@ -152,13 +152,13 @@ export function mensagemDaVendaDePacote(code: string): string {
     case "forbidden":
       return "Só a dona ou a gerência pode vender pacote.";
     case "read_only":
-      return "A loja está em modo leitura (plano vencido): não dá para vender agora.";
+      return "O estabelecimento está em modo leitura (plano vencido): não dá para vender agora.";
     case "caixa_fechado":
       return "Para vender em dinheiro, abra o caixa primeiro.";
     case "pacote_indisponivel":
       return "Esse pacote não está mais à venda.";
     case "cliente_nao_encontrado":
-      return "Cliente não encontrado nesta loja.";
+      return "Cliente não encontrado neste estabelecimento.";
     case "forma_de_pagamento_invalida":
       return "Escolha a forma de pagamento.";
     case "formas_nao_somam":

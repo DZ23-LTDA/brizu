@@ -101,7 +101,7 @@ function AuthenticatedLayout() {
         // o aviso fica durante a releitura, com o botão desabilitado
         <AvisoDeErro
           className="m-3"
-          mensagem="Não foi possível carregar todas as suas lojas e perfis. Algumas opções podem estar faltando."
+          mensagem="Não foi possível carregar todos os seus estabelecimentos e perfis. Algumas opções podem estar faltando."
           onTentar={recarregarContextos}
           tentando={ctxLoading}
         />

@@ -65,7 +65,7 @@ async function abrir() {
       <Pagina />
     </QueryClientProvider>,
   );
-  return screen.findByRole("region", { name: "Lojas da plataforma" });
+  return screen.findByRole("region", { name: "Estabelecimentos da plataforma" });
 }
 
 describe("Plataforma: tabela de lojas", () => {

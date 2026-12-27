@@ -202,7 +202,7 @@ function PaymentsPage() {
           role="alert"
           className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm"
         >
-          Só a dona da loja vê os pagamentos.
+          Só a dona do estabelecimento vê os pagamentos.
         </div>
       ) : isError ? (
         <div
@@ -225,8 +225,8 @@ function PaymentsPage() {
         >
           <p className="font-medium">Total indisponível</p>
           <p className="mt-1 text-muted-foreground">
-            Há comanda fechada sem a data de fechamento nesta loja, e o total ficaria menor que o
-            real. Fale com o suporte para corrigir a data dessa comanda.
+            Há comanda fechada sem a data de fechamento neste estabelecimento, e o total ficaria
+            menor que o real. Fale com o suporte para corrigir a data dessa comanda.
           </p>
         </div>
       ) : (

@@ -53,8 +53,9 @@ export function mensagemDoErro(
   // incluir item é INSERT direto: a RLS recusa (42501) tanto quem não é da equipe
   // quanto a loja somente leitura (dz23_write_gate), sem dizer qual
   if (erro?.code === "42501" && acao === "incluir_item")
-    return "Não foi possível incluir o item: sem permissão nesta loja ou a loja está em modo somente leitura.";
-  if (erro?.code === "42501") return `Você não tem permissão para ${VERBO[acao]} nesta loja.`;
+    return "Não foi possível incluir o item: sem permissão neste estabelecimento ou o estabelecimento está em modo somente leitura.";
+  if (erro?.code === "42501")
+    return `Você não tem permissão para ${VERBO[acao]} neste estabelecimento.`;
   // incluir item numa comanda que fechou nesse meio-tempo: o gatilho de comanda
   // aberta recusa antes da política ("comanda is not open")
   if (/comanda is not open/i.test(erro?.message ?? "")) return MOTIVOS.comanda_nao_esta_aberta!;

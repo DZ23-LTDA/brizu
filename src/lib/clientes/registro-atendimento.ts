@@ -147,7 +147,8 @@ const TEXTO_DA_RECUSA: Record<string, string> = {
   SEM_SESSAO: "Sua sessão acabou. Entre de novo para ver o registro.",
   NAO_ENCONTRADO: "Não encontramos este atendimento para o seu acesso.",
   SEM_PERMISSAO: "Seu acesso não permite registrar este atendimento.",
-  LOJA_SOMENTE_LEITURA: "A loja está em modo leitura: o registro pode ser lido, não alterado.",
+  LOJA_SOMENTE_LEITURA:
+    "O estabelecimento está em modo leitura: o registro pode ser lido, não alterado.",
   CLIENTE_ARQUIVADO: "Este cliente está arquivado. Reative o cliente para registrar.",
   CURSOR_INVALIDO: "A lista mudou. Atualize a tela e tente de novo.",
   CLIENTE_ANONIMIZADO:

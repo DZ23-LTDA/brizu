@@ -52,7 +52,7 @@ describe("promessas honestas", () => {
     const home = ler("src/routes/index.tsx");
     expect(home).not.toMatch(/Confirmação na hora/i);
     expect(home).toContain(
-      "A loja recebe o pedido na hora e você acompanha o horário por um link.",
+      "O estabelecimento recebe o pedido na hora e você acompanha o horário por um link.",
     );
   });
 

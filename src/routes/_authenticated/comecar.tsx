@@ -233,7 +233,10 @@ function ComecarPage() {
         setErro(
           error.message.includes("shops_slug_nao_reservado")
             ? "Esse endereço é reservado do site. Escolha outro (ex.: o nome da empresa)."
-            : mensagemDeErroParaTela(error, "Não foi possível criar a loja. Tente de novo."),
+            : mensagemDeErroParaTela(
+                error,
+                "Não foi possível criar o estabelecimento. Tente de novo.",
+              ),
         );
         return;
       }

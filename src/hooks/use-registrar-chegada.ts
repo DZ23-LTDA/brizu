@@ -33,7 +33,7 @@ export function useRegistrarChegada(
                 ? MENSAGEM_LOJA_SOMENTE_LEITURA
                 : r.code === "SEM_SESSAO"
                   ? "Sua sessão expirou. Entre de novo para registrar a chegada."
-                  : "Esse agendamento não é mais desta loja. A lista foi atualizada.",
+                  : "Esse agendamento não é mais deste estabelecimento. A lista foi atualizada.",
         );
       }
     } catch {

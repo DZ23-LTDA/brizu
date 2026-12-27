@@ -30,9 +30,9 @@ type Loja = {
 
 /** Por que o aceite não é oferecido (o banco recusaria). */
 const MOTIVO: Record<string, string> = {
-  equipe: "Você faz parte da equipe desta loja, então o aceite não é oferecido aqui.",
+  equipe: "Você faz parte da equipe deste estabelecimento, então o aceite não é oferecido aqui.",
   telefone_nao_confirmado:
-    "Para ligar, o telefone do seu cadastro nesta loja precisa estar confirmado na sua conta, com o código recebido no próprio número.",
+    "Para ligar, o telefone do seu cadastro neste estabelecimento precisa estar confirmado na sua conta, com o código recebido no próprio número.",
 };
 
 type Estado = { tipo: "carregando" } | { tipo: "erro" } | { tipo: "pronto"; lojas: Loja[] };
@@ -99,8 +99,8 @@ export function CartaoAvisosEOfertas() {
       <div>
         <h2 className="font-semibold">Avisos e ofertas</h2>
         <p className="mt-1 text-xs text-muted-foreground">
-          Você escolhe, loja por loja, quem pode mandar ofertas. Começa desligado. Mensagens sobre
-          os seus horários não dependem desta escolha.
+          Você escolhe, estabelecimento por estabelecimento, quem pode mandar ofertas. Começa
+          desligado. Mensagens sobre os seus horários não dependem desta escolha.
         </p>
       </div>
       <div aria-live="polite" className="text-sm">
@@ -125,7 +125,7 @@ export function CartaoAvisosEOfertas() {
         )}
         {estado.tipo === "pronto" && estado.lojas.length === 0 && (
           <p className="text-muted-foreground">
-            Você ainda não tem cadastro em nenhuma loja, então não há o que escolher.
+            Você ainda não tem cadastro em nenhum estabelecimento, então não há o que escolher.
           </p>
         )}
         {estado.tipo === "pronto" && estado.lojas.length > 0 && (

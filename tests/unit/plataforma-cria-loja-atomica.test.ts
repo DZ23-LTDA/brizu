@@ -219,7 +219,7 @@ describe("platformCreateShopWizard (atômica e idempotente)", () => {
       data: { ok: true, status: "CONCLUIDA", shop_id: null, slug: "x", owner_id: "d" },
       error: null,
     };
-    await expect(criar()).rejects.toThrow(/foi removida/);
+    await expect(criar()).rejects.toThrow(/foi removido/);
     expect(estado.rpcs.map((x) => x.nome)).toEqual(["brizu_plataforma_iniciar_loja"]);
   });
 

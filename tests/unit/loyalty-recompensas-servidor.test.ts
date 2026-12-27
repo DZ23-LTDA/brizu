@@ -159,10 +159,10 @@ describe("createLoyaltyReward", () => {
 
   it("serviço de outra loja (ou inativo) é recusado e nada é gravado", async () => {
     await expect(criar(LOJA_A, { kind: "service", serviceId: SERVICO_B })).rejects.toThrow(
-      /serviço ativo desta loja/,
+      /serviço ativo deste estabelecimento/,
     );
     await expect(criar(LOJA_A, { kind: "service", serviceId: SERVICO_INATIVO_A })).rejects.toThrow(
-      /serviço ativo desta loja/,
+      /serviço ativo deste estabelecimento/,
     );
     expect(insercoes()).toEqual([]);
   });
@@ -302,7 +302,7 @@ describe("setRewardMinTier", () => {
 
   it("recompensa de outra loja não muda (nenhuma linha casa)", async () => {
     await expect(mudar(LOJA_A, RECOMPENSA_B, "bronze")).rejects.toThrow(
-      /não encontrada nesta loja/,
+      /não encontrada neste estabelecimento/,
     );
   });
 

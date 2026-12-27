@@ -37,9 +37,9 @@ const TOKEN = process.env.E2E_AGENDA_TOKEN ?? "";
 type Loja = "Com" | "Sem";
 type Papel = "Dono" | "Recepção";
 const SEM_HORARIO = /ainda não tem horário de funcionamento cadastrado/i;
-const PECA = "Peça a quem administra a loja para cadastrar o horário.";
+const PECA = "Peça a quem administra o estabelecimento para cadastrar o horário.";
 const LINK_HORARIO = /cadastrar o horário de funcionamento/i;
-const FORA = /fora do expediente da loja/i;
+const FORA = /fora do expediente do estabelecimento/i;
 const GOOGLE = /ocupado na agenda do Google/i;
 
 /**

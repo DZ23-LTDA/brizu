@@ -235,7 +235,7 @@ function AtendimentoPage() {
     ? conversaDaLoja.isError
       ? "Não foi possível conferir esta conversa agora. Tente de novo em instantes."
       : "Ainda conferindo esta conversa. Tente de novo em instantes."
-    : "Essa conversa não é da loja atual. Selecione de novo.";
+    : "Essa conversa não é do estabelecimento atual. Selecione de novo.";
   // Conferência viva (lida no momento do uso, não no render que começou a ação):
   // o envio de mídia passa por awaits antes de chamar o servidor.
   const conversaLiberadaRef = useRef<string | null>(null);
@@ -343,7 +343,7 @@ function AtendimentoPage() {
       }
       // pedida antes de uma troca de loja: descartada, com aviso
       if (geracaoRef.current !== input.geracao) {
-        toast.message("Sugestão descartada: a loja foi trocada depois do pedido.");
+        toast.message("Sugestão descartada: o estabelecimento foi trocado depois do pedido.");
         return;
       }
       const chave = chaveDoRascunho(input.shopId, input.conversationId);

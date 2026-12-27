@@ -37,11 +37,11 @@ type LojaDaEquipe = { timeZone: string; podeEditar: boolean };
 async function lojaDaEquipe(ctx: Contexto, shopId: string): Promise<LojaDaEquipe> {
   const papel = async (fn: "is_shop_staff" | "is_shop_manager") => {
     const { data, error } = await ctx.supabase.rpc(fn, { _shop_id: shopId, _user_id: ctx.userId });
-    if (error) throw new Error("Não foi possível conferir seu acesso a esta loja.");
+    if (error) throw new Error("Não foi possível conferir seu acesso a este estabelecimento.");
     return data === true;
   };
   if (!(await papel("is_shop_staff")))
-    throw new Error("Você não tem acesso aos feriados desta loja.");
+    throw new Error("Você não tem acesso aos feriados deste estabelecimento.");
   const podeEditar = await papel("is_shop_manager");
   const { data: loja, error } = await ctx.supabase
     .from("shops")
@@ -49,18 +49,18 @@ async function lojaDaEquipe(ctx: Contexto, shopId: string): Promise<LojaDaEquipe
     .eq("id", shopId)
     .maybeSingle();
   const timeZone = (loja as { timezone?: string | null } | null)?.timezone?.trim() || "";
-  if (error || !timeZone) throw new Error("Configure o fuso horário da loja primeiro.");
+  if (error || !timeZone) throw new Error("Configure o fuso horário do estabelecimento primeiro.");
   try {
     new Intl.DateTimeFormat("en-US", { timeZone }).format();
   } catch {
-    throw new Error("Configure o fuso horário da loja primeiro.");
+    throw new Error("Configure o fuso horário do estabelecimento primeiro.");
   }
   return { timeZone, podeEditar };
 }
 
 async function lojaDaGestao(ctx: Contexto, shopId: string): Promise<LojaDaEquipe> {
   const loja = await lojaDaEquipe(ctx, shopId);
-  if (!loja.podeEditar) throw new Error("Só a gestão da loja pode mudar os feriados.");
+  if (!loja.podeEditar) throw new Error("Só a gestão do estabelecimento pode mudar os feriados.");
   return loja;
 }
 
@@ -79,7 +79,8 @@ async function diaLocal(data: string, timeZone: string): Promise<[string, string
   const { addLocalDays, zonedLocalEpoch } = await import("../../availability.server");
   const ini = zonedLocalEpoch(data, "00:00", timeZone);
   const fim = zonedLocalEpoch(addLocalDays(data, 1), "00:00", timeZone);
-  if (ini === null || fim === null || fim <= ini) throw new Error("Data fora do fuso da loja.");
+  if (ini === null || fim === null || fim <= ini)
+    throw new Error("Data fora do fuso do estabelecimento.");
   return [new Date(ini).toISOString(), new Date(fim).toISOString()];
 }
 
@@ -138,7 +139,7 @@ async function gravarDiasFechados(
       error.message.includes("shop_read_only")
         ? "Sua conta está em modo de leitura: escolha um plano para mudar a agenda."
         : error.message.includes("day_already_closed")
-          ? "A loja já está fechada nesse dia (feriado ou outro dia fechado)."
+          ? "O estabelecimento já está fechado nesse dia (feriado ou outro dia fechado)."
           : fechado
             ? "Não foi possível fechar a agenda nesses dias."
             : "Não foi possível reabrir a agenda nesses dias.",
@@ -299,7 +300,7 @@ async function municipioDaLoja(
     .select("codigo_ibge")
     .eq("id", shopId)
     .maybeSingle();
-  if (error) throw new Error("Não foi possível ler o município da loja.");
+  if (error) throw new Error("Não foi possível ler o município do estabelecimento.");
   const codigo = (loja as { codigo_ibge?: number | null } | null)?.codigo_ibge ?? null;
   if (!codigo) return null;
   const { data: m, error: erroM } = await ctx.supabase
@@ -307,7 +308,7 @@ async function municipioDaLoja(
     .select("codigo_ibge, nome, uf")
     .eq("codigo_ibge", codigo)
     .maybeSingle();
-  if (erroM) throw new Error("Não foi possível ler o município da loja.");
+  if (erroM) throw new Error("Não foi possível ler o município do estabelecimento.");
   return m ? { codigo: m.codigo_ibge, nome: m.nome, uf: m.uf } : null;
 }
 
@@ -451,13 +452,17 @@ export const definirDiasFechados = createServerFn({ method: "POST" })
       });
     } else if (data.tipo === "regional") {
       const municipio = await municipioDaLoja(ctx, data.shopId);
-      if (!municipio) throw new Error("Escolha o município da loja em Configurações primeiro.");
+      if (!municipio)
+        throw new Error("Escolha o município do estabelecimento em Configurações primeiro.");
       const porData = new Map(
         (await regionaisDaLoja(ctx, data.ano, municipio)).map((f) => [f.data, f]),
       );
       itens = [...new Set(data.datas)].map((d) => {
         const f = porData.get(d);
-        if (!f) throw new Error("Data não é feriado da cidade ou do estado da loja neste ano.");
+        if (!f)
+          throw new Error(
+            "Data não é feriado da cidade ou do estado do estabelecimento neste ano.",
+          );
         return { data: d, reason: marcaRegional(d), title: `Feriado: ${f.nome}`.slice(0, 100) };
       });
     } else {

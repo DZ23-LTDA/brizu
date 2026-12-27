@@ -204,7 +204,7 @@ for (const tema of TEMAS)
         await dialogo.getByRole("button", { name: "Salvar" }).click();
         const aviso = page.getByRole("alertdialog", { name: "Marcar mesmo assim?" });
         await expect(aviso).toBeVisible({ timeout: 30_000 });
-        await expect(aviso).toContainText(/fora do expediente da loja/i);
+        await expect(aviso).toContainText(/fora do expediente do estabelecimento/i);
         await capturar(page, l, tema, "agenda", "aviso-fora-do-expediente", aviso);
         await aviso.getByRole("button", { name: "Voltar" }).click();
         await expect(aviso).toBeHidden();

@@ -125,7 +125,9 @@ describe("Avisos e ofertas no perfil (F27-8)", () => {
   it("conta sem cadastro em loja", async () => {
     banco.lojas = [];
     render(<CartaoAvisosEOfertas />);
-    expect(await screen.findByText(/ainda não tem cadastro em nenhuma loja/)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/ainda não tem cadastro em nenhum estabelecimento/),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
   });
 

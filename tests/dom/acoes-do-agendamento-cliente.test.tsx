@@ -78,14 +78,17 @@ describe("remarcar pelo app", () => {
     fireEvent.click(screen.getByText("12:00"));
     await waitFor(() =>
       expect(m.erro).toHaveBeenCalledWith(
-        "Está perto demais do horário para remarcar pelo app. Fale com a loja ou cancele.",
+        "Está perto demais do horário para remarcar pelo app. Fale com o estabelecimento ou cancele.",
       ),
     );
     expect(onChanged).not.toHaveBeenCalled();
   });
 
   it.each([
-    ["shop_read_only", "A loja não está aceitando alterações pelo app agora. Fale com a loja."],
+    [
+      "shop_read_only",
+      "O estabelecimento não está aceitando alterações pelo app agora. Fale com o estabelecimento.",
+    ],
     [
       "already_closed",
       "Este agendamento já foi encerrado ou já passou e não pode mais ser alterado.",

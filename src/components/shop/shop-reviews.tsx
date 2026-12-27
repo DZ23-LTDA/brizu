@@ -528,7 +528,7 @@ export function ShopReviews({
         aberto={confirmandoRemocao}
         onFechar={() => setConfirmandoRemocao(false)}
         titulo="Remover sua avaliação?"
-        descricao="Sua avaliação e a nota que você deu a esta loja deixam de aparecer. Você pode escrever outra depois."
+        descricao="Sua avaliação e a nota que você deu a este estabelecimento deixam de aparecer. Você pode escrever outra depois."
         rotuloConfirmar="Remover avaliação"
         onConfirmar={remove}
         mensagemDoErro={(e) => mensagemDeErroParaTela(e, undefined, { publico: true })}

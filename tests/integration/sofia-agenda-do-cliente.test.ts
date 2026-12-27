@@ -64,7 +64,7 @@ describe("Sofia: cancelar e remarcar", () => {
     responde(motivo);
     const r = await agirPelaProposta(EU, "m-1", 0);
     expect(r).toMatchObject({ ok: false, error: "precisa_da_equipe" });
-    expect((r as { message: string }).message).toContain("equipe da loja");
+    expect((r as { message: string }).message).toContain("equipe do estabelecimento");
     expect(equipe).toHaveBeenCalledWith("loja-1", "conv-1", motivo);
   });
 
@@ -72,7 +72,7 @@ describe("Sofia: cancelar e remarcar", () => {
     equipe.mockResolvedValue(false);
     responde("janela");
     const r = (await agirPelaProposta(EU, "m-1", 0)) as { message: string };
-    expect(r.message).not.toContain("equipe da loja");
+    expect(r.message).not.toContain("equipe do estabelecimento");
   });
 
   it("loja sem plano: frase neutra da loja", async () => {

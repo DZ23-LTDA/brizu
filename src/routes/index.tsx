@@ -131,7 +131,7 @@ const PASSOS = [
   },
   {
     titulo: "Pedido enviado",
-    texto: "A loja recebe o pedido na hora e você acompanha o horário por um link.",
+    texto: "O estabelecimento recebe o pedido na hora e você acompanha o horário por um link.",
   },
 ];
 

@@ -114,7 +114,7 @@ export const getCancellationPolicy = createServerFn({ method: "POST" })
         shop_id: data.shopId,
         code: lida.error.code,
       });
-      throw new Error("Não foi possível ler a política de cancelamento desta loja.");
+      throw new Error("Não foi possível ler a política de cancelamento deste estabelecimento.");
     }
     if (escrita.error) {
       logger.warn("[protecao] dz23_can_write falhou", {

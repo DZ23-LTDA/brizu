@@ -121,8 +121,8 @@ export function ConfirmarConflitoGoogle({
           <AlertDialogDescription>
             {semHorario && lojaId ? (
               <>
-                Sua loja ainda não tem horário de funcionamento cadastrado. Até cadastrar, todo
-                horário conta como fora do expediente e a Sofia não marca nada.{" "}
+                Seu estabelecimento ainda não tem horário de funcionamento cadastrado. Até
+                cadastrar, todo horário conta como fora do expediente e a Sofia não marca nada.{" "}
                 {/* o caminho certo para cada papel: quem abre Configurações recebe o
                     link; os demais (ex.: recepção), quem procurar */}
                 <Suspense fallback={null}>

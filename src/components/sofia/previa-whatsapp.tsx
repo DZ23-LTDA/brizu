@@ -18,7 +18,7 @@ const MOTIVOS: Record<string, string> = {
   ja_usada: "Esta prévia já foi usada. Se nada chegou, peça à Sofia para preparar de novo.",
   vencida: "A prévia venceu. Peça à Sofia para preparar de novo.",
   nao_encontrada: "Prévia não encontrada para esta conversa.",
-  sem_permissao: "Você não tem mais permissão para enviar por esta loja.",
+  sem_permissao: "Você não tem mais permissão para enviar por este estabelecimento.",
   conteudo_alterado: "O conteúdo da prévia não confere. Nada foi enviado.",
   confirmacao_indisponivel: "Não foi possível confirmar agora. Nada foi enviado.",
   numero_saiu_da_conta:

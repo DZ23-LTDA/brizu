@@ -119,7 +119,7 @@ async function repetirQuatroSemanas(page: Page, hora: "10:00" | "15:00", confirm
   const datas = repetir.getByRole("list", { name: "Datas da repetição" }).getByRole("listitem");
   await expect(datas).toHaveCount(4, { timeout: 30_000 });
   await expect(datas.nth(0)).toContainText("Livre.");
-  await expect(datas.nth(1)).toContainText("Não será criada: feriado, loja fechada.");
+  await expect(datas.nth(1)).toContainText("Não será criada: feriado, estabelecimento fechado.");
   await expect(datas.nth(2)).toContainText("Atenção: compromisso na agenda do Google.");
   await expect(datas.nth(3)).toContainText(
     "Não será criada: o profissional já tem atendimento nesse horário.",
@@ -144,7 +144,7 @@ async function repetirQuatroSemanas(page: Page, hora: "10:00" | "15:00", confirm
     repetir.getByRole("list", { name: "Agendamentos criados" }).getByRole("listitem"),
   ).toHaveCount(confirmarGoogle ? 2 : 1);
   const fora = repetir.getByRole("list", { name: "Datas que ficaram de fora" });
-  await expect(fora).toContainText("feriado, loja fechada");
+  await expect(fora).toContainText("feriado, estabelecimento fechado");
   await expect(fora).toContainText("o profissional já tem atendimento nesse horário");
   if (confirmarGoogle) {
     await expect(fora.getByRole("listitem")).toHaveCount(2);

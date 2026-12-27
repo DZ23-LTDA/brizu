@@ -206,7 +206,7 @@ function IntegrationCenterPage() {
           fuso={relogioDaLoja(shop)}
           icon={<Contact className="h-5 w-5" aria-hidden="true" />}
           name="Google Contatos"
-          description="Cada cliente novo vira um contato na conta Google do dono da loja, com nome e telefone."
+          description="Cada cliente novo vira um contato na conta Google do dono do estabelecimento, com nome e telefone."
           state={googleContacts}
           action={<Link to="/admin/profissionais">Conectar em Profissionais</Link>}
         />

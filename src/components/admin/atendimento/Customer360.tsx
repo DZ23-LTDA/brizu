@@ -131,7 +131,7 @@ export function Customer360({ conv, shopId, onAnalyze, analyzing }: Customer360P
         <h4 className="text-xs font-bold text-muted-foreground">Status CRM</h4>
         {!conv.client_id ? (
           <p className="text-xs text-muted-foreground">
-            Contato ainda sem cadastro de cliente nesta loja.
+            Contato ainda sem cadastro de cliente neste estabelecimento.
           </p>
         ) : crm.isLoading ? (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">

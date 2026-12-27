@@ -47,7 +47,7 @@ export const REAL_FEATURES: FeatureMetadata[] = [
     id: "whatsapp",
     title: "WhatsApp Integrado",
     description:
-      "Conecte o WhatsApp da loja pela API oficial da Meta ou por QR Code. Confirmações e lembretes saem sozinhos.",
+      "Conecte o WhatsApp do estabelecimento pela API oficial da Meta ou por QR Code. Confirmações e lembretes saem sozinhos.",
     icon: MessageCircle,
     status: "IMPLEMENTED",
     internalRoute: "/admin/whatsapp",

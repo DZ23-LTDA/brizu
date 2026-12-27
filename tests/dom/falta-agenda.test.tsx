@@ -307,7 +307,7 @@ describe("Agenda: arrastar (mover) pela função do banco", () => {
     await act(async () => {
       fireEvent.click(mover);
     });
-    await screen.findByText(/Esse horário está fora do expediente da loja\./);
+    await screen.findByText(/Esse horário está fora do expediente do estabelecimento\./);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Mover mesmo assim" }));
     });
@@ -332,7 +332,7 @@ describe("Agenda: arrastar (mover) pela função do banco", () => {
     await act(async () => {
       fireEvent.click(mover);
     });
-    await screen.findByText(/Esse horário está fora do expediente da loja\./);
+    await screen.findByText(/Esse horário está fora do expediente do estabelecimento\./);
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
     });

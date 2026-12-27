@@ -187,7 +187,7 @@ function GaleriaPage() {
     if (erroFotos) {
       // falha de leitura NÃO é galeria vazia: avisa e deixa as gravações de foto
       // bloqueadas (fotosCarregadas falso) até uma leitura dar certo
-      toast.error("Não foi possível carregar as fotos desta loja. Recarregue a página.");
+      toast.error("Não foi possível carregar as fotos deste estabelecimento. Recarregue a página.");
     } else {
       const resolved = await resolveMany((data ?? []) as Omit<Photo, "resolvedUrl">[]);
       if (!carga.vale()) return;
@@ -202,7 +202,9 @@ function GaleriaPage() {
     if (!carga.vale()) return;
     if (erroCoordenadas) {
       // sem as coordenadas reais o salvar fica bloqueado; diz por quê
-      toast.error("Não foi possível carregar a localização desta loja. Recarregue a página.");
+      toast.error(
+        "Não foi possível carregar a localização deste estabelecimento. Recarregue a página.",
+      );
     }
     if (s) {
       setLat(s.latitude != null ? String(s.latitude) : "");
@@ -277,7 +279,7 @@ function GaleriaPage() {
   // quem chama é o ConfirmarAcao: a falha sobe e aparece dentro do diálogo
   async function remove(p: Photo) {
     if (!shop || !fotosCarregadas) {
-      throw new ErroComMensagemPronta("A lista mudou de loja. Confira e tente de novo.");
+      throw new ErroComMensagemPronta("A lista mudou de estabelecimento. Confira e tente de novo.");
     }
     // apaga a linha só se ela for da loja em vigor (o id pode ser de uma lista
     // antiga); o arquivo só sai depois, e só se a linha era mesmo desta loja
@@ -289,7 +291,7 @@ function GaleriaPage() {
       .select("id");
     if (error) throw error;
     if (!apagadas?.length)
-      throw new ErroComMensagemPronta("A lista mudou de loja. Confira e tente de novo.");
+      throw new ErroComMensagemPronta("A lista mudou de estabelecimento. Confira e tente de novo.");
     if (p.storage_path) {
       const { error: erroArquivo } = await supabase.storage
         .from("shop-assets")
@@ -577,8 +579,8 @@ function GaleriaPage() {
         titulo="Remover esta foto?"
         descricao={
           fotoParaRemover?.caption
-            ? `A foto “${fotoParaRemover.caption}” sai da galeria pública da loja.`
-            : "A foto sai da galeria pública da loja."
+            ? `A foto “${fotoParaRemover.caption}” sai da galeria pública do estabelecimento.`
+            : "A foto sai da galeria pública do estabelecimento."
         }
         rotuloConfirmar="Remover foto"
         onConfirmar={() => (fotoParaRemover ? remove(fotoParaRemover) : undefined)}

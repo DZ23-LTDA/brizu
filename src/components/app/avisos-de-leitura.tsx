@@ -20,7 +20,7 @@ export function FalhaAoCarregar({ oQue, onTentar }: { oQue: string; onTentar: ()
 export function SemNomeDaLoja({ onTentar }: { onTentar: () => void }) {
   return (
     <p className="text-sm text-muted-foreground" role="status">
-      O nome da loja não carregou agora.{" "}
+      O nome do estabelecimento não carregou agora.{" "}
       <Button variant="link" className="h-auto p-0 any-pointer-coarse:min-h-11" onClick={onTentar}>
         Tentar de novo
       </Button>

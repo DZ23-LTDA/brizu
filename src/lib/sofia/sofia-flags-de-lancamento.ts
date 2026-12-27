@@ -31,7 +31,7 @@ type OpcaoDaSofia = {
 export const FLAGS_DA_SOFIA = [
   {
     nome: "SOFIA_BRIEFING_ENABLED",
-    liga: "Monta um resumo estável da loja (dados básicos, profissionais, serviços) e o registra no rastro.",
+    liga: "Monta um resumo estável do estabelecimento (dados básicos, profissionais, serviços) e o registra no rastro.",
     grupo: "contexto",
     lancamento: false,
     emHomologacao: false,
@@ -66,7 +66,7 @@ export const FLAGS_DA_SOFIA = [
   },
   {
     nome: "SOFIA_TURN_CACHE",
-    liga: "Guarda por pouco tempo dados estáveis da loja entre as mensagens da mesma conversa.",
+    liga: "Guarda por pouco tempo dados estáveis do estabelecimento entre as mensagens da mesma conversa.",
     grupo: "cache",
     lancamento: false,
     emHomologacao: false,

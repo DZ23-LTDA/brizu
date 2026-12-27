@@ -153,13 +153,13 @@ describe("Configurações: Salvar tudo só com o formulário desta loja", () => 
     m.shop = loja("b");
     rerender(<Pagina />);
     await waitFor(() => expect(salvar().disabled).toBe(true));
-    expect(screen.getByText(/carregando as configurações desta loja/i)).toBeTruthy();
+    expect(screen.getByText(/carregando as configurações deste estabelecimento/i)).toBeTruthy();
     fireEvent.click(salvar());
     expect(m.info).not.toHaveBeenCalled();
     expect(m.updates).toHaveLength(0);
     await liberar();
     await waitFor(() => expect(salvar().disabled).toBe(false));
-    expect(screen.queryByText(/carregando as configurações desta loja/i)).toBeNull();
+    expect(screen.queryByText(/carregando as configurações deste estabelecimento/i)).toBeNull();
   }, 60_000);
 
   it("se a carga falha, o botão segue desabilitado e diz que é preciso recarregar", async () => {

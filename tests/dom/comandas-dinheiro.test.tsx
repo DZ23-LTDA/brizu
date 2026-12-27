@@ -654,7 +654,7 @@ describe("Comandas: abrir, cancelar e remover item pelas RPCs (R28)", () => {
     fireEvent.click(await screen.findByRole("button", { name: /nova comanda/i }));
     await waitFor(() =>
       expect(mocks.erro).toHaveBeenCalledWith(
-        "Você não tem permissão para abrir a comanda nesta loja.",
+        "Você não tem permissão para abrir a comanda neste estabelecimento.",
       ),
     );
     expect(String(mocks.erro.mock.calls.at(-1)?.[0])).not.toMatch(/permission denied/);
@@ -718,7 +718,7 @@ describe("Comandas: abrir, cancelar e remover item pelas RPCs (R28)", () => {
     fireEvent.click(screen.getByRole("button", { name: /avulso/i }));
     await waitFor(() =>
       expect(mocks.erro).toHaveBeenCalledWith(
-        "Não foi possível incluir o item: sem permissão nesta loja ou a loja está em modo somente leitura.",
+        "Não foi possível incluir o item: sem permissão neste estabelecimento ou o estabelecimento está em modo somente leitura.",
       ),
     );
     expect(String(mocks.erro.mock.calls.at(-1)?.[0])).not.toMatch(/row-level|violates/);

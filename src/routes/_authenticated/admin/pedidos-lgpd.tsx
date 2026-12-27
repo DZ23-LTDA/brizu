@@ -173,9 +173,10 @@ function PedidosLgpdPage() {
       <div>
         <h1 className="text-2xl font-semibold">Pedidos LGPD</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Pedidos dos seus clientes para apagar os dados que a loja guarda sobre eles. No Brizu, a
-          loja tem 15 dias para responder: apague os dados ou, se precisar manter algum (por
-          exemplo, por um processo), recuse explicando o motivo. O cliente vê a resposta no app.
+          Pedidos dos seus clientes para apagar os dados que o estabelecimento guarda sobre eles. No
+          Brizu, o estabelecimento tem 15 dias para responder: apague os dados ou, se precisar
+          manter algum (por exemplo, por um processo), recuse explicando o motivo. O cliente vê a
+          resposta no app.
         </p>
       </div>
       <div aria-live="polite">
@@ -186,12 +187,12 @@ function PedidosLgpdPage() {
         )}
         {estado.tipo === "sem_loja" && (
           <Card className="p-5 text-sm text-muted-foreground">
-            Escolha uma loja para ver os pedidos LGPD dela.
+            Escolha um estabelecimento para ver os pedidos LGPD dele.
           </Card>
         )}
         {estado.tipo === "sem_permissao" && (
           <Card className="p-5 text-sm text-muted-foreground">
-            Só a dona, o admin ou o gerente da loja veem os pedidos LGPD.
+            Só a dona, o admin ou o gerente do estabelecimento veem os pedidos LGPD.
           </Card>
         )}
         {estado.tipo === "erro" && (
@@ -302,8 +303,8 @@ function PedidosLgpdPage() {
               </ul>
             </div>
             <p className="text-muted-foreground">
-              Se a loja sincroniza clientes com o Google Contatos, apague o contato lá também: o
-              Brizu não mexe na sua conta Google.
+              Se o estabelecimento sincroniza clientes com o Google Contatos, apague o contato lá
+              também: o Brizu não mexe na sua conta Google.
             </p>
             <div className="space-y-2">
               <Label htmlFor="palavra-anonimizar">
@@ -348,7 +349,8 @@ function PedidosLgpdPage() {
           <DialogHeader>
             <DialogTitle>Recusar o pedido de {recusando?.cliente ?? "cliente"}</DialogTitle>
             <DialogDescription>
-              Explique por que a loja precisa manter os dados. O cliente vê este texto no app.
+              Explique por que o estabelecimento precisa manter os dados. O cliente vê este texto no
+              app.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">

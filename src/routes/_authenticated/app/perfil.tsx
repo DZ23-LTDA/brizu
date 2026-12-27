@@ -241,10 +241,10 @@ function ProfilePage() {
        */}
       {contaSemTelefone && !erroAoCarregar && (
         <Card className="p-6 space-y-3">
-          <h2 className="font-semibold">Cadastros nas lojas</h2>
+          <h2 className="font-semibold">Cadastros nos estabelecimentos</h2>
           <p className="text-sm text-muted-foreground">
-            Já foi atendido em alguma loja com o seu telefone? Confirme o número com o código que
-            vamos mandar por SMS e os seus cadastros passam a aparecer aqui.
+            Já foi atendido em algum estabelecimento com o seu telefone? Confirme o número com o
+            código que vamos mandar por SMS e os seus cadastros passam a aparecer aqui.
           </p>
           <TrocarTelefone
             modo="vincular"

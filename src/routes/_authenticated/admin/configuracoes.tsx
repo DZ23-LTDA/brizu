@@ -166,7 +166,7 @@ function ConfiguracoesGerais() {
   /** gravar só com o formulário desta loja já carregado; senão avisa */
   function formularioPronto(): boolean {
     if (formularioDaLoja) return true;
-    toast.info("Aguarde as configurações desta loja terminarem de carregar.");
+    toast.info("Aguarde as configurações deste estabelecimento terminarem de carregar.");
     return false;
   }
   // CNPJ, razão social e instância do WhatsApp só voltam para o banco se a leitura
@@ -468,7 +468,9 @@ function ConfiguracoesGerais() {
         // gravaria valores vazios por cima dos campos sensíveis de verdade
         if (cancelado) return;
         setFalhaNaCarga(shop.id);
-        toast.error("Não foi possível carregar as configurações desta loja. Recarregue a página.");
+        toast.error(
+          "Não foi possível carregar as configurações deste estabelecimento. Recarregue a página.",
+        );
       } finally {
         if (!cancelado) setLoading(false);
       }
@@ -853,7 +855,7 @@ function ConfiguracoesGerais() {
               ? ""
               : shop && falhaNaCarga === shop.id
                 ? "Não foi possível carregar as configurações. Recarregue a página para salvar."
-                : "Carregando as configurações desta loja…"}
+                : "Carregando as configurações deste estabelecimento…"}
           </p>
         </div>
       </div>

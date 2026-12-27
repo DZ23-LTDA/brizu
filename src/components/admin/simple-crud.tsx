@@ -383,7 +383,9 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
   // quem chama é o ConfirmarAcao: a falha sobe e aparece dentro do diálogo
   async function remove(id: string) {
     if (!shop)
-      throw new ErroComMensagemPronta("Nenhuma loja ativa. Atualize a página e tente de novo.");
+      throw new ErroComMensagemPronta(
+        "Nenhum estabelecimento ativo. Atualize a página e tente de novo.",
+      );
     const { data: excluidos, error } = await supabase
       .from(table as never)
       .delete()

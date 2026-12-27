@@ -113,7 +113,7 @@ test("conciliação: a gestão corrige o telefone e o grupo some; a recepção s
     await campo.fill("(11) 92222-0001");
     await salvar.click();
     await expect(dialogo.getByRole("alert")).toHaveText(
-      "Esse número já é de outra ficha desta loja.",
+      "Esse número já é de outra ficha deste estabelecimento.",
       { timeout: 30_000 },
     );
     await expect(grupos).toHaveCount(2);

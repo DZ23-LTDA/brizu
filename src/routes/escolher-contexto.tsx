@@ -94,8 +94,8 @@ function ChooseContextPage() {
         <div className="mb-6 text-center">
           <h1 className="text-2xl font-semibold">Como você quer entrar?</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Sua conta entra de mais de um jeito (por exemplo, como dona de uma loja ou como
-            cliente). Escolha como quer continuar.
+            Sua conta entra de mais de um jeito (por exemplo, como dona de um estabelecimento ou
+            como cliente). Escolha como quer continuar.
           </p>
         </div>
         {semAcesso && erro ? (

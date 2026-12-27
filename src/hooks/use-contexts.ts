@@ -141,7 +141,7 @@ export function useUserContexts() {
           if (!shopId || !shopsMap.has(shopId) || seenAdminShops.has(shopId)) continue;
           seenAdminShops.add(shopId);
           const role = pickAdminRole(roles, memberRole);
-          const shopName = shopsMap.get(shopId) ?? "Loja";
+          const shopName = shopsMap.get(shopId) ?? "Estabelecimento";
           out.push({
             key: buildContextKey({ kind: "admin", role, shopId }),
             kind: "admin",
@@ -158,7 +158,7 @@ export function useUserContexts() {
           if (!p.active) continue;
           const shopId = p.shop_id as string;
           if (!shopId || !shopsMap.has(shopId)) continue;
-          const shopName = shopsMap.get(shopId) ?? "Loja";
+          const shopName = shopsMap.get(shopId) ?? "Estabelecimento";
           out.push({
             key: buildContextKey({ kind: "professional", role: "professional", shopId }),
             kind: "professional",
@@ -176,7 +176,7 @@ export function useUserContexts() {
           const shopId = c.shop_id as string;
           if (!shopId || !shopsMap.has(shopId) || seenCustomerShops.has(shopId)) continue;
           seenCustomerShops.add(shopId);
-          const shopName = shopsMap.get(shopId) ?? "Loja";
+          const shopName = shopsMap.get(shopId) ?? "Estabelecimento";
           out.push({
             key: buildContextKey({ kind: "customer", role: "customer", shopId }),
             kind: "customer",

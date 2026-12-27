@@ -349,7 +349,7 @@ describe("agendamento rápido e a agenda do Google", () => {
     ];
     await preencher(false);
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
-    await screen.findByText(/Esse horário está fora do expediente da loja\./);
+    await screen.findByText(/Esse horário está fora do expediente do estabelecimento\./);
     expect(mocks.semPacote[0]).toMatchObject({
       confirmar_expediente: false,
       confirmar_google: false,
@@ -377,7 +377,7 @@ describe("agendamento rápido e a agenda do Google", () => {
     ];
     await preencher(true);
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
-    await screen.findByText(/Esse horário está fora do expediente da loja\./);
+    await screen.findByText(/Esse horário está fora do expediente do estabelecimento\./);
     expect(mocks.rpcs).toHaveLength(1);
     expect(mocks.rpcs[0].args._confirmar_expediente).toBe(false);
     fireEvent.click(screen.getByRole("button", { name: "Marcar mesmo assim" }));
@@ -398,7 +398,9 @@ describe("agendamento rápido e a agenda do Google", () => {
     ];
     await preencher(false);
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
-    await screen.findByText(/Sua loja ainda não tem horário de funcionamento cadastrado\./);
+    await screen.findByText(
+      /Seu estabelecimento ainda não tem horário de funcionamento cadastrado\./,
+    );
     // a dona da loja: o caminho por papel (carregado sob demanda) leva ao cadastro
     const link = await screen.findByRole("link", { name: "Cadastrar o horário de funcionamento" });
     expect(link.getAttribute("href")).toBe("/admin/configuracoes?aba=horarios");

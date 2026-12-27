@@ -637,8 +637,8 @@ export function BarberCatalog({
               ? "Conferindo os horários desta lista…"
               : respondeu
                 ? algumaFalha
-                  ? "Não deu para conferir os horários de algumas lojas desta lista."
-                  : `${comHorario} de ${consultadas} lojas com agendamento online desta lista com horário ${nomeDoDia(dia)}.`
+                  ? "Não deu para conferir os horários de alguns estabelecimentos desta lista."
+                  : `${comHorario} de ${consultadas} estabelecimentos com agendamento online desta lista com horário ${nomeDoDia(dia)}.`
                 : ""}
           </p>
 

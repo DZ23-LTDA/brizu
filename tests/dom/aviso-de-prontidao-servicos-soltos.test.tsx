@@ -144,7 +144,7 @@ describe("AvisoDeProntidao: serviço sem ninguém para atender", () => {
     };
     abrir();
     expect(await screen.findByText("Corte não tem ninguém para atender")).toBeInTheDocument();
-    expect(screen.getByText("Avise quem gerencia a loja.")).toBeInTheDocument();
+    expect(screen.getByText("Avise quem gerencia o estabelecimento.")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /Vincular/ })).toBeNull();
   });
 

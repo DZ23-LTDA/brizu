@@ -243,12 +243,13 @@ function SofiaThreadPage() {
         )}
         {!contextShopId && !conversaSumiu && (
           <div role="status" className="rounded-md border border-border bg-muted px-3 py-2 text-sm">
-            Escolha a loja para conversar com a Sofia.
+            Escolha o estabelecimento para conversar com a Sofia.
           </div>
         )}
         {conversaDeOutraLoja && (
           <div role="alert" className="rounded-md border border-border bg-muted px-3 py-2 text-sm">
-            Esta conversa é de outra loja. Abra as conversas da Sofia da loja atual para continuar.
+            Esta conversa é de outro estabelecimento. Abra as conversas da Sofia do estabelecimento
+            atual para continuar.
           </div>
         )}
         {initialMessages.isLoading && (

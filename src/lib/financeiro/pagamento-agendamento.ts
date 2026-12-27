@@ -309,7 +309,7 @@ export function mensagemDoMotivo(motivo: MotivoIndisponivel): string {
     case "sem_meio":
     case "termos_pendentes":
     case "taxa_invalida":
-      return "Esta loja não está recebendo pagamentos online agora. Fale com a loja para combinar o pagamento.";
+      return "Este estabelecimento não está recebendo pagamentos online agora. Fale com o estabelecimento para combinar o pagamento.";
     case "agendamento_encerrado":
       return "Este agendamento foi encerrado e não pode mais ser pago online.";
     case "agendamento_inexistente":

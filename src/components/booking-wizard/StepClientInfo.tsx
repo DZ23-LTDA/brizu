@@ -781,8 +781,8 @@ export function StepClientInfo({
             ) : previsaoIncerta ? (
               <div className="flex min-h-[3.9rem] items-center">
                 <p className="text-xs text-muted-foreground">
-                  Se esta loja cobrar online, você verá a página de pagamento logo depois de
-                  agendar.
+                  Se este estabelecimento cobrar online, você verá a página de pagamento logo depois
+                  de agendar.
                 </p>
               </div>
             ) : null}

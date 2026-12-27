@@ -1,5 +1,5 @@
 /**
- * Assistente "Configure sua loja" por COMPORTAMENTO (correção 11): server
+ * Assistente "Configure seu estabelecimento" por COMPORTAMENTO (correção 11): server
  * functions de configurar-loja.functions.ts e a rota da faxina de fotos,
  * chamadas com o Supabase simulado (mock único). Substitui as asserções de
  * texto de tests/unit/configurar-loja.test.ts sobre esses arquivos.
@@ -160,7 +160,7 @@ describe("passo de horário", () => {
     const sb = sessaoDoDono({ business_type: "salao" });
     await expect(
       chamar(aplicarModeloExpediente, { shopId: LOJA, modelo: "ter-sab" }, sb),
-    ).rejects.toThrow("Só o dono da loja pode usar o assistente.");
+    ).rejects.toThrow("Só o dono do estabelecimento pode usar o assistente.");
     expect(sb.tabelas.business_hours).toEqual([]);
   });
 
@@ -168,7 +168,7 @@ describe("passo de horário", () => {
     const sb = sessaoDoDono();
     await expect(
       chamar(aplicarModeloExpediente, { shopId: LOJA, modelo: "ter-sab" }, sb, "outro"),
-    ).rejects.toThrow("Só o dono da loja pode usar o assistente.");
+    ).rejects.toThrow("Só o dono do estabelecimento pode usar o assistente.");
     expect(sb.tabelas.business_hours).toEqual([]);
   });
 });
@@ -200,7 +200,7 @@ describe("passo dos serviços", () => {
     );
     await expect(
       chamar(criarServicosIniciais, { shopId: LOJA, servicos: SERVICOS }, sb, "outro"),
-    ).rejects.toThrow("Só o dono da loja pode usar o assistente.");
+    ).rejects.toThrow("Só o dono do estabelecimento pode usar o assistente.");
   });
 
   it("entrada inválida é recusada antes da RPC", async () => {
@@ -277,7 +277,7 @@ describe("passo da equipe", () => {
         { shopId: LOJA, euAtendo: false, nomeDono: "Ana", outros: [] },
         sb,
       ),
-    ).rejects.toThrow("Só o dono da loja pode usar o assistente.");
+    ).rejects.toThrow("Só o dono do estabelecimento pode usar o assistente.");
   });
 });
 

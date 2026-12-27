@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
  * R031: /app/perfil da conta SEM telefone (entrou pelo e-mail). O cartão
- * "Cadastros nas lojas" abre o diálogo de vinculação (testado em
+ * "Cadastros nos estabelecimentos" abre o diálogo de vinculação (testado em
  * vincular-cadastros.test.tsx); aqui, o que a página faz depois do código
  * certo: relê a ficha e anuncia quantas fichas da conta têm o número.
  */
@@ -123,7 +123,9 @@ afterEach(cleanup);
 describe("/app/perfil: vincular cadastros pelo telefone (R031)", () => {
   it("conta sem telefone: mostra o cartão e o botão, com a região de aviso vazia", async () => {
     renderizar();
-    expect(await screen.findByRole("heading", { name: "Cadastros nas lojas" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { name: "Cadastros nos estabelecimentos" }),
+    ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Vincular meus cadastros" })).toBeTruthy();
     expect(aviso()).toBe("");
     // só o telefone da conta é recusado como "o de hoje", nunca o da ficha
@@ -135,7 +137,7 @@ describe("/app/perfil: vincular cadastros pelo telefone (R031)", () => {
     estado.fichaPrincipal = [{ id: "c1", name: "Ana", phone: "61999990000" }];
     renderizar();
     expect(await screen.findByLabelText("Telefone")).toBeTruthy();
-    expect(screen.queryByRole("heading", { name: "Cadastros nas lojas" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Cadastros nos estabelecimentos" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Vincular meus cadastros" })).toBeNull();
   });
 

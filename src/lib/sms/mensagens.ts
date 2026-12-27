@@ -6,7 +6,7 @@
  * navegador também importa este arquivo.
  */
 export const MENSAGEM_SMS_INDISPONIVEL =
-  "Não conseguimos enviar o SMS agora. Tente mais tarde ou fale com a loja.";
+  "Não conseguimos enviar o SMS agora. Tente mais tarde ou fale com o estabelecimento.";
 /** O banco não respondeu, ou a troca deixou de estar liberada: nada foi enviado, e repetir resolve. */
 export const MENSAGEM_SMS_TENTE_DE_NOVO = "Não conseguimos enviar o SMS agora. Tente de novo.";
 /** O código deste número já saiu: outro apagaria o que a pessoa vai digitar. */

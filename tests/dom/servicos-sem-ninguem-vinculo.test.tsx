@@ -225,7 +225,7 @@ describe("Serviços: serviço sem ninguém para atender", () => {
     const aviso = await screen.findByTestId("servico-sem-ninguem");
     expect(aviso).toHaveTextContent("Ninguém atende este serviço.");
     expect(within(aviso).queryByRole("button")).toBeNull();
-    expect(aviso).toHaveTextContent("Peça a quem administra a loja para vincular.");
+    expect(aviso).toHaveTextContent("Peça a quem administra o estabelecimento para vincular.");
   });
 
   it("leitura dos vínculos falha: aviso de erro, nunca 'tudo certo'", async () => {

@@ -36,7 +36,7 @@ describe("mensagemDoMotivo", () => {
 describe("mensagemDoErro", () => {
   it("42501: sem permissão para a ação nesta loja", () => {
     expect(mensagemDoErro("cancelar", { code: "42501", message: "forbidden" })).toBe(
-      "Você não tem permissão para cancelar a comanda nesta loja.",
+      "Você não tem permissão para cancelar a comanda neste estabelecimento.",
     );
   });
 
@@ -59,7 +59,7 @@ describe("mensagemDoErro", () => {
         message: "new row violates row-level security",
       }),
     ).toBe(
-      "Não foi possível incluir o item: sem permissão nesta loja ou a loja está em modo somente leitura.",
+      "Não foi possível incluir o item: sem permissão neste estabelecimento ou o estabelecimento está em modo somente leitura.",
     );
     expect(mensagemDoErro("incluir_item", { code: "P0001", message: "comanda is not open" })).toBe(
       "Esta comanda já não estava aberta. A lista foi atualizada.",

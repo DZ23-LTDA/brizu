@@ -349,7 +349,7 @@ describe("campanhas em massa (/admin/mensagens)", () => {
 
   it("as recusas da RPC viram frase para a gestão", async () => {
     for (const [codigo, frase] of [
-      ["campaign_plan_access_restricted", "plano da loja não permite"],
+      ["campaign_plan_access_restricted", "plano do estabelecimento não permite"],
       ["campaign_status_not_startable:canceled", "Status atual não permite envio"],
       ["campaign_not_found_or_forbidden", "forbidden"],
       // detalhe interno do banco não vai ao navegador

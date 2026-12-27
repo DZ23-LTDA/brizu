@@ -114,7 +114,9 @@ describe("agendamento rápido: listas que não carregam", () => {
       mocks.clientes = clientes;
       mocks.servicos = servicos;
       renderizar();
-      const aviso = await screen.findByText(`Não foi possível carregar ${faltou} da loja.`);
+      const aviso = await screen.findByText(
+        `Não foi possível carregar ${faltou} do estabelecimento.`,
+      );
       expect(aviso.closest("[role=alert]")).toBeTruthy();
 
       mocks.clientes = "ok";
@@ -151,7 +153,7 @@ describe("agendamento rápido: listas que não carregam", () => {
   it("Tentar de novo: o aviso fica, com o botão desabilitado, até a releitura responder", async () => {
     mocks.clientes = "erro";
     renderizar();
-    await screen.findByText("Não foi possível carregar os clientes da loja.");
+    await screen.findByText("Não foi possível carregar os clientes do estabelecimento.");
 
     mocks.clientes = "segura";
     mocks.servicos = "segura";
@@ -159,7 +161,9 @@ describe("agendamento rápido: listas que não carregam", () => {
       fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
     });
     // releitura em voo: aviso continua e o botão não aceita outro clique
-    expect(screen.getByText("Não foi possível carregar os clientes da loja.")).toBeTruthy();
+    expect(
+      screen.getByText("Não foi possível carregar os clientes do estabelecimento."),
+    ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Tentar de novo" })).toHaveProperty("disabled", true);
 
     await act(async () => {

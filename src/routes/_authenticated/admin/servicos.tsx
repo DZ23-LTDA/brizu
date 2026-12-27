@@ -318,7 +318,7 @@ function ServicesPage() {
                       </Button>
                     ) : (
                       <span className="text-xs text-muted-foreground">
-                        Peça a quem administra a loja para vincular.
+                        Peça a quem administra o estabelecimento para vincular.
                       </span>
                     )}
                   </div>

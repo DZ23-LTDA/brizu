@@ -131,7 +131,9 @@ describe("catálogo: filtro Quando e etiqueta de horário", () => {
     expect(await screen.findByText("Com horário primeiro em cada grupo carregado")).toBeTruthy();
     // um resumo só para leitor de tela
     expect(
-      screen.getByText("1 de 3 lojas com agendamento online desta lista com horário hoje."),
+      screen.getByText(
+        "1 de 3 estabelecimentos com agendamento online desta lista com horário hoje.",
+      ),
     ).toBeTruthy();
     // "Ver amanhã" só nas lojas sem horário de hoje
     const ver = screen.getAllByRole("button", { name: "Ver amanhã" });

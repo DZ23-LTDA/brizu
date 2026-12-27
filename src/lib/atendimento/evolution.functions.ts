@@ -162,12 +162,12 @@ export async function garantirWebhookDaInstancia(
 
 /** Texto para a tela de cada categoria de falha (nunca a mensagem bruta). */
 const ERRO_CONFERIR_WEBHOOK: Record<string, string> = {
-  forbidden: "Só a dona principal da loja pode atualizar o webhook do WhatsApp.",
-  no_instance: "Esta loja ainda não tem WhatsApp vinculado.",
-  sem_instancia: "Esta loja ainda não tem WhatsApp vinculado.",
+  forbidden: "Só a dona principal do estabelecimento pode atualizar o webhook do WhatsApp.",
+  no_instance: "Este estabelecimento ainda não tem WhatsApp vinculado.",
+  sem_instancia: "Este estabelecimento ainda não tem WhatsApp vinculado.",
   operacao_em_andamento:
     "Outra operação do WhatsApp está em andamento. Tente de novo em instantes.",
-  vinculo_mudou: "O WhatsApp desta loja mudou enquanto conferíamos. Atualize a página.",
+  vinculo_mudou: "O WhatsApp deste estabelecimento mudou enquanto conferíamos. Atualize a página.",
   base_invalida:
     "EVOLUTION_WEBHOOK_BASE_URL inválida no servidor: use só http(s)://host[:porta], sem caminho nem credencial (http só para host local ou da rede Docker).",
 };
@@ -245,10 +245,11 @@ export const evolutionConnect = createServerFn({ method: "POST" })
 
 /** Texto para a tela de cada categoria de falha ao conectar (nunca a mensagem bruta). */
 const ERRO_CONECTAR: Record<string, string> = {
-  sem_permissao: "A chave Evolution atual não tem permissão para preparar a instância desta loja.",
+  sem_permissao:
+    "A chave Evolution atual não tem permissão para preparar a instância deste estabelecimento.",
   operacao_em_andamento:
     "Outra operação do WhatsApp está em andamento. Tente de novo em instantes.",
-  vinculo_mudou: "O WhatsApp desta loja mudou enquanto conectávamos. Atualize a página.",
+  vinculo_mudou: "O WhatsApp deste estabelecimento mudou enquanto conectávamos. Atualize a página.",
   base_invalida:
     "EVOLUTION_WEBHOOK_BASE_URL inválida no servidor: use só http(s)://host[:porta], sem caminho nem credencial (http só para host local ou da rede Docker).",
 };
@@ -342,7 +343,7 @@ export const evolutionSyncHistory = createServerFn({ method: "POST" })
     // orçamento de tempo do pedido inteiro (contatos + páginas de mensagens)
     const inicioPedido = Date.now();
     const access = await resolveEvolutionShopAccess(context.userId, data.shopId, true, true);
-    if (!access.ok) return { ok: false as const, error: "Sem acesso a esta loja." };
+    if (!access.ok) return { ok: false as const, error: "Sem acesso a este estabelecimento." };
     const instanceName = access.instanceName!;
 
     const { findContacts, findMessages, buildWebhookUrl, findWebhook, MENSAGENS_POR_PAGINA } =

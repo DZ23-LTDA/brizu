@@ -87,7 +87,7 @@ export function DesfazerFalta({
               value={motivo}
               maxLength={500}
               onChange={(e) => setMotivo(e.target.value)}
-              placeholder="Ex.: a cliente estava na loja, a falta foi marcada por engano."
+              placeholder="Ex.: a cliente estava no estabelecimento, a falta foi marcada por engano."
             />
           </div>
           <AlertDialogFooter>

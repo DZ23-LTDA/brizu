@@ -29,7 +29,8 @@ export function ExemploDoRelogio({
   if (!inicio || !outro) return null;
   return (
     <p className="text-sm tabular-nums text-muted-foreground first-letter:uppercase">
-      {outro.daLoja}: {formatTimeBR(inicio, fuso)} na loja são {outro.noAparelho} no seu aparelho.
+      {outro.daLoja}: {formatTimeBR(inicio, fuso)} no estabelecimento são {outro.noAparelho} no seu
+      aparelho.
     </p>
   );
 }

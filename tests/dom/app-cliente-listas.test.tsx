@@ -213,7 +213,9 @@ describe("/app — próximos agendamentos", () => {
     mocks.respostas.client_booked_shops = { data: null, error: { code: "42501" } };
     render(<Inicio />);
     expect(await screen.findByText(/Design de sobrancelha/)).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toContain("O nome da loja não carregou agora.");
+    expect(screen.getByRole("status").textContent).toContain(
+      "O nome do estabelecimento não carregou agora.",
+    );
     mocks.respostas.client_booked_shops = {
       data: [{ id: "loja-1", name: "Studio Bela Forma" }],
       error: null,
@@ -303,7 +305,9 @@ describe("/app/historico", () => {
     mocks.respostas.client_booked_shops = { data: null, error: { code: "42501" } };
     render(<Historico />);
     expect(await screen.findByText("Design de sobrancelha")).toBeTruthy();
-    expect(screen.getByRole("status").textContent).toContain("O nome da loja não carregou agora.");
+    expect(screen.getByRole("status").textContent).toContain(
+      "O nome do estabelecimento não carregou agora.",
+    );
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
@@ -456,7 +460,7 @@ describe("/app/fidelidade", () => {
     render(<Fidelidade />);
     expect(
       await screen.findByText(
-        "Por enquanto, nenhuma recompensa desta loja está disponível para você.",
+        "Por enquanto, nenhuma recompensa deste estabelecimento está disponível para você.",
       ),
     ).toBeTruthy();
     expect(screen.queryByText("Barba VIP")).toBeNull();
@@ -489,7 +493,7 @@ describe("/app/fidelidade", () => {
       error: null,
     };
     render(<Fidelidade />);
-    const secao = await screen.findByRole("region", { name: "Recompensas por loja" });
+    const secao = await screen.findByRole("region", { name: "Recompensas por estabelecimento" });
     expect(within(secao).getByRole("heading", { name: "Studio Bela Forma" })).toBeTruthy();
     expect(within(secao).getByText("120 pts")).toBeTruthy();
     expect(within(secao).getByText("80 pontos")).toBeTruthy();
@@ -529,7 +533,7 @@ describe("/app/fidelidade", () => {
       error: null,
     };
     render(<Fidelidade />);
-    const secao = await screen.findByRole("region", { name: "Recompensas por loja" });
+    const secao = await screen.findByRole("region", { name: "Recompensas por estabelecimento" });
     expect(within(secao).getByText(/^300 pts \+ R\$\s?10,00 de cashback$/)).toBeTruthy();
     // a conta tem 120 pts e R$ 5,00: faltam os dois
     expect(within(secao).getByText(/^180 pontos e R\$\s?5,00 de cashback$/)).toBeTruthy();
@@ -544,7 +548,9 @@ describe("/app/fidelidade", () => {
 
   it("R112: loja sem programa mostra o estado vazio da loja, não o convite geral", async () => {
     render(<Fidelidade />);
-    expect(await screen.findByText("Esta loja ainda não tem recompensas no clube.")).toBeTruthy();
+    expect(
+      await screen.findByText("Este estabelecimento ainda não tem recompensas no clube."),
+    ).toBeTruthy();
     expect(screen.queryByText(/não faz parte de nenhum clube/)).toBeNull();
   });
 
@@ -685,7 +691,9 @@ it("/app/pontos: rejeição só na consulta dos nomes mantém a lista e mostra o
   mocks.respostas.client_booked_shops = { data: null, error: null, rejeita: true };
   render(<Pontos />);
   expect(await screen.findByText("120 pts")).toBeTruthy();
-  expect(screen.getByRole("status").textContent).toContain("O nome da loja não carregou agora.");
+  expect(screen.getByRole("status").textContent).toContain(
+    "O nome do estabelecimento não carregou agora.",
+  );
   expect(screen.queryByRole("alert")).toBeNull();
 });
 

@@ -571,7 +571,7 @@ export function QuickBookingDialog({
                 : erroListas.clientes
                   ? "os clientes"
                   : "os serviços"
-            } da loja.`}
+            } do estabelecimento.`}
             onTentar={() => {
               // desabilita já no clique: um toque duplo não dispara duas releituras
               setLendoListas(true);
@@ -830,7 +830,9 @@ export function QuickBookingDialog({
           if (!aviso) return;
           const { p, motivo } = aviso;
           if (!open || lojaRef.current !== p.loja || p.geracao !== geracaoRef.current) {
-            toast.error("A loja mudou no meio da operação. O agendamento não foi criado.");
+            toast.error(
+              "O estabelecimento mudou no meio da operação. O agendamento não foi criado.",
+            );
             return;
           }
           // o MESMO pedido, com mais este aviso confirmado

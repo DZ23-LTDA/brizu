@@ -137,8 +137,8 @@ export function FeriadosRegionaisDaLoja({ shopId }: { shopId: string }) {
           <p className="text-sm text-muted-foreground">
             {resposta?.municipio ? `${resposta.municipio.nome}/${resposta.municipio.uf}. ` : ""}
             {podeEditar || !resposta
-              ? "Sugestões: a loja só fecha nos que você ligar."
-              : "Só a gestão da loja muda os feriados. Aqui você vê em quais a loja fecha."}
+              ? "Sugestões: o estabelecimento só fecha nos que você ligar."
+              : "Só a gestão do estabelecimento muda os feriados. Aqui você vê em quais o estabelecimento fecha."}
           </p>
         </div>
         <div role="group" aria-label="Ano dos feriados da região" className="flex gap-1">
@@ -177,7 +177,7 @@ export function FeriadosRegionaisDaLoja({ shopId }: { shopId: string }) {
         </p>
       ) : resposta && !resposta.municipio ? (
         <p role="status" className="text-sm text-muted-foreground">
-          Escolha o município da loja em{" "}
+          Escolha o município do estabelecimento em{" "}
           <Link to="/admin/configuracoes" className="text-primary underline">
             Configurações
           </Link>{" "}
@@ -185,8 +185,8 @@ export function FeriadosRegionaisDaLoja({ shopId }: { shopId: string }) {
         </p>
       ) : resposta && !resposta.carregado ? (
         <p role="status" className="text-sm text-muted-foreground">
-          Ainda não temos os feriados de {resposta.ano} da sua região. Se a loja fecha em algum dia,
-          use &quot;Outro dia fechado&quot; abaixo.
+          Ainda não temos os feriados de {resposta.ano} da sua região. Se o estabelecimento fecha em
+          algum dia, use &quot;Outro dia fechado&quot; abaixo.
         </p>
       ) : resposta && resposta.feriados.length === 0 ? (
         <p role="status" className="text-sm text-muted-foreground">
@@ -216,7 +216,7 @@ export function FeriadosRegionaisDaLoja({ shopId }: { shopId: string }) {
                     <Switch
                       checked={f.fechado}
                       disabled={!f.podeFechar || salvando || carregando}
-                      aria-label={`Fechar a loja em ${rotulo}`}
+                      aria-label={`Fechar o estabelecimento em ${rotulo}`}
                       onCheckedChange={(v) =>
                         void gravar({
                           tipo: "regional",
@@ -249,8 +249,8 @@ export function FeriadosRegionaisDaLoja({ shopId }: { shopId: string }) {
         <div className="space-y-2">
           <p className="text-sm font-medium">Fechados que saíram da lista da sua região</p>
           <p className="text-xs text-muted-foreground">
-            O município da loja mudou ou a fonte corrigiu a data. A loja continua fechada nesses
-            dias até alguém da gestão reabrir.
+            O município do estabelecimento mudou ou a fonte corrigiu a data. O estabelecimento
+            continua fechado nesses dias até alguém da gestão reabrir.
           </p>
           <ul className="divide-y">
             {resposta.foraDaLista.map((d) => (
@@ -271,7 +271,7 @@ export function FeriadosRegionaisDaLoja({ shopId }: { shopId: string }) {
                     size="sm"
                     variant="outline"
                     disabled={salvando}
-                    aria-label={`Reabrir a loja em ${d.nome} (${rotuloData(d.data)})`}
+                    aria-label={`Reabrir o estabelecimento em ${d.nome} (${rotuloData(d.data)})`}
                     onClick={() =>
                       void gravar({
                         tipo: "regional",
@@ -316,7 +316,7 @@ export function FeriadosRegionaisDaLoja({ shopId }: { shopId: string }) {
                       size="sm"
                       variant="outline"
                       disabled={salvando}
-                      aria-label={`Reabrir a loja em ${d.nome} (${rotuloData(d.data)})`}
+                      aria-label={`Reabrir o estabelecimento em ${d.nome} (${rotuloData(d.data)})`}
                       onClick={() =>
                         void gravar({
                           tipo: "proprio",

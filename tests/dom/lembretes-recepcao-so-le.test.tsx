@@ -65,19 +65,23 @@ describe("Lembretes por papel", () => {
     await abrir("reception");
     expect(screen.queryByRole("button", { name: /Novo/ })).not.toBeInTheDocument();
     expect(screen.queryByRole("columnheader", { name: /Ações/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/Só a gestão da loja cria e altera os lembretes/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Só a gestão do estabelecimento cria e altera os lembretes/),
+    ).toBeInTheDocument();
   });
 
   it("a gerente vê os lembretes e pode criar", async () => {
     await abrir("manager");
     expect(screen.getByRole("button", { name: /Novo/ })).toBeInTheDocument();
-    expect(screen.queryByText(/Só a gestão da loja/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Só a gestão do estabelecimento/)).not.toBeInTheDocument();
   });
 
   it("um papel fora da gestão (ex.: profissional) também não edita", async () => {
     await abrir("professional");
     expect(screen.queryByRole("button", { name: /Novo/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/Só a gestão da loja cria e altera os lembretes/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Só a gestão do estabelecimento cria e altera os lembretes/),
+    ).toBeInTheDocument();
   });
 
   it("a dona edita", async () => {

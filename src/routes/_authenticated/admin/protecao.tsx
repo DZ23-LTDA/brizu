@@ -122,7 +122,10 @@ function ProtectionPage() {
         if (!carga.vale()) return;
         setFalhou(true);
         toast.error(
-          mensagemDeErroParaTela(e, "Não foi possível carregar a proteção de receita desta loja."),
+          mensagemDeErroParaTela(
+            e,
+            "Não foi possível carregar a proteção de receita deste estabelecimento.",
+          ),
         );
       });
   }, [shop, iniciar, emVigor, fetchPolicy, fetchWaiting, fetchMetrics]);
@@ -158,7 +161,7 @@ function ProtectionPage() {
   if (falhou && !carregado) {
     return (
       <Card className="p-6 text-sm" role="alert">
-        Não foi possível carregar a proteção de receita desta loja.{" "}
+        Não foi possível carregar a proteção de receita deste estabelecimento.{" "}
         <Button size="sm" variant="outline" onClick={load}>
           Tentar de novo
         </Button>

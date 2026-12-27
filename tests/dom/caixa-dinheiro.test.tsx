@@ -317,7 +317,9 @@ describe("Caixa: dinheiro digitado", () => {
       fireEvent.click(screen.getByRole("button", { name: "Abrir" }));
     });
     await waitFor(() =>
-      expect(mocks.erro).toHaveBeenCalledWith("Você não tem permissão para fazer isso nesta loja."),
+      expect(mocks.erro).toHaveBeenCalledWith(
+        "Você não tem permissão para fazer isso neste estabelecimento.",
+      ),
     );
     expect(campo.value).toBe("10,00");
   });

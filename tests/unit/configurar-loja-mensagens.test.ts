@@ -10,7 +10,7 @@ import {
 
 // /configurar (PLANO-BRIZU 2.3, conferência na tela em 2026-12-08): loja sem
 // escrita (teste encerrado ou assinatura inativa) era barrada pela RLS com 42501
-// e a tela dizia "Só o dono da loja pode usar o assistente." — a dona ficava
+// e a tela dizia "Só o dono do estabelecimento pode usar o assistente." — a dona ficava
 // presa no passo 2 sem saber por quê. Respostas reais do banco local.
 
 const PADRAO = "Não foi possível criar os serviços. Tente de novo.";

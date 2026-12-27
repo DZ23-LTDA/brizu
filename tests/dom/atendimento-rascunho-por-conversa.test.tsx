@@ -499,7 +499,7 @@ describe("Atendimento: um rascunho por conversa", () => {
     await act(async () => pedido.soltar({ ok: true, suggestion: "Olá, Ana!" }));
     expect(caixa().value).toBe("");
     // descartada com aviso, não em silêncio
-    expect(mocks.aviso).toHaveBeenCalledWith(expect.stringMatching(/loja foi trocada/i));
+    expect(mocks.aviso).toHaveBeenCalledWith(expect.stringMatching(/estabelecimento foi trocado/i));
   });
 
   it("sugestão descartada porque o texto mudou: avisa, não some em silêncio", async () => {

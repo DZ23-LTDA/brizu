@@ -184,7 +184,7 @@ describe("Pagamentos por método", () => {
   it("quem não é a dona (42501 do banco): diz que só a dona vê, sem Tentar de novo", async () => {
     mocks.erro = { code: "42501", message: "financeiro: restrito ao dono da loja" };
     renderizar();
-    const aviso = await screen.findByText("Só a dona da loja vê os pagamentos.");
+    const aviso = await screen.findByText("Só a dona do estabelecimento vê os pagamentos.");
     expect(aviso.closest("[role=alert]")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
     expect(screen.queryByText("Total recebido")).toBeNull();
@@ -201,7 +201,7 @@ describe("Pagamentos por método", () => {
       await screen.findByText("Não foi possível carregar os pagamentos do período."),
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeTruthy();
-    expect(screen.queryByText("Só a dona da loja vê os pagamentos.")).toBeNull();
+    expect(screen.queryByText("Só a dona do estabelecimento vê os pagamentos.")).toBeNull();
   });
 
   it.each([

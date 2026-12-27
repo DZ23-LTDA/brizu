@@ -159,9 +159,10 @@ function PlatformExclusoesPage() {
         <h1 className="text-2xl font-bold">Exclusões de conta</h1>
         <p className="text-sm text-muted-foreground">
           Pedidos pendentes (prazo de 15 dias; a conta segue ativa no prazo). Siga o roteiro em
-          docs/lojas/exclusao-de-conta-runbook.md: cancele a assinatura no Stripe, resolva a loja e
-          as concessões e então use Concluir. Ele recusa se ainda houver loja, assinatura não
-          encerrada ou concessão; equipe, papéis e perfil saem junto com a conta.
+          docs/lojas/exclusao-de-conta-runbook.md: cancele a assinatura no Stripe, resolva o
+          estabelecimento e as concessões e então use Concluir. Ele recusa se ainda houver
+          estabelecimento, assinatura não encerrada ou concessão; equipe, papéis e perfil saem junto
+          com a conta.
         </p>
       </div>
 

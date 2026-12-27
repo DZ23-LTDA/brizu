@@ -209,7 +209,7 @@ describe("getCancellationPolicy é só leitura", () => {
   it("erro do SELECT vira erro em português, sem tentar gravar", async () => {
     banco.erroDoSelect = { code: "PGRST000", message: "Could not connect to the database" };
     await expect(ler()).rejects.toThrow(
-      "Não foi possível ler a política de cancelamento desta loja.",
+      "Não foi possível ler a política de cancelamento deste estabelecimento.",
     );
     expect(banco.gravacoes).toEqual([]);
   });

@@ -1125,7 +1125,7 @@ function AgendaPage() {
    */
   async function moverNoBanco(p: PedidoDeMover) {
     if (!mountedRef.current || lojaVivaRef.current !== p.loja) {
-      toast.error("A loja mudou no meio da operação. O agendamento não foi movido.");
+      toast.error("O estabelecimento mudou no meio da operação. O agendamento não foi movido.");
       return;
     }
     let r: RespostaMover;
@@ -1431,7 +1431,8 @@ function AgendaPage() {
         <AvisoDeErro
           mensagem={`Não foi possível carregar ${[
             cadastroFalhou.profissionais && "os profissionais",
-            cadastroFalhou.expediente && "o horário da loja (a grade usa o horário padrão)",
+            cadastroFalhou.expediente &&
+              "o horário do estabelecimento (a grade usa o horário padrão)",
             cadastroFalhou.bloqueios && "os bloqueios da agenda (horários bloqueados não aparecem)",
           ]
             .filter(Boolean)
@@ -1644,7 +1645,7 @@ function AgendaPage() {
                     }
                     if (!mountedRef.current || lojaVivaRef.current !== lojaDoMovimento) {
                       toast.error(
-                        "A loja mudou no meio da operação. O agendamento não foi movido.",
+                        "O estabelecimento mudou no meio da operação. O agendamento não foi movido.",
                       );
                       return;
                     }

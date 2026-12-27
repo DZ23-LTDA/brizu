@@ -87,7 +87,7 @@ export async function corrigirTelefoneDaFicha(fichaId: string, telefone: string)
 }
 
 const MENSAGENS: [RegExp, string][] = [
-  [/telefone_ja_cadastrado/, "Esse número já é de outra ficha desta loja."],
+  [/telefone_ja_cadastrado/, "Esse número já é de outra ficha deste estabelecimento."],
   [/telefone_invalido/, "Use um telefone do Brasil com DDD."],
   [
     /telefone_de_ficha_com_conta_exige_codigo/,
@@ -95,9 +95,9 @@ const MENSAGENS: [RegExp, string][] = [
   ],
   [
     /loja_somente_leitura/,
-    "Esta loja está em modo leitura: o plano precisa estar em dia para alterar fichas.",
+    "Este estabelecimento está em modo leitura: o plano precisa estar em dia para alterar fichas.",
   ],
-  [/sem_permissao/, "Só quem gerencia a loja pode corrigir o telefone de uma ficha."],
+  [/sem_permissao/, "Só quem gerencia o estabelecimento pode corrigir o telefone de uma ficha."],
 ];
 
 /** Impasse detectado pelo Postgres (40P01): duas gestoras no mesmo grupo; ele aborta uma. */

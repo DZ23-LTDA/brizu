@@ -159,8 +159,8 @@ function FeaturesPage() {
           data-conferido="funcionalidades-aviso-demonstracao"
           className="container mx-auto px-4 py-6 text-center text-xs text-muted-foreground"
         >
-          As imagens são telas reais do painel, capturadas numa loja de demonstração com dados
-          fictícios (clientes, agenda, conversas e valores inventados; o status do WhatsApp é
+          As imagens são telas reais do painel, capturadas num estabelecimento de demonstração com
+          dados fictícios (clientes, agenda, conversas e valores inventados; o status do WhatsApp é
           simulado).
         </p>
       </main>
@@ -242,7 +242,7 @@ function FeatureCard({
               src={`/funcionalidades/${f.id}.webp`}
               srcSet={`/funcionalidades/${f.id}-640.webp 640w, /funcionalidades/${f.id}.webp 1280w`}
               sizes="(min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw"
-              alt={`Tela do painel do Brizu (loja de demonstração, dados fictícios): ${f.title}`}
+              alt={`Tela do painel do Brizu (estabelecimento de demonstração, dados fictícios): ${f.title}`}
               width={1280}
               height={800}
               loading="lazy"

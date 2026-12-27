@@ -83,7 +83,7 @@ describe("abrirComandaDoAtendimento", () => {
     ],
     [
       { data: null, error: { code: "42501", message: "forbidden" } },
-      "Você não tem permissão para abrir a comanda nesta loja.",
+      "Você não tem permissão para abrir a comanda neste estabelecimento.",
     ],
     [{ data: [], error: null }, "Não foi possível abrir a comanda. Tente de novo."],
   ])("recusa vira frase em português", async (resposta, mensagem) => {

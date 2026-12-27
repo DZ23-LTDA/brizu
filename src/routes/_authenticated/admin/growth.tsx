@@ -456,7 +456,7 @@ function GrowthAdvisorPage() {
           value={`${kpis.occupancy.toFixed(0)}%`}
           hint={
             kpis.occupancyIsEstimate
-              ? `Estimativa: loja sem horário de funcionamento cadastrado, assumindo seg–sáb ${FALLBACK_OPEN_HOURS.startHour}h–${FALLBACK_OPEN_HOURS.endHour}h × ${kpis.activePros} profissional(is).`
+              ? `Estimativa: estabelecimento sem horário de funcionamento cadastrado, assumindo seg–sáb ${FALLBACK_OPEN_HOURS.startHour}h–${FALLBACK_OPEN_HOURS.endHour}h × ${kpis.activePros} profissional(is).`
               : `${kpis.bookedHours}h atendidas de ${kpis.capacityHours}h abertas (horário cadastrado × ${kpis.activePros} profissional(is)).`
           }
         />

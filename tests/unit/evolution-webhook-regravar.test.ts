@@ -180,7 +180,7 @@ describe("regravar o webhook da instância conectada", () => {
       const r = await conferir("outra-pessoa");
       expect(r).toEqual({
         ok: false,
-        error: "Só a dona principal da loja pode atualizar o webhook do WhatsApp.",
+        error: "Só a dona principal do estabelecimento pode atualizar o webhook do WhatsApp.",
       });
       expect(m.conferir).not.toHaveBeenCalled();
     });

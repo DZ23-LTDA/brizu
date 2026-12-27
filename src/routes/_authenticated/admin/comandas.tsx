@@ -284,8 +284,8 @@ function ComandasPage() {
         <TabsContent value={tab} className="pt-4">
           {tab === "closed" && soFechadasDeHoje && (
             <p className="mb-3 text-xs text-muted-foreground">
-              Aqui aparecem as comandas fechadas hoje. O histórico completo fica com a gestão da
-              loja.
+              Aqui aparecem as comandas fechadas hoje. O histórico completo fica com a gestão do
+              estabelecimento.
             </p>
           )}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-[280px_1fr]">

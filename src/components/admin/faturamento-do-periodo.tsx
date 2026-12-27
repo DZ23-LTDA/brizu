@@ -110,7 +110,7 @@ function Grafico({ dias, periodo }: { dias: readonly FaturamentoDoDia[]; periodo
         ))}
       </div>
       <p className="text-xs text-muted-foreground">
-        Últimos {periodo} dias, só atendimentos finalizados, no dia da loja.
+        Últimos {periodo} dias, só atendimentos finalizados, no dia do estabelecimento.
       </p>
     </div>
   );

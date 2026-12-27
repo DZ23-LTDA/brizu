@@ -525,7 +525,7 @@ function QuickAccess() {
           <Star className="h-4 w-4 shrink-0" />
           <span>
             {favs.some((to) => findLeaf(to))
-              ? "Seus favoritos são de telas que você não abre nesta loja. Eles continuam salvos para a loja em que valem."
+              ? "Seus favoritos são de telas que você não abre neste estabelecimento. Eles continuam salvos para o estabelecimento em que valem."
               : "Nenhum favorito ainda. No menu, marque a estrela ao lado de um item para fixá-lo aqui no seu Acesso rápido."}
           </span>
         </div>

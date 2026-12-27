@@ -13,7 +13,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
 export const RECUSA_SEM_EQUIPE = "Sem permissão para operar esta conversa";
-export const RECUSA_OUTRA_LOJA = "Conversa não encontrada nesta loja";
+export const RECUSA_OUTRA_LOJA = "Conversa não encontrada neste estabelecimento";
 export const RECUSA_CONFERENCIA = "Não foi possível conferir a conversa. Tente de novo.";
 
 /** quem chama é da equipe operacional da loja (is_shop_staff); senão, recusa */

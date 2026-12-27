@@ -54,7 +54,7 @@ describe("CartaoBaixarMeusDados", () => {
   it("explica o que sai e o que não sai, com um botão acessível", () => {
     render(<CartaoBaixarMeusDados />);
     expect(screen.getByRole("heading", { name: "Seus dados" })).toBeTruthy();
-    expect(screen.getByText(/Notas internas das lojas/)).toBeTruthy();
+    expect(screen.getByText(/Notas internas dos estabelecimentos/)).toBeTruthy();
     expect(botao().hasAttribute("disabled")).toBe(false);
   });
 

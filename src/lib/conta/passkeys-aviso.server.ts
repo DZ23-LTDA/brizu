@@ -23,13 +23,13 @@ export function montarAvisoDePasskeyNova(nomeDoAparelho: string | null, origem: 
   const texto = [
     `Uma nova chave de acesso foi adicionada à sua conta Brizu em ${quando}: ${aparelho}.`,
     "Se foi você, não precisa fazer nada.",
-    `Se não foi você, entre em ${entrar}, abra o seu perfil (ou as configurações, se você administra uma loja) e remova a chave em "Chaves de acesso".`,
+    `Se não foi você, entre em ${entrar}, abra o seu perfil (ou as configurações, se você administra um estabelecimento) e remova a chave em "Chaves de acesso".`,
   ].join("\n\n");
   const html = layoutDoEmail({
     titulo: assunto,
     corpo: `<p>Uma nova chave de acesso foi adicionada à sua conta Brizu em ${escapeHtml(quando)}: <strong>${escapeHtml(aparelho)}</strong>.</p>
     <p>Se foi você, não precisa fazer nada.</p>
-    <p>Se não foi você, entre na sua conta, abra o seu perfil (ou as configurações, se você administra uma loja) e remova a chave em "Chaves de acesso".</p>
+    <p>Se não foi você, entre na sua conta, abra o seu perfil (ou as configurações, se você administra um estabelecimento) e remova a chave em "Chaves de acesso".</p>
     ${blocoDeLink(entrar, "Entrar na minha conta")}`,
   });
   return { assunto, texto, html };

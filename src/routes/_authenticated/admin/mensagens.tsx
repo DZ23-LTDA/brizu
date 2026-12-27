@@ -83,7 +83,7 @@ function CampanhasPage() {
     mutationFn: () => {
       // só cria na loja do rascunho se ela ainda for a loja em vigor
       if (!lojaDoRascunho || lojaDoRascunho !== shop?.id)
-        throw new Error("Escolha a loja antes de criar a campanha.");
+        throw new Error("Escolha o estabelecimento antes de criar a campanha.");
       return createFn({ data: { shopId: lojaDoRascunho, name, message } });
     },
     onSuccess: () => {

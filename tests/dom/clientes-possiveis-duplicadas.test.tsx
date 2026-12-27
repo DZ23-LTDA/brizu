@@ -153,7 +153,9 @@ describe("aba Possíveis duplicadas", () => {
     expect(within(cartao).getByText("Ana Titular")).toBeTruthy();
     expect(within(cartao).getAllByText("(11) 98765-4321")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: /Corrigir telefone/ })).toBeNull();
-    expect(screen.getByText(/Peça à gestão da loja para corrigir o telefone/)).toBeTruthy();
+    expect(
+      screen.getByText(/Peça à gestão do estabelecimento para corrigir o telefone/),
+    ).toBeTruthy();
     expect(
       screen.getByRole("button", { name: "Possíveis duplicadas (1)" }).getAttribute("aria-pressed"),
     ).toBe("true");
@@ -335,13 +337,13 @@ describe("Corrigir telefone", () => {
   });
 
   it.each([
-    ["telefone_ja_cadastrado", "Esse número já é de outra ficha desta loja."],
+    ["telefone_ja_cadastrado", "Esse número já é de outra ficha deste estabelecimento."],
     ["telefone_invalido", "Use um telefone do Brasil com DDD."],
     [
       "loja_somente_leitura",
-      "Esta loja está em modo leitura: o plano precisa estar em dia para alterar fichas.",
+      "Este estabelecimento está em modo leitura: o plano precisa estar em dia para alterar fichas.",
     ],
-    ["sem_permissao", "Só quem gerencia a loja pode corrigir o telefone de uma ficha."],
+    ["sem_permissao", "Só quem gerencia o estabelecimento pode corrigir o telefone de uma ficha."],
     [
       "telefone_de_ficha_com_conta_exige_codigo",
       "Este cliente tem conta no app: ele mesmo troca o telefone, no perfil, com um código.",

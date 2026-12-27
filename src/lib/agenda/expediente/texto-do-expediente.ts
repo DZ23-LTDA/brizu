@@ -17,7 +17,8 @@ export function textoDoExpediente(
 ): string {
   const situacao = situacaoDoDia(h);
   if (situacao.tipo === "fechado") return `${nomeDoDia}: fechado`;
-  if (situacao.tipo === "duracao_zero") return `${nomeDoDia}: horário a confirmar com a loja`;
+  if (situacao.tipo === "duracao_zero")
+    return `${nomeDoDia}: horário a confirmar com o estabelecimento`;
   const intervalo = h.break_start ? ` (intervalo ${h.break_start}–${h.break_end})` : "";
   if (situacao.tipo === "vira_o_dia") {
     return `${nomeDoDia}: ${h.opens_at}–${h.closes_at} (fecha de madrugada, no dia seguinte)${intervalo}`;

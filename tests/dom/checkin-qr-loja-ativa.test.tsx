@@ -85,7 +85,7 @@ describe("QR de chegada restrito à loja ativa", () => {
     const Tela = mocks.componente!;
     render(<Tela />);
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Agendamento não encontrado nesta loja.",
+      "Agendamento não encontrado neste estabelecimento.",
     );
     expect(screen.queryByText("Cliente da A")).toBeNull();
     // nem pede o código do outro estabelecimento

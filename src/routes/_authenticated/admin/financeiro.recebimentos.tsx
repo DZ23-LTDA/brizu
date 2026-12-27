@@ -176,7 +176,7 @@ function AdminRecebimentosPage() {
           <div className="p-10 text-center space-y-2">
             <AlertTriangle className="h-6 w-6 mx-auto text-status-aviso-fg" aria-hidden="true" />
             <p className="text-sm text-muted-foreground">
-              {shopError ?? "Nenhuma loja ativa selecionada."}
+              {shopError ?? "Nenhum estabelecimento ativo selecionado."}
             </p>
           </div>
         ) : query.isError ? (

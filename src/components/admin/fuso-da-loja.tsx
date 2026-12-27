@@ -94,7 +94,7 @@ export function FusoDaLoja({
     return (
       <div className="space-y-1 text-sm" data-testid="fuso-respondido">
         <p>
-          Relógio da loja:{" "}
+          Relógio do estabelecimento:{" "}
           <span className="font-medium tabular-nums">
             {horarioNaLoja(agora, resposta.escolhido)}
           </span>
@@ -142,11 +142,11 @@ export function FusoDaLoja({
       <div className="space-y-1">
         <p id={`${id}-pergunta`} className="text-base font-medium">
           {lista ? (
-            "Que horas são agora na loja?"
+            "Que horas são agora no estabelecimento?"
           ) : (
             <>
-              Agora são <span className="tabular-nums">{horarioNaLoja(agora, sugerido)}</span> aí na
-              loja?
+              Agora são <span className="tabular-nums">{horarioNaLoja(agora, sugerido)}</span> aí no
+              estabelecimento?
             </>
           )}
         </p>

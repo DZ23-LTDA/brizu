@@ -133,7 +133,8 @@ export function CopiarHorario({ shopId, onCopiado }: { shopId: string; onCopiado
           <AlertDialogHeader>
             <AlertDialogTitle>Copiar para todos os dias</AlertDialogTitle>
             <AlertDialogDescription>
-              Isso substitui o horário dos outros 6 dias, inclusive o intervalo e se a loja abre.
+              Isso substitui o horário dos outros 6 dias, inclusive o intervalo e se o
+              estabelecimento abre.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="grid gap-1.5">

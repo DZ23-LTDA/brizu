@@ -21,7 +21,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types-helpers";
 import { limparTexto } from "@/lib/infra/limpar-dado-pessoal";
 
-export const FATURAMENTO_SO_DA_DONA = "O faturamento é só da dona da loja.";
+export const FATURAMENTO_SO_DA_DONA = "O faturamento é só da dona do estabelecimento.";
 export const FATURAMENTO_INDISPONIVEL =
   "Não consegui consultar o faturamento agora. Tente de novo em instantes.";
 export const PAGAMENTOS_COM_COMANDA_SEM_DATA =

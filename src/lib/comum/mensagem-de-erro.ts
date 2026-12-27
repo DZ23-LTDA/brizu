@@ -38,9 +38,9 @@ export const AVISO_CONTA_SO_LEITURA =
   "O plano precisa ser regularizado pela dona. Até lá, só dá para encerrar o que já existe.";
 /** a mesma recusa, para quem não é da loja (cliente no agendamento e no check-in) */
 const AVISO_LOJA_SEM_ALTERACOES_PUBLICO =
-  "A loja não está aceitando agendamentos nem alterações pelo site agora. Fale com a loja.";
+  "O estabelecimento não está aceitando agendamentos nem alterações pelo site agora. Fale com o estabelecimento.";
 export const AVISO_SESSAO_VENCIDA = "Sua sessão expirou. Entre de novo para continuar.";
-export const AVISO_SEM_PERMISSAO = "Você não tem permissão para fazer isso nesta loja.";
+export const AVISO_SEM_PERMISSAO = "Você não tem permissão para fazer isso neste estabelecimento.";
 /** a equipe do Brizu dentro da conta de outra pessoa (item 1.165) */
 const AVISO_SUPORTE_NAO_PODE =
   "O acesso do suporte não permite fazer isso. Só a própria pessoa pode, na conta dela.";
