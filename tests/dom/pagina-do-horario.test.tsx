@@ -55,7 +55,7 @@ describe("página do horário", () => {
     expect(screen.getByRole("heading").textContent).toContain("02 de janeiro");
     expect(screen.getByText("Corte com Mateo")).toBeTruthy();
     expect(screen.getByText("Rua 1, Brasília, DF")).toBeTruthy();
-    const conversa = screen.getByRole("link", { name: "Falar com a empresa" });
+    const conversa = screen.getByRole("link", { name: "Falar com o estabelecimento" });
     expect(conversa.getAttribute("href")).toContain("https://wa.me/5561999990000?text=");
   });
 
@@ -122,7 +122,7 @@ describe("página do horário", () => {
       await hoje({ telefone: "6133334444", whatsapp: "(61) 98888-0000" });
       const aviso = screen.getByRole("link", { name: /avisar que vou atrasar/i });
       expect(aviso.getAttribute("href")).toContain("https://wa.me/5561988880000?");
-      const conversa = screen.getByRole("link", { name: /falar com a empresa/i });
+      const conversa = screen.getByRole("link", { name: /falar com o estabelecimento/i });
       expect(conversa.getAttribute("href")).toContain("https://wa.me/5561988880000?");
     });
 
@@ -151,7 +151,7 @@ describe("página do horário", () => {
 
   it("motivo que esta versão da página não conhece: ainda explica o que fazer", async () => {
     await abrir({ nao_cancela: "motivo_novo" });
-    expect(screen.getByText(/fale com a empresa\./)).toBeTruthy();
+    expect(screen.getByText(/fale com o estabelecimento\./)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Cancelar horário" })).toBeNull();
   });
 
@@ -169,12 +169,12 @@ describe("página do horário", () => {
     ["janela", /cobra taxa/],
     ["pago_online", /tem um valor pago online/],
     ["iniciado", /já começou/],
-    ["loja_indisponivel", /^Para cancelar este horário, fale com a empresa/],
+    ["loja_indisponivel", /^Para cancelar este horário, fale com o estabelecimento/],
   ])("%s: explica o motivo, sem botão de cancelar", async (motivo, texto) => {
     await abrir({ nao_cancela: motivo });
     expect(screen.getByText(texto)).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Cancelar horário" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Falar com a empresa" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Falar com o estabelecimento" })).toBeTruthy();
   });
 
   it("a regra mudou depois de aberto: mostra o motivo novo", async () => {
@@ -201,10 +201,10 @@ describe("página do horário", () => {
 
   it("loja com telefone fixo: oferece ligar, sem WhatsApp quebrado", async () => {
     await abrir({ telefone: "6133330000", nao_cancela: "janela" });
-    expect(screen.queryByRole("link", { name: "Falar com a empresa" })).toBeNull();
-    expect(screen.getByRole("link", { name: "Ligar para a empresa" }).getAttribute("href")).toBe(
-      "tel:+556133330000",
-    );
+    expect(screen.queryByRole("link", { name: "Falar com o estabelecimento" })).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Ligar para o estabelecimento" }).getAttribute("href"),
+    ).toBe("tel:+556133330000");
   });
 
   it.each(["", "#t=curto"])("endereço %j: link não vale, sem chamar o servidor", async (hash) => {
@@ -298,7 +298,7 @@ describe("página do horário: remarcar", () => {
   });
 
   it.each([
-    ["janela", /para remarcar, fale com a empresa/],
+    ["janela", /para remarcar, fale com o estabelecimento/],
     ["limite", /já foi remarcado duas vezes/],
   ])("%s só na remarcação: explica e ainda deixa cancelar", async (motivo, texto) => {
     await abrir({ nao_remarca: motivo });

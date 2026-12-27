@@ -31,24 +31,24 @@ export type HorarioLivre = { inicio: string; rotulo: string };
 
 export const PORQUE_NAO_CANCELA: Record<MotivoParaNaoCancelar, string> = {
   janela:
-    "Falta pouco para o horário, e a empresa cobra taxa para cancelar agora. Fale com ela antes de decidir.",
+    "Falta pouco para o horário, e o estabelecimento cobra taxa para cancelar agora. Fale com ele antes de decidir.",
   pago_online:
-    "Este horário tem um valor pago online. Para cancelar e saber sobre o valor pago, fale com a empresa.",
-  iniciado: "O horário já começou. Fale com a empresa.",
-  loja_indisponivel: "Para cancelar este horário, fale com a empresa.",
+    "Este horário tem um valor pago online. Para cancelar e saber sobre o valor pago, fale com o estabelecimento.",
+  iniciado: "O horário já começou. Fale com o estabelecimento.",
+  loja_indisponivel: "Para cancelar este horário, fale com o estabelecimento.",
 };
 
 /** Só aparece quando cancelar ainda pode e remarcar não. */
 export const PORQUE_NAO_REMARCA: Record<"janela" | "limite", string> = {
-  janela: "Falta pouco para o horário: para remarcar, fale com a empresa.",
+  janela: "Falta pouco para o horário: para remarcar, fale com o estabelecimento.",
   limite:
-    "Este horário já foi remarcado duas vezes pelo link. Para mudar de novo, fale com a empresa.",
+    "Este horário já foi remarcado duas vezes pelo link. Para mudar de novo, fale com o estabelecimento.",
 };
 
 const RECUSAS_DA_REMARCACAO: Record<string, string> = {
   slot_taken: "Esse horário acabou de ser ocupado. Escolha outro.",
   outside_business_hours: "Esse horário está fora do atendimento. Escolha outro.",
-  blocked: "A empresa não atende nesse horário. Escolha outro.",
+  blocked: "O estabelecimento não atende nesse horário. Escolha outro.",
   horario_reservado_pagamento: "Esse horário está reservado agora. Escolha outro.",
   invalid_date: "Esse horário já passou. Escolha outro.",
   prazo_maximo: "Essa data está longe demais. Escolha uma data mais próxima.",
@@ -59,7 +59,7 @@ const RECUSAS_DA_REMARCACAO: Record<string, string> = {
 };
 
 export function porqueNaoRemarcou(motivo: string): string {
-  return RECUSAS_DA_REMARCACAO[motivo] ?? "Não foi possível remarcar. Fale com a empresa.";
+  return RECUSAS_DA_REMARCACAO[motivo] ?? "Não foi possível remarcar. Fale com o estabelecimento.";
 }
 
 /** O token vem depois do "#"; nada além dele. */

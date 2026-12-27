@@ -148,12 +148,12 @@ export function PaginaDoHorario() {
       ) : tela.nome === "invalido" ? (
         <Aviso
           titulo="Este link não vale mais"
-          texto="Ele pode ter vencido, já ter sido usado ou estar incompleto. Fale com a empresa pelo WhatsApp."
+          texto="Ele pode ter vencido, já ter sido usado ou estar incompleto. Fale com o estabelecimento pelo WhatsApp."
         />
       ) : tela.nome === "cancelado" ? (
         <Aviso
           titulo="Horário cancelado"
-          texto="A empresa foi avisada. Quando quiser, é só marcar de novo."
+          texto="O estabelecimento foi avisado. Quando quiser, é só marcar de novo."
         />
       ) : tela.nome === "espere" ? (
         <Aviso titulo="Muitas tentativas" texto="Aguarde alguns minutos e abra o link de novo." />
@@ -284,7 +284,8 @@ function Horario({
       )}
       {h.nao_cancela && (
         <p className="mt-3 rounded-md bg-muted px-3 py-2 text-sm">
-          {PORQUE_NAO_CANCELA[h.nao_cancela] ?? "Para cancelar este horário, fale com a empresa."}
+          {PORQUE_NAO_CANCELA[h.nao_cancela] ??
+            "Para cancelar este horário, fale com o estabelecimento."}
         </p>
       )}
       {!h.nao_cancela && (h.nao_remarca === "janela" || h.nao_remarca === "limite") && (
@@ -301,14 +302,14 @@ function Horario({
         )}
         {!conversa && telefone && (
           <Button asChild variant={h.nao_cancela ? "default" : "secondary"}>
-            <a href={`tel:+${telefone}`}>Ligar para a empresa</a>
+            <a href={`tel:+${telefone}`}>Ligar para o estabelecimento</a>
           </Button>
         )}
         {conversa && (
           <Button asChild variant={h.nao_cancela ? "default" : "secondary"}>
             <a href={conversa} rel="noreferrer">
               <MessageCircle className="mr-1 h-4 w-4" aria-hidden="true" />
-              Falar com a empresa
+              Falar com o estabelecimento
             </a>
           </Button>
         )}

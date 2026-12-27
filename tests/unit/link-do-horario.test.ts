@@ -94,10 +94,10 @@ describe("remarcar: pedido e textos", () => {
     ]);
   });
 
-  it("cada recusa diz o que fazer; código desconhecido manda falar com a empresa", () => {
+  it("cada recusa diz o que fazer; código desconhecido manda falar com o estabelecimento", () => {
     expect(porqueNaoRemarcou("slot_taken")).toContain("Escolha outro");
-    expect(porqueNaoRemarcou("reschedule_window_closed")).toContain("fale com a empresa");
-    expect(porqueNaoRemarcou("qualquer_outro")).toContain("Fale com a empresa");
+    expect(porqueNaoRemarcou("reschedule_window_closed")).toContain("fale com o estabelecimento");
+    expect(porqueNaoRemarcou("qualquer_outro")).toContain("Fale com o estabelecimento");
     expect(porqueNaoRemarcou("qualquer_outro")).not.toContain("qualquer_outro");
   });
 });
