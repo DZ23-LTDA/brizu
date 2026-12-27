@@ -42,7 +42,13 @@ vi.mock("@/lib/conta/auth-otp.functions", () => ({
   confirmarEntradaPorEmail: m.confirmar,
   comecarContaVazia: m.vazia,
 }));
-vi.mock("@/lib/plataforma/exclusao-de-conta.functions", () => ({ excluirMinhaConta: m.excluir }));
+vi.mock("@/lib/plataforma/exclusao-de-conta.functions", () => ({
+  excluirMinhaConta: m.excluir,
+  meuPedidoDeExclusao: async () => ({ pendente: false }),
+  desistirDaExclusao: vi.fn(),
+}));
+vi.mock("@/components/conta/antes-de-excluir", () => ({ AntesDeExcluir: () => null }));
+vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: null }) }));
 vi.mock("@/components/turnstile-widget", () => ({ TurnstileWidget: () => null }));
 vi.mock("@/hooks/use-passkey", () => ({
   usePasskey: () => ({ signIn: vi.fn() }),
@@ -169,7 +175,9 @@ describe("faixa do número", () => {
 it("excluir em aparelho a confirmar: nada foi excluído, e a tela diz o que dá para fazer", async () => {
   m.excluir.mockResolvedValue({ resultado: "a_confirmar" });
   render(<Excluir />);
-  fireEvent.change(screen.getByLabelText(/Para confirmar/), { target: { value: "EXCLUIR" } });
+  fireEvent.change(await screen.findByLabelText(/Para confirmar/), {
+    target: { value: "EXCLUIR" },
+  });
   fireEvent.click(screen.getByRole("button", { name: "Excluir minha conta" }));
   expect(await screen.findByText("A conta não foi excluída")).toBeTruthy();
   expect(screen.getByRole("status").textContent).toContain("no aparelho que você já usava");

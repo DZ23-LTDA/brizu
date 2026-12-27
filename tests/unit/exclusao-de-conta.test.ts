@@ -35,9 +35,16 @@ const m = vi.hoisted(() => ({
   liberadas: [] as string[],
   acessosDoSuporte: [] as Array<{ aberta: boolean; na_minha_conta: boolean }>,
   numero: { situacao: "liberado" } as { situacao: string },
+  enviados: [] as { to: string; subject: string }[],
 }));
 vi.mock("@/lib/conta/pedido-do-numero.server", () => ({
   liberarPeloNumero: async () => m.numero,
+}));
+vi.mock("@/lib/email/send.server", () => ({
+  sendEmail: async (e: { to: string; subject: string }) => {
+    m.enviados.push({ to: e.to, subject: e.subject });
+    return { ok: true };
+  },
 }));
 vi.mock("@/lib/conta/foto-de-perfil.server", () => ({
   registrarLimpezaDeFotos: async (id: string) => {
@@ -92,7 +99,9 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 
 import {
+  desistirDaExclusao,
   excluirMinhaConta,
+  meuPedidoDeExclusao,
   LOGIN_RECENTE_SEGUNDOS,
   PRAZO_EXCLUSAO_DIAS,
   ultimoLogin,
@@ -194,6 +203,7 @@ describe("excluirMinhaConta", () => {
     m.prorrogaOk = true;
     m.liberadas = [];
     m.acessosDoSuporte = [];
+    m.enviados = [];
     montar();
   });
 
@@ -450,5 +460,76 @@ describe("excluirMinhaConta", () => {
     montar(() => {}, { erros: { "user_roles.select": { message: "caiu" } } });
     await expect(chamar({ confirmacao: "EXCLUIR" })).rejects.toThrow(/Tente de novo/);
     nadaFeito();
+  });
+});
+
+describe("confirmação por e-mail e desistência", () => {
+  const conta = (email: string) => ({
+    data: { confirmacao: "EXCLUIR" },
+    context: {
+      userId: "user-1",
+      claims: { email, amr: [{ method: "password", timestamp: agora() - 60 }] },
+    },
+  });
+  const comoUser1 = (fn: unknown) =>
+    (fn as Chamada)({ data: undefined, context: { userId: "user-1", claims: {} } });
+  const comDona = (t: Tabelas) => t.shops!.push({ owner_id: "user-1" });
+
+  beforeEach(() => {
+    m.respostaRpc = "excluida";
+    m.respostaConferencia = "livre";
+    m.reservaOk = true;
+    m.prorrogaOk = true;
+    m.registrarOk = true;
+    m.enviados = [];
+    montar();
+  });
+
+  it("exclusão na hora avisa a conclusão; pedido pendente avisa o recebimento", async () => {
+    await (excluirMinhaConta as unknown as Chamada)(conta("pessoa@exemplo.com.br"));
+    montar(comDona);
+    await (excluirMinhaConta as unknown as Chamada)(conta("dona@exemplo.com.br"));
+    expect(m.enviados).toEqual([
+      { to: "pessoa@exemplo.com.br", subject: "Sua conta foi excluída" },
+      { to: "dona@exemplo.com.br", subject: "Recebemos seu pedido de exclusão da conta" },
+    ]);
+  });
+
+  it("conta só com telefone (endereço interno) não recebe e-mail", async () => {
+    await (excluirMinhaConta as unknown as Chamada)(conta("wa_5561900000000@dz23.local"));
+    expect(m.enviados).toEqual([]);
+  });
+
+  it("desistir cancela só o pedido pendente da própria conta, sem guardar o e-mail", async () => {
+    montar(comDona);
+    await (excluirMinhaConta as unknown as Chamada)(conta("dona@exemplo.com.br"));
+    expect(await comoUser1(meuPedidoDeExclusao)).toEqual({ pendente: true });
+    expect(await comoUser1(desistirDaExclusao)).toEqual({ desistiu: true });
+    expect(pedidos()).toEqual([
+      expect.objectContaining({ status: "cancelada", email: null, motivo: null }),
+    ]);
+    expect(pedidos()[0]!.desistencia).toContain("própria pessoa");
+    expect(pedidoDeOutra()).toEqual(expect.objectContaining({ status: "pendente" }));
+    expect(await comoUser1(meuPedidoDeExclusao)).toEqual({ pendente: false });
+  });
+
+  it("pedido já concluído da própria conta não é reescrito pela desistência", async () => {
+    montar((t) =>
+      t.account_deletion_requests!.push({
+        id: "pedido-antigo",
+        user_id: "user-1",
+        status: "concluida",
+        tipo: "pendente",
+      }),
+    );
+    expect(await comoUser1(desistirDaExclusao)).toEqual({ desistiu: false });
+    expect(pedidos()).toEqual([
+      expect.objectContaining({ id: "pedido-antigo", status: "concluida" }),
+    ]);
+  });
+
+  it("sem pedido pendente não há o que desistir, e o de outra conta fica", async () => {
+    expect(await comoUser1(desistirDaExclusao)).toEqual({ desistiu: false });
+    expect(pedidoDeOutra()).toEqual(expect.objectContaining({ status: "pendente" }));
   });
 });

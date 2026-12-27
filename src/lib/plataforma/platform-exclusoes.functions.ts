@@ -17,7 +17,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 import type { OQueSegura, PagamentoPreso } from "@/lib/plataforma/o-que-segura-a-saida";
-import { pedidosDeExclusao } from "@/lib/plataforma/exclusao-de-conta.server";
+import { avisarSobreExclusao, pedidosDeExclusao } from "@/lib/plataforma/exclusao-de-conta.server";
 import {
   cancelarLimpezaDeFotos,
   limparFotosPendentes,
@@ -236,7 +236,10 @@ export const platformConcluirPedidoDeExclusao = createServerFn({ method: "POST" 
         throw new Error("A pessoa está trocando a foto agora: nada foi concluído. Tente de novo.");
     }
     try {
-      return await concluirComFotos(rpc, args, pedido.user_id, reserva);
+      const feito = await concluirComFotos(rpc, args, pedido.user_id, reserva);
+      // o endereço foi lido antes: a conclusão o apaga do pedido
+      if (feito.mudou) await avisarSobreExclusao(pedido.email, "concluida");
+      return feito;
     } finally {
       if (reserva) await liberarFotos(pedido.user_id, reserva);
     }

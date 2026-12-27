@@ -236,6 +236,10 @@ const CHAVE_SEM_LOJA_NEM_PAPEL: Record<string, string> = {
     "lgpd/pedidos.functions.ts#meusPedidosLgpd": "pedidos da conta da sessão",
     "plataforma/exclusao-de-conta.functions.ts#excluirMinhaConta":
       "só a conta da sessão; login recente",
+    "plataforma/exclusao-de-conta.functions.ts#meuPedidoDeExclusao":
+      "só o pedido aberto da conta da sessão",
+    "plataforma/exclusao-de-conta.functions.ts#desistirDaExclusao":
+      "só cancela o pedido pendente da conta da sessão",
     "plataforma/suporte-na-conta.functions.ts#suportesDaMinhaConta":
       "acessos à conta da sessão, ou ao estabelecimento dela",
 

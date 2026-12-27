@@ -19,7 +19,11 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { logger } from "@/lib/infra/logger";
 import { LOGIN_RECENTE_SEGUNDOS, ultimoLogin } from "@/lib/conta/login-recente";
 import { liberarPeloNumero } from "@/lib/conta/pedido-do-numero.server";
-import { pedidosDeExclusao, tabela } from "@/lib/plataforma/exclusao-de-conta.server";
+import {
+  avisarSobreExclusao,
+  pedidosDeExclusao,
+  tabela,
+} from "@/lib/plataforma/exclusao-de-conta.server";
 import {
   cancelarLimpezaDeFotos,
   limparFotosPendentes,
@@ -154,70 +158,125 @@ export const excluirMinhaConta = createServerFn({ method: "POST" })
       return { resultado: "reautenticar" };
     }
 
-    // com a equipe do Brizu dentro da conta o banco recusa a exclusão: diz por quê antes de registrar o pedido
-    const acessos = await supabaseAdmin.rpc("brizu_suporte_da_conta", { _quem: userId });
-    if (acessos.data?.some((a) => a.aberta && a.na_minha_conta)) {
-      return { resultado: "suporte_aberto" };
+    const resultado = await excluirOuRegistrar(userId, email, data.motivo, data.aparelho);
+    // recusa (suporte na conta, aparelho a confirmar) não é pedido: nada a avisar
+    if (resultado.resultado === "excluida" || resultado.resultado === "pendente") {
+      const aviso = resultado.resultado === "excluida" ? "concluida" : "recebido";
+      await avisarSobreExclusao(email, aviso);
     }
-
-    // vínculo (loja, equipe, profissional, assinatura, papel): pedido pendente
-    if (await temVinculo(userId)) {
-      await abrirPedido(userId, email, "pendente", data.motivo);
-      return { resultado: "pendente", prazoDias: PRAZO_EXCLUSAO_DIAS, porque: "vinculo" };
-    }
-
-    // quem herdou o número não apaga a conta da pessoa de antes: só aparelho confirmado, e o tempo não basta
-    const numero = await liberarPeloNumero(userId, data.aparelho, "exclusao");
-    if (numero.situacao === "aparelho_desconhecido") return { resultado: "aparelho_desconhecido" };
-    if (numero.situacao === "a_confirmar") return { resultado: "a_confirmar" };
-    if (numero.situacao !== "liberado") throw new Error(TENTE_DE_NOVO);
-
-    // cliente: registra o pedido e apaga NA MESMA TRANSAÇÃO em que confere os
-    // vínculos (excluir_conta_de_cliente trava a linha do usuário: um vínculo
-    // criado no meio ou é visto, ou falha depois). Apagar a conta leva junto as
-    // sessões e os tokens de renovação; tokens de acesso já emitidos expiram
-    // sozinhos (até 1 h).
-    const pedidoId = await abrirPedido(userId, email, "imediata", data.motivo);
-    // LGPD (migração 20261124002010, itens 8 e 10): as fotos de perfil ficam no
-    // Storage e não saem pelo CASCADE. 1) a função do banco CONFERE os
-    // impedimentos com as mesmas regras, sem apagar nada; 2) com impedimento,
-    // nada é tocado; 3) livre: registra a limpeza pendente das fotos, apaga a
-    // conta e SÓ ENTÃO apaga as fotos. Se a conta não sair (vínculo criado no
-    // meio, falha), o registro é cancelado e as fotos ficam como estavam.
-    // .bind: a função solta perde o this do cliente (supabase-js usa this.rest)
-    const rpc = (
-      supabaseAdmin.rpc as unknown as (
-        nome: string,
-        args: Record<string, unknown>,
-      ) => Promise<{ data: unknown; error: { message: string } | null }>
-    ).bind(supabaseAdmin);
-    // a reserva das fotos vale da conferência até a conta sair: nenhum envio
-    // de foto entra no meio (uma foto nova ficaria no ar com a conta apagada)
-    const reserva = await reservarFotos(userId);
-    if (!reserva) {
-      // sem reserva: ou outra troca de foto está em andamento, ou a conta já
-      // não existe (nova tentativa depois de uma exclusão que deu certo; a
-      // reserva cai na chave estrangeira). No segundo caso a função do banco
-      // só fecha o pedido; as fotos já foram registradas pelo gatilho.
-      const { data: conta, error: erroConta } = await supabaseAdmin.auth.admin.getUserById(userId);
-      const naoExiste = (erroConta as { status?: number } | null)?.status === 404;
-      if (!conta?.user && naoExiste) {
-        const fechou = await rpc("excluir_conta_de_cliente", {
-          _user_id: userId,
-          _pedido_id: pedidoId,
-        });
-        if (!fechou.error && fechou.data === "excluida") return { resultado: "excluida" };
-      }
-      logger.error("[exclusao-de-conta] fotos em uso; nada apagado", { pedidoId });
-      return { resultado: "pendente", prazoDias: PRAZO_EXCLUSAO_DIAS, porque: "falha" };
-    }
-    try {
-      return await excluirComFotos(rpc, userId, pedidoId, reserva);
-    } finally {
-      // conta apagada: a linha saiu junto e isto não faz nada
-      await liberarFotos(userId, reserva);
-    }
+    return resultado;
   });
+
+/** O pedido ainda aberto da própria conta, para a tela oferecer a desistência. */
+export const meuPedidoDeExclusao = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ pendente: boolean }> => {
+    const { data, error } = await pedidosDeExclusao()
+      .select("id")
+      .eq("user_id", context.userId)
+      .eq("status", "pendente")
+      .limit(1)
+      .maybeSingle();
+    if (error) throw new Error(TENTE_DE_NOVO);
+    return { pendente: data !== null };
+  });
+
+/**
+ * Desistir: só a própria pessoa, só pedido ainda pendente, na mesma escrita que
+ * grava a desistência. Sem linha alterada, a equipe já tinha decidido o pedido.
+ */
+export const desistirDaExclusao = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ desistiu: boolean }> => {
+    const { data, error } = await pedidosDeExclusao()
+      .update({
+        status: "cancelada",
+        desistencia: "Desistência pela própria pessoa, no aplicativo.",
+        email: null,
+        motivo: null,
+      })
+      .eq("user_id", context.userId)
+      .eq("status", "pendente")
+      .select("id")
+      .maybeSingle();
+    if (error) {
+      logger.error("[exclusao-de-conta] desistência não gravada", { code: error.code });
+      throw new Error("Não conseguimos cancelar o pedido agora. Tente de novo em instantes.");
+    }
+    return { desistiu: data !== null };
+  });
+
+/** Apaga na hora ou deixa o pedido para a equipe. */
+async function excluirOuRegistrar(
+  userId: string,
+  email: string | null,
+  motivo: string | undefined,
+  aparelho: string | undefined,
+): Promise<ResultadoExclusao> {
+  // com a equipe do Brizu dentro da conta o banco recusa a exclusão: diz por quê antes de registrar o pedido
+  const acessos = await supabaseAdmin.rpc("brizu_suporte_da_conta", { _quem: userId });
+  if (acessos.data?.some((a) => a.aberta && a.na_minha_conta)) {
+    return { resultado: "suporte_aberto" };
+  }
+
+  // vínculo (loja, equipe, profissional, assinatura, papel): pedido pendente
+  if (await temVinculo(userId)) {
+    await abrirPedido(userId, email, "pendente", motivo);
+    return { resultado: "pendente", prazoDias: PRAZO_EXCLUSAO_DIAS, porque: "vinculo" };
+  }
+
+  // quem herdou o número não apaga a conta da pessoa de antes: só aparelho confirmado, e o tempo não basta
+  const numero = await liberarPeloNumero(userId, aparelho, "exclusao");
+  if (numero.situacao === "aparelho_desconhecido") return { resultado: "aparelho_desconhecido" };
+  if (numero.situacao === "a_confirmar") return { resultado: "a_confirmar" };
+  if (numero.situacao !== "liberado") throw new Error(TENTE_DE_NOVO);
+
+  // cliente: registra o pedido e apaga NA MESMA TRANSAÇÃO em que confere os
+  // vínculos (excluir_conta_de_cliente trava a linha do usuário: um vínculo
+  // criado no meio ou é visto, ou falha depois). Apagar a conta leva junto as
+  // sessões e os tokens de renovação; tokens de acesso já emitidos expiram
+  // sozinhos (até 1 h).
+  const pedidoId = await abrirPedido(userId, email, "imediata", motivo);
+  // LGPD (migração 20261124002010, itens 8 e 10): as fotos de perfil ficam no
+  // Storage e não saem pelo CASCADE. 1) a função do banco CONFERE os
+  // impedimentos com as mesmas regras, sem apagar nada; 2) com impedimento,
+  // nada é tocado; 3) livre: registra a limpeza pendente das fotos, apaga a
+  // conta e SÓ ENTÃO apaga as fotos. Se a conta não sair (vínculo criado no
+  // meio, falha), o registro é cancelado e as fotos ficam como estavam.
+  // .bind: a função solta perde o this do cliente (supabase-js usa this.rest)
+  const rpc = (
+    supabaseAdmin.rpc as unknown as (
+      nome: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: unknown; error: { message: string } | null }>
+  ).bind(supabaseAdmin);
+  // a reserva das fotos vale da conferência até a conta sair: nenhum envio
+  // de foto entra no meio (uma foto nova ficaria no ar com a conta apagada)
+  const reserva = await reservarFotos(userId);
+  if (!reserva) {
+    // sem reserva: ou outra troca de foto está em andamento, ou a conta já
+    // não existe (nova tentativa depois de uma exclusão que deu certo; a
+    // reserva cai na chave estrangeira). No segundo caso a função do banco
+    // só fecha o pedido; as fotos já foram registradas pelo gatilho.
+    const { data: conta, error: erroConta } = await supabaseAdmin.auth.admin.getUserById(userId);
+    const naoExiste = (erroConta as { status?: number } | null)?.status === 404;
+    if (!conta?.user && naoExiste) {
+      const fechou = await rpc("excluir_conta_de_cliente", {
+        _user_id: userId,
+        _pedido_id: pedidoId,
+      });
+      if (!fechou.error && fechou.data === "excluida") return { resultado: "excluida" };
+    }
+    logger.error("[exclusao-de-conta] fotos em uso; nada apagado", { pedidoId });
+    return { resultado: "pendente", prazoDias: PRAZO_EXCLUSAO_DIAS, porque: "falha" };
+  }
+  try {
+    return await excluirComFotos(rpc, userId, pedidoId, reserva);
+  } finally {
+    // conta apagada: a linha saiu junto e isto não faz nada
+    await liberarFotos(userId, reserva);
+  }
+}
 
 /** Conferência, conta e depois fotos; quem chama segura a reserva das fotos. */
 async function excluirComFotos(

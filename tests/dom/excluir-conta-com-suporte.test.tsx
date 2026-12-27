@@ -16,7 +16,13 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth: { signOut: m.sair } } }));
-vi.mock("@/lib/plataforma/exclusao-de-conta.functions", () => ({ excluirMinhaConta: m.excluir }));
+vi.mock("@/lib/plataforma/exclusao-de-conta.functions", () => ({
+  excluirMinhaConta: m.excluir,
+  meuPedidoDeExclusao: async () => ({ pendente: false }),
+  desistirDaExclusao: vi.fn(),
+}));
+vi.mock("@/components/conta/antes-de-excluir", () => ({ AntesDeExcluir: () => null }));
+vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: null }) }));
 vi.mock("@/lib/plataforma/suporte-na-conta.functions", () => ({
   encerrarSuporteDaMinhaConta: m.encerrar,
   suportesDaMinhaConta: m.ler,
@@ -47,7 +53,9 @@ describe("excluir a conta com o suporte dentro dela", () => {
         <Tela />
       </QueryClientProvider>,
     );
-    fireEvent.change(screen.getByLabelText(/Para confirmar/), { target: { value: "EXCLUIR" } });
+    fireEvent.change(await screen.findByLabelText(/Para confirmar/), {
+      target: { value: "EXCLUIR" },
+    });
     const excluir = screen.getByRole("button", { name: "Excluir minha conta" });
     fireEvent.click(excluir);
     expect((await screen.findByRole("alert")).textContent).toContain("a conta não foi excluída");

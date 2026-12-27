@@ -13,11 +13,15 @@ export const AVISO_ENTRE_COM_EMAIL =
 export const AVISO_FATOR_SEM_EMAIL = "Para usar o segundo fator, confirme antes um e-mail.";
 
 /** A conta do código do WhatsApp tem um endereço interno (wa_…@dz23.local), que não recebe nada. */
+export function recebeEmail(email: string | null | undefined): email is string {
+  const endereco = email?.trim() ?? "";
+  return endereco !== "" && !/@dz23\.local$/i.test(endereco);
+}
+
 export function temEmailVerdadeiro(
   conta: { email?: string | null; email_confirmed_at?: string | null } | null | undefined,
 ): boolean {
-  const email = conta?.email?.trim() ?? "";
-  return email !== "" && !/@dz23\.local$/i.test(email) && Boolean(conta?.email_confirmed_at);
+  return recebeEmail(conta?.email) && Boolean(conta?.email_confirmed_at);
 }
 
 /** Vai só para a caixa do e-mail, nunca para a tela de quem pediu. */

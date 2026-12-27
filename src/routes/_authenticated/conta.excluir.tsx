@@ -2,18 +2,22 @@
  * Excluir minha conta — dentro do app (Apple 5.1.1(v), Google Play, LGPD).
  * Regras no servidor: src/lib/plataforma/exclusao-de-conta.functions.ts.
  */
-import { MARCA } from "@/lib/infra/marca";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  desistirDaExclusao,
   excluirMinhaConta,
+  meuPedidoDeExclusao,
   type ResultadoExclusao,
 } from "@/lib/plataforma/exclusao-de-conta.functions";
 import { AcessosDoSuporte } from "@/components/conta/acessos-do-suporte";
+import { useAuth } from "@/hooks/use-auth";
+import { recebeEmail } from "@/lib/conta/email-verdadeiro";
+import { AntesDeExcluir } from "@/components/conta/antes-de-excluir";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -39,9 +43,46 @@ function ExcluirContaPage() {
   const [confirmacao, setConfirmacao] = useState("");
   const [motivo, setMotivo] = useState("");
   const [enviando, setEnviando] = useState(false);
-  const [pendente, setPendente] = useState<{ prazo: number; porque: "vinculo" | "falha" } | null>(
-    null,
-  );
+  // "aberto": o pedido já existia quando a tela abriu
+  const [pendente, setPendente] = useState<
+    { prazo: number; porque: "vinculo" | "falha" } | "aberto" | null
+  >(null);
+  const consultar = useServerFn(meuPedidoDeExclusao);
+  const desistir = useServerFn(desistirDaExclusao);
+  const { user } = useAuth();
+  const [conferindo, setConferindo] = useState(true);
+  const [desistindo, setDesistindo] = useState(false);
+
+  useEffect(() => {
+    let saiu = false;
+    consultar()
+      .then((r) => {
+        if (!saiu && r.pendente) setPendente("aberto");
+      })
+      // sem a resposta, a exclusão continua disponível: o servidor reaproveita o pedido aberto
+      .catch(() => undefined)
+      .finally(() => {
+        if (!saiu) setConferindo(false);
+      });
+    return () => {
+      saiu = true;
+    };
+  }, [consultar]);
+
+  async function cancelarPedido() {
+    setDesistindo(true);
+    try {
+      const r = await desistir();
+      if (r.desistiu) toast.success("Pedido cancelado. Sua conta segue ativa.");
+      else toast.error("Este pedido já tinha sido decidido pela nossa equipe.");
+      setPendente(null);
+      setConfirmacao("");
+    } catch (e) {
+      toast.error(mensagemDeErroParaTela(e, "Não conseguimos cancelar agora. Tente de novo."));
+    } finally {
+      setDesistindo(false);
+    }
+  }
   const [reautenticar, setReautenticar] = useState(false);
   const [aConfirmar, setAConfirmar] = useState(false);
   const [comSuporte, setComSuporte] = useState(false);
@@ -111,6 +152,14 @@ function ExcluirContaPage() {
     );
   }
 
+  if (conferindo) {
+    return (
+      <div className="flex justify-center p-8" role="status" aria-label="Carregando">
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
   if (aConfirmar) {
     return (
       <div className="mx-auto max-w-md p-4">
@@ -133,23 +182,34 @@ function ExcluirContaPage() {
 
   if (pendente !== null) {
     return (
-      <div className="mx-auto max-w-md p-4">
+      <div className="mx-auto max-w-md space-y-3 p-4">
         <Card className="space-y-3 p-6" role="status">
           <h1 className="text-xl font-bold">Pedido de exclusão recebido</h1>
           <p className="text-sm text-muted-foreground">
-            {pendente.porque === "vinculo"
-              ? "Registramos o pedido. Como sua conta está ligada a um estabelecimento, a uma equipe ou a uma assinatura, a exclusão é concluída pela nossa equipe"
-              : "Registramos o pedido, mas não conseguimos concluir a exclusão agora. Nossa equipe a conclui"}{" "}
-            em até {pendente.prazo} dias, com contato pelo e-mail da conta. Até lá a conta segue
-            ativa.
+            {pendente === "aberto"
+              ? "Seu pedido está com a nossa equipe, que o conclui em até 15 dias."
+              : pendente.porque === "vinculo"
+                ? `Como sua conta está ligada a um estabelecimento, a uma equipe ou a uma assinatura, a exclusão é concluída pela nossa equipe em até ${pendente.prazo} dias.`
+                : `Não conseguimos concluir a exclusão agora. Nossa equipe a conclui em até ${pendente.prazo} dias.`}{" "}
+            Até lá a conta segue ativa.
           </p>
           <p className="text-sm text-muted-foreground">
-            Mudou de ideia? Escreva para{" "}
-            <a className="underline" href={`mailto:${MARCA.emailContato}`}>
-              {MARCA.emailContato}
-            </a>{" "}
-            antes da conclusão: o pedido é cancelado.
+            {recebeEmail(user?.email)
+              ? "Mandamos um aviso por e-mail no recebimento e na conclusão. Se não chegar, o pedido continua valendo e aparece nesta tela."
+              : "Sua conta não tem e-mail: esta tela é a confirmação do pedido."}
           </p>
+          <Button
+            variant="outline"
+            className="w-full"
+            disabled={desistindo}
+            onClick={cancelarPedido}
+          >
+            {desistindo && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Desistir da exclusão
+          </Button>
+        </Card>
+        <Card className="p-4">
+          <AntesDeExcluir />
         </Card>
       </div>
     );
@@ -172,9 +232,11 @@ function ExcluirContaPage() {
           <p className="text-sm text-muted-foreground">
             Isso não pode ser desfeito. Se a conta é dona de um estabelecimento, faz parte de uma
             equipe ou tem assinatura, a exclusão é concluída pela nossa equipe em até 15 dias (a
-            conta segue ativa até lá). Para desistir nesse prazo, escreva para {MARCA.emailContato}.
+            conta segue ativa até lá). Nesse prazo, você pode desistir nesta mesma tela.
           </p>
         </div>
+
+        <AntesDeExcluir />
 
         <div className="grid gap-1.5">
           <Label htmlFor="motivo">Motivo (opcional)</Label>
