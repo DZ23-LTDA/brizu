@@ -31,6 +31,7 @@ import { gerenciaALoja } from "@/lib/loja/gerencia-da-loja";
 import { getContextualAdminRoles, podeAbrirRotaAdmin } from "@/lib/plataforma/rbac-matrix";
 import type { AppRoleStr } from "@/lib/plataforma/rbac.functions";
 import { AvisoDeProntidao } from "@/components/admin/aviso-de-prontidao";
+import { ConfirmarRamo } from "@/components/admin/confirmar-ramo";
 import { PublicBookingLink } from "@/components/shop/public-booking-link";
 import { type BackendAvailability } from "@/lib/contracts/backend-contract";
 import { getDashboardIntegrationHealth } from "@/lib/plataforma/dashboard-health.functions";
@@ -220,6 +221,7 @@ function AdminDashboard() {
     <div className="space-y-6 max-w-7xl mx-auto pb-12 animate-in fade-in slide-in-from-bottom-4">
       {/* Header Orientado a Resolução */}
       <AvisoDeProntidao shopId={shop?.id} fuso={relogioDaLoja(shop)} />
+      <ConfirmarRamo shopId={shop?.id} />
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>

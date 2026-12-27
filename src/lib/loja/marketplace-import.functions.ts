@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { montarLinhasDeHorario } from "@/lib/loja/horarios-do-marketplace";
+import { RamosEscolhidos, ramosDoTexto } from "@/lib/loja/ramos-escolhidos";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 import { valorEntreAspas } from "@/lib/comum/busca-segura";
 import { sha256Hex, tokenAleatorioHex } from "@/lib/seguranca/hash-de-token";
@@ -32,6 +33,7 @@ const SYSTEM_FIELDS = [
   "services_json",
   "hours_json",
   "images_json",
+  "ramos",
 ] as const;
 
 type SystemField = (typeof SYSTEM_FIELDS)[number];
@@ -274,6 +276,10 @@ function mapRows(
   });
 }
 
+/** O arquivo diz o ramo de cada linha? Então vale o da linha, e linha sem ramo válido é recusada. */
+const temColunaDeRamo = (mapping: Record<string, string>) =>
+  Object.values(mapping).includes("ramos");
+
 /* Fields that may be refreshed on a non-claimed match. */
 function buildUpdatePatch(r: MappedRow): Record<string, unknown> {
   const patch: Record<string, unknown> = {};
@@ -310,6 +316,7 @@ export const previewMarketplaceImport = createServerFn({ method: "POST" })
     await assertSuperAdmin(context);
     const supabaseAdmin = await loadAdmin();
     const mapped = mapRows(data.rows, data.mapping);
+    const ramoPorLinha = temColunaDeRamo(data.mapping);
 
     const sourceUrls = mapped.map((r) => r.source_url).filter((v): v is string => Boolean(v));
     const cnpjs = mapped.map((r) => r.cnpj).filter((v): v is string => Boolean(v));
@@ -354,7 +361,9 @@ export const previewMarketplaceImport = createServerFn({ method: "POST" })
           dupSet.has(
             `k:${r.name.toLowerCase()}|${r.city.toLowerCase()}|${(r.state ?? "").toLowerCase()}`,
           ));
-      if (isDup) duplicates++;
+      // o ramo vem antes da duplicada, como na importação: a prévia conta o que ela vai recusar
+      if (ramoPorLinha && !ramosDoTexto(r.ramos)) invalid++;
+      else if (isDup) duplicates++;
       else if (!r.name || !r.city) invalid++;
       else valid++;
     }
@@ -373,11 +382,17 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
         mapping: z.record(z.string(), z.string()),
         filename: z.string().min(1),
         geocode: z.boolean().optional(),
+        /** o ramo do lote, quando o arquivo não tem coluna de ramo */
+        ramos: RamosEscolhidos.optional(),
       })
       .parse(d),
   )
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
+    const ramoPorLinha = temColunaDeRamo(data.mapping);
+    if (!ramoPorLinha && !data.ramos) {
+      throw new Error("Escolha o ramo do lote ou aponte a coluna de ramo. Nada foi importado.");
+    }
     const supabaseAdmin = await loadAdmin();
 
     const { data: imp, error: impErr } = await supabaseAdmin
@@ -428,6 +443,13 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
         if (!r.city) {
           errors++;
           errorLog.push({ row: r, error: "cidade obrigatória" });
+          continue;
+        }
+
+        const ramos = ramoPorLinha ? ramosDoTexto(r.ramos) : data.ramos;
+        if (!ramos) {
+          errors++;
+          errorLog.push({ row: r, error: "ramo ausente ou desconhecido" });
           continue;
         }
 
@@ -547,6 +569,8 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
             owner_id: context.userId,
             name: r.name,
             slug,
+            ramos,
+            ramos_a_confirmar: true,
             phone,
             whatsapp: r.whatsapp ?? null,
             email: r.email,
@@ -946,6 +970,7 @@ export const runAppBarberImport = createServerFn({ method: "POST" })
         offset: z.number().int().min(0).default(0),
         enrich: z.boolean().default(true),
         import_id: z.string().uuid().optional(),
+        ramos: RamosEscolhidos,
       })
       .parse(d),
   )
@@ -1047,6 +1072,8 @@ export const runAppBarberImport = createServerFn({ method: "POST" })
             owner_id: context.userId,
             name: parsed.name,
             slug,
+            ramos: data.ramos,
+            ramos_a_confirmar: true,
             address: parsed.address,
             neighborhood: parsed.neighborhood,
             city: parsed.city,

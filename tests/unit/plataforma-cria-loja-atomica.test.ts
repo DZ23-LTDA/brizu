@@ -81,6 +81,7 @@ const pedido = {
   plan_cycle: "monthly",
   trial_days: 7,
   flags: ["sofia", "finance", "sofia"],
+  ramos: ["tattoo", "salao"],
   idempotency_key: CHAVE,
 };
 const criar = (extra: Record<string, unknown> = {}) =>
@@ -232,8 +233,25 @@ describe("platformCreateShopWizard (atômica e idempotente)", () => {
     expect(estado.rpcs).toEqual([]);
   });
 
+  it.each([
+    ["sem ramo", undefined],
+    ["lista vazia", []],
+    ["ramo que não existe", ["padaria"]],
+  ])("ATAQUE: %s é recusado antes da intenção e do convite", async (_, ramos) => {
+    await expect(criar({ ramos })).rejects.toThrow();
+    expect(estado.rpcs).toEqual([]);
+    expect(estado.convites).toEqual([]);
+  });
+
+  it("os ramos vão na ordem marcada (o primeiro é o principal), e a recusa do banco vira texto", async () => {
+    await criar();
+    expect(estado.rpcs[0]!.args._dados).toMatchObject({ ramos: ["tattoo", "salao"] });
+    estado.inicio = { data: null, error: { message: "ramo_required" } };
+    await expect(criar()).rejects.toThrow("Marque ao menos um ramo de atividade.");
+  });
+
   it("dados da intenção: e-mail minúsculo, vazios como nulo, módulos sem repetição e em ordem", () => {
-    const d = dadosDaCriacaoDeLoja({ ...pedido, city: "  ", owner_phone: "" });
+    const d = dadosDaCriacaoDeLoja({ ...pedido, ramos: ["tattoo"], city: "  ", owner_phone: "" });
     expect(d.owner_email).toBe("dono@teste.invalid");
     expect(d.city).toBeNull();
     expect(d.owner_phone).toBeNull();

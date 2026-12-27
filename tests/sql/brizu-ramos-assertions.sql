@@ -52,7 +52,7 @@ BEGIN
   BEGIN
     PERFORM public.brizu_criar_empresa('Outra', 'outra-loja', ARRAY['padaria']);
     RAISE EXCEPTION 'aceitou ramo inválido';
-  EXCEPTION WHEN check_violation THEN NULL;
+  EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
   IF EXISTS (SELECT 1 FROM public.shops WHERE slug = 'outra-loja') THEN
     RAISE EXCEPTION 'criou loja com ramo inválido';
@@ -103,6 +103,36 @@ BEGIN
   VALUES ('00000000-0000-4000-8000-0000000000a1', 'Direto', 'direto-salao', 'salao');
   RAISE EXCEPTION 'aceitou loja nova no motor Beleza';
 EXCEPTION WHEN check_violation THEN NULL;
+END;
+$teste$;
+
+-- 20261124003451: sem DEFAULT, quem esquecer o ramo falha em vez de virar barbearia; gravar o ramo, mesmo igual, confirma
+DO $teste$
+DECLARE
+  v_loja uuid;
+BEGIN
+  BEGIN
+    INSERT INTO public.shops (owner_id, name, slug) VALUES ('00000000-0000-4000-8000-0000000000a1', 'Sem Ramo', 'direto-sem-ramo'); -- sem ramo de propósito
+    RAISE EXCEPTION 'estabelecimento nasceu sem dizer o ramo';
+  EXCEPTION WHEN not_null_violation THEN NULL;
+  END;
+  INSERT INTO public.shops (owner_id, name, slug, ramos, ramos_a_confirmar)
+  VALUES ('00000000-0000-4000-8000-0000000000a1', 'A Confirmar', 'direto-a-confirmar', ARRAY['tattoo'], true) RETURNING id INTO v_loja;
+  UPDATE public.shops SET name = 'Outro Nome' WHERE id = v_loja;
+  IF NOT (SELECT ramos_a_confirmar FROM public.shops WHERE id = v_loja) THEN
+    RAISE EXCEPTION 'mudar outra coisa confirmou o ramo';
+  END IF;
+  PERFORM set_config('request.jwt.claims', '', true), set_config('request.jwt.claim.sub', '', true);
+  UPDATE public.shops SET ramos = ramos WHERE id = v_loja;
+  IF NOT (SELECT ramos_a_confirmar FROM public.shops WHERE id = v_loja) THEN
+    RAISE EXCEPTION 'o servidor confirmou o ramo no lugar da dona';
+  END IF;
+  PERFORM set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000000a1","role":"authenticated"}', true),
+          set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-0000000000a1', true);
+  UPDATE public.shops SET ramos = ramos WHERE id = v_loja;
+  IF (SELECT ramos_a_confirmar FROM public.shops WHERE id = v_loja) THEN
+    RAISE EXCEPTION 'gravar o mesmo ramo não confirmou';
+  END IF;
 END;
 $teste$;
 

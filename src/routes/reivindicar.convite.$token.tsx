@@ -2,12 +2,15 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
+import { EscolhaDeRamos } from "@/components/shop/escolha-de-ramos";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { MapPin, Phone, Store } from "lucide-react";
 import { toast } from "sonner";
 import { claimShopAsAuthedUser, inspectShopClaimInvite } from "@/lib/loja/shop-claim.functions";
+import { ramosDaEmpresa, type RamoId } from "@/lib/loja/ramos";
+import { ERRO_SEM_RAMO } from "@/lib/loja/ramos-escolhidos";
 import { supabase } from "@/integrations/supabase/client";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
@@ -29,6 +32,7 @@ type InspectShop = {
   phone?: string | null;
   whatsapp?: string | null;
   slug?: string | null;
+  ramos?: string[] | null;
 } | null;
 
 export const Route = createFileRoute("/reivindicar/convite/$token")({
@@ -46,6 +50,8 @@ function errorMessage(code: string | undefined) {
       return "Este negócio já foi reivindicado por outro proprietário.";
     case "abrir_de_novo":
       return "Para continuar, abra de novo o link do convite que você recebeu. Ele continua valendo, neste ou em outro aparelho.";
+    case "ramo_required":
+      return ERRO_SEM_RAMO;
     case "invite_not_found":
       return "Não encontramos este convite.";
     case "email_not_confirmed":
@@ -73,6 +79,7 @@ function ClaimPage() {
 
   const [token, setToken] = useState<string | null>(null);
   const [accepted, setAccepted] = useState(false);
+  const [ramos, setRamos] = useState<RamoId[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -97,14 +104,15 @@ function ClaimPage() {
       .then(([r, sessao]) => {
         if (cancelado) return;
         const user = sessao?.user;
-        if (r.ok)
+        if (r.ok) {
+          setRamos(ramosDaEmpresa(r.shop?.ramos).map((x) => x.id));
           setState({
             loading: false,
             ok: true,
             shop: r.shop,
             conta: user ? { email: user.email ?? null } : null,
           });
-        else {
+        } else {
           // convite que não vale mais não fica guardado
           esquecerConvite("posse");
           setState({ loading: false, ok: false, error: r.error });
@@ -162,10 +170,14 @@ function ClaimPage() {
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (!accepted || !token) return;
+    if (ramos.length === 0) {
+      setErro(ERRO_SEM_RAMO);
+      return;
+    }
     setSubmitting(true);
     setErro(null);
     try {
-      await claimAuthedFn({ data: { token } });
+      await claimAuthedFn({ data: { token, ramos } });
       esquecerConvite("posse");
       toast.success("Negócio reivindicado com sucesso!");
       navigate({ to: "/escolher-contexto" });
@@ -253,6 +265,17 @@ function ClaimPage() {
               ) : null}
               .
             </p>
+
+            <EscolhaDeRamos
+              legenda="Confira o ramo do negócio"
+              ajuda="Quem cadastrou marcou por você. Troque se não for o seu; o primeiro marcado é o principal."
+              ramos={ramos}
+              aoMudar={(novos) => {
+                setRamos(novos);
+                setErro(null);
+              }}
+              desligado={submitting}
+            />
 
             <label className="flex items-start gap-2 text-sm">
               <Checkbox

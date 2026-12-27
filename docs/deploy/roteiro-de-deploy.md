@@ -1695,7 +1695,7 @@ chamador "sql", um objeto de banco de verdade (função, política, gatilho ou v
 esse objeto for apagado numa migração posterior.
 
 - **Antes do push:** nada a conferir em dados. Depois, regere a ACL do corte (Etapa 4).
-- **Depois da migração:** o passo 4 do `pos-voo-migracoes.sql` cobre as 20 rotinas e o passo 7 as cinco tabelas.
+- **Depois da migração:** o passo 4 do `pos-voo-migracoes.sql` cobre as 19 rotinas (a vigésima, `create_shop_with_owner`, sai na 003451) e o passo 7 as cinco tabelas.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003144-desfaz-revoga-rotinas-e-tabelas-sem-chamador.sql` devolve os
   privilégios. ATENÇÃO: reabre dado de cliente à API direta; só se uma tela depender disso.
 
@@ -3016,6 +3016,25 @@ veem o andamento. O profissional vê só a própria. Nenhuma meta muda comissão
 - **Se der diferente:** uma transação só, com `lock_timeout` de 10 s: um erro não deixa nada pela metade.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003441-desfaz-metas-por-profissional.sql`. As metas
   e o registro de quem mudou são apagados; o arquivo traz o comando para guardá-los antes.
+
+### 1.191 Nenhum estabelecimento nasce com ramo chutado (migração 003451)
+
+Quem criava um estabelecimento sem dizer o ramo fazia barbearia: a plataforma, o resgate do pré-cadastro e as duas
+importações. Agora o ramo é obrigatório em todos os caminhos, e a busca não diz mais "barbearia" de quem ninguém reivindicou.
+
+- **Ordem:** migração e app na mesma janela, com o app antigo parado. O app antigo com ela não cria pela plataforma nem
+  entrega convite (recebe `ramo_required`; nenhum convite é gasto), e a importação dele falha linha a linha. O app novo sem
+  ela não resgata convite e mostra o ramo sem o aviso de confirmação.
+- **Antes do push:** o passo 191 do `pre-voo-migracoes.sql` lista quem está só como barbearia sem ter escolhido. Guarde a
+  lista. Nada é mudado: cada dona recebe no Início o aviso "Confirme o ramo do seu estabelecimento".
+- **Depois da migração:** o passo 191 do `pos-voo-migracoes.sql` responde "ok".
+- **ACL do corte:** `redeem_pre_registration_claim` e `redeem_shop_claim_invite` mudam de assinatura, só para `service_role`;
+  saem `create_shop_with_owner` e `redeem_pre_registration_claim_scoped`, que ninguém chamava.
+- **Se der diferente:** a migração falha, sem deixar nada pela metade, se a visão da busca mudou desde a escrita dela
+  ("a visão barber_catalog_profiles mudou"), se algo no banco ainda chama uma rotina que sai, ou depois de 10 s de espera.
+- **Criação pela plataforma começada antes e não terminada:** a intenção gravada não tem ramo. Comece de novo pela tela.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003451-desfaz-ramo-sem-chute.sql`. Volta o padrão
+  "barbearia"; os ramos que as donas escolheram ficam.
 
 ## Etapa 2 — Abrir a janela
 

@@ -67,7 +67,10 @@ beforeEach(() => {
   m.daUrl = "abc123abc123";
   m.sessao = null;
   m.semSessaoLegivel = false;
-  m.abrir.mockResolvedValue({ ok: true, shop: { name: "Salão da Ana", city: "Recife" } });
+  m.abrir.mockResolvedValue({
+    ok: true,
+    shop: { name: "Salão da Ana", city: "Recife", ramos: ["barbearia"] },
+  });
   m.reivindicar.mockResolvedValue({ ok: true, shop_id: "loja-1" });
   m.sair.mockResolvedValue({ error: null });
 });
@@ -101,10 +104,36 @@ describe("página do convite de posse", () => {
     expect(await screen.findByText("ana@exemplo.com")).toBeTruthy();
     const botao = screen.getByRole("button", { name: "Reivindicar meu negócio" });
     expect((botao as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Aceitar termos" }));
     fireEvent.click(botao);
     await waitFor(() => expect(m.navegar).toHaveBeenCalledWith({ to: "/escolher-contexto" }));
-    expect(m.reivindicar).toHaveBeenCalledWith({ data: { token: "abc123abc123" } });
+    expect(m.reivindicar).toHaveBeenCalledWith({
+      data: { token: "abc123abc123", ramos: ["barbearia"] },
+    });
+  });
+
+  it("o ramo que a importação marcou vem marcado, e a dona troca antes de receber", async () => {
+    m.sessao = { user: { email: "ana@exemplo.com" } };
+    abrirTela();
+    const caixa = (id: string) =>
+      document.querySelector(`input[value="${id}"]`) as HTMLInputElement;
+    await screen.findByText("Confira o ramo do negócio");
+    expect(caixa("barbearia").checked).toBe(true);
+    fireEvent.click(caixa("barbearia"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Aceitar termos" }));
+    fireEvent.click(screen.getByRole("button", { name: "Reivindicar meu negócio" }));
+    // sem nenhum ramo: avisa e não envia
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Marque ao menos um ramo de atividade.",
+    );
+    expect(m.reivindicar).not.toHaveBeenCalled();
+    fireEvent.click(caixa("tattoo"));
+    fireEvent.click(screen.getByRole("button", { name: "Reivindicar meu negócio" }));
+    await waitFor(() =>
+      expect(m.reivindicar).toHaveBeenCalledWith({
+        data: { token: "abc123abc123", ramos: ["tattoo"] },
+      }),
+    );
   });
 
   it("volta do login ou do e-mail no mesmo navegador: continua com o convite guardado e o apaga no fim", async () => {
@@ -112,10 +141,12 @@ describe("página do convite de posse", () => {
     m.daUrl = "continuar";
     m.sessao = { user: { email: "ana@exemplo.com" } };
     abrirTela();
-    fireEvent.click(await screen.findByRole("checkbox"));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Aceitar termos" }));
     fireEvent.click(screen.getByRole("button", { name: "Reivindicar meu negócio" }));
     await waitFor(() => expect(m.navegar).toHaveBeenCalledWith({ to: "/escolher-contexto" }));
-    expect(m.reivindicar).toHaveBeenCalledWith({ data: { token: "guardado123456" } });
+    expect(m.reivindicar).toHaveBeenCalledWith({
+      data: { token: "guardado123456", ramos: ["barbearia"] },
+    });
     expect(localStorage.length).toBe(0);
   });
 
@@ -140,7 +171,7 @@ describe("página do convite de posse", () => {
     m.sessao = { user: { email: "ana@exemplo.com" } };
     m.reivindicar.mockRejectedValue(new Error("email_not_confirmed"));
     abrirTela();
-    fireEvent.click(await screen.findByRole("checkbox"));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Aceitar termos" }));
     fireEvent.click(screen.getByRole("button", { name: "Reivindicar meu negócio" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(
       /não tem e-mail confirmado.*continua valendo/,
@@ -178,7 +209,7 @@ describe("página do convite de posse", () => {
     m.sessao = { user: { email: "ana@exemplo.com" } };
     m.reivindicar.mockRejectedValue(new Error("already_claimed"));
     abrirTela();
-    fireEvent.click(await screen.findByRole("checkbox"));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Aceitar termos" }));
     fireEvent.click(screen.getByRole("button", { name: "Reivindicar meu negócio" }));
     expect((await screen.findByRole("alert")).textContent).toMatch(/já foi reivindicado/);
     expect(localStorage.length).toBe(0);

@@ -75,7 +75,7 @@ CREATE FUNCTION pg_temp.dados(_nome text, _plano text DEFAULT 'starter', _quem t
     'cnpj', null, 'city', 'Cidade Teste', 'state', 'ZZ', 'zip', null, 'address', null,
     'owner_name', 'Dono Prova', 'owner_email', (SELECT email FROM auth.users WHERE id = (SELECT id FROM ids WHERE nome = _quem)),
     'owner_phone', null, 'plan', _plano, 'plan_cycle', 'monthly', 'trial_days', 7,
-    'flags', '["finance","marketplace"]'::jsonb)
+    'flags', '["finance","marketplace"]'::jsonb, 'ramos', '["tattoo","salao"]'::jsonb)
 $f$;
 CREATE FUNCTION pg_temp.lojas_do_dono() RETURNS integer LANGUAGE sql STABLE SECURITY DEFINER AS $f$
   SELECT count(*)::int FROM public.shops WHERE owner_id = (SELECT id FROM ids WHERE nome = 'dono')
@@ -147,6 +147,28 @@ BEGIN
   END;
 END $$;
 
+-- ===== sem ramo, com ramo vazio, inexistente ou que não é lista: recusado antes do convite, sem intenção gravada (3451)
+DO $$
+DECLARE v_ruim jsonb;
+BEGIN
+  FOREACH v_ruim IN ARRAY ARRAY['null', '[]', '["padaria"]', '["tattoo","padaria"]', '"tattoo"', '{}']::jsonb[] LOOP
+    BEGIN
+      PERFORM public.brizu_plataforma_iniciar_loja(pg_temp.id('k2'), pg_temp.id('admin'),
+        pg_temp.dados('Prova Sem Ramo') || jsonb_build_object('ramos', v_ruim));
+      RAISE EXCEPTION 'FALHOU: iniciou com ramos %', v_ruim;
+    EXCEPTION WHEN invalid_parameter_value THEN
+      PERFORM pg_temp.confere(SQLERRM = 'ramo_required', 'ramos ' || v_ruim || ': devia ser ramo_required, veio ' || SQLERRM);
+    END;
+  END LOOP;
+  BEGIN
+    PERFORM public.brizu_plataforma_iniciar_loja(pg_temp.id('k2'), pg_temp.id('admin'), pg_temp.dados('Prova Sem Ramo') - 'ramos');
+    RAISE EXCEPTION 'FALHOU: iniciou sem a chave ramos';
+  EXCEPTION WHEN invalid_parameter_value THEN
+    PERFORM pg_temp.confere(SQLERRM = 'ramo_required', 'sem a chave: devia ser ramo_required, veio ' || SQLERRM);
+  END;
+  PERFORM pg_temp.confere(pg_temp.situacao('k2') IS NULL, 'a recusa não podia gravar a intenção');
+END $$;
+
 -- ===== dono errado e FALHA FORÇADA no meio: nada parcial
 DO $$
 BEGIN
@@ -188,6 +210,8 @@ BEGIN
   PERFORM pg_temp.confere(pg_temp.conta(format('SELECT count(*) FROM public.platform_audit_log WHERE target_shop_id = %L AND action = ''shop.create_wizard''', v_loja)) = 1, 'auditoria');
   PERFORM pg_temp.confere(pg_temp.conta(format('SELECT count(*) FROM public.user_roles WHERE user_id = %L AND role = ''owner''', pg_temp.id('dono'))) = 1, 'papel owner');
   PERFORM pg_temp.confere(pg_temp.conta(format('SELECT count(*) FROM public.shops WHERE id = %L AND plan_status = ''trialing'' AND trial_ends_at > now() AND marketplace_visible', v_loja)) = 1, 'plano em teste');
+  -- nasce com os ramos do pedido, esperando a dona confirmar (20261124003451)
+  PERFORM pg_temp.confere(pg_temp.conta(format('SELECT count(*) FROM public.shops WHERE id = %L AND ramos = ARRAY[''tattoo'', ''salao''] AND ramos_a_confirmar', v_loja)) = 1, 'ramos do pedido, a confirmar');
   PERFORM pg_temp.confere(pg_temp.situacao('k1') = 'CONCLUIDA', 'a intenção devia estar CONCLUIDA');
   -- repetir a conclusão e o início: a MESMA loja
   r2 := public.brizu_plataforma_concluir_loja(pg_temp.id('k1'), pg_temp.id('admin'), pg_temp.id('dono'));

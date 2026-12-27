@@ -433,7 +433,7 @@ SELECT 'catalogo', 'authenticated sem EXECUTE ' || p.proname,
          'dz23_save_beauty_professional_profile', 'dz23_set_client_archived',
          'dz23_set_club_subscription_status', 'dz23_start_club_subscription',
          'dz23_whatsapp_conversation_action',
-         'check_slot_conflict', 'request_refund', 'create_shop_with_owner',
+         'check_slot_conflict', 'request_refund',
          'complete_barber_onboarding', 'beauty_team_has_dependencies');
 
 
@@ -1120,7 +1120,6 @@ INSERT INTO esperado (papel, nome, valor) VALUES
   ('catalogo', 'authenticated sem EXECUTE dz23_whatsapp_conversation_action', 'true'),
   ('catalogo', 'authenticated sem EXECUTE check_slot_conflict', 'true'),
   ('catalogo', 'authenticated sem EXECUTE request_refund', 'true'),
-  ('catalogo', 'authenticated sem EXECUTE create_shop_with_owner', 'true'),
   ('catalogo', 'authenticated sem EXECUTE complete_barber_onboarding', 'true'),
   ('catalogo', 'authenticated sem EXECUTE beauty_team_has_dependencies', 'true'),
   ('catalogo', 'ficha fechada aesthetic_anamnesis', 'true'),

@@ -293,8 +293,8 @@ BEGIN
     RAISE EXCEPTION 'o pedido da outra pessoa foi alterado ou apagado';
   END IF;
   -- reivindicar é só do servidor
-  IF has_function_privilege('anon', 'public.redeem_pre_registration_claim(text,uuid)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.redeem_pre_registration_claim(text,uuid)', 'EXECUTE') THEN
+  IF has_function_privilege('anon', 'public.redeem_pre_registration_claim(text,uuid,text[])', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.redeem_pre_registration_claim(text,uuid,text[])', 'EXECUTE') THEN
     RAISE EXCEPTION 'redeem_pre_registration_claim não pode ser executável por anon/authenticated';
   END IF;
 END $$;
@@ -308,6 +308,7 @@ DECLARE
   v_token text := encode(sha256(convert_to('token-teste-visivel', 'UTF8')), 'hex');
   v_token2 text := encode(sha256(convert_to('token-teste-visivel-2', 'UTF8')), 'hex');
   v_lojas_antes integer;
+  v_ramos text;
   r record;
   v_loja record;
 BEGIN
@@ -316,11 +317,34 @@ BEGIN
   -- só as lojas da importação de teste (o banco local é compartilhado)
   SELECT count(*) INTO v_lojas_antes FROM public.shops WHERE import_id = current_setting('brizu_teste.import')::uuid;
 
+  -- a visão não inventa o ramo de quem ninguém reivindicou (20261124003451)
+  IF (SELECT ramos FROM dz23_public_projection.barber_catalog_profiles WHERE pre_registration_id = v_pre) IS DISTINCT FROM '{}'::text[] THEN
+    RAISE EXCEPTION 'pré-cadastro não reivindicado apareceu com ramo';
+  END IF;
+  -- sem ramo: recusa, sem estabelecimento, sem gastar o convite e sem mexer no pré-cadastro
+  FOREACH v_ramos IN ARRAY ARRAY['', 'padaria', 'tattoo,padaria'] LOOP
+    SELECT * INTO STRICT r FROM public.redeem_pre_registration_claim(v_token, v_u1, string_to_array(v_ramos, ','));
+    IF r.ok OR r.shop_id IS NOT NULL OR r.error IS DISTINCT FROM 'ramo_required' THEN
+      RAISE EXCEPTION 'resgate com ramos [%] devia pedir o ramo: % %', v_ramos, r.ok, r.error;
+    END IF;
+  END LOOP;
   SELECT * INTO STRICT r FROM public.redeem_pre_registration_claim(v_token, v_u1);
+  IF r.ok OR r.error IS DISTINCT FROM 'ramo_required'
+     OR (SELECT status FROM public.pre_registration_claim_invites WHERE token_hash = v_token) IS DISTINCT FROM 'ACTIVE'
+     OR (SELECT claimed_shop_id FROM public.pre_registered_businesses WHERE id = v_pre) IS NOT NULL
+     OR (SELECT count(*) FROM public.shops WHERE import_id = current_setting('brizu_teste.import')::uuid) <> v_lojas_antes THEN
+    RAISE EXCEPTION 'o resgate sem ramo gastou o convite ou criou estabelecimento: %', r.error;
+  END IF;
+
+  SELECT * INTO STRICT r FROM public.redeem_pre_registration_claim(v_token, v_u1, ARRAY['tattoo', 'salao', 'tattoo']);
   IF NOT r.ok OR r.shop_id IS NULL OR r.error IS NOT NULL THEN
     RAISE EXCEPTION 'reivindicação válida deveria criar a loja: % %', r.ok, r.error;
   END IF;
   SELECT * INTO v_loja FROM public.shops WHERE id = r.shop_id;
+  -- com o ramo de quem resgatou, na ordem marcada, e nada a confirmar
+  IF v_loja.ramos IS DISTINCT FROM ARRAY['tattoo', 'salao'] OR v_loja.ramos_a_confirmar THEN
+    RAISE EXCEPTION 'ramo errado no resgate: % %', v_loja.ramos, v_loja.ramos_a_confirmar;
+  END IF;
   -- a loja nasce com o MESMO slug, do dono, em teste de 7 dias, fora do ar
   IF v_loja.slug IS DISTINCT FROM 'teste-catalogo-visivel-com-slug-bem-comprido-acima-de-51-zz' OR v_loja.owner_id IS DISTINCT FROM v_u1
      OR v_loja.claim_status IS DISTINCT FROM 'claimed' OR v_loja.bookings_enabled OR v_loja.marketplace_visible
@@ -357,19 +381,22 @@ BEGIN
   IF (SELECT count(*) FROM dz23_public_projection.barber_catalog_profiles WHERE shop_id = r.shop_id) <> 1 THEN
     RAISE EXCEPTION 'a loja reivindicada apareceu duplicada no catálogo';
   END IF;
+  IF (SELECT ramos FROM dz23_public_projection.barber_catalog_profiles WHERE shop_id = r.shop_id) IS DISTINCT FROM ARRAY['tattoo', 'salao'] THEN
+    RAISE EXCEPTION 'reivindicado devia aparecer na busca com o próprio ramo';
+  END IF;
   IF (SELECT claim_state FROM dz23_public_projection.barber_catalog_profiles WHERE shop_id = r.shop_id)
      IS DISTINCT FROM 'VERIFIED' THEN
     RAISE EXCEPTION 'perfil reivindicado com posse verificada deveria ficar VERIFIED';
   END IF;
 
   -- repetir: o convite já foi usado; um convite novo não cria outra loja
-  SELECT * INTO STRICT r FROM public.redeem_pre_registration_claim(v_token, v_u1);
+  SELECT * INTO STRICT r FROM public.redeem_pre_registration_claim(v_token, v_u1, ARRAY['salao']);
   IF r.ok OR r.error IS DISTINCT FROM 'invite_inactive' THEN
     RAISE EXCEPTION 'convite usado deveria ser recusado como inativo: %', r.error;
   END IF;
   INSERT INTO public.pre_registration_claim_invites (pre_registration_id, token_hash, expires_at)
   VALUES (v_pre, v_token2, now() + interval '1 day');
-  SELECT * INTO STRICT r FROM public.redeem_pre_registration_claim(v_token2, v_u1);
+  SELECT * INTO STRICT r FROM public.redeem_pre_registration_claim(v_token2, v_u1, ARRAY['salao']);
   IF r.ok OR r.error IS DISTINCT FROM 'already_claimed' THEN
     RAISE EXCEPTION 'segunda reivindicação deveria ser already_claimed: %', r.error;
   END IF;
@@ -408,7 +435,7 @@ BEGIN
          (current_setting('brizu_teste.pre_sem_posse')::uuid,
           encode(sha256(convert_to('token-teste-sem-posse', 'UTF8')), 'hex'), now() + interval '1 day');
   SELECT * INTO STRICT r FROM public.redeem_pre_registration_claim(
-    encode(sha256(convert_to('token-teste-conflito', 'UTF8')), 'hex'), v_u2);
+    encode(sha256(convert_to('token-teste-conflito', 'UTF8')), 'hex'), v_u2, ARRAY['tattoo']);
   IF r.ok OR r.error IS DISTINCT FROM 'slug_conflict' THEN
     RAISE EXCEPTION 'slug já ocupado deveria dar slug_conflict: % %', r.ok, r.error;
   END IF;

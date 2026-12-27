@@ -3,6 +3,7 @@ import { useState } from "react";
 import { cnpjValido, normalizarCnpj } from "@/lib/comum/cnpj";
 import { useMutation } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { EscolhaDeRamos } from "@/components/shop/escolha-de-ramos";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -23,6 +24,7 @@ import {
 import { chaveDoEnvioGuardada, esquecerChaveDoEnvio } from "@/lib/comum/chave-de-idempotencia";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { PLANO, rotulo } from "@/lib/comum/rotulos";
+import { nomesDosRamos, type RamoId } from "@/lib/loja/ramos";
 import { TIERS } from "@/lib/financeiro/billing/catalog";
 
 export const Route = createFileRoute("/_authenticated/platform/create-shop")({
@@ -52,6 +54,7 @@ function CreateShopWizardPage() {
     plan_cycle: "monthly" as "monthly" | "sixMonth" | "yearly",
     trial_days: 7,
     flags: [...FLAGS],
+    ramos: [] as RamoId[],
   });
 
   const lookupCNPJ = async () => {
@@ -206,6 +209,12 @@ function CreateShopWizardPage() {
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
               />
             </div>
+            <EscolhaDeRamos
+              legenda="Ramo de atividade *"
+              ajuda="Pode marcar mais de um; o primeiro é o principal. A dona recebe um aviso para confirmar."
+              ramos={form.ramos}
+              aoMudar={(ramos) => setForm({ ...form, ramos })}
+            />
           </div>
         )}
 
@@ -311,6 +320,9 @@ function CreateShopWizardPage() {
               <b>Empresa:</b> {form.name} ({form.city}/{form.state})
             </div>
             <div>
+              <b>Ramo:</b> {nomesDosRamos(form.ramos)}
+            </div>
+            <div>
               <b>Dono:</b> {form.owner_name} — {form.owner_email}
             </div>
             <div>
@@ -331,7 +343,7 @@ function CreateShopWizardPage() {
             <Button
               onClick={() => setStep(step + 1)}
               disabled={
-                (step === 1 && !form.name) ||
+                (step === 1 && (!form.name || form.ramos.length === 0)) ||
                 (step === 2 && (!form.owner_name || !form.owner_email))
               }
             >

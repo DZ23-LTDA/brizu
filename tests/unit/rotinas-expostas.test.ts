@@ -19,7 +19,7 @@ const migracoes = readdirSync("supabase/migrations")
   .filter((f) => f.endsWith(".sql"))
   .map((f) => `supabase/migrations/${f}`);
 
-/** As 20 rotinas que a 20261124003140 deixou sem EXECUTE para o navegador, por falta de chamador. */
+/** As rotinas que a 20261124003140 deixou sem EXECUTE para o navegador, por falta de chamador. */
 const SEM_CHAMADOR = [
   "beauty_onboarding_readiness",
   "complete_beauty_onboarding",
@@ -38,7 +38,6 @@ const SEM_CHAMADOR = [
   "dz23_whatsapp_conversation_action",
   "check_slot_conflict",
   "request_refund",
-  "create_shop_with_owner",
   "complete_barber_onboarding",
   "beauty_team_has_dependencies",
 ];
@@ -53,7 +52,7 @@ describe("rotinas de public que o navegador executa: todas com chamador", () => 
     expect(expostas.has("is_shop_manager")).toBe(true);
   });
 
-  it("as 20 rotinas sem chamador (3140 e 3144) não estão expostas", () => {
+  it("as rotinas sem chamador (3140 e 3144) não estão expostas", () => {
     for (const nome of SEM_CHAMADOR) {
       expect(expostas.has(nome), nome).toBe(false);
     }
@@ -63,7 +62,7 @@ describe("rotinas de public que o navegador executa: todas com chamador", () => 
     expect(sobrecargasExpostas(roteiro)).toEqual([]);
   });
 
-  it("as 20 rotinas sem chamador continuam sem chamador no app (se uma ganhar tela, devolva o GRANT numa migração e registre o chamador)", () => {
+  it("as rotinas sem chamador continuam sem chamador no app (se uma ganhar tela, devolva o GRANT numa migração e registre o chamador)", () => {
     const nomes = SEM_CHAMADOR.map((n) => new RegExp(`["'\`]${n}["'\`]`));
     const achados: string[] = [];
     const varrer = (dir: string) => {

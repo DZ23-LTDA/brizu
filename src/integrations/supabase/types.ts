@@ -12201,6 +12201,7 @@ export type Database = {
           primary_image_type: string
           public_domain: string | null
           ramos: string[]
+          ramos_a_confirmar: boolean
           rating: number | null
           seo_indexable: boolean
           slug: string
@@ -12287,7 +12288,8 @@ export type Database = {
           primary_color?: string | null
           primary_image_type?: string
           public_domain?: string | null
-          ramos?: string[]
+          ramos: string[]
+          ramos_a_confirmar?: boolean
           rating?: number | null
           seo_indexable?: boolean
           slug: string
@@ -12374,6 +12376,7 @@ export type Database = {
           primary_image_type?: string
           public_domain?: string | null
           ramos?: string[]
+          ramos_a_confirmar?: boolean
           rating?: number | null
           seo_indexable?: boolean
           slug?: string
@@ -18516,10 +18519,6 @@ export type Database = {
         Args: { _name: string; _phone?: string; _slug: string }
         Returns: string
       }
-      create_shop_with_owner: {
-        Args: { _name: string; _phone?: string; _slug: string }
-        Returns: string
-      }
       desativar_token_aparelho: {
         Args: { p_token: string; p_user: string }
         Returns: number
@@ -19492,15 +19491,7 @@ export type Database = {
         }[]
       }
       redeem_pre_registration_claim: {
-        Args: { _token_hash: string; _user_id: string }
-        Returns: {
-          error: string
-          ok: boolean
-          shop_id: string
-        }[]
-      }
-      redeem_pre_registration_claim_scoped: {
-        Args: { _token_hash: string; _user_id: string; _vertical: string }
+        Args: { _ramos?: string[]; _token_hash: string; _user_id: string }
         Returns: {
           error: string
           ok: boolean
@@ -19528,7 +19519,7 @@ export type Database = {
         }[]
       }
       redeem_shop_claim_invite: {
-        Args: { _token_hash: string; _user_id: string }
+        Args: { _ramos?: string[]; _token_hash: string; _user_id: string }
         Returns: {
           error: string
           ok: boolean

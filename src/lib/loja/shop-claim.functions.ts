@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { RamosEscolhidos } from "@/lib/loja/ramos-escolhidos";
 import { sha256Hex } from "@/lib/seguranca/hash-de-token";
 
 /** Public: validate a claim token (no auth). Returns minimal shop info. */
@@ -21,7 +22,7 @@ export const inspectShopClaimInvite = createServerFn({ method: "POST" })
 
     const { data: shop } = await supabaseAdmin
       .from("shops")
-      .select("id, name, address, city, state, phone, whatsapp, slug, claim_status")
+      .select("id, name, address, city, state, phone, whatsapp, slug, claim_status, ramos")
       .eq("id", inv.shop_id)
       .maybeSingle();
     if (shop?.claim_status === "claimed") return { ok: false as const, error: "already_claimed" };
@@ -38,13 +39,16 @@ export const inspectShopClaimInvite = createServerFn({ method: "POST" })
  */
 export const claimShopAsAuthedUser = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: unknown) => z.object({ token: z.string().min(10) }).parse(d))
+  .validator((d: unknown) =>
+    z.object({ token: z.string().min(10), ramos: RamosEscolhidos }).parse(d),
+  )
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const hash = await sha256Hex(data.token);
     const { data: result, error } = await supabaseAdmin.rpc("redeem_shop_claim_invite", {
       _token_hash: hash,
       _user_id: context.userId,
+      _ramos: data.ramos,
     });
     if (error) throw new Error(error.message);
     const row = Array.isArray(result) ? result[0] : result;

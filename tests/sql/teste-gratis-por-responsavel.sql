@@ -165,7 +165,7 @@ SET SESSION AUTHORIZATION authenticator;
 DO $$ DECLARE c record; BEGIN
   FOR c IN SELECT * FROM convites LOOP
     PERFORM pg_temp.confere('reivindica ' || c.slug, pg_temp.pede('service_role', NULL, format(
-      'SELECT ok::text || coalesce(error, '''') FROM public.redeem_pre_registration_claim(%L, %L)', c.hash, pg_temp.id(c.quem))), 'true');
+      'SELECT ok::text || coalesce(error, '''') FROM public.redeem_pre_registration_claim(%L, %L, ARRAY[''tattoo''])', c.hash, pg_temp.id(c.quem))), 'true');
   END LOOP;
 END $$;
 RESET SESSION AUTHORIZATION;
@@ -224,7 +224,7 @@ BEGIN
     pg_temp.id('admin'), jsonb_build_object('name', 'Prova ' || _slug, 'slug_base', 'prova-3340-' || _slug, 'cnpj', _cnpj,
       'city', 'Cidade Teste', 'state', 'ZZ', 'zip', null, 'address', null, 'owner_name', 'Prova', 'owner_phone', null,
       'owner_email', (SELECT email FROM pessoas WHERE nome = _quem), 'plan', _plano, 'plan_cycle', 'monthly',
-      'trial_days', _dias, 'flags', '[]'::jsonb)));
+      'trial_days', _dias, 'flags', '[]'::jsonb, 'ramos', '["tattoo"]'::jsonb)));
   IF v <> 'PENDENTE' THEN RETURN v; END IF;
   RETURN pg_temp.pede('service_role', NULL, format('SELECT public.brizu_plataforma_concluir_loja(%L, %L, %L) ->> ''ok''',
     k, pg_temp.id('admin'), pg_temp.id(_quem)));
@@ -240,7 +240,7 @@ CREATE FUNCTION pg_temp.convida(_slug text) RETURNS void LANGUAGE sql SECURITY D
 $f$;
 CREATE FUNCTION pg_temp.assume(_quem text, _slug text) RETURNS text LANGUAGE sql AS $f$
   SELECT pg_temp.pede('service_role', NULL, format(
-    'SELECT ok::text || coalesce(error, '''') FROM public.redeem_shop_claim_invite(%L, %L)', 'prova-' || _slug, pg_temp.id(_quem)))
+    'SELECT ok::text || coalesce(error, '''') FROM public.redeem_shop_claim_invite(%L, %L, ARRAY[''tattoo''])', 'prova-' || _slug, pg_temp.id(_quem)))
 $f$;
 SELECT pg_temp.conta(n, n || '-3340@teste.invalid')
   FROM unnest(ARRAY['admin', 'flora', 'gil', 'hugo', 'iris', 'joao', 'lia', 'mara']) AS n;
@@ -261,7 +261,7 @@ DO $$ BEGIN
   PERFORM pg_temp.confere('hugo ainda tem o teste', pg_temp.cria('hugo', 'hugo2'), 'com teste');
   -- pré-cadastro reivindicado: o CNPJ entra depois, pela dona
   PERFORM pg_temp.confere('iris reivindica', pg_temp.pede('service_role', NULL, format(
-    'SELECT ok::text || coalesce(error, '''') FROM public.redeem_pre_registration_claim(%L, %L)',
+    'SELECT ok::text || coalesce(error, '''') FROM public.redeem_pre_registration_claim(%L, %L, ARRAY[''tattoo''])',
     encode(sha256(convert_to('convite iris1', 'UTF8')), 'hex'), pg_temp.id('iris'))), 'true');
   PERFORM pg_temp.confere('iris com teste', pg_temp.teste('iris1'), 'com teste');
   PERFORM pg_temp.confere('iris grava o de flora', pg_temp.documento('iris', 'iris1', '22333444000181'), 'gravou');

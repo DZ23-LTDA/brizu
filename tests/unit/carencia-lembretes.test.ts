@@ -163,6 +163,7 @@ describe("migrações e deploy (o que não dá para executar de novo)", () => {
     expect(comReivindicacao).toEqual([
       "20261124001360_brizu_teste_gratis_7_dias.sql",
       "20261124003340_brizu_teste_gratis_por_responsavel.sql",
+      "20261124003451_brizu_ramo_sem_chute.sql",
     ]);
     const corpo = (arquivo: string, funcao: string) => {
       const sql = readFileSync(`supabase/migrations/${arquivo}`, "utf8").replaceAll("\r", "");
@@ -180,5 +181,17 @@ describe("migrações e deploy (o que não dá para executar de novo)", () => {
         corpo(comReivindicacao[0], funcao).replace(/\s+/g, ""),
       );
     }
+    // a 3451 só acrescenta a pergunta do ramo e o ramo no INSERT
+    const comRamo = corpo(comReivindicacao[2], "redeem_pre_registration_claim");
+    const pergunta = / {2}-- sem ramo, nada é gravado[\s\S]*?END IF;\n\n/;
+    expect(comRamo).toMatch(pergunta);
+    expect(
+      comRamo
+        .replace(pergunta, "")
+        .replace("  v_ramos text[];\n", "")
+        .replace("bookings_enabled,ramos", "bookings_enabled")
+        .replace("false,v_ramos", "false")
+        .replace(/\s+/g, ""),
+    ).toBe(corpo(comReivindicacao[1], "redeem_pre_registration_claim").replace(/\s+/g, ""));
   });
 });

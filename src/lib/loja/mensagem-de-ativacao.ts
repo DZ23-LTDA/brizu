@@ -46,6 +46,11 @@ const MENSAGENS: Record<string, MensagemDeAtivacao> = {
       "Recebemos sua solicitação. A propriedade precisa ser confirmada antes de criar a conta do negócio.",
     tentarDeNovo: false,
   },
+  ramo_required: {
+    texto:
+      "Falta marcar o ramo do seu negócio. O convite continua valendo: marque e tente de novo.",
+    tentarDeNovo: true,
+  },
   slug_conflict: {
     texto:
       "Já existe um negócio com este endereço no Brizu. A equipe precisa revisar antes de concluir.",

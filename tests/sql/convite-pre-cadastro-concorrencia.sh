@@ -12,6 +12,8 @@
 #      continua ACTIVE e o cadastro fica LINK_OPENED;
 #   3. a reivindicação (redeem_pre_registration_claim) segura; a plataforma
 #      reemite no meio: espera, sem impasse, e é recusada.
+#   4. duas abas resgatam o mesmo convite com ramos diferentes: a segunda
+#      ESPERA, recebe invite_inactive e vale o ramo da primeira (20261124003451).
 # Todas travam o CONVITE antes do CADASTRO (a ordem da reivindicação, 001360).
 # Rodar: sh tests/sql/convite-pre-cadastro-concorrencia.sh   (apaga os dados no fim)
 set -eu
@@ -33,6 +35,7 @@ MARCA="(select id from public.pre_registered_businesses where id='$CAD' and slug
 SESSOES_DA_PROVA="application_name ~ '^conc-convite-[0-9a-f]{12}(-|\$)'"
 CONTAR_MARCADOR="select (select count(*) from public.pre_registered_businesses where id='$CAD' and slug='$SLUG')
   + (select count(*) from auth.users where id='$ADMIN' and email='$EMAIL')
+  + (select count(*) from public.shops where owner_id='$ADMIN' and slug='$SLUG')
   + (select count(*) from public.marketplace_imports where created_by='$ADMIN' and filename='conc-convite.csv')"
 apagar_sobras() {
   ALHEIO=$($DB -c "select (select count(*) from auth.users where id='$ADMIN' and coalesce(email, '') <> '$EMAIL')
@@ -40,6 +43,7 @@ apagar_sobras() {
   [ "$ALHEIO" = "0" ] || { echo "AVISO: um id desta prova é de outro dono; nada apagado"; return 1; }
   apagar_e_conferir "delete from public.pre_registration_claim_invites where pre_registration_id in $MARCA;
     delete from public.pre_registered_businesses where id='$CAD' and slug='$SLUG';
+    delete from public.shops where owner_id='$ADMIN' and slug='$SLUG';
     delete from public.marketplace_imports where created_by='$ADMIN' and filename='conc-convite.csv';
     delete from public.user_roles where user_id='$ADMIN' and exists (select 1 from auth.users u where u.id='$ADMIN' and u.email='$EMAIL');
     delete from auth.users where id='$ADMIN' and email='$EMAIL';" \
@@ -173,5 +177,17 @@ case "$TUDO" in *deadlock*) echo "FALHOU (reivindicação antes da reemissão): 
 [ "$(ativo)" = "$V2" ] && [ "$(situacao)" = "CLAIM_STARTED" ] \
   || { echo "FALHOU (reivindicação antes da reemissão): o convite devia continuar o ativo e o cadastro CLAIM_STARTED"; exit 1; }
 echo "  ok: reivindicação antes da reemissão (a reemissão esperou ${ESPEROU} ms e foi recusada, sem impasse)"
+
+# ── 4. duas abas com o mesmo convite, cada uma com um ramo: uma entrega só, com
+#      o ramo da primeira; a segunda espera e vê o convite usado ────────────────
+$DB -c "update public.pre_registered_businesses set ownership_verified_at = now() where id = '$CAD'" >/dev/null
+resgatar() { echo "SELECT coalesce(error, 'entregue') FROM public.redeem_pre_registration_claim(encode(sha256(convert_to('conc-convite-2', 'UTF8')), 'hex'), '$ADMIN', ARRAY['$1'])"; }
+segurar "$COMO_SERVIDOR" "$(resgatar tattoo)"
+no_meio "$COMO_SERVIDOR" "$(resgatar salao);" "duas abas"
+[ "$RA" = "entregue" ] || { echo "FALHOU (duas abas): a primeira devia receber o estabelecimento, veio '$RA'"; exit 1; }
+[ "$R" = "invite_inactive" ] || { echo "FALHOU (duas abas): a segunda devia ver invite_inactive, veio '$R'"; exit 1; }
+FIM=$($DB -c "select count(*) || ' ' || string_agg(ramos::text, ' ') from public.shops where owner_id = '$ADMIN' and slug = '$SLUG'")
+[ "$FIM" = "1 {tattoo}" ] || { echo "FALHOU (duas abas): devia haver um estabelecimento com o ramo da primeira, há '$FIM'"; exit 1; }
+echo "  ok: duas abas (a segunda esperou ${ESPEROU} ms e viu invite_inactive; ficou o ramo da primeira)"
 
 OK=1

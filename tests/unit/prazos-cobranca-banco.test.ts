@@ -23,15 +23,10 @@ describe("prazos de cobrança: TS e banco iguais", () => {
     expect(new Set(dias)).toEqual(new Set([CARENCIA_DIAS]));
   });
 
-  it("teste grátis: a reivindicação da loja (as duas versões) usa TRIAL_DAYS", () => {
-    for (const nome of [
-      "public.redeem_pre_registration_claim",
-      "public.redeem_pre_registration_claim_scoped",
-    ]) {
-      const dias = intervalos(funcao(nome));
-      expect(dias.length, nome).toBeGreaterThan(0);
-      expect(new Set(dias), nome).toEqual(new Set([TRIAL_DAYS]));
-    }
+  it("teste grátis: a reivindicação da loja usa TRIAL_DAYS", () => {
+    const dias = intervalos(funcao("public.redeem_pre_registration_claim"));
+    expect(dias.length).toBeGreaterThan(0);
+    expect(new Set(dias)).toEqual(new Set([TRIAL_DAYS]));
   });
 
   it("teste grátis: o override de teste do painel usa TRIAL_DAYS como prazo padrão", () => {

@@ -154,12 +154,12 @@ BEGIN
   PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
   SET LOCAL ROLE service_role;
   BEGIN
-    PERFORM public.redeem_pre_registration_claim(v_token, (SELECT id FROM ids WHERE nome = 'sem_confirmar'));
+    PERFORM public.redeem_pre_registration_claim(v_token, (SELECT id FROM ids WHERE nome = 'sem_confirmar'), ARRAY['tattoo']);
     RAISE EXCEPTION 'reivindicação sem e-mail confirmado foi aceita';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM <> 'CONTA_SEM_EMAIL_CONFIRMADO' THEN RAISE; END IF;
   END;
-  SELECT r.ok, r.shop_id INTO v_ok, v_loja FROM public.redeem_pre_registration_claim(v_token, v_quem) r;
+  SELECT r.ok, r.shop_id INTO v_ok, v_loja FROM public.redeem_pre_registration_claim(v_token, v_quem, ARRAY['tattoo']) r;
   RESET ROLE;
   PERFORM pg_temp.confere('reivindicação', v_ok || '|' ||
     (SELECT (owner_id = v_quem) || '|' || plan || '|' || claim_status FROM public.shops WHERE id = v_loja), 'true|true|free|claimed');

@@ -31,7 +31,7 @@ CREATE FUNCTION pg_temp.equipe(_loja text) RETURNS text LANGUAGE sql STABLE AS $
     FROM public.shop_members m JOIN ids i ON i.id = m.user_id WHERE m.shop_id = pg_temp.id(_loja)
 $f$;
 -- a troca como o servidor faz (trocarDonaDaLoja)
-CREATE FUNCTION pg_temp.trocar(_loja text, _nova text) RETURNS void LANGUAGE plpgsql AS $f$
+CREATE OR REPLACE FUNCTION pg_temp.trocar(_loja text, _nova text) RETURNS void LANGUAGE plpgsql AS $f$
 BEGIN
   PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
   SET LOCAL ROLE service_role;
@@ -178,7 +178,7 @@ INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (pg_temp.id('loj
 UPDATE public.shops SET claim_status = 'invited' WHERE id = pg_temp.id('loja2');
 INSERT INTO public.shop_claim_invites (shop_id, token_hash, status, expires_at)
 VALUES (pg_temp.id('loja2'), 'prova-troca-' || pg_temp.id('loja2'), 'active', now() + interval '1 day');
-SELECT pg_temp.igual('convite de posse', (SELECT r.ok FROM public.redeem_shop_claim_invite('prova-troca-' || pg_temp.id('loja2'), pg_temp.id('nova')) r), true);
+SELECT pg_temp.igual('convite de posse', (SELECT r.ok FROM public.redeem_shop_claim_invite('prova-troca-' || pg_temp.id('loja2'), pg_temp.id('nova'), ARRAY['tattoo']) r), true);
 SELECT pg_temp.igual('equipe depois do convite', pg_temp.equipe('loja2'), 'nova:owner');
 
 -- 6) pelo navegador ninguém troca a dona, nem ela mesma: é recusado, ou não alcança linha nenhuma
@@ -213,4 +213,5 @@ SELECT pg_temp.igual('EXECUTE na função do gatilho',
   OR has_function_privilege('anon', 'private.brizu_troca_de_dona_na_equipe()', 'EXECUTE'), false);
 
 DO $$ BEGIN RAISE NOTICE 'troca-de-dona: OK'; END $$;
+DROP FUNCTION pg_temp.trocar(text, text);
 ROLLBACK;

@@ -20,13 +20,13 @@ BEGIN
   END IF;
 END $f$;
 -- o resgate como o servidor faz; devolve 'ok' ou o código da recusa
-CREATE FUNCTION pg_temp.resgatar(_convite text, _quem text) RETURNS text LANGUAGE plpgsql AS $f$
+CREATE FUNCTION pg_temp.resgatar(_convite text, _quem text, _ramos text[] DEFAULT ARRAY['tattoo']) RETURNS text LANGUAGE plpgsql AS $f$
 DECLARE v text;
 BEGIN
   PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
   SET LOCAL ROLE service_role;
   SELECT CASE WHEN r.ok THEN 'ok' ELSE r.error END INTO v
-    FROM public.redeem_shop_claim_invite(_convite, pg_temp.id(_quem)) r;
+    FROM public.redeem_shop_claim_invite(_convite, pg_temp.id(_quem), _ramos) r;
   RESET ROLE;
   RETURN v;
 END $f$;
@@ -85,8 +85,16 @@ SELECT private.brizu_recalcular_prontidao(ARRAY[pg_temp.id('loja')]);
 
 -- 2) a mesma conta, depois de confirmar o e-mail, resgata com o mesmo convite
 UPDATE auth.users SET email_confirmed_at = now() WHERE id = pg_temp.id('sem_prova');
+-- sem ramo (tela antiga, lista vazia, ramo que não existe) nada é entregue, e o convite não é gasto (20261124003451)
+SELECT pg_temp.igual('ATAQUE: ' || c.caso, pg_temp.resgatar('posse-1', 'sem_prova', c.ramos), 'ramo_required')
+  FROM (VALUES ('sem ramo', NULL::text[]), ('lista vazia', '{}'), ('ramo inexistente', ARRAY['padaria']),
+               ('um bom e um inexistente', ARRAY['tattoo', 'padaria'])) AS c(caso, ramos);
+SELECT pg_temp.igual('o convite sem ramo não foi gasto', pg_temp.estado('posse-1'), 'active importador invited');
+UPDATE public.shops SET ramos_a_confirmar = true WHERE id = pg_temp.id('loja');
 SELECT pg_temp.igual('depois da prova', pg_temp.resgatar('posse-1', 'sem_prova'), 'ok');
 SELECT pg_temp.igual('loja entregue', pg_temp.estado('posse-1'), 'used sem_prova claimed');
+SELECT pg_temp.igual('com o ramo de quem recebeu, já confirmado',
+  (SELECT s.ramos::text || ' ' || s.ramos_a_confirmar FROM public.shops s WHERE s.id = pg_temp.id('loja')), '{tattoo} false');
 -- os gatilhos da troca de dona: a equipe tem só a nova (3158) e a prontidão gravada é a que a regra dá (3150)
 SELECT pg_temp.igual('equipe', (SELECT string_agg(coalesce(x.nome, '?') || ':' || m.role, ' ') FROM public.shop_members m
   LEFT JOIN ids x ON x.id = m.user_id WHERE m.shop_id = pg_temp.id('loja')), 'sem_prova:owner');
@@ -142,7 +150,7 @@ DO $$
 DECLARE v_papel text; v_rotina text;
 BEGIN
   FOREACH v_papel IN ARRAY ARRAY['anon', 'authenticated'] LOOP
-    FOREACH v_rotina IN ARRAY ARRAY['public.redeem_shop_claim_invite(text,uuid)',
+    FOREACH v_rotina IN ARRAY ARRAY['public.redeem_shop_claim_invite(text,uuid,text[])',
       'public.brizu_emitir_convite_de_posse(uuid,text,timestamptz,uuid,text)',
       'public.brizu_revogar_convite_de_posse(uuid)', 'private.brizu_prender_loja_a_reivindicar(uuid)'] LOOP
       IF has_function_privilege(v_papel, v_rotina, 'EXECUTE') THEN

@@ -13,6 +13,7 @@ import { logPlatformAudit } from "@/lib/plataforma/platform-audit.server";
 
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 import { TIERS, mensalidadeCentavos } from "@/lib/financeiro/billing/catalog";
+import { ERRO_SEM_RAMO, RamosEscolhidos } from "@/lib/loja/ramos-escolhidos";
 
 const slugify = (s: string) =>
   s
@@ -53,6 +54,7 @@ export const platformCreateShopWizard = createServerFn({ method: "POST" })
         plan_cycle: z.enum(["monthly", "sixMonth", "yearly"]).default("monthly"),
         trial_days: z.number().int().min(0).max(90).default(7),
         flags: z.array(z.string()).default(DEFAULT_FLAGS),
+        ramos: RamosEscolhidos,
         // uma chave por envio do assistente (a tela gera): repetir o envio com a
         // mesma chave devolve a mesma loja (migração 20261124002070)
         idempotency_key: z.string().uuid(),
@@ -156,6 +158,7 @@ export function dadosDaCriacaoDeLoja(p: {
   plan_cycle: string;
   trial_days: number;
   flags: string[];
+  ramos: string[];
 }): Record<string, unknown> {
   const vazio = (v: string | null | undefined) => (v && v.trim() ? v.trim() : null);
   return {
@@ -173,6 +176,8 @@ export function dadosDaCriacaoDeLoja(p: {
     plan_cycle: p.plan_cycle,
     trial_days: p.trial_days,
     flags: [...new Set(p.flags)].sort(),
+    // na ordem marcada: o primeiro é o principal
+    ramos: p.ramos,
   };
 }
 
@@ -185,6 +190,7 @@ export function mensagemDaCriacaoDeLoja(mensagem: string | null | undefined): st
   if (mensagem?.includes("slug_unavailable")) {
     return "Não foi possível gerar um endereço (slug) único para a loja.";
   }
+  if (mensagem?.includes("ramo_required")) return ERRO_SEM_RAMO;
   if (mensagem?.includes("dados_invalidos")) return "Dados da loja inválidos.";
   if (mensagem?.includes("conta_nao_verificada")) {
     return "Já existe uma conta NÃO confirmada com este e-mail. Peça ao dono para confirmar o e-mail (ou remova a conta) antes de criar a loja.";

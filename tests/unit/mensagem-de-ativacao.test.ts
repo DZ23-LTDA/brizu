@@ -16,6 +16,7 @@ const reivindicacao = readFileSync(
   "supabase/migrations/20261124001360_brizu_teste_gratis_7_dias.sql",
   "utf8",
 );
+const comRamo = readFileSync("supabase/migrations/20261124003451_brizu_ramo_sem_chute.sql", "utf8");
 const limite = readFileSync("src/lib/infra/rate-limit.server.ts", "utf8");
 
 function codigos(texto: string, padrao: RegExp): string[] {
@@ -50,12 +51,14 @@ describe("mensagemDeAtivacao", () => {
   it("cobre os códigos da RPC de abertura e da reivindicação", () => {
     const doBanco = [
       ...codigos(abertura, /'error',\s*'([a-z_]+)'/g),
+      ...codigos(comRamo, /NULL::uuid, '(ramo_[a-z_]+)'/g),
       ...codigos(
         reivindicacao,
         /'((?:invite|pre_registration|already|ownership|slug|forbidden|invalid)_[a-z_]+)'/g,
       ),
     ];
     expect(doBanco.length).toBeGreaterThanOrEqual(8);
+    expect(doBanco).toContain("ramo_required");
     for (const c of new Set(doBanco)) expect(CODIGOS_DE_ATIVACAO, c).toContain(c);
   });
 
@@ -76,6 +79,8 @@ describe("mensagemDeAtivacao", () => {
     expect(mensagemDeAtivacao("forbidden_identity").tentarDeNovo).toBe(true);
     // negócio já reivindicado: caminho para a conta
     expect(mensagemDeAtivacao("already_claimed").irParaMinhaConta).toBe(true);
+    // faltou o ramo: o convite não foi gasto
+    expect(mensagemDeAtivacao("ramo_required").tentarDeNovo).toBe(true);
     expect(mensagemDeAtivacao("invite_inactive").tentarDeNovo).toBe(false);
     expect(mensagemDeAtivacao("invite_expired").tentarDeNovo).toBe(false);
     expect(mensagemDeAtivacao("already_claimed").tentarDeNovo).toBe(false);

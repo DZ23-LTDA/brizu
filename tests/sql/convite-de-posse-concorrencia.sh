@@ -59,7 +59,7 @@ insert into public.shop_claim_invites (shop_id, token_hash, status, expires_at) 
 commit;
 SQL
 
-resgate() { echo "set role service_role; select 'r=' || case when ok then 'ok' else error end from public.redeem_shop_claim_invite('$1', '$2');"; }
+resgate() { echo "set role service_role; select 'r=' || case when ok then 'ok' else error end from public.redeem_shop_claim_invite('$1', '$2', array['$3']);"; }
 # segura a transação até haver $1 sessões presas numa trava ao chamar as rotinas (sem contar com a pressa do PC)
 esperar_presas() {
   cat <<SQL
@@ -76,7 +76,7 @@ begin
 end \$espera\$;
 SQL
 }
-( { echo "begin;"; resgate posse-conc-1 "$ANA"; echo "select 'travou';"; esperar_presas 2; echo "commit;"; } | $DB >"$SAIDA_A" 2>&1 ) &
+( { echo "begin;"; resgate posse-conc-1 "$ANA" tattoo; echo "select 'travou';"; esperar_presas 2; echo "commit;"; } | $DB >"$SAIDA_A" 2>&1 ) &
 PA=$!
 i=0
 until grep -qx 'travou' "$SAIDA_A"; do
@@ -85,15 +85,15 @@ until grep -qx 'travou' "$SAIDA_A"; do
 done
 ( echo "set role service_role; select public.brizu_revogar_convite_de_posse('$LOJA');" | $DB >"$SAIDA_C" 2>&1 || true ) &
 PC=$!
-B=$(resgate posse-conc-2 "$BIA" | $DB) || { echo "FALHOU: o segundo resgate deu erro: $B"; exit 1; }
+B=$(resgate posse-conc-2 "$BIA" salao | $DB) || { echo "FALHOU: o segundo resgate deu erro: $B"; exit 1; }
 wait $PA || { echo "FALHOU: o primeiro resgate deu erro: $(cat "$SAIDA_A")"; exit 1; }
 wait $PC
 
 grep -qx 'r=ok' "$SAIDA_A" || { echo "FALHOU: o primeiro resgate não valeu ($(cat "$SAIDA_A"))"; exit 1; }
 [ "$B" = "r=already_claimed" ] || { echo "FALHOU: o segundo resgate recebeu '$B'"; exit 1; }
 grep -q 'já tem dona' "$SAIDA_C" || { echo "FALHOU: a revogação no meio do resgate não foi recusada: $(cat "$SAIDA_C")"; exit 1; }
-FIM=$($DB -c "select (owner_id = '$ANA') || ' ' || claim_status || ' ' ||
+FIM=$($DB -c "select (owner_id = '$ANA') || ' ' || claim_status || ' ' || ramos[1] || ' ' ||
   (select string_agg(status, ',' order by token_hash) from public.shop_claim_invites where shop_id = '$LOJA')
   from public.shops where id = '$LOJA'")
-[ "$FIM" = "true claimed used,revoked" ] || { echo "FALHOU: estado final '$FIM'"; exit 1; }
+[ "$FIM" = "true claimed tattoo used,revoked" ] || { echo "FALHOU: estado final '$FIM'"; exit 1; }
 echo "ok: convite de posse concorrência (segundo resgate e revogação esperam e são recusados)"

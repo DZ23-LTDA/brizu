@@ -20,7 +20,7 @@ BEGIN
   END IF;
 END $f$;
 -- a troca como o servidor faz: service_role, só grava owner_id
-CREATE FUNCTION pg_temp.trocar(_loja text, _nova text) RETURNS void LANGUAGE plpgsql AS $f$
+CREATE OR REPLACE FUNCTION pg_temp.trocar(_loja text, _nova text) RETURNS void LANGUAGE plpgsql AS $f$
 BEGIN
   PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
   SET LOCAL ROLE service_role;
@@ -232,4 +232,5 @@ BEGIN
     '*/10 * * * * 8c9325249aa4bbf05c838616e55fb758');
 END $$;
 
+DROP FUNCTION pg_temp.trocar(text, text);
 ROLLBACK;

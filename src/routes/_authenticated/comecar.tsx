@@ -7,6 +7,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { setActiveContextKey, buildContextKey } from "@/lib/loja/active-context";
+import { EscolhaDeRamos } from "@/components/shop/escolha-de-ramos";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -15,12 +16,7 @@ import { WhatsappHumano } from "@/components/public/whatsapp-humano";
 import { slugify } from "@/lib/loja/slug";
 import { lookupCep, lookupCnpj } from "@/lib/clientes/lookup.functions";
 import { CNPJ_INVALIDO, cnpjValido, normalizarCnpj } from "@/lib/comum/cnpj";
-import {
-  gruposParaEscolher,
-  NOTA_RAMO_FORA_DA_VITRINE,
-  ramoNaVitrine,
-  type RamoId,
-} from "@/lib/loja/ramos";
+import type { RamoId } from "@/lib/loja/ramos";
 import { slugReservado } from "@/lib/loja/slugs-reservados";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 import { logger } from "@/lib/infra/logger";
@@ -395,58 +391,12 @@ function ComecarPage() {
           </p>
         </div>
 
-        <fieldset className="space-y-3" data-testid="comecar-ramos">
-          <legend className="text-sm font-medium">Qual é o seu ramo?</legend>
-          <p className="text-xs text-muted-foreground">
-            Pode marcar mais de um. O primeiro que você marcar vira o principal.
-          </p>
-          {gruposParaEscolher().map((grupo) => (
-            <div key={grupo.id} className="space-y-1.5">
-              <p className="text-xs font-semibold text-muted-foreground">{grupo.nome}</p>
-              <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
-                {grupo.ramos.map((r) => {
-                  const marcado = ramos.includes(r.id);
-                  const principal = ramos[0] === r.id;
-                  return (
-                    <div key={r.id} className="min-w-0 space-y-1">
-                      <label className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md border px-2.5 py-2 text-sm any-pointer-coarse:min-h-11 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
-                        <input
-                          type="checkbox"
-                          name="ramo"
-                          value={r.id}
-                          checked={marcado}
-                          aria-describedby={ramoNaVitrine(r) ? undefined : `comecar-nota-${r.id}`}
-                          onChange={(e) =>
-                            setRamos((atual) =>
-                              e.target.checked
-                                ? [...atual, r.id]
-                                : atual.filter((id) => id !== r.id),
-                            )
-                          }
-                          className="h-4 w-4 shrink-0 accent-primary"
-                        />
-                        <span className="min-w-0 flex-1">{r.descricao}</span>
-                        {principal && (
-                          <span className="shrink-0 rounded bg-primary px-1.5 py-0.5 text-xs font-semibold text-primary-foreground">
-                            principal
-                          </span>
-                        )}
-                      </label>
-                      {!ramoNaVitrine(r) && (
-                        <p
-                          id={`comecar-nota-${r.id}`}
-                          className="px-1 text-xs text-muted-foreground"
-                        >
-                          {NOTA_RAMO_FORA_DA_VITRINE}
-                        </p>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </fieldset>
+        <EscolhaDeRamos
+          legenda="Qual é o seu ramo?"
+          ramos={ramos}
+          aoMudar={setRamos}
+          data-testid="comecar-ramos"
+        />
 
         <div className="space-y-2">
           <Label htmlFor="comecar-nome">Nome da empresa</Label>

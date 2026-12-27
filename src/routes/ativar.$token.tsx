@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { Clock3, MapPin, Scissors, ShieldCheck, Users } from "lucide-react";
+import { EscolhaDeRamos } from "@/components/shop/escolha-de-ramos";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
@@ -10,6 +11,8 @@ import {
   type PublicPreRegistration,
 } from "@/lib/plataforma/pre-registration.server";
 import { mensagemDeAtivacao, type MensagemDeAtivacao } from "@/lib/loja/mensagem-de-ativacao";
+import type { RamoId } from "@/lib/loja/ramos";
+import { ERRO_SEM_RAMO } from "@/lib/loja/ramos-escolhidos";
 
 type ViewState =
   | { kind: "loading" }
@@ -34,6 +37,8 @@ function ActivationPage() {
   const claim = useServerFn(claimPreRegistration);
   const [state, setState] = useState<ViewState>({ kind: "loading" });
   const [submitting, setSubmitting] = useState(false);
+  const [ramos, setRamos] = useState<RamoId[]>([]);
+  const [faltaRamo, setFaltaRamo] = useState(false);
   // muda a cada "Tentar de novo": refaz a validação do convite
   const [tentativa, setTentativa] = useState(0);
 
@@ -81,11 +86,15 @@ function ActivationPage() {
       navigate({ to: "/login", search: { redirect: `/ativar/${token}` } });
       return;
     }
+    setFaltaRamo(ramos.length === 0);
+    if (ramos.length === 0) return;
     setSubmitting(true);
     try {
-      const result = await claim({ data: { token } });
+      const result = await claim({ data: { token, ramos } });
       if (result.ok && result.shop_id) {
         navigate({ to: "/escolher-contexto" });
+      } else if (result.error === "ramo_required") {
+        setFaltaRamo(true);
       } else if (result.error === "ownership_verification_required") {
         setState({ kind: "verification", business: state.business });
       } else {
@@ -236,6 +245,18 @@ function ActivationPage() {
                 telefone, horários, serviços e profissionais antes da publicação.
               </p>
             </div>
+            {state.authenticated && (
+              <EscolhaDeRamos
+                legenda="Qual é o ramo do negócio?"
+                ramos={ramos}
+                aoMudar={(novos) => {
+                  setRamos(novos);
+                  setFaltaRamo(false);
+                }}
+                erro={faltaRamo ? ERRO_SEM_RAMO : null}
+                desligado={submitting}
+              />
+            )}
             <Button className="h-12 w-full text-base" onClick={continueClaim} disabled={submitting}>
               {submitting
                 ? "Validando segurança…"

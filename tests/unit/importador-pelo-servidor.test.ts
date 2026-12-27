@@ -90,8 +90,14 @@ const arquivo = {
   rows: [{ nome: "Salão Prova", cidade: "Recife", uf: "PE", link: URL_DELA }],
   mapping: { nome: "name", cidade: "city", uf: "state", link: "source_url" },
 };
-const importar = () =>
-  chamar(imp.runMarketplaceImport, { ...arquivo, filename: "prova.csv", geocode: false });
+const importar = (extra: Linha = {}) =>
+  chamar(imp.runMarketplaceImport, {
+    ...arquivo,
+    filename: "prova.csv",
+    geocode: false,
+    ramos: ["salao"],
+    ...extra,
+  });
 const importada = (id: string, claim_status: string) => ({
   ...deOutraConta,
   id,
@@ -128,11 +134,71 @@ describe("duplicadas", () => {
   it("novo de verdade é criado pelo servidor e entra no histórico", async () => {
     banco([]);
     await expect(importar()).resolves.toMatchObject({ created: 1, errors: 0 });
-    expect(await ler("shops")).toHaveLength(1);
+    expect(await ler("shops")).toEqual([
+      expect.objectContaining({ ramos: ["salao"], ramos_a_confirmar: true }),
+    ]);
     const { imports } = (await chamar(imp.listMarketplaceImports)) as { imports: Linha[] };
     expect(imports).toContainEqual(
       expect.objectContaining({ filename: "prova.csv", status: "completed", success_rows: 1 }),
     );
+  });
+});
+
+describe("o ramo de quem é importado", () => {
+  const misturado = {
+    rows: [
+      { nome: "Estúdio Prova", cidade: "Recife", uf: "PE", tipo: "Tattoo e Piercing; salao" },
+      { nome: "Sem Ramo", cidade: "Recife", uf: "PE", tipo: "" },
+      { nome: "Padaria", cidade: "Recife", uf: "PE", tipo: "padaria" },
+    ],
+    mapping: { nome: "name", cidade: "city", uf: "state", tipo: "ramos" },
+  };
+
+  it.each([
+    ["sem escolher o ramo do lote", undefined],
+    ["com a lista vazia", []],
+    ["com um ramo que não existe", ["padaria"]],
+  ])("ATAQUE: importar %s não grava nada", async (_, ramos) => {
+    banco([]);
+    await expect(importar({ ramos })).rejects.toThrow();
+    expect(await ler("shops")).toEqual([]);
+  });
+
+  it("ATAQUE: arquivo com ramos misturados vale por linha; linha sem ramo ou desconhecido é recusada, nunca chutada", async () => {
+    banco([]);
+    await expect(chamar(imp.previewMarketplaceImport, misturado)).resolves.toMatchObject({
+      valid: 1,
+      invalid: 2,
+    });
+    // mesmo que venha um ramo do lote junto, ele não cobre a linha sem ramo
+    await expect(importar({ ...misturado, ramos: ["barbearia"] })).resolves.toMatchObject({
+      created: 1,
+      errors: 2,
+    });
+    expect(await ler("shops")).toEqual([
+      expect.objectContaining({ name: "Estúdio Prova", ramos: ["tattoo", "salao"] }),
+    ]);
+  });
+
+  it("quem já está no Brizu mantém o ramo que tem, e linha sem ramo é recusada também para ele", async () => {
+    const jaExiste = { ...importada("a", "imported"), ramos: ["barbearia"], phone: null };
+    const linha = (tipo: string) => ({
+      rows: [{ ...arquivo.rows[0], fone: "+5581900000000", tipo }],
+      mapping: { ...arquivo.mapping, fone: "phone", tipo: "ramos" },
+      ramos: undefined,
+    });
+    banco([jaExiste]);
+    // a prévia conta como a importação: recusada, e não duplicada
+    await expect(chamar(imp.previewMarketplaceImport, linha("padaria"))).resolves.toMatchObject({
+      invalid: 1,
+      duplicates: 0,
+    });
+    await expect(importar(linha("padaria"))).resolves.toMatchObject({ updated: 0, errors: 1 });
+    expect(await ler("shops")).toEqual([jaExiste]);
+    await expect(importar(linha("tattoo"))).resolves.toMatchObject({ updated: 1, errors: 0 });
+    expect(await ler("shops")).toEqual([
+      expect.objectContaining({ ramos: ["barbearia"], phone: "+5581900000000" }),
+    ]);
   });
 });
 

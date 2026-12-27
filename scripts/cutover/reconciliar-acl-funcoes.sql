@@ -779,8 +779,6 @@ REVOKE EXECUTE ON ROUTINE public.consume_package_session(uuid) FROM PUBLIC, anon
 GRANT EXECUTE ON ROUTINE public.consume_package_session(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.create_beauty_shop_with_owner(text,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.create_beauty_shop_with_owner(text,text,text) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.create_shop_with_owner(text,text,text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.create_shop_with_owner(text,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.deactivate_prev_overrides() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.desativar_token_aparelho(text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.desativar_token_aparelho(text,uuid) TO service_role;
@@ -1068,14 +1066,12 @@ REVOKE EXECUTE ON ROUTINE public.recalc_client_reliability() FROM PUBLIC, anon, 
 REVOKE EXECUTE ON ROUTINE public.recalc_comanda_total() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.record_stock_movement(uuid,uuid,text,numeric,text,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.record_stock_movement(uuid,uuid,text,numeric,text,text,uuid) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.redeem_pre_registration_claim_scoped(text,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.redeem_pre_registration_claim_scoped(text,uuid,text) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.redeem_pre_registration_claim(text,uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.redeem_pre_registration_claim(text,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.redeem_pre_registration_claim(text,uuid,text[]) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.redeem_pre_registration_claim(text,uuid,text[]) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.redeem_reward_safe(uuid,uuid,uuid,uuid,text,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.redeem_reward_safe(uuid,uuid,uuid,uuid,text,uuid,text) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.redeem_shop_claim_invite(text,uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.redeem_shop_claim_invite(text,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.redeem_shop_claim_invite(text,uuid,text[]) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.redeem_shop_claim_invite(text,uuid,text[]) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.registrar_limpeza_de_fotos(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.registrar_limpeza_de_fotos(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.registrar_token_aparelho(uuid,uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;

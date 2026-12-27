@@ -49,7 +49,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       b.maybeSingle = async () => ({
         data:
           tabela === "shops"
-            ? { id: "loja-1", name: "Loja", claim_status: banco.situacao }
+            ? { id: "loja-1", name: "Loja", claim_status: banco.situacao, ramos: ["salao"] }
             : { id: "i1", shop_id: "loja-1", status: "active", expires_at: "2099-01-01T00:00:00Z" },
         error: null,
       });
@@ -97,6 +97,7 @@ describe("convite de posse da loja", () => {
     await reivindicar({
       data: {
         token,
+        ramos: ["tattoo", "salao"],
         email: "vitima@exemplo.com",
         password: "senha-do-atacante",
         _user_id: "outra",
@@ -105,18 +106,33 @@ describe("convite de posse da loja", () => {
     });
     expect(banco.rpcs).toHaveLength(1);
     expect(banco.rpcs[0]!.args._user_id).toBe("conta-da-sessao");
+    expect(banco.rpcs[0]!.args._ramos).toEqual(["tattoo", "salao"]);
     expect(JSON.stringify(banco.rpcs[0]!.args)).not.toContain("vitima");
   });
 
   it("a recusa do banco (e-mail não confirmado) chega à tela", async () => {
     banco.resposta = { ok: false, shop_id: null, error: "email_not_confirmed" };
-    await expect(reivindicar({ data: { token }, context: { userId: "u" } })).rejects.toThrow(
-      "email_not_confirmed",
-    );
+    await expect(
+      reivindicar({ data: { token, ramos: ["tattoo"] }, context: { userId: "u" } }),
+    ).rejects.toThrow("email_not_confirmed");
+  });
+
+  it.each([
+    ["sem ramo", undefined],
+    ["lista vazia", []],
+    ["ramo que não existe", ["padaria"]],
+  ])("ATAQUE: resgatar com %s não chega ao banco, então não gasta o convite", async (_, ramos) => {
+    await expect(
+      reivindicar({ data: { token, ramos }, context: { userId: "u" } }),
+    ).rejects.toThrow();
+    expect(banco.rpcs).toEqual([]);
   });
 
   it("a abertura segue a regra do banco: loja reivindicada ou fora do catálogo não abre", async () => {
-    expect((await abrir({ data: { token }, context: {} })).ok).toBe(true);
+    const aberto = await abrir({ data: { token }, context: {} });
+    expect(aberto.ok).toBe(true);
+    // o ramo que a importação marcou chega à tela, para a dona confirmar ou trocar
+    expect(aberto.shop).toMatchObject({ ramos: ["salao"] });
     banco.situacao = "claimed";
     expect((await abrir({ data: { token }, context: {} })).error).toBe("already_claimed");
     banco.situacao = "removed";

@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import Papa from "papaparse";
 import * as XLSX from "xlsx";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { EscolhaDeRamos } from "@/components/shop/escolha-de-ramos";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -50,6 +51,7 @@ import {
 } from "@/lib/loja/marketplace-import.functions";
 import { baixarCsv, gerarCsv } from "@/lib/comum/csv";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import type { RamoId } from "@/lib/loja/ramos";
 
 const SYSTEM_FIELDS = [
   { value: "", label: "— Ignorar —" },
@@ -72,7 +74,11 @@ const SYSTEM_FIELDS = [
   { value: "services_json", label: "Serviços (JSON)" },
   { value: "hours_json", label: "Horários (JSON)" },
   { value: "images_json", label: "Imagens (JSON)" },
+  { value: "ramos", label: "Ramo" },
 ];
+
+/** O seletor não aceita opção de valor vazio (derruba a tela); no mapeamento, coluna ignorada é "". */
+const IGNORAR = "ignorar";
 
 const AUTO_MAP: Record<string, string> = {
   nome: "name",
@@ -123,6 +129,8 @@ const AUTO_MAP: Record<string, string> = {
   imagens: "images_json",
   fotos: "images_json",
   images: "images_json",
+  ramo: "ramos",
+  ramos: "ramos",
 };
 
 function autoMap(headers: string[]): Record<string, string> {
@@ -158,6 +166,20 @@ function baixarCsvDosConvites(
   );
 }
 
+function EscolhaDoLote(props: {
+  ramos: RamoId[];
+  aoMudar: (ramos: RamoId[]) => void;
+  desligado: boolean;
+}) {
+  return (
+    <EscolhaDeRamos
+      legenda="Ramo do lote (obrigatório)"
+      ajuda="Vale para todas as linhas; o primeiro marcado é o principal. Se o arquivo mistura ramos, use uma coluna de ramo. Quem já está no Brizu mantém o ramo que tem. A dona confirma ou troca ao receber."
+      {...props}
+    />
+  );
+}
+
 function ImportsPage() {
   const qc = useQueryClient();
   const previewFn = useServerFn(previewMarketplaceImport);
@@ -183,6 +205,9 @@ function ImportsPage() {
   const [mapping, setMapping] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<PreviewData | null>(null);
   const [geocode, setGeocode] = useState(true);
+  // um lote é de um ramo só, escolhido por quem importa; arquivo com ramos misturados traz a coluna
+  const [ramos, setRamos] = useState<RamoId[]>([]);
+  const ramoPorLinha = Object.values(mapping).includes("ramos");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [generatedLinks, setGeneratedLinks] = useState<Record<string, string>>({});
   const [paraDesfazer, setParaDesfazer] = useState<{
@@ -355,6 +380,7 @@ function ImportsPage() {
   const onFile = useCallback(async (file: File) => {
     setFilename(file.name);
     setPreview(null);
+    setRamos([]);
     const ext = file.name.split(".").pop()?.toLowerCase();
     let parsed: ImportRow[] = [];
     if (ext === "xlsx" || ext === "xls") {
@@ -388,7 +414,10 @@ function ImportsPage() {
   });
 
   const runMut = useMutation({
-    mutationFn: () => runFn({ data: { rows, mapping, filename, geocode } }),
+    mutationFn: () =>
+      runFn({
+        data: { rows, mapping, filename, geocode, ramos: ramoPorLinha ? undefined : ramos },
+      }),
     onSuccess: (d) => {
       toast.success(
         `Importado: ${d.created} criadas · ${d.updated} atualizadas · ${d.duplicates} dup · ${d.ignored} ignoradas · ${d.errors} erro · ${d.ignored_placeholder_image ?? 0} img placeholder`,
@@ -531,6 +560,10 @@ function ImportsPage() {
             </label>
           </div>
 
+          <div className="mb-4">
+            <EscolhaDoLote ramos={ramos} aoMudar={setRamos} desligado={abRunning} />
+          </div>
+
           <div className="grid grid-cols-4 gap-3 mb-4 text-sm">
             <Badge variant="outline">Processadas: {abReport.processed}</Badge>
             <Badge className="bg-status-sucesso text-white">Criadas: {abReport.created}</Badge>
@@ -544,7 +577,7 @@ function ImportsPage() {
 
           <div className="flex gap-2">
             <Button
-              disabled={abRunning}
+              disabled={abRunning || ramos.length === 0}
               onClick={async () => {
                 setAbRunning(true);
                 setAbReport({
@@ -580,6 +613,7 @@ function ImportsPage() {
                         offset: i,
                         enrich: abEnrich,
                         import_id: importId ?? undefined,
+                        ramos,
                       },
                     });
                     importId = res.import_id;
@@ -608,7 +642,7 @@ function ImportsPage() {
             >
               {abRunning
                 ? `Importando… ${abReport.processed}/${rows.length}`
-                : `Importar ${rows.length} estabelecimentos do AppBarber`}
+                : `Importar ${rows.length} linhas do AppBarber`}
             </Button>
             {abImportId && !abRunning && (
               <Button
@@ -638,15 +672,15 @@ function ImportsPage() {
               <div key={h} className="flex items-center gap-2">
                 <span className="text-sm font-mono w-1/2 truncate">{h}</span>
                 <Select
-                  value={mapping[h] ?? ""}
-                  onValueChange={(v) => setMapping((m) => ({ ...m, [h]: v }))}
+                  value={mapping[h] || IGNORAR}
+                  onValueChange={(v) => setMapping((m) => ({ ...m, [h]: v === IGNORAR ? "" : v }))}
                 >
                   <SelectTrigger className="w-1/2">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     {SYSTEM_FIELDS.map((f) => (
-                      <SelectItem key={f.value || "_"} value={f.value}>
+                      <SelectItem key={f.value} value={f.value || IGNORAR}>
                         {f.label}
                       </SelectItem>
                     ))}
@@ -680,9 +714,21 @@ function ImportsPage() {
             <Badge variant="destructive">Inválidos: {preview.invalid}</Badge>
             <Badge variant="outline">Duplicados: {preview.duplicates}</Badge>
           </div>
+          {ramoPorLinha ? (
+            <p className="mb-4 text-sm text-muted-foreground">
+              O ramo vem da coluna do arquivo. Linha sem ramo, ou com um que o Brizu não conhece, é
+              recusada. Quem já está no Brizu mantém o ramo que tem.
+            </p>
+          ) : (
+            <div className="mb-4">
+              <EscolhaDoLote ramos={ramos} aoMudar={setRamos} desligado={runMut.isPending} />
+            </div>
+          )}
           <Button
             onClick={() => runMut.mutate()}
-            disabled={runMut.isPending || preview.valid === 0}
+            disabled={
+              runMut.isPending || preview.valid === 0 || (!ramoPorLinha && ramos.length === 0)
+            }
           >
             {runMut.isPending ? "Importando…" : `Importar ${preview.valid} estabelecimentos`}
           </Button>

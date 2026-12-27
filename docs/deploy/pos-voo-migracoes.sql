@@ -268,12 +268,12 @@ select case
   ) passo3;
 
 -- 4) TRAVA: rotinas sem chamador sem EXECUTE para o navegador (20261124003140). Dá ERRO se qualquer
---    uma das 20 ainda for executável por anon, authenticated ou PUBLIC, ou se alguma faltar no banco.
+--    uma das 19 ainda for executável por anon, authenticated ou PUBLIC, ou se alguma faltar no banco.
 --    Tudo certo = uma linha "ok".
 select case
-         when total = 20 and expostas = 0
-           then 'ok: 20 rotinas sem chamador sem EXECUTE para anon, authenticated e PUBLIC'
-         else ('BLOQUEADOR rotinas sem chamador: encontradas=' || total || ' (esperadas 20), expostas=' || expostas)::int::text
+         when total = 19 and expostas = 0
+           then 'ok: 19 rotinas sem chamador sem EXECUTE para anon, authenticated e PUBLIC'
+         else ('BLOQUEADOR rotinas sem chamador: encontradas=' || total || ' (esperadas 19), expostas=' || expostas)::int::text
        end as resultado
   from (
     select count(*) as total,
@@ -294,7 +294,7 @@ select case
              'dz23_save_beauty_professional_profile', 'dz23_set_client_archived',
              'dz23_set_club_subscription_status', 'dz23_start_club_subscription',
              'dz23_whatsapp_conversation_action',
-             'check_slot_conflict', 'request_refund', 'create_shop_with_owner',
+             'check_slot_conflict', 'request_refund',
              'complete_barber_onboarding', 'beauty_team_has_dependencies')
   ) passo4;
 
@@ -1544,3 +1544,31 @@ select case
                         'public.brizu_definir_meta(uuid, uuid, date, integer, integer)',
                         'public.brizu_repetir_metas(uuid, date)']) r
   ) passo181;
+
+-- 191) TRAVA: nenhum estabelecimento nasce com ramo chutado (20261124003451, roteiro item 1.191). Dá ERRO se shops.ramos
+--      ainda tem valor padrão, se alguém está sem ramo, se a busca põe ramo em pré-cadastro que ninguém reivindicou, se as
+--      rotinas que saíram continuam no banco, ou se visitante ou quem está logado resgata convite. Tudo certo = "ok".
+select case
+         when not padrao and sem_ramo = 0 and inventados = 0 and antigas = 0 and resgate = 2 and abertos = 0
+           then 'ok: ramo sem chute'
+         else ('BLOQUEADOR ramo: padrao=' || padrao || ' sem_ramo=' || sem_ramo || ' inventados=' || inventados
+               || ' antigas=' || antigas || ' resgate=' || resgate || ' abertos=' || abertos)::int::text
+       end as resultado
+  from (
+    select (select a.atthasdef from pg_attribute a
+             where a.attrelid = 'public.shops'::regclass and a.attname = 'ramos') as padrao,
+           (select count(*) from public.shops where cardinality(ramos) = 0) as sem_ramo,
+           (select count(*) from dz23_public_projection.barber_catalog_profiles
+             where shop_id is null and cardinality(ramos) > 0) as inventados,
+           (select count(*) from unnest(array['public.create_shop_with_owner(text, text, text)',
+                                              'private.create_shop_with_owner(text, text, text)',
+                                              'public.redeem_pre_registration_claim(text, uuid)',
+                                              'public.redeem_pre_registration_claim_scoped(text, uuid, text)',
+                                              'public.redeem_shop_claim_invite(text, uuid)']) r
+             where to_regprocedure(r) is not null) as antigas,
+           count(*) filter (where has_function_privilege('service_role', r, 'EXECUTE')) as resgate,
+           count(*) filter (where has_function_privilege('anon', r, 'EXECUTE')
+                               or has_function_privilege('authenticated', r, 'EXECUTE')) as abertos
+      from unnest(array['public.redeem_pre_registration_claim(text, uuid, text[])',
+                        'public.redeem_shop_claim_invite(text, uuid, text[])']) r
+  ) passo191;
