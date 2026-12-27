@@ -312,6 +312,15 @@ BEGIN
     FROM unnest(v_livres) x
    WHERE NOT EXISTS (SELECT 1 FROM public.clientes_telefone_conciliacao k WHERE k.client_ids @> ARRAY[x]);
 
+  -- o contato que o Brizu criou no Google sai também, pela fila da 20261124003391. Sem referência, ele ainda estava sendo
+  -- criado: a rotina o acha pela marca do Brizu. O motivo novo é aceito a partir da 20261124003530
+  INSERT INTO private.brizu_fora_a_apagar (tipo, motivo, referencia, shop_id, client_id, professional_id, conta)
+  SELECT 'google_contato', 'importacao_desfeita', g.resource_name, g.shop_id, g.client_id, g.professional_id,
+         private.brizu_conta_em_codigo(g.conta_google)
+    FROM public.client_google_contacts g
+   WHERE g.client_id = ANY (v_livres)
+  ON CONFLICT DO NOTHING;
+
   DELETE FROM public.clients c WHERE c.id = ANY (v_livres);
 
   UPDATE private.brizu_importacoes_de_clientes

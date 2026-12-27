@@ -452,7 +452,8 @@ function ImportacoesFeitas({
                     <p>
                       Apaga os clientes desta importação que ainda não foram usados. Quem já tem
                       agendamento, compra, alteração na ficha ou conta fica. Não dá para voltar
-                      atrás. Contato já criado no Google continua lá.
+                      atrás. O contato que o Brizu criou no Google sai também, em algumas horas, se
+                      a conta ainda estiver ligada.
                     </p>
                     <div className="flex flex-wrap gap-2">
                       <Button

@@ -59,6 +59,13 @@ export const SH_PERMITIDOS = new Map([
   ],
   // devolver no balcão, desfazer, fechar o caixa e reabrir a comanda ao mesmo tempo (20261124003161)
   ["tests/sql/devolver-no-balcao-concorrencia.sh", "ok: devolver no balcão concorrência"],
+  // o teto de cinco por hora com pedidos simultâneos (20261124003495)
+  [
+    "tests/sql/exportar-para-o-contador-concorrencia.sh",
+    "ok: exportar para o contador concorrência",
+  ],
+  // a mesma planilha duas vezes, e desfazer com horário, análise ou contato nascendo (20261124003325 e 003530)
+  ["tests/sql/importar-clientes-concorrencia.sh", "ok: importar clientes concorrência"],
   // dois resgates e uma revogação ao mesmo tempo na mesma loja (20261124003321, R64-A)
   ["tests/sql/convite-de-posse-concorrencia.sh", "ok: convite de posse concorrência"],
   // a marca do gancho não passa de um pedido para o outro na mesma conexão (20261124003453)

@@ -100,11 +100,11 @@ BEGIN
     FROM unnest(ARRAY[v_dona, v_socia, v_admin, v_gerente, v_recepcao, v_prof, v_cliente, v_estranho, v_exmembro, v_dona2]) u;
   INSERT INTO public.profiles (id, full_name) VALUES (v_gerente, 'Gerente 3325')
   ON CONFLICT (id) DO UPDATE SET full_name = excluded.full_name;
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
-  VALUES (v_dona, 'Prova 3325 A', 'prova-3325-a-' || replace(v_dona::text, '-', ''),
+  INSERT INTO public.shops (owner_id, name, slug, ramos, plan_status, trial_ends_at, timezone)
+  VALUES (v_dona, 'Prova 3325 A', 'prova-3325-a-' || replace(v_dona::text, '-', ''), ARRAY['salao'],
           'active', now() + interval '7 days', 'America/Sao_Paulo') RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
-  VALUES (v_dona2, 'Prova 3325 B', 'prova-3325-b-' || replace(v_dona2::text, '-', ''),
+  INSERT INTO public.shops (owner_id, name, slug, ramos, plan_status, trial_ends_at, timezone)
+  VALUES (v_dona2, 'Prova 3325 B', 'prova-3325-b-' || replace(v_dona2::text, '-', ''), ARRAY['salao'],
           'active', now() + interval '7 days', 'America/Sao_Paulo') RETURNING id INTO v_loja2;
   -- o ex-membro não tem linha aqui: sair da equipe apaga a linha
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
@@ -222,6 +222,11 @@ BEGIN
   -- está em Possíveis duplicadas, e o grupo guarda os ids numa lista
   INSERT INTO public.clientes_telefone_conciliacao (shop_id, motivo, client_ids)
   SELECT v_loja, 'duplicada', ARRAY[c.id] FROM public.clients c WHERE c.name = 'Uso 10' AND c.shop_id = v_loja;
+  -- contato no Google não é uso: o da ficha apagada vai para a fila, o da ficha que fica não. A fila espera uma hora: um
+  -- contato que ainda estava sendo criado (cada chamada ao Google cai em 8 s) já existe quando ela o procura pela marca
+  INSERT INTO public.client_google_contacts (client_id, shop_id, professional_id, resource_name, conta_google)
+  SELECT c.id, v_loja, v_prof, CASE c.name WHEN 'Uso 1' THEN 'people/c1' ELSE 'people/c2' END, 'dona@teste.invalid'
+    FROM public.clients c WHERE c.name IN ('Uso 1', 'Uso 2') AND c.shop_id = v_loja;
   -- vencido: não importa mais, mas desfaz
   UPDATE public.shops SET trial_ends_at = now() - interval '60 days' WHERE id = v_loja;
   SET LOCAL session_replication_role = origin;
@@ -233,6 +238,10 @@ BEGIN
   IF v_res IS DISTINCT FROM '{"apagadas": 1, "mantidas": 9, "ja_desfeita": false}' THEN RAISE EXCEPTION 'desfazer errado: %', v_res; END IF;
   SELECT string_agg(name, ' ' ORDER BY name) INTO v_txt FROM public.clients WHERE shop_id = v_loja AND name LIKE 'Uso %';
   IF v_txt IS DISTINCT FROM 'Uso 10 Uso 2 Uso 3 Uso 4 Uso 5 Uso 6 Uso 7 Uso 8 Uso 9' THEN RAISE EXCEPTION 'ficaram as erradas: %', v_txt; END IF;
+  SELECT string_agg(concat_ws(' ', f.tipo, f.motivo, f.referencia, f.conta = private.brizu_conta_em_codigo('dona@teste.invalid'),
+                              f.professional_id = v_prof, f.proxima_em > now() + interval '50 minutes'), ',')
+    INTO v_txt FROM private.brizu_fora_a_apagar f WHERE f.shop_id = v_loja;
+  IF v_txt IS DISTINCT FROM 'google_contato importacao_desfeita people/c1 t t t' THEN RAISE EXCEPTION 'fila do Google errada: %', v_txt; END IF;
   v_res := pg_temp.desfaz(v_socia, v_loja, v_id);
   IF v_res IS DISTINCT FROM '{"apagadas": 1, "mantidas": 9, "ja_desfeita": true}' THEN RAISE EXCEPTION 'desfazer duas vezes: %', v_res; END IF;
 

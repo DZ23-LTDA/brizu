@@ -79,11 +79,11 @@ BEGIN
     FROM unnest(ARRAY[v_dona, v_socia, v_admin, v_gerente, v_recepcao, v_prof, v_cliente, v_ex, v_estranha, v_dona2]) u;
   INSERT INTO public.profiles (id, full_name) VALUES (v_socia, 'Sócia 3495') ON CONFLICT (id) DO UPDATE SET full_name = excluded.full_name;
   -- plano vencido: exportar não depende de pagar
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
-  VALUES (v_dona, 'Prova 3495 A', 'prova-3495-a-' || replace(v_dona::text, '-', ''),
+  INSERT INTO public.shops (owner_id, name, slug, ramos, plan_status, trial_ends_at, timezone)
+  VALUES (v_dona, 'Prova 3495 A', 'prova-3495-a-' || replace(v_dona::text, '-', ''), ARRAY['salao'],
           'active', now() - interval '7 days', 'America/Sao_Paulo') RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, plan_status, trial_ends_at, timezone)
-  VALUES (v_dona2, 'Prova 3495 B', 'prova-3495-b-' || replace(v_dona2::text, '-', ''),
+  INSERT INTO public.shops (owner_id, name, slug, ramos, plan_status, trial_ends_at, timezone)
+  VALUES (v_dona2, 'Prova 3495 B', 'prova-3495-b-' || replace(v_dona2::text, '-', ''), ARRAY['salao'],
           'active', now() + interval '7 days', 'America/Sao_Paulo') RETURNING id INTO v_loja2;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, v_socia, 'owner'), (v_loja, v_admin, 'admin'), (v_loja, v_gerente, 'manager'),
