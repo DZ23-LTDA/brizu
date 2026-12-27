@@ -1905,9 +1905,7 @@ function ApptCard({
             <div className="mt-2">
               <PagamentoDoAgendamento appointmentId={a.id} situacao={a.status} />
               <ComprovanteDaEquipe key={a.id} appointmentId={a.id} />
-              {a.status === "completed" && Number(a.price) === 0 ? (
-                <SessaoDaEquipe agendamentoId={a.id} />
-              ) : null}
+              <SessaoDaEquipe agendamentoId={a.id} situacao={a.status} preco={a.price} />
             </div>
           ) : null}
         </div>

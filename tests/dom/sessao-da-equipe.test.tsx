@@ -10,12 +10,12 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { SessaoDaEquipe } from "@/components/agenda/sessao-da-equipe";
 
-function montar() {
+function montar({ situacao = "completed", preco = 0 } = {}) {
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <SessaoDaEquipe agendamentoId="ag-1" />
+      <SessaoDaEquipe agendamentoId="ag-1" situacao={situacao} preco={preco} />
     </QueryClientProvider>,
   );
 }
@@ -39,6 +39,15 @@ describe("comprovante da sessão para a equipe", () => {
     banco.rpc.mockResolvedValue({ data: false, error: null });
     montar();
     await waitFor(() => expect(banco.rpc).toHaveBeenCalled());
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it.each([
+    { situacao: "confirmed", preco: 0 },
+    { situacao: "completed", preco: 80 },
+  ])("não concluído ou com valor a pagar: nem pergunta ao banco (%o)", (caso) => {
+    montar(caso);
+    expect(banco.rpc).not.toHaveBeenCalled();
     expect(screen.queryByRole("button")).toBeNull();
   });
 

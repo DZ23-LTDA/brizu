@@ -4,11 +4,17 @@ import { useQuery } from "@tanstack/react-query";
 import { BotaoDaSessao } from "@/components/comandas/comprovante-de-sessao";
 import { haSessaoPelaEquipe, lerSessaoPelaEquipe } from "@/lib/financeiro/sessao-de-pacote";
 
-export function SessaoDaEquipe({ agendamentoId }: { agendamentoId: string }) {
+type Props = { agendamentoId: string; situacao: string; preco: number | string | null };
+
+export function SessaoDaEquipe({ agendamentoId, situacao, preco }: Props) {
+  // sessão de pacote é atendimento concluído sem nada a pagar; nos outros nem se pergunta ao banco
+  const podeHaver = situacao === "completed" && Number(preco) === 0;
   const ha = useQuery({
     queryKey: ["ha-comprovante-de-sessao", agendamentoId],
     queryFn: () => haSessaoPelaEquipe(agendamentoId),
+    enabled: podeHaver,
   });
+  if (!podeHaver) return null;
   if (ha.isError) {
     return (
       <p className="mt-1 text-sm text-muted-foreground" role="alert">
