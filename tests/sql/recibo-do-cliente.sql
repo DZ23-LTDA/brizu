@@ -102,6 +102,37 @@ BEGIN
     RAISE EXCEPTION 'o recibo entregou dado de cliente ou da equipe: %', v_j;
   END IF;
 
+  -- os itens somam o subtotal (total + desconto) e levam o preço de cada
+  IF (SELECT sum((i->>'total_cents')::integer) FROM jsonb_array_elements(v_j->'itens') i)
+       <> (v_j->'comanda'->>'total_cents')::integer + (v_j->'comanda'->>'discount_cents')::integer
+     OR v_j->'itens'->0->>'unit_price_cents' <> '8000' THEN
+    RAISE EXCEPTION 'itens e subtotal não batem: %', v_j;
+  END IF;
+  -- o pago no local por forma (003465) e a gorjeta (003483), fora do total do serviço
+  SET LOCAL session_replication_role = replica;
+  UPDATE public.comandas SET payment_method = 'varias' WHERE id = v_k;
+  INSERT INTO private.brizu_formas_da_comanda (comanda_id, shop_id, forma, valor_cents)
+  VALUES (v_k, v_loja, 'pix', 2500), (v_k, v_loja, 'cash', 1500);
+  INSERT INTO public.finance_entries (shop_id, kind, amount_cents, pago_online_cents, comanda_id, payment_method,
+                                      entry_date)
+  VALUES (v_loja, 'income', 7000, 3000, v_k, 'varias', current_date);
+  INSERT INTO private.brizu_gorjetas (shop_id, comanda_id, profissional_id, profissional_nome, valor_cents, forma,
+                                      registrada_em, devolvida_em, devolvida_forma)
+  VALUES (v_loja, v_k, v_prof, 'Ana', 1000, 'pix', now() - interval '1 minute', NULL, NULL),
+         (v_loja, v_k, v_prof, 'Bia', 500, 'cash', now(), now(), 'cash');
+  SET LOCAL session_replication_role = origin;
+  PERFORM pg_temp.como(v_u1);
+  v_j := public.brizu_meu_recibo(v_a);
+  RESET ROLE;
+  IF v_j->'formas' <> '[{"forma": "cash", "centavos": 1500}, {"forma": "pix", "centavos": 2500}]'::jsonb THEN
+    RAISE EXCEPTION 'formas erradas: %', v_j->'formas';
+  END IF;
+  IF v_j->'gorjetas' <> '[{"nome": "Ana", "forma": "pix", "centavos": 1000, "devolvida": false},
+                          {"nome": "Bia", "forma": "cash", "centavos": 500, "devolvida": true}]'::jsonb
+     OR v_j->'comanda'->>'total_cents' <> '7000' THEN
+    RAISE EXCEPTION 'gorjeta errada ou somada ao total: %', v_j;
+  END IF;
+
   -- quem não agendou não lê, nem ligado à ficha, nem a equipe
   FOREACH v_quem IN ARRAY ARRAY[v_herdou, v_dona, gen_random_uuid()] LOOP
     PERFORM pg_temp.como(v_quem);

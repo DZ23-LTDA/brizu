@@ -10,16 +10,46 @@ export type ComandaDoRecibo = {
   fechadaEm: string | null;
   cliente: string | null;
   profissional: string | null;
-  itens: ReadonlyArray<{ nome: string; quantidade: number; totalCentavos: number }>;
+  itens: ReadonlyArray<{
+    nome: string;
+    quantidade: number;
+    totalCentavos: number;
+    /** o preço de cada, quando há mais de um */
+    unitarioCentavos?: number;
+  }>;
   /** já líquido do desconto (comandas.total_cents, R27) */
   totalCentavos: number;
   descontoCentavos: number;
   pagoOnlineCentavos: number;
   /** a forma do que foi pago no local */
   forma: string | null;
+  /** o pago no local por forma (003465); sem ela, vale `forma` */
+  formas?: ReadonlyArray<FormaPaga>;
+  /** do profissional (003483): fora do subtotal e do total do serviço */
+  gorjetas?: ReadonlyArray<GorjetaPaga>;
 };
 
-export type LinhaDoRecibo = { rotulo: string; centavos: number; destaque?: boolean };
+export type GorjetaPaga = { nome: string; centavos: number; forma: string; devolvida: boolean };
+
+export const NOTA_DA_GORJETA = "A gorjeta não faz parte do valor do serviço.";
+
+export type FormaPaga = { forma: string; centavos: number };
+
+export type LinhaDoRecibo = {
+  rotulo: string;
+  centavos: number;
+  destaque?: boolean;
+  /** dinheiro que sai da conta: aparece com sinal e é lido como "menos" */
+  menos?: boolean;
+  gorjeta?: boolean;
+};
+
+/** "12× R$ 4,00" abaixo do item; vazio quando há um só ou o preço de cada não veio. */
+export function precoDeCada(i: ComandaDoRecibo["itens"][number]): string | null {
+  return i.quantidade > 1 && i.unitarioCentavos !== undefined
+    ? `${i.quantidade}× ${formatCents(i.unitarioCentavos)}`
+    : null;
+}
 
 type DevolvidoAgora = {
   devolucoes: ReadonlyArray<{ centavos: number; forma: string; desfeitaEm: string | null }>;
@@ -34,7 +64,7 @@ export function linhasDoRecibo(c: ComandaDoRecibo, agora: DevolvidoAgora): Linha
   const linhas: LinhaDoRecibo[] = [];
   if (c.descontoCentavos > 0) {
     linhas.push({ rotulo: "Subtotal", centavos: c.totalCentavos + c.descontoCentavos });
-    linhas.push({ rotulo: "Desconto", centavos: c.descontoCentavos });
+    linhas.push({ rotulo: "Desconto", centavos: c.descontoCentavos, menos: true });
   }
   linhas.push({ rotulo: "Total", centavos: c.totalCentavos, destaque: true });
   if (c.pagoOnlineCentavos > 0) {
@@ -42,23 +72,53 @@ export function linhasDoRecibo(c: ComandaDoRecibo, agora: DevolvidoAgora): Linha
   }
   const noLocal = c.totalCentavos - c.pagoOnlineCentavos;
   if (noLocal > 0) {
-    linhas.push({
-      rotulo: `Pago no local (${rotuloMetodoPagamento(c.forma)})`,
-      centavos: noLocal,
-    });
+    // a divisão só aparece quando fecha com o que foi pago no local: recibo não inventa conta
+    if (c.formas?.length && c.formas.reduce((n, f) => n + f.centavos, 0) === noLocal) {
+      for (const f of c.formas) {
+        linhas.push({
+          rotulo: `Pago no local (${rotuloMetodoPagamento(f.forma)})`,
+          centavos: f.centavos,
+        });
+      }
+    } else {
+      // "varias" é marca do banco, nunca texto de tela
+      linhas.push({
+        rotulo:
+          c.forma === "varias"
+            ? "Pago no local"
+            : `Pago no local (${rotuloMetodoPagamento(c.forma)})`,
+        centavos: noLocal,
+      });
+    }
   }
   for (const d of agora.devolucoes) {
     if (d.desfeitaEm) continue;
     linhas.push({
       rotulo: `Devolvido no local (${rotuloMetodoPagamento(d.forma)})`,
       centavos: d.centavos,
+      menos: true,
     });
   }
   if (agora.estornado > 0) {
-    linhas.push({ rotulo: "Estornado pela internet", centavos: agora.estornado });
+    linhas.push({ rotulo: "Estornado pela internet", centavos: agora.estornado, menos: true });
   }
   if (agora.emAndamento > 0) {
     linhas.push({ rotulo: "Devolução pela internet pedida", centavos: agora.emAndamento });
+  }
+  for (const g of c.gorjetas ?? []) {
+    linhas.push({
+      rotulo: `Gorjeta para ${g.nome} (${rotuloMetodoPagamento(g.forma)})`,
+      centavos: g.centavos,
+      gorjeta: true,
+    });
+    if (g.devolvida) {
+      linhas.push({
+        rotulo: `Gorjeta devolvida (${g.nome})`,
+        centavos: g.centavos,
+        gorjeta: true,
+        menos: true,
+      });
+    }
   }
   return linhas;
 }
@@ -82,9 +142,13 @@ export function textoDoRecibo(r: {
     c.cliente ? `Cliente: ${c.cliente}` : null,
     c.profissional ? `Atendimento com ${c.profissional}` : null,
     "",
-    ...c.itens.map((i) => `${i.quantidade}× ${i.nome}: ${formatCents(i.totalCentavos)}`),
+    ...c.itens.map((i) => {
+      const cada = precoDeCada(i);
+      return `${i.quantidade}× ${i.nome}: ${formatCents(i.totalCentavos)}${cada ? ` (${cada})` : ""}`;
+    }),
     "",
-    ...r.linhas.map((l) => `${l.rotulo}: ${formatCents(l.centavos)}`),
+    ...r.linhas.map((l) => `${l.rotulo}: ${l.menos ? "- " : ""}${formatCents(l.centavos)}`),
+    r.linhas.some((l) => l.gorjeta) ? NOTA_DA_GORJETA : null,
     "",
     `${r.emissao}. ${NAO_E_NOTA_FISCAL}`,
   ]
@@ -105,7 +169,12 @@ export function comandaDoRecibo(
     client?: { name: string } | null;
     professional?: { name: string } | null;
   },
-  itens: ReadonlyArray<{ name: string; quantity: number; total_cents: number }>,
+  itens: ReadonlyArray<{
+    name: string;
+    quantity: number;
+    total_cents: number;
+    unit_price_cents?: number;
+  }>,
 ): ComandaDoRecibo {
   return {
     id: comanda.id,
@@ -117,6 +186,7 @@ export function comandaDoRecibo(
       nome: i.name,
       quantidade: i.quantity,
       totalCentavos: i.total_cents,
+      unitarioCentavos: i.unit_price_cents,
     })),
     totalCentavos: valorDaComanda(comanda),
     descontoCentavos: comanda.discount_cents,

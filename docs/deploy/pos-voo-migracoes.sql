@@ -2384,3 +2384,10 @@ select case when gatilhos = 5 and vizinhas and not antiga and fechadas
              and not has_function_privilege('anon', 'public.brizu_liberar_credencial(text,text)', 'EXECUTE')
              and not has_function_privilege('authenticated', 'public.brizu_liberar_primeiro_email(uuid,text)', 'EXECUTE') as fechadas
   ) passo202;
+
+-- 255) o recibo do cliente leva as formas e a gorjeta (20261124003517, roteiro item 1.255). Certo = "ok".
+select case when d like '%brizu_gorjetas%' and d like '%brizu_formas_da_receita%' and d like '%unit_price_cents%'
+            then 'ok: recibo do cliente com formas e gorjeta'
+            else ('BLOQUEADOR recibo sem formas ou gorjeta: tamanho=' || length(d))::int::text
+       end as resultado
+  from (select coalesce(pg_get_functiondef(to_regprocedure('public.brizu_meu_recibo(uuid)')), '') as d) passo255;

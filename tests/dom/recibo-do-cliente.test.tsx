@@ -57,7 +57,9 @@ describe("recibo na conta do cliente", () => {
     const t = texto();
     expect(t).toContain("CNPJ: 11.222.333/0001-81");
     expect(t).toContain("Atendimento com Ana");
-    expect(t).toContain("Pago no local (PIX)R$ 50,00Devolvido no local (Dinheiro)R$ 7,00");
+    expect(t).toContain(
+      "Pago no local (PIX)R$ 50,00Devolvido no local (Dinheiro)- R$ 7,00menos R$ 7,00",
+    );
     expect(t).not.toContain("Cliente:");
     expect(t).toContain("Não é nota fiscal.");
   });

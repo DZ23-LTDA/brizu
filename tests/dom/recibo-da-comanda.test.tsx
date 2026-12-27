@@ -67,6 +67,77 @@ afterEach(() => {
 });
 
 describe("recibo da comanda", () => {
+  it("os itens somam o subtotal, e com mais de um aparece o preço de cada", async () => {
+    const itens = [
+      { nome: "Corte", quantidade: 1, totalCentavos: 6000, unitarioCentavos: 6000 },
+      { nome: "Pomada", quantidade: 12, totalCentavos: 4800, unitarioCentavos: 400 },
+    ];
+    abrir({ ...COMANDA, itens, totalCentavos: 9800 });
+    await within(await screen.findByRole("dialog")).findByText("Total");
+    const t = texto();
+    const soma = itens.reduce((n, i) => n + i.totalCentavos, 0);
+    expect(soma).toBe(9800 + COMANDA.descontoCentavos);
+    expect(t).toContain("SubtotalR$ 108,00");
+    expect(t).toContain("12× Pomada12× R$ 4,00R$ 48,00");
+    expect(t).not.toContain("1× R$ 60,00");
+  });
+
+  it("várias formas: uma linha por forma, e a marca do banco nunca aparece", async () => {
+    banco.devolucoes.mockResolvedValue({
+      devolucoes: [],
+      formas: [
+        { forma: "pix", centavos: 2000 },
+        { forma: "cash", centavos: 1000 },
+      ],
+    });
+    abrir({ ...COMANDA, forma: "varias" });
+    await within(await screen.findByRole("dialog")).findByText("Total");
+    const t = texto();
+    expect(t).toContain("Pago no local (PIX)R$ 20,00Pago no local (Dinheiro)R$ 10,00");
+    expect(t).not.toContain("varias");
+  });
+
+  it("formas que não fecham com o pago no local não aparecem", async () => {
+    banco.devolucoes.mockResolvedValue({
+      devolucoes: [],
+      formas: [{ forma: "pix", centavos: 999 }],
+    });
+    abrir({ ...COMANDA, forma: "varias" });
+    await within(await screen.findByRole("dialog")).findByText("Total");
+    expect(texto()).toContain("Pago no localR$ 30,00");
+    expect(texto()).not.toContain("9,99");
+  });
+
+  it("gorjeta: linha própria depois do total, devolvida com menos, total intacto", async () => {
+    banco.devolucoes.mockResolvedValue({
+      devolucoes: [],
+      gorjetas: [
+        { id: "g1", nome: "Bia", centavos: 1000, forma: "pix", devolvida: false, entregue: null },
+        { id: "g2", nome: "Ana", centavos: 500, forma: "cash", devolvida: true, entregue: null },
+      ],
+    });
+    abrir();
+    await within(await screen.findByRole("dialog")).findByText("Total");
+    const t = texto();
+    expect(t).toContain("TotalR$ 50,00");
+    expect(t).toContain("Gorjeta para Bia (PIX)R$ 10,00");
+    expect(t).toContain("Gorjeta devolvida (Ana)- R$ 5,00menos R$ 5,00");
+    expect(t).toContain("A gorjeta não faz parte do valor do serviço.");
+  });
+
+  it("leitura sem gorjetas nem formas continua gerando o recibo, sem a nota", async () => {
+    abrir();
+    await within(await screen.findByRole("dialog")).findByText("Total");
+    expect(texto()).not.toContain("Gorjeta");
+  });
+
+  it("marcada como várias e sem as formas: diz só que foi pago no local", async () => {
+    abrir({ ...COMANDA, forma: "varias" });
+    await within(await screen.findByRole("dialog")).findByText("Total");
+    expect(texto()).toContain("Pago no localR$ 30,00");
+    expect(texto()).not.toContain("varias");
+  });
+
   it("mostra itens, desconto, total, o que foi online e no local, e que não é nota fiscal", async () => {
     abrir();
     await within(await screen.findByRole("dialog")).findByText("Total");
@@ -74,7 +145,7 @@ describe("recibo da comanda", () => {
     expect(t).toContain("Salão da Bia");
     expect(t).toContain("Comanda #abcdef12, fechada em 20/12/2026 às 12:00");
     expect(t).toContain("1× CorteR$ 60,00");
-    expect(t).toContain("SubtotalR$ 60,00DescontoR$ 10,00TotalR$ 50,00");
+    expect(t).toContain("SubtotalR$ 60,00Desconto- R$ 10,00menos R$ 10,00TotalR$ 50,00");
     expect(t).toContain("Pago pela internetR$ 20,00Pago no local (PIX)R$ 30,00");
     expect(t).toMatch(/Emitido em .* Não é nota fiscal\./);
   });
@@ -90,9 +161,11 @@ describe("recibo da comanda", () => {
     abrir();
     await within(await screen.findByRole("dialog")).findByText("Total");
     const t = texto();
-    expect(t).toContain("Devolvido no local (Dinheiro)R$ 7,00");
+    expect(t).toContain("Devolvido no local (Dinheiro)- R$ 7,00menos R$ 7,00");
     expect(t).not.toContain("R$ 9,00");
-    expect(t).toContain("Estornado pela internetR$ 5,00Devolução pela internet pedidaR$ 3,00");
+    expect(t).toContain(
+      "Estornado pela internet- R$ 5,00menos R$ 5,00Devolução pela internet pedidaR$ 3,00",
+    );
   });
 
   it("devolução parcial depois desfeita: some do recibo e as somas voltam às de antes", async () => {
@@ -119,7 +192,7 @@ describe("recibo da comanda", () => {
     await within(await screen.findByRole("dialog")).findByText("Total");
     const t = texto();
     expect(t).toContain("1× Barba, pago pelo pacote Dez barbasR$ 0,00");
-    expect(t).toContain("SubtotalR$ 60,00DescontoR$ 10,00TotalR$ 50,00");
+    expect(t).toContain("SubtotalR$ 60,00Desconto- R$ 10,00menos R$ 10,00TotalR$ 50,00");
   });
 
   it("sem conseguir conferir o pacote, não há recibo", async () => {

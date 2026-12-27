@@ -62,7 +62,7 @@ function Conteudo({ comanda, podeConfigurar, fuso, acesso }: Props) {
     gcTime: 0,
     queryFn: async () => {
       const emitente = await lerEmitenteDaComanda(comanda.id);
-      const devolucoes = (await lerDevolucoes(comanda.id)).devolucoes;
+      const { devolucoes, formas, gorjetas } = await lerDevolucoes(comanda.id);
       let estornado = 0;
       let emAndamento = 0;
       if (comanda.pagoOnlineCentavos > 0) {
@@ -80,7 +80,10 @@ function Conteudo({ comanda, podeConfigurar, fuso, acesso }: Props) {
       return {
         pacote,
         emitente,
-        linhas: linhasDoRecibo(comanda, { devolucoes, estornado, emAndamento }),
+        linhas: linhasDoRecibo(
+          { ...comanda, formas, gorjetas },
+          { devolucoes, estornado, emAndamento },
+        ),
         emitidoEm,
       };
     },

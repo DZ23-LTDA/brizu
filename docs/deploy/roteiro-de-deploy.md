@@ -2555,6 +2555,17 @@ recepção vê só os próprios turnos. O número 003476, reservado antes para e
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003539-desfaz-passar-o-turno.sql`, ANTES do da 003519 e do da 003483. Os turnos já passados ficam como caixas comuns, e as contagens ficam guardadas. Recusa enquanto estiver aberto um caixa
   que teve diferença na passagem.
 
+### 1.255 Recibo do cliente com preço de cada, formas e gorjeta (migração 003517)
+
+O recibo na conta do cliente passa a mostrar o preço de cada item, uma linha por forma de pagamento e a gorjeta, fora do
+total do serviço.
+
+- **Ordem:** depois da 003430, 003465 e 003483, e a migração ANTES do app novo. O app antigo ignora os campos novos.
+- **Depois:** o passo 255 do pós-voo tem de dar "ok".
+- **ACL do corte:** não muda.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003517-desfaz-recibo-formas-e-gorjeta.sql`, ANTES
+  dos desfazeres da 003483 e da 003465.
+
 ### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)
 
 Falha alta fechada: todo estabelecimento novo ganhava 7 dias, sem limite por pessoa. Agora a mesma conta ou o mesmo e-mail

@@ -4,6 +4,8 @@ import {
   comandaDoRecibo,
   linhasDoRecibo,
   type ComandaDoRecibo,
+  type FormaPaga,
+  type GorjetaPaga,
   type LinhaDoRecibo,
 } from "@/lib/financeiro/recibo-da-comanda";
 import {
@@ -32,6 +34,8 @@ type Resposta = {
     "appointment_id" | "client" | "professional"
   > & { profissional: string | null };
   itens: Parameters<typeof comandaDoRecibo>[1];
+  formas?: FormaPaga[];
+  gorjetas?: GorjetaPaga[];
   devolucoes: { centavos: number; forma: string }[];
   estornado_cents: number;
   em_andamento_cents: number;
@@ -59,11 +63,14 @@ export async function lerMeuRecibo(agendamentoId: string): Promise<ReciboDoClien
     cnpj: r.cnpj,
     fuso: r.fuso,
     comanda: r.pacote ? { ...comanda, itens: [itemDoPacote(r.pacote), ...comanda.itens] } : comanda,
-    linhas: linhasDoRecibo(comanda, {
-      devolucoes: r.devolucoes.map((d) => ({ ...d, desfeitaEm: null })),
-      estornado: r.estornado_cents,
-      emAndamento: r.em_andamento_cents,
-    }),
+    linhas: linhasDoRecibo(
+      { ...comanda, formas: r.formas, gorjetas: r.gorjetas },
+      {
+        devolucoes: r.devolucoes.map((d) => ({ ...d, desfeitaEm: null })),
+        estornado: r.estornado_cents,
+        emAndamento: r.em_andamento_cents,
+      },
+    ),
   };
 }
 

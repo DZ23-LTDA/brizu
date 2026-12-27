@@ -4,6 +4,8 @@ import { formatarCnpj } from "@/lib/comum/cnpj";
 import { formatCents, formatDateBR, formatTimeBR } from "@/lib/comum/format";
 import { NAO_E_NOTA_FISCAL } from "@/lib/comum/nota-fiscal";
 import {
+  NOTA_DA_GORJETA,
+  precoDeCada,
   textoDoRecibo,
   type ComandaDoRecibo,
   type LinhaDoRecibo,
@@ -60,6 +62,9 @@ export function ReciboImpresso({
           <li key={i} className="flex justify-between gap-3">
             <span className="min-w-0 [overflow-wrap:anywhere]">
               {item.quantidade}× {item.nome}
+              {precoDeCada(item) ? (
+                <span className="block text-muted-foreground">{precoDeCada(item)}</span>
+              ) : null}
             </span>
             <span className="shrink-0 tabular-nums">{formatCents(item.totalCentavos)}</span>
           </li>
@@ -70,11 +75,21 @@ export function ReciboImpresso({
           <div key={i} className="contents">
             <dt className={l.destaque ? "font-semibold" : "text-muted-foreground"}>{l.rotulo}</dt>
             <dd className={`text-right tabular-nums ${l.destaque ? "font-semibold" : ""}`}>
-              {formatCents(l.centavos)}
+              {l.menos ? (
+                <>
+                  <span aria-hidden="true">- {formatCents(l.centavos)}</span>
+                  <span className="sr-only">menos {formatCents(l.centavos)}</span>
+                </>
+              ) : (
+                formatCents(l.centavos)
+              )}
             </dd>
           </div>
         ))}
       </dl>
+      {linhas.some((l) => l.gorjeta) ? (
+        <p className="text-xs text-muted-foreground">{NOTA_DA_GORJETA}</p>
+      ) : null}
       <p className="text-xs text-muted-foreground">
         {emissao}. {NAO_E_NOTA_FISCAL}
       </p>
