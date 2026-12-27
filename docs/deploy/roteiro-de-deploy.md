@@ -3831,6 +3831,11 @@ importações. Agora o ramo é obrigatório em todos os caminhos, e a busca não
 - **Ordem:** migração e app na mesma janela, com o app antigo parado. O app antigo com ela não cria pela plataforma nem
   entrega convite (recebe `ramo_required`; nenhum convite é gasto), e a importação dele falha linha a linha. O app novo sem
   ela não resgata convite e mostra o ramo sem o aviso de confirmação.
+- **Quem está com uma tela aberta na versão antiga:** o cadastro próprio (/comecar) já mandava o ramo e a rotina tem a mesma
+  assinatura: termina normalmente. O convite de um importado (/reivindicar) e a criação pela plataforma mostram "Esta página
+  mudou. Atualize a página para escolher o ramo e continuar.". O convite do pré-cadastro (/ativar), na página antiga, só
+  conhece os códigos dela e mostra "Este convite não está disponível agora. Tente de novo ou fale com a equipe do Brizu.":
+  peça para atualizar a página. Em todos, nada é gravado e o convite continua valendo.
 - **Antes do push:** o passo 191 do `pre-voo-migracoes.sql` lista quem está só como barbearia sem ter escolhido. Guarde a
   lista. Nada é mudado: cada dona recebe no Início o aviso "Confirme o ramo do seu estabelecimento".
 - **Depois da migração:** o passo 191 do `pos-voo-migracoes.sql` responde "ok".

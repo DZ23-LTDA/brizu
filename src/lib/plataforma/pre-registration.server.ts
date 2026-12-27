@@ -5,7 +5,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 import { checkRateLimit } from "@/lib/infra/rate-limit.server";
 import { logger } from "@/lib/infra/logger";
-import { RamosEscolhidos } from "@/lib/loja/ramos-escolhidos";
+import { lerComRamos, RamosEscolhidos } from "@/lib/loja/ramos-escolhidos";
 import { sha256Hex } from "@/lib/seguranca/hash-de-token";
 
 const TOKEN = z
@@ -150,7 +150,9 @@ export async function inspectPreRegistrationToken(
 
 export const claimPreRegistration = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((value: unknown) => z.object({ token: TOKEN, ramos: RamosEscolhidos }).parse(value))
+  .validator((value: unknown) =>
+    lerComRamos(z.object({ token: TOKEN, ramos: RamosEscolhidos }), value),
+  )
   .handler(async ({ data, context }) => {
     const hash = await sha256Hex(data.token);
     const limit = await checkRateLimit(

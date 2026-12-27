@@ -11,6 +11,16 @@ export const RamosEscolhidos = z
 
 export const ERRO_SEM_RAMO = "Marque ao menos um ramo de atividade.";
 
+/** Página aberta antes de o ramo ser obrigatório: ela não manda o campo, e quem usa lê o que fazer. */
+export const ERRO_PAGINA_ANTIGA =
+  "Esta página mudou. Atualize a página para escolher o ramo e continuar.";
+
+export function lerComRamos<T extends z.ZodType>(esquema: T, dados: unknown): z.output<T> {
+  if ((dados as { ramos?: unknown } | null)?.ramos === undefined)
+    throw new Error(ERRO_PAGINA_ANTIGA);
+  return esquema.parse(dados);
+}
+
 const normal = (s: string) =>
   s
     .normalize("NFD")

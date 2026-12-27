@@ -1,10 +1,17 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 
 import { tiposDaEmpresa } from "@/lib/conteudo/seo-loja";
 import { capaPadraoDaEmpresa, nomesDosRamos, RAMO_IDS, RAMOS } from "@/lib/loja/ramos";
-import { ramosDoTexto } from "@/lib/loja/ramos-escolhidos";
+import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import {
+  ERRO_PAGINA_ANTIGA,
+  lerComRamos,
+  ramosDoTexto,
+  RamosEscolhidos,
+} from "@/lib/loja/ramos-escolhidos";
 import { MIGRACOES, migracao } from "../support/schema-brizu";
 
 /*
@@ -29,6 +36,29 @@ const gravacoesSemRamo = (codigo: string) =>
       /\.from\(\s*["'`]shops["'`]\s*\)\s*\.(?:insert|upsert)\(([\s\S]*?)\)\s*(?:\.|;)/g,
     ),
   ].filter((m) => !/\bramos\b/.test(m[1]!));
+
+describe("página aberta antes da mudança", () => {
+  it("sem o campo do ramo, diz para atualizar, e a tela mostra essa frase; lista vazia continua recusada", () => {
+    const esquema = z.object({ token: z.string(), ramos: RamosEscolhidos });
+    const recusa = (dados: unknown) => {
+      try {
+        return lerComRamos(esquema, dados);
+      } catch (e) {
+        return mensagemDeErroParaTela(e, "genérica");
+      }
+    };
+    expect(recusa({ token: "t" })).toBe(ERRO_PAGINA_ANTIGA);
+    expect(recusa({ token: "t", ramos: ["tattoo"] })).toEqual({ token: "t", ramos: ["tattoo"] });
+    expect(() => lerComRamos(esquema, { token: "t", ramos: [] })).toThrow();
+    // os três caminhos que uma página antiga ainda chama
+    for (const f of [
+      "src/lib/loja/shop-claim.functions.ts",
+      "src/lib/plataforma/pre-registration.server.ts",
+      "src/lib/plataforma/platform-ops.functions.ts",
+    ])
+      expect(readFileSync(join(process.cwd(), f), "utf8"), f).toMatch(/lerComRamos\(/);
+  });
+});
 
 describe("nenhum estabelecimento nasce sem dizer o ramo", () => {
   it("migração a partir da 3451 não insere sem ramos nem devolve o valor padrão", () => {

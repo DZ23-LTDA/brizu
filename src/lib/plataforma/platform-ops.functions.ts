@@ -13,7 +13,7 @@ import { logPlatformAudit } from "@/lib/plataforma/platform-audit.server";
 
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 import { TIERS, mensalidadeCentavos } from "@/lib/financeiro/billing/catalog";
-import { ERRO_SEM_RAMO, RamosEscolhidos } from "@/lib/loja/ramos-escolhidos";
+import { ERRO_SEM_RAMO, lerComRamos, RamosEscolhidos } from "@/lib/loja/ramos-escolhidos";
 
 const slugify = (s: string) =>
   s
@@ -32,8 +32,8 @@ const DEFAULT_FLAGS = ["marketplace", "sofia", "whatsapp", "finance", "loyalty",
 export const platformCreateShopWizard = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) =>
-    z
-      .object({
+    lerComRamos(
+      z.object({
         name: z.string().min(2).max(120),
         // CNPJ como texto canônico (sem máscara, maiúsculo), sem perder as letras
         // do CNPJ alfanumérico (TEC-09); vazio vira nulo
@@ -58,8 +58,9 @@ export const platformCreateShopWizard = createServerFn({ method: "POST" })
         // uma chave por envio do assistente (a tela gera): repetir o envio com a
         // mesma chave devolve a mesma loja (migração 20261124002070)
         idempotency_key: z.string().uuid(),
-      })
-      .parse(d),
+      }),
+      d,
+    ),
   )
   .handler(async ({ data, context }) => {
     await assertSuperAdmin(context);
