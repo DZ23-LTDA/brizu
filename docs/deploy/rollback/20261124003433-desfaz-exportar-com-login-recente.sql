@@ -23,15 +23,15 @@ SELECT pg_temp.trocar(
 ', '');
 SELECT pg_temp.trocar(
   'public.brizu_exportar_clientes(uuid,boolean)',
-  '  -- a sócia exportou: a dona recebe quem, quando e quantos
+  '  -- a dona recebe quem, quando e quantos, também quando a saída foi pela conta dela: pode não ter sido ela
   INSERT INTO private.brizu_avisos_por_email (user_id, tipo, dados)
   SELECT s.owner_id, ''clientes.exportados'',
          pg_catalog.jsonb_build_object(
            ''estabelecimento'', s.name, ''fuso'', s.timezone, ''quando'', pg_catalog.clock_timestamp(), ''quantidade'', v_quantos,
-           ''com_arquivados'', NOT _so_ativos,
+           ''com_arquivados'', NOT _so_ativos, ''pela_dona'', s.owner_id = v_quem,
            ''quem'', (SELECT p.full_name FROM public.profiles p WHERE p.id = v_quem))
     FROM public.shops s
-   WHERE s.id = _shop_id AND s.owner_id IS DISTINCT FROM v_quem AND s.owner_id IS NOT NULL;
+   WHERE s.id = _shop_id AND s.owner_id IS NOT NULL;
 
 ', '');
 COMMENT ON FUNCTION public.brizu_exportar_clientes(uuid, boolean) IS

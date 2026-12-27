@@ -32,19 +32,23 @@ LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
+DECLARE
+  v_hoje int;
 BEGIN
+  SELECT count(*) INTO v_hoje FROM private.brizu_avisos_por_email a
+   WHERE a.user_id = NEW.user_id AND a.tipo = 'conta.entrada_nova' AND a.motivo IS DISTINCT FROM 'aparelho_conhecido'
+     AND a.criado_em > pg_catalog.now() - interval '24 hours';
+  IF v_hoje >= 5 THEN RETURN NULL; END IF;
   INSERT INTO private.brizu_avisos_por_email (user_id, tipo, dados, reservado_ate)
   SELECT u.id, 'conta.entrada_nova',
-         pg_catalog.jsonb_build_object('sessao', NEW.id, 'quando', pg_catalog.clock_timestamp(),
+         -- o quinto diz que é o último: gastar o limite não pode esconder a entrada seguinte
+         pg_catalog.jsonb_build_object('sessao', NEW.id, 'quando', pg_catalog.clock_timestamp(), 'ultimo_do_dia', v_hoje = 4,
                                        'navegador', pg_catalog.left(NEW.user_agent, 300)),
          -- o tempo de o app dizer que aparelho é
          pg_catalog.now() + interval '3 minutes'
     FROM auth.users u
    WHERE u.id = NEW.user_id AND u.created_at < pg_catalog.now() - interval '1 hour'
-     AND u.email_confirmed_at IS NOT NULL AND u.email !~* '@dz23\.local$'
-     AND (SELECT count(*) FROM private.brizu_avisos_por_email a
-           WHERE a.user_id = u.id AND a.tipo = 'conta.entrada_nova' AND a.motivo IS DISTINCT FROM 'aparelho_conhecido'
-             AND a.criado_em > pg_catalog.now() - interval '24 hours') < 5;
+     AND u.email_confirmed_at IS NOT NULL AND u.email !~* '@dz23\.local$';
   RETURN NULL;
 EXCEPTION WHEN OTHERS THEN
   -- aviso nenhum vale impedir a pessoa de entrar

@@ -2648,9 +2648,9 @@ O teto é de 5 arquivos por hora, por pessoa e estabelecimento.
 
 ### 1.173 Exportar clientes pede login recente e avisa a dona (migração 003433)
 
-A exportação só sai para quem entrou na conta nos últimos 15 minutos, conferido no banco. Quando quem exporta é a sócia, a dona recebe um
-e-mail com quem, quando e quantos, sem dado de cliente. O aviso entra na fila na mesma transação da lista. Estabelecimento suspenso ou com
-o plano vencido continua exportando.
+A exportação só sai para quem entrou na conta nos últimos 15 minutos, conferido no banco. A dona recebe um e-mail com
+quem, quando e quantos, sem dado de cliente, também quando a lista saiu pela conta dela. O aviso entra na fila na mesma transação da
+lista. Estabelecimento suspenso ou com o plano vencido continua exportando.
 
 - **Ordem:** a migração ANTES do app (a rotina dos avisos chama as funções novas). Entre as duas, a tela antiga mostra uma falha comum a
   quem entrou há mais de 15 minutos; sair e entrar de novo resolve.
@@ -2668,7 +2668,8 @@ aviso é cancelado. Senão, ele sai em até 5 minutos: dia, hora, tipo de aparel
 - **Ordem:** a migração ANTES do app, e o app logo depois: sem o app novo, toda entrada gera aviso.
 - **Depois da migração:** o passo 174 do `pos-voo-migracoes.sql` responde `ok`.
 - **No primeiro mês:** cada pessoa recebe um aviso na primeira entrada depois da virada, porque nenhum aparelho é conhecido ainda.
-- **Quem não recebe:** a conta de WhatsApp sem e-mail (em Perfil dá para pôr um), a conta na primeira hora e a sexta entrada do dia.
+- **Quem não recebe:** a conta de WhatsApp sem e-mail (em Perfil dá para pôr um), a conta na primeira hora e a sexta entrada do dia. O
+  quinto aviso diz que os próximos não virão.
 - **Limpar os dados do navegador ou usar janela anônima** conta como aparelho novo.
 - **ACL do corte:** `scripts/cutover/reconciliar-acl-funcoes.sql` já está regerado.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003434-desfaz-aviso-de-entrada-nova.sql`.

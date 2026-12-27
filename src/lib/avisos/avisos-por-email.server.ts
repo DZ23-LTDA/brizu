@@ -42,9 +42,17 @@ const ClientesExportados = z.object({
   quantidade: z.number().int(),
   com_arquivados: z.boolean(),
   quem: z.string().nullable(),
+  pela_dona: z.boolean().optional(),
 });
 
-const EntradaNova = z.object({ quando: z.string(), navegador: z.string().nullish() });
+const EntradaNova = z.object({
+  quando: z.string(),
+  navegador: z.string().nullish(),
+  ultimo_do_dia: z.boolean().optional(),
+});
+
+const SE_NAO_FOI_VOCE =
+  "Se não foi você, toque em “Esqueci minha senha” na tela de entrada e crie uma nova: isso tira da conta, em até 10 minutos, todos os outros aparelhos. Depois, em Perfil, confira o telefone e as chaves de acesso.";
 
 /** O nome vem de cadastro livre: uma linha, curto e sem virar link. */
 const limpo = (v: string) => semLink(curto(umaLinha(v), 80));
@@ -66,7 +74,7 @@ function montar(titulo: string, frases: string[], link: string, rotulo: string):
 function avisoDeEntradaNova(dados: unknown): Texto | null {
   const lido = EntradaNova.safeParse(dados);
   if (!lido.success) return null;
-  const { quando, navegador } = lido.data;
+  const { quando, navegador, ultimo_do_dia } = lido.data;
   // sem estabelecimento no fato: a hora vai no relógio de Brasília, e o texto diz isso
   // só o tipo do aparelho, de uma lista nossa: o texto que o navegador manda não entra no e-mail
   const aparelho = navegador?.startsWith("Mozilla/") ? nomeSugeridoDoAparelho(navegador) : null;
@@ -77,7 +85,12 @@ function avisoDeEntradaNova(dados: unknown): Texto | null {
     [
       `Alguém entrou na sua conta do Brizu em ${dia} às ${horarioNaLoja(quando, FUSO_PLATAFORMA)} (horário de Brasília), por um aparelho ou navegador que ainda não conhecíamos.${qual}`,
       "Se foi você, não precisa fazer nada.",
-      "Se não foi você, toque em “Esqueci minha senha” na tela de entrada e crie uma nova: isso tira da conta, em até 10 minutos, todos os outros aparelhos. Depois, em Perfil, confira o telefone e as chaves de acesso.",
+      SE_NAO_FOI_VOCE,
+      ...(ultimo_do_dia
+        ? [
+            "Este é o quinto aviso em 24 horas: por um tempo, outras entradas podem não ter e-mail. Se você não reconhece alguma entrada, crie a senha nova agora.",
+          ]
+        : []),
     ],
     `${PUBLIC_APP_URL}/login`,
     "Abrir a tela de entrada",
@@ -94,10 +107,23 @@ export function montarAviso(tipo: string, dados: unknown): Texto | null {
   const quem = limpo(d.quem ?? "") || "Uma pessoa sem nome no perfil";
   const quantos = `${d.quantidade.toLocaleString("pt-BR")} ${d.quantidade === 1 ? "cliente" : "clientes"}`;
   const dia = dataCurta(diaNaLoja(d.quando, d.fuso), d.fuso);
+  const fato = `de ${limpo(d.estabelecimento)} em ${dia} às ${horarioNaLoja(d.quando, d.fuso)}: ${quantos}${d.com_arquivados ? ", com os arquivados" : ""}.`;
+  if (d.pela_dona) {
+    return montar(
+      "A lista de clientes foi baixada pela sua conta",
+      [
+        `A sua conta baixou a lista de clientes ${fato}`,
+        "Se foi você, não precisa fazer nada.",
+        SE_NAO_FOI_VOCE,
+      ],
+      `${PUBLIC_APP_URL}/login`,
+      "Abrir a tela de entrada",
+    );
+  }
   return montar(
     "A lista de clientes foi exportada",
     [
-      `${quem} baixou a lista de clientes de ${limpo(d.estabelecimento)} em ${dia} às ${horarioNaLoja(d.quando, d.fuso)}: ${quantos}${d.com_arquivados ? ", com os arquivados" : ""}.`,
+      `${quem} baixou a lista de clientes ${fato}`,
       "Se vocês combinaram, não precisa fazer nada. Se não, confira quem é da equipe e fale com a pessoa.",
     ],
     `${PUBLIC_APP_URL}/admin/clientes`,

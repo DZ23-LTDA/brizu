@@ -67,6 +67,14 @@ describe("aviso de lista de clientes exportada", () => {
     expect(text).toContain(": 1 cliente.");
   });
 
+  it("saiu pela conta da própria dona: diz isso e mostra como tirar os outros aparelhos", () => {
+    const { subject, text } = montarAviso("clientes.exportados", { ...DADOS, pela_dona: true })!;
+    expect(subject).toBe("A lista de clientes foi baixada pela sua conta");
+    expect(text).toContain("Se não foi você");
+    expect(text).toContain("todos os outros aparelhos");
+    expect(text).not.toContain("Bia Sócia");
+  });
+
   it("tipo desconhecido ou dado incompleto não vira texto", () => {
     expect(montarAviso("outro", DADOS)).toBeNull();
     expect(montarAviso("clientes.exportados", { quantidade: 1 })).toBeNull();
@@ -84,6 +92,17 @@ describe("aviso de entrada por aparelho novo", () => {
     expect(text).toContain("“Esqueci minha senha”");
     expect(text).toContain("todos os outros aparelhos");
     expect(text).not.toContain("golpe");
+  });
+
+  it("só o quinto do dia diz que os próximos não terão e-mail", () => {
+    const quando = "2026-12-26T02:05:00+00:00";
+    const frase = "outras entradas podem não ter e-mail";
+    expect(montarAviso("conta.entrada_nova", { quando, ultimo_do_dia: true })!.text).toContain(
+      frase,
+    );
+    expect(montarAviso("conta.entrada_nova", { quando, ultimo_do_dia: false })!.text).not.toContain(
+      frase,
+    );
   });
 
   it.each(["node", "curl/8", null])("entrada sem navegador (%s): não inventa o aparelho", (n) => {

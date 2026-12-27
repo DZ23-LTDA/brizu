@@ -99,7 +99,12 @@ BEGIN
   -- quem não recebe
   v_s := pg_temp.entra(v_wa); v_t := pg_temp.entra(v_nova);
   IF pg_temp.aviso(v_s) <> 'nenhum' OR pg_temp.aviso(v_t) <> 'nenhum' THEN RAISE EXCEPTION 'aviso para quem não tem e-mail ou acabou de criar a conta'; END IF;
-  FOR v_n IN 1..5 LOOP v_s := pg_temp.entra(v_bia); END LOOP;
+  FOR v_n IN 1..5 LOOP
+    v_s := pg_temp.entra(v_bia);
+    IF (SELECT (dados ->> 'ultimo_do_dia')::boolean FROM private.brizu_avisos_por_email WHERE dados ->> 'sessao' = v_s::text) IS DISTINCT FROM (v_n = 5) THEN
+      RAISE EXCEPTION 'só o quinto aviso diz que é o último (%)', v_n;
+    END IF;
+  END LOOP;
   IF pg_temp.aviso(v_s) <> 'pendente' THEN RAISE EXCEPTION 'a quinta entrada do dia devia avisar'; END IF;
   v_s := pg_temp.entra(v_bia);
   IF pg_temp.aviso(v_s) <> 'nenhum' THEN RAISE EXCEPTION 'a sexta entrada do dia ainda avisou'; END IF;

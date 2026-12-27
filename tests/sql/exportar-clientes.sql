@@ -124,11 +124,12 @@ BEGIN
     RAISE EXCEPTION 'com as arquivadas esperava 2501, veio %', left(v_res::text, 200);
   END IF;
 
-  -- a dona exportou: sem aviso. A sócia exportou: um aviso para a dona, sem dado de cliente
-  IF (SELECT count(*) FROM private.brizu_avisos_por_email WHERE user_id = v_dona) <> 1
-     OR (SELECT tipo || (dados ->> 'quantidade') || (dados ->> 'com_arquivados') || (dados ->> 'estabelecimento')
-           FROM private.brizu_avisos_por_email WHERE user_id = v_dona) <> 'clientes.exportados2501trueProva 3324 A'
-     OR (SELECT dados::text FROM private.brizu_avisos_por_email WHERE user_id = v_dona) ~ 'Cliente|@|119' THEN
+  -- as duas saídas avisam a dona, a da própria conta e a da sócia, sem dado de cliente
+  IF (SELECT string_agg(tipo || ' ' || (dados ->> 'quantidade') || ' ' || (dados ->> 'com_arquivados') || ' ' || (dados ->> 'pela_dona')
+                        || ' ' || (dados ->> 'estabelecimento'), ', ' ORDER BY (dados ->> 'quantidade')::int)
+        FROM private.brizu_avisos_por_email WHERE user_id = v_dona)
+       IS DISTINCT FROM 'clientes.exportados 2500 false true Prova 3324 A, clientes.exportados 2501 true false Prova 3324 A'
+     OR EXISTS (SELECT 1 FROM private.brizu_avisos_por_email WHERE user_id = v_dona AND dados::text ~ 'Cliente|@|119') THEN
     RAISE EXCEPTION 'aviso à dona errado: %', (SELECT jsonb_agg(dados) FROM private.brizu_avisos_por_email WHERE user_id = v_dona);
   END IF;
 
