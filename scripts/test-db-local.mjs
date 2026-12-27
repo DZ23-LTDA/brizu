@@ -336,6 +336,8 @@ const USUARIO = new Map([
   ["tests/sql/plano-vencido-nao-comeca-nada.sql", "supabase_admin"],
   // plano-vencido-devolve-ao-cliente: vencido devolve e abre o caixa, suspenso não (20261124003397, R64)
   ["tests/sql/plano-vencido-devolve-ao-cliente.sql", "supabase_admin"],
+  // servicos-padrao-nao-voltam: ninguém chama a função que criava serviço de graça (20261124003398), via authenticator
+  ["tests/sql/servicos-padrao-nao-voltam.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,
   // R24), a matriz em tests/fixtures/matriz-de-papeis.json, via authenticator
   ["tests/sql/matriz-de-papeis.sql", "supabase_admin"],
