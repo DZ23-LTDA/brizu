@@ -109,7 +109,7 @@ DA_VEZ=1
 # loja com uma pessoa da equipe ligada à ficha (gatilhos de cadastro desligados só nesta conexão)
 LOJA=$(reg_db <<SQL | tail -1
 SET session_replication_role = replica;
-INSERT INTO auth.users (id, email) VALUES ('$DONO', '$EMAIL'), ('$PESSOA', '$EMAIL_PES');
+INSERT INTO auth.users (id, email, email_confirmed_at) VALUES ('$DONO', '$EMAIL', now()), ('$PESSOA', '$EMAIL_PES', now());
 INSERT INTO public.shops (owner_id, name, slug, timezone, plan_status, trial_ends_at)
 VALUES ('$DONO', 'Conc Saida', '$SLUG', 'America/Sao_Paulo', 'active', now() + interval '7 days')
 RETURNING id \gset
