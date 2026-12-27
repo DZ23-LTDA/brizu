@@ -26,6 +26,7 @@ delete from public.whatsapp_message_logs where shop_id = '$LOJA';
 delete from public.whatsapp_messages where shop_id = '$LOJA';
 delete from public.whatsapp_conversations where shop_id = '$LOJA';
 delete from public.shops where id = '$LOJA' and slug = 'conc-resposta-atendimento';
+delete from private.brizu_prontidao_loja p where not exists (select 1 from public.shops s where s.id = p.shop_id);
 delete from auth.users where id = '$DONA' and email = 'conc-resposta-atendimento@teste.invalid';
 delete from public.rate_limit_buckets where key in ('wa:fila:conta:$DONA', 'wa:fila:loja:$LOJA');
 commit;

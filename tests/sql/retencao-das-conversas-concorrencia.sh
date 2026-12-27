@@ -20,6 +20,7 @@ set local session_replication_role = replica;
 delete from public.whatsapp_messages where shop_id = '$LOJA';
 delete from public.whatsapp_conversations where shop_id = '$LOJA';
 delete from public.shops where id = '$LOJA' and slug = 'conc-retencao-conversas';
+delete from private.brizu_prontidao_loja p where not exists (select 1 from public.shops s where s.id = p.shop_id);
 delete from auth.users where id = '$DONA' and email = 'conc-retencao-conversas@teste.invalid';
 commit;
 SQL

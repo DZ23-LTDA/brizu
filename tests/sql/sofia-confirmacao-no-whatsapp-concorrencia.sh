@@ -51,6 +51,7 @@ delete from public.professionals where shop_id = '$LOJA';
 delete from public.services where shop_id = '$LOJA';
 delete from public.clients where shop_id = '$LOJA';
 delete from public.shops where id = '$LOJA' and slug = 'conc-confirmacao-whatsapp';
+delete from private.brizu_prontidao_loja p where not exists (select 1 from public.shops s where s.id = p.shop_id);
 delete from auth.users where id = '$DONA' and email = 'conc-confirmacao-whatsapp@teste.invalid';
 commit;
 SQL
