@@ -104,13 +104,13 @@ describe("Regressões de segurança — DZ23 Barber", () => {
     expect(injected.html).not.toContain('<a href="https://phish.tld"');
     expect(injected.html).toContain("&lt;");
 
-    const externalLink = renderTemplate("welcome", { link: "https://phish.tld/x" });
+    const externalLink = renderTemplate("billing-notice", { link: "https://phish.tld/x" });
     expect(externalLink.html).not.toContain("phish.tld");
 
     const jsLink = renderTemplate("password-reset", { link: "javascript:alert(1)" });
     expect(jsLink.html).not.toContain("javascript:");
 
-    const ok = renderTemplate("welcome", { link: "https://www.brizu.com.br/painel" });
+    const ok = renderTemplate("billing-notice", { link: "https://www.brizu.com.br/painel" });
     expect(ok.html).toContain("https://www.brizu.com.br/painel");
   });
 

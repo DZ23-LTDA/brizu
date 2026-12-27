@@ -24,7 +24,6 @@ function contraste(a: string, b: string): number {
 }
 
 const NOMES_DE_EMAIL: TemplateName[] = [
-  "welcome",
   "password-reset",
   "invite",
   "booking-confirmation",
@@ -140,7 +139,7 @@ describe("e-mails HTML (modelos)", () => {
   });
 
   it("o endereço do link é escapado no atributo e aparece sem escape na linha por extenso", () => {
-    const { html } = renderTemplate("welcome", { link: "https://brizu.com.br/a?x=1&y=2" });
+    const { html } = renderTemplate("billing-notice", { link: "https://brizu.com.br/a?x=1&y=2" });
     expect(html).toContain('href="https://brizu.com.br/a?x=1&amp;y=2"');
     expect(html).toContain("copie este endereço no navegador: https://brizu.com.br/a?x=1&amp;y=2");
     expect(html).not.toMatch(/&amp;amp;/);

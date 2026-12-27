@@ -43,7 +43,6 @@ function safeLink(value: string | undefined): string | undefined {
 }
 
 export type TemplateName =
-  | "welcome"
   | "password-reset"
   | "invite"
   | "booking-confirmation"
@@ -83,24 +82,6 @@ export function renderTemplate(name: TemplateName, data: TemplateData = {}): Ema
   const ola = nome ? `Olá, ${nome}` : "Olá";
 
   switch (name) {
-    case "welcome": {
-      const titulo = nome ? `Bem-vindo ao Brizu, ${nome}!` : "Bem-vindo ao Brizu!";
-      return {
-        subject: "Bem-vindo ao Brizu",
-        html: layoutDoEmail({
-          titulo: titulo,
-          corpo: `<p>Sua conta foi criada. Agora você já pode organizar a agenda e os clientes da sua empresa.</p>
-    ${link ? blocoDeLink(link, "Abrir o painel do Brizu") : ""}`,
-        }),
-        text: [
-          titulo,
-          "Sua conta foi criada. Agora você já pode organizar a agenda e os clientes da sua empresa.",
-          link ? linhaDeLinkEmTexto(link, "Abrir o painel do Brizu") : "",
-        ]
-          .filter(Boolean)
-          .join("\n\n"),
-      };
-    }
     case "password-reset":
       return {
         subject: "Redefinir a senha do Brizu",
