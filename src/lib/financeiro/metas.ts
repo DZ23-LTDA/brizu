@@ -3,6 +3,7 @@
  * O realizado vem somado do banco, com o preço final dos atendimentos concluídos no mês do estabelecimento, como em
  * Relatórios. A sessão de pacote tem preço zero no atendimento e vem à parte, com o valor que a comissão usa.
  */
+import { supabase } from "@/integrations/supabase/client";
 import { formatCents } from "@/lib/comum/format";
 import { AVISO_FORMATO_REAIS, centavosDoCampo } from "@/lib/financeiro/dinheiro";
 import { rotuloDia } from "@/lib/shop-clock";
@@ -40,7 +41,7 @@ export type MetasDaEquipe = {
   mes: string;
   /** por que não dá para mudar as metas deste mês; null = dá */
   bloqueio: "mes_encerrado" | "plano" | null;
-  /** quantos ativos estão sem meta e tinham uma no mês anterior */
+  /** quantos ativos tinham meta no mês anterior e ainda não receberam decisão neste */
   repetiveis: number;
   profissionais: LinhaDaEquipe[];
 };
@@ -101,6 +102,47 @@ export function textoDaMeta(meta: ValoresDaMeta): string {
     meta.atendimentos === null ? null : textoDeAtendimentos(meta.atendimentos),
   ].filter(Boolean);
   return partes.join(" e ") || "sem meta";
+}
+
+/** Só a dona e a sócia. `mes` é o primeiro dia (AAAA-MM-DD), até o mês seguinte ao atual. */
+export async function lerMetasDaEquipe(loja: string, mes: string): Promise<MetasDaEquipe> {
+  const { data, error } = await supabase.rpc("brizu_metas_da_equipe", {
+    _shop_id: loja,
+    _mes: mes,
+  });
+  if (error) throw error;
+  return data as unknown as MetasDaEquipe;
+}
+
+/** A de quem está logado, no mês atual; null sem meta. */
+export async function lerMinhaMeta(loja: string): Promise<MinhaMeta | null> {
+  const { data, error } = await supabase.rpc("brizu_minha_meta", { _shop_id: loja });
+  if (error) throw error;
+  return data as unknown as MinhaMeta | null;
+}
+
+/** As duas vazias tiram a meta. */
+export async function definirMeta(
+  loja: string,
+  profissional: string,
+  mes: string,
+  meta: ValoresDaMeta,
+): Promise<void> {
+  const { error } = await supabase.rpc("brizu_definir_meta", {
+    _shop_id: loja,
+    _professional_id: profissional,
+    _mes: mes,
+    _valor_centavos: meta.valor_centavos ?? undefined,
+    _atendimentos: meta.atendimentos ?? undefined,
+  });
+  if (error) throw error;
+}
+
+/** Copia as do mês anterior, sem trocar o que já foi decidido neste; devolve quantas. */
+export async function repetirMetas(loja: string, mes: string): Promise<number> {
+  const { data, error } = await supabase.rpc("brizu_repetir_metas", { _shop_id: loja, _mes: mes });
+  if (error) throw error;
+  return data;
 }
 
 const MAX_ATENDIMENTOS = 9999;

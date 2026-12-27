@@ -3002,6 +3002,21 @@ profissional. A dona e a sócia desligam em Comissões.
   e quem atendeu cada sessão:
   `\copy (select client_package_id, numero, appointment_id, professional_id from private.sessoes_atendidas_do_pacote) to 'sessoes-de-pacote.csv' csv header`
 
+### 1.181 Metas do mês por profissional (migração 003441)
+
+A dona e a sócia definem, por mês, uma meta de valor atendido e uma de atendimentos concluídos para cada profissional, e
+veem o andamento. O profissional vê só a própria. Nenhuma meta muda comissão nem gera pagamento.
+
+- **Ordem:** depois da 003179 e da 003183 (o valor da sessão de pacote vem delas), e antes do app. O app antigo funciona
+  com ela. O app novo sem ela mostra erro ao ler as metas, e nada mais.
+- **Antes do push:** nada a conferir. A migração só cria: nenhuma tabela existente muda.
+- **Depois da migração:** o passo 181 do `pos-voo-migracoes.sql` responde "ok".
+- **ACL do corte:** entram `brizu_metas_da_equipe`, `brizu_minha_meta`, `brizu_definir_meta` e `brizu_repetir_metas`, só para
+  `authenticated`.
+- **Se der diferente:** uma transação só, com `lock_timeout` de 10 s: um erro não deixa nada pela metade.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003441-desfaz-metas-por-profissional.sql`. As metas
+  e o registro de quem mudou são apagados; o arquivo traz o comando para guardá-los antes.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

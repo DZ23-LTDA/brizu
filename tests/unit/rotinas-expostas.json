@@ -281,6 +281,13 @@
       "arquivo": "src/components/admin/ordem-do-agendamento.tsx"
     }
   },
+  "brizu_definir_meta": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/metas.ts"
+    }
+  },
   "brizu_definir_meu_consentimento": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -546,6 +553,13 @@
       "arquivo": "src/lib/clientes/medicao-de-retorno.ts"
     }
   },
+  "brizu_metas_da_equipe": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/metas.ts"
+    }
+  },
   "brizu_meus_canais_de_aviso": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -565,6 +579,13 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/financeiro/packages.functions.ts"
+    }
+  },
+  "brizu_minha_meta": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/metas.ts"
     }
   },
   "brizu_minhas_confirmacoes": {
@@ -681,6 +702,13 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/clientes/registro-atendimento-rpc.ts"
+    }
+  },
+  "brizu_repetir_metas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/metas.ts"
     }
   },
   "brizu_salvar_ficha": {

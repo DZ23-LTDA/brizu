@@ -17589,6 +17589,25 @@ export type Database = {
         }
         Returns: Json
       }
+      brizu_definir_meta: {
+        Args: {
+          _atendimentos?: number
+          _mes: string
+          _professional_id: string
+          _shop_id: string
+          _valor_centavos?: number
+        }
+        Returns: undefined
+      }
+      brizu_metas_da_equipe: {
+        Args: { _mes: string; _shop_id: string }
+        Returns: Json
+      }
+      brizu_minha_meta: { Args: { _shop_id: string }; Returns: Json }
+      brizu_repetir_metas: {
+        Args: { _mes: string; _shop_id: string }
+        Returns: number
+      }
       brizu_definir_comissao_em_pacote: {
         Args: { _ligada: boolean; _shop_id: string }
         Returns: boolean

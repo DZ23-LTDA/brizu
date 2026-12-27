@@ -1521,3 +1521,26 @@ select case
                                         where s.client_package_id = cp.id)) as sobras
       from unnest(array['anon', 'authenticated']) papel
   ) passo119;
+
+-- 181) TRAVA: metas por profissional (20261124003441, roteiro item 1.181). Dá ERRO se a API lê ou grava a tabela ou
+--      executa uma rotina interna, se visitante ou servidor executa uma das quatro rotinas da tela ou se quem está logado
+--      não executa. Tudo certo = "ok".
+select case
+         when not tabela and internas = 0 and logada = 4 and outros = 0 then 'ok: metas por profissional'
+         else ('BLOQUEADOR metas: tabela=' || tabela || ' internas=' || internas || ' logada=' || logada || ' outros=' || outros)::int::text
+       end as resultado
+  from (
+    select (select bool_or(has_table_privilege(papel, 'private.metas_dos_profissionais',
+                                               'SELECT, INSERT, UPDATE, DELETE, TRUNCATE'))
+              from unnest(array['anon', 'authenticated', 'service_role']) papel) as tabela,
+           (select count(*) from unnest(array['anon', 'authenticated', 'service_role']) papel,
+                   unnest(array['private.brizu_meta_vigente(uuid, date, text)', 'private.brizu_realizado_no_mes(uuid, date, uuid)',
+                                'private.brizu_bloqueio_das_metas(uuid, date)', 'private.brizu_exigir_metas_abertas(uuid, date)']) i
+             where has_function_privilege(papel, i, 'EXECUTE')) as internas,
+           count(*) filter (where has_function_privilege('authenticated', r, 'EXECUTE')) as logada,
+           count(*) filter (where has_function_privilege('anon', r, 'EXECUTE')
+                               or has_function_privilege('service_role', r, 'EXECUTE')) as outros
+      from unnest(array['public.brizu_metas_da_equipe(uuid, date)', 'public.brizu_minha_meta(uuid)',
+                        'public.brizu_definir_meta(uuid, uuid, date, integer, integer)',
+                        'public.brizu_repetir_metas(uuid, date)']) r
+  ) passo181;
