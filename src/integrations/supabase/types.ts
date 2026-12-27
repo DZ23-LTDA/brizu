@@ -17126,6 +17126,10 @@ export type Database = {
         Returns: boolean
       }
       brizu_confirmar_numero_da_ficha: { Args: { _client: string }; Returns: Json }
+      brizu_corrigir_formas: {
+        Args: { _comanda_id: string; _formas: Json }
+        Returns: Json
+      }
       brizu_criar_bloqueio_semanal: {
         Args: {
           _detalhe?: string
@@ -17907,6 +17911,7 @@ export type Database = {
       brizu_devolver_no_balcao: {
         Args: {
           _chave: string
+          _ciente?: boolean
           _comanda_id: string
           _forma: string
           _motivo: string
@@ -18957,6 +18962,7 @@ export type Database = {
           _coupon_code?: string
           _created_by?: string
           _discount_cents?: number
+          _formas?: Json
           _pago_online_esperado?: number
           _payment_method: string
           _shop_id: string

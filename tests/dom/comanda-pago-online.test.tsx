@@ -331,7 +331,7 @@ describe("Comanda: o que já foi pago online", () => {
     };
     mocks.online = lido() as typeof mocks.online;
     mocks.fechar.mockReturnValue({
-      data: { devolucoes: [], saldo_cents: 3000, pode_devolver: true },
+      data: { devolucoes: [], saldo_cents: 3000, pode_devolver: true, formas: [] },
       error: null,
     });
     abrir();
@@ -349,7 +349,7 @@ describe("Comanda: o que já foi pago online", () => {
     };
     mocks.online = { data: null, error: { message: "caiu" } } as typeof mocks.online;
     mocks.fechar.mockReturnValue({
-      data: { devolucoes: [], saldo_cents: 3000, pode_devolver: true },
+      data: { devolucoes: [], saldo_cents: 3000, pode_devolver: true, formas: [] },
       error: null,
     });
     abrir();
@@ -399,7 +399,7 @@ describe("Comanda: o que já foi pago online", () => {
         pago_online_cents: 2000,
       };
       mocks.fechar.mockReturnValue({
-        data: { devolucoes: [], saldo_cents: 3000, pode_devolver: true },
+        data: { devolucoes: [], saldo_cents: 3000, pode_devolver: true, formas: [] },
         error: null,
       });
       abrir();
@@ -427,7 +427,7 @@ describe("Comanda: o que já foi pago online", () => {
     };
     mocks.online = pago(2000, true);
     mocks.fechar.mockReturnValue({
-      data: { devolucoes: [], saldo_cents: 3000, pode_devolver: true },
+      data: { devolucoes: [], saldo_cents: 3000, pode_devolver: true, formas: [] },
       error: null,
     });
     abrir();

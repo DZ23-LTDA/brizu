@@ -1,5 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import type { Formas, NaoCorrige } from "@/lib/financeiro/formas-de-pagamento";
+import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 import { formatarReais } from "@/lib/financeiro/pagamento-agendamento";
 
 /**
@@ -21,6 +23,22 @@ export type Devolucao = {
   desfeitaPor: string | null;
   /** por que não é mais possível desfazer; nulo = ainda é */
   naoDesfaz: NaoDesfaz | null;
+};
+
+/** Uma troca só da forma, com o que era antes. Vem só para quem devolve. */
+export type CorrecaoDeForma = {
+  antes: Formas;
+  depois: Formas;
+  feitaEm: string;
+  feitaPor: string | null;
+};
+
+/** PIX é sigla e continua em maiúsculas. */
+const NO_MEIO_DA_FRASE: Record<string, string> = {
+  cash: "dinheiro",
+  credit: "crédito",
+  debit: "débito",
+  other: "outra forma",
 };
 
 export const TEXTOS_DA_DEVOLUCAO = {
@@ -48,6 +66,8 @@ export const TEXTOS_DA_DEVOLUCAO = {
     CAIXA_FECHADO: "O caixa desta devolução já fechou: não é mais possível desfazer.",
     OUTRO_DIA: "Só é possível desfazer no mesmo dia da devolução.",
   } satisfies Record<NaoDesfaz, string>,
+  formaDiferente: (forma: string, resta: number, centavos: number) =>
+    `Em ${NO_MEIO_DA_FRASE[forma] ?? rotuloMetodoPagamento(forma)}, ${resta > 0 ? `só restam ${formatarReais(resta)} desta comanda` : "não resta nada desta comanda"}. Os ${formatarReais(centavos)} saem por uma forma diferente da que o cliente usou. Confira antes de confirmar.`,
   semResposta: "Não foi possível confirmar. Tente de novo: a devolução não sai duas vezes.",
 };
 
@@ -66,7 +86,12 @@ const SEM_PERMISSAO =
   "Você não tem permissão para fazer devoluções aqui. Peça a quem é responsável.";
 
 type Resposta = { ok: true } | { ok: false; mensagem: string };
-type RespostaDoBanco = { ok?: boolean; code?: string; saldo_cents?: number } | null;
+type RespostaDoBanco = {
+  ok?: boolean;
+  code?: string;
+  saldo_cents?: number;
+  resta_cents?: number;
+} | null;
 
 function recusaDoErro(acao: string, erro: { code?: string; message: string }): string | null {
   if (/shop_is_read_only/.test(erro.message)) return mensagemDeErroParaTela(erro);
@@ -94,10 +119,25 @@ export async function lerDevolucoes(comandaId: string) {
       desfeita_por: string | null;
       nao_desfaz: NaoDesfaz | "JA_DESFEITA" | null;
     }[];
+    formas: { forma: string; valor_cents: number }[];
+    nao_corrige: NaoCorrige | null;
+    correcoes:
+      | { antes: Formas; depois: Formas; feita_em: string; feita_por: string | null }[]
+      | null;
   };
   return {
     podeDevolver: r.pode_devolver,
     saldo: r.saldo_cents ?? 0,
+    formas: r.formas.map((f) => ({ forma: f.forma, centavos: f.valor_cents })),
+    naoCorrige: r.nao_corrige,
+    correcoes: (r.correcoes ?? []).map(
+      (c): CorrecaoDeForma => ({
+        antes: c.antes,
+        depois: c.depois,
+        feitaEm: c.feita_em,
+        feitaPor: c.feita_por,
+      }),
+    ),
     devolucoes: r.devolucoes.map(
       (d): Devolucao => ({
         id: d.id,
@@ -121,13 +161,16 @@ export async function devolverNoBalcao(pedido: {
   forma: string;
   motivo: string;
   chave: string;
-}): Promise<Resposta & { respondeu: boolean }> {
+  /** a pessoa já viu que o dinheiro sai por uma forma em que não entrou tanto */
+  ciente?: boolean;
+}): Promise<Resposta & { respondeu: boolean; pedeCiencia?: boolean }> {
   const { data, error } = await supabase.rpc("brizu_devolver_no_balcao", {
     _comanda_id: pedido.comandaId,
     _valor_cents: pedido.centavos,
     _forma: pedido.forma,
     _motivo: pedido.motivo,
     _chave: pedido.chave,
+    ...(pedido.ciente ? { _ciente: true } : {}),
   });
   if (error) {
     const recusa = recusaDoErro("devolver", error);
@@ -148,6 +191,18 @@ export async function devolverNoBalcao(pedido: {
         saldo > 0
           ? `O valor a devolver mudou: agora é possível devolver até ${formatarReais(saldo)}.`
           : "Tudo o que foi pago no balcão nesta comanda já foi devolvido.",
+    };
+  }
+  if (r?.code === "FORMA_DIFERENTE") {
+    return {
+      ok: false,
+      respondeu: true,
+      pedeCiencia: true,
+      mensagem: TEXTOS_DA_DEVOLUCAO.formaDiferente(
+        pedido.forma,
+        r.resta_cents ?? 0,
+        pedido.centavos,
+      ),
     };
   }
   const mensagem = RECUSAS[r?.code ?? ""];

@@ -11,6 +11,7 @@
 # que chega depois da falta junto com desfazer a falta (20261124003311).
 # Repasse da contestação perdida confirmado junto com a mesma confirmação, a devolução no balcão, ficar com o valor, o banco
 # mudando de ideia, estornar e outra passada da varredura (20261124003396).
+# Corrigir a forma de pagamento junto com o fechamento do caixa e com a mesma correção (20261124003465).
 # Rodar: sh tests/sql/receita-do-atendimento-concorrencia.sh   (apaga os dados no fim)
 set -eu
 . "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
@@ -483,7 +484,7 @@ CP=$(printf '%s\n%s;\n' "$DONA" "$(abrir "$(agp 2)")" | $DB -q | tail -1)
 printf '%s\n%s;\n' "$DONA" "$(fechar_com_sinal "$CP")" | $DB -q >/dev/null
 perder 2
 segurar "" "$(feito "$(mov 2 tirar)")" instrucao
-no_meio "$DONA" "SELECT coalesce(r->>'code', 'ok') FROM public.brizu_devolver_no_balcao('$CP', 3000, 'pix', 'prova', gen_random_uuid()) AS r;" "devolver no balcão durante o repasse"
+no_meio "$DONA" "SELECT coalesce(r->>'code', 'ok') FROM public.brizu_devolver_no_balcao('$CP', 3000, 'pix', 'prova', gen_random_uuid(), true) AS r;" "devolver no balcão durante o repasse"
 espera_r ok "devolver no balcão durante o repasse"
 espera_p 2 "expense:2000,expense:3000,income:5000|tirar:feito" "devolver no balcão durante o repasse"
 
@@ -544,6 +545,41 @@ case "$TUDO" in *shop_is_read_only*) ;; *) echo "FALHOU: fechar durante a suspen
 L=$($DB -c "select c.status || ':' || (select count(*) from public.finance_entries f where f.comanda_id = c.id) from public.comandas c where c.id = '$C21'")
 [ "$L" = "open:0" ] || { echo "FALHOU: suspenso, a comanda devia continuar aberta e sem receita; está $L"; exit 1; }
 $DB -q -c "UPDATE public.shops SET suspensa_em = NULL WHERE id = '$LOJA'" >/dev/null
+
+# 22) corrigir a forma enquanto o caixa fecha, nas duas ordens (20261124003465): ou a correção entra na conta do caixa, ou é
+#     recusada. E a mesma correção duas vezes ao mesmo tempo deixa um registro só
+em_dinheiro() {
+  CAIXA=$($DB -q -c "INSERT INTO public.cash_register_sessions (shop_id, opened_by, opening_amount_cents, status) VALUES ('$LOJA', '$DONO', 1000, 'open') RETURNING id")
+  C22=$($DB -q -c "WITH c AS (INSERT INTO public.comandas (shop_id, client_id) VALUES ('$LOJA', '$CLI') RETURNING id),
+    i AS (INSERT INTO public.comanda_items (comanda_id, shop_id, kind, name, unit_price_cents, quantity, total_cents)
+          SELECT id, '$LOJA', 'other', 'Pomada', 5000, 1, 5000 FROM c)
+    SELECT id FROM c")
+  printf '%s\n%s;\n' "$DONA" "SELECT ok FROM public.dz23_close_comanda('$LOJA', '$C22', 'cash')" | $DB -q >/dev/null
+}
+corrigir() { printf "SELECT coalesce(r->>'code', CASE WHEN (r->>'repetida')::boolean THEN 'repetida' ELSE 'ok' END) FROM public.brizu_corrigir_formas('%s', '{\"cash\": 2000, \"pix\": 3000}') AS r" "$C22"; }
+fechar_caixa() { printf "SELECT ok || ':' || expected_cents FROM public.dz23_close_cash_session('%s', 0)" "$CAIXA"; }
+espera_22() {
+  L=$($DB -c "select c.payment_method || ':' || (select f.payment_method || ':' || f.amount_cents from public.finance_entries f where f.comanda_id = c.id)
+    || ':' || (select count(*) from private.brizu_correcoes_de_forma x where x.comanda_id = c.id)
+    || ':' || (select s.expected_amount_cents from public.cash_register_sessions s where s.id = '$CAIXA') from public.comandas c where c.id = '$C22'")
+  [ "$L" = "$1" ] || { echo "FALHOU ($2): devia ser $1; tem $L"; exit 1; }
+}
+em_dinheiro
+segurar "$DONA" "$(fechar_caixa)" instrucao
+no_meio "$DONA" "$(corrigir);" "corrigir a forma durante o fechamento do caixa"
+espera_r CAIXA_FECHADO "corrigir a forma durante o fechamento do caixa"
+espera_22 cash:cash:5000:0:6000 "corrigir a forma durante o fechamento do caixa"
+em_dinheiro
+segurar "$DONA" "$(corrigir)" instrucao
+no_meio "$DONA" "$(fechar_caixa);" "fechar o caixa durante a correção"
+espera_r true:3000 "fechar o caixa durante a correção"
+espera_22 varias:varias:5000:1:3000 "fechar o caixa durante a correção"
+em_dinheiro
+segurar "$DONA" "$(corrigir)" instrucao
+no_meio "$DONA" "$(corrigir);" "a mesma correção duas vezes"
+espera_r repetida "a mesma correção duas vezes"
+printf '%s\n%s;\n' "$DONA" "$(fechar_caixa)" | $DB -q >/dev/null
+espera_22 varias:varias:5000:1:3000 "a mesma correção duas vezes"
 
 # o "ok" sai no limpar, depois de conferida a limpeza
 OK=1

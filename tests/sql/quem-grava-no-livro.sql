@@ -14,7 +14,7 @@ DECLARE
   v_grava constant text := '\m(insert\s+into|merge\s+into|update|delete\s+from|truncate(\s+table)?|copy)\s+(only\s+)?("?public"?\s*\.\s*)?"?finance_entries"?(\W|$)';
   v_lista constant text[] := ARRAY[
     -- fecha a comanda: confere is_shop_staff e soma os itens no banco; a receita é a da comanda
-    'public.dz23_close_comanda(uuid,uuid,text,integer,text,uuid,integer) authenticated,service_role',
+    'public.dz23_close_comanda(uuid,uuid,text,integer,text,uuid,integer,jsonb) authenticated,service_role',
     -- 003156: a dona ou a sócia fica com o valor de uma devolução que falhou; o valor é calculado no banco
     'public.brizu_ficar_com_o_valor(uuid) authenticated',
     -- 003157: a venda de pacote, só pela gestão, uma receita por venda. O valor pode ser informado por quem vende, como no
@@ -26,7 +26,9 @@ DECLARE
     'public.on_appointment_completed() ninguém',
     -- 003161: a devolução de balcão. Quem chama é brizu_devolver_no_balcao, que confere dona ou sócia; o limite é o da
     -- receita gravada. Desfazer passa por brizu_tirar_do_livro
-    'private.brizu_devolver_da_receita(uuid,integer,text,text,uuid) ninguém',
+    'private.brizu_devolver_da_receita(uuid,integer,text,text,uuid,boolean) ninguém',
+    -- 003465: troca só a FORMA (e a descrição) da receita de uma comanda fechada; o valor não muda, e a soma é conferida no banco
+    'public.brizu_corrigir_formas(uuid,jsonb) authenticated',
     -- 003311: só troca a DESCRIÇÃO da linha de uma devolução que falhou; o valor é de brizu_acertar_devolucoes
     'public.brizu_aplicar_estorno(uuid,text,text,integer,text,text) service_role',
     -- 003156: a devolução confirmada, o valor que ficou e a correção com histórico. Só de dentro do banco

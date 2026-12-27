@@ -69,7 +69,7 @@ RESET SESSION AUTHORIZATION;
 INSERT INTO public.cash_register_sessions(id, shop_id, opened_by, opening_amount_cents, status)
   SELECT pg_temp.v(l || '_caixa'), pg_temp.v(l || '_loja'), pg_temp.v(l || '_dona'), 10000, 'open' FROM lojas;
 DO $$ DECLARE l text; v jsonb; BEGIN FOR l IN SELECT x.l FROM lojas x LOOP
-  v := private.brizu_devolver_da_receita(pg_temp.v(l || '_receita'), 700, 'cash', 'montagem', pg_temp.v(l || '_devolucao'));
+  v := private.brizu_devolver_da_receita(pg_temp.v(l || '_receita'), 700, 'cash', 'montagem', pg_temp.v(l || '_devolucao'), true);
   IF (v ->> 'ok')::boolean IS NOT TRUE THEN RAISE EXCEPTION 'FALHOU: montagem em %: %', l, v; END IF;
 END LOOP; END $$;
 
@@ -77,12 +77,12 @@ SET SESSION AUTHORIZATION authenticator;
 DO $$ DECLARE l text; BEGIN FOR l IN SELECT x.l FROM lojas x LOOP
   PERFORM pg_temp.tenta(l, 'encerra', 'recepcao', 'sangria', 'SELECT r->>''ok'' FROM public.brizu_movimentar_caixa({caixa}, ''sangria'', 300) r');
   PERFORM pg_temp.tenta(l, 'encerra', 'recepcao', 'suprimento', 'SELECT r->>''ok'' FROM public.brizu_movimentar_caixa({caixa}, ''suprimento'', 300) r');
-  PERFORM pg_temp.tenta(l, 'encerra', 'dona', 'devolver em dinheiro', 'SELECT r->>''ok'' FROM public.brizu_devolver_no_balcao({comanda}, 1000, ''cash'', ''não gostou'', gen_random_uuid()) r');
-  PERFORM pg_temp.tenta(l, 'encerra', 'dona', 'devolver em Pix', 'SELECT r->>''ok'' FROM public.brizu_devolver_no_balcao({comanda}, 1000, ''pix'', ''não gostou'', gen_random_uuid()) r');
+  PERFORM pg_temp.tenta(l, 'encerra', 'dona', 'devolver em dinheiro', 'SELECT r->>''ok'' FROM public.brizu_devolver_no_balcao({comanda}, 1000, ''cash'', ''não gostou'', gen_random_uuid(), true) r');
+  PERFORM pg_temp.tenta(l, 'encerra', 'dona', 'devolver em Pix', 'SELECT r->>''ok'' FROM public.brizu_devolver_no_balcao({comanda}, 1000, ''pix'', ''não gostou'', gen_random_uuid(), true) r');
   PERFORM pg_temp.tenta(l, 'encerra', 'dona', 'desfazer a devolução', 'SELECT r->>''ok'' FROM public.brizu_desfazer_devolucao({devolucao}) r');
   PERFORM pg_temp.tenta(l, 'encerra', 'dona', 'ficar com o valor', 'SELECT public.brizu_ficar_com_o_valor({estorno})::text');
   PERFORM pg_temp.tenta(l, 'sempre', 'dona', 'cancelar e devolver', 'SELECT r->>''ok'' FROM public.brizu_cancelar_e_devolver({ag_pago}, {pago}, 2000) r');
-  PERFORM pg_temp.tenta(l, 'nunca', 'recepcao', 'recepção devolve', 'SELECT r->>''ok'' FROM public.brizu_devolver_no_balcao({comanda}, 1000, ''pix'', ''não gostou'', gen_random_uuid()) r');
+  PERFORM pg_temp.tenta(l, 'nunca', 'recepcao', 'recepção devolve', 'SELECT r->>''ok'' FROM public.brizu_devolver_no_balcao({comanda}, 1000, ''pix'', ''não gostou'', gen_random_uuid(), true) r');
   PERFORM pg_temp.tenta(l, 'nunca', 'recepcao', 'recepção fica com o valor', 'SELECT public.brizu_ficar_com_o_valor({estorno})::text');
   PERFORM pg_temp.tenta(l, 'novo', 'dona', 'abrir comanda avulsa', 'SELECT (id IS NOT NULL)::text FROM public.dz23_open_comanda({loja}, {ficha})');
 END LOOP; END $$;

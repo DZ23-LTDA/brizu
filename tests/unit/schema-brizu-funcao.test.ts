@@ -144,7 +144,27 @@ SELECT pg_temp.trocar('public.y()', $t$5$t$, $t$7
       expect(() => com(", 0")).toThrow("trecho não encontrado 0 vez(es) em public.y()");
     });
 
+    it("trecho que muda os parâmetros cria outra sobrecarga; a antiga só sai com o DROP", () => {
+      const sql = `${cria}
+SELECT pg_temp.trocar('public.x_teste(uuid)', '(_a uuid)', '(_a uuid, _c boolean DEFAULT false)');
+SELECT pg_temp.trocar('public.x_teste(uuid, boolean)', 'select 1', 'select 4');`;
+      expect(vigente(sql).get("uuid")).toContain("$$ select 1 $$");
+      const v = vigente(`${sql}\nDROP FUNCTION public.x_teste(uuid);`);
+      expect([...v.keys()].sort()).toEqual(["uuid,boolean", "uuid,timestamptz"]);
+      expect(v.get("uuid,boolean")).toContain("$$ select 4 $$");
+    });
+
+    it("com a guarda de reaplicar, troca do mesmo jeito", () => {
+      const v = vigente(`${cria}
+SELECT pg_temp.trocar('public.x_teste(uuid)', 'select 1', 'select 1 + marca')
+ WHERE strpos(pg_get_functiondef('public.x_teste(uuid)'::regprocedure), $m$marca$m$) = 0;`);
+      expect(v.get("uuid")).toContain("$$ select 1 + marca $$");
+    });
+
     it.each([
+      "SELECT pg_temp.trocar('public.x_teste(uuid)', 'select 1', 'z') WHERE strpos(pg_get_functiondef('public.x_teste(uuid)'::regprocedure), 'outra') = 0;",
+      "SELECT pg_temp.trocar('public.x_teste(uuid)', 'select 1', 'z') WHERE strpos(pg_get_functiondef('public.y()'::regprocedure), 'z') = 0;",
+      "SELECT pg_temp.trocar('public.x_teste(uuid)', 'select 1', 'z') WHERE false;",
       "SELECT pg_temp.trocar('public.x_teste(uuid)'::regprocedure, 'select 1', 'z');",
       "PERFORM pg_temp.trocar('public.x_teste(uuid)', 'select 1', 'z');",
       "SELECT pg_temp.trocar('public.x_teste(uuid)', 'select' || ' 1', 'z');",

@@ -65,11 +65,17 @@ const DEVOLUCAO = {
   desfeita_por: null,
   nao_desfaz: null,
 };
-const le = (r: { pode?: boolean; saldo?: number | null; devolucoes?: unknown[] }): Resposta => ({
+const le = (r: {
+  pode?: boolean;
+  saldo?: number | null;
+  devolucoes?: unknown[];
+  formas?: unknown[];
+}): Resposta => ({
   data: {
     pode_devolver: r.pode ?? true,
     saldo_cents: r.saldo === undefined ? 5000 : r.saldo,
     devolucoes: r.devolucoes ?? [],
+    formas: r.formas ?? [],
   },
   error: null,
 });
@@ -143,6 +149,36 @@ describe("devolver", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     // relê do banco: o saldo e a lista mudaram
     await waitFor(() => expect(chamadas("brizu_devolucoes_da_comanda")).toHaveLength(2));
+  });
+
+  it("por uma forma em que não entrou tanto: avisa, e só segue com a confirmação daquele pedido", async () => {
+    mocks.respostas.brizu_devolver_no_balcao = {
+      data: { ok: false, code: "FORMA_DIFERENTE", resta_cents: 2000 },
+      error: null,
+    };
+    renderizar({ forma: "varias" });
+    const janela = await abrir();
+    expect(screen.getByLabelText("Como o dinheiro volta")).toHaveValue("");
+    escrever("Como o dinheiro volta", "cash");
+    escrever("Valor (R$)", "30,00");
+    escrever("Motivo", "não gostou");
+    fireEvent.click(screen.getByRole("button", { name: /^Devolver R\$\s30,00$/ }));
+    await waitFor(() =>
+      expect(janela).toHaveTextContent(/Em dinheiro, só restam R\$\s20,00 desta comanda/),
+    );
+    expect(chamadas("brizu_devolver_no_balcao")[0]).not.toHaveProperty("_ciente");
+    // mudou o pedido: a confirmação de antes não vale para ele
+    escrever("Valor (R$)", "31,00");
+    expect(screen.queryByRole("button", { name: /mesmo assim/ })).toBeNull();
+    escrever("Valor (R$)", "30,00");
+    mocks.respostas.brizu_devolver_no_balcao = { data: { ok: true }, error: null };
+    fireEvent.click(screen.getByRole("button", { name: /^Devolver R\$\s30,00 mesmo assim$/ }));
+    await waitFor(() => expect(mocks.sucesso).toHaveBeenCalledTimes(1));
+    expect(chamadas("brizu_devolver_no_balcao")[1]).toMatchObject({
+      _valor_cents: 3000,
+      _forma: "cash",
+      _ciente: true,
+    });
   });
 
   it("valor, forma ou motivo que não servem nem saem da tela", async () => {

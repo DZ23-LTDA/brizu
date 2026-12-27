@@ -626,7 +626,7 @@ select case when funcoes = 4 and tabela_fechada and gatilhos = 3 then 'ok: devol
                   || ', gatilhos=' || gatilhos || ' (esperado 3)')::int::text end as resultado
   from (
     select (select count(*)
-              from unnest(array['public.brizu_devolver_no_balcao(uuid,integer,text,text,uuid)',
+              from unnest(array['public.brizu_devolver_no_balcao(uuid,integer,text,text,uuid,boolean)',
                                 'public.brizu_desfazer_devolucao(uuid)',
                                 'public.brizu_devolucoes_da_comanda(uuid)',
                                 'public.brizu_sofia_devolvido(uuid,timestamptz)']) as f(assinatura)
@@ -1205,6 +1205,31 @@ select case when abertas is null then 'ok: o plano vencido encerra o que existe'
         having count(*) > 0
       ) o
   ) passo107;
+
+-- 205) TRAVA: mais de uma forma na mesma comanda (20261124003465, roteiro item 1.205). Dá ERRO se falta uma função, se sobrou a
+--      assinatura antiga, se anon chama, se a API lê uma das tabelas, ou se as partes de alguma comanda não somam o que ela recebeu
+--      no local. Tudo certo = uma linha "ok".
+select case when funcoes = 3 and assinaturas = 3 and tabelas_fechadas and nao_somam = 0 then 'ok: cada forma de pagamento conta no lugar certo'
+            else ('BLOQUEADOR 003465: funcoes_certas=' || funcoes || ' (esperado 3), assinaturas=' || assinaturas || ' (esperado 3), tabelas_fechadas='
+                  || tabelas_fechadas || ', nao_somam=' || nao_somam)::int::text end as resultado
+  from (
+    select (select count(*)
+              from unnest(array['public.dz23_close_comanda(uuid,uuid,text,integer,text,uuid,integer,jsonb)',
+                                'public.brizu_corrigir_formas(uuid,jsonb)',
+                                'public.brizu_devolver_no_balcao(uuid,integer,text,text,uuid,boolean)']) as f(assinatura)
+             where to_regprocedure(f.assinatura) is not null
+               and has_function_privilege('authenticated', to_regprocedure(f.assinatura), 'EXECUTE')
+               and not has_function_privilege('anon', to_regprocedure(f.assinatura), 'EXECUTE')) as funcoes,
+           (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+             where n.nspname = 'public' and p.proname in ('dz23_close_comanda', 'brizu_corrigir_formas', 'brizu_devolver_no_balcao')) as assinaturas,
+           (select bool_and(coalesce(not has_table_privilege(r.papel, to_regclass(q.tabela), 'SELECT, INSERT, UPDATE, DELETE'), false))
+              from unnest(array['anon', 'authenticated', 'service_role']) as r(papel),
+                   unnest(array['private.brizu_formas_da_comanda', 'private.brizu_correcoes_de_forma']) as q(tabela)) as tabelas_fechadas,
+           (select count(*) from public.finance_entries f
+             where f.kind = 'income' and f.payment_method = 'varias'
+               and f.amount_cents - f.pago_online_cents is distinct from
+                   (select sum(p.valor_cents) from private.brizu_formas_da_comanda p where p.comanda_id = f.comanda_id)) as nao_somam
+  ) passo205;
 
 -- 109) TRAVA: o teste grátis é um só por responsável (20261124003340). Dá ERRO e mostra o que falta: gatilho, segredo que
 --      sumiu ou mudou (o resumo de controle não bate), rotina de 24 meses parada ou lista da plataforma aberta à API.

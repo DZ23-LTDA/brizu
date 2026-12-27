@@ -479,7 +479,7 @@ BEGIN
       PERFORM pg_temp.como(pg_temp.id('dona'));
       v_saldo := (public.brizu_devolucoes_da_comanda(v_fechadas[v_valor]) ->> 'saldo_cents')::integer;
       -- nem um centavo a mais do que entrou no balcão por ESTA comanda
-      v_txt := public.brizu_devolver_no_balcao(v_fechadas[v_valor], v_pagas[v_valor] + 1, 'cash', 'prova', gen_random_uuid()) ->> 'code';
+      v_txt := public.brizu_devolver_no_balcao(v_fechadas[v_valor], v_pagas[v_valor] + 1, 'cash', 'prova', gen_random_uuid(), true) ->> 'code';
       RESET SESSION AUTHORIZATION;
       IF v_saldo IS DISTINCT FROM v_pagas[v_valor] OR v_txt IS NULL THEN
         RAISE EXCEPTION 'FALHOU: semente %, depois de: %a comanda diz que pode devolver %, entraram e ficaram %, e devolver um centavo a mais deu %',
@@ -489,7 +489,7 @@ BEGIN
       v_total := CASE WHEN v_arg % 3 = 0 THEN v_saldo ELSE greatest(1, v_saldo * v_arg / 1000) END;
       v_id := gen_random_uuid();
       PERFORM pg_temp.como(pg_temp.id('dona'));
-      v_txt := public.brizu_devolver_no_balcao(v_fechadas[v_valor], v_total, CASE WHEN v_arg % 2 = 0 THEN 'cash' ELSE 'pix' END, 'prova', v_id) ->> 'code';
+      v_txt := public.brizu_devolver_no_balcao(v_fechadas[v_valor], v_total, CASE WHEN v_arg % 2 = 0 THEN 'cash' ELSE 'pix' END, 'prova', v_id, true) ->> 'code';
       RESET SESSION AUTHORIZATION;
       IF v_txt IS NOT NULL THEN RAISE EXCEPTION 'FALHOU: semente %: devolver no balcão recusado (%) depois de %', _semente, v_txt, v_feito; END IF;
       v_pagas[v_valor] := v_pagas[v_valor] - v_total;

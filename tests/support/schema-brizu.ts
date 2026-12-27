@@ -104,7 +104,9 @@ export function aplicarEventos(
           `trecho não encontrado ${e.troca.vezes} vez(es) em ${nome}(${e.troca.assinatura}): ${e.troca.de}`,
         );
       }
-      vigentes.set(e.troca.assinatura, partes.join(e.troca.para));
+      // troca que muda os parâmetros cria outra sobrecarga, como no banco; a antiga só sai com o DROP
+      const nova = partes.join(e.troca.para);
+      vigentes.set(assinatura(nova), nova);
     } else if (e.apaga === null) vigentes.clear();
     else if (e.apaga !== undefined) vigentes.delete(e.apaga);
   }
@@ -215,6 +217,9 @@ function trocasDaMigracao(texto: string, semComentario: string): (Evento & { nom
     if (semComentario[m.index] === " ") continue;
     // dentro de /* */ ela não roda no banco: cai no erro abaixo, em vez de ser aplicada
     if (texto.lastIndexOf("/*", m.index) > texto.lastIndexOf("*/", m.index)) continue;
+    // marca que o trecho novo não traz: a guarda dependeria do banco, e cai no erro abaixo
+    const marca = m.groups?.marca;
+    if (marca && !valorDoTexto(m.groups?.para ?? "").includes(valorDoTexto(marca))) continue;
     entendidas.add(m.index + m[0].toLowerCase().indexOf("pg_temp"));
     trocas.push({
       nome: (m.groups?.nome ?? "").toLowerCase(),
@@ -245,8 +250,10 @@ const TEXTO_SQL = (marcador: string) =>
   `'(?:[^']|'')*'|(?<${marcador}>\\$[A-Za-z0-9_]*\\$)[\\s\\S]*?\\k<${marcador}>`;
 
 const TROCA = new RegExp(
-  `\\bselect\\s+pg_temp\\.trocar\\(\\s*'(?:public\\.)?(?<nome>[\\w.]+)(?<tipos>\\([^']*\\))'\\s*,` +
-    `\\s*(?<de>${TEXTO_SQL("a")})\\s*,\\s*(?<para>${TEXTO_SQL("b")})\\s*(?:,\\s*(?<vezes>\\d+)\\s*)?\\)\\s*;`,
+  `\\bselect\\s+pg_temp\\.trocar\\(\\s*'(?<alvo>(?:public\\.)?(?<nome>[\\w.]+)(?<tipos>\\([^']*\\)))'\\s*,` +
+    `\\s*(?<de>${TEXTO_SQL("a")})\\s*,\\s*(?<para>${TEXTO_SQL("b")})\\s*(?:,\\s*(?<vezes>\\d+)\\s*)?\\)` +
+    // a guarda de reaplicar: só troca se a marca, que o trecho novo traz, ainda não estiver na função
+    `(?:\\s*where\\s+strpos\\(pg_get_functiondef\\('\\k<alvo>'::regprocedure\\),\\s*(?<marca>${TEXTO_SQL("c")})\\)\\s*=\\s*0)?\\s*;`,
   "gi",
 );
 

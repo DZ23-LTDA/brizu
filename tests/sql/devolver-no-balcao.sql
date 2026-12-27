@@ -43,7 +43,7 @@ END $f$;
 CREATE FUNCTION pg_temp.devolve(_quem text, _nome text, _valor integer, _forma text, _chave uuid DEFAULT gen_random_uuid(), _motivo text DEFAULT 'não gostou do corte')
 RETURNS text LANGUAGE sql AS $f$
   SELECT pg_temp.tenta(_quem, format('SELECT coalesce(r->>''code'', ''ok'') || coalesce('':'' || (r->>''saldo_cents''), '''') || CASE WHEN (r->>''repetida'')::boolean THEN '':repetida'' ELSE '''' END
-    FROM public.brizu_devolver_no_balcao(%L, %L, %L, %L, %L) AS r', pg_temp.id('c:' || _nome), _valor, _forma, _motivo, _chave))
+    FROM public.brizu_devolver_no_balcao(%L, %L, %L, %L, %L, true) AS r', pg_temp.id('c:' || _nome), _valor, _forma, _motivo, _chave))
 $f$;
 CREATE FUNCTION pg_temp.desfaz(_quem text, _chave uuid) RETURNS text LANGUAGE sql AS $f$
   SELECT pg_temp.tenta(_quem, format('SELECT coalesce(r->>''code'', ''ok'') FROM public.brizu_desfazer_devolucao(%L) AS r', _chave))
@@ -339,7 +339,7 @@ BEGIN
   -- a prova tem de ter visto os dois lados da recepção: a venda de hoje e a da semana passada
   PERFORM pg_temp.igual('recepção, a de hoje', pg_temp.ve('recepcao', 'dividida'), 'false:-:1000 cash CAIXA_FECHADO');
   PERFORM pg_temp.igual('recepção, a antiga', pg_temp.ve('recepcao', 'a'), '42501:forbidden');
-  PERFORM pg_temp.igual('sem sessão', (has_function_privilege('anon', 'public.brizu_devolucoes_da_comanda(uuid)', 'EXECUTE') OR has_function_privilege('anon', 'public.brizu_devolver_no_balcao(uuid,integer,text,text,uuid)', 'EXECUTE')
+  PERFORM pg_temp.igual('sem sessão', (has_function_privilege('anon', 'public.brizu_devolucoes_da_comanda(uuid)', 'EXECUTE') OR has_function_privilege('anon', 'public.brizu_devolver_no_balcao(uuid,integer,text,text,uuid,boolean)', 'EXECUTE')
     OR has_function_privilege('anon', 'public.brizu_desfazer_devolucao(uuid)', 'EXECUTE') OR has_function_privilege('anon', 'public.brizu_sofia_devolvido(uuid,timestamptz)', 'EXECUTE'))::text, 'false');
 END $$;
 

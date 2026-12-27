@@ -35,9 +35,8 @@ import {
   type Devolucao,
 } from "@/lib/financeiro/devolver-no-balcao";
 import { centavosDoCampo, centavosParaTexto } from "@/lib/financeiro/dinheiro";
+import { FORMAS_DO_BALCAO } from "@/lib/financeiro/formas-de-pagamento";
 import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
-
-const FORMAS = ["cash", "pix", "credit", "debit", "other"];
 
 /**
  * A leitura da contestação, feita toda vez que a janela abre: a da tela pode ser antiga. Confirmar espera por ela;
@@ -89,6 +88,8 @@ export function DevolucoesDaComanda({
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
+  // o pedido que o banco devolveu com o aviso da forma: a confirmação vale só para ele, igual
+  const [avisado, setAvisado] = useState<string | null>(null);
   const [desfazendo, setDesfazendo] = useState<Devolucao | null>(null);
   // a mesma chave até o banco responder, mesmo saindo da tela ou recarregando: repetir não devolve duas vezes.
   // Guarda só a chave: o motivo é texto livre e pode citar o cliente
@@ -129,15 +130,18 @@ export function DevolucoesDaComanda({
 
   const centavos = centavosDoCampo(valor);
   const naJanela = lida ?? { contestado, perdida };
+  const pedido = `${forma}:${centavos}`;
+  const ciente = avisado === pedido;
   const valorOk = centavos !== null && centavos > 0 && centavos <= saldo;
 
   function abrir() {
     // um pedido sem resposta continua como estava, para ser repetido igual
     if (!semResposta.current) {
       setValor(centavosParaTexto(saldo));
-      setForma(formaDaVenda && FORMAS.includes(formaDaVenda) ? formaDaVenda : "");
+      setForma(formaDaVenda && FORMAS_DO_BALCAO.includes(formaDaVenda) ? formaDaVenda : "");
       setMotivo("");
       setErro(null);
+      setAvisado(null);
     }
     setLida(null);
     setAberto(true);
@@ -158,12 +162,14 @@ export function DevolucoesDaComanda({
       forma,
       motivo: motivo.trim(),
       chave: chaveDoEnvioGuardada(envio, ""),
+      ciente,
     });
     setEnviando(false);
     semResposta.current = !r.respondeu;
     if (r.respondeu) esquecerChaveDoEnvio(envio);
     if (!r.ok) {
       setErro(r.mensagem);
+      if (r.pedeCiencia) setAvisado(pedido);
       if (r.respondeu) void reler();
       return;
     }
@@ -286,7 +292,7 @@ export function DevolucoesDaComanda({
                   <SelectValue placeholder="Selecionar…" />
                 </SelectTrigger>
                 <SelectContent>
-                  {FORMAS.map((f) => (
+                  {FORMAS_DO_BALCAO.map((f) => (
                     <SelectItem key={f} value={f}>
                       {rotuloMetodoPagamento(f)}
                     </SelectItem>
@@ -329,7 +335,9 @@ export function DevolucoesDaComanda({
                 {enviando ? (
                   <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" />
                 ) : null}
-                {valorOk ? `Devolver ${formatCents(centavos)}` : "Devolver"}
+                {valorOk
+                  ? `Devolver ${formatCents(centavos)}${ciente ? " mesmo assim" : ""}`
+                  : "Devolver"}
               </Button>
             </DialogFooter>
           </form>

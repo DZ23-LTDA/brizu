@@ -11,6 +11,16 @@ import { useActiveShop } from "@/hooks/use-active-shop";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/financeiro/dinheiro";
 import { previstoAoFechar, valorDaComanda } from "@/lib/financeiro/comanda-valores";
+import {
+  contaDaRecusa,
+  FORMAS_DO_BALCAO,
+  formasDasPartes,
+  somaDaForma,
+  trocoDe,
+  type ContaDoBanco,
+  type Parte,
+} from "@/lib/financeiro/formas-de-pagamento";
+import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 import { mensagemDoErro, mensagemDoMotivo } from "@/lib/financeiro/comanda-acoes";
 import { contaComOnline, lerPagoOnline } from "@/lib/financeiro/pago-online-na-comanda";
 import { TEXTOS_DO_ONLINE } from "@/lib/financeiro/textos-do-pago-online";
@@ -28,6 +38,8 @@ import { ComprovanteDaEquipe } from "@/components/agenda/comprovante-da-equipe";
 import { DevolucoesDaComanda } from "@/components/comandas/devolucoes-da-comanda";
 import { ReciboDaComanda } from "@/components/comandas/recibo-da-comanda";
 import { comandaDoRecibo } from "@/lib/financeiro/recibo-da-comanda";
+import { EditorDeFormas } from "@/components/comandas/editor-de-formas";
+import { FormasDaComanda } from "@/components/comandas/formas-da-comanda";
 import { PrecosDiferentes } from "@/components/comandas/precos-diferentes";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
@@ -92,13 +104,16 @@ type Item = {
 
 type Service = { id: string; name: string; price: number | null; preco_tipo: string };
 
-const PAYMENTS: { value: string; label: string }[] = [
-  { value: "cash", label: "Dinheiro" },
-  { value: "pix", label: "PIX" },
-  { value: "credit", label: "Crédito" },
-  { value: "debit", label: "Débito" },
-  { value: "other", label: "Outro" },
-];
+// Os códigos são exatamente os que `dz23_redeem_coupon` devolve.
+const CUPOM_RECUSADO: Record<string, string> = {
+  nao_encontrado: "esse cupom não existe nesta empresa",
+  expirado: "esse cupom já venceu",
+  inativo: "esse cupom está desativado",
+  limite_atingido: "esse cupom já atingiu o limite de usos",
+  ja_resgatado_nesta_comanda: "esse cupom já tinha sido aplicado nesta comanda",
+  forbidden: "você não tem permissão para aplicar cupom nesta comanda",
+};
+const TEXTO_FALTA_DINHEIRO = (centavos: number) => `Faltam ${fmt(centavos)} em dinheiro.`;
 
 const fmt = (cents: number) =>
   (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -429,6 +444,11 @@ function ComandaDetail({
   const [customName, setCustomName] = useState("");
   const [customPrice, setCustomPrice] = useState("");
   const [payment, setPayment] = useState<string>("");
+  // nulo = uma forma só, no campo de sempre
+  const [partes, setPartes] = useState<Parte[] | null>(null);
+  const [recebido, setRecebido] = useState("");
+  // com cupom só o banco sabe a conta: a recusa traz a certa, e ela vale até o cupom ou o desconto mudar
+  const [contaDoBanco, setContaDoBanco] = useState<ContaDoBanco | null>(null);
   const [discount, setDiscount] = useState("");
   const [couponCode, setCouponCode] = useState("");
   const [closing, setClosing] = useState(false);
@@ -437,6 +457,8 @@ function ComandaDetail({
   useEffect(() => {
     setPayment(comanda?.payment_method ?? "");
     setDiscount(comanda?.discount_cents ? centavosParaTexto(comanda.discount_cents) : "");
+    setPartes(null);
+    setRecebido("");
   }, [comanda?.id, comanda?.payment_method, comanda?.discount_cents]);
 
   // total_cents já é o líquido (o desconto não é subtraído de novo; R27)
@@ -542,10 +564,25 @@ function ComandaDetail({
   // enquanto não se sabe o que já foi pago, o botão não mostra valor nenhum
   const conta = temAtendimento && !online.isSuccess ? null : contaComOnline(previsto, pagoOnline);
   const semFalta = pagoOnline > 0 && conta?.falta === 0;
+  const falta = conta?.falta ?? contaDoBanco?.falta ?? null;
+  // com cupom e uma forma só, a tela não sabe quanto entra em dinheiro: não promete troco
+  const emDinheiro = semFalta
+    ? 0
+    : partes
+      ? somaDaForma(partes, "cash")
+      : payment === "cash"
+        ? (falta ?? 0)
+        : 0;
+  const troco = emDinheiro > 0 ? trocoDe(recebido, emDinheiro) : null;
+  const somaDosItens = items.reduce((soma, i) => soma + i.total_cents, 0);
+  useEffect(() => setContaDoBanco(null), [comandaId, couponCode, discount, somaDosItens]);
 
   async function closeComanda() {
-    if (!payment && !semFalta) return toast.error("Selecione a forma de pagamento");
+    const dividida = partes && !semFalta ? formasDasPartes(partes, falta) : null;
+    if (dividida && "erro" in dividida) return toast.error(dividida.erro);
+    if (!payment && !semFalta && !dividida) return toast.error("Selecione a forma de pagamento");
     if (!items.length) return toast.error("Adicione ao menos um item");
+    if (troco && "falta" in troco) return toast.error(TEXTO_FALTA_DINHEIRO(troco.falta));
     setClosing(true);
 
     /*
@@ -570,7 +607,8 @@ function ComandaDetail({
       {
         _shop_id: shopId,
         _comanda_id: comandaId,
-        _payment_method: semFalta ? null : payment,
+        _payment_method: semFalta || dividida ? null : payment,
+        ...(dividida ? { _formas: dividida.formas } : {}),
         _discount_cents: Number.isFinite(manual) ? manual : 0,
         _coupon_code: code || null,
         _created_by: userId,
@@ -580,6 +618,15 @@ function ComandaDetail({
     );
     setClosing(false);
 
+    const certa = error ? contaDaRecusa(error) : null;
+    if (certa) {
+      setContaDoBanco(certa);
+      return toast.error(
+        certa.cupomErro
+          ? `A comanda não foi fechada: ${CUPOM_RECUSADO[certa.cupomErro] ?? "não foi possível aplicar esse cupom"}.`
+          : "A comanda não foi fechada: o desconto mudou a conta. Ajuste as formas.",
+      );
+    }
     if (error)
       return toast.error(
         /shop_is_read_only/.test(error.message)
@@ -613,17 +660,8 @@ function ComandaDetail({
     }
 
     if (res.coupon_error) {
-      // Os códigos são exatamente os que `dz23_redeem_coupon` devolve.
-      const humano: Record<string, string> = {
-        nao_encontrado: "esse cupom não existe nesta empresa",
-        expirado: "esse cupom já venceu",
-        inativo: "esse cupom está desativado",
-        limite_atingido: "esse cupom já atingiu o limite de usos",
-        ja_resgatado_nesta_comanda: "esse cupom já tinha sido aplicado nesta comanda",
-        forbidden: "você não tem permissão para aplicar cupom nesta comanda",
-      };
       toast.warning(
-        `Comanda fechada sem desconto: ${humano[res.coupon_error] ?? "não foi possível aplicar esse cupom"}.`,
+        `Comanda fechada sem desconto: ${CUPOM_RECUSADO[res.coupon_error] ?? "não foi possível aplicar esse cupom"}.`,
       );
     } else {
       toast.success(
@@ -758,6 +796,18 @@ function ComandaDetail({
       ) : null}
 
       {comanda.status === "closed" ? (
+        <FormasDaComanda
+          shopId={shopId}
+          comandaId={comanda.id}
+          fuso={fuso}
+          acesso={acesso}
+          aoMudar={() => {
+            void qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
+            onChanged();
+          }}
+        />
+      ) : null}
+      {comanda.status === "closed" ? (
         <DevolucoesDaComanda
           shopId={shopId}
           comandaId={comanda.id}
@@ -827,7 +877,7 @@ function ComandaDetail({
           </div>
 
           <div className="border-t pt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-            {semFalta ? null : (
+            {semFalta || partes ? null : (
               <div>
                 <label htmlFor="comanda-pagamento" className="text-xs text-muted-foreground">
                   Forma de pagamento
@@ -837,9 +887,9 @@ function ComandaDetail({
                     <SelectValue placeholder="Selecionar…" />
                   </SelectTrigger>
                   <SelectContent>
-                    {PAYMENTS.map((p) => (
-                      <SelectItem key={p.value} value={p.value}>
-                        {p.label}
+                    {FORMAS_DO_BALCAO.map((f) => (
+                      <SelectItem key={f} value={f}>
+                        {rotuloMetodoPagamento(f)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -874,6 +924,66 @@ function ComandaDetail({
             <p className="text-xs text-muted-foreground">
               O desconto do cupom é calculado no servidor ao fechar a comanda.
             </p>
+          )}
+
+          {semFalta ? null : (
+            <div className="space-y-3">
+              {partes ? (
+                <EditorDeFormas
+                  id="comanda-partes"
+                  partes={partes}
+                  onPartes={setPartes}
+                  falta={falta}
+                  minimo={2}
+                  disabled={closing}
+                />
+              ) : null}
+              {partes && conta === null && contaDoBanco ? (
+                <p role="alert" className="text-sm">
+                  As formas precisam somar {fmt(contaDoBanco.falta)}.
+                </p>
+              ) : null}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={closing}
+                onClick={() =>
+                  setPartes(
+                    partes
+                      ? null
+                      : [
+                          { forma: payment, valor: "" },
+                          { forma: "", valor: "" },
+                        ],
+                  )
+                }
+              >
+                {partes ? "Usar uma forma só" : "Dividir em mais de uma forma"}
+              </Button>
+              {emDinheiro > 0 ? (
+                <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-2">
+                  <div>
+                    <label htmlFor="comanda-recebido" className="text-xs text-muted-foreground">
+                      Recebido em dinheiro (R$)
+                    </label>
+                    <CampoDeReais
+                      id="comanda-recebido"
+                      value={recebido}
+                      onValueChange={setRecebido}
+                      disabled={closing}
+                    />
+                  </div>
+                  {troco ? (
+                    <p role="status" className="text-sm font-semibold tabular-nums">
+                      {"falta" in troco
+                        ? TEXTO_FALTA_DINHEIRO(troco.falta)
+                        : `Troco: ${fmt(troco.troco)}`}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
           )}
 
           {temAtendimento && online.isError ? (

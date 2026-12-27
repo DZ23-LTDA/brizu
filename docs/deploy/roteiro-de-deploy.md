@@ -2418,6 +2418,21 @@ foi pago online é recalculado na hora de fechar: quando a suspensão acaba, a c
 - **Depois:** o passo 107 do `pos-voo-migracoes.sql`, que passa a conferir também o fechamento da comanda.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003458-desfaz-suspenso-nao-fecha-comanda.sql`. Nenhum dado muda.
 
+### 1.205 Mais de uma forma de pagamento na mesma comanda (migração 003465)
+
+A comanda fecha com duas formas ou mais, somando exatamente o que falta receber. A gaveta e o relatório contam cada forma, e a
+tela mostra o troco. Quem fecha comanda corrige só a forma enquanto o caixa da venda está aberto, com registro para a dona e a
+sócia. Devolver mais do que entrou por uma forma pede confirmação. Comanda antiga não muda.
+
+- **Ordem:** depois da 003458, e a migração ANTES do app novo: a comanda fechada lê as formas do banco. A tela aberta desde antes
+  continua fechando com uma forma. Se ela devolver por uma forma em que não entrou tanto, o banco recusa até recarregar.
+- **Antes:** o passo 205 do pré-voo tem de dizer "APROVADO".
+- **Depois:** o passo 205 do pós-voo tem de dar "ok".
+- **ACL do corte:** muda (uma rotina nova e duas assinaturas). Regere na Etapa 4.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003465-desfaz-formas-da-comanda.sql`, ANTES do da 003458.
+  Se já houver comanda com mais de uma forma, as partes, a gaveta e o relatório ficam como estão: sem isso, o dinheiro delas
+  sumiria da conta do caixa. O arquivo avisa. O registro das correções também fica.
+
 ### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)
 
 Falha alta fechada: todo estabelecimento novo ganhava 7 dias, sem limite por pessoa. Agora a mesma conta ou o mesmo e-mail

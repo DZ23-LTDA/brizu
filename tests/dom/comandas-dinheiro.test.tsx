@@ -313,6 +313,96 @@ describe("Comandas: dinheiro digitado", () => {
   });
 });
 
+describe("Comandas: mais de uma forma de pagamento e troco (20261124003465)", () => {
+  const linhas = () => screen.getAllByLabelText(/^Valor da forma \d/) as HTMLInputElement[];
+  const formas = () =>
+    (screen.getAllByRole("combobox") as HTMLSelectElement[]).filter((x) =>
+      Array.from(x.options).some((o) => o.value === "cash"),
+    );
+  async function dividir() {
+    renderizar();
+    await screen.findByLabelText("Desconto R$");
+    await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole("button", { name: "Dividir em mais de uma forma" }));
+  }
+  const parte = (i: number, forma: string, valor: string) => {
+    fireEvent.change(formas()[i], { target: { value: forma } });
+    fireEvent.change(linhas()[i], { target: { value: valor } });
+  };
+  const fechar = () => fireEvent.click(screen.getByRole("button", { name: /fechar comanda/i }));
+
+  it("dinheiro e Pix somando o total: manda as duas, sem forma única", async () => {
+    await dividir();
+    parte(0, "cash", "30,00");
+    expect(screen.getByText(/Falta distribuir R\$\s20,00/)).toBeTruthy();
+    parte(1, "pix", "20,00");
+    expect(screen.getByText("As formas somam o valor a receber.")).toBeTruthy();
+    fechar();
+    await waitFor(() => expect(mocks.rpcs).toHaveLength(1));
+    expect(mocks.rpcs[0].args).toMatchObject({
+      _payment_method: null,
+      _formas: { cash: 3000, pix: 2000 },
+    });
+  });
+
+  it("soma errada não sai da tela", async () => {
+    await dividir();
+    parte(0, "cash", "30,00");
+    parte(1, "pix", "19,99");
+    fechar();
+    await waitFor(() => expect(mocks.erro).toHaveBeenCalled());
+    expect(String(mocks.erro.mock.calls.at(-1)?.[0])).toMatch(/Falta distribuir R\$\s0,01/);
+    expect(mocks.rpcs).toHaveLength(0);
+  });
+
+  it("voltar para uma forma só fecha como sempre", async () => {
+    await dividir();
+    fireEvent.click(screen.getByRole("button", { name: "Usar uma forma só" }));
+    fireEvent.change(selectDePagamento(), { target: { value: "pix" } });
+    fechar();
+    await waitFor(() => expect(mocks.rpcs).toHaveLength(1));
+    expect(mocks.rpcs[0].args._payment_method).toBe("pix");
+    expect(mocks.rpcs[0].args).not.toHaveProperty("_formas");
+  });
+
+  it("troco: mostra quanto devolver, não vai ao banco, e a menos não fecha", async () => {
+    renderizar();
+    await screen.findByLabelText("Desconto R$");
+    await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
+    expect(screen.queryByLabelText("Recebido em dinheiro (R$)")).toBeNull();
+    fireEvent.change(selectDePagamento(), { target: { value: "cash" } });
+    const recebido = screen.getByLabelText("Recebido em dinheiro (R$)");
+    fireEvent.change(recebido, { target: { value: "40,00" } });
+    expect(screen.getByText(/Faltam R\$\s10,00 em dinheiro/)).toBeTruthy();
+    fechar();
+    await waitFor(() => expect(mocks.erro).toHaveBeenCalled());
+    expect(mocks.rpcs).toHaveLength(0);
+    fireEvent.change(recebido, { target: { value: "100,00" } });
+    expect(screen.getByText(/Troco: R\$\s50,00/)).toBeTruthy();
+    fechar();
+    await waitFor(() => expect(mocks.rpcs).toHaveLength(1));
+    expect(JSON.stringify(mocks.rpcs[0].args)).not.toContain("10000");
+  });
+
+  it("o cupom muda a conta: a comanda não fecha, e a tela mostra quanto as formas têm de somar", async () => {
+    mocks.respostas.dz23_close_comanda = {
+      data: null,
+      error: {
+        code: "22023",
+        message: "formas_nao_somam",
+        details: '{"total_cents": 4500, "falta_cents": 4500, "cupom_erro": null}',
+      },
+    };
+    await dividir();
+    fireEvent.change(screen.getByLabelText("Cupom"), { target: { value: "volta10" } });
+    parte(0, "cash", "30,00");
+    parte(1, "pix", "20,00");
+    fechar();
+    expect(await screen.findByText(/As formas precisam somar R\$\s45,00/)).toBeTruthy();
+    expect(screen.getByText(/R\$\s5,00 a mais/)).toBeTruthy();
+  });
+});
+
 describe("Comandas: abrir, cancelar e remover item pelas RPCs (R28)", () => {
   it("Nova comanda abre pela RPC dz23_open_comanda", async () => {
     mocks.respostas.dz23_open_comanda = { data: { id: "nova-1", status: "open" }, error: null };

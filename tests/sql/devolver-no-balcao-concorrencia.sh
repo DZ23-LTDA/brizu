@@ -158,7 +158,7 @@ vende() {
   echo "$V"
 }
 chave() { $DB -c "select gen_random_uuid()"; }
-devolver() { printf "SELECT coalesce(r->>'code', 'ok') || coalesce(':' || (r->>'saldo_cents'), '') || case when (r->>'repetida')::boolean then ':repetida' else '' end FROM public.brizu_devolver_no_balcao('%s', %s, '%s', 'motivo da prova', '%s') AS r" "$1" "$2" "$3" "$4"; }
+devolver() { printf "SELECT coalesce(r->>'code', 'ok') || coalesce(':' || (r->>'saldo_cents'), '') || case when (r->>'repetida')::boolean then ':repetida' else '' end FROM public.brizu_devolver_no_balcao('%s', %s, '%s', 'motivo da prova', '%s', true) AS r" "$1" "$2" "$3" "$4"; }
 desfazer() { printf "SELECT coalesce(r->>'code', 'ok') FROM public.brizu_desfazer_devolucao('%s') AS r" "$1"; }
 fechar() { printf "SELECT ok || ':' || expected_cents FROM public.dz23_close_cash_session('%s', 0)" "$1"; }
 reabrir() { printf "SELECT pg_temp.reabre('%s')" "$1"; }

@@ -232,6 +232,13 @@
       "arquivo": "src/lib/cliente/contatos-das-lojas.ts"
     }
   },
+  "brizu_corrigir_formas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/formas-de-pagamento.ts"
+    }
+  },
   "brizu_criar_bloqueio_semanal": {
     "papeis": ["authenticated"],
     "chamador": {
