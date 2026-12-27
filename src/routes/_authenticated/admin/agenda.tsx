@@ -111,6 +111,7 @@ import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-
 import { TEXTOS_DO_PAGO } from "@/lib/financeiro/pago-no-cancelamento";
 import { HistoricoDoAtendimento } from "@/components/agenda/historico-do-atendimento";
 import { AcoesDoAtendimento } from "@/components/agenda/acoes-do-atendimento";
+import { AtendidoDoHorario } from "@/components/agenda/atendido-do-horario";
 import { AbrirComanda } from "@/components/comandas/abrir-comanda";
 import { useRegistrarChegada } from "@/hooks/use-registrar-chegada";
 import { WeekView, type WeekAppt } from "@/components/agenda/week-view";
@@ -210,6 +211,9 @@ type Row = {
   cancellation_reason?: string | null;
   /** já é série (pai ou repetição): não se repete de novo */
   recurrence_rule?: string | null;
+  /** R61: quem é atendido, quando não é o dono da ficha, e a confirmação de quem agendou */
+  atendido_nome?: string | null;
+  atendido_declaracao_em?: string | null;
   professional: { name: string } | null;
   service: { name: string } | null;
   client: {
@@ -602,7 +606,7 @@ function AgendaPage() {
         end = new Date(instanteNaLoja(somarDias(diaExibido, 1), "00:00", fuso).getTime() - 1);
       }
       const BASE =
-        "id, starts_at, ends_at, status, price, preco_a_confirmar, professional_id, check_in_token, checked_in_at, client_confirmed_at, survey_sent_at, reminder_24h_sent_at, reminder_2h_sent_at, cancelled_at, cancellation_reason, rescheduled_at, rescheduled_by, recurrence_rule, professional:professionals(name), service:services(name)";
+        "id, starts_at, ends_at, status, price, preco_a_confirmar, professional_id, check_in_token, checked_in_at, client_confirmed_at, survey_sent_at, reminder_24h_sent_at, reminder_2h_sent_at, cancelled_at, cancellation_reason, rescheduled_at, rescheduled_by, recurrence_rule, atendido_nome, atendido_declaracao_em, professional:professionals(name), service:services(name)";
       const OBSERVACAO = "observacao:brizu_observacoes_da_ficha(texto)";
       const consultar = (cliente: string) =>
         supabase
@@ -1892,6 +1896,12 @@ function ApptCard({
           <div className="text-sm text-muted-foreground">
             {a.client?.name ?? "Cliente"}, {a.client?.phone ?? ""}
           </div>
+          <AtendidoDoHorario
+            nome={a.atendido_nome}
+            confirmadoEm={a.atendido_declaracao_em}
+            fichaLegivel={a.client != null}
+            fuso={fuso}
+          />
           <div className="text-sm mt-1">{precoDoAtendimento(a)}</div>
           {mostrarPagamento ? (
             <PedidoDeAvaliacao

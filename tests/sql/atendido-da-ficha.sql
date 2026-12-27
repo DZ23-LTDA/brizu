@@ -20,7 +20,9 @@
 --      a outra ficha não muda;
 --   H) exportação do titular: "atendido" no agendamento e "pessoas_atendidas";
 --      no horário que o titular marcou logado na ficha de outra pessoa, o nome do
---      atendido não sai (é dado da ficha dela);
+--      atendido não sai (é dado da ficha dela), mas a prova da confirmação que ele
+--      fez sai (quando e a versão, fatia 4); o horário que outra pessoa marcou na
+--      ficha alheia não aparece;
 --   I) assinaturas e ACL: uma função de cada nome (sem sobrecarga), só
 --      service_role executa; a API não lê nem grava a lista fora da equipe.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
@@ -308,16 +310,23 @@ END $$;
 
 -- H) exportação do titular (o João: ficha ligada à conta)
 DO $$
-DECLARE h record; v_r record; v_arq jsonb; v_alheio uuid;
+DECLARE h record; v_r record; v_arq jsonb; v_alheio uuid; v_de_outro uuid; v_e jsonb;
+  v_quando constant timestamptz := date_trunc('second', now()) - interval '3 days';
 BEGIN
   SELECT * INTO h FROM horario;
   -- o João marcou logado na ficha de outra pessoa, com o nome de quem seria atendido
   SET LOCAL session_replication_role = replica;
   INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status,
-                                   price, agendado_por, atendido_nome)
+                                   price, agendado_por, atendido_nome, atendido_declaracao_em, atendido_declaracao_versao)
   VALUES (pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), pg_temp.id('fo'), now() + interval '40 days',
-          now() + interval '40 days 30 minutes', 'confirmed', 50, pg_temp.id('joao'), 'Lianara')
+          now() + interval '40 days 30 minutes', 'confirmed', 50, pg_temp.id('joao'), 'Lianara', v_quando, 'r61-v1')
   RETURNING id INTO v_alheio;
+  -- outra conta marcou na mesma ficha alheia, com confirmação: nada disso é do João
+  INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status,
+                                   price, agendado_por, atendido_nome, atendido_declaracao_em, atendido_declaracao_versao)
+  VALUES (pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), pg_temp.id('fo'), now() + interval '41 days',
+          now() + interval '41 days 30 minutes', 'confirmed', 50, gen_random_uuid(), 'Ondina', v_quando, 'r61-v1')
+  RETURNING id INTO v_de_outro;
   SET LOCAL session_replication_role = origin;
   SELECT * INTO v_r FROM public.book_appointment_guest_com_reserva(
     pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), h.ini, h.fim, 'João Titular', '11924440001',
@@ -340,8 +349,30 @@ BEGIN
                                      AND e ->> 'atendido' IS NULL)
       AND position('Lianara' IN v_arq::text) = 0,
     'H: o horário na ficha de outra pessoa levou o nome do atendido para a exportação do João');
+  -- fatia 4: quem marcou logado na ficha de outra pessoa recebe a prova da confirmação
+  -- que fez (quando e a versão), sem o nome de quem foi atendido nem dado da ficha dela
+  SELECT e INTO v_e FROM jsonb_array_elements(v_arq -> 'agendamentos') e
+   WHERE e ->> 'agendamento_id' = v_alheio::text;
+  PERFORM pg_temp.confere(v_e ->> 'vinculo' = 'agendado_por_voce'
+      AND (v_e ->> 'atendido_confirmacao_em')::timestamptz = v_quando
+      AND v_e ->> 'atendido_confirmacao_versao' = 'r61-v1'
+      AND v_e ->> 'atendido' IS NULL AND v_e ->> 'ficha_id' IS NULL,
+    'H: o João não recebeu a prova da confirmação que fez na ficha de outra pessoa (ou recebeu dado dela): '
+      || coalesce(v_e::text, 'nada'));
+  PERFORM pg_temp.confere(position('Outra Pessoa' IN v_arq::text) = 0,
+    'H: o nome da ficha de outra pessoa foi para a exportação do João');
+  -- e nas fichas dele a prova segue saindo
+  SELECT e INTO v_e FROM jsonb_array_elements(v_arq -> 'agendamentos') e
+   WHERE e ->> 'agendamento_id' = v_r.appointment_id::text;
+  PERFORM pg_temp.confere(v_e ->> 'vinculo' = 'sua_ficha' AND v_e ->> 'atendido_confirmacao_versao' = 'r61-v1'
+      AND v_e ->> 'atendido_confirmacao_em' IS NOT NULL,
+    'H: a prova da confirmação sumiu do horário da ficha do João: ' || coalesce(v_e::text, 'nada'));
+  PERFORM pg_temp.confere(NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_arq -> 'agendamentos') e
+                                       WHERE e ->> 'agendamento_id' = v_de_outro::text)
+      AND position('Ondina' IN v_arq::text) = 0,
+    'H: o horário que outra conta marcou na ficha alheia foi para a exportação do João');
   SET LOCAL session_replication_role = replica;
-  DELETE FROM public.appointments WHERE id = v_alheio;
+  DELETE FROM public.appointments WHERE id IN (v_alheio, v_de_outro);
   SET LOCAL session_replication_role = origin;
   INSERT INTO ids VALUES ('ag_h', v_r.appointment_id);
 END $$;
@@ -571,6 +602,24 @@ BEGIN
     'Carla Responsável', '11924440003', NULL, NULL, 'atendido-j9-outra', _atendido_nome => 'Lurdes', _declaracao_versao => 'r61-v1');
   PERFORM pg_temp.confere(NOT v_ag.ok AND v_ag.error = 'declaracao_desatualizada',
     'J9: pedido novo com a versão retirada passou: ' || coalesce(v_ag.error, 'ok'));
+END $$;
+
+-- H2) depois da 20261124003431, as âncoras da 20261124003383 seguem na exportação, uma vez cada:
+--     a 20261124003453 (acessos do suporte) e as seções seguintes entram por elas. Só vale com a
+--     3383 aplicada (a função das oito fontes existe)
+DO $$
+DECLARE
+  v_def text := pg_catalog.pg_get_functiondef('public.exportar_dados_do_titular(uuid, text, text)'::regprocedure);
+  v_ancora text;
+BEGIN
+  IF pg_catalog.to_regprocedure('private.brizu_exportar_oito_fontes(uuid, uuid[])') IS NULL THEN
+    RETURN;
+  END IF;
+  FOREACH v_ancora IN ARRAY ARRAY['/* [encaixe:secao] */', '/* [encaixe:explicacao] */'] LOOP
+    PERFORM pg_temp.confere(
+      (pg_catalog.length(v_def) - pg_catalog.length(pg_catalog.replace(v_def, v_ancora, ''))) = pg_catalog.length(v_ancora),
+      'H2: a âncora ' || v_ancora || ' não aparece uma única vez na exportação');
+  END LOOP;
 END $$;
 
 ROLLBACK;
