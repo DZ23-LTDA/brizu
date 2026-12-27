@@ -78,7 +78,7 @@ const FRASE_DA_MARCA: [RegExp, string][] = [
   ],
   [
     /^o agendamento desta falta não é mais deste cliente/,
-    "O agendamento desta falta mudou de cliente ou de loja. Nada foi cobrado.",
+    "O agendamento desta falta mudou de cliente ou de estabelecimento. Nada foi cobrado.",
   ],
 ];
 

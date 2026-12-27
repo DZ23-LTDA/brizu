@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createServerFn } from "@tanstack/react-start";
 import { notFound, redirect } from "@tanstack/react-router";
-import { defaultSerovalPlugins } from "@tanstack/router-core";
+import { defaultSerovalPlugins } from "@tanstack/router-core/ssr/client";
 import { runWithStartContext } from "@tanstack/start-storage-context";
 import { toCrossJSONAsync } from "seroval";
 import ts from "typescript";
@@ -35,6 +35,7 @@ const registrado = () => log.mock.calls.flat().join("\n");
 async function pelaRede(
   erro: unknown,
   validar: (d: unknown) => unknown = (d) => d,
+  semLimpeza = false,
 ): Promise<{ erro: unknown; corpo: string }> {
   const fn = createServerFn({ method: "POST" }).validator(validar) as unknown as {
     handler: (
@@ -46,7 +47,10 @@ async function pelaRede(
   const { __executeServer } = fn.handler(chamada, async () => {
     throw erro;
   });
-  const startOptions = await startInstance.getOptions();
+  const opcoes = await startInstance.getOptions();
+  const startOptions = semLimpeza
+    ? { ...opcoes, functionMiddleware: opcoes.functionMiddleware?.slice(1) }
+    : opcoes;
   const r = await runWithStartContext(
     {
       startOptions,
@@ -65,17 +69,33 @@ async function pelaRede(
 }
 
 describe("erro de server function na resposta de rede", () => {
-  it.each([
+  const DO_BANCO: Array<[string, unknown]> = [
     ["o objeto do Supabase", doBanco],
     ["o mesmo como Error", Object.assign(new Error(doBanco.message), doBanco)],
     ["o detalhe dentro da mensagem", new Error(`falha ao gravar: ${doBanco.details}`)],
     ["o detalhe em português", new Error(`Não foi possível gravar: Key (email)=(${EMAIL})`)],
     ["texto solto", `Key (phone)=(${FONE})`],
-  ])("%s não chega ao navegador", async (_caso, erro) => {
+  ];
+  const SEGREDOS = [FONE, EMAIL, "Key (", "clients_shop", "duplicate"];
+
+  it("a prova usa os plugins que o servidor usa", () => {
+    expect(defaultSerovalPlugins.map((p) => p.tag)).toEqual([
+      "$TSR/Error",
+      "tss/RawStream",
+      "seroval/plugins/web/ReadableStream",
+    ]);
+  });
+
+  // contraprova: com os mesmos plugins e sem o primeiro middleware, o dado sai
+  it.each(DO_BANCO)("%s chegaria, sem a limpeza", async (_caso, erro) => {
+    const { corpo } = await pelaRede(erro, undefined, true);
+    expect(SEGREDOS.some((segredo) => corpo.includes(segredo))).toBe(true);
+  });
+
+  it.each(DO_BANCO)("%s não chega ao navegador", async (_caso, erro) => {
     const { corpo } = await pelaRede(erro);
     expect(corpo).not.toBe("");
-    for (const segredo of [FONE, EMAIL, "Key (", "clients_shop", "duplicate"])
-      expect(corpo).not.toContain(segredo);
+    for (const segredo of SEGREDOS) expect(corpo).not.toContain(segredo);
     expect(corpo).toContain(ERRO_PADRAO);
   });
 
