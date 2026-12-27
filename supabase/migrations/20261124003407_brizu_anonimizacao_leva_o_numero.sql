@@ -4,7 +4,8 @@
 BEGIN;
 SET LOCAL lock_timeout = '10s';
 
-CREATE FUNCTION pg_temp.trocar(_funcao regprocedure, _de text, _para text) RETURNS void
+-- OR REPLACE e o DROP no fim: o supabase db push aplica todas as migrações na mesma conexão
+CREATE OR REPLACE FUNCTION pg_temp.trocar(_funcao regprocedure, _de text, _para text) RETURNS void
 LANGUAGE plpgsql AS $$
 DECLARE
   v_def text := pg_get_functiondef(_funcao);
@@ -31,5 +32,7 @@ BEGIN
     RAISE EXCEPTION '3407: a lista da anonimização perdeu linhas';
   END IF;
 END $$;
+
+DROP FUNCTION pg_temp.trocar(regprocedure, text, text);
 
 COMMIT;

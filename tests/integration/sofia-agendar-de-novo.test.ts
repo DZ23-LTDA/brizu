@@ -8,6 +8,8 @@ const mundo = vi.hoisted(() => ({
   fichas: {} as Record<string, unknown>,
   consultas: [] as Array<[string, string, unknown]>,
   falha: false,
+  paradas: [] as Array<{ client_id: string; desde: string }>,
+  ocultos: [] as string[],
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => {
@@ -53,12 +55,17 @@ vi.mock("@/integrations/supabase/client.server", () => {
   return {
     supabaseAdmin: {
       from: tabela,
-      rpc: (_n: string, args: { _telefone: string }) => ({
-        maybeSingle: async () => ({
-          data: mundo.fichas[args._telefone] ?? { client_id: null, motivo: "sem_ficha" },
-          error: null,
-        }),
-      }),
+      rpc: (nome: string, args: { _telefone: string }) =>
+        nome === "brizu_fichas_a_conferir"
+          ? Promise.resolve({ data: mundo.paradas, error: null })
+          : nome === "brizu_horarios_a_conferir"
+            ? Promise.resolve({ data: mundo.ocultos, error: null })
+            : {
+                maybeSingle: async () => ({
+                  data: mundo.fichas[args._telefone] ?? { client_id: null, motivo: "sem_ficha" },
+                  error: null,
+                }),
+              },
     },
   };
 });
@@ -103,6 +110,8 @@ beforeEach(() => {
   livres.mockClear();
   mundo.consultas.length = 0;
   mundo.falha = false;
+  mundo.paradas = [];
+  mundo.ocultos = [];
   mundo.fichas = { [EU]: { client_id: "eu", client_name: "Ana" } };
   mundo.linhas = [feito("2026-12-03"), feito("2026-11-19")];
 });
@@ -133,6 +142,20 @@ describe("Sofia: agendar de novo", () => {
     mundo.linhas = [tarde("2026-12-04"), tarde("2026-11-20")];
     await pedir({ fuso: "America/Manaus" });
     expect(livres.mock.calls.slice(0, 2).map(([dia]) => dia)).toEqual(["2026-12-17", "2026-12-24"]);
+  });
+
+  it("número parado: não oferece o que era de quem usava antes", async () => {
+    mundo.paradas = [{ client_id: "eu", desde: "2026-09-01T00:00:00Z" }];
+    expect(await pedir()).toEqual({ ok: false, error: "sem_historico" });
+  });
+
+  it("atendimento de quem usava o número antes não vira sugestão", async () => {
+    mundo.linhas = [
+      feito("2026-12-10", { id: "de-antes", professional_id: "rui" }),
+      feito("2026-12-03", { id: "meu" }),
+    ];
+    mundo.ocultos = ["de-antes"];
+    expect(await pedir()).toMatchObject({ ok: true, profissional: mateo });
   });
 
   it("falha ao ler o histórico não se confunde com cliente novo", async () => {

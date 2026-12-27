@@ -218,7 +218,8 @@ CREATE TRIGGER zz_brizu_numero_da_ficha_trocado
   FOR EACH ROW EXECUTE FUNCTION private.brizu_numero_da_ficha_trocado();
 
 -- Duas funções vigentes ganham uma linha cada; a troca é por trecho e falha se o trecho não for o esperado.
-CREATE FUNCTION pg_temp.trocar(_funcao regprocedure, _de text, _para text) RETURNS void
+-- OR REPLACE e o DROP no fim: o supabase db push aplica todas as migrações na mesma conexão
+CREATE OR REPLACE FUNCTION pg_temp.trocar(_funcao regprocedure, _de text, _para text) RETURNS void
 LANGUAGE plpgsql AS $$
 DECLARE
   v_def text := pg_get_functiondef(_funcao);
@@ -244,5 +245,7 @@ SELECT pg_temp.trocar(
                                                    WHERE n.client_id = c.id
                                                      AND private.brizu_ficha_corte(c.id, _user_id) = ''-infinity''),
            ''confirmada_pelo_estabelecimento_em'',');
+
+DROP FUNCTION pg_temp.trocar(regprocedure, text, text);
 
 COMMIT;

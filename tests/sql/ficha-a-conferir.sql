@@ -221,4 +221,82 @@ BEGIN
   END;
 END $$;
 
+-- cada papel, um a um, nas três funções abertas para quem entrou na conta. Recusado, nada muda: nem a ficha, nem a
+-- conferência, nem o registro de auditoria
+DO $$
+DECLARE
+  v_dona constant uuid := gen_random_uuid(); v_outra_dona constant uuid := gen_random_uuid();
+  v_loja uuid; v_outra uuid; v_parada uuid; v_nova uuid; v_uid uuid; v_papel text; v_pode boolean; v_r text; v_antes text;
+  v_retrato constant text := 'SELECT concat_ws(''|'', to_jsonb(c)::text, (SELECT to_jsonb(n)::text FROM private.brizu_ficha_numero n
+      WHERE n.client_id = c.id), (SELECT count(*) FROM public.platform_audit_log l WHERE l.metadata ->> ''ficha_id'' = c.id::text))
+    FROM public.clients c WHERE c.id = $1';
+BEGIN
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO auth.users (id, email)
+  SELECT u, 'fc-papel-' || u || '@teste.invalid' FROM unnest(ARRAY[v_dona, v_outra_dona]) u;
+  INSERT INTO public.shops (owner_id, name, slug)
+  VALUES (v_dona, 'Estúdio FC papéis', 'prova-fcp-' || replace(v_dona::text, '-', '')) RETURNING id INTO v_loja;
+  INSERT INTO public.shops (owner_id, name, slug)
+  VALUES (v_outra_dona, 'Estúdio FC outro', 'prova-fco-' || replace(v_dona::text, '-', '')) RETURNING id INTO v_outra;
+  INSERT INTO public.clients (shop_id, name, phone, created_at)
+  VALUES (v_loja, 'PARADA', '11955550101', now() - interval '91 days') RETURNING id INTO v_parada;
+  INSERT INTO public.clients (shop_id, name, phone, created_at)
+  VALUES (v_loja, 'NOVA', '11955550102', now() - interval '10 days') RETURNING id INTO v_nova;
+  SET LOCAL session_replication_role = origin;
+
+  -- 'dona' é quem abriu o estabelecimento; 'owner' é a sócia
+  FOR v_papel, v_pode IN VALUES
+    ('dona', true), ('owner', true), ('admin', true), ('manager', true), ('reception', true),
+    ('professional', false), ('cliente', false), ('estranho', false), ('ex_membro', false), ('gerente_de_outro', false) LOOP
+    v_uid := CASE v_papel WHEN 'dona' THEN v_dona ELSE gen_random_uuid() END;
+    SET LOCAL session_replication_role = replica;
+    IF v_papel <> 'dona' THEN
+      INSERT INTO auth.users (id, email) VALUES (v_uid, 'fc-' || v_papel || '-' || v_uid || '@teste.invalid');
+    END IF;
+    IF v_papel IN ('owner', 'admin', 'manager', 'reception', 'professional') THEN
+      INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja, v_uid, v_papel::public.member_role);
+    ELSIF v_papel = 'gerente_de_outro' THEN
+      INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_outra, v_uid, 'manager');
+    ELSIF v_papel = 'cliente' THEN
+      INSERT INTO public.clients (shop_id, name, phone, auth_user_id) VALUES (v_loja, 'OUTRO CLIENTE', '11955550103', v_uid);
+    ELSIF v_papel = 'ex_membro' THEN
+      INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja, v_uid, 'manager');
+    END IF;
+    SET LOCAL session_replication_role = origin;
+    IF v_papel = 'ex_membro' THEN
+      -- a mesma pessoa via antes de sair: prova que é a saída que fecha
+      v_r := pg_temp.como(v_uid, format('SELECT public.brizu_numero_da_ficha(%L)->>''a_conferir''', v_parada));
+      IF v_r IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'gerente antes de sair: %', v_r; END IF;
+      SET LOCAL session_replication_role = replica;
+      DELETE FROM public.shop_members WHERE shop_id = v_loja AND user_id = v_uid;
+      SET LOCAL session_replication_role = origin;
+    END IF;
+
+    EXECUTE v_retrato INTO v_antes USING v_parada;
+    v_r := pg_temp.como(v_uid, format('SELECT public.brizu_numero_da_ficha(%L)->>''a_conferir''', v_parada));
+    IF v_r IS DISTINCT FROM CASE WHEN v_pode THEN 'true' END THEN RAISE EXCEPTION '% leu a ficha: %', v_papel, v_r; END IF;
+
+    -- quem não é da equipe recebe as duas: não descobre qual está parada
+    v_r := pg_temp.como(v_uid, format('SELECT string_agg(x::text, '','' ORDER BY x) FROM public.brizu_fichas_sem_nome_na_mensagem(ARRAY[%L, %L]::uuid[]) x', v_parada, v_nova));
+    IF v_r IS DISTINCT FROM CASE WHEN v_pode THEN v_parada::text
+         ELSE (SELECT string_agg(x::text, ',' ORDER BY x) FROM unnest(ARRAY[v_parada, v_nova]) x) END THEN
+      RAISE EXCEPTION '% recebeu na lista sem nome: %', v_papel, v_r;
+    END IF;
+
+    v_r := pg_temp.como(v_uid, format('SELECT public.brizu_confirmar_numero_da_ficha(%L)->>''a_conferir''', v_parada));
+    IF v_pode THEN
+      IF v_r IS DISTINCT FROM 'false' OR NOT EXISTS (
+           SELECT 1 FROM private.brizu_ficha_numero n WHERE n.client_id = v_parada AND n.confirmado_por = v_uid) THEN
+        RAISE EXCEPTION '% não confirmou: %', v_papel, v_r;
+      END IF;
+      DELETE FROM private.brizu_ficha_numero WHERE client_id = v_parada;
+      PERFORM pg_temp.confere('volta a esperar conferência para o próximo papel', v_parada, true);
+    ELSE
+      IF v_r IS DISTINCT FROM 'ERRO 42501' THEN RAISE EXCEPTION '% confirmou: %', v_papel, v_r; END IF;
+      EXECUTE v_retrato INTO v_r USING v_parada;
+      IF v_r IS DISTINCT FROM v_antes THEN RAISE EXCEPTION '% não pode, mas mudou: % -> %', v_papel, v_antes, v_r; END IF;
+    END IF;
+  END LOOP;
+END $$;
+
 ROLLBACK;
