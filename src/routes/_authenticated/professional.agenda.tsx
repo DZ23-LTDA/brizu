@@ -349,7 +349,7 @@ function ProAgenda() {
 
   function descricaoDoAtendimento(a: Appt): string {
     const servico = a.service_id ? names[`s:${a.service_id}`] : undefined;
-    return `${nomeDoCliente(a)} às ${horarioNaLoja(a.starts_at, shop?.timezone)}${servico ? ` (${servico})` : ""}`;
+    return `${nomeDoCliente(a)} às ${horarioNaLoja(a.starts_at, relogioDaLoja(shop))}${servico ? ` (${servico})` : ""}`;
   }
 
   function nomeDoCliente(a: Appt): string {
