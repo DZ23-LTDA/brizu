@@ -877,6 +877,8 @@ function ServiceForm({
           {...register("preco_tipo", {
             onChange: (e: { target: { value: string } }) => {
               if (e.target.value === "a_combinar") setValue("price", 0);
+              // o zero de "A combinar" não fica para trás: viraria serviço grátis sem ninguém reparar
+              else if (precoTipo === "a_combinar") setValue("price", Number.NaN);
             },
           })}
           aria-describedby={precoTipo === "fixo" ? undefined : "service-preco-tipo-ajuda"}

@@ -109,6 +109,30 @@ describe("Serviços: sugestões na lista vazia", () => {
     );
   });
 
+  it("sair de A combinar pede o preço de novo, em vez de salvar de graça", async () => {
+    await abrir();
+    fireEvent.click(screen.getByRole("button", { name: "Manicure · 45 min" }));
+    const tipo = screen.getByLabelText("Como o preço aparece");
+    fireEvent.change(tipo, { target: { value: "a_combinar" } });
+    await waitFor(() => expect(screen.queryByLabelText("Preço (R$)")).toBeNull());
+    fireEvent.change(tipo, { target: { value: "fixo" } });
+    await waitFor(() => expect(valor("Preço (R$)")).toBe(""));
+    await salvar();
+    await screen.findByText("Informe o preço (use 0 se o serviço for gratuito).");
+    expect(mocks.inserir).not.toHaveBeenCalled();
+
+    // "A combinar" continua salvando sem pedir preço
+    fireEvent.change(tipo, { target: { value: "a_combinar" } });
+    await waitFor(() => expect(screen.queryByLabelText("Preço (R$)")).toBeNull());
+    await salvar();
+    await waitFor(() =>
+      expect(mocks.inserir).toHaveBeenCalledWith(
+        "services",
+        expect.objectContaining({ price: 0, preco_tipo: "a_combinar" }),
+      ),
+    );
+  });
+
   it("fechar e abrir em Novo não traz a sugestão de antes", async () => {
     await abrir();
     fireEvent.click(screen.getByRole("button", { name: "Manicure · 45 min" }));
