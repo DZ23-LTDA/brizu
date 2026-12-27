@@ -2948,6 +2948,24 @@ e gerente não mudam. Aplicar depois da 003176; não muda tela nem permissão.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003444-desfaz-ficha-prazo-do-profissional.sql`, antes do
   rollback da 003176.
 
+### 1.200 A anotação do horário sai da API, parte A (migração 003460, R64)
+
+A anotação interna do horário (motivo do cancelamento, sessão paga por pacote, texto da equipe) podia ser lida pela API
+pelo cliente dono do horário e pelo profissional. Agora só o servidor lê. As outras colunas não mudam, nem o tempo real.
+
+- **Ordem: primeiro o aplicativo, depois a migração.** O aplicativo anterior pede essa coluna na agenda do profissional.
+  Se a migração entrar antes, essa tela mostra erro para todos os profissionais até o aplicativo novo subir.
+- **Quem estava com o aplicativo aberto** desde antes da publicação vê, na agenda do profissional, "Não foi possível
+  carregar a sua agenda. Confira a conexão." O botão "Tentar de novo" não resolve: é preciso recarregar a página (ou
+  fechar e abrir o aplicativo). Nenhum horário se perde. Avise os profissionais, e prefira uma hora sem atendimento.
+- **Depois da migração:** o passo 200 do `pos-voo-migracoes.sql` responde `ok`.
+- **Coluna nova em `appointments`:** precisa de `GRANT SELECT (coluna) ... TO authenticated` na migração que a cria. Sem
+  isso, a tela que a pede mostra erro, e o passo 200 bloqueia.
+- **Falta a parte B:** a sessão de suporte ainda lê pela API a observação da fila de espera. O item 1.200 só fecha com ela,
+  depois da migração 003453.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003460-desfaz-anotacao-do-horario-so-no-servidor.sql`; o cliente volta a
+  ler a anotação pela API.
+
 ### 1.136 A função dos serviços prontos sai (migração 003398, R62)
 
 `ensure_shop_defaults` criava "Corte" e "Barba" a R$ 0,00 e um "Profissional da casa", em qualquer ramo. Nada a chama.

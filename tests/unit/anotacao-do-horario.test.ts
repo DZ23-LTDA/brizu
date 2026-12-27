@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -91,5 +92,20 @@ describe("a anotação do horário só no servidor", () => {
     [`db.from("appointments").select("id", { count: "exact" });\n`],
   ])("não confunde %j com a anotação do horário", (codigo) => {
     expect(pedeAAnotacao(codigo)).toBe(false);
+  });
+
+  it("coluna criada depois da 003460 vem com a permissão de leitura na mesma migração", () => {
+    const pasta = "supabase/migrations";
+    const semPermissao = readdirSync(pasta)
+      .filter((f) => f > "20261124003461")
+      .flatMap((f) => {
+        const sql = readFileSync(join(pasta, f), "utf8");
+        const cria =
+          /ALTER TABLE\s+(?:IF EXISTS\s+)?(?:ONLY\s+)?public\.appointments\b[^;]*?\bADD COLUMN\b/i;
+        const permite =
+          /GRANT SELECT\s*\([^)]*\)\s*ON\s+(?:TABLE\s+)?public\.appointments\s+TO\s+authenticated/i;
+        return cria.test(sql) && !permite.test(sql) ? [f] : [];
+      });
+    expect(semPermissao).toEqual([]);
   });
 });

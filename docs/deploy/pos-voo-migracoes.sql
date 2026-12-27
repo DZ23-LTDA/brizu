@@ -1613,3 +1613,22 @@ select case
            coalesce(has_function_privilege('authenticated',
              to_regprocedure('private.brizu_emitente(uuid)'), 'EXECUTE'), false) as ajudante
   ) passo167;
+
+-- 200) TRAVA: a anotação do horário fora da API (20261124003460, roteiro item 1.200, parte A). Dá ERRO se authenticated ou anon
+--      lê appointments.notes, se o servidor deixou de ler, ou se alguma outra coluna ficou sem leitura (coluna nova sem GRANT:
+--      a tela que a pede mostra erro).
+select case when not aberta and servidor and faltam is null
+            then 'ok: anotação do horário só no servidor; as outras colunas continuam lendo'
+            else ('BLOQUEADOR anotação do horário: aberta=' || aberta || ' servidor=' || servidor
+                  || ' colunas sem leitura=' || coalesce(faltam, 'nenhuma'))::int::text
+       end as resultado
+  from (
+    select has_column_privilege('authenticated', 'public.appointments', 'notes', 'SELECT')
+             or has_any_column_privilege('anon', 'public.appointments', 'SELECT') as aberta,
+           has_column_privilege('service_role', 'public.appointments', 'notes', 'SELECT') as servidor,
+           (select string_agg(a.attname, ', ' order by a.attnum)
+              from pg_attribute a
+             where a.attrelid = 'public.appointments'::regclass and a.attnum > 0 and not a.attisdropped
+               and a.attname <> 'notes'
+               and not has_column_privilege('authenticated', a.attrelid, a.attnum, 'SELECT')) as faltam
+  ) passo200;

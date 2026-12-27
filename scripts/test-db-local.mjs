@@ -354,6 +354,8 @@ const USUARIO = new Map([
   ["tests/sql/exportar-clientes.sql", "supabase_admin"],
   // ramo-por-papel: quem muda e quem confirma o ramo, nos nove papéis (20261124003451), via authenticator
   ["tests/sql/ramo-por-papel.sql", "supabase_admin"],
+  // anotacao-do-horario: a anotação interna fora da API e do tempo real (20261124003460)
+  ["tests/sql/anotacao-do-horario.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,
   // R24), a matriz em tests/fixtures/matriz-de-papeis.json, via authenticator
   ["tests/sql/matriz-de-papeis.sql", "supabase_admin"],

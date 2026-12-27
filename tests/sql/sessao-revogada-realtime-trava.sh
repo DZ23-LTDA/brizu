@@ -105,6 +105,10 @@ LIGADOS=$($DB -c "select private.brizu_realtime_ligar_gatilhos()" 2>/dev/null | 
 SAIDA=$($DBA < "$RAIZ/tests/sql/sessao-revogada-realtime.sql" 2>&1) || { echo "$SAIDA" | tail -5; echo "FALHOU: a prova SQL do Realtime"; exit 1; }
 echo "$SAIDA" | grep -q "OK: Realtime corta a sessão apagada" || { echo "$SAIDA" | tail -5; echo "FALHOU: a prova SQL do Realtime não chegou ao fim"; exit 1; }
 echo "ok: prova SQL do Realtime (inscrição recusada, apagada e fora do apply_rls)"
+# com a tabela do Realtime de pé, o tempo real da agenda também é conferido (20261124003460)
+SAIDA=$($DBA < "$RAIZ/tests/sql/anotacao-do-horario.sql" 2>&1) || { echo "$SAIDA" | tail -5; echo "FALHOU: a anotação do horário no tempo real"; exit 1; }
+echo "$SAIDA" | grep -q "OK: tempo real do horário sem a anotação" || { echo "$SAIDA" | tail -5; echo "FALHOU: a prova da anotação no tempo real não rodou"; exit 1; }
+echo "ok: tempo real do horário sem a anotação interna"
 
 $DB <<SQL >/dev/null
 insert into auth.users (id, instance_id, aud, role, email)

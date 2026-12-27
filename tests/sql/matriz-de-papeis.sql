@@ -213,7 +213,7 @@ END $$;
 -- tem papel, um "negou" vem da RLS ou da checagem da RPC, nunca de GRANT faltando
 DO $$
 BEGIN
-  IF NOT (has_table_privilege('authenticated', 'public.appointments', 'SELECT')
+  IF NOT (has_column_privilege('authenticated', 'public.appointments', 'price', 'SELECT')
       AND has_table_privilege('authenticated', 'public.barber_no_show_events', 'SELECT')
       AND has_table_privilege('authenticated', 'public.commissions', 'SELECT')
       AND has_table_privilege('authenticated', 'public.finance_entries', 'SELECT')
