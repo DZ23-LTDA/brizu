@@ -4,6 +4,7 @@ import { Loader2, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
+import { AcessosDoSuporte } from "@/components/conta/acessos-do-suporte";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
@@ -37,6 +38,8 @@ function ResetPasswordPage() {
   const [pw1, setPw1] = useState("");
   const [pw2, setPw2] = useState("");
   const [busy, setBusy] = useState(false);
+  // o Auth responde a trava do suporte com um erro genérico: depois de falhar, a tela confere se é ela
+  const [falhou, setFalhou] = useState(false);
   const [done, setDone] = useState(false);
   // aberta com a sessão antiga (aparelho esquecido, sessão roubada): entrar de novo antes de trocar.
   const [entrarDeNovo, setEntrarDeNovo] = useState(false);
@@ -128,6 +131,7 @@ function ResetPasswordPage() {
       }
       if (error?.code === "current_password_required") setPedeAtual(true);
       if (error) {
+        setFalhou(true);
         toast.error(
           mensagemDeErroParaTela(error, "Não foi possível trocar a senha. Tente de novo."),
         );
@@ -236,6 +240,7 @@ function ResetPasswordPage() {
             </div>
           ) : (
             <form onSubmit={onSubmit} className="mt-6 grid gap-4">
+              {falhou ? <AcessosDoSuporte soAberto /> : null}
               {pedeAtual && (
                 <div className="grid gap-2">
                   <Label htmlFor="senha-atual">Senha atual</Label>

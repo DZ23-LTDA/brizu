@@ -16,6 +16,7 @@ const auth = vi.hoisted(() => ({
   verifyOtp: vi.fn<(params: { phone: string; token: string; type: string }) => Promise<Resposta>>(),
 }));
 
+vi.mock("@/components/conta/acessos-do-suporte", () => ({ AcessosDoSuporte: () => null }));
 vi.mock("@/integrations/supabase/client", () => ({
   // o aparelho é da conta (3497)
   supabase: { auth, rpc: () => Promise.resolve({ data: true, error: null }) },

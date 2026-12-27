@@ -202,12 +202,15 @@ describe("a auditoria e a segurança mostram o que aconteceu", () => {
     banco({
       platform_audit_log: [
         evento(1, "user.banned"),
-        evento(2, "user.impersonated"),
+        evento(2, "support.session_opened"),
         ...Array.from({ length: 400 }, (_, i) => evento(10 + i, "whatsapp.reset_status")),
       ],
     });
     const r = await chamar(ops.platformSecurityOverview);
-    expect(r.sensitive.map((e: Linha) => e.action)).toEqual(["user.impersonated", "user.banned"]);
+    expect(r.sensitive.map((e: Linha) => e.action)).toEqual([
+      "support.session_opened",
+      "user.banned",
+    ]);
     expect(r.totals).toMatchObject({ events: 402, sensitive: 2 });
     // só as colunas que a tela mostra: nada de motivo, metadados ou navegador da pessoa
     expect(Object.keys(r.sensitive[0]).sort()).toEqual(
@@ -256,7 +259,7 @@ describe("leitura que falha nunca vira vazio ou zero", () => {
     user_roles: [],
     plan_entitlements: [],
   };
-  const rpc = { brizu_uso_das_licencas: () => [] };
+  const rpc = { brizu_uso_das_licencas: () => [], brizu_acessos_sem_o_suporte: () => [] };
   const CASOS: Array<[string, unknown, string[], Linha]> = [
     ["Sofia", ops.platformSofiaOverview, ["shops", "sofia_threads", "sofia_actions"], {}],
     [
@@ -287,6 +290,33 @@ describe("leitura que falha nunca vira vazio ou zero", () => {
       banco(TABELAS, { rpc, erros: { [`${t}.select`]: { message: "caiu" } } });
       await expect(chamar(fn, data), t).rejects.toThrow();
     }
+  });
+
+  it("último acesso: vale o da pessoa, não a entrada do suporte (item 1.165)", async () => {
+    const doSuporte = "2026-12-20T10:00:00Z";
+    paginas = [[{ id: ALVO, email: "a@teste.invalid", last_sign_in_at: doSuporte }]];
+    const visto = async (daPessoa: string | null) => {
+      banco(TABELAS, {
+        rpc: {
+          brizu_acessos_sem_o_suporte: () => ({
+            data: [{ user_id: ALVO, ultimo_acesso: daPessoa }],
+            error: null,
+          }),
+        },
+      });
+      const { users: lista } = (await chamar(users.platformListUsers, {})) as unknown as {
+        users: Array<{ last_sign_in_at: string | null }>;
+      };
+      return lista[0].last_sign_in_at;
+    };
+    expect(await visto("2026-11-01T10:00:00Z")).toBe("2026-11-01T10:00:00Z");
+    // nunca entrou: a lista diz isso, em vez da hora em que o suporte entrou
+    expect(await visto(null)).toBeNull();
+    paginas = [[{ id: ALVO, email: "a@teste.invalid" }]];
+    banco(TABELAS, {
+      rpc: { brizu_acessos_sem_o_suporte: () => ({ data: null, error: { message: "caiu" } }) },
+    });
+    await expect(chamar(users.platformListUsers, {})).rejects.toThrow("últimos acessos");
   });
 
   it("licenças: a contagem do banco falhou", async () => {

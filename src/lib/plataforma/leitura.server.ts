@@ -36,6 +36,17 @@ export async function todasAsContas(admin: SupabaseClient<Database>): Promise<Us
   }
 }
 
+/**
+ * O último acesso da própria pessoa: a entrada do suporte também conta como acesso no Auth, e a lista diria que a
+ * pessoa entrou quando ela não entrou.
+ */
+export async function ultimoAcesso(admin: SupabaseClient<Database>) {
+  const trocados = lido(await admin.rpc("brizu_acessos_sem_o_suporte"), "os últimos acessos");
+  const daPessoa = new Map(trocados.map((t) => [t.user_id, t.ultimo_acesso]));
+  return (conta: Pick<User, "id" | "last_sign_in_at">) =>
+    daPessoa.has(conta.id) ? (daPessoa.get(conta.id) ?? null) : (conta.last_sign_in_at ?? null);
+}
+
 /** Totais da plataforma para a Sofia. Só depois de conferido o super_admin com o segundo fator. */
 export async function totaisDaPlataforma(admin: SupabaseClient<Database>) {
   const [lojas, profissionais, contas] = await Promise.all([

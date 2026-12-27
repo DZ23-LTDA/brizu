@@ -40,6 +40,15 @@ const FUNCAO_SEM_SESSAO = comPasta(LIB, {
   "conta/passkeys.functions.ts#beginPasskeyAuthentication": "é o login; limite por IP",
   "conta/passkeys.functions.ts#finishPasskeyAuthentication":
     "é o login; só passa com a assinatura da passkey",
+  // resgate: quem pede perdeu a entrada. Nenhuma diz se a conta existe
+  "conta/resgate.functions.ts#pedirResgate":
+    "só abre o pedido, que a plataforma analisa; limite por IP e por caixa",
+  "conta/resgate.functions.ts#confirmarPedidoDeResgate":
+    "o código enviado ao e-mail novo é a credencial; limite por IP",
+  "conta/resgate.functions.ts#cancelarResgatePeloAviso":
+    "o link assinado do aviso é a credencial; limite por IP",
+  "conta/resgate.functions.ts#concluirResgate":
+    "o link do pedido liberado é a credencial; limite por IP",
   // a sessão existe, mas ainda deve o segundo fator (requireSessaoNaEntrada)
   "conta/segundo-fator.functions.ts#situacaoDaEntrada":
     "é a entrada: diz qual fator falta, com o e-mail mascarado",
@@ -204,8 +213,23 @@ const CHAVE_SEM_LOJA_NEM_PAPEL: Record<string, string> = {
     "lgpd/pedidos.functions.ts#meusPedidosLgpd": "pedidos da conta da sessão",
     "plataforma/exclusao-de-conta.functions.ts#excluirMinhaConta":
       "só a conta da sessão; login recente",
+    "plataforma/suporte-na-conta.functions.ts#suportesDaMinhaConta":
+      "acessos à conta da sessão, ou ao estabelecimento dela",
+
+    // resgate: não há sessão, e quem confere é a função do banco, pelo resumo do código ou do link
+    "conta/resgate.functions.ts#pedirResgate": "só abre o pedido, que a plataforma analisa",
+    "conta/resgate.functions.ts#confirmarPedidoDeResgate":
+      "o banco exige o código enviado ao e-mail novo",
+    "conta/resgate.functions.ts#cancelarResgatePeloAviso":
+      "a assinatura do link diz qual pedido e quem foi avisado",
+    "conta/resgate.functions.ts#concluirResgate":
+      "o banco exige o link de um pedido liberado e no prazo, e diz qual é a conta",
 
     // quem confere é a função do banco, com o id da sessão
+    "plataforma/suporte-na-conta.functions.ts#encerrarSuporteDaMinhaConta":
+      "o banco exige que o acesso seja à conta da pessoa ou ao estabelecimento dela",
+    "plataforma/suporte-na-conta.functions.ts#sairDoSuporte":
+      "o acesso é o desta sessão, dito pelo banco",
     "agenda-v2.functions.ts#createRecurringAppointments":
       "brizu_criar_recorrencia confere com a sessão; a chave só marca a oportunidade depois",
     "lgpd/pedidos.functions.ts#pedirExclusaoNaLoja": "o banco exige que a ficha seja da pessoa",
@@ -331,7 +355,7 @@ const NAO_CONFERE_QUEM_PEDE: Record<string, string> = {
  * Quantas portas a varredura achou em 26/12/2026. Só baixe junto com a remoção de uma porta: número menor
  * sem isso quer dizer que a varredura deixou de enxergar um formato novo.
  */
-const MINIMO = { funcao: 251, rota: 108 };
+const MINIMO = { funcao: 254, rota: 108 };
 
 const ehPublica = (p: Porta) => p.arquivo.startsWith(`${API}public/`);
 const ehRotina = (p: Porta) =>

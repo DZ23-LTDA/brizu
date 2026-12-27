@@ -45,7 +45,10 @@ vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: async () => ({ allowed: true }),
   getClientIp: () => "1.1.1.1",
 }));
-vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/integrations/supabase/auth-middleware", () => ({
+  requireSupabaseAuth: {},
+  requireSupabaseAuthOuSuporte: {},
+}));
 vi.mock("@/lib/infra/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));

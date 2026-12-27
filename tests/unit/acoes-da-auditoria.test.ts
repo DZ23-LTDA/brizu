@@ -134,7 +134,7 @@ describe("ações da auditoria", () => {
   });
 
   it("banir, entrar na conta de alguém e mexer em funções são sensíveis", () => {
-    for (const a of ["user.banned", "user.impersonated", "user.role_granted", "sofia.pause"]) {
+    for (const a of ["user.banned", "support.session_opened", "user.role_granted", "sofia.pause"]) {
       expect(ACOES_SENSIVEIS).toContain(a);
     }
     expect(rotuloDaAcao("user.banned")).toBe("Conta bloqueada");

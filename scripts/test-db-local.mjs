@@ -304,6 +304,8 @@ const USUARIO = new Map([
   ["tests/sql/sessao-revogada-realtime.sql", "supabase_admin"],
   // sessao-de-conta-bloqueada: bloqueada ou excluída não usa o token que já tinha, nos quatro caminhos (3381)
   ["tests/sql/sessao-de-conta-bloqueada.sql", "supabase_admin"],
+  // sessao-de-suporte: a equipe do Brizu na conta de outra pessoa só alcança o que foi liberado (3453)
+  ["tests/sql/sessao-de-suporte.sql", "supabase_admin"],
   // whatsapp-prova-telefone: o código do WhatsApp prova o número; ficha parada não liga (2870)
   ["tests/sql/whatsapp-prova-telefone.sql", "supabase_admin"],
   // idade-e-limpeza-da-sofia: idade máxima da fila, reentrega sem resposta dupla e
@@ -1060,6 +1062,10 @@ if (!filtro || "paridade".includes(filtro)) {
       .split("\n")
       .filter(Boolean),
   );
+  // brizu_no_suporte nasce por private.brizu_suporte_fechar_tabelas(), em toda tabela que tem política: quem confere a
+  // lista é tests/sql/sessao-de-suporte.sql
+  for (const lista of [politicas, polBanco])
+    for (const k of lista) if (k.endsWith("|brizu_no_suporte")) lista.delete(k);
 
   const cria = new RegExp(
     String.raw`\bcreate\s+(?:unlogged\s+)?table\s+(?:if\s+not\s+exists\s+)?(${idRe})`,

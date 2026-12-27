@@ -262,7 +262,7 @@ describe("leitor público (arquivos que rodam também no navegador)", () => {
     );
     expect(consumidores.sort()).toEqual(
       [
-        "src/integrations/supabase/auth-middleware.ts",
+        "src/lib/conta/contexto-da-sessao.server.ts",
         "src/integrations/supabase/client.ts",
         // só SUPABASE_URL, com o mesmo fallback do client.ts: a URL pública da foto própria
         "src/lib/conta/foto-de-perfil-url.ts",

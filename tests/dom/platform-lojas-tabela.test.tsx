@@ -46,7 +46,6 @@ vi.mock("@/lib/plataforma/platform-shops.functions", () => ({
   platformSuspendShop: vi.fn(),
   platformReactivateShop: vi.fn(),
   platformChangeShopPlan: vi.fn(),
-  platformImpersonateShopOwner: vi.fn(),
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 

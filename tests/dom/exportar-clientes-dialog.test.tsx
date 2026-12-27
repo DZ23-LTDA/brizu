@@ -114,6 +114,17 @@ describe("exportar clientes", () => {
     expect(mocks.baixar).not.toHaveBeenCalled();
   });
 
+  it("ATAQUE: no acesso do suporte nada é baixado, e a tela não manda entrar de novo", async () => {
+    exportar = { data: null, error: { code: "PT403", message: "suporte_nao_pode" } };
+    abrir();
+    baixar();
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "O acesso do suporte não permite fazer isso.",
+    );
+    expect(mocks.baixar).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: /entrar de novo/i })).toBeNull();
+  });
+
   it("mostra quem exportou, quando e quantos", async () => {
     feitas = {
       data: [

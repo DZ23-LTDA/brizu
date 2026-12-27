@@ -215,7 +215,7 @@ BEGIN
   END IF;
   IF EXISTS (
     SELECT 1 FROM pg_policies
-     WHERE schemaname = 'public' AND tablename = 'marketplace_analytics' AND cmd <> 'SELECT'
+     WHERE schemaname = 'public' AND tablename = 'marketplace_analytics' AND permissive = 'PERMISSIVE' AND cmd <> 'SELECT'
   ) THEN
     RAISE EXCEPTION 'FALHOU: sobrou política de escrita na marketplace_analytics';
   END IF;

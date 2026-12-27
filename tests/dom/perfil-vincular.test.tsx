@@ -87,6 +87,9 @@ vi.mock("@/components/conta/trocar-telefone", () => ({
   },
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("@/components/conta/cartao-acessos-do-suporte", () => ({
+  CartaoAcessosDoSuporte: () => null,
+}));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: Record<string, unknown>) => opcoes,
 }));

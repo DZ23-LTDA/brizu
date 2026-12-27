@@ -3,7 +3,10 @@ import { logger } from "@/lib/infra/logger";
 // Sprint 3 — Agenda V2: blocks, recurrence, check-in, conflict checking.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  requireSupabaseAuth,
+  requireSupabaseAuthOuSuporte,
+} from "@/integrations/supabase/auth-middleware";
 import {
   ERRO_DURACAO,
   ERRO_HORA_FINAL,
@@ -33,7 +36,7 @@ const PAGINA_DE_BLOQUEIOS = 1000;
 const MAXIMO_DE_PAGINAS = 20;
 
 export const listScheduleBlocks = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuthOuSuporte])
   .validator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const pagina = (n: number) =>

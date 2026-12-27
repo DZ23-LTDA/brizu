@@ -27,6 +27,7 @@ import "../styles.css";
 import { reportLovableError } from "../lib/infra/lovable-error-reporting";
 import { AvisosSobDemanda } from "@/components/avisos-sob-demanda";
 import { AvisoSemConexao } from "@/components/pwa/AvisoSemConexao";
+import { FaixaDoSuporteSobDemanda } from "@/components/conta/faixa-do-suporte-sob-demanda";
 import { COR_DA_BARRA, MEDIA_DA_BARRA, MEDIA_DESLIGADA } from "@/lib/comum/tema-cor";
 import { NativeShell } from "@/components/mobile/native-shell";
 import { EnfeitesSobDemanda } from "@/components/enfeites-sob-demanda";
@@ -323,12 +324,17 @@ function CarregadorDeFontes() {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  // lá a faixa vem depois do link de pular, que é o primeiro item focável
+  const naAreaLogada = useRouterState({
+    select: (estado) => estado.matches.some((m) => m.routeId === "/_authenticated"),
+  });
 
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider defaultTheme="dark">
         <CarregadorDeFontes />
         <AvisoSemConexao />
+        {!naAreaLogada && <FaixaDoSuporteSobDemanda />}
         <Outlet />
         <AvisosSobDemanda richColors position="top-right" containerAriaLabel="Avisos" />
         {/* instalar o app, versão nova e WhatsApp: num momento ocioso, fora da entrada */}

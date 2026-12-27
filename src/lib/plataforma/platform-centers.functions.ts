@@ -5,7 +5,7 @@ import { z } from "zod";
 import { logger } from "@/lib/infra/logger";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logPlatformAudit } from "@/lib/plataforma/platform-audit.server";
-import { lido, todasAsContas } from "@/lib/plataforma/leitura.server";
+import { lido, todasAsContas, ultimoAcesso } from "@/lib/plataforma/leitura.server";
 import { filtroContemTexto } from "@/lib/comum/busca-segura";
 
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
@@ -83,8 +83,9 @@ export const platformListShopsEnriched = createServerFn({ method: "POST" })
         .filter((r) => r.shop_id === sid)
         .reduce((s: number, r) => s + (r.amount_cents || 0), 0);
 
+    const acessoDe = await ultimoAcesso(supabaseAdmin);
     const ownerMap = new Map(
-      owners.map((u) => [u.id, { email: u.email, last_sign_in_at: u.last_sign_in_at }]),
+      owners.map((u) => [u.id, { email: u.email, last_sign_in_at: acessoDe(u) }]),
     );
 
     return {
@@ -181,7 +182,8 @@ export const platformCustomerSuccess = createServerFn({ method: "GET" })
     lido(apptsR, "os agendamentos").forEach((a) =>
       apptsByShop.set(a.shop_id, (apptsByShop.get(a.shop_id) ?? 0) + 1),
     );
-    const userMap = new Map(users.map((u) => [u.id, u]));
+    const acessoDe = await ultimoAcesso(supabaseAdmin);
+    const userMap = new Map(users.map((u) => [u.id, { ...u, last_sign_in_at: acessoDe(u) }]));
 
     const trials = shops.filter(
       (s) => s.plan_status === "trialing" || (s.trial_ends_at && new Date(s.trial_ends_at) > now),

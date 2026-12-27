@@ -26,6 +26,9 @@ vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
 vi.mock("@/lib/conta/trocar-telefone.functions", () => ({ numeroServeParaTroca: numeroServe }));
 const aviso = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({ toast: { warning: aviso } }));
+vi.mock("@/components/conta/acessos-do-suporte", () => ({
+  AcessosDoSuporte: () => <section aria-label="Suporte na conta agora" />,
+}));
 
 import { TrocarTelefone } from "@/components/conta/trocar-telefone";
 import {
@@ -331,6 +334,17 @@ describe("Trocar telefone: respostas inesperadas do Auth", () => {
     soltar(pendente("5561987654321"));
     expect(await screen.findByLabelText("Código do SMS")).toBeTruthy();
     expect(auth.updateUser).toHaveBeenCalledTimes(1);
+  });
+
+  it("o Auth recusou sem dizer por quê: a tela confere se é o suporte que está na conta", async () => {
+    auth.updateUser.mockResolvedValue({
+      data: { user: null },
+      error: { status: 500, code: "unexpected_failure" },
+    });
+    renderizar();
+    expect(screen.queryByLabelText("Suporte na conta agora")).toBeNull();
+    digitarNumero("61987654321");
+    expect(await screen.findByLabelText("Suporte na conta agora")).toBeTruthy();
   });
 
   it("rede caiu ao pedir o SMS: frase de indisponível e o botão volta", async () => {

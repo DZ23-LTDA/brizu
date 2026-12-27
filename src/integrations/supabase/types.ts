@@ -17812,6 +17812,53 @@ export type Database = {
           stripe_ligada: boolean
         }[]
       }
+      brizu_estado_da_sessao: { Args: never; Returns: string }
+      brizu_acessos_sem_o_suporte: {
+        Args: Record<PropertyKey, never>;
+        Returns: { user_id: string; ultimo_acesso: string | null }[];
+      };
+      brizu_suporte_da_conta: {
+        Args: { _quem: string }
+        Returns: {
+          aberta: boolean
+          criada_em: string
+          encerrada_em: string | null
+          id: string
+          loja: string | null
+          motivo: string
+          na_minha_conta: boolean
+          vale_ate: string
+        }[]
+      }
+      brizu_suporte_encerrar: {
+        Args: { _id: string; _pelo_suporte?: boolean; _quem: string }
+        Returns: boolean
+      }
+      brizu_suporte_ligar: {
+        Args: { _id: string; _sessao: string }
+        Returns: string
+      }
+      brizu_suporte_preparar: {
+        Args: {
+          _ator: string
+          _ator_sessao: string
+          _ip?: string
+          _loja: string | null
+          _motivo: string
+          _navegador?: string
+          _usuario: string
+        }
+        Returns: Json
+      }
+      brizu_suporte_situacao: {
+        Args: never
+        Returns: {
+          id: string
+          loja: string | null
+          loja_id: string | null
+          vale_ate: string
+        }[]
+      }
       brizu_situacao_do_teste_gratis: {
         Args: { _shop_id: string }
         Returns: string | null

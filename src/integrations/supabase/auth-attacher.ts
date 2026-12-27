@@ -1,6 +1,7 @@
 // Mantido à mão desde a fatia 3 da hidratação do /agendar: o cliente vem de
 // client-sob-demanda (tests/unit/cliente-fora-da-carga-inicial.test.ts confere).
 import { createMiddleware } from "@tanstack/react-start";
+import { CHAVE_DO_SUPORTE, emSuporte } from "@/lib/conta/aba-do-suporte";
 import {
   FALTA_SEGUNDO_FATOR,
   sessaoAcabouNoAuth,
@@ -53,6 +54,8 @@ function chaveDaSessao(): RegExp {
 /** Há sessão deste projeto guardada no navegador? "ilegivel" se o armazenamento falhar. */
 export function sessaoGuardada(): "sim" | "nao" | "ilegivel" {
   try {
+    // na aba do suporte só vale a sessão dela: nunca a de quem abriu
+    if (emSuporte()) return window.sessionStorage.getItem(CHAVE_DO_SUPORTE) ? "sim" : "nao";
     const chave = chaveDaSessao();
     for (let i = 0; i < window.localStorage.length; i++) {
       if (chave.test(window.localStorage.key(i) ?? "")) return "sim";

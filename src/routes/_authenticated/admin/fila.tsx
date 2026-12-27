@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { SimpleCrud } from "@/components/admin/simple-crud";
+import { emSuporte, OBSERVACAO_OCULTA } from "@/lib/conta/aba-do-suporte";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -82,10 +83,11 @@ function FilaPage() {
     );
   }
 
+  const suporte = emSuporte();
   return (
     <SimpleCrud
       title="Lista de espera / Fila"
-      description="Clientes aguardando vaga em horários ocupados."
+      description={`Clientes aguardando vaga em horários ocupados.${suporte ? ` ${OBSERVACAO_OCULTA}.` : ""}`}
       table="barber_waiting_list"
       orderBy={{ column: "created_at", ascending: true }}
       defaults={{ status: "waiting" }}
@@ -99,7 +101,7 @@ function FilaPage() {
         },
         { name: "window_start", label: "Janela início", type: "datetime", required: true },
         { name: "window_end", label: "Janela fim", type: "datetime", required: true },
-        { name: "notes", label: "Observações", type: "textarea" },
+        ...(suporte ? [] : [{ name: "notes", label: "Observações", type: "textarea" } as const]),
         {
           name: "status",
           label: "Status",

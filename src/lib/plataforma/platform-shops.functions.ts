@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { comAuditoriaAntes, logPlatformAudit } from "@/lib/plataforma/platform-audit.server";
+import { logPlatformAudit } from "@/lib/plataforma/platform-audit.server";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 import { TIERS } from "@/lib/financeiro/billing/catalog";
 import { conceder } from "@/lib/plataforma/concessao.server";
@@ -66,48 +66,4 @@ export const platformChangeShopPlan = createServerFn({ method: "POST" })
       metadata: { from: concessao.old_plan, to: data.new_plan, override_id: concessao.id },
     });
     return { ok: true };
-  });
-
-/** Gera magic link para entrar como o owner da loja (impersonação auditada) */
-export const platformImpersonateShopOwner = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((d: unknown) =>
-    z.object({ shop_id: z.string().uuid(), reason: z.string().min(3) }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    await assertSuperAdmin(context);
-
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: shop, error: shopErr } = await supabaseAdmin
-      .from("shops")
-      .select("id,name,owner_id")
-      .eq("id", data.shop_id)
-      .maybeSingle();
-    if (shopErr) throw new Error(shopErr.message);
-    if (!shop?.owner_id) throw new Error("Shop sem owner");
-
-    const { data: u, error: uErr } = await supabaseAdmin.auth.admin.getUserById(shop.owner_id);
-    if (uErr || !u.user?.email) throw new Error(uErr?.message ?? "Owner sem email");
-    const { email } = u.user;
-
-    const link = await comAuditoriaAntes(
-      {
-        action: "shop.impersonate_owner",
-        actor_id: context.userId,
-        target_user_id: shop.owner_id,
-        target_shop_id: shop.id,
-        reason: data.reason,
-        metadata: { owner_email: u.user.email, shop_name: shop.name },
-      },
-      async () => {
-        const { data: gerado, error } = await supabaseAdmin.auth.admin.generateLink({
-          type: "magiclink",
-          email,
-        });
-        if (error) throw new Error(error.message);
-        return gerado;
-      },
-    );
-
-    return { action_link: link.properties?.action_link ?? null, email: u.user.email };
   });

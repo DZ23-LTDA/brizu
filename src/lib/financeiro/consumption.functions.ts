@@ -1,6 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  requireSupabaseAuth,
+  requireSupabaseAuthOuSuporte,
+} from "@/integrations/supabase/auth-middleware";
 import type { Devolucao, SituacaoDaDevolucao } from "@/lib/financeiro/devolver-no-cancelamento";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
@@ -56,7 +59,7 @@ async function temComandaAberta(sessao: SupabaseClient<Database>, appointmentId:
 
 /** Lista templates de consumo esperado por serviço (fonte do Expected). */
 export const listConsumptionTemplates = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuthOuSuporte])
   .validator((d: { shopId: string; serviceId?: string; includeInactive?: boolean }) =>
     z
       .object({ shopId: uuid, serviceId: uuid.optional(), includeInactive: z.boolean().optional() })

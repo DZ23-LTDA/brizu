@@ -1,4 +1,5 @@
 import { CartaoBaixarMeusDados } from "@/components/conta/cartao-baixar-meus-dados";
+import { CartaoAcessosDoSuporte } from "@/components/conta/cartao-acessos-do-suporte";
 import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
 import { CartaoSairDaEquipe } from "@/components/conta/cartao-sair-da-equipe";
 import { CartaoPasskeys } from "@/components/conta/cartao-passkeys";
@@ -134,6 +135,7 @@ function ProPerfil() {
       <CartaoPasskeys />
       <CartaoBaixarMeusDados />
       <CartaoSairDaEquipe tela="professional" />
+      <CartaoAcessosDoSuporte />
       <CartaoExcluirConta />
     </div>
   );

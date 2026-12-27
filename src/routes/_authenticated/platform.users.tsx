@@ -14,7 +14,6 @@ import {
   UserCog,
   Eye,
   LogIn,
-  Copy,
   Loader2,
 } from "lucide-react";
 
@@ -24,7 +23,6 @@ import {
   platformBanUser,
   platformUnbanUser,
   platformSetUserRole,
-  platformImpersonate,
   platformListAudit,
   type PlatformUserRow,
 } from "@/lib/plataforma/platform-users.functions";
@@ -382,10 +380,8 @@ function UserDetailDialog({
   const ban = useServerFn(platformBanUser);
   const unban = useServerFn(platformUnbanUser);
   const setRole = useServerFn(platformSetUserRole);
-  const impersonate = useServerFn(platformImpersonate);
 
   const [reason, setReason] = useState("");
-  const [actionLink, setActionLink] = useState<string | null>(null);
 
   const refresh = () => qc.invalidateQueries({ queryKey: ["platform-users"] });
 
@@ -408,8 +404,11 @@ function UserDetailDialog({
   const resetMut = useMutation({
     mutationFn: () => reset({ data: { user_id: user!.id, reason } }),
     onSuccess: (r) => {
-      setActionLink(r.action_link);
-      toast.success("Link de recuperação gerado");
+      if (r.avisada) toast.success("Link para criar a nova senha enviado ao e-mail da pessoa");
+      else
+        toast.warning(
+          "O link foi enviado, mas o aviso de que foi o suporte que pediu não saiu. Avise a pessoa por outro meio.",
+        );
       refresh();
     },
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
@@ -430,16 +429,6 @@ function UserDetailDialog({
     },
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
-  const impMut = useMutation({
-    mutationFn: () =>
-      impersonate({ data: { user_id: user!.id, reason: reason || "Suporte ao cliente" } }),
-    onSuccess: (r) => {
-      setActionLink(r.action_link);
-      toast.success("Link de impersonation gerado — abra em janela anônima");
-    },
-    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
-  });
-
   const banned = useMemo(
     () => user?.banned_until && new Date(user.banned_until) > new Date(),
     [user],
@@ -526,7 +515,7 @@ function UserDetailDialog({
           {/* Reason */}
           <div>
             <Label htmlFor="reason" className="text-xs">
-              Motivo (obrigatório para impersonation)
+              Motivo (fica no registro)
             </Label>
             <Textarea
               id="reason"
@@ -550,7 +539,7 @@ function UserDetailDialog({
               ) : (
                 <KeyRound className="h-4 w-4 mr-1" />
               )}
-              Resetar senha
+              Enviar e-mail de nova senha
             </Button>
             {banned ? (
               <Button
@@ -571,41 +560,16 @@ function UserDetailDialog({
                 <Ban className="h-4 w-4 mr-1" /> Bloquear
               </Button>
             )}
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => impMut.mutate()}
-              disabled={impMut.isPending || reason.length < 3}
-            >
-              {impMut.isPending ? (
-                <Loader2 className="h-4 w-4 mr-1 animate-spin" />
-              ) : (
-                <LogIn className="h-4 w-4 mr-1" />
-              )}
-              Impersonar
+            <Button asChild size="sm" variant="secondary">
+              <a
+                href={`/platform/entrar-na-conta?usuario=${user.id}`}
+                target="_blank"
+                rel="noopener"
+              >
+                <LogIn className="mr-1 h-4 w-4" /> Entrar na conta para dar suporte
+              </a>
             </Button>
           </div>
-
-          {/* Action link */}
-          {actionLink && (
-            <div className="p-3 bg-muted rounded text-xs space-y-2">
-              <p className="font-medium">Link gerado (envie ou use em janela anônima):</p>
-              <div className="flex items-center gap-2">
-                <code className="flex-1 truncate">{actionLink}</code>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    navigator.clipboard.writeText(actionLink);
-                    toast.success("Copiado");
-                  }}
-                  aria-label="Copiar o link gerado"
-                >
-                  <Copy className="h-3 w-3" />
-                </Button>
-              </div>
-            </div>
-          )}
 
           <UserAuditMini userId={user.id} />
         </div>

@@ -41,6 +41,12 @@ const AVISO_LOJA_SEM_ALTERACOES_PUBLICO =
   "A loja não está aceitando agendamentos nem alterações pelo site agora. Fale com a loja.";
 export const AVISO_SESSAO_VENCIDA = "Sua sessão expirou. Entre de novo para continuar.";
 export const AVISO_SEM_PERMISSAO = "Você não tem permissão para fazer isso nesta loja.";
+/** a equipe do Brizu dentro da conta de outra pessoa (item 1.165) */
+const AVISO_SUPORTE_NAO_PODE =
+  "O acesso do suporte não permite fazer isso. Só a própria pessoa pode, na conta dela.";
+/** a trava das credenciais enquanto o suporte está dentro da conta (item 1.165) */
+const AVISO_SUPORTE_ABERTO =
+  "A equipe do Brizu está na sua conta agora. Encerre o acesso em Acessos do suporte e tente de novo.";
 export const AVISO_LIMITE_DE_PROFISSIONAIS =
   "Seu plano não permite mais um profissional ativo. Desative alguém ou mude de plano.";
 export const AVISO_SEM_CONEXAO = "Sem conexão com o servidor. Confira a internet e tente de novo.";
@@ -113,6 +119,8 @@ export function mensagemDeErroParaTela(
   if (texto.includes(RECUSA_SEM_EMAIL)) return AVISO_CONTA_SEM_EMAIL;
   if (texto.includes(RECUSA_POR_RESGATE)) return AVISO_RESGATE_EM_ANDAMENTO;
   if (texto.includes(RECUSA_POR_SAIDA)) return AVISO_SAIDA_EM_ANDAMENTO;
+  if (/\bsuporte_nao_pode\b/.test(texto)) return AVISO_SUPORTE_NAO_PODE;
+  if (/\bsuporte_aberto\b/.test(texto)) return AVISO_SUPORTE_ABERTO;
   if (MARCAS_LIMITE_DE_PROFISSIONAIS.test(texto)) return AVISO_LIMITE_DE_PROFISSIONAIS;
   if (MARCAS_SESSAO.test(`${codigo} ${texto}`) || codigo === "PGRST301" || codigo === "PGRST303")
     return AVISO_SESSAO_VENCIDA;

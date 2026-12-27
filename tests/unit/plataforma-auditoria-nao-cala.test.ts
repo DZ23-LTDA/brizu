@@ -79,13 +79,10 @@ function banco(opcoes: OpcoesSupabaseMock = {}) {
   );
   estado.admin = Object.assign(sb, {
     auth: {
+      resetPasswordForEmail: async () => ({ error: null }),
       admin: {
         getUserById: async () => ({
-          data: { user: { id: ALVO, email: "a@teste.invalid" } },
-          error: null,
-        }),
-        generateLink: async () => ({
-          data: { properties: { action_link: "https://exemplo.invalid/link" } },
+          data: { user: { id: ALVO, email: "a@teste.invalid", email_confirmed_at: "2026-01-01" } },
           error: null,
         }),
         updateUserById: async (_id: string, mudanca: unknown) => {
@@ -106,16 +103,11 @@ beforeEach(() => {
 });
 
 describe("o que não tem volta ou abre a conta de alguém exige o registro", () => {
-  it.each([
-    ["nova senha", users.platformResetPassword],
-    ["entrar na conta", users.platformImpersonate],
-  ])("ATAQUE: %s sem registro não entrega o link", async (_nome, fn) => {
+  it("ATAQUE: nova senha sem registro não manda o e-mail; com registro, o link não volta para a tela", async () => {
     const dados = { user_id: ALVO, reason: "suporte" };
-    await expect(chamar(fn, dados)).resolves.toMatchObject({
-      action_link: "https://exemplo.invalid/link",
-    });
+    await expect(chamar(users.platformResetPassword, dados)).resolves.toMatchObject({ ok: true });
     banco(RECUSA);
-    await expect(chamar(fn, dados)).rejects.toThrow("NÃO foi entregue");
+    await expect(chamar(users.platformResetPassword, dados)).rejects.toThrow("NÃO foi enviado");
   });
 });
 

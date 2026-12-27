@@ -5,6 +5,7 @@ import { CartaoBaixarMeusDados } from "@/components/conta/cartao-baixar-meus-dad
 import { CartaoDadosNasLojas } from "@/components/conta/cartao-dados-nas-lojas";
 import { CartaoDoAparelho } from "@/components/conta/cartao-do-aparelho";
 import { CartaoEmailDaConta } from "@/components/conta/cartao-email-da-conta";
+import { CartaoAcessosDoSuporte } from "@/components/conta/cartao-acessos-do-suporte";
 import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
 import { CartaoLembretes } from "@/components/conta/cartao-lembretes";
 import { CartaoFaturasAnteriores } from "@/components/conta/cartao-faturas-anteriores";
@@ -267,6 +268,7 @@ function ProfilePage() {
       <CartaoBaixarMeusDados />
       <CartaoDadosNasLojas />
       <CartaoFaturasAnteriores />
+      <CartaoAcessosDoSuporte />
       <CartaoExcluirConta />
     </div>
   );

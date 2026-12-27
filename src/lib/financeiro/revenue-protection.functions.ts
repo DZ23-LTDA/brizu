@@ -7,7 +7,10 @@ import { logger } from "@/lib/infra/logger";
 
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  requireSupabaseAuth,
+  requireSupabaseAuthOuSuporte,
+} from "@/integrations/supabase/auth-middleware";
 import type { TypedSupabase } from "@/lib/plataforma/platform-auth.server";
 
 async function loadAdmin() {
@@ -93,7 +96,7 @@ export type PoliticaDeCancelamento = {
  * A autoridade continua na RLS: o salvar segue barrado no banco de todo jeito.
  */
 export const getCancellationPolicy = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuthOuSuporte])
   .validator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
     const [lida, escrita] = await Promise.all([

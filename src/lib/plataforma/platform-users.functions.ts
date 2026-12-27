@@ -1,7 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { lido } from "@/lib/plataforma/leitura.server";
+import { logger } from "@/lib/infra/logger";
+import { lido, ultimoAcesso } from "@/lib/plataforma/leitura.server";
 import { PAPEIS } from "@/lib/plataforma/papeis";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
@@ -61,6 +62,8 @@ export const platformListUsers = createServerFn({ method: "POST" })
         .in("owner_id", ids),
     ]);
 
+    const acessoDe = await ultimoAcesso(supabaseAdmin);
+
     const profByid = new Map(
       lido(profilesRes, "os perfis").map((p) => [
         p.id,
@@ -104,7 +107,7 @@ export const platformListUsers = createServerFn({ method: "POST" })
         avatar_url: prof?.avatar_url ?? null,
         roles: rolesByUser.get(u.id) ?? [],
         shops: shopsByOwner.get(u.id) ?? [],
-        last_sign_in_at: u.last_sign_in_at ?? null,
+        last_sign_in_at: acessoDe(u),
         created_at: u.created_at ?? null,
         banned_until: (u as unknown as { banned_until?: string }).banned_until ?? null,
       };
@@ -139,11 +142,28 @@ export const platformResetPassword = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
     const { data: u, error: getErr } = await supabaseAdmin.auth.admin.getUserById(data.user_id);
-    if (getErr || !u.user?.email) throw new Error(getErr?.message ?? "Usuário sem email");
-    const { email } = u.user;
+    if (getErr || !u.user) {
+      throw new Error(
+        "Não foi possível conferir a conta. Nenhum e-mail foi enviado. Tente de novo.",
+      );
+    }
+    const { email, email_confirmed_at: confirmado } = u.user;
+    // o endereço interno é o de quem entra pelo WhatsApp: ninguém lê aquela caixa
+    if (!email || email.endsWith("@dz23.local")) {
+      throw new Error(
+        "Esta conta não tem e-mail, então nada foi enviado. A pessoa entra com o código do WhatsApp e não precisa de senha.",
+      );
+    }
+    if (!confirmado) {
+      throw new Error(
+        "O e-mail desta conta não foi confirmado, então nada foi enviado. Confira o endereço com a pessoa e peça que ela use “Esqueci minha senha” na tela de entrada. Se ela não tem mais acesso a esse e-mail, precisa do resgate de conta.",
+      );
+    }
 
     const { comAuditoriaAntes } = await import("./platform-audit.server");
-    const link = await comAuditoriaAntes(
+    const { origemDoSite } = await import("@/lib/config/publico");
+    // o link entra na conta: vai só para o e-mail da pessoa, nunca para a tela da plataforma (item 1.165)
+    await comAuditoriaAntes(
       {
         action: "user.password_reset",
         actor_id: userId,
@@ -152,16 +172,32 @@ export const platformResetPassword = createServerFn({ method: "POST" })
         reason: data.reason ?? null,
       },
       async () => {
-        const { data: gerado, error } = await supabaseAdmin.auth.admin.generateLink({
-          type: "recovery",
-          email,
-        });
-        if (error) throw new Error(error.message);
-        return gerado;
+        // o texto do erro do Auth não vai para a tela nem para o log: pode citar o endereço ou o link
+        const { error } = await supabaseAdmin.auth
+          .resetPasswordForEmail(email, { redirectTo: `${origemDoSite()}/reset-password` })
+          .catch(() => ({ error: { code: "sem_resposta" } }));
+        if (error) {
+          logger.error("[plataforma] e-mail de nova senha não saiu", { causa: error.code });
+          throw new Error(
+            "O e-mail para trocar a senha não saiu. Tente de novo em alguns minutos.",
+          );
+        }
       },
-      "O link de nova senha NÃO foi entregue: não foi possível registrar a ação na auditoria. Tente de novo.",
+      "O e-mail de nova senha NÃO foi enviado: não foi possível registrar a ação na auditoria. Tente de novo.",
     );
-    return { ok: true as const, action_link: link.properties?.action_link ?? null };
+    const { sendEmail } = await import("@/lib/email/send.server");
+    const aviso = await sendEmail({
+      to: email,
+      subject: "A equipe do Brizu pediu uma nova senha para você",
+      text: [
+        "A equipe do Brizu pediu o e-mail para você criar uma nova senha. O link chega em outra mensagem e só você o recebe.",
+        "Sua senha atual continua valendo até você criar outra.",
+        `Se você não falou com o suporte, não use o link e avise a gente: ${origemDoSite()}/contato`,
+      ].join("\n\n"),
+      semResposta: true,
+    }).catch(() => ({ ok: false }));
+    if (!aviso.ok) logger.error("[plataforma] aviso de nova senha não saiu");
+    return { ok: true as const, avisada: aviso.ok };
   });
 
 /* ---------------- Ban / Unban ---------------- */
@@ -305,49 +341,6 @@ export const platformSetUserRole = createServerFn({ method: "POST" })
       motivo: data.reason,
     });
     return { ok: true as const, roles: depois };
-  });
-
-/* ---------------- Impersonation (magic link) ---------------- */
-const impersonateSchema = z.object({ user_id: z.string().uuid(), reason: z.string().min(3) });
-
-export const platformImpersonate = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((d: unknown) => impersonateSchema.parse(d))
-  .handler(async ({ data, context }) => {
-    const { userId, claims } = context;
-    await assertSuperAdmin(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    const { data: u, error: getErr } = await supabaseAdmin.auth.admin.getUserById(data.user_id);
-    if (getErr || !u.user?.email) throw new Error(getErr?.message ?? "Usuário sem email");
-    const { email } = u.user;
-
-    const { comAuditoriaAntes } = await import("./platform-audit.server");
-    const link = await comAuditoriaAntes(
-      {
-        action: "user.impersonated",
-        actor_id: userId,
-        actor_email: (claims as { email?: string } | null)?.email ?? null,
-        target_user_id: data.user_id,
-        reason: data.reason,
-        metadata: { target_email: u.user.email },
-      },
-      async () => {
-        const { data: gerado, error } = await supabaseAdmin.auth.admin.generateLink({
-          type: "magiclink",
-          email,
-        });
-        if (error) throw new Error(error.message);
-        return gerado;
-      },
-      "O link de acesso NÃO foi entregue: não foi possível registrar a ação na auditoria. Tente de novo.",
-    );
-
-    return {
-      ok: true as const,
-      action_link: link.properties?.action_link ?? null,
-      target_email: u.user.email,
-    };
   });
 
 /* ---------------- Audit Log Query ---------------- */

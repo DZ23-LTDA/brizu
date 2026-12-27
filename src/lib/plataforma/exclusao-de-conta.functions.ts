@@ -41,6 +41,7 @@ export type ResultadoExclusao =
   /** conta só de WhatsApp em aparelho a confirmar (20261124003497): nada foi pedido nem apagado */
   | { resultado: "a_confirmar" }
   | { resultado: "aparelho_desconhecido" }
+  | { resultado: "suporte_aberto" }
   | {
       resultado: "pendente";
       prazoDias: number;
@@ -151,6 +152,12 @@ export const excluirMinhaConta = createServerFn({ method: "POST" })
     const login = ultimoLogin(claims);
     if (login === null || Date.now() / 1000 - login > LOGIN_RECENTE_SEGUNDOS) {
       return { resultado: "reautenticar" };
+    }
+
+    // com a equipe do Brizu dentro da conta o banco recusa a exclusão: diz por quê antes de registrar o pedido
+    const acessos = await supabaseAdmin.rpc("brizu_suporte_da_conta", { _quem: userId });
+    if (acessos.data?.some((a) => a.aberta && a.na_minha_conta)) {
+      return { resultado: "suporte_aberto" };
     }
 
     // vínculo (loja, equipe, profissional, assinatura, papel): pedido pendente

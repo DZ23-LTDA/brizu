@@ -42,7 +42,6 @@ import {
   platformSuspendShop,
   platformReactivateShop,
   platformChangeShopPlan,
-  platformImpersonateShopOwner,
 } from "@/lib/plataforma/platform-shops.functions";
 import { PedirMotivo, type PedidoDeMotivo } from "@/components/platform/pedir-motivo";
 import {
@@ -92,7 +91,6 @@ function BarbershopsPage() {
   const suspendFn = useServerFn(platformSuspendShop);
   const reactivateFn = useServerFn(platformReactivateShop);
   const changePlanFn = useServerFn(platformChangeShopPlan);
-  const imperFn = useServerFn(platformImpersonateShopOwner);
 
   const [filters, setFilters] = useState({ search: "", plan: "", status: "", city: "", state: "" });
   const queryKey = useMemo(() => ["platform-shops", filters], [filters]);
@@ -165,22 +163,6 @@ function BarbershopsPage() {
       setOwnerDlg(null);
       setOwnerForm({ new_owner_id: "", reason: "" });
       invalidate();
-    },
-    onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
-  });
-
-  const [imperDlg, setImperDlg] = useState<Shop | null>(null);
-  const [imperReason, setImperReason] = useState("");
-  const mImp = useMutation({
-    mutationFn: (p: { shop_id: string; reason: string }) => imperFn({ data: p }),
-    onSuccess: (r) => {
-      setImperDlg(null);
-      setImperReason("");
-      if (r.action_link) {
-        navigator.clipboard.writeText(r.action_link).catch(() => {});
-        toast.success(`Link gerado para ${r.email} (copiado)`);
-        window.open(r.action_link, "_blank", "noopener,noreferrer");
-      }
     },
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
@@ -398,8 +380,14 @@ function BarbershopsPage() {
                             Alterar proprietário…
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
-                          <DropdownMenuItem onClick={() => setImperDlg(s)}>
-                            Abrir contexto owner…
+                          <DropdownMenuItem asChild>
+                            <a
+                              href={`/platform/entrar-na-conta?loja=${s.id}`}
+                              target="_blank"
+                              rel="noopener"
+                            >
+                              Entrar na conta para dar suporte
+                            </a>
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -506,37 +494,6 @@ function BarbershopsPage() {
               }
             >
               Transferir
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Impersonate */}
-      <Dialog open={!!imperDlg} onOpenChange={(o) => !o && setImperDlg(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Entrar como owner — {imperDlg?.name}</DialogTitle>
-          </DialogHeader>
-          <p className="text-xs text-muted-foreground">
-            Magic link auditado. Registrado em platform_audit_log.
-          </p>
-          <Label htmlFor="imper-motivo">Motivo (obrigatório)</Label>
-          <Input
-            id="imper-motivo"
-            value={imperReason}
-            onChange={(e) => setImperReason(e.target.value)}
-          />
-          <DialogFooter>
-            <Button variant="ghost" onClick={() => setImperDlg(null)}>
-              Cancelar
-            </Button>
-            <Button
-              disabled={mImp.isPending || imperReason.trim().length < 3}
-              onClick={() =>
-                imperDlg && mImp.mutate({ shop_id: imperDlg.id, reason: imperReason.trim() })
-              }
-            >
-              Gerar link
             </Button>
           </DialogFooter>
         </DialogContent>

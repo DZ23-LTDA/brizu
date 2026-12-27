@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireSupabaseAuthOuSuporte } from "@/integrations/supabase/auth-middleware";
 import { requireConfirmacao } from "@/lib/conta/confirmacao";
 import { z } from "zod";
 
@@ -20,7 +20,7 @@ function jsonString(value: unknown, key: string): string | undefined {
 }
 
 export const getWhatsAppStatus = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuthOuSuporte])
   .validator((data: unknown) => z.object({ shopId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
     const { supabase } = context;

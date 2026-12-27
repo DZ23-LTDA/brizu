@@ -135,9 +135,11 @@ BEGIN
     FROM (SELECT tablename || ':' || policyname || ':' || cmd || ':' || permissive AS chave
             FROM pg_policies WHERE schemaname = 'public' AND tablename IN ('comandas', 'comanda_items')) p;
   PERFORM pg_temp.confere(v = ARRAY[
+      'comanda_items:brizu_no_suporte:ALL:RESTRICTIVE',
       'comanda_items:comanda_items_inclusao_pela_equipe:INSERT:PERMISSIVE',
       'comanda_items:comanda_items_leitura_pela_comanda:SELECT:PERMISSIVE',
       'comanda_items:dz23_write_gate:ALL:RESTRICTIVE',
+      'comandas:brizu_no_suporte:ALL:RESTRICTIVE',
       'comandas:comandas_leitura_gestao:SELECT:PERMISSIVE',
       'comandas:comandas_leitura_recepcao_do_dia:SELECT:PERMISSIVE',
       'comandas:dz23_write_gate:ALL:RESTRICTIVE'],

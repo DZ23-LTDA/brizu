@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { ConfirmacaoDoNumero } from "@/components/admin/confirmacao-do-numero";
 import { ConfirmacaoPeloCodigo } from "@/components/admin/confirmacao-pelo-codigo";
+import { emSuporte, OBSERVACAO_OCULTA } from "@/lib/conta/aba-do-suporte";
 import { ConfirmacaoDoTitular } from "@/components/admin/confirmacao-do-titular";
 import { FichaDeSaude } from "@/components/admin/ficha-de-saude";
 import { Button } from "@/components/ui/button";
@@ -386,25 +387,29 @@ export function FichaDoClienteDialog({
                     )}
                   </fieldset>
 
-                  <div className="grid gap-1.5">
-                    <Label htmlFor={`${id}-observacoes`}>Observações</Label>
-                    <Textarea
-                      id={`${id}-observacoes`}
-                      rows={4}
-                      value={form.observacoes}
-                      maxLength={LIMITE_DAS_OBSERVACOES}
-                      placeholder="Preferências e combinados: o que a equipe precisa saber antes de atender."
-                      aria-describedby={`${id}-observacoes-ajuda`}
-                      onChange={(e) => mudar("observacoes", e.target.value)}
-                    />
-                    <p id={`${id}-observacoes-ajuda`} className="text-xs text-muted-foreground">
-                      Não anote alergia nem condição de saúde aqui. Escreva com respeito: o cliente
-                      pode pedir acesso aos dados dele.{" "}
-                      <span className="tabular-nums">
-                        {form.observacoes.length} de {LIMITE_DAS_OBSERVACOES}
-                      </span>
-                    </p>
-                  </div>
+                  {emSuporte() ? (
+                    <p className="text-sm text-muted-foreground">{OBSERVACAO_OCULTA}.</p>
+                  ) : (
+                    <div className="grid gap-1.5">
+                      <Label htmlFor={`${id}-observacoes`}>Observações</Label>
+                      <Textarea
+                        id={`${id}-observacoes`}
+                        rows={4}
+                        value={form.observacoes}
+                        maxLength={LIMITE_DAS_OBSERVACOES}
+                        placeholder="Preferências e combinados: o que a equipe precisa saber antes de atender."
+                        aria-describedby={`${id}-observacoes-ajuda`}
+                        onChange={(e) => mudar("observacoes", e.target.value)}
+                      />
+                      <p id={`${id}-observacoes-ajuda`} className="text-xs text-muted-foreground">
+                        Não anote alergia nem condição de saúde aqui. Escreva com respeito: o
+                        cliente pode pedir acesso aos dados dele.{" "}
+                        <span className="tabular-nums">
+                          {form.observacoes.length} de {LIMITE_DAS_OBSERVACOES}
+                        </span>
+                      </p>
+                    </div>
+                  )}
                 </fieldset>
 
                 {!online && !erroAoSalvar && (

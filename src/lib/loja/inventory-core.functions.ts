@@ -1,6 +1,9 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  requireSupabaseAuth,
+  requireSupabaseAuthOuSuporte,
+} from "@/integrations/supabase/auth-middleware";
 
 // ============================================================
 // Inventory Core (§28): autoridade única de itens/suppliers/estoque.
@@ -20,7 +23,7 @@ function alertLevel(stockQty: number, minStock: number): "out_of_stock" | "low" 
 
 /** Lista itens do inventário com balance e alerta de estoque mínimo. */
 export const listInventoryItems = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuthOuSuporte])
   .validator((d: { shopId: string; includeInactive?: boolean; lowOnly?: boolean }) =>
     z
       .object({

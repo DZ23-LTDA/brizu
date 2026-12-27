@@ -15,7 +15,7 @@ export function PularParaConteudo() {
         e.preventDefault();
         (document.getElementById(ID_DO_CONTEUDO) ?? document.getElementById(ID_DA_TELA))?.focus();
       }}
-      className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-gold focus:px-4 focus:py-2 focus:font-bold focus:text-gold-foreground"
+      className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[61] focus:rounded-md focus:bg-gold focus:px-4 focus:py-2 focus:font-bold focus:text-gold-foreground"
     >
       Pular para o conteúdo
     </a>

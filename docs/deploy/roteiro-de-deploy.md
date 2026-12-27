@@ -4671,3 +4671,50 @@ não esconde.
 
 - **Ordem:** a migração ANTES do app (sem ela o botão não aparece).
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003430-desfaz-recibo-do-cliente.sql`.
+
+### 1.165 Suporte dentro da conta de outra pessoa (migração 003453, R64)
+
+Antes, "entrar como" entregava à tela da plataforma um link da conta: quem o abrisse virava a pessoa, sem prazo e com tudo o
+que ela pode. O botão de nova senha entregava outro link com o mesmo efeito. Agora o servidor consome o link, a sessão fica
+registrada, vale 30 minutos, só num estabelecimento e só numa aba, e o banco a reconhece em toda chamada. Fica de fora:
+dinheiro, exportação, equipe, posse, credenciais, exclusão da conta, ficha de saúde, fotos, arquivos e nota fiscal. Função ou
+tabela nova nasce recusada. A pessoa recebe e-mail, vê em `/conta/suporte` e encerra na hora. A nova senha vai só por e-mail.
+
+- **CONDIÇÃO DE LANÇAMENTO:** a entrada do suporte só existe se o passo 165 do pós-voo terminar em `ok`. A documentação do
+  Supabase descreve gatilho em `auth.users` (https://supabase.com/docs/guides/auth/managing-user-data), mas isso não foi
+  provado no projeto gerenciado, e gatilho em `auth.mfa_factors` e em `auth.identities` não está confirmado nela. Se um dos três não puder existir,
+  a entrada fica fechada sozinha (`suporte_sem_trava`): não contorne, e não volte a publicar a entrada por link.
+- **Ordem:** banco primeiro; depois o app, com nenhuma instância antiga no ar (a antiga ainda entrega o link). No banco:
+  003176, 003383, 003409, 003414, 003415, 003431, 003433, 003434, 003444, 003445, 003447 e só então 003453. Ela para sozinha
+  se faltar a ficha do cliente (003176 e 003444), a 003414 (segundo fator), a 003433 (login recente) ou se
+  a trava das credenciais não for a combinada com o resgate de conta.
+- **De quem são as travas da conta** (`aa_brizu_guarda_credencial` em `auth.users` e `aa_brizu_guarda_identidade` em
+  `auth.identities`, que impede ligar um login novo do Google ou da Apple; as duas perguntam a
+  `private.brizu_recusa_credencial`): da 003445, que as cria. A 003453 confere que são as combinadas e só acrescenta o motivo
+  do suporte. A trava de `auth.mfa_factors` (`aa_brizu_guarda_segundo_fator`) é da 003453.
+  - Com a 003445 no banco (a ordem acima): a reversão da 003453 tira o motivo do suporte e a trava do segundo fator. As
+    outras duas ficam como a 003445 e a 003447 deixaram, e o resgate continua travando.
+  - Só a 003445 no banco: as duas travas são dela, e a reversão dela as remove.
+  - A 003453 não entra sem a 003445: ela para, sem mudar nada, e diz o que falta.
+  - Para voltar a 003445 ou a 003447, reverta antes a 003453.
+- **BLOQUEADOR da publicação:** a 003453 e a 003514 não vão para a produção sem a 003572 (item 1.202), que chega ao repositório
+  numa entrega separada. Antes de aplicar, `ls supabase/migrations | grep -E '20261124003(453|514|572)'` tem de listar as três. Se
+  faltar a 003572, pare: a troca de senha, telefone, login externo e aplicativo de quem tem segundo fator ainda não pede o código.
+- **Junto ou depois do resgate de conta** (item 1.185): quem perdeu o e-mail deixa de ter volta pela plataforma até lá.
+- **Migração nova que cria tabela** com RLS termina com `SELECT private.brizu_suporte_fechar_tabelas();`. A tabela nasce fechada
+  ao suporte; só abre se entrar em `leitura_da_loja` de `private.brizu_suporte_portas`, e nunca se guardar saúde, conversa ou chave.
+- **Quem recriar `private.brizu_ficha_papel`** (a 003455 recria) começa por `IF private.brizu_em_suporte() OR _user_id IS NULL ...`.
+  Sem isso a ficha só fica fechada pelo gancho, e o passo 165 bloqueia.
+- **PARTIAL, aceito:** a sessão do suporte fica no navegador de quem abriu, e o token não é preso ao aparelho. Quem o copiar
+  usa a mesma sessão, com as mesmas recusas, até ela acabar (30 minutos no máximo), e a auditoria mostra quem abriu. Encerrar
+  vale também para a cópia: a API e o servidor recusam a chamada seguinte. O token
+  de renovação vai junto porque o de acesso dura 10 minutos e o cliente do Supabase não aceita sessão sem os dois.
+- **PARTIAL, aceito:** no Realtime foi provada a política que ele consulta (encerrada, a sessão não lê nada), não a entrega ao vivo.
+- **Limites aceitos:** número de WhatsApp que mudou de dono: com o suporte aberto na conta antiga e parada, a pessoa nova não
+  entra pelo código até o acesso acabar (30 minutos no máximo). "Sair dos outros aparelhos" pedido direto ao Auth por quem está no suporte derruba as sessões da pessoa
+  (ela entra de novo; não perde a conta). Se o Auth passar a regravar o resumo da senha no login (cifra da senha no banco),
+  a pessoa não entra com senha enquanto o suporte estiver aberto, no máximo 30 minutos. Observação livre escrita pelo
+  estabelecimento num atendimento continua visível ao suporte.
+- **Depois:** passo 165 do `pos-voo-migracoes.sql` em `ok`; abra um suporte numa conta de teste, encerre pela conta e
+  confira que a aba do suporte para na hora.
+- **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003453-desfaz-sessao-de-suporte.sql`.

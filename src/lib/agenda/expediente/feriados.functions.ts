@@ -2,7 +2,10 @@ import { FILTRO_LIBERA_HORARIO } from "@/lib/estados-agendamento";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import {
+  requireSupabaseAuth,
+  requireSupabaseAuthOuSuporte,
+} from "@/integrations/supabase/auth-middleware";
 import {
   dataDaMarca,
   dataDaMarcaDiaFechado,
@@ -157,7 +160,7 @@ const entradaLista = z.object({
 
 /** Feriados nacionais do ano com a situação da loja em cada um. */
 export const listarFeriadosDaLoja = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuthOuSuporte])
   .validator((d: z.infer<typeof entradaLista>) => entradaLista.parse(d))
   .handler(async ({ data, context }): Promise<RespostaFeriados> => {
     const ctx = context as unknown as Contexto;

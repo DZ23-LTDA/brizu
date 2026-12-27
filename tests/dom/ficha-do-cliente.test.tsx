@@ -117,6 +117,19 @@ describe("ficha do cliente (equipe)", () => {
     expect(campo.getAttribute("placeholder")).not.toMatch(/alergi/i);
   });
 
+  it("ATAQUE: na aba do suporte a observação não aparece", async () => {
+    window.sessionStorage.setItem("brizu-suporte", "1");
+    try {
+      montar();
+      await screen.findByLabelText("Nome");
+      expect(screen.getByText("Observação oculta para o suporte.")).toBeTruthy();
+      expect(screen.queryByLabelText("Observações")).toBeNull();
+      expect(document.body.innerHTML).not.toContain(FICHA.notes);
+    } finally {
+      window.sessionStorage.clear();
+    }
+  });
+
   it("o telefone é só leitura e explica onde se troca", async () => {
     montar();
     const telefone = (await screen.findByLabelText("Telefone")) as HTMLInputElement;

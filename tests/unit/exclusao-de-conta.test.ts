@@ -33,6 +33,7 @@ const m = vi.hoisted(() => ({
   contaExiste: true,
   prorrogaOk: true,
   liberadas: [] as string[],
+  acessosDoSuporte: [] as Array<{ aberta: boolean; na_minha_conta: boolean }>,
   numero: { situacao: "liberado" } as { situacao: string },
 }));
 vi.mock("@/lib/conta/pedido-do-numero.server", () => ({
@@ -137,6 +138,7 @@ function montar(ajuste: (t: Tabelas) => void = () => {}, extra: Extra = {}) {
     unicas: { account_deletion_requests: ["user_id", "status"] },
     padroes: { account_deletion_requests: { id: "pedido-novo", status: "pendente" } },
     rpc: {
+      brizu_suporte_da_conta: () => ({ data: m.acessosDoSuporte, error: null }),
       excluir_conta_de_cliente: (args) => {
         const a = args as { _pedido_id: string; _so_conferir?: boolean };
         // conferência (decisão C): mesmas regras, nada apagado
@@ -173,9 +175,11 @@ const exclusoes = () =>
   );
 const conferencias = () =>
   m.sb!.chamadasRpc.filter((c) => (c.args as { _so_conferir?: boolean })._so_conferir === true);
+/** olhar se o suporte está na conta não muda nada */
+const outrasRpcs = () => m.sb!.chamadasRpc.filter((c) => c.nome !== "brizu_suporte_da_conta");
 const nadaFeito = () => {
   expect(m.sb!.chamadas.filter((c) => c.operacao !== "select")).toEqual([]);
-  expect(m.sb!.chamadasRpc).toEqual([]);
+  expect(outrasRpcs()).toEqual([]);
 };
 
 describe("excluirMinhaConta", () => {
@@ -189,7 +193,20 @@ describe("excluirMinhaConta", () => {
     m.contaExiste = true;
     m.prorrogaOk = true;
     m.liberadas = [];
+    m.acessosDoSuporte = [];
     montar();
+  });
+
+  it("a equipe do Brizu está na conta: avisa e não registra pedido nenhum", async () => {
+    m.acessosDoSuporte = [{ aberta: true, na_minha_conta: true }];
+    expect(await chamar({ confirmacao: "EXCLUIR" })).toEqual({ resultado: "suporte_aberto" });
+    nadaFeito();
+    // acesso já encerrado, ou aberto na conta de outra pessoa do estabelecimento, não impede
+    m.acessosDoSuporte = [
+      { aberta: false, na_minha_conta: true },
+      { aberta: true, na_minha_conta: false },
+    ];
+    expect(await chamar({ confirmacao: "EXCLUIR" })).toEqual({ resultado: "excluida" });
   });
 
   it("LGPD: confere sem apagar, registra a limpeza, apaga a conta e SÓ DEPOIS as fotos", async () => {
@@ -279,14 +296,14 @@ describe("excluirMinhaConta", () => {
     await expect(chamar({ confirmacao: "excluir" })).rejects.toThrow();
     await expect(chamar({})).rejects.toThrow();
     expect(m.sb!.chamadas).toEqual([]);
-    expect(m.sb!.chamadasRpc).toEqual([]);
+    expect(outrasRpcs()).toEqual([]);
   });
 
   it("login antigo pede para entrar de novo, sem gravar nem apagar", async () => {
     const r = await chamar({ confirmacao: "EXCLUIR" }, LOGIN_RECENTE_SEGUNDOS + 60);
     expect(r).toEqual({ resultado: "reautenticar" });
     expect(m.sb!.chamadas).toEqual([]);
-    expect(m.sb!.chamadasRpc).toEqual([]);
+    expect(outrasRpcs()).toEqual([]);
   });
 
   it("token sem amr também pede login de novo", () => {
@@ -331,7 +348,7 @@ describe("excluirMinhaConta", () => {
       });
       const r = await chamar({ confirmacao: "EXCLUIR" });
       expect(r).toEqual(PENDENTE);
-      expect(m.sb!.chamadasRpc).toEqual([]);
+      expect(outrasRpcs()).toEqual([]);
       expect(pedidos()).toEqual([
         expect.objectContaining({
           user_id: "user-1",
@@ -350,7 +367,7 @@ describe("excluirMinhaConta", () => {
       });
       const r = await chamar({ confirmacao: "EXCLUIR" });
       expect(r).toEqual(PENDENTE);
-      expect(m.sb!.chamadasRpc).toEqual([]);
+      expect(outrasRpcs()).toEqual([]);
     },
   );
 

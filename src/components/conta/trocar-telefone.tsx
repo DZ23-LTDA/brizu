@@ -12,6 +12,7 @@ import { Loader2 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 
+import { AcessosDoSuporte } from "@/components/conta/acessos-do-suporte";
 import { supabase } from "@/integrations/supabase/client";
 import { soDigitos } from "@/lib/comum/phone";
 import { COMO_CONFIRMAR } from "@/lib/conta/pedido-do-numero";
@@ -333,6 +334,8 @@ export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: 
                   {erro}
                 </p>
               )}
+              {/* com o suporte na conta, o Auth recusa a troca com um erro genérico: aqui está o motivo */}
+              {erro === MENSAGEM_SMS_INDISPONIVEL && <AcessosDoSuporte soAberto />}
             </div>
             <DialogFooter className="gap-2">
               {etapa === "codigo" && destino && (

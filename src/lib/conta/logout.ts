@@ -1,3 +1,4 @@
+import { emSuporte, limparAbaDoSuporte } from "@/lib/conta/aba-do-suporte";
 import { esquecerConvite } from "@/lib/loja/convite-guardado";
 
 type LogoutResult = { error: unknown | null };
@@ -9,6 +10,19 @@ export async function logoutWithLocalCleanup({
   signOut: () => Promise<LogoutResult>;
   clearLocalState: () => void;
 }): Promise<{ ok: boolean }> {
+  // na aba do suporte, "Sair" encerra só o acesso do suporte: os avisos e a sessão deste aparelho são de quem abriu
+  if (emSuporte()) {
+    const { sairDoSuporte } = await import("@/lib/plataforma/suporte-na-conta.functions");
+    try {
+      await sairDoSuporte();
+    } catch {
+      // acesso que já terminou não deixa nada para encerrar: só falta soltar a aba
+      if (!(await suporteTerminou())) return { ok: false };
+    }
+    limparAbaDoSuporte();
+    clearLocalState();
+    return { ok: true };
+  }
   let failed = false;
   // aparelho compartilhado: os convites guardados eram de quem saiu
   esquecerConvite("equipe");
@@ -38,6 +52,17 @@ export async function logoutWithLocalCleanup({
   if (!(await limparAparelhoNativo())) failed = true;
 
   return { ok: !failed };
+}
+
+/** O banco diz que o acesso acabou: recusa o token (401) ou não acha acesso aberto. Sem resposta, não se afirma nada. */
+async function suporteTerminou(): Promise<boolean> {
+  try {
+    const { supabase } = await import("@/integrations/supabase/client");
+    const { data, error, status } = await supabase.rpc("brizu_suporte_situacao").maybeSingle();
+    return error ? status === 401 : !data;
+  } catch {
+    return false;
+  }
 }
 
 async function desativarTokensNativosNoServidor(): Promise<boolean> {

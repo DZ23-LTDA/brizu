@@ -890,11 +890,27 @@
       "arquivo": "src/lib/financeiro/sessao-de-pacote.ts"
     }
   },
-  "brizu_sessao_viva": {
+  "brizu_estado_da_sessao": {
     "papeis": ["anon", "authenticated"],
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/conta/sessao-viva.ts"
+    }
+  },
+  "brizu_suporte_situacao": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/conta/faixa-do-suporte.tsx"
+    }
+  },
+  "brizu_sessao_viva": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124003453_brizu_sessao_de_suporte.sql",
+      "objeto": "FUNCTION",
+      "nome": "brizu_estado_da_sessao"
     }
   },
   "brizu_shops_fuso_unico": {

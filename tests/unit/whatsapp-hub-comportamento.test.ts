@@ -39,8 +39,11 @@ vi.mock("@tanstack/react-start", () => ({
     return b;
   },
 }));
-vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
-vi.mock("@/lib/conta/confirmacao", () => ({ requireConfirmacao: {} }));
+vi.mock("@/integrations/supabase/auth-middleware", () => ({
+  requireSupabaseAuth: { quem: "so-a-pessoa" },
+  requireSupabaseAuthOuSuporte: { quem: "tambem-o-suporte" },
+}));
+vi.mock("@/lib/conta/confirmacao", () => ({ requireConfirmacao: { quem: "com-confirmacao" } }));
 vi.mock("@/lib/atendimento/whatsapp.server", () => ({
   getEvolutionStatus: (...a: unknown[]) => estado.vivo(...a),
 }));
@@ -461,11 +464,13 @@ describe("credenciais da Meta", () => {
 
 describe("autenticação exigida", () => {
   it("toda server function registra o middleware de sessão (o userId não vem do navegador)", async () => {
-    const { requireSupabaseAuth } = await import("@/integrations/supabase/auth-middleware");
+    const { requireSupabaseAuthOuSuporte } =
+      await import("@/integrations/supabase/auth-middleware");
+    // ver a situação, o suporte também pode
     // a confirmação inclui a sessão: quem mexe na conexão ou na credencial ainda precisa ter entrado há pouco
     const { requireConfirmacao } = await import("@/lib/conta/confirmacao");
     const de = (fn: unknown) => (fn as { middlewares: unknown[] }).middlewares;
-    expect(de(getWhatsAppStatus)[0]).toBe(requireSupabaseAuth);
+    expect(de(getWhatsAppStatus)[0]).toBe(requireSupabaseAuthOuSuporte);
     expect(de(switchWhatsAppProvider)[0]).toBe(requireConfirmacao);
     expect(de(updateMetaCredentials)[0]).toBe(requireConfirmacao);
   });

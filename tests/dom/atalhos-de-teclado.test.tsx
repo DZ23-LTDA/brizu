@@ -1,19 +1,21 @@
 /** Atalhos para quem usa teclado: pular o menu e ir aos agendamentos do dia. */
+import { readFileSync } from "node:fs";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TimelineDay } from "@/components/agenda/timeline-day";
 import { ID_DO_CONTEUDO, PularParaConteudo } from "@/components/pular-para-conteudo";
+import { limparAbaDoSuporte, marcarAbaDoSuporte } from "@/lib/conta/aba-do-suporte";
 import { Route } from "@/routes/_authenticated";
 
-const m = vi.hoisted(() => ({ tela: null as React.ReactNode }));
+const m = vi.hoisted(() => ({ tela: null as React.ReactNode, carregando: false }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: object) => ({ options: opcoes }),
   Outlet: () => m.tela,
   useNavigate: () => () => {},
 }));
 vi.mock("@/hooks/use-require-auth", () => ({
-  useRequireAuth: () => ({ user: { id: "u1" }, loading: false }),
+  useRequireAuth: () => ({ user: { id: "u1" }, loading: m.carregando }),
 }));
 vi.mock("@/hooks/use-aparelho-apresentado", () => ({ useAparelhoApresentado: () => true }));
 vi.mock("@/hooks/use-contexts", () => ({
@@ -24,12 +26,19 @@ vi.mock("@/components/conta/faixa-de-resgate", () => ({ FaixaDeResgate: () => nu
 vi.mock("@/components/conta/faixa-do-numero", () => ({ FaixaDoNumero: () => null }));
 vi.mock("@/components/conta/faixa-do-aparelho", () => ({ FaixaDoAparelho: () => null }));
 vi.mock("@/components/conta/faixa-da-saida", () => ({ FaixaDaSaida: () => null }));
+vi.mock("@/components/conta/faixa-do-suporte", () => ({
+  default: () => <button type="button">Sair do suporte</button>,
+}));
 vi.mock("@/components/conta/confirme-que-e-voce", () => ({ ConfirmeQueEVoce: () => null }));
 vi.mock("@/components/conta/aceite-dos-termos", () => ({
   AceiteDosTermos: () => <a href="/termos">Ler os Termos de Uso</a>,
 }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  limparAbaDoSuporte();
+  m.carregando = false;
+});
 
 describe("pular para o conteúdo", () => {
   it("leva o foco ao conteúdo sem mexer no endereço", () => {
@@ -73,6 +82,25 @@ describe("área logada, com um aviso da conta no alto", () => {
     m.tela = <h1>Excluir minha conta</h1>;
     pularDeCara();
     expect(document.activeElement?.firstChild).toBe(screen.getByRole("heading"));
+  });
+
+  it.each([false, true])(
+    "na aba do suporte, o link vem antes da faixa (carregando: %s)",
+    async (c) => {
+      marcarAbaDoSuporte();
+      m.carregando = c;
+      const { container } = render(<Area />);
+      await screen.findByRole("button", { name: "Sair do suporte" });
+      expect(container.querySelector("a, button, input, [tabindex]")).toBe(
+        screen.getByRole("link", { name: "Pular para o conteúdo" }),
+      );
+    },
+  );
+
+  it("a raiz não repete a faixa na área logada e a mantém nas outras telas", () => {
+    const raiz = readFileSync("src/routes/__root.tsx", "utf8");
+    expect(raiz.match(/<FaixaDoSuporteSobDemanda \/>/g)).toHaveLength(1);
+    expect(raiz).toContain("{!naAreaLogada && <FaixaDoSuporteSobDemanda />}");
   });
 });
 

@@ -607,7 +607,9 @@ export function criarLeitor(fontes: Map<string, string>) {
             if (passo === "middleware" && valor && ts.isArrayLiteralExpression(valor))
               sessao = valor.elements.some(
                 // requireConfirmacao traz o requireSupabaseAuth dentro (o teste cobra); requireSessaoNaEntrada não conta
-                (e) => ts.isIdentifier(e) && /^require(SupabaseAuth|Confirmacao)$/.test(e.text),
+                (e) =>
+                  ts.isIdentifier(e) &&
+                  /^require(SupabaseAuth(OuSuporte)?|Confirmacao)$/.test(e.text),
               );
             if (passo === "handler") codigo = valor ?? null;
           }

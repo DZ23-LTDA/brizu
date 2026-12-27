@@ -38,7 +38,10 @@ vi.mock("@tanstack/react-start", () => ({
     return b;
   },
 }));
-vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/integrations/supabase/auth-middleware", () => ({
+  requireSupabaseAuth: {},
+  requireSupabaseAuthOuSuporte: {},
+}));
 vi.mock("@/integrations/supabase/client.server", () => ({
   get supabaseAdmin() {
     return m.admin;

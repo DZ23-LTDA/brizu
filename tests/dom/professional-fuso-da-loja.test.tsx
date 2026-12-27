@@ -25,6 +25,9 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("@/components/conta/cartao-acessos-do-suporte", () => ({
+  CartaoAcessosDoSuporte: () => null,
+}));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: (caminho: string) => (opcoes: { component: () => ReactNode }) => {
     mocks.telas[caminho] = opcoes.component;

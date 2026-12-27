@@ -34,7 +34,10 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@tanstack/react-start/server", () => ({ getRequest: () => new Request("https://x") }));
-vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/integrations/supabase/auth-middleware", () => ({
+  requireSupabaseAuth: {},
+  requireSupabaseAuthOuSuporte: {},
+}));
 vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: (...a: unknown[]) => m.limite(...a),
   getClientIp: () => "203.0.113.9",

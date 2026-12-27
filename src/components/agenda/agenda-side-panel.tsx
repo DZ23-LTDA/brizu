@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
+import { emSuporte, OBSERVACAO_OCULTA } from "@/lib/conta/aba-do-suporte";
 import { Calendar } from "@/components/ui/calendar";
 import { Badge } from "@/components/ui/badge";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
@@ -187,7 +188,11 @@ export function AgendaSidePanel({
                     Preferência: {formatDateBR(w.window_start, fuso)}
                   </div>
                 )}
-                {w.notes && <div className="text-xs text-muted-foreground">{w.notes}</div>}
+                {w.notes && (
+                  <div className="text-xs text-muted-foreground">
+                    {emSuporte() ? OBSERVACAO_OCULTA : w.notes}
+                  </div>
+                )}
               </li>
             ))}
           </ul>

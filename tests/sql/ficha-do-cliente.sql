@@ -594,6 +594,8 @@ BEGIN
    WHERE n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname !~ '^pg_temp'
      AND p.prosrc ~ re
      AND n.nspname || '.' || p.proname <> ALL (ARRAY[
+       -- lista o que fica fechado ao suporte, só pelo nome da tabela (20261124003453)
+       'private.brizu_suporte_portas',
        'private.lgpd_aplicar_descarte', 'private.lgpd_decisao_por_tabela', 'private.lgpd_descarte_pode_apagar',
        'private.lgpd_tabelas_do_descarte', 'public.brizu_ficha_gravar', 'public.brizu_ficha_ler',
        'public.brizu_ficha_sinais', 'public.brizu_registro_gravar', 'public.brizu_registro_ler',

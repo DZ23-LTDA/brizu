@@ -115,6 +115,7 @@ import { Route as AuthenticatedAppPerfilRouteImport } from './routes/_authentica
 import { Route as AuthenticatedAppPontosRouteImport } from './routes/_authenticated/app/pontos'
 import { Route as AuthenticatedContaExcluirRouteImport } from './routes/_authenticated/conta.excluir'
 import { Route as AuthenticatedContaSegundoFatorRouteImport } from './routes/_authenticated/conta.segundo-fator'
+import { Route as AuthenticatedContaSuporteRouteImport } from './routes/_authenticated/conta.suporte'
 import { Route as AuthenticatedPlatformIndexRouteImport } from './routes/_authenticated/platform.index'
 import { Route as AuthenticatedPlatformActivationsRouteImport } from './routes/_authenticated/platform.activations'
 import { Route as AuthenticatedPlatformAnalyticsRouteImport } from './routes/_authenticated/platform.analytics'
@@ -122,6 +123,7 @@ import { Route as AuthenticatedPlatformBarbershopsRouteImport } from './routes/_
 import { Route as AuthenticatedPlatformBillingRouteImport } from './routes/_authenticated/platform.billing'
 import { Route as AuthenticatedPlatformCreateShopRouteImport } from './routes/_authenticated/platform.create-shop'
 import { Route as AuthenticatedPlatformCustomerSuccessRouteImport } from './routes/_authenticated/platform.customer-success'
+import { Route as AuthenticatedPlatformEntrarNaContaRouteImport } from './routes/_authenticated/platform.entrar-na-conta'
 import { Route as AuthenticatedPlatformErrorsRouteImport } from './routes/_authenticated/platform.errors'
 import { Route as AuthenticatedPlatformContestacoesRouteImport } from './routes/_authenticated/platform.contestacoes'
 import { Route as AuthenticatedPlatformExclusoesRouteImport } from './routes/_authenticated/platform.exclusoes'
@@ -819,6 +821,12 @@ const AuthenticatedContaSegundoFatorRoute =
     path: '/conta/segundo-fator',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
+const AuthenticatedContaSuporteRoute =
+  AuthenticatedContaSuporteRouteImport.update({
+    id: '/conta/suporte',
+    path: '/conta/suporte',
+    getParentRoute: () => AuthenticatedRoute,
+  } as any)
 const AuthenticatedPlatformIndexRoute =
   AuthenticatedPlatformIndexRouteImport.update({
     id: '/',
@@ -859,6 +867,12 @@ const AuthenticatedPlatformCustomerSuccessRoute =
   AuthenticatedPlatformCustomerSuccessRouteImport.update({
     id: '/customer-success',
     path: '/customer-success',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformEntrarNaContaRoute =
+  AuthenticatedPlatformEntrarNaContaRouteImport.update({
+    id: '/entrar-na-conta',
+    path: '/entrar-na-conta',
     getParentRoute: () => AuthenticatedPlatformRoute,
   } as any)
 const AuthenticatedPlatformErrorsRoute =
@@ -1685,12 +1699,14 @@ export interface FileRoutesByFullPath {
   '/app/pontos': typeof AuthenticatedAppPontosRoute
   '/conta/excluir': typeof AuthenticatedContaExcluirRoute
   '/conta/segundo-fator': typeof AuthenticatedContaSegundoFatorRoute
+  '/conta/suporte': typeof AuthenticatedContaSuporteRoute
   '/platform/activations': typeof AuthenticatedPlatformActivationsRoute
   '/platform/analytics': typeof AuthenticatedPlatformAnalyticsRoute
   '/platform/barbershops': typeof AuthenticatedPlatformBarbershopsRoute
   '/platform/billing': typeof AuthenticatedPlatformBillingRoute
   '/platform/create-shop': typeof AuthenticatedPlatformCreateShopRoute
   '/platform/customer-success': typeof AuthenticatedPlatformCustomerSuccessRoute
+  '/platform/entrar-na-conta': typeof AuthenticatedPlatformEntrarNaContaRoute
   '/platform/errors': typeof AuthenticatedPlatformErrorsRoute
   '/platform/contestacoes': typeof AuthenticatedPlatformContestacoesRoute
   '/platform/exclusoes': typeof AuthenticatedPlatformExclusoesRoute
@@ -1918,12 +1934,14 @@ export interface FileRoutesByTo {
   '/app/pontos': typeof AuthenticatedAppPontosRoute
   '/conta/excluir': typeof AuthenticatedContaExcluirRoute
   '/conta/segundo-fator': typeof AuthenticatedContaSegundoFatorRoute
+  '/conta/suporte': typeof AuthenticatedContaSuporteRoute
   '/platform/activations': typeof AuthenticatedPlatformActivationsRoute
   '/platform/analytics': typeof AuthenticatedPlatformAnalyticsRoute
   '/platform/barbershops': typeof AuthenticatedPlatformBarbershopsRoute
   '/platform/billing': typeof AuthenticatedPlatformBillingRoute
   '/platform/create-shop': typeof AuthenticatedPlatformCreateShopRoute
   '/platform/customer-success': typeof AuthenticatedPlatformCustomerSuccessRoute
+  '/platform/entrar-na-conta': typeof AuthenticatedPlatformEntrarNaContaRoute
   '/platform/errors': typeof AuthenticatedPlatformErrorsRoute
   '/platform/contestacoes': typeof AuthenticatedPlatformContestacoesRoute
   '/platform/exclusoes': typeof AuthenticatedPlatformExclusoesRoute
@@ -2159,12 +2177,14 @@ export interface FileRoutesById {
   '/_authenticated/app/pontos': typeof AuthenticatedAppPontosRoute
   '/_authenticated/conta/excluir': typeof AuthenticatedContaExcluirRoute
   '/_authenticated/conta/segundo-fator': typeof AuthenticatedContaSegundoFatorRoute
+  '/_authenticated/conta/suporte': typeof AuthenticatedContaSuporteRoute
   '/_authenticated/platform/activations': typeof AuthenticatedPlatformActivationsRoute
   '/_authenticated/platform/analytics': typeof AuthenticatedPlatformAnalyticsRoute
   '/_authenticated/platform/barbershops': typeof AuthenticatedPlatformBarbershopsRoute
   '/_authenticated/platform/billing': typeof AuthenticatedPlatformBillingRoute
   '/_authenticated/platform/create-shop': typeof AuthenticatedPlatformCreateShopRoute
   '/_authenticated/platform/customer-success': typeof AuthenticatedPlatformCustomerSuccessRoute
+  '/_authenticated/platform/entrar-na-conta': typeof AuthenticatedPlatformEntrarNaContaRoute
   '/_authenticated/platform/errors': typeof AuthenticatedPlatformErrorsRoute
   '/_authenticated/platform/contestacoes': typeof AuthenticatedPlatformContestacoesRoute
   '/_authenticated/platform/exclusoes': typeof AuthenticatedPlatformExclusoesRoute
@@ -2400,12 +2420,14 @@ export interface FileRouteTypes {
     | '/app/pontos'
     | '/conta/excluir'
     | '/conta/segundo-fator'
+    | '/conta/suporte'
     | '/platform/activations'
     | '/platform/analytics'
     | '/platform/barbershops'
     | '/platform/billing'
     | '/platform/create-shop'
     | '/platform/customer-success'
+    | '/platform/entrar-na-conta'
     | '/platform/errors'
     | '/platform/contestacoes'
     | '/platform/exclusoes'
@@ -2633,12 +2655,14 @@ export interface FileRouteTypes {
     | '/app/pontos'
     | '/conta/excluir'
     | '/conta/segundo-fator'
+    | '/conta/suporte'
     | '/platform/activations'
     | '/platform/analytics'
     | '/platform/barbershops'
     | '/platform/billing'
     | '/platform/create-shop'
     | '/platform/customer-success'
+    | '/platform/entrar-na-conta'
     | '/platform/errors'
     | '/platform/contestacoes'
     | '/platform/exclusoes'
@@ -2873,12 +2897,14 @@ export interface FileRouteTypes {
     | '/_authenticated/app/pontos'
     | '/_authenticated/conta/excluir'
     | '/_authenticated/conta/segundo-fator'
+    | '/_authenticated/conta/suporte'
     | '/_authenticated/platform/activations'
     | '/_authenticated/platform/analytics'
     | '/_authenticated/platform/barbershops'
     | '/_authenticated/platform/billing'
     | '/_authenticated/platform/create-shop'
     | '/_authenticated/platform/customer-success'
+    | '/_authenticated/platform/entrar-na-conta'
     | '/_authenticated/platform/errors'
     | '/_authenticated/platform/contestacoes'
     | '/_authenticated/platform/exclusoes'
@@ -3888,6 +3914,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedContaSegundoFatorRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
+    '/_authenticated/conta/suporte': {
+      id: '/_authenticated/conta/suporte'
+      path: '/conta/suporte'
+      fullPath: '/conta/suporte'
+      preLoaderRoute: typeof AuthenticatedContaSuporteRouteImport
+      parentRoute: typeof AuthenticatedRoute
+    }
     '/_authenticated/platform/': {
       id: '/_authenticated/platform/'
       path: '/'
@@ -3935,6 +3968,13 @@ declare module '@tanstack/react-router' {
       path: '/customer-success'
       fullPath: '/platform/customer-success'
       preLoaderRoute: typeof AuthenticatedPlatformCustomerSuccessRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/entrar-na-conta': {
+      id: '/_authenticated/platform/entrar-na-conta'
+      path: '/entrar-na-conta'
+      fullPath: '/platform/entrar-na-conta'
+      preLoaderRoute: typeof AuthenticatedPlatformEntrarNaContaRouteImport
       parentRoute: typeof AuthenticatedPlatformRoute
     }
     '/_authenticated/platform/errors': {
@@ -5011,6 +5051,7 @@ interface AuthenticatedPlatformRouteChildren {
   AuthenticatedPlatformBillingRoute: typeof AuthenticatedPlatformBillingRoute
   AuthenticatedPlatformCreateShopRoute: typeof AuthenticatedPlatformCreateShopRoute
   AuthenticatedPlatformCustomerSuccessRoute: typeof AuthenticatedPlatformCustomerSuccessRoute
+  AuthenticatedPlatformEntrarNaContaRoute: typeof AuthenticatedPlatformEntrarNaContaRoute
   AuthenticatedPlatformErrorsRoute: typeof AuthenticatedPlatformErrorsRoute
   AuthenticatedPlatformContestacoesRoute: typeof AuthenticatedPlatformContestacoesRoute
   AuthenticatedPlatformExclusoesRoute: typeof AuthenticatedPlatformExclusoesRoute
@@ -5040,6 +5081,8 @@ const AuthenticatedPlatformRouteChildren: AuthenticatedPlatformRouteChildren = {
   AuthenticatedPlatformCreateShopRoute: AuthenticatedPlatformCreateShopRoute,
   AuthenticatedPlatformCustomerSuccessRoute:
     AuthenticatedPlatformCustomerSuccessRoute,
+  AuthenticatedPlatformEntrarNaContaRoute:
+    AuthenticatedPlatformEntrarNaContaRoute,
   AuthenticatedPlatformErrorsRoute: AuthenticatedPlatformErrorsRoute,
   AuthenticatedPlatformContestacoesRoute:
     AuthenticatedPlatformContestacoesRoute,
@@ -5101,6 +5144,7 @@ interface AuthenticatedRouteChildren {
   AuthenticatedProfessionalRoute: typeof AuthenticatedProfessionalRouteWithChildren
   AuthenticatedContaExcluirRoute: typeof AuthenticatedContaExcluirRoute
   AuthenticatedContaSegundoFatorRoute: typeof AuthenticatedContaSegundoFatorRoute
+  AuthenticatedContaSuporteRoute: typeof AuthenticatedContaSuporteRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
@@ -5112,6 +5156,7 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedProfessionalRoute: AuthenticatedProfessionalRouteWithChildren,
   AuthenticatedContaExcluirRoute: AuthenticatedContaExcluirRoute,
   AuthenticatedContaSegundoFatorRoute: AuthenticatedContaSegundoFatorRoute,
+  AuthenticatedContaSuporteRoute: AuthenticatedContaSuporteRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(

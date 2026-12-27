@@ -41,7 +41,10 @@ vi.mock("@tanstack/react-start", () => ({
     return b;
   },
 }));
-vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/integrations/supabase/auth-middleware", () => ({
+  requireSupabaseAuth: {},
+  requireSupabaseAuthOuSuporte: {},
+}));
 
 const agendaV2 = await import("@/lib/agenda-v2.functions");
 type Fn = (a: { data: unknown; context: unknown }) => Promise<unknown>;

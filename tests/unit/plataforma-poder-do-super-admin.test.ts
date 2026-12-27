@@ -66,12 +66,15 @@ vi.mock("@/integrations/supabase/client.server", () => {
           : { data: { ok: true, antes: [], depois: [] }, error: null };
       },
       auth: {
+        resetPasswordForEmail: async () => {
+          m.passos.push("e-mail");
+          return { error: null };
+        },
         admin: {
-          getUserById: async () => ({ data: { user: { email: "alvo@exemplo.com" } }, error: null }),
-          generateLink: async () => {
-            m.passos.push("link");
-            return { data: { properties: { action_link: "https://link" } }, error: null };
-          },
+          getUserById: async () => ({
+            data: { user: { email: "alvo@exemplo.com", email_confirmed_at: "2026-01-01" } },
+            error: null,
+          }),
           updateUserById: async (_id: string, a: { ban_duration: string }) => {
             m.passos.push(`ban:${a.ban_duration}`);
             return { error: null };
@@ -90,7 +93,6 @@ vi.mock("@/integrations/supabase/client.server", () => {
 
 const usuarios = await import("@/lib/plataforma/platform-users.functions");
 const operacoes = await import("@/lib/plataforma/platform-ops.functions");
-const lojas = await import("@/lib/plataforma/platform-shops.functions");
 
 type Fn = (a: { data: unknown; context: unknown }) => Promise<Record<string, unknown>>;
 const ALVO = "11111111-2222-4333-8444-555555555555";
@@ -167,32 +169,27 @@ describe("papel super_admin só para conta com segundo fator", () => {
   });
 });
 
-describe("dar acesso à conta de outra pessoa: o registro vem antes", () => {
+describe("mandar a troca de senha: o registro vem antes, e o link só vai por e-mail", () => {
   const acoes = [
-    [
-      "entrar como o usuário",
-      () => chamar(usuarios.platformImpersonate, { user_id: ALVO, reason: "suporte" }),
-    ],
-    [
-      "entrar como a dona",
-      () => chamar(lojas.platformImpersonateShopOwner, { shop_id: ALVO, reason: "suporte" }),
-    ],
-    ["link de recuperação", () => chamar(usuarios.platformResetPassword, { user_id: ALVO })],
+    ["e-mail de nova senha", () => chamar(usuarios.platformResetPassword, { user_id: ALVO })],
   ] as const;
 
-  it.each(acoes)("%s: grava antes de gerar o link", async (_n, ir) => {
-    await ir();
-    expect(m.passos).toHaveLength(2);
-    expect(m.passos[0]).toMatch(/^auditar:/);
-    expect(m.passos[1]).toBe("link");
-  });
+  it.each(acoes)(
+    "%s: grava antes de mandar, e a plataforma não recebe link nenhum",
+    async (_n, ir) => {
+      expect(await ir()).toEqual({ ok: true, avisada: expect.any(Boolean) });
+      expect(m.passos).toHaveLength(2);
+      expect(m.passos[0]).toMatch(/^auditar:/);
+      expect(m.passos[1]).toBe("e-mail");
+    },
+  );
 
   it.each(acoes)(
-    "ataque, %s com a auditoria falhando: recusa, sem link, e a falha vai ao log",
+    "ataque, %s com a auditoria falhando: recusa, sem e-mail, e a falha vai ao log",
     async (_n, ir) => {
       m.erroAuditoria = { code: "42501" };
-      await expect(ir()).rejects.toThrow(/não foi feita|NÃO foi entregue/);
-      expect(m.passos).not.toContain("link");
+      await expect(ir()).rejects.toThrow(/NÃO foi enviado/);
+      expect(m.passos).not.toContain("e-mail");
       expect(m.log).toHaveBeenCalledWith(
         "[platform-audit] registro não gravado",
         expect.objectContaining({ acao: expect.any(String) }),

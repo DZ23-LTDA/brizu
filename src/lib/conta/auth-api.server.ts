@@ -12,7 +12,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { logger } from "@/lib/infra/logger";
 import { CONFIRMACAO_NECESSARIA } from "@/lib/conta/pedir-confirmacao";
-import { estadoDaSessao } from "@/lib/conta/sessao-viva";
+import { estadoDaSessao, SUPORTE_NAO_PODE } from "@/lib/conta/sessao-viva";
 import { podeConectarGoogleDoProfissional } from "@/lib/google/quem-conecta-google.server";
 
 type ApiAuthContext = {
@@ -112,6 +112,8 @@ export async function requireApiAuth(request: Request): Promise<ApiAuthContext> 
   }
   if (sessao === "encerrada") throw unauthorized("invalid_token");
   if (sessao === "falta_fator") throw unauthorized("second_factor_required");
+  // nenhuma rota atende a sessão aberta pelo suporte na conta de outra pessoa (item 1.165)
+  if (sessao === "suporte") throw forbidden(SUPORTE_NAO_PODE);
 
   return {
     userId: data.claims.sub as string,

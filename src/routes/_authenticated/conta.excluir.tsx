@@ -13,6 +13,7 @@ import {
   excluirMinhaConta,
   type ResultadoExclusao,
 } from "@/lib/plataforma/exclusao-de-conta.functions";
+import { AcessosDoSuporte } from "@/components/conta/acessos-do-suporte";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -43,6 +44,7 @@ function ExcluirContaPage() {
   );
   const [reautenticar, setReautenticar] = useState(false);
   const [aConfirmar, setAConfirmar] = useState(false);
+  const [comSuporte, setComSuporte] = useState(false);
 
   const pode = confirmacao.trim() === PALAVRA && !enviando;
 
@@ -73,6 +75,10 @@ function ExcluirContaPage() {
       }
       if (r.resultado === "aparelho_desconhecido") {
         toast.error(SEM_APARELHO);
+        return;
+      }
+      if (r.resultado === "suporte_aberto") {
+        setComSuporte(true);
         return;
       }
       setPendente({ prazo: r.prazoDias, porque: r.porque });
@@ -192,6 +198,16 @@ function ExcluirContaPage() {
             onChange={(e) => setConfirmacao(e.target.value)}
           />
         </div>
+
+        {comSuporte ? (
+          <div className="space-y-3">
+            <p role="alert" className="text-sm font-medium">
+              A equipe do Brizu está na sua conta agora, e por isso a conta não foi excluída.
+              Encerre o acesso e toque em Excluir minha conta de novo.
+            </p>
+            <AcessosDoSuporte soAberto />
+          </div>
+        ) : null}
 
         <Button variant="destructive" className="w-full" disabled={!pode} onClick={enviar}>
           {enviando ? (

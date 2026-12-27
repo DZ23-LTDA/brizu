@@ -38,7 +38,10 @@ vi.mock("@tanstack/react-start", () => ({
     return b;
   },
 }));
-vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/integrations/supabase/auth-middleware", () => ({
+  requireSupabaseAuth: {},
+  requireSupabaseAuthOuSuporte: {},
+}));
 vi.mock("@/lib/infra/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
@@ -160,6 +163,8 @@ describe("getCancellationPolicy é só leitura", () => {
       "20261124003389_brizu_plano_vencido_encerra_o_que_existe.sql",
       // recria brizu_gravar_evento_de_falta, que lê a política: DEFAULT de parâmetro e de sinal_retido_cents
       "20261124003156_brizu_devolucao_e_valor_retido.sql",
+      // só fecha a tabela à sessão do suporte; DEFAULT de parâmetro e da tabela dos acessos
+      "20261124003453_brizu_sessao_de_suporte.sql",
       // enabled passa a nascer desligado
       A_2710,
     ];

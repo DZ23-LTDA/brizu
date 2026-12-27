@@ -43,6 +43,9 @@ vi.mock("@/lib/conta/senha-vazada", () => ({
 vi.mock("@/components/conta/cartao-passkeys", () => ({
   CartaoPasskeys: () => <section aria-label="Passkeys da conta" />,
 }));
+vi.mock("@/components/conta/acessos-do-suporte", () => ({
+  AcessosDoSuporte: () => <section aria-label="Suporte na conta agora" />,
+}));
 vi.mock("@/components/turnstile-widget", async () => {
   const { useEffect } = await import("react");
   return {
@@ -239,6 +242,16 @@ describe("trocar a senha com a sessão aberta", () => {
     await digitarEEnviar();
     expect(await screen.findByRole("button", { name: "Entrar de novo" })).toBeTruthy();
     expect(auth.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("o Auth recusou sem dizer por quê: a tela confere se é o suporte que está na conta", async () => {
+    auth.sessao = tokenDeLogin(2, "otp");
+    auth.updateUser.mockResolvedValue({ error: { status: 500, code: "unexpected_failure" } });
+    render(<Pagina />);
+    await screen.findByLabelText("Nova senha");
+    expect(screen.queryByLabelText("Suporte na conta agora")).toBeNull();
+    await digitarEEnviar();
+    expect(await screen.findByLabelText("Suporte na conta agora")).toBeTruthy();
   });
 
   it("senha vazada: recusa antes de trocar", async () => {

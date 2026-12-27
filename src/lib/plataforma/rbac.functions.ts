@@ -1,6 +1,6 @@
 // Server-side RBAC check usable from beforeLoad
 import { createServerFn } from "@tanstack/react-start";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireSupabaseAuthOuSuporte } from "@/integrations/supabase/auth-middleware";
 
 export type AppRoleStr =
   | "super_admin"
@@ -21,7 +21,7 @@ export function assertRoleSourcesAvailable(
 }
 
 export const getMyRoles = createServerFn({ method: "GET" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuthOuSuporte])
   .handler(async ({ context }) => {
     const [globalRoles, memberships, professionalRecords, customerRecords] = await Promise.all([
       context.supabase.from("user_roles").select("role").eq("user_id", context.userId),

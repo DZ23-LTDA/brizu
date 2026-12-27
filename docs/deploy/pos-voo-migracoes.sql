@@ -410,7 +410,7 @@ select case
                and roles = '{authenticated}'
                and coalesce(qual, with_check) like '%is_shop_staff%') as politicas,
            (select count(*) from pg_policies
-             where schemaname = 'public' and tablename = 'brizu_observacoes_da_ficha') as total,
+             where schemaname = 'public' and tablename = 'brizu_observacoes_da_ficha' and permissive = 'PERMISSIVE') as total,
            has_any_column_privilege('anon', 'public.brizu_observacoes_da_ficha', 'SELECT') as anonimo,
            has_column_privilege('authenticated', 'public.clients', 'email_informado_pelo_cliente', 'UPDATE') as marca,
            (select count(*) from pg_trigger
@@ -566,7 +566,7 @@ select case
              or has_table_privilege('authenticated', 'public.shops', 'DELETE, TRUNCATE')
              or has_table_privilege('anon', 'public.shops', 'DELETE, TRUNCATE')) as api,
            (select count(*) from pg_policies
-             where schemaname = 'public' and tablename = 'shops' and cmd in ('INSERT', 'DELETE', 'ALL')) as politicas,
+             where schemaname = 'public' and tablename = 'shops' and permissive = 'PERMISSIVE' and cmd in ('INSERT', 'DELETE', 'ALL')) as politicas,
            (select count(*) from pg_trigger
              where tgrelid = 'public.shops'::regclass
                and tgname = 'shops_00_so_pelo_servidor' and tgenabled in ('O', 'A')) as gatilho,
@@ -741,7 +741,7 @@ select case
                                          and regexp_replace(qual, '\s|public\.|auth\.', '', 'g')
                                              = 'is_shop_staff(shop_id,(SELECTuid()ASuid))')
                        from pg_policies
-                      where schemaname = 'public' and tablename = 'atendidos_da_ficha'), false) as politica,
+                      where schemaname = 'public' and tablename = 'atendidos_da_ficha' and policyname <> 'brizu_no_suporte'), false) as politica,
            coalesce((select bool_or(has_table_privilege(r.papel, 'public.atendidos_da_ficha', v.priv)
                                     or case when v.priv in ('INSERT', 'UPDATE')
                                             then has_any_column_privilege(r.papel, 'public.atendidos_da_ficha', v.priv)
@@ -841,9 +841,9 @@ select case
     select count(*) as tabelas,
            count(*) filter (where not c.relrowsecurity) as sem_rls,
            count(*) filter (
-             where (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname) <> 1
+             where (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname and p.policyname <> 'brizu_no_suporte') <> 1
                 or exists (select 1 from pg_policies p
-                            where p.schemaname = 'public' and p.tablename = c.relname
+                            where p.schemaname = 'public' and p.tablename = c.relname and p.policyname <> 'brizu_no_suporte'
                               and (p.cmd <> 'SELECT' or p.roles <> array['authenticated']::name[] or p.qual is null
                                    or p.qual ~* 'is_shop_member|\m(or|true)\M'
                                    or p.qual !~* (case when c.relname = 'platform_notifications' then 'super_admin' else 'is_shop_staff' end)))
@@ -2140,3 +2140,67 @@ select case when abertas is null then 'ok: texto da busca gravado e fechado'
                    and g.tgname like 'zz\_texto\_da\_busca\_%' and g.tgenabled = 'O') <> t.n
       ) o
   ) passo250;
+
+-- 165) TRAVA: a sessão de suporte só alcança o que foi liberado (20261124003453). Dá ERRO e mostra o que falta: tabela sem
+--      a política, trava de credencial ausente, gancho desligado ou rotina que apaga a vencida fora do ar.
+select case when abertas is null then 'ok: a sessão de suporte está travada'
+            else ('BLOQUEADOR sessão de suporte: ' || abertas)::int::text end as resultado
+  from (
+    select string_agg(o.que, ', ') as abertas
+      from (
+        select 'tabela ' || c.relname || ' sem a política (rode private.brizu_suporte_fechar_tabelas)' as que
+          from pg_class c
+         where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p') and c.relrowsecurity
+           and c.relname <> all (private.brizu_suporte_portas('leitura_sem_loja'))
+           and exists (select 1 from pg_policy p where p.polrelid = c.oid and p.polpermissive)
+           and not exists (select 1 from pg_policy p where p.polrelid = c.oid and p.polname = 'brizu_no_suporte' and not p.polpermissive)
+        union all
+        -- visão com os direitos de quem a criou não passa pelas políticas: ou é pública, ou fecha ao suporte por conta própria
+        select 'visão ' || c.relname || ' aberta ao suporte'
+          from pg_class c
+         where c.relnamespace = 'public'::regnamespace and c.relkind in ('v', 'm')
+           and has_table_privilege('authenticated', c.oid, 'SELECT') and not has_table_privilege('anon', c.oid, 'SELECT')
+           and not coalesce(c.reloptions::text, '') ~ 'security_invoker=(true|on)'
+           and pg_get_viewdef(c.oid) not like '%private.brizu_em_suporte()%'
+        union all
+        select 'falta o gatilho aa_brizu_guarda_identidade em auth.identities'
+         where not exists (select 1 from pg_trigger where tgrelid = 'auth.identities'::regclass and tgenabled in ('O', 'A')
+                              and tgname = 'aa_brizu_guarda_identidade')
+        union all
+        select 'falta o gatilho aa_brizu_guarda_segundo_fator em auth.mfa_factors'
+         where not exists (select 1 from pg_trigger where tgrelid = 'auth.mfa_factors'::regclass and tgenabled in ('O', 'A')
+                              and tgname = 'aa_brizu_guarda_segundo_fator')
+        union all
+        select 'falta o gatilho aa_brizu_guarda_credencial em auth.users'
+         where not exists (select 1 from pg_trigger where tgrelid = 'auth.users'::regclass and tgenabled in ('O', 'A')
+                              and tgname = 'aa_brizu_guarda_credencial')
+        union all
+        select 'falta uma das travas: gancho da API, senha ou segundo fator (a entrada do suporte está fechada)'
+         where not private.brizu_suporte_protegido()
+        union all
+        select 'a sessão do suporte passa como login recente (exportar clientes)'
+         where pg_get_functiondef(to_regprocedure('private.brizu_login_recente()')) not like '%NOT private.brizu_em_suporte()%'
+        union all
+        select 'o suporte aceita os termos no lugar da pessoa (private.brizu_sessao_pode_aceitar)'
+         where coalesce(pg_get_functiondef(to_regprocedure('private.brizu_sessao_pode_aceitar()')), '') not like '%NOT private.brizu_em_suporte()%'
+        union all
+        -- tabela que a sessão de suporte lê sem estar escrita na lista, ou de saúde sem estar fechada
+        select 'tabela ' || c.relname || ' legível pelo suporte sem decisão'
+          from pg_class c join pg_policy p on p.polrelid = c.oid and p.polname = 'brizu_no_suporte'
+         where c.relnamespace = 'public'::regnamespace
+           and pg_get_expr(p.polqual, p.polrelid) like '%brizu_loja_do_suporte%'
+           and (c.relname <> all (private.brizu_suporte_portas('leitura_da_loja') || array['shops'])
+                or c.relname = any (private.brizu_suporte_portas('saude')))
+        union all
+        select 'a ficha do cliente responde ao suporte (' || p.oid::regprocedure || ' sem private.brizu_em_suporte)'
+          from pg_proc p
+         where p.pronamespace = 'private'::regnamespace and p.proname = 'brizu_ficha_papel'
+           and p.prosrc not like '%IF private.brizu_em_suporte() OR %'
+        union all
+        select 'falta a política dos arquivos guardados'
+         where not exists (select 1 from pg_policy where polrelid = 'storage.objects'::regclass and polname = 'brizu_no_suporte')
+        union all
+        select 'falta a rotina brizu-suporte-vencido'
+         where not exists (select 1 from cron.job where jobname = 'brizu-suporte-vencido' and active)
+      ) o
+  ) passo165;

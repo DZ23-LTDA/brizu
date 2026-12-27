@@ -1,6 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireSupabaseAuthOuSuporte } from "@/integrations/supabase/auth-middleware";
 
 // ============================================================
 // Onboarding (§18) server-side + READY_TO_RECEIVE_BOOKINGS (§19).
@@ -12,7 +12,7 @@ const uuid = z.string().uuid();
 
 /** Estado atual do wizard (cria default se não existir) + ready flag. */
 export const getOnboardingState = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireSupabaseAuthOuSuporte])
   .validator((d: { shopId: string }) => z.object({ shopId: uuid }).parse(d))
   .handler(async ({ data, context }) => {
     // Gate de membresia ANTES do RPC admin: shop_ready_for_bookings roda como

@@ -4,6 +4,7 @@
  * navegador, sorteado, sem nada do aparelho ou da pessoa. Sair da conta não o apaga: é ele que evita o aviso na volta.
  * Falha aqui nunca aparece para a pessoa: no pior caso, chega um aviso a mais.
  */
+import { emSuporte } from "@/lib/conta/aba-do-suporte";
 import { conteudoDoToken } from "@/lib/conta/login-recente";
 
 const CHAVE_DO_APARELHO = "brizu:aparelho";
@@ -39,6 +40,8 @@ let emAndamento: { sessao: string; fim: Promise<void> } | null = null;
 
 /** Termina quando o banco já sabe que aparelho é este: antes disso, a conta só de WhatsApp lê como num aparelho a confirmar. */
 export function reconhecerAparelho(cliente: Cliente, tokenDeAcesso: string): Promise<void> {
+  // o navegador é de quem atende, não da pessoa (item 1.165)
+  if (emSuporte()) return Promise.resolve();
   const sessao = conteudoDoToken(tokenDeAcesso).session_id;
   if (typeof sessao !== "string") return Promise.resolve();
   if (emAndamento?.sessao === sessao) return emAndamento.fim;
