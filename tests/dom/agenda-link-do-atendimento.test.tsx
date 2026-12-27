@@ -166,7 +166,7 @@ describe("Agenda aberta pelo link de um atendimento", () => {
     abrir({ dia: "2026-12-25", atendimento: DA_LOJA });
     await waitFor(() => expect(destacado()?.dataset.atendimento).toBe(DA_LOJA));
     expect(campoData().value).toBe("2026-12-25");
-    expect(document.activeElement).toBe(destacado());
+    await waitFor(() => expect(document.activeElement).toBe(destacado()));
     expect(mocks.rolar).toHaveBeenCalledTimes(1);
     expect(mocks.navegar).toHaveBeenCalledWith({ to: "/admin/agenda", search: {}, replace: true });
   });

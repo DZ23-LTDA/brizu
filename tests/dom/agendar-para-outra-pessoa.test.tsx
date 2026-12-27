@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -257,7 +257,7 @@ describe("agendar para outra pessoa (passo dos dados)", () => {
     await enviar("Seu nome");
     expect(await screen.findByText(MENSAGEM_DECLARACAO)).toBeTruthy();
     expect(globalThis.fetch).not.toHaveBeenCalled();
-    expect(document.activeElement).toBe(caixa());
+    await waitFor(() => expect(document.activeElement).toBe(caixa()));
   });
 
   it("trocou o nome depois de marcar: a caixa volta desmarcada (espaços a mais não contam)", () => {
@@ -334,7 +334,7 @@ describe("agendar para outra pessoa (passo dos dados)", () => {
     const nova = (await screen.findByRole("checkbox", { name: NOVO.texto })) as HTMLInputElement;
     expect(nova.checked).toBe(false);
     expect(screen.getByText(MENSAGEM_DECLARACAO_MUDOU)).toBeTruthy();
-    expect(document.activeElement).toBe(nova);
+    await waitFor(() => expect(document.activeElement).toBe(nova));
     expect(retornos.onHorarioOcupado).not.toHaveBeenCalled();
     fireEvent.click(nova);
     await enviar("Seu nome");

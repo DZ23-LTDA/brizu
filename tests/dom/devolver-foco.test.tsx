@@ -2,7 +2,7 @@
 // abriu. O Radix só faz isso com um gatilho (DialogTrigger); quase todo diálogo
 // do produto abre por um botão comum. Vale para os três componentes de base: as
 // telas herdam o comportamento, sem remendo próprio.
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -117,8 +117,8 @@ describe.each(primitivos)("foco devolvido: $nome", (p) => {
     const abrir = screen.getByRole("button", { name: "Abrir sem gatilho" });
     abrir.focus();
     await usuario.keyboard("{Enter}");
-    await screen.findByRole(p.nome === "AlertDialog" ? "alertdialog" : "dialog");
-    expect(document.activeElement).not.toBe(abrir);
+    const janela = await screen.findByRole(p.nome === "AlertDialog" ? "alertdialog" : "dialog");
+    await waitFor(() => expect(janela.contains(document.activeElement)).toBe(true));
     await usuario.keyboard("{Escape}");
     await expect.poll(() => document.activeElement).toBe(abrir);
   });

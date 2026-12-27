@@ -102,7 +102,7 @@ describe("Vincular meus cadastros: diálogo", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
     expect((await screen.findByRole("alert")).textContent).toBe(MENSAGEM_CODIGO_INVALIDO);
     expect(campo.getAttribute("aria-invalid")).toBe("true");
-    expect(document.activeElement).toBe(campo);
+    await waitFor(() => expect(document.activeElement).toBe(campo));
     expect(onTrocado).not.toHaveBeenCalled();
   });
 
@@ -185,7 +185,7 @@ describe("Vincular meus cadastros: diálogo", () => {
     fireEvent.change(campo, { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
     expect((await screen.findByRole("alert")).textContent).toBe(MENSAGEM_SEM_REDE);
-    expect(document.activeElement).toBe(campo);
+    await waitFor(() => expect(document.activeElement).toBe(campo));
     expect(auth.verifyOtp).not.toHaveBeenCalled();
     expect(onTrocado).not.toHaveBeenCalled();
   });

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -113,7 +113,7 @@ describe("declaração do responsável", () => {
     expect(await screen.findByText(MENSAGEM_DECLARACAO)).toBeTruthy();
     expect(caixa.getAttribute("aria-invalid")).toBe("true");
     expect(caixa.getAttribute("aria-describedby")).toBe("declaracao-erro");
-    expect(document.activeElement).toBe(caixa);
+    await waitFor(() => expect(document.activeElement).toBe(caixa));
     // o rótulo inteiro é a área de toque, com 44 px de altura mínima
     expect(caixa.closest("label")!.className).toContain("min-h-11");
     fireEvent.click(caixa);
