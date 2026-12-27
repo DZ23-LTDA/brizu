@@ -8,6 +8,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { useLayoutEffect } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -28,6 +29,7 @@ vi.mock("@/lib/loja/catalogo-perto.functions", () => ({
 vi.mock("@/lib/loja/tem-horario.functions", () => ({ consultarTemHorario: mocks.consultar }));
 
 import { BarberCatalog } from "@/components/catalog/barber-catalog";
+import { useMaisResultados } from "@/components/catalog/use-mais-resultados";
 import { useVoltaParaALista } from "@/components/catalog/use-volta-para-a-lista";
 import { resumoDoPedido } from "@/lib/booking-idempotency";
 import { hojeDaPlataforma } from "@/lib/loja/tem-horario-pagina";
@@ -85,7 +87,8 @@ describe("mostrar mais resultados", () => {
     expect(await screen.findByText("Mais 2 estabelecimentos. 4 na lista.")).toBeTruthy();
     expect(pedirMais.mock.calls).toEqual([["c2"]]);
     expect(nomes()).toEqual(["Loja 1", "Loja 2", "Loja 3", "Loja 4"]);
-    expect((document.activeElement as HTMLElement).dataset.perfil).toBe("p3");
+    // o foco entra logo depois de a lista aparecer
+    await waitFor(() => expect((document.activeElement as HTMLElement).dataset.perfil).toBe("p3"));
     expect(screen.queryByRole("button", { name: BOTAO })).toBeNull();
     expect(screen.getByText(FIM)).toBeTruthy();
   });
@@ -143,7 +146,45 @@ describe("mostrar mais resultados", () => {
     expect(pedirMais).toHaveBeenCalledTimes(2);
     expect(mocks.navigate).not.toHaveBeenCalled();
     expect(screen.getByText("Estabelecimentos em Campinas, SP")).toBeTruthy();
-    expect((document.activeElement as HTMLElement).dataset.perfil).toBe("p9");
+    await waitFor(() => expect((document.activeElement as HTMLElement).dataset.perfil).toBe("p9"));
+  });
+
+  // o toque chega com a lista já desenhada e antes de o React rodar os efeitos comuns
+  describe("toque no instante em que a lista muda", () => {
+    type Lote = Parameters<typeof useMaisResultados<{ profile_id: string }>>[0];
+    const abrir = (pedir: (cursor: string) => Promise<Lote>, inicial: Lote, tocarCom: string) =>
+      renderHook(
+        ({ primeiro }) => {
+          const lista = useMaisResultados(primeiro, pedir);
+          const { cursor, mostrarMais } = lista;
+          useLayoutEffect(() => {
+            if (cursor === tocarCom) void mostrarMais();
+          }, [cursor, mostrarMais]);
+          return lista;
+        },
+        { initialProps: { primeiro: inicial } },
+      );
+    const abertas = (lista: { lotes: { profile_id: string }[][] }) =>
+      lista.lotes.flat().map((l) => l.profile_id);
+
+    it("logo depois de um lote: pede o seguinte e não perde o que chegou", async () => {
+      const pedir = vi
+        .fn()
+        .mockResolvedValueOnce(lote([2], "c3"))
+        .mockResolvedValueOnce(lote([3], null));
+      const { result } = abrir(pedir, lote([1], "c2"), "c3");
+      await act(async () => void (await result.current.mostrarMais()));
+      await waitFor(() => expect(abertas(result.current)).toEqual(["p1", "p2", "p3"]));
+      expect(pedir.mock.calls).toEqual([["c2"], ["c3"]]);
+    });
+
+    it("logo depois de outra busca: pede o lote da nova", async () => {
+      const pedir = vi.fn().mockResolvedValueOnce(lote([6], null));
+      const { result, rerender } = abrir(pedir, lote([1], "c2"), "d2");
+      rerender({ primeiro: lote([5], "d2") });
+      await waitFor(() => expect(abertas(result.current)).toEqual(["p5", "p6"]));
+      expect(pedir.mock.calls).toEqual([["d2"]]);
+    });
   });
 
   it("banco sem o cursor: nem o botão, nem a promessa de que acabou", () => {
@@ -337,7 +378,12 @@ describe("limite no perto de mim e resposta que chega tarde", () => {
     const { unmount } = render(
       <BarberCatalog result={lote([1], "c2")} search={busca} pedirMais={pedirMais} />,
     );
-    await act(() => new Promise((ok) => setTimeout(ok, 40)));
+    // a tela só guarda depois de calcular o resumo da busca; "pagehide" guarda na hora
+    await waitFor(() => {
+      fireEvent(window, new Event("pagehide"));
+      expect(window.sessionStorage.getItem("brizu-lista-aberta")).not.toBeNull();
+    });
+    window.sessionStorage.clear();
     clicar();
     unmount();
     const aoSair = window.sessionStorage.getItem("brizu-lista-aberta");

@@ -2,7 +2,7 @@
  * Os lotes que a pessoa já abriu numa busca (R58 F0.3). O primeiro lote vem de fora; trocou o
  * primeiro (outra busca, outro raio), a lista recomeça dele e a resposta pendente é descartada.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { LoteDoCatalogo } from "@/lib/loja/lote-do-catalogo";
 
 type ComId = { profile_id: string };
@@ -57,7 +57,8 @@ export function useMaisResultados<T extends ComId>(
   // o pedido em andamento, se houver: impede o segundo toque e identifica a resposta que ainda vale
   const emAndamento = useRef<symbol | null>(null);
   const vigente = useRef({ estado, pedir, aVista });
-  useEffect(() => {
+  // junto com a tela, não um instante depois: um toque nesse meio-tempo pediria pela lista velha
+  useLayoutEffect(() => {
     vigente.current = { estado, pedir, aVista };
   });
   // saiu da lista: ao voltar, o foco e o aviso do último pedido não se repetem
@@ -65,7 +66,7 @@ export function useMaisResultados<T extends ComId>(
     if (aVista) return;
     setGuardado((antes) => ({ ...antes, novos: null, foco: null }));
   }, [aVista]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     // outra busca, ou a tela saiu: o pedido em andamento deixa de valer
     return () => {
       emAndamento.current = null;
