@@ -49,8 +49,11 @@ async function medirUmaTela(
   caminho: string,
   titulo: RegExp,
   problemas: string[],
+  /** o que tem de estar na tela antes de medir, quando o título não basta */
+  conteudo?: RegExp,
 ) {
   await carregarTela(page, caminho, titulo, tema);
+  if (conteudo) await expect(page.getByRole("main")).toContainText(conteudo);
   // a tela pedida, e não a de erro: o conteúdo principal tem título e não pede nova tentativa
   await expect(page.getByRole("main")).not.toContainText("Algo deu errado");
   if (caminho === "/admin/satisfacao")
@@ -86,24 +89,56 @@ for (const tema of TEMAS)
       }
     });
 
-// a tela de metas também a 320 px, a menor largura da WCAG 1.4.10 (refluxo)
-const CELULAR_320 = { nome: "320px", width: 320, height: 800, celular: true };
+// a tela de metas também a 320 px, a menor largura da WCAG 1.4.10 (refluxo), e sem ninguém
+// cadastrado: é a primeira coisa que vê a dona que trabalha sozinha. A semente tem profissional,
+// então a resposta de verdade chega com a lista vazia
+const CELULAR_320: Largura = { nome: "320px", width: 320, height: 800, celular: true };
+const DESKTOP = LARGURAS_DA_PASSADA.at(-1)!;
+const SEM_NINGUEM = /Se é você quem atende, cadastre-se também/;
+const METAS = [
+  { caso: "com equipe", l: CELULAR_320, vazia: false },
+  { caso: "sem ninguém", l: CELULAR_320, vazia: true },
+  { caso: "sem ninguém", l: DESKTOP, vazia: true },
+];
 for (const tema of TEMAS)
-  test(`admin, metas: medidas, contraste e foco, 320px, ${tema}`, async ({
-    browser,
-    sessaoDaDona,
-  }) => {
-    test.setTimeout(240_000);
-    const ctx = await abrirContexto(browser, CELULAR_320, tema, { storageState: sessaoDaDona });
-    const page = await ctx.newPage();
-    const problemas: string[] = [];
-    try {
-      await medirUmaTela(page, CELULAR_320, tema, "/admin/metas", /^Metas da equipe/, problemas);
-      expect(problemas).toEqual([]);
-    } finally {
-      await ctx.close();
-    }
-  });
+  for (const { caso, l, vazia } of METAS)
+    test(`admin, metas ${caso}: medidas, contraste e foco, ${l.nome}, ${tema}`, async ({
+      browser,
+      sessaoDaDona,
+    }) => {
+      test.setTimeout(240_000);
+      const ctx = await abrirContexto(browser, l, tema, {
+        storageState: sessaoDaDona,
+        serviceWorkers: "block",
+      });
+      const page = await ctx.newPage();
+      const problemas: string[] = [];
+      try {
+        if (vazia)
+          await page.route("**/rest/v1/rpc/brizu_metas_da_equipe*", async (rota) => {
+            const resposta = await rota.fetch();
+            const json = {
+              ...(await resposta.json()),
+              profissionais: [],
+              repetiveis: 0,
+              bloqueio: null,
+            };
+            await rota.fulfill({ response: resposta, json });
+          });
+        await medirUmaTela(
+          page,
+          l,
+          tema,
+          "/admin/metas",
+          /^Metas da equipe/,
+          problemas,
+          vazia ? SEM_NINGUEM : /A meta é só acompanhamento/,
+        );
+        expect(problemas).toEqual([]);
+      } finally {
+        await ctx.close();
+      }
+    });
 
 // duas variantes da MESMA medida; a que não vale com a chave de hoje é pulada ANTES de a sessão
 // da dona ser montada, com o motivo escrito
