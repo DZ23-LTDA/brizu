@@ -113,6 +113,7 @@ for (const tema of TEMAS)
       });
       const page = await ctx.newPage();
       const problemas: string[] = [];
+      let trocadas = 0;
       try {
         if (vazia)
           await page.route("**/rest/v1/rpc/brizu_metas_da_equipe*", async (rota) => {
@@ -124,6 +125,7 @@ for (const tema of TEMAS)
               bloqueio: null,
             };
             await rota.fulfill({ response: resposta, json });
+            trocadas++;
           });
         await medirUmaTela(
           page,
@@ -134,6 +136,8 @@ for (const tema of TEMAS)
           problemas,
           vazia ? SEM_NINGUEM : /A meta é só acompanhamento/,
         );
+        // a tela vazia medida é a da resposta trocada, e não uma que o banco devolveu vazia
+        if (vazia) expect(trocadas).toBeGreaterThan(0);
         expect(problemas).toEqual([]);
       } finally {
         await ctx.close();
