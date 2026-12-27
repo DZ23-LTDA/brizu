@@ -81,15 +81,34 @@ export function blocosDaFuncao(nomeQualificado: string): string[] {
   // as que nenhuma migração recriou seguem a do schema inicial
   const porAssinatura = new Map<string, string>();
   for (const b of blocos) porAssinatura.set(assinatura(b), b);
-  for (const e of eventos) {
-    if (e.bloco) porAssinatura.set(assinatura(e.bloco), e.bloco);
-    else if (e.apaga === null) porAssinatura.clear();
-    else if (e.apaga !== undefined) porAssinatura.delete(e.apaga);
-  }
+  aplicarEventos(nomeQualificado, porAssinatura, eventos);
   if (!porAssinatura.size) {
     throw new Error(`função ${nomeQualificado} foi apagada por uma migração`);
   }
   return [...porAssinatura.values()];
+}
+
+/** Aplica os eventos em `vigentes` (assinatura -> bloco), na ordem, e o devolve. */
+export function aplicarEventos(
+  nome: string,
+  vigentes: Map<string, string>,
+  eventos: Evento[],
+): Map<string, string> {
+  for (const e of eventos) {
+    if (e.bloco) vigentes.set(assinatura(e.bloco), e.bloco);
+    else if (e.troca) {
+      // a regra da migração: a contagem do trecho na definição em vigor tem de ser exata
+      const partes = vigentes.get(e.troca.assinatura)?.split(e.troca.de) ?? [];
+      if (partes.length !== e.troca.vezes + 1) {
+        throw new Error(
+          `trecho não encontrado ${e.troca.vezes} vez(es) em ${nome}(${e.troca.assinatura}): ${e.troca.de}`,
+        );
+      }
+      vigentes.set(e.troca.assinatura, partes.join(e.troca.para));
+    } else if (e.apaga === null) vigentes.clear();
+    else if (e.apaga !== undefined) vigentes.delete(e.apaga);
+  }
+  return vigentes;
 }
 
 /**
@@ -176,7 +195,66 @@ const APELIDOS: Record<string, string> = {
   bpchar: "char",
 };
 
-type Evento = { pos: number; bloco?: string; apaga?: string | null };
+type Evento = {
+  pos: number;
+  bloco?: string;
+  apaga?: string | null;
+  troca?: { assinatura: string; de: string; para: string; vezes: number };
+};
+
+const trocasLidas = new Map<string, (Evento & { nome: string })[]>();
+
+/** As chamadas de pg_temp.trocar de uma migração (lidas uma vez). A que não se entende é erro. */
+function trocasDaMigracao(texto: string, semComentario: string): (Evento & { nome: string })[] {
+  const guardadas = trocasLidas.get(texto);
+  if (guardadas) return guardadas;
+  const trocas: (Evento & { nome: string })[] = [];
+  const entendidas = new Set<number>();
+  // lido do texto original, porque o trecho pode ter comentário; comentada, a chamada não vale
+  for (const m of texto.matchAll(TROCA)) {
+    if (semComentario[m.index] === " ") continue;
+    // dentro de /* */ ela não roda no banco: cai no erro abaixo, em vez de ser aplicada
+    if (texto.lastIndexOf("/*", m.index) > texto.lastIndexOf("*/", m.index)) continue;
+    entendidas.add(m.index + m[0].toLowerCase().indexOf("pg_temp"));
+    trocas.push({
+      nome: (m.groups?.nome ?? "").toLowerCase(),
+      pos: m.index,
+      troca: {
+        assinatura: assinatura(`x${m.groups?.tipos ?? "()"}`),
+        de: valorDoTexto(m.groups?.de ?? ""),
+        para: valorDoTexto(m.groups?.para ?? ""),
+        vezes: Number(m.groups?.vezes ?? 1),
+      },
+    });
+  }
+  for (const m of semComentario.matchAll(
+    /(?<!\bfunction\s+)"?\bpg_temp"?\s*\.\s*"?trocar"?\s*\(/gi,
+  )) {
+    if (entendidas.has(m.index)) continue;
+    const linha = texto.slice(0, m.index).split("\n").length;
+    throw new Error(
+      `pg_temp.trocar em forma não lida, linha ${linha}: ${texto.slice(m.index, m.index + 80)}`,
+    );
+  }
+  trocasLidas.set(texto, trocas);
+  return trocas;
+}
+
+/** Um texto SQL: 'com aspas' ou $x$com cifrão$x$. Usa um grupo a mais, o do marcador. */
+const TEXTO_SQL = (marcador: string) =>
+  `'(?:[^']|'')*'|(?<${marcador}>\\$[A-Za-z0-9_]*\\$)[\\s\\S]*?\\k<${marcador}>`;
+
+const TROCA = new RegExp(
+  `\\bselect\\s+pg_temp\\.trocar\\(\\s*'(?:public\\.)?(?<nome>[\\w.]+)(?<tipos>\\([^']*\\))'\\s*,` +
+    `\\s*(?<de>${TEXTO_SQL("a")})\\s*,\\s*(?<para>${TEXTO_SQL("b")})\\s*(?:,\\s*(?<vezes>\\d+)\\s*)?\\)\\s*;`,
+  "gi",
+);
+
+function valorDoTexto(literal: string): string {
+  if (literal.startsWith("'")) return literal.slice(1, -1).replaceAll("''", "'");
+  const marcador = literal.indexOf("$", 1) + 1;
+  return literal.slice(marcador, -marcador);
+}
 
 /**
  * Eventos `create [or replace] function <nome>(` e `drop function <nome>` de uma
@@ -185,6 +263,9 @@ type Evento = { pos: number; bloco?: string; apaga?: string | null };
  * `EXECUTE $ddl$ ... $ddl$`. O bloco vai até o `;` que fecha o comando, depois
  * do corpo: atributos escritos depois dele (`$$ LANGUAGE sql SECURITY DEFINER
  * SET search_path = ...;`) fazem parte da definição.
+ * E `SELECT pg_temp.trocar('<nome>(tipos)', <trecho>, <novo>[, <vezes>]);`, que muda a
+ * função a partir da definição em vigor (20261124003311). Chamada em outra forma é erro; troca feita
+ * sem pg_temp.trocar não é lida aqui, e a paridade do test-db-local.mjs acusa.
  */
 export function eventosDaMigracao(texto: string, nomeQualificado: string): Evento[] {
   // Para achar DROP, os comentários de linha viram espaços (mesmo tamanho, as
@@ -224,6 +305,10 @@ export function eventosDaMigracao(texto: string, nomeQualificado: string): Event
       pos: m.index,
       apaga: m[1] ? assinatura(`x${semComentario.slice(m.index + m[0].length - 1)}`) : null,
     });
+  }
+  const alvo = nomeQualificado.replace(/^public\./, "").toLowerCase();
+  for (const { nome, ...evento } of trocasDaMigracao(texto, semComentario)) {
+    if (nome === alvo) eventos.push(evento);
   }
   return eventos.sort((a, b) => a.pos - b.pos);
 }

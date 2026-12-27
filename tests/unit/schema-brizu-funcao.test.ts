@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { atributosDaFuncao, eventosDaMigracao, funcao } from "../support/schema-brizu";
+import {
+  aplicarEventos,
+  atributosDaFuncao,
+  eventosDaMigracao,
+  funcao,
+} from "../support/schema-brizu";
 
 describe("funcao() devolve a definição vigente, no schema certo", () => {
   it("public.x nunca recebe o corpo de private.x de mesmo nome", () => {
@@ -90,5 +95,78 @@ $$ language sql;`;
       /function public\.brizu_criar_override/gi,
     );
     expect(blocos).toHaveLength(1);
+  });
+
+  describe("mudança por trecho (pg_temp.trocar)", () => {
+    const cria = `create function public.x_teste(_a uuid, _b timestamp with time zone) returns int as $$ select 1 + 2 $$ language sql;
+create function public.x_teste(_a uuid) returns int as $$ select 1 $$ language sql;`;
+    const vigente = (sql: string) =>
+      aplicarEventos("public.x_teste", new Map(), eventosDaMigracao(sql, "public.x_teste"));
+
+    it("troca só na sobrecarga citada, com aspas ou com cifrão, e em ordem", () => {
+      const v = vigente(`${cria}
+SELECT pg_temp.trocar('public.x_teste(uuid, timestamptz)',
+$de$select 1$de$,
+$para$select 7 -- it's $1
+$para$);
+SELECT pg_temp.trocar('public.x_teste(uuid, timestamptz)', '+ 2', '+ ''3''');`);
+      expect(v.get("uuid,timestamptz")).toContain("$$ select 7 -- it's $1\n + '3' $$");
+      expect(v.get("uuid")).toContain("$$ select 1 $$");
+    });
+
+    it.each([
+      ["ausente", "select 9"],
+      ["repetido", "e"],
+    ])("trecho %s: erro, como na migração", (_nome, de) => {
+      expect(() =>
+        vigente(`${cria}\nSELECT pg_temp.trocar('public.x_teste(uuid)', '${de}', 'z');`),
+      ).toThrow("trecho não encontrado 1 vez(es) em public.x_teste(uuid)");
+    });
+
+    it("troca comentada não conta, e função que não existe é erro", () => {
+      const comentada = `${cria}\n-- SELECT pg_temp.trocar('public.x_teste(uuid)', 'select 1', 'z');`;
+      expect(vigente(comentada).get("uuid")).toContain("select 1");
+      expect(() => vigente("SELECT pg_temp.trocar('public.x_teste(uuid)', 'a', 'b');")).toThrow(
+        "public.x_teste(uuid)",
+      );
+    });
+
+    it("4º argumento: troca todas, e a contagem tem de ser exata", () => {
+      const com = (vezes: string) => {
+        const sql = `create function public.y() returns int as $$ select 5 + 5 $$ language sql;
+SELECT pg_temp.trocar('public.y()', $t$5$t$, $t$7
+  - 1$t$${vezes});`;
+        return aplicarEventos("public.y", new Map(), eventosDaMigracao(sql, "public.y")).get("");
+      };
+      expect(com(", 2")).toContain("select 7\n  - 1 + 7\n  - 1 $$");
+      expect(() => com("")).toThrow("trecho não encontrado 1 vez(es) em public.y()");
+      expect(() => com(", 3")).toThrow("trecho não encontrado 3 vez(es) em public.y()");
+      expect(() => com(", 0")).toThrow("trecho não encontrado 0 vez(es) em public.y()");
+    });
+
+    it.each([
+      "SELECT pg_temp.trocar('public.x_teste(uuid)'::regprocedure, 'select 1', 'z');",
+      "PERFORM pg_temp.trocar('public.x_teste(uuid)', 'select 1', 'z');",
+      "SELECT pg_temp.trocar('public.x_teste(uuid)', 'select' || ' 1', 'z');",
+      "SELECT pg_temp.trocar('public.x_teste(uuid)', 'select 1', 'z', _vezes => 1);",
+      "SELECT pg_temp . trocar('public.x_teste(uuid)', 'select 1', 'z');",
+      `SELECT "pg_temp".trocar('public.x_teste(uuid)', 'select 1', 'z');`,
+      "/* SELECT pg_temp.trocar('public.x_teste(uuid)', 'select 1', 'z'); */",
+      "EXECUTE $q$SELECT pg_temp.trocar('public.x_teste(uuid)', 'select 1', 'z')$q$;",
+    ])("forma que o leitor não entende é erro, nunca ignorada: %s", (chamada) => {
+      expect(() => vigente(`${cria}\n${chamada}`)).toThrow("pg_temp.trocar em forma não lida");
+    });
+
+    it("criar, apagar e comentar pg_temp.trocar não é chamada", () => {
+      const sql = `CREATE FUNCTION pg_temp.trocar(_f regprocedure) RETURNS void LANGUAGE sql AS $$ select $$;
+${cria}
+-- pg_temp.trocar('x')
+DROP FUNCTION pg_temp.trocar(regprocedure);`;
+      expect(vigente(sql).get("uuid")).toContain("select 1");
+    });
+
+    it("a 003311 muda brizu_reservar_estorno sem recriar a função", () => {
+      expect(funcao("public.brizu_reservar_estorno")).toContain("REFUND_TRANSFER_PENDING");
+    });
   });
 });
