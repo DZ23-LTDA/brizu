@@ -4,8 +4,8 @@
 --   2) ATAQUE: atendimento às 23h30 do último dia do mês, no relógio daqui, não cai no mês seguinte;
 --   3) devolução aparece ao lado e não desconta; de atendimento que não contou, não aparece; ausência só de dia inteiro;
 --   4) definir, repetir o mesmo pedido, mudar e tirar: a pessoa vê a meta de agora e a anterior;
---   5) ATAQUE: administração, gerência, recepção, profissional, outra dona e anon não leem a equipe, não definem e não
---      repetem; o profissional lê só a própria, e em outro estabelecimento não lê nada;
+--   5) ATAQUE: administração, gerência, recepção, profissional, cliente, estranho, ex-membro, outra dona e anon não leem a
+--      equipe, não definem e não repetem; só o profissional lê a própria, e em outro estabelecimento não lê nada;
 --   6) ATAQUE: definir em mês encerrado, para inativo, para gente de outro estabelecimento, zero e mês longe é recusado;
 --   7) repetir copia só para quem a dona ainda não decidiu: não troca a meta definida nem devolve a que ela tirou;
 --   8) ATAQUE: no plano gratuito a dona lê e não muda;
@@ -68,7 +68,7 @@ DO $monta$
 DECLARE n text; v uuid; v_loja uuid; v_pacote uuid; v_receita uuid; v_este date := pg_temp.mes('este');
 BEGIN
   SET LOCAL session_replication_role = replica;
-  FOREACH n IN ARRAY ARRAY['dona','socia','admin','gerente','recepcao','ana_conta','bia_conta','dona_b'] LOOP
+  FOREACH n IN ARRAY ARRAY['dona','socia','admin','gerente','recepcao','ana_conta','bia_conta','dona_b','cliente_conta','estranho'] LOOP
     INSERT INTO ids VALUES (n, gen_random_uuid());
   END LOOP;
   INSERT INTO auth.users (id, email) SELECT i.id, 'prova-metas-' || i.id || '@teste.invalid' FROM ids i;
@@ -92,7 +92,8 @@ BEGIN
     VALUES (v_loja, initcap(n), n <> 'saiu', pg_temp.id(n || '_conta')) RETURNING id INTO v;
     INSERT INTO ids VALUES (n, v);
   END LOOP;
-  INSERT INTO public.clients (shop_id, name, phone) VALUES (v_loja, 'Cliente', '11955550000') RETURNING id INTO v;
+  INSERT INTO public.clients (shop_id, name, phone, user_id, auth_user_id)
+  VALUES (v_loja, 'Cliente', '11955550000', pg_temp.id('cliente_conta'), pg_temp.id('cliente_conta')) RETURNING id INTO v;
   INSERT INTO ids VALUES ('cliente', v);
   INSERT INTO public.services (shop_id, name, price, duration_minutes) VALUES (v_loja, 'Corte', 80, 30) RETURNING id INTO v;
   INSERT INTO ids VALUES ('corte', v);
@@ -167,8 +168,11 @@ BEGIN
   PERFORM pg_temp.igual('5) a Bia não vê a da Ana', public.brizu_minha_meta(pg_temp.id('loja'))::text, NULL);
   PERFORM pg_temp.sou('ana_conta');
   PERFORM pg_temp.igual('5) em outro estabelecimento', public.brizu_minha_meta(pg_temp.id('loja_b'))::text, NULL);
-  FOREACH n IN ARRAY ARRAY['admin', 'gerente', 'recepcao', 'ana_conta', 'dona_b'] LOOP
+  FOREACH n IN ARRAY ARRAY['admin', 'gerente', 'recepcao', 'ana_conta', 'dona_b', 'cliente_conta', 'estranho'] LOOP
     PERFORM pg_temp.sou(n);
+    IF n <> 'ana_conta' THEN
+      PERFORM pg_temp.igual('5) ' || n || ' não tem meta própria', public.brizu_minha_meta(pg_temp.id('loja'))::text, NULL);
+    END IF;
     PERFORM pg_temp.igual('5) ' || n || ' lê a equipe', pg_temp.tenta(format('SELECT public.brizu_metas_da_equipe(%L, %L)',
       pg_temp.id('loja'), pg_temp.mes('este'))), '42501');
     PERFORM pg_temp.igual('5) ' || n || ' define', pg_temp.definir('ana', 'este', 1, NULL), '42501');
@@ -223,6 +227,18 @@ SELECT pg_temp.igual('4) registro', (SELECT string_agg(i.nome || ' ' || m.valor_
  WHERE m.professional_id = pg_temp.id('ana') AND m.mes = pg_temp.mes('este')), 'dona 500000, socia 600000');
 SELECT pg_temp.igual('9) ' || papel, has_table_privilege(papel, 'private.metas_dos_profissionais',
   'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')::text, 'false') FROM unnest(ARRAY['anon', 'authenticated', 'service_role']) papel;
+
+-- 5) a Ana tem meta e a vê (caso 4); fora da equipe, não vê nem a dela
+SAVEPOINT saiu_da_equipe;
+DELETE FROM public.shop_members WHERE shop_id = pg_temp.id('loja') AND user_id = pg_temp.id('ana_conta');
+SET SESSION AUTHORIZATION authenticator;
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.sou('ana_conta');
+SELECT pg_temp.igual('5) ex-membro lê a própria', public.brizu_minha_meta(pg_temp.id('loja'))::text, NULL);
+SELECT pg_temp.igual('5) ex-membro define', pg_temp.definir('ana', 'este', 1, NULL), '42501');
+SELECT pg_temp.igual('5) ex-membro ' || x.nome, pg_temp.tenta(format('SELECT public.%I(%L, %L)', x.nome, pg_temp.id('loja'), pg_temp.mes('este'))), '42501')
+  FROM (VALUES ('brizu_metas_da_equipe'), ('brizu_repetir_metas')) x(nome);
+ROLLBACK TO SAVEPOINT saiu_da_equipe;
 
 -- 8) o teste acabou e não há plano pago
 SET LOCAL session_replication_role = replica;
