@@ -264,7 +264,12 @@ const admin = {
   },
   from: construtor,
 };
-vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: admin }));
+// getter: a fábrica pode rodar antes de `admin` existir (o teto da IA importa o cliente no topo)
+vi.mock("@/integrations/supabase/client.server", () => ({
+  get supabaseAdmin() {
+    return admin;
+  },
+}));
 
 // a sessão de quem pede: lê o atendimento pela RLS e pergunta o plano e a dona
 function sessao(papel: string) {
@@ -288,8 +293,7 @@ function sessao(papel: string) {
         if (estado.reservaAntiga)
           return { data: { ok: false, code: "DEVOLUCAO_JA_PEDIDA" }, error: null };
         const pago = estado.pagamentos.find((p) => p.id === args._payment_id) as
-          | typeof PAGO
-          | undefined;
+          typeof PAGO | undefined;
         if (!pago || pago.amount_cents - pago.refunded_cents !== args._saldo_cents)
           return { data: { ok: false, code: "VALOR_MUDOU" }, error: null };
         estado.jaCancelado = true;
@@ -356,6 +360,7 @@ function sessao(papel: string) {
         if (tabela === "whatsapp_messages")
           return { data: { id: MENSAGEM, created_at: "2031-01-01T09:00:00Z" }, error: null };
         if (tabela === "clients") return { data: null, error: null };
+        if (tabela === "shops") return { data: { timezone: "America/Sao_Paulo" }, error: null };
         if (tabela !== "appointments") throw new Error(`leitura inesperada: ${tabela}`);
         const ap = filtros.id;
         const le =
@@ -406,8 +411,7 @@ const PAGO = {
   created_at: "2031-01-01T09:00:00Z",
 };
 type RespostaDoPago =
-  | { ok: true; pago: { saldoCentavos: number; pagamentoId: string | null } | null }
-  | { ok: false };
+  { ok: true; pago: { saldoCentavos: number; pagamentoId: string | null } | null } | { ok: false };
 const verPago = async (appointmentId: string, papel: string) => {
   estado.pagamentos = [PAGO];
   const r = (await chamar(

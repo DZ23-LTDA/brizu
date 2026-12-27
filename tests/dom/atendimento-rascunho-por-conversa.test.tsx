@@ -367,6 +367,23 @@ describe("Atendimento: um rascunho por conversa", () => {
     });
   });
 
+  it("limite de sugestões: a tela diz quando volta, e escrever à mão e enviar continuam", async () => {
+    const aviso =
+      "Você pediu muitas sugestões seguidas. Volta em 4 minutos; até lá, escreva a resposta.";
+    mocks.suggest.mockResolvedValue({ ok: false, error: "limite", aviso });
+    montar();
+    await abrir("Ana");
+    digitar("Oi, Ana");
+    fireEvent.click(screen.getByRole("button", { name: /sugerir resposta/i }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(aviso));
+    expect(caixa().value).toBe("Oi, Ana");
+    digitar("Oi, Ana, tudo bem?");
+    await waitFor(() => expect(enviar()).not.toBeDisabled());
+    fireEvent.click(enviar());
+    await waitFor(() => expect(mocks.send).toHaveBeenCalledTimes(1));
+    expect(mocks.send.mock.calls[0]![0].data).toMatchObject({ body: "Oi, Ana, tudo bem?" });
+  });
+
   it("sugestão atrasada pedida em A não aparece em B; fica em A", async () => {
     const pedido = adiado<{ ok: true; suggestion: string }>();
     mocks.suggest.mockReturnValue(pedido.promessa);

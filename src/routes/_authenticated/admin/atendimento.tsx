@@ -340,7 +340,7 @@ function AtendimentoPage() {
     // a sugestão entra só na conversa PEDIDA, sem sobrescrever o que foi digitado
     onSuccess: (r, input) => {
       if (!r.ok) {
-        toast.error("Não foi possível sugerir resposta.");
+        toast.error(r.aviso ?? "Não foi possível sugerir resposta.");
         return;
       }
       // pedida antes de uma troca de loja: descartada, com aviso
@@ -369,11 +369,12 @@ function AtendimentoPage() {
     onSuccess: (r, alvo) => {
       if (!r.ok) {
         toast.error(
-          r.skipped === "no_messages"
-            ? "Esta conversa ainda não tem mensagens para analisar."
-            : r.skipped === "pedida_ha_pouco"
-              ? "A análise foi pedida há pouco. Espere dois minutos para pedir de novo."
-              : "Não foi possível atualizar a análise agora. Tente de novo em dois minutos.",
+          r.aviso ??
+            (r.skipped === "no_messages"
+              ? "Esta conversa ainda não tem mensagens para analisar."
+              : r.skipped === "pedida_ha_pouco"
+                ? "A análise foi pedida há pouco. Espere dois minutos para pedir de novo."
+                : "Não foi possível atualizar a análise agora. Tente de novo em dois minutos."),
         );
         return;
       }

@@ -3,6 +3,7 @@ import { idFixo } from "@/lib/infra/id-fixo.server";
 import { logger } from "@/lib/infra/logger";
 import { checkRateLimit } from "@/lib/infra/rate-limit.server";
 import { fichaPeloWhatsApp } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
+import { hojeNaLoja } from "@/lib/shop-clock";
 import {
   AVISO_GASTO_ACELERADO,
   AVISO_SEM_AUDIOS,
@@ -10,6 +11,7 @@ import {
   AVISO_TETO_DO_MES,
   chaveDoMes,
   gastoAcelerado,
+  LIMITES_DOS_BOTOES_DE_IA,
   mesDoTeto,
   PARTE_DE_QUEM_NAO_E_CLIENTE,
   TETOS_DA_IA,
@@ -21,6 +23,10 @@ const UMA_HORA_S = 3600;
 const JANELA_DO_MES_S = 32 * 24 * UMA_HORA_S;
 /** O gasto do mês é conferido a cada tantos usos, para não gravar o mesmo aviso a cada resposta. */
 const USOS_ENTRE_CONFERENCIAS = 50;
+
+/** O dia está na chave; a janela passa das 25 horas do dia em que o horário de verão acaba. */
+const JANELA_DO_DIA_S = 26 * UMA_HORA_S;
+const SEM_CONTADOR = "Não foi possível conferir o limite de uso agora. Tente de novo em um minuto.";
 
 /** "indisponivel" = o contador não respondeu: sem saber o gasto, a IA não é chamada. */
 type Teto = "liberado" | "conversa" | "nao_clientes" | "estabelecimento" | "indisponivel";
@@ -118,6 +124,48 @@ export async function contarUsoDaIa(
       message: "Até o fim do mês, as conversas do WhatsApp vão direto para a equipe.",
     });
   return "estabelecimento";
+}
+
+/**
+ * Conta um pedido de sugestão de resposta e diz se ele cabe. Chamar logo antes do gasto. Nulo = pode; texto = não chamar a IA
+ * e mostrar o texto, que diz quando volta. A pessoa vem primeiro: quem já passou do seu limite não consome o dia dos outros.
+ */
+export async function recusaDaSugestao(
+  shopId: string,
+  userId: string,
+  fuso: string,
+  agora: Date = new Date(),
+): Promise<string | null> {
+  const limite = LIMITES_DOS_BOTOES_DE_IA.sugestao;
+  const daPessoa = await checkRateLimit(
+    `atendimento:sugestao:pessoa:${userId}`,
+    limite.porPessoa,
+    limite.janelaDaPessoaEmMinutos * 60,
+  );
+  if (!daPessoa.allowed) {
+    if (daPessoa.count === 0) return SEM_CONTADOR;
+    const minutos = Math.max(1, Math.ceil(daPessoa.retryAfter / 60));
+    return `Você pediu muitas sugestões seguidas. Volta em ${minutos} ${minutos === 1 ? "minuto" : "minutos"}; até lá, escreva a resposta.`;
+  }
+  return recusaDoDia(
+    `atendimento:sugestao:dia:${shopId}:${hojeNaLoja(agora, fuso)}`,
+    limite.porEstabelecimentoNoDia,
+    "O estabelecimento usou todas as sugestões de hoje. Voltam amanhã; até lá, escreva a resposta.",
+  );
+}
+
+/** O mesmo para a análise do contato, que já tem intervalo por conversa. */
+export const recusaDaAnalise = (shopId: string, fuso: string, agora: Date = new Date()) =>
+  recusaDoDia(
+    `atendimento:analise:dia:${shopId}:${hojeNaLoja(agora, fuso)}`,
+    LIMITES_DOS_BOTOES_DE_IA.analise.porEstabelecimentoNoDia,
+    "O estabelecimento usou todas as análises de hoje. Voltam amanhã.",
+  );
+
+async function recusaDoDia(chave: string, limite: number, texto: string): Promise<string | null> {
+  const doDia = await checkRateLimit(chave, limite, JANELA_DO_DIA_S);
+  if (doDia.allowed) return null;
+  return doDia.count === 0 ? SEM_CONTADOR : texto;
 }
 
 /** Um aviso de cada tipo por mês. Falha aqui não muda o atendimento. */

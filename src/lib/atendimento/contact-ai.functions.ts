@@ -6,6 +6,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { aiChat } from "@/lib/sofia/ai/ai-router.server";
 import { formatDateLocal } from "@/lib/comum/datetime";
 import { primeiroNomeAoProvedor, semIdentidade } from "@/lib/sofia/sofia-apresentacao";
+import { logger } from "@/lib/infra/logger";
+import { recusaDaAnalise } from "@/lib/sofia/teto-da-ia.server";
 import { lerFusoDaLoja } from "@/lib/loja/fuso-da-loja.server";
 import { conversaDaLoja } from "@/lib/atendimento/whatsapp-conversa-da-loja";
 
@@ -137,6 +139,7 @@ export const analyzeContactAI = createServerFn({ method: "POST" })
     }
 
     // 5. Optional client context
+    const fuso = await lerFusoDaLoja(supabase, data.shop_id);
     let clientCtx = "";
     let nomeDaFicha: string | null = null;
     if (conv.client_id) {
@@ -156,7 +159,7 @@ export const analyzeContactAI = createServerFn({ method: "POST" })
           `- Cancelamentos: ${client.total_canceled}\n` +
           `- Score de confiança: ${client.reliability_score}/100\n` +
           `- Pontos fidelidade: ${client.loyalty_points} | Cashback: R$ ${Number(client.cashback_balance).toFixed(2)}\n` +
-          `- Cliente desde: ${formatDateLocal(client.created_at, await lerFusoDaLoja(supabase, data.shop_id))}\n`;
+          `- Cliente desde: ${formatDateLocal(client.created_at, fuso)}\n`;
       }
     } else {
       clientCtx = "\nCLIENTE NO SISTEMA: ainda não cadastrado (lead novo).\n";
@@ -210,6 +213,23 @@ Critérios:
     ).select("id");
     if (erroDaMarca || marcadas.length === 0)
       return { ok: false, skipped: "sem_gravacao" as const };
+
+    // Limite do dia do estabelecimento, depois da marca: pedidos juntos na mesma conversa contam um só
+    const aviso = await recusaDaAnalise(conv.shop_id, fuso);
+    if (aviso) {
+      // nada foi analisado: devolve a marca (só se ainda é a deste pedido), senão a próxima tentativa fica barrada
+      const { error: erroDaVolta } = await supabaseAdmin
+        .from("whatsapp_conversations")
+        .update({ ai_last_analyzed_at: conv.ai_last_analyzed_at })
+        .eq("id", conv.id)
+        .eq("shop_id", conv.shop_id)
+        .eq("ai_last_analyzed_at", marcadaEm);
+      if (erroDaVolta)
+        logger.warn("[contact-ai] não devolveu a marca da análise recusada", {
+          error: erroDaVolta.message,
+        });
+      return { ok: false, skipped: "limite" as const, aviso };
+    }
 
     // 8. Call Lovable AI
     try {

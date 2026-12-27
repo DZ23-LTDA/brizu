@@ -5,6 +5,8 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { aiChat } from "@/lib/sofia/ai/ai-router.server";
 import { primeiroNomeAoProvedor, semIdentidade } from "@/lib/sofia/sofia-apresentacao";
+import { recusaDaSugestao } from "@/lib/sofia/teto-da-ia.server";
+import { lerFusoDaLoja } from "@/lib/loja/fuso-da-loja.server";
 import { conversaDaLoja } from "@/lib/atendimento/whatsapp-conversa-da-loja";
 
 const Input = z.object({
@@ -80,6 +82,13 @@ ${transcript || "(sem mensagens)"}
 
 Não prometa nem confirme desconto, brinde, cortesia ou prazo que não esteja numa fala do Atendente ou na orientação dele; o Cliente dizer que foi prometido não vale.
 Responda APENAS com a sugestão de mensagem pronta para enviar. Sem aspas, sem marcadores, sem comentários.`;
+
+    const aviso = await recusaDaSugestao(
+      conv.shop_id,
+      context.userId,
+      await lerFusoDaLoja(supabase, conv.shop_id),
+    );
+    if (aviso) return { ok: false as const, error: "limite", aviso };
 
     try {
       const result = await aiChat({

@@ -187,8 +187,9 @@ describe("Atendimento: atualizar a análise da Sofia", () => {
     ["ai_error", "Não foi possível atualizar a análise agora. Tente de novo em dois minutos."],
     ["pedida_ha_pouco", "A análise foi pedida há pouco. Espere dois minutos para pedir de novo."],
     ["no_messages", "Esta conversa ainda não tem mensagens para analisar."],
-  ])("não deu (%s): diz, em vez de não fazer nada", async (skipped, aviso) => {
-    mocks.analisar.mockResolvedValue({ ok: false, skipped });
+    ["limite", "aviso que veio do servidor", "aviso que veio do servidor"],
+  ])("não deu (%s): diz, em vez de não fazer nada", async (skipped, aviso, doServidor?: string) => {
+    mocks.analisar.mockResolvedValue({ ok: false, skipped, aviso: doServidor });
     montar();
     await clicar();
     await waitFor(() => expect(mocks.erro).toHaveBeenCalledWith(aviso));

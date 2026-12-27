@@ -34,6 +34,22 @@ export const TETOS_DA_IA = {
  */
 export const PARTE_DE_QUEM_NAO_E_CLIENTE = 0.7;
 
+/**
+ * Limites dos botões de IA do atendimento, que a equipe aciona: sem eles, um script com a conta de alguém da equipe gasta
+ * sem fim. Passou do limite, só o botão para: escrever a resposta continua igual.
+ */
+export const LIMITES_DOS_BOTOES_DE_IA = {
+  sugestao: {
+    /** Uma sugestão a cada 20 segundos, sem parar: quem lê antes de enviar não chega lá. */
+    porPessoa: 30,
+    janelaDaPessoaEmMinutos: 10,
+    /** Cinco pessoas atendendo o dia todo, com 100 sugestões cada uma. */
+    porEstabelecimentoNoDia: 500,
+  },
+  /** Cada conversa já espera entre duas análises: 200 são 200 conversas diferentes num dia. */
+  analise: { porEstabelecimentoNoDia: 200 },
+} as const;
+
 /** Parte do teto do mês a partir da qual a tela de custos mostra o estabelecimento como perto do limite. */
 export const PERTO_DO_TETO = 0.8;
 
