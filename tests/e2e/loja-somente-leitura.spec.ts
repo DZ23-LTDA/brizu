@@ -7,11 +7,11 @@ import { navegadorLogado } from "./support/equipe-de-teste";
  * Loja em modo de leitura (jornada J7 do G0-E2E), no navegador real: com a
  * assinatura cancelada, a dona e a recepção veem o aviso de modo de leitura, a
  * Agenda continua mostrando o agendamento e deixando encerrar o que já existe (provado no
- * banco em tests/sql/plano-vencido-encerra-o-que-existe.sql), mas abrir comanda avulsa e
- * abrir o caixa são recusados com frase (nunca erro cru); o
- * visitante do /agendar lê que a loja não está recebendo agendamentos. O executor
- * confere no banco que nada gravou (o agendamento segue pendente; nenhuma comanda,
- * nenhum caixa, nenhum agendamento novo).
+ * banco em tests/sql/plano-vencido-encerra-o-que-existe.sql), mas abrir comanda avulsa é
+ * recusado com frase (nunca erro cru). O caixa abre: devolver em dinheiro ao cliente
+ * exige caixa aberto (20261124003397). O visitante do /agendar lê que a loja não está
+ * recebendo agendamentos. O executor confere no banco que só o caixa da dona gravou (o
+ * agendamento segue pendente; nenhuma comanda, nenhum agendamento novo).
  *
  * Fixture: tests/e2e/fixtures/loja-somente-leitura.sql. Executor:
  * scripts/e2e/loja-somente-leitura-banco-local.sh.
@@ -53,8 +53,8 @@ async function avisoDepois(page: Page, acao: () => Promise<void>): Promise<strin
   return (await avisos.last().locator("[data-title]").innerText()).trim();
 }
 
-/** A dona ou a recepção: lê a loja, e cada gravação é recusada com frase. */
-async function equipeLeSemGravar(page: Page) {
+/** A dona ou a recepção: lê a loja, e começar atendimento novo é recusado com frase. */
+async function equipeLeSemComecarNada(page: Page) {
   const amanha = requireE2EEnv("E2E_LEITURA_AMANHA");
   // o painel é da loja desta execução (o nome leva o token) e avisa o modo de leitura
   await expect(page.getByText(LOJA).filter({ visible: true }).first()).toBeVisible({
@@ -87,8 +87,10 @@ async function equipeLeSemGravar(page: Page) {
   expect(
     await avisoDepois(page, () => page.getByRole("button", { name: /Nova comanda/ }).click()),
   ).toBe(AVISO);
+}
 
-  // abrir o caixa é recusado e o caixa segue fechado
+/** Com o plano só vencido o caixa abre: sem ele não se devolve dinheiro ao cliente. */
+async function donaAbreOCaixa(page: Page) {
   await page.goto("/admin/caixa");
   await page.getByRole("button", { name: "Abrir caixa" }).click();
   const dialogo = page.getByRole("dialog", { name: "Abrir caixa" });
@@ -97,13 +99,21 @@ async function equipeLeSemGravar(page: Page) {
     await avisoDepois(page, () =>
       dialogo.getByRole("button", { name: "Abrir", exact: true }).click(),
     ),
-  ).toBe(AVISO);
-  await page.goto("/admin/caixa");
-  await expect(page.getByRole("button", { name: "Abrir caixa" })).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByRole("button", { name: "Fechar caixa", exact: true })).toHaveCount(0);
+  ).toBe("Caixa aberto");
+  await caixaEstaAberto(page);
 }
 
-test("loja só leitura: a equipe lê e não grava, o visitante não agenda", async ({ browser }) => {
+async function caixaEstaAberto(page: Page) {
+  await page.goto("/admin/caixa");
+  await expect(page.getByRole("button", { name: "Fechar caixa", exact: true })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(page.getByRole("button", { name: "Abrir caixa" })).toHaveCount(0);
+}
+
+test("loja só leitura: a equipe lê e só abre o caixa, o visitante não agenda", async ({
+  browser,
+}) => {
   test.setTimeout(300_000);
   const senha = requireE2EEnv("E2E_LEITURA_SENHA");
   for (const [papel, email] of [
@@ -116,7 +126,9 @@ test("loja só leitura: a equipe lê e não grava, o visitante não agenda", asy
       contexto: new RegExp(`${LOJA} \\(${papel}\\)`),
     });
     try {
-      await equipeLeSemGravar(page);
+      await equipeLeSemComecarNada(page);
+      if (papel === "Dono") await donaAbreOCaixa(page);
+      else await caixaEstaAberto(page);
     } finally {
       await contexto.close();
     }
@@ -139,7 +151,7 @@ test("loja só leitura: a equipe lê e não grava, o visitante não agenda", asy
       vitrine.getByText("Esta empresa ainda não está recebendo agendamentos online."),
     ).toBeVisible();
     await expect(vitrine.getByText("Corte E2E Leitura")).toHaveCount(0);
-    // o fluxo inteiro rodou: o executor só aceita o "nada gravou" com esta marca
+    // o fluxo inteiro rodou: o executor só aceita o banco com esta marca
     writeFileSync(requireE2EEnv("E2E_LEITURA_MARCA"), TOKEN);
   } finally {
     await visitante.close();

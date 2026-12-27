@@ -1,5 +1,5 @@
 -- Remove do banco LOCAL o que tests/e2e/fixtures/loja-somente-leitura.sql criou e o que
--- o e2e da loja só leitura tentou gravar (nada deveria ter gravado): a loja, a
+-- o e2e da loja só leitura gravou (só o caixa da dona deveria): a loja, a
 -- dona e a recepção de IDs fixos e3c00000-…, numa transação só. Roda no fim de toda
 -- execução (também no CI) e é a saída quando uma execução interrompida deixou sobra.
 --

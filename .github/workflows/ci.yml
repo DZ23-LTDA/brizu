@@ -375,12 +375,12 @@ jobs:
           docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
           bash scripts/e2e/recepcao-por-telefone-banco-local.sh
       # G0-E2E J7: loja com a assinatura cancelada (modo de leitura). A dona e a
-      # recepção (login por senha) leem a loja e a Agenda, mas confirmar, abrir
-      # comanda e abrir o caixa são recusados com o texto único do modo de leitura;
-      # o visitante do /agendar lê que a loja não recebe agendamentos. O executor
-      # confere no banco que nada gravou. Fixture própria com IDs fixos, apagada no
+      # recepção (login por senha) leem a loja e a Agenda, e abrir comanda é recusado
+      # com o texto único do modo de leitura; a dona abre o caixa, que devolver em
+      # dinheiro exige; o visitante do /agendar lê que a loja não recebe
+      # agendamentos. O executor confere no banco que só o caixa gravou. Fixture própria com IDs fixos, apagada no
       # fim pelo executor.
-      - name: Read-only shop e2e (team reads, writes refused, no public booking)
+      - name: Read-only shop e2e (team reads, new tabs refused, cash opens, no public booking)
         if: ${{ !cancelled() && steps.app-e2e.outcome == 'success' }}
         # um caso só, dois papéis: ~60 s no PC
         timeout-minutes: 10

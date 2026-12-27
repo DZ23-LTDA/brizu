@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# e2e da loja em modo de leitura (jornada J7 do G0-E2E: a equipe lê e não grava,
-# o visitante não agenda) contra um banco LOCAL: o do PC ou o descartável do CI
+# e2e da loja em modo de leitura (jornada J7 do G0-E2E: a equipe lê e só abre o
+# caixa, o visitante não agenda) contra um banco LOCAL: o do PC ou o descartável do CI
 # (job banco-descartavel). Nunca contra produção.
 #
 #   E2E_BASE_URL=http://127.0.0.1:3100 E2E_SUPABASE_URL=http://127.0.0.1:54321 \
@@ -13,12 +13,12 @@
 #    com a mesma senha sorteada no banco (única saída, guardada numa variável e
 #    nunca impressa). O token da execução vai no nome da loja;
 # 3. roda tests/e2e/loja-somente-leitura.spec.ts (desktop): a dona e a recepção
-#    veem o aviso e o agendamento, e confirmar, abrir comanda e abrir o caixa são
-#    recusados com frase; o visitante do /agendar lê que a loja não recebe
-#    agendamentos;
-# 4. confere que NADA gravou: o agendamento segue pendente e é o único da loja;
-#    nenhuma comanda, nenhuma sessão de caixa, nenhum lançamento, nenhum cliente
-#    novo, e nenhum evento a mais (domain_events, outbox_events e consumo) do que
+#    veem o aviso e o agendamento, e abrir comanda é recusado com frase; a dona
+#    abre o caixa (devolver em dinheiro exige, 20261124003397) e a recepção o vê
+#    aberto; o visitante do /agendar lê que a loja não recebe agendamentos;
+# 4. confere que SÓ o caixa gravou: o agendamento segue pendente e é o único da
+#    loja; um caixa aberto com R$ 100 pela dona; nenhuma comanda, nenhum
+#    lançamento, nenhum cliente novo, e nenhum evento a mais (domain_events, outbox_events e consumo) do que
 #    havia antes do spec;
 # 5. remove tudo pelos IDs fixos (scripts/e2e/remover-loja-somente-leitura.sql),
 #    no PC e no CI, mesmo se o teste falhar; só remove a loja com o token desta
@@ -134,21 +134,22 @@ if [ "$(cat "$MARCA")" != "$TOKEN" ]; then
   exit 1
 fi
 
-# nada gravou: agendamentos | comandas | caixas | lançamentos | clientes
+# só o caixa gravou: agendamentos | comandas | caixas | lançamentos | clientes
 estado=$(psql_db <<'SQL'
 WITH loja AS (SELECT 'e3c00000-0000-4000-8000-0000000000a0'::uuid AS id)
 SELECT concat_ws(' | ',
   (SELECT string_agg(a.id::text || ':' || a.status::text, ',')
      FROM public.appointments a, loja WHERE a.shop_id = loja.id),
   (SELECT count(*) FROM public.comandas c, loja WHERE c.shop_id = loja.id),
-  (SELECT count(*) FROM public.cash_register_sessions s, loja WHERE s.shop_id = loja.id),
+  (SELECT string_agg(s.status::text || ':' || s.opening_amount_cents || ':' || s.opened_by, ',')
+     FROM public.cash_register_sessions s, loja WHERE s.shop_id = loja.id),
   (SELECT count(*) FROM public.finance_entries f, loja WHERE f.shop_id = loja.id),
   (SELECT count(*) FROM public.clients c, loja WHERE c.shop_id = loja.id));
 SQL
 )
-esperado="e3c00000-0000-4000-8000-0000000000a4:pending | 0 | 0 | 0 | 1"
+esperado="e3c00000-0000-4000-8000-0000000000a4:pending | 0 | open:10000:e3c00000-0000-4000-8000-0000000000d1 | 0 | 1"
 if [ "$estado" != "$esperado" ]; then
-  echo "a loja só leitura gravou algo (ou perdeu o agendamento)" >&2
+  echo "a loja só leitura gravou outra coisa além do caixa da dona (ou perdeu o agendamento)" >&2
   echo "  esperado: $esperado" >&2
   echo "  gravado:  $estado" >&2
   exit 1
@@ -161,4 +162,4 @@ if [ "$eventos_depois" != "$eventos_antes" ]; then
   exit 1
 fi
 
-echo "e2e da loja só leitura ok: a dona e a recepção leem e não gravam, o visitante não agenda, e o banco ficou como estava"
+echo "e2e da loja só leitura ok: a dona e a recepção leem, só o caixa da dona gravou, e o visitante não agenda"
