@@ -546,6 +546,18 @@ jobs:
           : "${E2E_SUPABASE_URL:?E2E_SUPABASE_URL não chegou (passo do build)}"
           docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
           bash scripts/e2e/remocao-catalogo-banco-local.sh
+      # Chaves de acesso e segundo fator (3414 e 3415): autenticador virtual do Chromium. O
+      # navegador só aceita chave num nome, não num IP: o app é o mesmo, por localhost. O
+      # código do cadastro é lido do coletor de e-mails que a CLI já sobe (porta 54324).
+      - name: Passkeys and second factor e2e (virtual authenticator, recovery codes)
+        timeout-minutes: 12
+        env:
+          E2E_BASE_URL: http://localhost:3100
+          E2E_MAILPIT_URL: http://127.0.0.1:54324
+        run: |
+          : "${SUPABASE_DB_CONTAINER:?o nome do contêiner do banco não chegou ao e2e}"
+          docker container inspect --format '{{.State.Running}}' "$SUPABASE_DB_CONTAINER" | grep -qx true
+          E2E_PLAYWRIGHT="npm exec --no -- playwright" bash scripts/e2e/passkeys-banco-local.sh
       # Plataforma (super_admin): um super_admin SÓ DE TESTE com um fator TOTP de
       # teste (IDs fixos e2500000-…, apagado no fim pelo executor) entra pelo código
       # de 6 dígitos e o e2e confere "Pular para o conteúdo" e o axe nas 20 telas no

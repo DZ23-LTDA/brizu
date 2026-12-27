@@ -77,7 +77,7 @@ function avisoDeEntradaNova(dados: unknown): Texto | null {
     [
       `Alguém entrou na sua conta do Brizu em ${dia} às ${horarioNaLoja(quando, FUSO_PLATAFORMA)} (horário de Brasília), por um aparelho ou navegador que ainda não conhecíamos.${qual}`,
       "Se foi você, não precisa fazer nada.",
-      "Se não foi você, toque em “Esqueci minha senha” na tela de entrada e crie uma nova: isso tira da conta, em até 10 minutos, todos os outros aparelhos. Depois, em Perfil, confira o telefone e as passkeys.",
+      "Se não foi você, toque em “Esqueci minha senha” na tela de entrada e crie uma nova: isso tira da conta, em até 10 minutos, todos os outros aparelhos. Depois, em Perfil, confira o telefone e as chaves de acesso.",
     ],
     `${PUBLIC_APP_URL}/login`,
     "Abrir a tela de entrada",

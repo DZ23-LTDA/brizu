@@ -9,6 +9,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { mensagemParaONavegador } from "@/lib/infra/erro-para-o-navegador";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireConfirmacao } from "@/lib/conta/confirmacao";
 
 const ShopSchema = z
   .object({
@@ -197,7 +198,7 @@ export const evolutionConferirWebhook = createServerFn({ method: "POST" })
   });
 
 export const evolutionConnect = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireConfirmacao])
   .validator((d: unknown) => ShopSchema.parse(d))
   .handler(async ({ data, context }) => {
     // Único fluxo permitido sem vínculo: o nome é derivado no servidor pelo hub.

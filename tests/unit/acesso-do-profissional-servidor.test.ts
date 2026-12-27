@@ -47,6 +47,7 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/lib/conta/confirmacao", () => ({ requireConfirmacao: {} }));
 // o contador é por chave, como no banco
 vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: async (chave: string, limite: number) => {

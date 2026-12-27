@@ -47,3 +47,13 @@ content_path = "./supabase/templates/telefone-alterado.html"
 enabled = true
 subject = "O e-mail da sua conta no Brizu foi alterado"
 content_path = "./supabase/templates/email-alterado.html"
+
+[auth.email.notification.mfa_factor_enrolled]
+enabled = true
+subject = "Aplicativo autenticador ligado na sua conta do Brizu"
+content_path = "./supabase/templates/aplicativo-ligado.html"
+
+[auth.email.notification.mfa_factor_unenrolled]
+enabled = true
+subject = "Aplicativo autenticador desligado na sua conta do Brizu"
+content_path = "./supabase/templates/aplicativo-desligado.html"

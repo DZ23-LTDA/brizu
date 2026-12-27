@@ -75,13 +75,10 @@ export function usePasskey() {
         optionsJSON: options as PublicKeyCredentialRequestOptionsJSON,
       });
       const res = await finishAuth({ data: { response: assertion } });
-      if (!res.ok || !res.token_hash || !res.email)
-        throw new Error(res.error ?? "Falha na autenticação");
-      // O GoTrue recusa token_hash junto com email ("Only the token_hash and
-      // type should be provided"): o token_hash já identifica a conta.
-      const { error } = await supabase.auth.verifyOtp({
-        token_hash: res.token_hash,
-        type: "magiclink",
+      if (!res.ok) throw new Error(res.error);
+      const { error } = await supabase.auth.setSession({
+        access_token: res.access_token,
+        refresh_token: res.refresh_token,
       });
       if (error) throw new Error(error.message);
       return { email: res.email };

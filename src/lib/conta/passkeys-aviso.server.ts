@@ -21,15 +21,15 @@ export function montarAvisoDePasskeyNova(nomeDoAparelho: string | null, origem: 
   const entrar = `${origem}/login`;
   const assunto = "Uma nova chave de acesso foi adicionada à sua conta";
   const texto = [
-    `Uma nova chave de acesso (passkey) foi adicionada à sua conta Brizu em ${quando}: ${aparelho}.`,
+    `Uma nova chave de acesso foi adicionada à sua conta Brizu em ${quando}: ${aparelho}.`,
     "Se foi você, não precisa fazer nada.",
-    `Se não foi você, entre em ${entrar}, abra o seu perfil (ou as configurações, se você administra uma loja) e remova a chave em "Passkeys".`,
+    `Se não foi você, entre em ${entrar}, abra o seu perfil (ou as configurações, se você administra uma loja) e remova a chave em "Chaves de acesso".`,
   ].join("\n\n");
   const html = layoutDoEmail({
     titulo: assunto,
-    corpo: `<p>Uma nova chave de acesso (passkey) foi adicionada à sua conta Brizu em ${escapeHtml(quando)}: <strong>${escapeHtml(aparelho)}</strong>.</p>
+    corpo: `<p>Uma nova chave de acesso foi adicionada à sua conta Brizu em ${escapeHtml(quando)}: <strong>${escapeHtml(aparelho)}</strong>.</p>
     <p>Se foi você, não precisa fazer nada.</p>
-    <p>Se não foi você, entre na sua conta, abra o seu perfil (ou as configurações, se você administra uma loja) e remova a chave em "Passkeys".</p>
+    <p>Se não foi você, entre na sua conta, abra o seu perfil (ou as configurações, se você administra uma loja) e remova a chave em "Chaves de acesso".</p>
     ${blocoDeLink(entrar, "Entrar na minha conta")}`,
   });
   return { assunto, texto, html };

@@ -5,7 +5,7 @@ const m = vi.hoisted(() => ({
   beginAuth: vi.fn(),
   finishAuth: vi.fn(),
   startAuthentication: vi.fn(),
-  verifyOtp: vi.fn(),
+  setSession: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
@@ -22,7 +22,7 @@ vi.mock("@/lib/conta/passkeys.functions", () => ({
   finishPasskeyAuthentication: m.finishAuth,
 }));
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { auth: { verifyOtp: m.verifyOtp } },
+  supabase: { auth: { setSession: m.setSession } },
 }));
 
 import { usePasskey } from "@/hooks/use-passkey";
@@ -32,27 +32,35 @@ describe("usePasskey().signIn", () => {
     vi.clearAllMocks();
     m.beginAuth.mockResolvedValue({ challenge: "c" });
     m.startAuthentication.mockResolvedValue({ id: "cred" });
-    m.finishAuth.mockResolvedValue({ ok: true, email: "a@b.c", token_hash: "hash-1" });
-    m.verifyOtp.mockResolvedValue({ error: null });
+    m.finishAuth.mockResolvedValue({
+      ok: true,
+      email: "a@b.c",
+      access_token: "acesso",
+      refresh_token: "renovacao",
+    });
+    m.setSession.mockResolvedValue({ error: null });
   });
 
-  it("troca o token_hash pela sessão mandando só token_hash e type (o GoTrue recusa o e-mail junto)", async () => {
+  it("guarda a sessão que o servidor abriu", async () => {
     const { result } = renderHook(() => usePasskey());
     await expect(result.current.signIn()).resolves.toEqual({ email: "a@b.c" });
-    expect(m.verifyOtp).toHaveBeenCalledTimes(1);
-    expect(m.verifyOtp.mock.calls[0][0]).toStrictEqual({ token_hash: "hash-1", type: "magiclink" });
+    expect(m.setSession).toHaveBeenCalledTimes(1);
+    expect(m.setSession.mock.calls[0][0]).toStrictEqual({
+      access_token: "acesso",
+      refresh_token: "renovacao",
+    });
   });
 
-  it("erro do GoTrue na troca vira erro do login", async () => {
-    m.verifyOtp.mockResolvedValue({ error: new Error("token has expired or is invalid") });
+  it("erro do Auth ao guardar vira erro do login", async () => {
+    m.setSession.mockResolvedValue({ error: new Error("token has expired or is invalid") });
     const { result } = renderHook(() => usePasskey());
     await expect(result.current.signIn()).rejects.toThrow("token has expired or is invalid");
   });
 
-  it("passkey recusada pelo servidor não chega ao GoTrue", async () => {
-    m.finishAuth.mockResolvedValue({ ok: false, error: "Passkey desconhecido" });
+  it("chave recusada pelo servidor não abre sessão", async () => {
+    m.finishAuth.mockResolvedValue({ ok: false, error: "Esta chave não está em nenhuma conta" });
     const { result } = renderHook(() => usePasskey());
-    await expect(result.current.signIn()).rejects.toThrow("Passkey desconhecido");
-    expect(m.verifyOtp).not.toHaveBeenCalled();
+    await expect(result.current.signIn()).rejects.toThrow("Esta chave não está em nenhuma conta");
+    expect(m.setSession).not.toHaveBeenCalled();
   });
 });

@@ -346,9 +346,11 @@ descartável do ensaio.
      a senha atual que a tela manda: é a opção que fecha a falha, não a tela.
   3. **"Leaked password protection" LIGADO, se o plano for Pro ou maior** (o plano gratuito não tem). O app confere
      por conta própria no cadastro e na troca; no Auth, vale também para quem chama a API direto.
-  4. **Avisos "Password changed", "Phone number changed" e "Email address changed" LIGADOS** (Email Templates, parte de segurança;
-     `mailer_notifications_password_changed_enabled`, `mailer_notifications_phone_changed_enabled` e
-     `mailer_notifications_email_changed_enabled`; o de e-mail vai para o endereço ANTIGO), com o assunto e o
+  4. **Avisos "Password changed", "Phone number changed", "Email address changed", "MFA factor enrolled" e "MFA factor
+     unenrolled" LIGADOS** (Email Templates, parte de segurança; `mailer_notifications_password_changed_enabled`,
+     `mailer_notifications_phone_changed_enabled`, `mailer_notifications_email_changed_enabled`,
+     `mailer_notifications_mfa_factor_enrolled_enabled` e `mailer_notifications_mfa_factor_unenrolled_enabled`; o de e-mail
+     vai para o endereço ANTIGO), com o assunto e o
      corpo de `modelos-de-email-do-auth.md`: sem colar, saem em inglês. É como o dono da conta fica sabendo de uma troca
      feita direto no Auth.
 - **Comando:** nenhum. O `/auth/v1/settings` público não mostra estes campos: **NÃO PROVADO por script**,
@@ -455,7 +457,7 @@ v2.197.0):
   `{{ .Token }}`. Com o modelo padrão, ninguém cadastra passkey. O login por
   link continua igual: o modelo novo traz o link e o código.
 - **Comando:** nenhum; a conferência é de ponta a ponta. Numa conta de teste
-  com e-mail confirmado, abrir o perfil, "Adicionar passkey neste aparelho",
+  com e-mail confirmado, abrir o perfil, "Adicionar nova chave de acesso",
   "Enviar código", e ler o e-mail recebido.
 - **Esperado:** o e-mail chega em português, com o botão "Entrar no Brizu" e um
   código numérico, e o código cadastra a passkey. Depois, remover a passkey de
@@ -2590,6 +2592,38 @@ Quem herdava o número de uma dona ou de alguém da equipe pedia o código do Wh
 - **Prazo:** o telefone guardado sai em 12 meses (item 1.172), ou antes, se uma das fichas for anonimizada.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003378-desfaz-conta-parada-e-email-na-conta.sql`. **Reabre a
   falha**: só com o login por WhatsApp desligado, como no item 1.132.
+
+### 1.154 Segundo fator exigido no banco, para qualquer conta (migração 003414)
+
+Quem liga o segundo fator, pelo aplicativo ou pelo código por e-mail, só usa a conta depois dele. A sessão que não passou é recusada na
+API, nos arquivos, no tempo real e no servidor do app, e não só na tela. A chave de acesso vale pelos dois fatores, porque o aparelho
+confirma a pessoa; no painel da plataforma o aplicativo continua obrigatório. A última porta da conta não pode ser removida.
+
+- **Ordem:** 003414 e 003415 no mesmo envio, as duas ANTES do app, e o app logo depois. No intervalo, quem já usa o aplicativo e entra
+  só com a senha é recusado, e a tela antiga não sabe pedir o código. O servidor precisa de `OTP_HMAC_SECRET`.
+- **O que muda na virada:** quem não tem segundo fator não nota nada. Sessão que entrou só com a senha numa conta com aplicativo passa a
+  pedir o código. Cadastro do aplicativo pela metade não conta.
+- **Depois da migração:** o passo 154 do `pos-voo-migracoes.sql` responde `ok`.
+- **Conferir no celular da dona, uma vez:** criar a chave em Perfil, sair, entrar por ela; no computador, "Entrar com chave de acesso" e
+  ler o código QR com o celular.
+- **Limites:** chave física sem PIN é recusada. Conferir o código do aplicativo encerra, no Auth, as sessões abertas em outros aparelhos
+  sem esse código, inclusive as de chave.
+- **ACL do corte:** `scripts/cutover/reconciliar-acl-funcoes.sql` já está regerado.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003415-desfaz-codigos-de-recuperacao.sql` e
+  `docs/deploy/rollback/20261124003414-desfaz-segundo-fator-no-login.sql`, nesta ordem. O código por e-mail deixa de existir e quem o
+  usava volta a entrar só com a senha.
+
+### 1.155 Códigos de recuperação e confirmação das ações sensíveis (migração 003415)
+
+Dez códigos de uso único, mostrados uma vez, para quem perder o aparelho. Substituem o segundo fator de quem já entrou; sozinhos não
+abrem a conta. Usar um não desliga nada: a tela pergunta "Perdeu o aparelho?". Cada uso avisa por e-mail. Trocar o provedor do WhatsApp,
+guardar a credencial da Meta, conectar o WhatsApp, cadastrar a conta de recebimento e convidar alguém pedem entrada de até 15 minutos.
+
+- **Ordem:** junto com a 003414. A confirmação usa a regra da 003433: sem ela, essas ações são recusadas.
+- **Depois da migração:** o passo 155 do `pos-voo-migracoes.sql` responde `ok`.
+- **`OTP_HMAC_SECRET` não pode mais ser trocado sem aviso:** a troca invalida todos os códigos de recuperação já guardados.
+- **Quem já usa o aplicativo** não tem códigos: gere os seus em Perfil, "Segundo fator". Sem eles, perder o aparelho leva ao resgate de
+  conta (003445).
 
 ### 1.172 Prazo do telefone guardado (migração 003432)
 

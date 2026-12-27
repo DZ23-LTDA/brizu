@@ -20,6 +20,7 @@ const m = vi.hoisted(() => ({
   warn: vi.fn(),
 }));
 
+vi.mock("@/lib/conta/confirmacao", () => ({ requireConfirmacao: {} }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
     let validar: (d: unknown) => unknown = (d) => d;

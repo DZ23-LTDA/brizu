@@ -3,7 +3,7 @@
  * tests/unit/passkeys-tela.test.ts.
  */
 
-/** Nome sugerido para a passkey deste aparelho, a partir do navegador. */
+/** Nome sugerido para a chave deste aparelho, a partir do navegador. */
 export function nomeSugeridoDoAparelho(userAgent: string): string {
   const ua = userAgent.toLowerCase();
   if (ua.includes("iphone")) return "iPhone";
@@ -39,15 +39,22 @@ export function dataCurta(iso: string): string {
   return Number.isNaN(d.getTime()) ? "" : FORMATO.format(d);
 }
 
-/** Texto do aviso de remoção. A última passkey avisa como entrar depois (sem bloquear). */
+/** Onde a chave está, pelo jeito que o navegador disse que fala com ela. */
+export function tipoDaChave(transportes: string[]): string {
+  if (transportes.includes("internal")) return "Neste tipo de aparelho";
+  if (transportes.includes("hybrid") || transportes.includes("cable")) return "No celular";
+  if (transportes.some((t) => ["usb", "nfc", "ble", "smart-card"].includes(t)))
+    return "Chave física";
+  return "Tipo não informado";
+}
+
+/** Texto do aviso de remoção. A última avisa como entrar depois; a que é a única porta o banco não deixa sair. */
 export function avisoDeRemocao(ehAUltima: boolean, email: string | null): string {
   if (!ehAUltima) {
-    return "Depois de remover, este aparelho não entra mais na sua conta com a passkey.";
+    return "Depois de remover, ela não entra mais na sua conta.";
   }
-  const como = email
-    ? `com o código ou o link enviado para ${mascararEmail(email)}`
-    : "com o código enviado para o seu e-mail ou telefone";
-  return `Esta é sua última passkey. Depois de remover, você continua entrando ${como}.`;
+  const como = email ? `, como a senha com ${mascararEmail(email)}` : "";
+  return `Esta é sua última chave de acesso. Para remover, você precisa de outro jeito de entrar${como}.`;
 }
 
 /**
@@ -62,7 +69,7 @@ export function mensagemDoErroDoNavegador(erro: unknown): string {
   if (nome === "NotAllowedError" || nome === "AbortError") {
     return `Cadastro cancelado. Quando quiser, tente de novo.${novoCodigo}`;
   }
-  if (nome === "InvalidStateError") return "Este aparelho já tem uma passkey na sua conta.";
-  if (nome === "SecurityError") return "Este endereço não permite cadastrar passkey.";
-  return `Não conseguimos cadastrar a passkey agora. Tente de novo.${novoCodigo}`;
+  if (nome === "InvalidStateError") return "Este aparelho já tem uma chave de acesso na sua conta.";
+  if (nome === "SecurityError") return "Este endereço não permite criar chave de acesso.";
+  return `Não conseguimos criar a chave de acesso agora. Tente de novo.${novoCodigo}`;
 }

@@ -12,6 +12,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireConfirmacao } from "@/lib/conta/confirmacao";
 import type { TypedSupabase } from "@/lib/plataforma/platform-auth.server";
 import {
   AVISO_CONVITE_ANTERIOR_VALE,
@@ -135,7 +136,7 @@ async function convidar(shopId: string, professionalId: string, email: string, a
 const entradaConvite = entrada.extend({ email: z.string().max(254) });
 
 export const convidarProfissional = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireConfirmacao])
   .validator((d: unknown) => entradaConvite.parse(d))
   .handler(async ({ data, context }) => {
     await autorizar(context, data.shopId, "agir");
@@ -151,7 +152,7 @@ export const convidarProfissional = createServerFn({ method: "POST" })
 
 /** Reenviar troca o convite por outro, com link e prazo novos: o antigo deixa de valer quando o e-mail novo sai. */
 export const reenviarConviteDoProfissional = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireConfirmacao])
   .validator((d: unknown) => entrada.parse(d))
   .handler(async ({ data, context }) => {
     await autorizar(context, data.shopId, "agir");

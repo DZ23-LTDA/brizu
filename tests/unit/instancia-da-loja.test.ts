@@ -11,6 +11,7 @@ const LOJA = "3a674076-695b-4c1c-8350-96920ad25824";
 const DA_LOJA = "dz23_3a674076695b4c1c83509692";
 const m = vi.hoisted(() => ({ sb: null as unknown, plataforma: "plataforma-otp" }));
 
+vi.mock("@/lib/conta/confirmacao", () => ({ requireConfirmacao: {} }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
     let validar: (d: unknown) => unknown = (d) => d;

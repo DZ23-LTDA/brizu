@@ -1,7 +1,13 @@
 // Mantido à mão desde a fatia 3 da hidratação do /agendar: o cliente vem de
 // client-sob-demanda (tests/unit/cliente-fora-da-carga-inicial.test.ts confere).
 import { createMiddleware } from "@tanstack/react-start";
-import { sessaoAcabouNoAuth, TOKEN_RECUSADO } from "@/lib/conta/erro-de-sessao";
+import {
+  FALTA_SEGUNDO_FATOR,
+  sessaoAcabouNoAuth,
+  TOKEN_RECUSADO,
+} from "@/lib/conta/erro-de-sessao";
+import { CONFIRMACAO_NECESSARIA, pedirConfirmacao } from "@/lib/conta/pedir-confirmacao";
+import { irParaSegundoFator } from "@/lib/conta/segundo-fator-na-entrada";
 import { carregarSupabase } from "./client-sob-demanda";
 
 /** Quanto a chamada de quem tem sessão guardada espera o token antes de falhar. */
@@ -114,6 +120,9 @@ export const attachSupabaseAuth = createMiddleware({ type: "function" }).client(
     try {
       return await next({ headers: { Authorization: `Bearer ${token}` } });
     } catch (erro) {
+      // a conta ligou o segundo fator em outro aparelho: esta sessão precisa passar por ele
+      if (erro instanceof Error && erro.message === FALTA_SEGUNDO_FATOR) irParaSegundoFator();
+      if (erro instanceof Error && erro.message === CONFIRMACAO_NECESSARIA) pedirConfirmacao();
       // sem esperar: quem chamou recebe o erro na hora e mostra o aviso dele
       if (erro instanceof Error && erro.message === TOKEN_RECUSADO && !conferindo.has(token)) {
         conferindo.add(token);

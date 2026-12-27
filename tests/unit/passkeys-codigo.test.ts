@@ -17,6 +17,7 @@ const m = vi.hoisted(() => ({
   emails: [] as Array<Record<string, unknown>>,
   emailOk: true,
   saidaFalha: false,
+  registro: true,
 }));
 
 vi.mock("@supabase/supabase-js", () => ({
@@ -43,7 +44,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     rpc: async (nome: string, args: unknown) => {
       m.avisos.push([nome, args]);
-      return { error: null };
+      return { data: m.registro, error: null };
     },
     auth: {
       admin: {
@@ -62,7 +63,11 @@ vi.mock("@/lib/email/send.server", () => ({
   },
 }));
 
-import { conferirCodigoDaPasskey, enviarCodigoDaPasskey } from "@/lib/conta/passkeys-codigo.server";
+import {
+  abrirSessaoDaChave,
+  conferirCodigoDaPasskey,
+  enviarCodigoDaPasskey,
+} from "@/lib/conta/passkeys-codigo.server";
 import { avisarPasskeyNova, montarAvisoDePasskeyNova } from "@/lib/conta/passkeys-aviso.server";
 
 beforeEach(() => {
@@ -75,6 +80,7 @@ beforeEach(() => {
   m.emails = [];
   m.emailOk = true;
   m.saidaFalha = false;
+  m.registro = true;
   m.verificar = {
     data: { user: { id: "user-1" }, session: { access_token: "jwt-da-conferencia" } },
     error: null,
@@ -148,6 +154,38 @@ describe("conferir o código", () => {
     await conferirCodigoDaPasskey("dona@exemplo.com.br", "123456", "user-1");
     await conferirCodigoDaPasskey("dona@exemplo.com.br", "123456", "user-1");
     expect(m.clientes).toBe(2);
+  });
+});
+
+describe("sessão de quem provou a chave", () => {
+  const jwt = `x.${btoa(JSON.stringify({ session_id: "sessao-1" }))}.x`;
+  beforeEach(() => {
+    m.verificar = {
+      data: { user: { id: "user-1" }, session: { access_token: jwt, refresh_token: "r" } },
+      error: null,
+    };
+  });
+
+  it("grava que a sessão passou pela chave antes de entregar os tokens", async () => {
+    expect(await abrirSessaoDaChave("hash", "user-1")).toEqual({
+      access_token: jwt,
+      refresh_token: "r",
+    });
+    expect(m.avisos).toEqual([
+      ["brizu_sessao_por_chave", { _user_id: "user-1", _sessao: "sessao-1" }],
+    ]);
+    expect(m.saidas).toEqual([]);
+  });
+
+  it("sem o registro: não entrega nada e encerra a sessão", async () => {
+    m.registro = false;
+    expect(await abrirSessaoDaChave("hash", "user-1")).toBeNull();
+    expect(m.saidas).toEqual([[jwt, "local"]]);
+  });
+
+  it("sessão de outra conta não é entregue nem registrada", async () => {
+    expect(await abrirSessaoDaChave("hash", "user-2")).toBeNull();
+    expect(m.avisos).toEqual([]);
   });
 });
 

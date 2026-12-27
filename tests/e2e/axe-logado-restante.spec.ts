@@ -23,7 +23,7 @@ const TELAS = [
   { caminho: "/configurar?passo=google", titulo: /Agenda e contatos do Google/ },
   { caminho: "/conta/excluir", titulo: /^Excluir minha conta$/ },
   // a dona da semente não tem fator: abre no convite, que não grava nada até o clique
-  { caminho: "/conta/segundo-fator", titulo: /^Proteja o painel com o segundo fator$/ },
+  { caminho: "/conta/segundo-fator", titulo: /^Ligue o segundo fator$/ },
   // a dona tem uma empresa só: o plano e o ciclo vêm do padrão; a tela só abre (não vai à Stripe)
   { caminho: "/checkout", titulo: /^Assinar / },
   { caminho: "/admin/pedidos-lgpd", titulo: /^Pedidos LGPD$/ },

@@ -48,6 +48,11 @@ export const SH_PERMITIDOS = new Map([
     "tests/sql/conta-parada-concorrencia.sh",
     "ok: dois códigos ao mesmo tempo guardam a conta parada uma vez só",
   ],
+  // duas remoções de chave ao mesmo tempo, sem outro meio de entrar (20261124003414)
+  [
+    "tests/sql/ultima-chave-concorrencia.sh",
+    "ok: duas remoções ao mesmo tempo deixam a última chave de acesso",
+  ],
   ["tests/sql/convite-pre-cadastro-concorrencia.sh", "ok: convite concorrência"],
   ["tests/sql/convite-reemissao-concorrencia.sh", "ok: reemissão concorrência"],
   [

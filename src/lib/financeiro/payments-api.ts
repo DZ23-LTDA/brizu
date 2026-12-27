@@ -7,6 +7,7 @@
  * cliente final.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { pedirConfirmacao } from "@/lib/conta/pedir-confirmacao";
 import type {
   PaymentTransaction,
   TenantPaymentSettings,
@@ -45,6 +46,7 @@ async function authed<T>(path: string, init?: RequestInit & { idempotent?: boole
     error?: { code?: string; message?: string };
   };
   if (!res.ok || json?.ok === false) {
+    if (json?.error?.code === "CONFIRMACAO_NECESSARIA") pedirConfirmacao();
     // Preferimos a MENSAGEM específica (ex.: "Connect ainda não habilitado…");
     // o código é fallback só quando o servidor não mandou mensagem legível.
     const msg = json?.error?.message;

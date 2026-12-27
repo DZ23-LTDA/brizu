@@ -32,6 +32,7 @@ const m = vi.hoisted(() => ({
   setWebhook: vi.fn(),
 }));
 
+vi.mock("@/lib/conta/confirmacao", () => ({ requireConfirmacao: {} }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
     let validar: (d: unknown) => unknown = (d) => d;

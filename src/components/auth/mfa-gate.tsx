@@ -195,10 +195,10 @@ export function MfaGate({ children }: { children: React.ReactNode }) {
       <div className="flex min-h-screen items-center justify-center bg-background p-6">
         <Card className="w-full max-w-md p-8 text-center">
           <ShieldCheck className="mx-auto h-10 w-10 text-gold-ink" aria-hidden="true" />
-          <h1 className="mt-3 text-xl font-bold">Proteja o painel com o segundo fator</h1>
+          <h1 className="mt-3 text-xl font-bold">Ligue o segundo fator</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            O painel da plataforma pede um código de 6 dígitos do seu autenticador (Google
-            Authenticator, 1Password, Authy) além da senha.
+            Além da senha, o Brizu pede um código de 6 números do seu aplicativo autenticador
+            (Google Authenticator, 1Password, Authy).
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
             Nada foi cadastrado ainda. Ao continuar, o sistema cria o fator e mostra o QR e a chave
@@ -277,8 +277,8 @@ function TelaCadastro({
         <ShieldCheck className="h-9 w-9 text-gold-ink" />
         <h1 className="mt-3 text-xl font-bold">Ative o segundo fator</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          O acesso ao painel da plataforma exige um código de 6 dígitos além da senha. Escaneie o
-          código com o Google Authenticator, 1Password, Authy ou equivalente.
+          Escaneie o código com o Google Authenticator, 1Password, Authy ou equivalente e digite os
+          6 números que ele mostrar.
         </p>
 
         {estado.qr ? (

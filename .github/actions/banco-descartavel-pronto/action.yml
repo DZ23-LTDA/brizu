@@ -254,7 +254,10 @@ runs:
         STRIPE_WEBHOOK_TESTE="whsec_e2e$(openssl rand -hex 32)"
         echo "::add-mask::$EVO_CHAVE"
         echo "::add-mask::$CRON_SEGREDO"
+        # códigos de uso único (segundo fator e recuperação): o banco só guarda resumos feitos com ele
+        OTP_SEGREDO=$(openssl rand -hex 32)
         echo "::add-mask::$STRIPE_WEBHOOK_TESTE"
+        echo "::add-mask::$OTP_SEGREDO"
         EVO_LOG="$RUNNER_TEMP/evolution-simulada.jsonl"
         : > "$EVO_LOG"
         EVOLUTION_API_KEY="$EVO_CHAVE" EVOLUTION_SIMULADA_LOG="$EVO_LOG" EVOLUTION_SIMULADA_PORTA=4010 \
@@ -289,6 +292,7 @@ runs:
         PUBLIC_SITE_URL=http://127.0.0.1:3100 PUBLIC_APP_URL=http://127.0.0.1:3100 \
         EVOLUTION_API_URL=http://127.0.0.1:4010 EVOLUTION_API_KEY="$EVO_CHAVE" CRON_SECRET="$CRON_SEGREDO" \
         SOFIA_IA_SIMULADA=http://127.0.0.1:4030 SOFIA_AMBIENTE_DE_TESTE=e2e \
+        OTP_HMAC_SECRET="$OTP_SEGREDO" WEBAUTHN_ORIGIN=http://localhost:3100 WEBAUTHN_RP_ID=localhost \
         STRIPE_ENV=sandbox PAYMENTS_SANDBOX_WEBHOOK_SECRET="$STRIPE_WEBHOOK_TESTE" \
           nohup node .output/server/index.mjs > "$RUNNER_TEMP/app-e2e.log" 2>&1 &
         for i in $(seq 1 60); do

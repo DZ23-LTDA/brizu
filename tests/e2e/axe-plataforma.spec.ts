@@ -129,31 +129,30 @@ test("entrada: sem o código a plataforma não abre; com ele, abre; axe na tela 
   await page.goto("/platform", { timeout: 120_000 });
 
   // primeiro fator só: o menu e as telas NÃO renderizam, só o pedido do código
-  await expect(page.getByRole("heading", { level: 1, name: "Código de verificação" })).toBeVisible({
+  await expect(page.getByRole("heading", { level: 1, name: "Confirme que é você" })).toBeVisible({
     timeout: 60_000,
   });
   await expect(page.getByRole("navigation", { name: "Navegação de Brizu" })).toHaveCount(0);
-  await expect(page.getByLabel("Código")).toBeFocused();
+  await expect(page.getByLabel("Código", { exact: true })).toBeFocused();
   await conferirAxe(page, "plataforma: código de verificação");
 
   // código errado (o de agora com o último dígito trocado): recusado, a tela continua
   const certo = await codigoDeAgora(page);
   const errado = certo.slice(0, 5) + String((Number(certo[5]) + 1) % 10);
-  await page.getByLabel("Código").fill(errado);
-  await page.getByRole("button", { name: "Verificar" }).click();
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Código de verificação" }),
-  ).toBeVisible();
+  await page.getByLabel("Código", { exact: true }).fill(errado);
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
+  await expect(page.getByRole("alert")).toBeVisible({ timeout: 30_000 });
+  await expect(page).toHaveURL(/\/auth\/segundo-fator/);
   await expect(page.getByRole("navigation", { name: "Navegação de Brizu" })).toHaveCount(0);
 
   // código certo: libera
-  await page.getByLabel("Código").fill(await codigoDeAgora(page));
-  await page.getByRole("button", { name: "Verificar" }).click();
+  await page.getByLabel("Código", { exact: true }).fill(await codigoDeAgora(page));
+  await page.getByRole("button", { name: "Entrar", exact: true }).click();
   await expect(page.getByRole("navigation", { name: "Navegação de Brizu" }))
     .toBeVisible({ timeout: 60_000 })
     .catch(async (erro: Error) => {
-      // o motivo mais provável fica no aviso da tela (TOTP desligado no Auth, código recusado)
-      const avisos = await page.locator("[data-sonner-toast]").allInnerTexts();
+      // o motivo mais provável fica na frase da tela (TOTP desligado no Auth, código recusado)
+      const avisos = await page.getByRole("alert").allInnerTexts();
       throw new Error(
         `a plataforma não abriu depois do código; avisos na tela: ${avisos.join(" | ") || "nenhum"}\n${erro.message}`,
       );

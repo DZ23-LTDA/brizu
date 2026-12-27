@@ -18,6 +18,8 @@ const m = vi.hoisted(() => ({
   opcoesDeLogin: [] as unknown[],
   /** resultado da conferência da assinatura no login */
   assinaturaOk: true,
+  /** o aparelho assinou sem pedir digital, rosto nem PIN */
+  semConfirmarPessoa: false,
   /** contas do Auth (e-mail e confirmação), lidas por getUserById */
   usuarios: {} as Record<string, { email?: string; email_confirmed_at?: string | null }>,
   /** resposta do GoTrue ao pedido do código */
@@ -29,6 +31,10 @@ const m = vi.hoisted(() => ({
   avisos: [] as Array<[string, string | null]>,
   /** o provedor de e-mail nunca responde */
   avisoPendura: false,
+  /** sessões abertas no servidor para quem provou a chave: [token_hash, conta] */
+  sessoes: [] as Array<[string, string]>,
+  sessaoAbre: true,
+  opcoesDeConferencia: [] as Array<Record<string, unknown>>,
 }));
 
 // createServerFn de mentira: devolve o handler com a validação e guarda os middlewares
@@ -84,6 +90,10 @@ vi.mock("@/lib/conta/passkeys-codigo.server", () => ({
     if (codigo === "500500") return "falha";
     return codigo === m.codigoCerto ? "valido" : "invalido";
   },
+  abrirSessaoDaChave: async (tokenHash: string, userId: string) => {
+    m.sessoes.push([tokenHash, userId]);
+    return m.sessaoAbre ? { access_token: "acesso", refresh_token: "renovacao" } : null;
+  },
 }));
 vi.mock("@/lib/conta/passkeys-aviso.server", () => ({
   avisarPasskeyNova: async (email: string, nome: string | null) => {
@@ -96,15 +106,19 @@ vi.mock("@simplewebauthn/server", () => ({
     m.opcoesGeradas.push(o);
     return { challenge: "desafio-novo", rp: { name: "Brizu" } };
   },
-  verifyRegistrationResponse: async (a: unknown) => m.verificar!(a),
+  verifyRegistrationResponse: async (a: Record<string, unknown>) => {
+    m.opcoesDeConferencia.push(a);
+    return m.verificar!(a);
+  },
   generateAuthenticationOptions: async (o: unknown) => {
     m.opcoesDeLogin.push(o);
     return { challenge: "desafio-login" };
   },
-  verifyAuthenticationResponse: async () => ({
-    verified: m.assinaturaOk,
-    authenticationInfo: { newCounter: 1 },
-  }),
+  verifyAuthenticationResponse: async (a: Record<string, unknown>) => {
+    m.opcoesDeConferencia.push(a);
+    if (m.semConfirmarPessoa) throw new Error("User verification required");
+    return { verified: m.assinaturaOk, authenticationInfo: { newCounter: 1 } };
+  },
 }));
 
 import {
@@ -119,6 +133,11 @@ import {
   MAX_PASSKEYS_POR_CONTA,
   PRAZO_DO_AVISO_MS,
 } from "@/lib/conta/passkeys.functions";
+
+const CHAVE_DESCONHECIDA =
+  "Esta chave de acesso não está em nenhuma conta. Entre com a senha e cadastre de novo.";
+const CHAVE_RECUSADA =
+  "Este aparelho não confirmou que é você. Use digital, rosto ou PIN, ou entre com a senha.";
 
 type Chamada = (a: { data?: unknown; context?: unknown }) => Promise<unknown>;
 const agora = () => Math.floor(Date.now() / 1000);
@@ -154,7 +173,7 @@ function montar(passkeys?: Record<string, unknown>[], extra: Extra = {}) {
           credential_id: "cred-dona-1",
           public_key: "pk1",
           counter: 0,
-          transports: null,
+          transports: ["internal", "hybrid"],
           device_name: "iPhone",
           created_at: "2026-12-01T10:00:00Z",
           last_used_at: "2026-12-10T08:00:00Z",
@@ -189,6 +208,19 @@ function montar(passkeys?: Record<string, unknown>[], extra: Extra = {}) {
       unicas: { user_passkeys: ["credential_id"] },
       padroes: { passkey_challenges: { expires_at: daqui(5) } },
       ...extra,
+      rpc: {
+        // o contrato da função do banco; a regra em si é provada em tests/sql/segundo-fator-no-login.sql
+        brizu_remover_chave: (a) => {
+          const { _user_id, _chave } = a as { _user_id: string; _chave: string };
+          const todas = linhas("user_passkeys");
+          const i = todas.findIndex((p) => p.id === _chave && p.user_id === _user_id);
+          if (i < 0) return { data: "nao_encontrada", error: null };
+          if (todas[i]!.unica) return { data: "ultimo_meio", error: null };
+          todas.splice(i, 1);
+          return { data: "removida", error: null };
+        },
+        ...extra?.rpc,
+      },
     },
   );
   (m.sb as unknown as { auth: unknown }).auth = {
@@ -222,6 +254,10 @@ beforeEach(() => {
   m.opcoesGeradas = [];
   m.opcoesDeLogin = [];
   m.assinaturaOk = true;
+  m.semConfirmarPessoa = false;
+  m.sessoes = [];
+  m.sessaoAbre = true;
+  m.opcoesDeConferencia = [];
   m.verificar = () => ({
     verified: true,
     registrationInfo: {
@@ -247,10 +283,17 @@ describe("listar", () => {
   it("mostra só as passkeys de quem chama, mais nova primeiro, sem chave nem credencial", async () => {
     const r = (await chamar(listMyPasskeys, undefined)) as Array<Record<string, unknown>>;
     expect(r).toEqual([
-      { id: ID_DA_DONA_2, nome: null, criadaEm: "2026-12-05T10:00:00Z", ultimoUsoEm: null },
+      {
+        id: ID_DA_DONA_2,
+        nome: null,
+        transportes: [],
+        criadaEm: "2026-12-05T10:00:00Z",
+        ultimoUsoEm: null,
+      },
       {
         id: ID_DA_DONA,
         nome: "iPhone",
+        transportes: ["internal", "hybrid"],
         criadaEm: "2026-12-01T10:00:00Z",
         ultimoUsoEm: "2026-12-10T08:00:00Z",
       },
@@ -265,7 +308,7 @@ describe("listar", () => {
   it("erro do banco LANÇA com mensagem traduzida (a tela mostra erro, não 'vazio')", async () => {
     montar(undefined, { erros: { "user_passkeys.select": { message: "relation boom" } } });
     await expect(chamar(listMyPasskeys, undefined)).rejects.toThrow(
-      "Não conseguimos carregar suas passkeys. Tente de novo.",
+      "Não conseguimos carregar suas chaves de acesso. Tente de novo.",
     );
   });
 });
@@ -285,7 +328,13 @@ describe("remover", () => {
     expect(linhas("user_passkeys")).toHaveLength(3);
   });
 
-  it("remover a última é permitido e devolve restantes 0 (a tela já avisou)", async () => {
+  it("a única porta da conta não sai: o banco recusa e a tela explica", async () => {
+    linhas("user_passkeys")[0]!.unica = true;
+    expect(await chamar(deleteMyPasskey, { id: ID_DA_DONA })).toEqual({ resultado: "ultimo_meio" });
+    expect(linhas("user_passkeys")).toHaveLength(3);
+  });
+
+  it("remover a última de quem entra de outro jeito é permitido e devolve restantes 0", async () => {
     await chamar(deleteMyPasskey, { id: ID_DA_DONA });
     const r = await chamar(deleteMyPasskey, { id: ID_DA_DONA_2 });
     expect(r).toEqual({ resultado: "removida", restantes: 0 });
@@ -303,12 +352,17 @@ describe("remover", () => {
         },
       },
     });
-    expect(r).toEqual({ ok: false, error: "Passkey desconhecido" });
+    expect(r).toEqual({ ok: false, error: CHAVE_DESCONHECIDA });
   });
 
   it("erro do banco não vaza a mensagem crua", async () => {
     montar(undefined, {
-      erros: { "user_passkeys.delete": { message: "permission denied for table x" } },
+      rpc: {
+        brizu_remover_chave: () => ({
+          data: null,
+          error: { message: "permission denied for table x" },
+        }),
+      },
     });
     const r = await chamar(deleteMyPasskey, { id: ID_DA_DONA });
     expect(r).toEqual({
@@ -358,7 +412,7 @@ describe("cadastrar — pedir o código", () => {
       mensagem: string;
     };
     expect(r.resultado).toBe("indisponivel");
-    expect(r.mensagem).toMatch(/indisponível/);
+    expect(r.mensagem).toMatch(/não dá para criar/);
     expect(linhas("passkey_challenges")).toHaveLength(0);
   });
 
@@ -420,7 +474,7 @@ describe("cadastrar — início", () => {
     expect(r).toEqual({
       resultado: "erro",
       mensagem:
-        "Para cadastrar uma passkey, sua conta precisa de um e-mail confirmado: é para ele que enviamos o código.",
+        "Para criar uma chave de acesso, sua conta precisa de um e-mail confirmado: é para ele que enviamos o código.",
     });
     expect(m.conferidos).toHaveLength(0);
     expect(linhas("passkey_challenges")).toHaveLength(0);
@@ -634,7 +688,7 @@ describe("cadastrar — fim", () => {
     const r = await chamar(finishPasskeyRegistration, { response: resposta() });
     expect(r).toEqual({
       resultado: "erro",
-      mensagem: `Você já tem ${MAX_PASSKEYS_POR_CONTA} passkeys. Remova uma para cadastrar outra.`,
+      mensagem: `Você já tem ${MAX_PASSKEYS_POR_CONTA} chaves de acesso. Remova uma para criar outra.`,
     });
   });
 
@@ -679,7 +733,8 @@ describe("cadastrar — fim", () => {
     };
     expect(r).toEqual({
       resultado: "erro",
-      mensagem: "Não conseguimos confirmar a passkey. Tente de novo.",
+      mensagem:
+        "Este aparelho não confirmou que é você. Use digital, rosto ou PIN e tente de novo.",
     });
     expect(linhas("user_passkeys")).toHaveLength(3);
     expect(linhas("passkey_challenges")).toHaveLength(0);
@@ -694,7 +749,7 @@ describe("cadastrar — fim", () => {
       },
     });
     const r = await chamar(finishPasskeyRegistration, { response: resposta() });
-    expect(r).toEqual({ resultado: "erro", mensagem: "Esta passkey já está cadastrada." });
+    expect(r).toEqual({ resultado: "erro", mensagem: "Esta chave de acesso já está cadastrada." });
   });
 });
 
@@ -862,7 +917,7 @@ describe("entrar com passkey: início não revela a conta", () => {
       );
     const semConta = await iniciar("ninguem@exemplo.com.br");
     expect(semConta.desafio).toMatchObject({ email: "ninguem@exemplo.com.br" });
-    expect(await fim()).toEqual({ ok: false, error: "Verificação falhou" });
+    expect(await fim()).toEqual({ ok: false, error: CHAVE_RECUSADA });
     const daDona = await iniciar("dona@exemplo.com.br");
     expect(daDona.desafio).toMatchObject({ email: "dona@exemplo.com.br", user_id: "user-1" });
     expect(await fim()).toMatchObject({ ok: true });
@@ -949,6 +1004,37 @@ describe("entrar com passkey: contador", () => {
     expect(dona.last_used_at).not.toBe("2026-12-10T08:00:00Z");
   });
 
+  it("a sessão nasce no servidor, da conta da chave, e o navegador recebe só os tokens", async () => {
+    montar();
+    expect(await entrarComADona()).toEqual({
+      ok: true,
+      email: "dona@auth.exemplo.com.br",
+      access_token: "acesso",
+      refresh_token: "renovacao",
+    });
+    expect(m.sessoes).toEqual([["hash-1", "user-1"]]);
+  });
+
+  it("aparelho que não confirma a pessoa é recusado, com a saída na frase, e nenhuma sessão abre", async () => {
+    montar();
+    m.semConfirmarPessoa = true;
+    expect(await entrarComADona()).toEqual({ ok: false, error: CHAVE_RECUSADA });
+    expect(m.opcoesDeConferencia).toEqual([
+      expect.objectContaining({ requireUserVerification: true }),
+    ]);
+    expect(m.sessoes).toEqual([]);
+  });
+
+  it("sem o registro da sessão no banco, nada é entregue", async () => {
+    montar();
+    m.sessaoAbre = false;
+    const r = (await entrarComADona()) as Record<string, unknown>;
+    expect(r).toEqual({
+      ok: false,
+      error: "Não conseguimos iniciar o login agora. Tente de novo.",
+    });
+  });
+
   it("falha ao gravar o contador: o login segue e fica no log, sem dado pessoal", async () => {
     montar(undefined, { erros: { "user_passkeys.update": { message: "banco fora" } } });
     const aviso = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -991,7 +1077,7 @@ describe("entrar com passkey: o login com e-mail só fecha na conta dele", () =>
       undefined,
     );
   };
-  const RECUSA = { ok: false, error: "Verificação falhou" };
+  const RECUSA = { ok: false, error: CHAVE_RECUSADA };
 
   it("e-mail da dona com a passkey dela: entra", async () => {
     montar();

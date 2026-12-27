@@ -1283,5 +1283,19 @@
       "tipo": "app",
       "arquivo": "src/lib/conta/reconhecer-aparelho.ts"
     }
+  },
+  "brizu_confirmacao_recente": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/conta/confirmacao.ts"
+    }
+  },
+  "brizu_segundo_fator_pendente": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/conta/segundo-fator-na-entrada.ts"
+    }
   }
 }

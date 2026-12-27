@@ -4,6 +4,9 @@ export type ResultadoDaSessao = "ok" | "recusada" | "sem-conexao";
 /** Mensagem do servidor (auth-middleware) quando o token não vale; o navegador a reconhece. */
 export const TOKEN_RECUSADO = "Unauthorized: Invalid token";
 
+/** A sessão existe, mas a conta tem segundo fator e ele ainda não foi conferido nela. */
+export const FALTA_SEGUNDO_FATOR = "Unauthorized: Second factor required";
+
 const CODIGOS_DE_SESSAO_INVALIDA = new Set([
   "session_not_found",
   "session_expired",

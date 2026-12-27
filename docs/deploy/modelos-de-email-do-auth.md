@@ -1,28 +1,30 @@
 # E-mails do Supabase Auth (colar no painel de produção)
 
 Os e-mails de confirmação, convite, senha, link de entrada, troca de e-mail e os
-avisos de senha, de telefone e de e-mail alterados saem do Supabase Auth, não do app. O Supabase local e o banco do CI leem os
+avisos de senha, telefone e e-mail alterados e de aplicativo autenticador saem do Supabase Auth, não do app. O Supabase local e o banco do CI leem os
 modelos pelo `supabase/config.toml`; **em produção é colagem manual** (pendência
 da dona).
 
 Em **Authentication → Email Templates**, para cada linha: escolher o modelo, pôr
 o assunto e colar o **arquivo inteiro** como corpo.
 
-| Modelo no painel      | Assunto                                       | Arquivo                                     |
-| --------------------- | --------------------------------------------- | ------------------------------------------- |
-| Confirm signup        | Confirme seu e-mail no Brizu                  | `supabase/templates/confirmacao.html`       |
-| Invite user           | Você foi convidado para o Brizu               | `supabase/templates/convite.html`           |
-| Reset password        | Redefinir a senha do Brizu                    | `supabase/templates/recuperar-senha.html`   |
-| Magic Link            | Seu acesso ao Brizu                           | `supabase/templates/link-magico.html`       |
-| Change email address  | Confirme a troca de e-mail no Brizu           | `supabase/templates/trocar-email.html`      |
-| Password changed      | A senha do Brizu foi alterada                 | `supabase/templates/senha-alterada.html`    |
-| Phone number changed  | O telefone da sua conta no Brizu foi alterado | `supabase/templates/telefone-alterado.html` |
-| Email address changed | O e-mail da sua conta no Brizu foi alterado   | `supabase/templates/email-alterado.html`    |
+| Modelo no painel      | Assunto                                                 | Arquivo                                        |
+| --------------------- | ------------------------------------------------------- | ---------------------------------------------- |
+| Confirm signup        | Confirme seu e-mail no Brizu                            | `supabase/templates/confirmacao.html`          |
+| Invite user           | Você foi convidado para o Brizu                         | `supabase/templates/convite.html`              |
+| Reset password        | Redefinir a senha do Brizu                              | `supabase/templates/recuperar-senha.html`      |
+| Magic Link            | Seu acesso ao Brizu                                     | `supabase/templates/link-magico.html`          |
+| Change email address  | Confirme a troca de e-mail no Brizu                     | `supabase/templates/trocar-email.html`         |
+| Password changed      | A senha do Brizu foi alterada                           | `supabase/templates/senha-alterada.html`       |
+| Phone number changed  | O telefone da sua conta no Brizu foi alterado           | `supabase/templates/telefone-alterado.html`    |
+| Email address changed | O e-mail da sua conta no Brizu foi alterado             | `supabase/templates/email-alterado.html`       |
+| MFA factor enrolled   | Aplicativo autenticador ligado na sua conta do Brizu    | `supabase/templates/aplicativo-ligado.html`    |
+| MFA factor unenrolled | Aplicativo autenticador desligado na sua conta do Brizu | `supabase/templates/aplicativo-desligado.html` |
 
-Os três últimos são avisos: além de colar, é preciso **ligar** cada um (etapa 0.6a do
+Os cinco últimos são avisos: além de colar, é preciso **ligar** cada um (etapa 0.6a do
 `roteiro-de-deploy.md`). Não têm link, de propósito: quem recebe abre o Brizu por conta própria.
 
-O **Magic Link** é obrigatório para o cadastro de passkey (traz o código):
+O **Magic Link** é obrigatório para o cadastro da chave de acesso (traz o código):
 ver a etapa 0.7 do `roteiro-de-deploy.md`.
 
 ## Como conferir depois de colar
@@ -30,7 +32,7 @@ ver a etapa 0.7 do `roteiro-de-deploy.md`.
 Pedir um e-mail de cada tipo para uma conta de teste (cadastro, "esqueci a
 senha", "entrar por link") e conferir: assunto em português, o botão abre o
 link, e o e-mail de acesso traz o código. Para voltar ao padrão, o painel tem
-"Reset to default" (no Magic Link, isso desliga o cadastro de passkey).
+"Reset to default" (no Magic Link, isso desliga o cadastro da chave de acesso).
 
 ## Como mudar um texto
 

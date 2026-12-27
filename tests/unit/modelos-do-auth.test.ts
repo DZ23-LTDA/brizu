@@ -29,9 +29,17 @@ const VARIAVEIS: Record<string, string[]> = {
   password_changed: [],
   phone_changed: [],
   email_changed: [],
+  mfa_factor_enrolled: [],
+  mfa_factor_unenrolled: [],
 };
 /** Avisos do que já aconteceu: não têm link, e no config.toml ficam em `notification`. */
-const AVISOS = ["password_changed", "phone_changed", "email_changed"];
+const AVISOS = [
+  "password_changed",
+  "phone_changed",
+  "email_changed",
+  "mfa_factor_enrolled",
+  "mfa_factor_unenrolled",
+];
 
 describe("modelos de e-mail do Auth", () => {
   it("há um modelo por tipo que o app dispara, sem arquivo sobrando", () => {

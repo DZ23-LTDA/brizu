@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireConfirmacao } from "@/lib/conta/confirmacao";
 import { z } from "zod";
 
 const SwitchProviderSchema = z.object({
@@ -109,7 +110,7 @@ export const getWhatsAppStatus = createServerFn({ method: "GET" })
   });
 
 export const switchWhatsAppProvider = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireConfirmacao])
   .validator((data: unknown) => SwitchProviderSchema.parse(data))
   .handler(async ({ data, context }) => {
     const { supabase, userId } = context;
@@ -152,7 +153,7 @@ export const switchWhatsAppProvider = createServerFn({ method: "POST" })
   });
 
 export const updateMetaCredentials = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireConfirmacao])
   .validator(
     z.object({
       shopId: z.string().uuid(),

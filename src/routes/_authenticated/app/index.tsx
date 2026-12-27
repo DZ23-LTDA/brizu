@@ -10,6 +10,7 @@ import { useAppointmentsRealtime } from "@/hooks/use-appointments-realtime";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useUserContexts } from "@/hooks/use-contexts";
+import { ConviteChaveDeAcesso } from "@/components/conta/convite-chave-de-acesso";
 import { AppointmentActions } from "@/components/app/appointment-actions";
 import {
   filtroDeAgendamentosDoUsuario,
@@ -147,6 +148,7 @@ function AppHome() {
       <h1 ref={titulo} tabIndex={-1} className="titulo-tela outline-none">
         Próximos agendamentos
       </h1>
+      <ConviteChaveDeAcesso />
       {loading ? (
         <div className="flex justify-center p-8">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />

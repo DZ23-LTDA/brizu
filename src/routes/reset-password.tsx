@@ -187,8 +187,8 @@ function ResetPasswordPage() {
               <p className="font-medium">Senha alterada com sucesso!</p>
               <p role="status" className="text-sm text-muted-foreground">
                 {outrosAparelhos === "sairam"
-                  ? "Sua conta saiu dos outros aparelhos. Confira abaixo as passkeys que ainda entram sem senha e remova as que você não reconhece."
-                  : "Não conseguimos sair dos outros aparelhos agora. Tente de novo e confira abaixo as passkeys que ainda entram sem senha."}
+                  ? "Sua conta saiu dos outros aparelhos. Confira abaixo as chaves de acesso que ainda entram sem senha e remova as que você não reconhece."
+                  : "Não conseguimos sair dos outros aparelhos agora. Tente de novo e confira abaixo as chaves de acesso que ainda entram sem senha."}
               </p>
               {outrosAparelhos === "falhou" && (
                 <Button

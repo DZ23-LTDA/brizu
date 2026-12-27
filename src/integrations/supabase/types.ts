@@ -17246,6 +17246,27 @@ export type Database = {
         Returns: boolean
       }
       brizu_sessao_da_conferencia: { Args: { _sessao: string }; Returns: undefined }
+      brizu_confirmacao_recente: { Args: never; Returns: boolean }
+      brizu_segundo_fator_pendente: { Args: never; Returns: boolean }
+      brizu_segundo_fator_da_conta: { Args: { _user_id: string }; Returns: string }
+      brizu_sessao_por_chave: { Args: { _user_id: string; _sessao: string }; Returns: boolean }
+      brizu_pedir_codigo_do_segundo_fator: {
+        Args: { _user_id: string; _sessao: string; _codigo_hash: string }
+        Returns: string
+      }
+      brizu_conferir_codigo_do_segundo_fator: {
+        Args: { _user_id: string; _sessao: string; _codigo_hash: string; _ligar: boolean }
+        Returns: boolean
+      }
+      brizu_desligar_codigo_por_email: { Args: { _user_id: string; _sessao: string }; Returns: boolean }
+      brizu_remover_chave: { Args: { _user_id: string; _chave: string }; Returns: string }
+      brizu_gravar_codigos_de_recuperacao: { Args: { _user_id: string; _hashes: string[] }; Returns: boolean }
+      brizu_codigos_de_recuperacao_restantes: { Args: { _user_id: string }; Returns: number }
+      brizu_usar_codigo_de_recuperacao: {
+        Args: { _user_id: string; _sessao: string; _codigo_hash: string }
+        Returns: number | null
+      }
+      brizu_desligar_segundo_fator_perdido: { Args: { _user_id: string; _sessao: string }; Returns: boolean }
       brizu_conta_do_whatsapp: { Args: { _fone: string }; Returns: string }
       brizu_pedir_email_da_conta: {
         Args: { _user_id: string; _email: string; _codigo_hash: string }

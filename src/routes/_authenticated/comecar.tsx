@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 
 import { supabase } from "@/integrations/supabase/client";
+import { ConviteChaveDeAcesso } from "@/components/conta/convite-chave-de-acesso";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { setActiveContextKey, buildContextKey } from "@/lib/loja/active-context";
 import { EscolhaDeRamos } from "@/components/shop/escolha-de-ramos";
@@ -392,7 +393,10 @@ function ComecarPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-background">
+    <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-4 bg-background">
+      <div className="w-full max-w-md empty:hidden">
+        <ConviteChaveDeAcesso />
+      </div>
       <Card className="w-full max-w-md p-6 space-y-5">
         <div className="space-y-2 text-center">
           <Store className="mx-auto h-8 w-8 text-primary" aria-hidden="true" />

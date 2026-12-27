@@ -95,7 +95,7 @@ describe("MfaGate — fator pendente de super_admin", () => {
      * nada é gravado e a pessoa pode começar o cadastro de novo (o caminho
      * "already exists" remove o pendente).
      */
-    expect(await screen.findByText(/Proteja o painel com o segundo fator/i)).toBeInTheDocument();
+    expect(await screen.findByText(/Ligue o segundo fator/i)).toBeInTheDocument();
     expect(screen.queryByText("Código de verificação")).not.toBeInTheDocument();
     expect(screen.queryByTestId("conteudo-protegido")).not.toBeInTheDocument();
   });

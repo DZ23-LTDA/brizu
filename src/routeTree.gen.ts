@@ -45,6 +45,7 @@ import { Route as AuthenticatedProfessionalRouteImport } from './routes/_authent
 import { Route as AgendamentoPagamentoRouteImport } from './routes/agendamento.pagamento'
 import { Route as AgendarShopSlugRouteImport } from './routes/agendar.$shopSlug'
 import { Route as AtivarTokenRouteImport } from './routes/ativar.$token'
+import { Route as AuthSegundoFatorRouteImport } from './routes/auth/segundo-fator'
 import { Route as BShopSlugRouteImport } from './routes/b.$shopSlug'
 import { Route as BarbeariaSlugRouteImport } from './routes/barbearia.$slug'
 import { Route as BlogIndexRouteImport } from './routes/blog.index'
@@ -154,8 +155,8 @@ import { Route as ApiSofiaChatRouteImport } from './routes/api/sofia/chat'
 import { Route as ApiWhatsappBookingRouteImport } from './routes/api/whatsapp/booking'
 import { Route as AuthCallbackGoogleCalendarRouteImport } from './routes/auth/callback/google-calendar'
 import { Route as BuscarUfCidadeRouteImport } from './routes/buscar.$uf.$cidade'
-import { Route as LembretesSairTokenRouteImport } from './routes/lembretes.sair.$token'
 import { Route as EmpresaConviteTokenRouteImport } from './routes/empresa.convite.$token'
+import { Route as LembretesSairTokenRouteImport } from './routes/lembretes.sair.$token'
 import { Route as ReivindicarConviteTokenRouteImport } from './routes/reivindicar.convite.$token'
 import { Route as SouClienteUfUfRouteImport } from './routes/sou-cliente.uf.$uf'
 import { Route as AuthenticatedAdminCheckinQrAppointmentIdRouteImport } from './routes/_authenticated/admin/checkin-qr.$appointmentId'
@@ -421,6 +422,11 @@ const AgendarShopSlugRoute = AgendarShopSlugRouteImport.update({
 const AtivarTokenRoute = AtivarTokenRouteImport.update({
   id: '/ativar/$token',
   path: '/ativar/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthSegundoFatorRoute = AuthSegundoFatorRouteImport.update({
+  id: '/auth/segundo-fator',
+  path: '/auth/segundo-fator',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BShopSlugRoute = BShopSlugRouteImport.update({
@@ -1038,14 +1044,14 @@ const BuscarUfCidadeRoute = BuscarUfCidadeRouteImport.update({
   path: '/$uf/$cidade',
   getParentRoute: () => BuscarRoute,
 } as any)
-const LembretesSairTokenRoute = LembretesSairTokenRouteImport.update({
-  id: '/lembretes/sair/$token',
-  path: '/lembretes/sair/$token',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const EmpresaConviteTokenRoute = EmpresaConviteTokenRouteImport.update({
   id: '/empresa/convite/$token',
   path: '/empresa/convite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LembretesSairTokenRoute = LembretesSairTokenRouteImport.update({
+  id: '/lembretes/sair/$token',
+  path: '/lembretes/sair/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ReivindicarConviteTokenRoute = ReivindicarConviteTokenRouteImport.update({
@@ -1579,6 +1585,7 @@ export interface FileRoutesByFullPath {
   '/agendamento/pagamento': typeof AgendamentoPagamentoRoute
   '/agendar/$shopSlug': typeof AgendarShopSlugRoute
   '/ativar/$token': typeof AtivarTokenRoute
+  '/auth/segundo-fator': typeof AuthSegundoFatorRoute
   '/b/$shopSlug': typeof BShopSlugRoute
   '/barbearia/$slug': typeof BarbeariaSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -1684,8 +1691,8 @@ export interface FileRoutesByFullPath {
   '/api/whatsapp/booking': typeof ApiWhatsappBookingRoute
   '/auth/callback/google-calendar': typeof AuthCallbackGoogleCalendarRoute
   '/buscar/$uf/$cidade': typeof BuscarUfCidadeRoute
-  '/lembretes/sair/$token': typeof LembretesSairTokenRoute
   '/empresa/convite/$token': typeof EmpresaConviteTokenRoute
+  '/lembretes/sair/$token': typeof LembretesSairTokenRoute
   '/reivindicar/convite/$token': typeof ReivindicarConviteTokenRoute
   '/sou-cliente/uf/$uf': typeof SouClienteUfUfRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
@@ -1806,6 +1813,7 @@ export interface FileRoutesByTo {
   '/agendamento/pagamento': typeof AgendamentoPagamentoRoute
   '/agendar/$shopSlug': typeof AgendarShopSlugRoute
   '/ativar/$token': typeof AtivarTokenRoute
+  '/auth/segundo-fator': typeof AuthSegundoFatorRoute
   '/b/$shopSlug': typeof BShopSlugRoute
   '/barbearia/$slug': typeof BarbeariaSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -1911,8 +1919,8 @@ export interface FileRoutesByTo {
   '/api/whatsapp/booking': typeof ApiWhatsappBookingRoute
   '/auth/callback/google-calendar': typeof AuthCallbackGoogleCalendarRoute
   '/buscar/$uf/$cidade': typeof BuscarUfCidadeRoute
-  '/lembretes/sair/$token': typeof LembretesSairTokenRoute
   '/empresa/convite/$token': typeof EmpresaConviteTokenRoute
+  '/lembretes/sair/$token': typeof LembretesSairTokenRoute
   '/reivindicar/convite/$token': typeof ReivindicarConviteTokenRoute
   '/sou-cliente/uf/$uf': typeof SouClienteUfUfRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
@@ -2041,6 +2049,7 @@ export interface FileRoutesById {
   '/agendamento/pagamento': typeof AgendamentoPagamentoRoute
   '/agendar/$shopSlug': typeof AgendarShopSlugRoute
   '/ativar/$token': typeof AtivarTokenRoute
+  '/auth/segundo-fator': typeof AuthSegundoFatorRoute
   '/b/$shopSlug': typeof BShopSlugRoute
   '/barbearia/$slug': typeof BarbeariaSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -2146,8 +2155,8 @@ export interface FileRoutesById {
   '/api/whatsapp/booking': typeof ApiWhatsappBookingRoute
   '/auth/callback/google-calendar': typeof AuthCallbackGoogleCalendarRoute
   '/buscar/$uf/$cidade': typeof BuscarUfCidadeRoute
-  '/lembretes/sair/$token': typeof LembretesSairTokenRoute
   '/empresa/convite/$token': typeof EmpresaConviteTokenRoute
+  '/lembretes/sair/$token': typeof LembretesSairTokenRoute
   '/reivindicar/convite/$token': typeof ReivindicarConviteTokenRoute
   '/sou-cliente/uf/$uf': typeof SouClienteUfUfRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
@@ -2276,6 +2285,7 @@ export interface FileRouteTypes {
     | '/agendamento/pagamento'
     | '/agendar/$shopSlug'
     | '/ativar/$token'
+    | '/auth/segundo-fator'
     | '/b/$shopSlug'
     | '/barbearia/$slug'
     | '/blog/$slug'
@@ -2381,8 +2391,8 @@ export interface FileRouteTypes {
     | '/api/whatsapp/booking'
     | '/auth/callback/google-calendar'
     | '/buscar/$uf/$cidade'
-    | '/lembretes/sair/$token'
     | '/empresa/convite/$token'
+    | '/lembretes/sair/$token'
     | '/reivindicar/convite/$token'
     | '/sou-cliente/uf/$uf'
     | '/admin/'
@@ -2503,6 +2513,7 @@ export interface FileRouteTypes {
     | '/agendamento/pagamento'
     | '/agendar/$shopSlug'
     | '/ativar/$token'
+    | '/auth/segundo-fator'
     | '/b/$shopSlug'
     | '/barbearia/$slug'
     | '/blog/$slug'
@@ -2608,8 +2619,8 @@ export interface FileRouteTypes {
     | '/api/whatsapp/booking'
     | '/auth/callback/google-calendar'
     | '/buscar/$uf/$cidade'
-    | '/lembretes/sair/$token'
     | '/empresa/convite/$token'
+    | '/lembretes/sair/$token'
     | '/reivindicar/convite/$token'
     | '/sou-cliente/uf/$uf'
     | '/admin'
@@ -2737,6 +2748,7 @@ export interface FileRouteTypes {
     | '/agendamento/pagamento'
     | '/agendar/$shopSlug'
     | '/ativar/$token'
+    | '/auth/segundo-fator'
     | '/b/$shopSlug'
     | '/barbearia/$slug'
     | '/blog/$slug'
@@ -2842,8 +2854,8 @@ export interface FileRouteTypes {
     | '/api/whatsapp/booking'
     | '/auth/callback/google-calendar'
     | '/buscar/$uf/$cidade'
-    | '/lembretes/sair/$token'
     | '/empresa/convite/$token'
+    | '/lembretes/sair/$token'
     | '/reivindicar/convite/$token'
     | '/sou-cliente/uf/$uf'
     | '/_authenticated/admin/'
@@ -2966,6 +2978,7 @@ export interface RootRouteChildren {
   AgendamentoPagamentoRoute: typeof AgendamentoPagamentoRoute
   AgendarShopSlugRoute: typeof AgendarShopSlugRoute
   AtivarTokenRoute: typeof AtivarTokenRoute
+  AuthSegundoFatorRoute: typeof AuthSegundoFatorRoute
   BShopSlugRoute: typeof BShopSlugRoute
   BarbeariaSlugRoute: typeof BarbeariaSlugRoute
   BlogSlugRoute: typeof BlogSlugRoute
@@ -2990,8 +3003,8 @@ export interface RootRouteChildren {
   ApiSofiaChatRoute: typeof ApiSofiaChatRoute
   ApiWhatsappBookingRoute: typeof ApiWhatsappBookingRoute
   AuthCallbackGoogleCalendarRoute: typeof AuthCallbackGoogleCalendarRoute
-  LembretesSairTokenRoute: typeof LembretesSairTokenRoute
   EmpresaConviteTokenRoute: typeof EmpresaConviteTokenRoute
+  LembretesSairTokenRoute: typeof LembretesSairTokenRoute
   ReivindicarConviteTokenRoute: typeof ReivindicarConviteTokenRoute
   ApiAdminBlogIdRoute: typeof ApiAdminBlogIdRouteWithChildren
   ApiGoogleCalendarInvitesInviteIdRoute: typeof ApiGoogleCalendarInvitesInviteIdRoute
@@ -3318,6 +3331,13 @@ declare module '@tanstack/react-router' {
       path: '/ativar/$token'
       fullPath: '/ativar/$token'
       preLoaderRoute: typeof AtivarTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/segundo-fator': {
+      id: '/auth/segundo-fator'
+      path: '/auth/segundo-fator'
+      fullPath: '/auth/segundo-fator'
+      preLoaderRoute: typeof AuthSegundoFatorRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/b/$shopSlug': {
@@ -4083,18 +4103,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BuscarUfCidadeRouteImport
       parentRoute: typeof BuscarRoute
     }
-    '/lembretes/sair/$token': {
-      id: '/lembretes/sair/$token'
-      path: '/lembretes/sair/$token'
-      fullPath: '/lembretes/sair/$token'
-      preLoaderRoute: typeof LembretesSairTokenRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/empresa/convite/$token': {
       id: '/empresa/convite/$token'
       path: '/empresa/convite/$token'
       fullPath: '/empresa/convite/$token'
       preLoaderRoute: typeof EmpresaConviteTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/lembretes/sair/$token': {
+      id: '/lembretes/sair/$token'
+      path: '/lembretes/sair/$token'
+      fullPath: '/lembretes/sair/$token'
+      preLoaderRoute: typeof LembretesSairTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/reivindicar/convite/$token': {
@@ -5091,6 +5111,7 @@ const rootRouteChildren: RootRouteChildren = {
   AgendamentoPagamentoRoute: AgendamentoPagamentoRoute,
   AgendarShopSlugRoute: AgendarShopSlugRoute,
   AtivarTokenRoute: AtivarTokenRoute,
+  AuthSegundoFatorRoute: AuthSegundoFatorRoute,
   BShopSlugRoute: BShopSlugRoute,
   BarbeariaSlugRoute: BarbeariaSlugRoute,
   BlogSlugRoute: BlogSlugRoute,
@@ -5115,8 +5136,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSofiaChatRoute: ApiSofiaChatRoute,
   ApiWhatsappBookingRoute: ApiWhatsappBookingRoute,
   AuthCallbackGoogleCalendarRoute: AuthCallbackGoogleCalendarRoute,
-  LembretesSairTokenRoute: LembretesSairTokenRoute,
   EmpresaConviteTokenRoute: EmpresaConviteTokenRoute,
+  LembretesSairTokenRoute: LembretesSairTokenRoute,
   ReivindicarConviteTokenRoute: ReivindicarConviteTokenRoute,
   ApiAdminBlogIdRoute: ApiAdminBlogIdRouteWithChildren,
   ApiGoogleCalendarInvitesInviteIdRoute: ApiGoogleCalendarInvitesInviteIdRoute,
@@ -5138,8 +5159,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksBlogCronRoute: ApiPublicHooksBlogCronRoute,
   ApiPublicHooksCobrancaClienteVarreduraRoute:
     ApiPublicHooksCobrancaClienteVarreduraRoute,
-  ApiPublicHooksEncerrarCobrancasRoute:
-    ApiPublicHooksEncerrarCobrancasRoute,
+  ApiPublicHooksEncerrarCobrancasRoute: ApiPublicHooksEncerrarCobrancasRoute,
   ApiPublicHooksEvolutionCompensacoesRoute:
     ApiPublicHooksEvolutionCompensacoesRoute,
   ApiPublicHooksFaltasConferenciaRoute: ApiPublicHooksFaltasConferenciaRoute,

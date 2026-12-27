@@ -1,6 +1,6 @@
 /**
  * Fonte dos modelos de e-mail do Supabase Auth (confirmação, convite, senha,
- * link mágico com código, troca de e-mail, avisos de senha, de telefone e de e-mail alterados), na mesma casca acessível dos demais
+ * link mágico com código, troca de e-mail, avisos de senha, telefone, e-mail e aplicativo autenticador), na mesma casca acessível dos demais
  * e-mails do Brizu (src/lib/email/layout.ts).
  *
  * Os arquivos de supabase/templates/ são GERADOS daqui e versionados (o Supabase
@@ -30,7 +30,9 @@ type ModeloDoAuth = {
     | "email_change"
     | "password_changed"
     | "email_changed"
-    | "phone_changed";
+    | "phone_changed"
+    | "mfa_factor_enrolled"
+    | "mfa_factor_unenrolled";
   arquivo: string;
   assunto: string;
   html: string;
@@ -137,7 +139,7 @@ export const MODELOS_DO_AUTH: ModeloDoAuth[] = [
     antes: "A senha da sua conta no Brizu acabou de ser alterada.",
     depois: [
       "Se foi você, não precisa fazer nada.",
-      "Se não foi você, abra o Brizu agora, use “Esqueci minha senha” na tela de entrada e crie uma nova: isso tira da conta, em até 10 minutos, quem estiver nela. Depois, em Perfil, confira o telefone e as passkeys da conta.",
+      "Se não foi você, abra o Brizu agora, use “Esqueci minha senha” na tela de entrada e crie uma nova: isso tira da conta, em até 10 minutos, quem estiver nela. Depois, em Perfil, confira o telefone e as chaves de acesso da conta.",
     ],
   }),
   montar({
@@ -149,7 +151,7 @@ export const MODELOS_DO_AUTH: ModeloDoAuth[] = [
       "O telefone da sua conta no Brizu acabou de ser alterado. Com ele é possível entrar na conta.",
     depois: [
       "Se foi você, não precisa fazer nada.",
-      "Se não foi você, abra o Brizu agora, use “Esqueci minha senha” na tela de entrada e crie uma nova: isso tira da conta, em até 10 minutos, quem estiver nela. Depois, em Perfil, volte o telefone para o seu e confira as passkeys da conta.",
+      "Se não foi você, abra o Brizu agora, use “Esqueci minha senha” na tela de entrada e crie uma nova: isso tira da conta, em até 10 minutos, quem estiver nela. Depois, em Perfil, volte o telefone para o seu e confira as chaves de acesso da conta.",
     ],
   }),
   // vai para o endereço ANTIGO (GoTrue v2.197.0, EmailChangedNotificationMail); por ele a conta já não se recupera
@@ -163,6 +165,29 @@ export const MODELOS_DO_AUTH: ModeloDoAuth[] = [
     depois: [
       "Se foi você, não precisa fazer nada.",
       "Se não foi você, abra o Brizu agora e escreva para a gente na página Contato, com este e-mail como prova.",
+    ],
+  }),
+  montar({
+    tipo: "mfa_factor_enrolled",
+    arquivo: "aplicativo-ligado",
+    assunto: "Aplicativo autenticador ligado na sua conta do Brizu",
+    titulo: "Aplicativo autenticador ligado",
+    antes:
+      "A sua conta do Brizu agora pede o código de um aplicativo autenticador em toda entrada.",
+    depois: [
+      "Se foi você, guarde os códigos de recuperação que aparecem no perfil.",
+      "Se não foi você, abra o Brizu agora, use “Esqueci minha senha” na tela de entrada e crie uma nova: isso tira da conta, em até 10 minutos, quem estiver nela. Se a conta pedir um código que você não tem, escreva para a gente na página Contato.",
+    ],
+  }),
+  montar({
+    tipo: "mfa_factor_unenrolled",
+    arquivo: "aplicativo-desligado",
+    assunto: "Aplicativo autenticador desligado na sua conta do Brizu",
+    titulo: "Aplicativo autenticador desligado",
+    antes: "A sua conta do Brizu não pede mais o código do aplicativo autenticador para entrar.",
+    depois: [
+      "Se foi você, não precisa fazer nada.",
+      "Se não foi você, abra o Brizu agora, use “Esqueci minha senha” na tela de entrada e crie uma nova: isso tira da conta, em até 10 minutos, quem estiver nela. Depois, em Perfil, ligue o segundo fator de novo.",
     ],
   }),
 ];

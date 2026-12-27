@@ -24,6 +24,7 @@ const estado = vi.hoisted(() => ({
   posse: {} as Record<string, string[]>,
 }));
 
+vi.mock("@/lib/conta/confirmacao", () => ({ requireConfirmacao: {} }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
     let validar: (d: unknown) => unknown = (d) => d;

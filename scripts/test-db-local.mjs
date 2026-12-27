@@ -377,6 +377,10 @@ const USUARIO = new Map([
   ["tests/sql/aviso-de-exportacao.sql", "supabase_admin"],
   // aviso-de-entrada-nova: aparelho desconhecido gera e-mail, e só o aparelho conhecido o cancela (20261124003434); grava em auth
   ["tests/sql/aviso-de-entrada-nova.sql", "supabase_admin"],
+  // segundo-fator-no-login: sessão sem o segundo fator não vale no banco (20261124003414); grava em auth
+  ["tests/sql/segundo-fator-no-login.sql", "supabase_admin"],
+  // codigos-de-recuperacao: uso único, e perder o aparelho derruba as outras sessões (20261124003415); grava em auth
+  ["tests/sql/codigos-de-recuperacao.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,
   // R24), a matriz em tests/fixtures/matriz-de-papeis.json, via authenticator
   ["tests/sql/matriz-de-papeis.sql", "supabase_admin"],

@@ -8,6 +8,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { requireConfirmacao } from "@/lib/conta/confirmacao";
 import { umConvitePorPessoa } from "@/lib/loja/membros-de-acesso";
 import type { TypedSupabase } from "@/lib/plataforma/platform-auth.server";
 
@@ -26,7 +27,7 @@ async function ehDonaPrincipal(
 }
 
 export const inviteShopMember = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
+  .middleware([requireConfirmacao])
   .validator((d: unknown) =>
     z
       .object({

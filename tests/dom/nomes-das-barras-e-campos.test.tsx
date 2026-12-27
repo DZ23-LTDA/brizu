@@ -45,6 +45,7 @@ vi.mock("@/components/conta/cartao-baixar-meus-dados", () => ({
 }));
 vi.mock("@/components/conta/cartao-excluir-conta", () => ({ CartaoExcluirConta: () => null }));
 vi.mock("@/components/conta/cartao-passkeys", () => ({ CartaoPasskeys: () => null }));
+vi.mock("@/components/conta/cartao-segundo-fator", () => ({ CartaoSegundoFator: () => null }));
 vi.mock("@/components/perfil/foto-de-perfil", () => ({ FotoDePerfil: () => null }));
 
 const pacotes = await import("@/routes/_authenticated/app/pacotes");

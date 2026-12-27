@@ -8,6 +8,7 @@ import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
 import { CartaoLembretes } from "@/components/conta/cartao-lembretes";
 import { CartaoFaturasAnteriores } from "@/components/conta/cartao-faturas-anteriores";
 import { CartaoPasskeys } from "@/components/conta/cartao-passkeys";
+import { CartaoSegundoFator } from "@/components/conta/cartao-segundo-fator";
 import { TrocarTelefone } from "@/components/conta/trocar-telefone";
 import { FotoDePerfil } from "@/components/perfil/foto-de-perfil";
 import { createFileRoute } from "@tanstack/react-router";
@@ -257,6 +258,7 @@ function ProfilePage() {
       <CartaoAvisosEOfertas />
       <CartaoLembretes />
       <CartaoAvisosNoCelular />
+      <CartaoSegundoFator />
       <CartaoPasskeys />
       <MinhasConfirmacoes />
       <CartaoBaixarMeusDados />

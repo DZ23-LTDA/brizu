@@ -260,7 +260,7 @@ function LoginPage() {
 
   const sendOtp = useServerFn(sendWhatsAppOtp);
   const verifyOtp = useServerFn(verifyWhatsAppOtp);
-  const { supported: passkeySupported, platform: passkeyPlatform } = usePasskeySupport();
+  const { supported: passkeySupported } = usePasskeySupport();
   const { signIn: passkeySignIn } = usePasskey();
 
   const {
@@ -448,14 +448,14 @@ function LoginPage() {
     try {
       const res = await passkeySignIn(getValues("email") || undefined);
       if (remember && res.email) window.localStorage.setItem(REMEMBER_KEY, res.email);
-      toast.success("Autenticado por biometria!");
+      toast.success("Bem-vindo!");
       const { setActiveContextKey } = await import("@/lib/loja/active-context");
       setActiveContextKey(null);
       leaving = await seguir({ recemAutenticado: true });
     } catch (error: unknown) {
-      const message = error instanceof Error ? error.message : "Falha na autenticação biométrica";
+      const message = error instanceof Error ? error.message : "Não foi possível entrar";
       if (!/NotAllowed|AbortError|cancel/i.test(message))
-        toast.error(mensagemDeErroParaTela(error, "Falha na autenticação biométrica."));
+        toast.error(mensagemDeErroParaTela(error, "Não foi possível entrar com a chave."));
     } finally {
       if (!leaving) setPasskeyBusy(false);
     }
@@ -877,7 +877,21 @@ function LoginPage() {
                 <div className="h-px flex-1 bg-border" />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="h-11"
+                  disabled={!hydrated || !passkeySupported || passkeyBusy}
+                  onClick={handlePasskey}
+                >
+                  {passkeyBusy ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Fingerprint className="mr-2 h-4 w-4" aria-hidden="true" />
+                  )}
+                  Entrar com chave de acesso
+                </Button>
                 <Button
                   type="button"
                   variant="outline"
@@ -887,32 +901,6 @@ function LoginPage() {
                   <LogoMarca marca="whatsapp" className="mr-2" />
                   WhatsApp
                 </Button>
-                {hydrated && passkeySupported ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-11"
-                    disabled={passkeyBusy}
-                    onClick={handlePasskey}
-                  >
-                    {passkeyBusy ? (
-                      <Loader2 className="h-4 w-4 animate-spin mr-2" />
-                    ) : (
-                      <Fingerprint className="h-4 w-4 mr-2" />
-                    )}
-                    {passkeyPlatform ? "Biometria" : "Passkey"}
-                  </Button>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-11"
-                    disabled
-                    aria-disabled="true"
-                  >
-                    Passkey
-                  </Button>
-                )}
               </div>
 
               <div className="mt-3 grid grid-cols-2 gap-3">

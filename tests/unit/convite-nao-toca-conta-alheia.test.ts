@@ -28,6 +28,7 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/lib/conta/confirmacao", () => ({ requireConfirmacao: {} }));
 vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: () => Promise.resolve({ allowed: true, count: 1, retryAfter: 0 }),
 }));

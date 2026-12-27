@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import { estadoDaSessao } from "@/lib/conta/sessao-viva";
 
-const com = (resposta: { data?: unknown; error?: { code?: string } | null; status?: number }) => {
+const com = (resposta: {
+  data?: unknown;
+  error?: { code?: string; message?: string } | null;
+  status?: number;
+}) => {
   const rpc = vi.fn(async () => ({ data: null, error: null, ...resposta }));
   return { rpc };
 };
@@ -27,5 +31,18 @@ describe("sessão do token (R18)", () => {
     const banco = com(resposta);
     await expect(estadoDaSessao(banco, claims)).resolves.toBe(quer);
     expect(banco.rpc).toHaveBeenCalledWith("brizu_sessao_viva");
+  });
+
+  it("o gancho diz que falta o segundo fator", async () => {
+    const banco = com({ error: { code: "PT401", message: "falta_segundo_fator" }, status: 401 });
+    await expect(estadoDaSessao(banco, claims)).resolves.toBe("falta_fator");
+  });
+
+  it("sem o gancho, a segunda pergunta separa quem falta o fator de quem saiu", async () => {
+    const rpc = vi.fn(async (nome: string) => ({
+      data: nome === "brizu_segundo_fator_pendente",
+      error: null,
+    }));
+    await expect(estadoDaSessao({ rpc }, claims)).resolves.toBe("falta_fator");
   });
 });

@@ -22,6 +22,9 @@ vi.mock("@tanstack/react-start", async (original) => ({
   ...(await original<typeof import("@tanstack/react-start")>()),
   useServerFn: <T,>(fn: T) => fn,
 }));
+vi.mock("@/components/conta/convite-chave-de-acesso", () => ({
+  ConviteChaveDeAcesso: () => null,
+}));
 vi.mock("@/lib/clientes/lookup.functions", () => ({ lookupCep: vi.fn(), lookupCnpj: vi.fn() }));
 vi.mock("@/hooks/use-contexts", () => ({
   useUserContexts: () => ({ contexts: [], loading: false }),

@@ -2,6 +2,7 @@ import { CartaoBaixarMeusDados } from "@/components/conta/cartao-baixar-meus-dad
 import { CartaoExcluirConta } from "@/components/conta/cartao-excluir-conta";
 import { CartaoSairDaEquipe } from "@/components/conta/cartao-sair-da-equipe";
 import { CartaoPasskeys } from "@/components/conta/cartao-passkeys";
+import { CartaoSegundoFator } from "@/components/conta/cartao-segundo-fator";
 import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Loader2, Upload, Play, Send, Bot } from "lucide-react";
@@ -1401,6 +1402,7 @@ function ConfiguracoesGerais() {
         </TabsContent>
       </Tabs>
 
+      <CartaoSegundoFator />
       <CartaoPasskeys />
       <CartaoBaixarMeusDados />
       <CartaoSairDaEquipe tela="admin" />

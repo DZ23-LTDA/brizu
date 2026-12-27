@@ -41,6 +41,41 @@ function clienteDeAuthDescartavel() {
 }
 
 /**
+ * Abre a sessão de quem provou a chave de acesso e grava, antes de entregar os tokens, que ela passou pelos dois fatores.
+ * Sem o registro não há entrega: a sessão é encerrada, e a pessoa tenta de novo.
+ */
+export async function abrirSessaoDaChave(
+  tokenHash: string,
+  userId: string,
+): Promise<{ access_token: string; refresh_token: string } | null> {
+  const { data, error } = await clienteDeAuthDescartavel().auth.verifyOtp({
+    token_hash: tokenHash,
+    type: "magiclink",
+  });
+  if (error || !data.session || data.user?.id !== userId) {
+    logger.error("[passkeys] o Auth não abriu a sessão da chave", { codigo: error?.code });
+    return null;
+  }
+  const { access_token, refresh_token } = data.session;
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: gravou, error: erroDoRegistro } = await supabaseAdmin.rpc(
+    "brizu_sessao_por_chave",
+    {
+      _user_id: userId,
+      _sessao: String(conteudoDoToken(access_token).session_id ?? ""),
+    },
+  );
+  if (erroDoRegistro || !gravou) {
+    logger.error("[passkeys] a sessão da chave ficou sem registro", {
+      codigo: erroDoRegistro?.code,
+    });
+    await supabaseAdmin.auth.admin.signOut(access_token, "local").catch(() => undefined);
+    return null;
+  }
+  return { access_token, refresh_token };
+}
+
+/**
  * Pede ao GoTrue o envio do código ao e-mail (sem criar conta).
  * "limite" = o GoTrue recusou por excesso de pedidos (429); "falha" = não
  * enviou (SMTP fora ou erro), e o cadastro fica indisponível.

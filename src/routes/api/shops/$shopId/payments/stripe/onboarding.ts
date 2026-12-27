@@ -5,7 +5,13 @@
  * parâmetros; sem credenciais reais da plataforma a rota falha fechado (503).
  */
 import { createFileRoute } from "@tanstack/react-router";
-import { apiOk, assertShopOwner, requireApiAuth, withApiError } from "@/lib/conta/auth-api.server";
+import {
+  apiOk,
+  assertConfirmacao,
+  assertShopOwner,
+  requireApiAuth,
+  withApiError,
+} from "@/lib/conta/auth-api.server";
 
 export const Route = createFileRoute("/api/shops/$shopId/payments/stripe/onboarding")({
   server: {
@@ -19,6 +25,8 @@ export const Route = createFileRoute("/api/shops/$shopId/payments/stripe/onboard
         // profissional lia o livro de recebimentos inteiro e chegava a CRIAR a
         // connected account e a subconta do salão.
         await assertShopOwner(ctx, params.shopId);
+        // é a conta que recebe o dinheiro: sessão esquecida aberta não basta
+        await assertConfirmacao(ctx);
 
         const shop = await ctx.supabase
           .from("shops")

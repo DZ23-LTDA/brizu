@@ -5,6 +5,7 @@ import {
   mascararEmail,
   mensagemDoErroDoNavegador,
   nomeSugeridoDoAparelho,
+  tipoDaChave,
 } from "@/lib/conta/passkeys-tela";
 import { loginRecente, LOGIN_RECENTE_SEGUNDOS, ultimoLogin } from "@/lib/conta/login-recente";
 
@@ -30,10 +31,19 @@ describe("textos do cartão de passkeys (R111)", () => {
 
   it("aviso da última passkey explica como entrar depois, sem o e-mail inteiro", () => {
     const t = avisoDeRemocao(true, "joana.silva@gmail.com");
-    expect(t).toContain("última passkey");
+    expect(t).toContain("última chave de acesso");
     expect(t).toContain("jo***@gmail.com");
     expect(t).not.toContain("joana.silva");
     expect(avisoDeRemocao(false, "joana.silva@gmail.com")).not.toContain("última");
+  });
+
+  it.each([
+    [["internal", "hybrid"], "Neste tipo de aparelho"],
+    [["hybrid"], "No celular"],
+    [["usb", "nfc"], "Chave física"],
+    [[], "Tipo não informado"],
+  ])("onde está a chave %j", (transportes, texto) => {
+    expect(tipoDaChave(transportes)).toBe(texto);
   });
 
   it("data inválida não vira 'Invalid Date'", () => {
@@ -44,7 +54,9 @@ describe("textos do cartão de passkeys (R111)", () => {
   it("erros do navegador traduzidos", () => {
     expect(mensagemDoErroDoNavegador({ name: "NotAllowedError" })).toMatch(/cancelado/);
     expect(mensagemDoErroDoNavegador({ name: "NotAllowedError" })).toMatch(/código novo/);
-    expect(mensagemDoErroDoNavegador({ name: "InvalidStateError" })).toMatch(/já tem uma passkey/);
+    expect(mensagemDoErroDoNavegador({ name: "InvalidStateError" })).toMatch(
+      /já tem uma chave de acesso/,
+    );
     // pedir outro código não resolve aparelho já cadastrado
     expect(mensagemDoErroDoNavegador({ name: "InvalidStateError" })).not.toMatch(/código novo/);
     expect(mensagemDoErroDoNavegador(new Error("qualquer"))).toMatch(/Tente de novo/);

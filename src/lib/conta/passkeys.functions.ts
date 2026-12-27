@@ -7,11 +7,11 @@
  *              → verifyRegistration → store credential.
  *  - authenticate: any visitor (passes email or discovers via residentKey)
  *              → generateAuthenticationOptions → browser get()
- *              → verifyAuthentication → mint a Supabase magic-link session.
+ *              → verifyAuthentication → sessão aberta AQUI, já marcada como confirmada
+ *              pela chave (20261124003414); o navegador recebe só os tokens.
  */
 import { ambienteDoProcesso } from "@/lib/config/ambiente.server";
 import { createServerFn } from "@tanstack/react-start";
-import { mensagemParaONavegador } from "@/lib/infra/erro-para-o-navegador";
 import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import type {
@@ -158,7 +158,7 @@ export function limparNomeDoAparelho(nome: string | undefined): string | null {
   return Array.from(limpo).slice(0, 60).join("").trim() || null;
 }
 
-const MSG_TENTE_DE_NOVO = "Não conseguimos cadastrar a passkey agora. Tente de novo.";
+const MSG_TENTE_DE_NOVO = "Não conseguimos criar a chave de acesso agora. Tente de novo.";
 
 export type InicioCadastro =
   | { resultado: "ok"; options: PublicKeyCredentialCreationOptionsJSON }
@@ -206,7 +206,7 @@ async function podeCadastrar(
     return {
       resultado: "erro",
       mensagem:
-        "Para cadastrar uma passkey, sua conta precisa de um e-mail confirmado: é para ele que enviamos o código.",
+        "Para criar uma chave de acesso, sua conta precisa de um e-mail confirmado: é para ele que enviamos o código.",
     };
   }
   return { email };
@@ -240,7 +240,7 @@ export const pedirCodigoDaPasskey = createServerFn({ method: "POST" })
       return {
         resultado: "indisponivel",
         mensagem:
-          "Não conseguimos enviar o código agora, então o cadastro de passkey está indisponível. Tente mais tarde. Você continua vendo e removendo as suas.",
+          "Não conseguimos enviar o código agora, então não dá para criar uma chave de acesso. Tente mais tarde. Você continua vendo e removendo as suas.",
       };
     }
     return { resultado: "enviado" };
@@ -298,7 +298,7 @@ export const beginPasskeyRegistration = createServerFn({ method: "POST" })
     if ((existing ?? []).length >= MAX_PASSKEYS_POR_CONTA) {
       return {
         resultado: "erro",
-        mensagem: `Você já tem ${MAX_PASSKEYS_POR_CONTA} passkeys. Remova uma para cadastrar outra.`,
+        mensagem: `Você já tem ${MAX_PASSKEYS_POR_CONTA} chaves de acesso. Remova uma para criar outra.`,
       };
     }
 
@@ -367,12 +367,21 @@ export const finishPasskeyRegistration = createServerFn({ method: "POST" })
         expectedChallenge: ch.challenge,
         expectedOrigin: getOrigin(),
         expectedRPID: getRpId(),
+        requireUserVerification: true,
       });
     } catch {
-      return { resultado: "erro", mensagem: "Não conseguimos confirmar a passkey. Tente de novo." };
+      return {
+        resultado: "erro",
+        mensagem:
+          "Este aparelho não confirmou que é você. Use digital, rosto ou PIN e tente de novo.",
+      };
     }
     if (!verification.verified || !verification.registrationInfo) {
-      return { resultado: "erro", mensagem: "Não conseguimos confirmar a passkey. Tente de novo." };
+      return {
+        resultado: "erro",
+        mensagem:
+          "Este aparelho não confirmou que é você. Use digital, rosto ou PIN e tente de novo.",
+      };
     }
 
     const { credential } = verification.registrationInfo;
@@ -391,10 +400,10 @@ export const finishPasskeyRegistration = createServerFn({ method: "POST" })
       return {
         resultado: "erro",
         mensagem: teto
-          ? `Você já tem ${MAX_PASSKEYS_POR_CONTA} passkeys. Remova uma para cadastrar outra.`
+          ? `Você já tem ${MAX_PASSKEYS_POR_CONTA} chaves de acesso. Remova uma para criar outra.`
           : error.code === "23505"
-            ? "Esta passkey já está cadastrada."
-            : "Não conseguimos salvar a passkey. Tente de novo.",
+            ? "Esta chave de acesso já está cadastrada."
+            : "Não conseguimos salvar a chave de acesso. Tente de novo.",
       };
     }
     // aviso ao dono da conta (não impede o ataque; avisa). Falha no envio não
@@ -422,6 +431,10 @@ export const finishPasskeyRegistration = createServerFn({ method: "POST" })
 // ───────────────────────────── AUTHENTICATE (anonymous) ─────────────────────────
 
 const MSG_LOGIN_INDISPONIVEL = "Não conseguimos iniciar o login agora. Tente de novo.";
+const MSG_CHAVE_RECUSADA =
+  "Este aparelho não confirmou que é você. Use digital, rosto ou PIN, ou entre com a senha.";
+const MSG_CHAVE_DESCONHECIDA =
+  "Esta chave de acesso não está em nenhuma conta. Entre com a senha e cadastre de novo.";
 /** Folga contra relógio adiantado na limpeza dos desafios vencidos. */
 const MARGEM_DA_LIMPEZA_MS = 60_000;
 
@@ -516,7 +529,7 @@ export const finishPasskeyAuthentication = createServerFn({ method: "POST" })
       .select("*")
       .eq("credential_id", credentialId)
       .maybeSingle();
-    if (!passkey) return { ok: false as const, error: "Passkey desconhecido" };
+    if (!passkey) return { ok: false as const, error: MSG_CHAVE_DESCONHECIDA };
 
     /*
      * P1-PASSKEY-CHALLENGE: esta busca pegava o desafio de autenticação MAIS
@@ -546,14 +559,21 @@ export const finishPasskeyAuthentication = createServerFn({ method: "POST" })
       counter: Number(passkey.counter),
       transports: (passkey.transports ?? undefined) as AuthenticatorTransportFuture[] | undefined,
     };
-    const verification = await verifyAuthenticationResponse({
-      response: data.response as Parameters<typeof VerifyAuthenticationResponseFn>[0]["response"],
-      expectedChallenge: ch.challenge,
-      expectedOrigin: getOrigin(),
-      expectedRPID: getRpId(),
-      credential,
-    });
-    if (!verification.verified) return { ok: false as const, error: "Verificação falhou" };
+    let verification: Awaited<ReturnType<typeof VerifyAuthenticationResponseFn>>;
+    try {
+      verification = await verifyAuthenticationResponse({
+        response: data.response as Parameters<typeof VerifyAuthenticationResponseFn>[0]["response"],
+        expectedChallenge: ch.challenge,
+        expectedOrigin: getOrigin(),
+        expectedRPID: getRpId(),
+        credential,
+        // a chave vale por dois fatores: o aparelho tem de confirmar a pessoa (digital, rosto ou PIN)
+        requireUserVerification: true,
+      });
+    } catch {
+      return { ok: false as const, error: MSG_CHAVE_RECUSADA };
+    }
+    if (!verification.verified) return { ok: false as const, error: MSG_CHAVE_RECUSADA };
 
     /*
      * Login que começou com e-mail só fecha na conta desse e-mail. O desafio
@@ -566,7 +586,7 @@ export const finishPasskeyAuthentication = createServerFn({ method: "POST" })
      * credencial é que diz a conta.
      */
     if (ch.email !== null && ch.user_id !== passkey.user_id) {
-      return { ok: false as const, error: "Verificação falhou" };
+      return { ok: false as const, error: MSG_CHAVE_RECUSADA };
     }
 
     const { error: erroContador } = await supabaseAdmin
@@ -579,25 +599,22 @@ export const finishPasskeyAuthentication = createServerFn({ method: "POST" })
     // O login segue (a assinatura já foi conferida), mas o contador parado
     // enfraquece a detecção de autenticador clonado: fica registrado.
     if (erroContador) logger.warn("[passkey] contador não gravado", { passkey: passkey.id });
-    // Mint a magic-link session for the user.
     const { data: u } = await supabaseAdmin.auth.admin.getUserById(passkey.user_id);
-    if (!u?.user?.email) return { ok: false as const, error: "Usuário sem email" };
+    if (!u?.user?.email) return { ok: false as const, error: MSG_LOGIN_INDISPONIVEL };
 
     const { data: link, error } = await supabaseAdmin.auth.admin.generateLink({
       type: "magiclink",
       email: u.user.email,
     });
-    if (error || !link?.properties)
-      return {
-        ok: false as const,
-        error: error ? mensagemParaONavegador(error) : "Falha ao gerar sessão",
-      };
-
-    return {
-      ok: true as const,
-      email: u.user.email,
-      token_hash: link.properties.hashed_token,
-    };
+    if (error || !link?.properties) {
+      logger.error("[passkey] o Auth não gerou a entrada", { codigo: error?.code });
+      return { ok: false as const, error: MSG_LOGIN_INDISPONIVEL };
+    }
+    // a sessão nasce aqui, e não no navegador: só o servidor sabe que ela veio de uma chave confirmada
+    const { abrirSessaoDaChave } = await import("@/lib/conta/passkeys-codigo.server");
+    const sessao = await abrirSessaoDaChave(link.properties.hashed_token, passkey.user_id);
+    if (!sessao) return { ok: false as const, error: MSG_LOGIN_INDISPONIVEL };
+    return { ok: true as const, email: u.user.email, ...sessao };
   });
 
 // ───────────────────────────── MINHAS PASSKEYS (R111) ───────────────────────────
@@ -605,6 +622,8 @@ export const finishPasskeyAuthentication = createServerFn({ method: "POST" })
 export type MinhaPasskey = {
   id: string;
   nome: string | null;
+  /** Como o navegador fala com ela ("internal", "hybrid", "usb"…): diz se está neste tipo de aparelho ou numa chave física. */
+  transportes: string[];
   criadaEm: string;
   ultimoUsoEm: string | null;
 };
@@ -616,13 +635,14 @@ export const listMyPasskeys = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin
       .from("user_passkeys")
-      .select("id, device_name, created_at, last_used_at")
+      .select("id, device_name, transports, created_at, last_used_at")
       .eq("user_id", context.userId)
       .order("created_at", { ascending: false });
-    if (error) throw new Error("Não conseguimos carregar suas passkeys. Tente de novo.");
+    if (error) throw new Error("Não conseguimos carregar suas chaves de acesso. Tente de novo.");
     return (data ?? []).map((p) => ({
       id: p.id,
       nome: p.device_name,
+      transportes: p.transports ?? [],
       criadaEm: p.created_at,
       ultimoUsoEm: p.last_used_at,
     }));
@@ -630,14 +650,15 @@ export const listMyPasskeys = createServerFn({ method: "GET" })
 
 type ResultadoRemocao =
   | { resultado: "removida"; restantes: number | null }
+  | { resultado: "ultimo_meio" }
   | { resultado: "nao_encontrada" }
   | { resultado: "reautenticar" }
   | { resultado: "erro"; mensagem: string };
 
 /**
  * Remove UMA passkey de quem chama. Id de outra conta e id inexistente dão a
- * mesma resposta ("não encontrada"): não revela se o id existe. Remover a
- * última é permitido (decisão do G0-R111): a conta segue entrando pelo e-mail.
+ * mesma resposta ("não encontrada"): não revela se o id existe. A que é o único
+ * meio de entrar na conta não sai: quem confere é o banco, com a conta presa.
  * Exige login recente, como o cadastro: um token roubado não apaga as passkeys
  * da vítima (achado do DeepSeek, rodada 2).
  */
@@ -657,16 +678,14 @@ export const deleteMyPasskey = createServerFn({ method: "POST" })
     if (!ok) return { resultado: "erro", mensagem: "Muitas tentativas. Aguarde um pouco." };
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: apagadas, error } = await supabaseAdmin
-      .from("user_passkeys")
-      .delete()
-      .eq("id", data.id)
-      .eq("user_id", context.userId)
-      .select("id");
+    const { data: feito, error } = await supabaseAdmin.rpc("brizu_remover_chave", {
+      _user_id: context.userId,
+      _chave: data.id,
+    });
     if (error) {
       return { resultado: "erro", mensagem: "Não conseguimos remover agora. Tente de novo." };
     }
-    if (!apagadas || apagadas.length === 0) return { resultado: "nao_encontrada" };
+    if (feito === "ultimo_meio" || feito === "nao_encontrada") return { resultado: feito };
 
     const { count, error: erroContagem } = await supabaseAdmin
       .from("user_passkeys")

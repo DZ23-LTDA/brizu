@@ -11,6 +11,7 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { logger } from "@/lib/infra/logger";
+import { CONFIRMACAO_NECESSARIA } from "@/lib/conta/pedir-confirmacao";
 import { estadoDaSessao } from "@/lib/conta/sessao-viva";
 import { podeConectarGoogleDoProfissional } from "@/lib/google/quem-conecta-google.server";
 
@@ -110,6 +111,7 @@ export async function requireApiAuth(request: Request): Promise<ApiAuthContext> 
     throw new ApiError(503, "AUTH_UNAVAILABLE", "auth_unavailable");
   }
   if (sessao === "encerrada") throw unauthorized("invalid_token");
+  if (sessao === "falta_fator") throw unauthorized("second_factor_required");
 
   return {
     userId: data.claims.sub as string,
@@ -117,6 +119,13 @@ export async function requireApiAuth(request: Request): Promise<ApiAuthContext> 
     supabase,
     admin: supabaseAdmin,
   };
+}
+
+/** Ação sensível: a pessoa entrou há até 15 minutos. O navegador reconhece o código e pede para entrar de novo. */
+export async function assertConfirmacao(ctx: ApiAuthContext): Promise<void> {
+  const { data, error } = await ctx.supabase.rpc("brizu_confirmacao_recente");
+  if (error) throw new ApiError(503, "AUTH_UNAVAILABLE", "auth_unavailable");
+  if (data !== true) throw new ApiError(403, "CONFIRMACAO_NECESSARIA", CONFIRMACAO_NECESSARIA);
 }
 
 /** O usuário autenticado precisa ser membro da loja (RPC is_shop_member). */

@@ -1,10 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// R111 — cartão "Passkeys" (perfil do cliente, da profissional e configurações
+// R111 — cartão "Chaves de acesso" (perfil do cliente, da profissional e configurações
 // da dona): carregando, erro com "Tentar de novo", vazio, lista com nome,
-// criação e último uso, remoção com confirmação (aviso da última passkey, sem
-// bloquear), cadastro com nome, login antigo, sem suporte e sem e-mail.
+// criação e último uso, remoção com confirmação (aviso da última, e a única porta
+// da conta que não sai), cadastro com nome, login antigo, sem suporte e sem e-mail.
 
 const m = vi.hoisted(() => ({
   listar: vi.fn(),
@@ -46,10 +46,17 @@ const DUAS = [
   {
     id: "pk-1",
     nome: "iPhone da Joana",
+    transportes: ["internal", "hybrid"],
     criadaEm: "2026-12-01T13:00:00Z",
     ultimoUsoEm: "2026-12-10T11:30:00Z",
   },
-  { id: "pk-2", nome: null, criadaEm: "2026-12-05T13:00:00Z", ultimoUsoEm: null },
+  {
+    id: "pk-2",
+    nome: null,
+    transportes: ["usb"],
+    criadaEm: "2026-12-05T13:00:00Z",
+    ultimoUsoEm: null,
+  },
 ];
 
 beforeEach(() => {
@@ -66,14 +73,14 @@ beforeEach(() => {
 });
 afterEach(() => cleanup());
 
-describe("cartão de passkeys — estados", () => {
+describe("cartão das chaves de acesso — estados", () => {
   it("carregando e depois a lista com nome, criação e último uso", async () => {
     let resolver: (v: unknown) => void = () => {};
     m.listar.mockReturnValue(new Promise((r) => (resolver = r)));
     render(<CartaoPasskeys />);
-    expect(screen.getByRole("status")).toHaveTextContent("Carregando suas passkeys");
+    expect(screen.getByRole("status")).toHaveTextContent("Carregando suas chaves");
     await act(async () => resolver(DUAS));
-    const lista = screen.getByRole("list", { name: "Suas passkeys" });
+    const lista = screen.getByRole("list", { name: "Suas chaves de acesso" });
     const itens = within(lista).getAllByRole("listitem");
     expect(itens).toHaveLength(2);
     expect(itens[0]).toHaveTextContent("iPhone da Joana");
@@ -81,16 +88,19 @@ describe("cartão de passkeys — estados", () => {
     expect(itens[0]).toHaveTextContent(/Último uso em .*2026/);
     expect(itens[1]).toHaveTextContent("Aparelho sem nome");
     expect(itens[1]).toHaveTextContent("Nunca usada");
+    expect(itens[0]).toHaveTextContent("Neste tipo de aparelho");
+    expect(itens[1]).toHaveTextContent("Chave física");
+    expect(screen.getByText(/Não crie chave em computador compartilhado/)).toBeInTheDocument();
   });
 
   it("erro do servidor mostra o erro (não 'vazio') e 'Tentar de novo' recarrega", async () => {
     m.listar.mockRejectedValueOnce(
-      new Error("Não conseguimos carregar suas passkeys. Tente de novo."),
+      new Error("Não conseguimos carregar suas chaves de acesso. Tente de novo."),
     );
     render(<CartaoPasskeys />);
     const alerta = await screen.findByRole("alert");
-    expect(alerta).toHaveTextContent("Não conseguimos carregar suas passkeys");
-    expect(screen.queryByText("Você ainda não tem nenhuma passkey.")).toBeNull();
+    expect(alerta).toHaveTextContent("Não conseguimos carregar suas chaves de acesso");
+    expect(screen.queryByText("Você ainda não tem nenhuma chave de acesso.")).toBeNull();
     fireEvent.click(within(alerta).getByRole("button", { name: "Tentar de novo" }));
     expect(await screen.findByText("iPhone da Joana")).toBeInTheDocument();
     expect(m.listar).toHaveBeenCalledTimes(2);
@@ -99,9 +109,11 @@ describe("cartão de passkeys — estados", () => {
   it("vazio explica e oferece o cadastro", async () => {
     m.listar.mockResolvedValue([]);
     render(<CartaoPasskeys />);
-    expect(await screen.findByText("Você ainda não tem nenhuma passkey.")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Adicionar passkey neste aparelho" }),
+      await screen.findByText("Você ainda não tem nenhuma chave de acesso."),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Adicionar nova chave de acesso" }),
     ).toBeInTheDocument();
   });
 
@@ -109,29 +121,29 @@ describe("cartão de passkeys — estados", () => {
     m.suporte = false;
     render(<CartaoPasskeys />);
     await screen.findByText("iPhone da Joana");
-    expect(screen.queryByRole("button", { name: /Adicionar passkey/ })).toBeNull();
-    expect(screen.getByText(/Este navegador não permite cadastrar passkey/)).toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: /^Remover a passkey/ })).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /Adicionar nova chave/ })).toBeNull();
+    expect(screen.getByText(/Este navegador não cria chaves de acesso/)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Remover a chave de acesso/ })).toHaveLength(2);
   });
 
   it("conta sem e-mail: não oferece o cadastro e diz o motivo", async () => {
     m.usuario = { id: "user-1" };
     render(<CartaoPasskeys />);
     await screen.findByText("iPhone da Joana");
-    expect(screen.queryByRole("button", { name: /Adicionar passkey/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Adicionar nova chave/ })).toBeNull();
     expect(screen.getByText(/sua conta precisa de um e-mail/)).toBeInTheDocument();
   });
 });
 
-describe("cartão de passkeys — remover", () => {
+describe("cartão das chaves de acesso — remover", () => {
   it("pede confirmação; Cancelar não remove", async () => {
     render(<CartaoPasskeys />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Remover a passkey iPhone da Joana" }),
+      await screen.findByRole("button", { name: "Remover a chave de acesso iPhone da Joana" }),
     );
     const dialogo = await screen.findByRole("alertdialog");
-    expect(dialogo).toHaveTextContent("Remover a passkey iPhone da Joana?");
-    expect(dialogo).toHaveTextContent("este aparelho não entra mais");
+    expect(dialogo).toHaveTextContent("Remover a chave de acesso iPhone da Joana?");
+    expect(dialogo).toHaveTextContent("não entra mais na sua conta");
     fireEvent.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(m.remover).not.toHaveBeenCalled();
@@ -141,7 +153,7 @@ describe("cartão de passkeys — remover", () => {
     m.remover.mockResolvedValue({ resultado: "removida", restantes: 1 });
     render(<CartaoPasskeys />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Remover a passkey iPhone da Joana" }),
+      await screen.findByRole("button", { name: "Remover a chave de acesso iPhone da Joana" }),
     );
     m.listar.mockResolvedValue([DUAS[1]]);
     fireEvent.click(
@@ -149,7 +161,7 @@ describe("cartão de passkeys — remover", () => {
     );
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(m.remover).toHaveBeenCalledWith({ data: { id: "pk-1" } });
-    expect(m.sucesso).toHaveBeenCalledWith("Passkey removida.");
+    expect(m.sucesso).toHaveBeenCalledWith("Chave de acesso removida.");
     await waitFor(() => expect(screen.queryByText("iPhone da Joana")).toBeNull());
   });
 
@@ -158,14 +170,29 @@ describe("cartão de passkeys — remover", () => {
     m.remover.mockResolvedValue({ resultado: "removida", restantes: 0 });
     render(<CartaoPasskeys />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Remover a passkey iPhone da Joana" }),
+      await screen.findByRole("button", { name: "Remover a chave de acesso iPhone da Joana" }),
     );
     const dialogo = await screen.findByRole("alertdialog");
-    expect(dialogo).toHaveTextContent("Esta é sua última passkey");
+    expect(dialogo).toHaveTextContent("Esta é sua última chave de acesso");
     expect(dialogo).toHaveTextContent("jo***@gmail.com");
     expect(dialogo).not.toHaveTextContent("joana.silva");
     fireEvent.click(within(dialogo).getByRole("button", { name: "Remover" }));
     await waitFor(() => expect(m.remover).toHaveBeenCalled());
+  });
+
+  it("a única porta da conta: explica o que fazer antes e não some da lista", async () => {
+    m.remover.mockResolvedValue({ resultado: "ultimo_meio" });
+    render(<CartaoPasskeys />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Remover a chave de acesso iPhone da Joana" }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remover" }),
+    );
+    await waitFor(() =>
+      expect(m.erro.mock.calls[0]?.[0]).toMatch(/único jeito de entrar.*Crie uma senha/),
+    );
+    expect(screen.getByText("iPhone da Joana")).toBeInTheDocument();
   });
 
   it("erro do servidor: avisa e mantém o diálogo para tentar de novo", async () => {
@@ -175,7 +202,7 @@ describe("cartão de passkeys — remover", () => {
     });
     render(<CartaoPasskeys />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Remover a passkey iPhone da Joana" }),
+      await screen.findByRole("button", { name: "Remover a chave de acesso iPhone da Joana" }),
     );
     fireEvent.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remover" }),
@@ -190,7 +217,7 @@ describe("cartão de passkeys — remover", () => {
     m.remover.mockResolvedValue({ resultado: "reautenticar" });
     render(<CartaoPasskeys />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Remover a passkey iPhone da Joana" }),
+      await screen.findByRole("button", { name: "Remover a chave de acesso iPhone da Joana" }),
     );
     fireEvent.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remover" }),
@@ -208,24 +235,22 @@ describe("cartão de passkeys — remover", () => {
     m.remover.mockResolvedValue({ resultado: "nao_encontrada" });
     render(<CartaoPasskeys />);
     fireEvent.click(
-      await screen.findByRole("button", { name: "Remover a passkey iPhone da Joana" }),
+      await screen.findByRole("button", { name: "Remover a chave de acesso iPhone da Joana" }),
     );
     fireEvent.click(
       within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remover" }),
     );
     await waitFor(() =>
-      expect(m.sucesso).toHaveBeenCalledWith("Essa passkey já tinha sido removida."),
+      expect(m.sucesso).toHaveBeenCalledWith("Essa chave já tinha sido removida."),
     );
     expect(m.listar).toHaveBeenCalledTimes(2);
   });
 });
 
-describe("cartão de passkeys — cadastrar (nome, código do e-mail, aparelho)", () => {
+describe("cartão das chaves de acesso — cadastrar (nome, código do e-mail, aparelho)", () => {
   async function abrir() {
     render(<CartaoPasskeys />);
-    fireEvent.click(
-      await screen.findByRole("button", { name: "Adicionar passkey neste aparelho" }),
-    );
+    fireEvent.click(await screen.findByRole("button", { name: "Adicionar nova chave de acesso" }));
     return screen.findByRole("dialog");
   }
   async function ateOCodigo(nome = "Notebook do trabalho") {
@@ -251,10 +276,10 @@ describe("cartão de passkeys — cadastrar (nome, código do e-mail, aparelho)"
     expect(screen.getByRole("dialog")).toHaveTextContent("jo***@gmail.com");
     expect(campo).toHaveAttribute("autocomplete", "one-time-code");
     fireEvent.change(campo, { target: { value: "482 913" } });
-    fireEvent.click(screen.getByRole("button", { name: "Cadastrar passkey" }));
+    fireEvent.click(screen.getByRole("button", { name: "Criar chave de acesso" }));
     await waitFor(() => expect(m.registrar).toHaveBeenCalledWith("Notebook do trabalho", "482913"));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(m.sucesso).toHaveBeenCalledWith("Passkey cadastrada neste aparelho.");
+    expect(m.sucesso).toHaveBeenCalledWith("Chave de acesso criada.");
     expect(m.listar).toHaveBeenCalledTimes(2);
   });
 
@@ -276,11 +301,11 @@ describe("cartão de passkeys — cadastrar (nome, código do e-mail, aparelho)"
     m.pedirCodigo.mockResolvedValue({
       resultado: "indisponivel",
       mensagem:
-        "Não conseguimos enviar o código agora, então o cadastro de passkey está indisponível.",
+        "Não conseguimos enviar o código agora, então não dá para criar uma chave de acesso.",
     });
     const dialogo = await abrir();
     fireEvent.click(within(dialogo).getByRole("button", { name: "Enviar código" }));
-    expect(await within(dialogo).findByRole("alert")).toHaveTextContent("indisponível");
+    expect(await within(dialogo).findByRole("alert")).toHaveTextContent("não dá para criar");
     expect(within(dialogo).queryByLabelText("Código do e-mail")).toBeNull();
     expect(m.registrar).not.toHaveBeenCalled();
   });
@@ -288,7 +313,7 @@ describe("cartão de passkeys — cadastrar (nome, código do e-mail, aparelho)"
   it("código que não é número: mensagem no campo, nada é chamado", async () => {
     const { dialogo, campo } = await ateOCodigo();
     fireEvent.change(campo, { target: { value: "abc" } });
-    fireEvent.click(within(dialogo).getByRole("button", { name: "Cadastrar passkey" }));
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Criar chave de acesso" }));
     expect(await within(dialogo).findByRole("alert")).toHaveTextContent("Digite o código");
     expect(m.registrar).not.toHaveBeenCalled();
   });
@@ -300,7 +325,7 @@ describe("cartão de passkeys — cadastrar (nome, código do e-mail, aparelho)"
     });
     const { dialogo, campo } = await ateOCodigo();
     fireEvent.change(campo, { target: { value: "000000" } });
-    fireEvent.click(within(dialogo).getByRole("button", { name: "Cadastrar passkey" }));
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Criar chave de acesso" }));
     expect(await within(dialogo).findByRole("alert")).toHaveTextContent("Código errado ou vencido");
     fireEvent.click(within(dialogo).getByRole("button", { name: "Reenviar código" }));
     await waitFor(() => expect(m.pedirCodigo).toHaveBeenCalledTimes(2));
@@ -322,7 +347,7 @@ describe("cartão de passkeys — cadastrar (nome, código do e-mail, aparelho)"
     m.registrar.mockRejectedValue(Object.assign(new Error("x"), { name: "NotAllowedError" }));
     const { dialogo, campo } = await ateOCodigo();
     fireEvent.change(campo, { target: { value: "123456" } });
-    fireEvent.click(within(dialogo).getByRole("button", { name: "Cadastrar passkey" }));
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Criar chave de acesso" }));
     const alerta = await within(dialogo).findByRole("alert");
     expect(alerta).toHaveTextContent("Cadastro cancelado");
     expect(alerta).toHaveTextContent("Peça um código novo");

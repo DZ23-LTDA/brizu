@@ -10,10 +10,11 @@
 # 3. sobe o receptor SMTP de teste (scripts/e2e/smtp-de-teste.mjs) como
 #    "supabase-mail" na rede do Supabase local, para o GoTrue entregar o código
 #    do cadastro (o spec lê o código pela porta 127.0.0.1:3112), e o derruba no fim;
-# 4. roda tests/e2e/passkeys.spec.ts (390 px, teclado, autenticador virtual do
-#    Chromium): código errado recusado, cadastra com o código do e-mail, código
-#    antigo recusado, entra com a passkey, remove e confere que ela deixa de
-#    entrar;
+#    com E2E_MAILPIT_URL (o CI: o coletor de e-mails que a CLI do Supabase já sobe)
+#    nada disso é preciso, e o spec lê o código dele;
+# 4. roda tests/e2e/passkeys.spec.ts (390 px, autenticador virtual do Chromium): cria
+#    a chave com o código do e-mail, entra com ela, liga o segundo fator, usa os
+#    códigos de recuperação, remove a chave e confere que ela deixa de entrar;
 # 5. confere no banco que a conta terminou sem passkey e apaga o cliente (a
 #    passkey e os desafios saem em cascata), inclusive se o teste falhar.
 # O app tem de ter WEBAUTHN_ORIGIN igual a E2E_BASE_URL e WEBAUTHN_RP_ID=localhost,
@@ -56,6 +57,7 @@ SQL
 )
 [ "$marcas" = "true" ] || { echo "recusado: banco sem as marcas de banco local" >&2; exit 1; }
 
+if [ -z "${E2E_MAILPIT_URL:-}" ]; then
 # o receptor só aceita o modelo do Brizu: exige o modelo E o assunto, senão o
 # código "não chega" e o erro parece de SMTP
 env_auth=$(docker inspect "$AUTH" --format '{{range .Config.Env}}{{println .}}{{end}}')
@@ -65,6 +67,7 @@ for esperado in \
   printf '%s\n' "$env_auth" | grep -qxF "$esperado" \
     || { echo "recusado: o GoTrue local não usa o modelo com o código (ver brizu-local/LEIA-ME.md)" >&2; exit 1; }
 done
+fi
 
 limpar() {
   docker rm -f "$SMTP" > /dev/null 2>&1 || true
@@ -75,11 +78,13 @@ DELETE FROM public.rate_limit_buckets
  WHERE key IN ('passkey:cadastro:$ID', 'passkey:remocao:$ID',
                'passkey:codigo:$ID', 'passkey:conferir:$ID')
     -- o login por passkey é anônimo (balde por IP); sem isto, execuções seguidas esgotam o limite
-    OR key LIKE 'passkey:begin:%';
+    OR key LIKE 'passkey:begin:%'
+    OR key LIKE 'segundo-fator:%:$ID';
 SQL
 }
 trap limpar EXIT
 
+if [ -z "${E2E_MAILPIT_URL:-}" ]; then
 # o receptor só sobe se NENHUM contêiner da rede já responde como supabase-mail
 # (um coletor de verdade com o mesmo apelido dividiria a entrega do código)
 for c in $(docker network inspect "$REDE" --format '{{range .Containers}}{{.Name}} {{end}}'); do
@@ -93,6 +98,7 @@ docker run -d --rm --name "$SMTP" --network "$REDE" --network-alias supabase-mai
   -v "$RAIZ_DOCKER/supabase/templates:/modelos:ro" \
   node:22.23.2-bookworm-slim node /smtp.mjs > /dev/null
 export E2E_SMTP_URL=http://127.0.0.1:3112
+fi
 
 # o trecho comum do login por senha, na MESMA conexão, antes da fixture
 SENHA=$(cat "$RAIZ/tests/e2e/fixtures/login-por-senha.sql" "$RAIZ/tests/e2e/fixtures/passkeys-cliente.sql" \

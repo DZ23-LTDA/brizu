@@ -1707,6 +1707,46 @@ select case when not aberta and servidor and faltam is null
                and not has_column_privilege('authenticated', a.attrelid, a.attnum, 'SELECT')) as faltam
   ) passo200;
 
+-- 154) TRAVA: o segundo fator é exigido no banco (20261124003414). Dá ERRO se a regra saiu de brizu_sessao_viva, se o gatilho do
+--      aplicativo removido falta, ou se o navegador alcança uma das funções que só o servidor pode chamar.
+select case when coalesce(viva like '%brizu_sessao_confirmada%', false) and gatilho and app and abertas = 0 and servidor = 7
+            then 'ok: conta com segundo fator só abre depois dele'
+            else ('BLOQUEADOR segundo fator: na_sessao=' || coalesce(viva like '%brizu_sessao_confirmada%', false) || ' gatilho=' || gatilho
+                  || ' app=' || app || ' abertas=' || abertas || ' servidor=' || servidor)::int::text
+       end as resultado
+  from (
+    select pg_get_functiondef(to_regprocedure('public.brizu_sessao_viva()')) as viva,
+           exists (select 1 from pg_trigger where tgrelid = 'auth.mfa_factors'::regclass and tgname = 'zz_brizu_fator_removido'
+                      and tgenabled = 'O') as gatilho,
+           coalesce(has_function_privilege('authenticated', to_regprocedure('public.brizu_segundo_fator_pendente()'), 'EXECUTE'), false) as app,
+           count(*) filter (where has_function_privilege('anon', p.oid, 'EXECUTE')
+                               or has_function_privilege('authenticated', p.oid, 'EXECUTE')) as abertas,
+           count(*) filter (where has_function_privilege('service_role', p.oid, 'EXECUTE')) as servidor
+      from pg_proc p
+     where p.pronamespace = 'public'::regnamespace
+       and p.proname in ('brizu_sessao_por_chave', 'brizu_segundo_fator_da_conta', 'brizu_pedir_codigo_do_segundo_fator',
+                         'brizu_conferir_codigo_do_segundo_fator', 'brizu_desligar_codigo_por_email', 'brizu_remover_chave',
+                         'brizu_usar_codigo_de_recuperacao')
+  ) passo154;
+
+-- 155) TRAVA: códigos de recuperação só pelo servidor, e a confirmação das ações sensíveis só para quem entrou (20261124003415).
+select case when abertas = 0 and servidor = 4 and confirma and not anonimo
+            then 'ok: códigos de recuperação e confirmação das ações sensíveis'
+            else ('BLOQUEADOR códigos de recuperação: abertas=' || abertas || ' servidor=' || servidor || ' confirma=' || confirma
+                  || ' anonimo=' || anonimo)::int::text
+       end as resultado
+  from (
+    select count(*) filter (where has_function_privilege('anon', p.oid, 'EXECUTE')
+                               or has_function_privilege('authenticated', p.oid, 'EXECUTE')) as abertas,
+           count(*) filter (where has_function_privilege('service_role', p.oid, 'EXECUTE')) as servidor,
+           coalesce(has_function_privilege('authenticated', to_regprocedure('public.brizu_confirmacao_recente()'), 'EXECUTE'), false) as confirma,
+           coalesce(has_function_privilege('anon', to_regprocedure('public.brizu_confirmacao_recente()'), 'EXECUTE'), true) as anonimo
+      from pg_proc p
+     where p.pronamespace = 'public'::regnamespace
+       and p.proname in ('brizu_gravar_codigos_de_recuperacao', 'brizu_codigos_de_recuperacao_restantes',
+                         'brizu_usar_codigo_de_recuperacao', 'brizu_desligar_segundo_fator_perdido')
+  ) passo155;
+
 -- 172) TRAVA: o telefone guardado e o pedido de e-mail estão na lista única dos prazos (20261124003432)
 select case when coalesce(f like '%private.brizu_conta_guardada%12 months%' and f like '%private.brizu_email_a_confirmar%', false)
             then 'ok: o que a conta guardada e o pedido de e-mail guardam tem prazo'

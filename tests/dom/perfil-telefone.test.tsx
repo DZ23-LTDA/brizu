@@ -65,6 +65,7 @@ vi.mock("@/components/conta/cartao-faturas-anteriores", () => ({
 }));
 vi.mock("@/components/conta/cartao-email-da-conta", () => ({ CartaoEmailDaConta: () => null }));
 vi.mock("@/components/conta/cartao-passkeys", () => ({ CartaoPasskeys: () => null }));
+vi.mock("@/components/conta/cartao-segundo-fator", () => ({ CartaoSegundoFator: () => null }));
 vi.mock("@/components/conta/cartao-lembretes", () => ({ CartaoLembretes: () => null }));
 vi.mock("@/components/conta/cartao-avisos-e-ofertas", () => ({
   CartaoAvisosEOfertas: () => null,

@@ -48,6 +48,7 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/lib/conta/confirmacao", () => ({ requireConfirmacao: {} }));
 // objeto fixo que repassa ao banco simulado da vez (sem getter no módulo)
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: new Proxy(
