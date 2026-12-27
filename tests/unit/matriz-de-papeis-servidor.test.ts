@@ -625,6 +625,12 @@ describe("o banco falso segue a régua das migrações", () => {
     expect(corpo).toMatch(/p\.id = a\.professional_id/);
     expect(corpo).toMatch(/p\.user_id = _user_id/);
   });
+  it("brizu_pode_encerrar vale para todo membro: o falso responde sim a todos eles", () => {
+    // com is_shop_staff, o profissional não concluía o próprio atendimento
+    const corpo = definicao("brizu_pode_encerrar");
+    expect(corpo).toMatch(/public\.is_shop_member\(_shop_id, auth\.uid\(\)\)/);
+    expect(corpo).not.toMatch(/is_shop_staff|is_shop_manager/);
+  });
 });
 
 describe("concluir atendimento: além do papel", () => {

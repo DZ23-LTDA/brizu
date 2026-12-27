@@ -1264,11 +1264,12 @@ $function$;
 
 GRANT EXECUTE ON FUNCTION private.brizu_pode_encerrar(uuid) TO authenticated;
 
--- a conclusão do atendimento é gravada pelo servidor, que pergunta antes com a sessão de quem pediu
+-- a conclusão do atendimento é gravada pelo servidor, que pergunta antes com a sessão de quem pediu. Vale para todo membro:
+-- o profissional conclui o próprio atendimento, e quem confere se é dele é papelNoAtendimento, no servidor
 CREATE FUNCTION public.brizu_pode_encerrar(_shop_id uuid) RETURNS boolean
   LANGUAGE sql STABLE SECURITY DEFINER
   SET search_path TO ''
-  AS $$ SELECT auth.uid() IS NOT NULL AND public.is_shop_staff(_shop_id, auth.uid()) AND private.brizu_pode_encerrar(_shop_id) $$;
+  AS $$ SELECT auth.uid() IS NOT NULL AND public.is_shop_member(_shop_id, auth.uid()) AND private.brizu_pode_encerrar(_shop_id) $$;
 REVOKE ALL ON FUNCTION public.brizu_pode_encerrar(uuid) FROM PUBLIC, anon, service_role;
 GRANT EXECUTE ON FUNCTION public.brizu_pode_encerrar(uuid) TO authenticated;
 
