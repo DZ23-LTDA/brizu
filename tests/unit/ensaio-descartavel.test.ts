@@ -60,7 +60,7 @@ describe("ensaio no banco descartável", () => {
 
   it("apaga o contêiner e a pasta temporária ao sair, inclusive quando algo falha", () => {
     expect(semComentario).toMatch(/trap limpar EXIT/);
-    expect(semComentario).toMatch(/trap 'exit 130' INT TERM/);
+    expect(semComentario).toMatch(/trap 'exit 130' HUP INT TERM/);
     expect(semComentario).toMatch(/docker rm -f -v "\$NOME"/);
     // a pasta temporária: vazia antes, mktemp depois, e só ela é apagada
     expect(semComentario).toMatch(/^TMP=""$/m);

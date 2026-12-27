@@ -17,6 +17,11 @@
 #              até essa versão, inclusive, e as marcas de banco local; sem semente e
 #              sem verificações. É a base do scripts/db/ensaio-reversao.sh, que roda
 #              depois as migrações seguintes e os rollbacks delas no contêiner mantido.
+#            ENSAIO_PROVA_COM_AUTH=<arquivo .sh do repositório>: no lugar do test-db-local,
+#              deixa o Auth no ar (a mesma imagem, conta e senha só sintéticas, sem e-mail) e
+#              roda esse arquivo. Ele recebe BRIZU_DB_CONTAINER e BRIZU_AUTH_CONTAINER e fala com
+#              o Auth pela rede do banco: docker exec "$BRIZU_DB_CONTAINER" curl http://127.0.0.1:9999
+#              Os dois contêineres são apagados ao final. Sem a variável, nada disso roda.
 #
 # Roda também os .sh de concorrência de tests/sql: o nome do contêiner chega a eles por
 # BRIZU_DB_CONTAINER (o test-db-local o repassa), então gravam no descartável e nunca
@@ -47,10 +52,29 @@ if [ -n "$ATE" ]; then
   [ "${ENSAIO_MANTER:-}" = "1" ] || { echo "FALHA: ENSAIO_ATE exige ENSAIO_MANTER=1"; exit 2; }
   ls supabase/migrations/"$ATE"_*.sql >/dev/null 2>&1 || { echo "FALHA: nenhuma migração $ATE em supabase/migrations"; exit 2; }
 fi
+PROVA_COM_AUTH=${ENSAIO_PROVA_COM_AUTH:-}
+if [ -n "$PROVA_COM_AUTH" ]; then
+  case "$PROVA_COM_AUTH" in
+    /*|*..*|*:*) echo "FALHA: ENSAIO_PROVA_COM_AUTH deve ser um caminho dentro do repositório"; exit 2 ;;
+    *.sh) ;;
+    *) echo "FALHA: ENSAIO_PROVA_COM_AUTH deve ser um arquivo .sh"; exit 2 ;;
+  esac
+  [ -f "$PROVA_COM_AUTH" ] || { echo "FALHA: não existe $PROVA_COM_AUTH"; exit 2; }
+  # um atalho (do arquivo ou de uma pasta) levaria a um roteiro de fora do repositório
+  if [ -L "$PROVA_COM_AUTH" ]; then echo "FALHA: ENSAIO_PROVA_COM_AUTH não pode ser um atalho"; exit 2; fi
+  case "$(cd "$(dirname "$PROVA_COM_AUTH")" && pwd -P)/" in
+    "$(pwd -P)"/*) ;;
+    *) echo "FALHA: ENSAIO_PROVA_COM_AUTH aponta para fora do repositório"; exit 2 ;;
+  esac
+  [ -z "$ATE" ] || { echo "FALHA: ENSAIO_PROVA_COM_AUTH pede o banco inteiro; tire ENSAIO_ATE"; exit 2; }
+fi
 NOME="brizu-ensaio-${ENSAIO_SESSAO:+$ENSAIO_SESSAO-}$(head -c 6 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 CRIADO=0
+NOME_AUTH=""
 TMP=""
 limpar() {
+  # antes do banco, de quem usa a rede; com ENSAIO_MANTER=1 também sai: sozinho ele não serve
+  [ -n "$NOME_AUTH" ] && docker rm -f -v "$NOME_AUTH" >/dev/null 2>&1
   if [ "$CRIADO" = "1" ]; then
     if [ "${ENSAIO_MANTER:-}" != "1" ]; then
       docker rm -f -v "$NOME" >/dev/null 2>&1
@@ -61,7 +85,7 @@ limpar() {
   [ -n "$TMP" ] && rm -rf "$TMP"
 }
 trap limpar EXIT
-trap 'exit 130' INT TERM
+trap 'exit 130' HUP INT TERM
 
 TMP=$(mktemp -d)
 [ -n "$TMP" ] || exit 1
@@ -159,7 +183,7 @@ tentar migrar_auth \
   || { echo "FALHA: o GoTrue não migrou o esquema auth"; tail -3 "$TMP/gotrue.txt" | sed "s/$SENHA/***/g;s/$SEGREDO_JWT/***/g" | cut -c1-200; exit 2; }
 tentar migrar_storage \
   || { echo "FALHA: a Storage API não migrou o esquema storage"; tail -3 "$TMP/storage.txt" | sed "s/$SENHA/***/g;s/$SEGREDO_JWT/***/g" | cut -c1-200; exit 2; }
-unset SENHA SEGREDO_JWT
+[ -n "$PROVA_COM_AUTH" ] || unset SENHA SEGREDO_JWT
 
 # os segredos das rotinas agendadas (o valor é sorteado DENTRO do Postgres)
 psql_pg <<'SQL' || exit 2
@@ -217,6 +241,36 @@ fi
 # a semente mínima que as verificações pressupõem (lojas e usuários de teste)
 [ -f scripts/ci/semear-banco-descartavel.sql ] || { echo "FALHA: falta scripts/ci/semear-banco-descartavel.sql"; exit 2; }
 psql_pg < scripts/ci/semear-banco-descartavel.sql || exit 2
+
+if [ -n "$PROVA_COM_AUTH" ]; then
+  # o nome antes de subir: interrompido no meio, a limpeza já sabe o que apagar
+  # SENHA e SEGREDO_JWT não são exportadas: só este docker run as recebe, e somem antes de a prova rodar. A prova
+  # é código do repositório, com o mesmo poder deste roteiro
+  NOME_AUTH="$NOME-auth"
+  GOTRUE_DB_DATABASE_URL="postgres://supabase_auth_admin:$SENHA@127.0.0.1:5432/postgres" \
+  GOTRUE_JWT_SECRET="$SEGREDO_JWT" \
+  docker run -d --name "$NOME_AUTH" --pull=never --network "container:$NOME" --no-healthcheck \
+    --label "brizu.ensaio=$TOKEN" -e GOTRUE_DB_DATABASE_URL -e GOTRUE_JWT_SECRET \
+    -e GOTRUE_DB_DRIVER=postgres -e GOTRUE_DB_MIGRATIONS_PATH=/usr/local/etc/auth/migrations \
+    -e API_EXTERNAL_URL=http://localhost:9999 -e GOTRUE_SITE_URL=http://localhost \
+    -e GOTRUE_API_HOST=127.0.0.1 -e GOTRUE_API_PORT=9999 \
+    -e GOTRUE_JWT_EXP=600 -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated \
+    -e GOTRUE_JWT_ADMIN_ROLES=service_role -e GOTRUE_DISABLE_SIGNUP=true \
+    -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true -e GOTRUE_MAILER_AUTOCONFIRM=false -e GOTRUE_SMTP_HOST= \
+    "$IMAGEM_AUTH" >/dev/null || { echo "FALHA: o Auth do ensaio não subiu"; exit 2; }
+  unset SENHA SEGREDO_JWT
+  docker exec "$NOME" sh -c '
+    t=0
+    until curl -fsS -m 3 http://127.0.0.1:9999/health >/dev/null 2>&1; do
+      t=$((t+1)); [ $t -ge 60 ] && exit 1; sleep 2
+    done' || { echo "FALHA: o Auth do ensaio não respondeu"; exit 2; }
+  unset SUPABASE_DB_CONTAINER
+  BRIZU_DB_CONTAINER="$NOME" BRIZU_AUTH_CONTAINER="$NOME_AUTH" BRIZU_ALVO_DESCARTAVEL=1 \
+    BRIZU_ENSAIO_TOKEN="$TOKEN" sh "$PROVA_COM_AUTH"
+  CODIGO=$?
+  [ "$CODIGO" -eq 0 ] && echo "ok: prova com o Auth no banco descartável"
+  exit "$CODIGO"
+fi
 
 # o test-db-local escolhe arquivos, usuários, PGOPTIONS e exclusões; aqui só se aponta
 # para o contêiner (os .sh recebem o nome dele)
