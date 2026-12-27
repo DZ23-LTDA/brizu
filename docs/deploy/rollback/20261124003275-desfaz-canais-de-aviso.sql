@@ -73,6 +73,7 @@ AS $$
     ('public.procedure_records', 'client_id', 'reter'),
     -- registro fiscal ou de negócio: mantido sem texto livre e sem identificação
     ('public.appointments', 'client_id', 'manter'),
+    ('public.ficha_acessos', 'client_id', 'manter'),
     ('public.barber_no_show_events', 'client_id', 'manter'),
     ('public.client_packages', 'client_id', 'manter'),
     ('public.comandas', 'client_id', 'manter'),

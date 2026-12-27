@@ -195,5 +195,7 @@ $function$
 ;
 REVOKE ALL ON FUNCTION public.brizu_uso_das_licencas(timestamptz) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.brizu_uso_das_licencas(timestamptz) TO service_role;
+COMMENT ON FUNCTION public.brizu_uso_das_licencas(timestamptz) IS
+  'Uso de cada estabelecimento para a tela Licenças e Planos. profissionais_limite NULL = sem limite. excesso_ate = fim do prazo para voltar ao limite. Só service_role.';
 
 COMMIT;
