@@ -4993,6 +4993,8 @@ depois de ler o passo inteiro.
   `platform-cleanup-daily` e qualquer outra que chame a mesma rota. O segredo
   próprio `PLATFORM_CLEANUP_SECRET` e o script `platform_cleanup_job.sql` não
   existem mais.
+- **Também avisa:** no fim, a mesma rotina avisa a super administração, em Plataforma > Notificações, de quem chegou a 30% ou
+  a 100% do que paga em gasto com IA (item 1.208): um aviso por estabelecimento, mês e nível.
 - **Prova de que rodou:** dispare o comando gravado e leia a resposta pelo
   número (6.4). A faxina pode rodar de novo sem efeito a mais. `200` traz as
   contagens por tipo; `503` é uma etapa que falhou (o log do app mostra

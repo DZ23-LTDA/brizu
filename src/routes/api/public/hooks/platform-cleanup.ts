@@ -12,6 +12,7 @@
  * - whatsapp_message_logs > 30 dias (registro técnico; R64-C)
  * - ai_usage_logs > 13 meses (consumo de IA: dá para comparar o mês com o mesmo do ano anterior)
  * - mensagens do WhatsApp > 12 meses, cada uma (função do banco, em lotes; 003367)
+ * No fim, avisa a super administração de quem gasta com IA perto do que paga, ou mais (aviso-do-gasto.server.ts).
  * Observável: retorna contagens por categoria; sem secrets em log (§47).
  */
 import { lerAmbiente } from "@/lib/config/ambiente.server";
@@ -53,6 +54,7 @@ export const Route = createFileRoute("/api/public/hooks/platform-cleanup")({
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        const { avisarGastosDeIa } = await import("@/lib/plataforma/aviso-do-gasto.server");
         const now = new Date().toISOString();
         const cutoffIdem = daysAgo(30);
         const cutoffEvts = daysAgo(90);
@@ -164,8 +166,19 @@ export const Route = createFileRoute("/api/public/hooks/platform-cleanup")({
             error: resumoDoErro(e6),
           });
 
+        // os dados velhos já saíram: aviso que falha não desfaz a limpeza, mas a rotina sai com erro e tenta amanhã
+        const avisou = await avisarGastosDeIa().then(
+          () => true,
+          (e: unknown) => {
+            logger.error("[platform-cleanup] ai spend alert failed", {
+              error: e instanceof Error ? e.message : String(e),
+            });
+            return false;
+          },
+        );
+
         const result = {
-          ok: ![e5, c1, c2, c3, c4, c7, e1, e2, e3, e4, e6, e7].some(Boolean),
+          ok: avisou && ![e5, c1, c2, c3, c4, c7, e1, e2, e3, e4, e6, e7].some(Boolean),
           removed: {
             idempotencyKeys: idem ?? 0,
             providerEvents: evts ?? 0,

@@ -67,6 +67,9 @@ vi.mock("@/lib/infra/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
+const avisar = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("@/lib/plataforma/aviso-do-gasto.server", () => ({ avisarGastosDeIa: avisar }));
+
 import { Route } from "../../src/routes/api/public/hooks/platform-cleanup";
 
 const post = (
@@ -80,6 +83,7 @@ afterEach(() => {
   estado.sb = null;
   delete process.env.CRON_SECRET;
   vi.mocked(checkRateLimit).mockClear();
+  avisar.mockClear();
 });
 
 it("preserves unexpired, unfinished and recent idempotency keys", async () => {
@@ -299,4 +303,20 @@ it("segredo errado não toca no banco", async () => {
   });
   expect(r.status).toBe(401);
   expect(estado.sb!.chamadas).toEqual([]);
+});
+
+it("aviso do gasto com IA que falha: a limpeza vale, e a rotina sai com erro", async () => {
+  process.env.CRON_SECRET = "qa-synthetic-token";
+  montar({
+    idempotency_keys: [
+      { key: "x", created_at: daysAgo(40), expires_at: daysAgo(1), response_status: 200 },
+    ],
+  });
+  avisar.mockRejectedValueOnce(new Error("caiu"));
+  const r = await post({ request: autorizado() });
+  expect(r.status).toBe(503);
+  expect(await r.json()).toMatchObject({ ok: false, data: { idempotencyKeys: 1 } });
+  expect(tabela("idempotency_keys")).toEqual([]);
+  expect((await post({ request: autorizado() })).status).toBe(200);
+  expect(avisar).toHaveBeenCalledTimes(2);
 });
