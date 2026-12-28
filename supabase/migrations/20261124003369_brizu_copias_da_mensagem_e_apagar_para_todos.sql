@@ -253,8 +253,12 @@ BEGIN
   END LOOP;
 
   FOR _i IN SELECT * FROM jsonb_array_elements(_lista -> 'mensagens') LOOP
-    _mensagens := _mensagens
-      + public.brizu_apagar_mensagem_para_todos((_i ->> 'shop_id')::uuid, _i ->> 'external_id');
+    BEGIN
+      _mensagens := _mensagens
+        + public.brizu_apagar_mensagem_para_todos((_i ->> 'shop_id')::uuid, _i ->> 'external_id');
+    EXCEPTION WHEN others THEN
+      _falhas := _falhas || jsonb_build_object('external_id', _i ->> 'external_id', 'erro', SQLERRM);
+    END;
   END LOOP;
 
   FOR _i IN SELECT * FROM jsonb_array_elements(_lista -> 'fichas') LOOP
@@ -274,11 +278,14 @@ BEGIN
       SELECT p.id INTO _pedido FROM public.lgpd_pedidos_titular p
        WHERE p.client_id = (_i ->> 'client_id')::uuid AND p.status = 'aberto' LIMIT 1;
       IF _pedido IS NULL THEN
-        INSERT INTO public.lgpd_pedidos_titular (id, user_id, shop_id, loja_nome, client_id, prazo_em)
-        VALUES ((_i ->> 'pedido_id')::uuid,
-                (SELECT u.id FROM auth.users u WHERE u.id = (_i ->> 'user_id')::uuid),
-                _loja.id, _loja.name, (_i ->> 'client_id')::uuid, (_i ->> 'prazo_em')::timestamptz)
-        ON CONFLICT (id) DO UPDATE SET status = 'aberto', respondido_em = NULL, respondido_por = NULL
+        -- sem a conta, o pedido é de origem conta_excluida: o de titular nunca fica aberto sem titular
+        INSERT INTO public.lgpd_pedidos_titular (id, user_id, shop_id, loja_nome, client_id, prazo_em, origem)
+        SELECT (_i ->> 'pedido_id')::uuid, u.id, _loja.id, _loja.name, (_i ->> 'client_id')::uuid,
+               (_i ->> 'prazo_em')::timestamptz, CASE WHEN u.id IS NULL THEN 'conta_excluida' ELSE 'titular' END
+          FROM (SELECT) x LEFT JOIN auth.users u ON u.id = (_i ->> 'user_id')::uuid
+        ON CONFLICT (id) DO UPDATE SET status = 'aberto', respondido_em = NULL, respondido_por = NULL,
+               origem = CASE WHEN lgpd_pedidos_titular.user_id IS NULL THEN 'conta_excluida'
+                             ELSE lgpd_pedidos_titular.origem END
          -- nunca o pedido de outra ficha: apagaria a ficha do pedido, e não a da lista
          WHERE lgpd_pedidos_titular.client_id = EXCLUDED.client_id
         RETURNING id INTO _pedido;

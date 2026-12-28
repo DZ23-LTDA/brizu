@@ -249,6 +249,20 @@ BEGIN
      OR jsonb_array_length(r -> 'falhas') <> 0 THEN
     RAISE EXCEPTION '8: o que não existe neste backup não foi contado (%)', r;
   END IF;
+  -- ficha sem conta (ou cuja conta já não existe) e sem pedido no backup: apaga mesmo assim
+  WITH c AS (INSERT INTO public.clients (shop_id, name, phone)
+             SELECT id, 'Sem conta 3369', '61900003383' FROM public.shops ORDER BY created_at LIMIT 1
+             RETURNING id)
+  SELECT set_config('prova.sem_conta', c.id::text, true) INTO _ficha FROM c;
+  r := private.brizu_reaplicar_apagamentos(jsonb_build_object('contas', '[]'::jsonb,
+         -- um item estragado não derruba o resto
+         'mensagens', jsonb_build_array(jsonb_build_object('shop_id', 'estragado', 'external_id', 'x')),
+         'fichas', jsonb_build_array(jsonb_build_object('pedido_id', gen_random_uuid(),
+                   'client_id', current_setting('prova.sem_conta'), 'user_id', NULL, 'prazo_em', now()))));
+  IF jsonb_array_length(r -> 'falhas') <> 1 OR r -> 'falhas' -> 0 ->> 'external_id' IS DISTINCT FROM 'x'
+     OR (SELECT anonimizada_em FROM public.clients WHERE id = current_setting('prova.sem_conta')::uuid) IS NULL THEN
+    RAISE EXCEPTION '8: item estragado ou ficha sem conta (%)', r;
+  END IF;
   -- pedido da lista com o mesmo id de um pedido de OUTRA ficha: nenhuma das duas é apagada
   WITH a AS (INSERT INTO public.clients (shop_id, name, phone)
              SELECT id, 'Da lista 3369', '61900003381' FROM public.shops ORDER BY created_at LIMIT 1
@@ -256,8 +270,9 @@ BEGIN
        b AS (INSERT INTO public.clients (shop_id, name, phone)
              SELECT id, 'De outro pedido 3369', '61900003382' FROM public.shops ORDER BY created_at LIMIT 1
              RETURNING id, shop_id),
-       p AS (INSERT INTO public.lgpd_pedidos_titular (id, shop_id, loja_nome, client_id, prazo_em)
-             SELECT '00000000-0000-4000-8000-000000033690', b.shop_id, 'Prova', b.id, now() + interval '15 days'
+       p AS (INSERT INTO public.lgpd_pedidos_titular (id, shop_id, loja_nome, client_id, prazo_em, origem)
+             SELECT '00000000-0000-4000-8000-000000033690', b.shop_id, 'Prova', b.id, now() + interval '15 days',
+                    'conta_excluida'
                FROM b)
   SELECT set_config('prova.da_lista', a.id::text, true) INTO _ficha FROM a;
   r := private.brizu_reaplicar_apagamentos(jsonb_build_object('contas', '[]'::jsonb, 'mensagens', '[]'::jsonb,

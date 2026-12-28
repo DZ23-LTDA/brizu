@@ -21,5 +21,11 @@ DROP FUNCTION IF EXISTS private.brizu_apagada_nao_volta();
 DROP FUNCTION IF EXISTS private.brizu_copias_do_pedido();
 DROP FUNCTION IF EXISTS private.brizu_tirar_conteudo(uuid[]);
 DROP INDEX IF EXISTS public.outbox_events_aggregate_idx;
-DROP INDEX IF EXISTS public.dead_letter_events_outbox_idx;
+-- o índice das mortas também é da 003535: com ela em vigor, fica
+DO $$
+BEGIN
+  IF to_regprocedure('private.brizu_podar_filas(integer)') IS NULL THEN
+    DROP INDEX IF EXISTS public.dead_letter_events_outbox_idx;
+  END IF;
+END $$;
 COMMIT;

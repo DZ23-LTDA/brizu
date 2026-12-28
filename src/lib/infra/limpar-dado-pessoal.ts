@@ -20,7 +20,7 @@ const CHAVE_SECRETA =
 const QUALIFICADOR = /^(number|numero|address|titular|e164)$/;
 const LIGACAO = /^(d[aeo]s?)$/;
 const PARTE_PESSOAL =
-  /^(email|phone|telefone|telephone|cellphone|celular|whatsapp|cpf|cnpj|surname|sobrenome|birthday|passwd|pwd|cvv|cvc|credentials?)$/;
+  /^(email|phone|telefone|telephone|cellphone|celular|whatsapp|cpf|cnpj|surname|sobrenome|birthday|address|endereco|logradouro|passwd|pwd|cvv|cvc|credentials?)$/;
 /**
  * nomes que não são de gente. Campo composto de nome sai oculto por padrão: esquecer um aqui deixa o
  * registro menos claro, e esquecer um nome de pessoa numa lista de ocultos o deixaria vazar
