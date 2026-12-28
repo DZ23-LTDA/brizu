@@ -127,7 +127,8 @@ SELECT pg_temp.confere('lote apagado');
 SELECT public.brizu_reavaliar_prontidao(5000);
 -- sem filtro nenhum, ou com filtro em branco, a lista vem inteira
 SELECT pg_temp.exige(pg_temp.acha(NULL) AND pg_temp.acha('  ', '  '), 'busca sem filtro');
-SELECT pg_temp.exige((public.search_barber_catalog()->>'total')::int = (SELECT count(*) FROM public.barber_catalog_profiles_scoped),
+SELECT pg_temp.exige((public.search_barber_catalog()->>'total')::int = (SELECT count(*) FROM public.barber_catalog_profiles_scoped)
+                     AND (public.search_barber_catalog_nearby()->>'total')::int = (SELECT count(*) FROM public.barber_catalog_profiles_scoped),
                      'busca sem filtro traz todos os perfis');
 CREATE TEMP TABLE lista ON COMMIT DROP AS SELECT public.search_barber_catalog() AS antes;
 SELECT private.brizu_invalidar_prontidao();

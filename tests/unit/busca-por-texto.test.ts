@@ -9,7 +9,7 @@ const compacta = (t: string) => t.replace(/--[^\n]*/g, "").replace(/\s+/g, " ");
 
 describe("texto gravado da busca (3512)", () => {
   it("as duas buscas filtram pelo texto gravado e só montam a linha inteira da página", () => {
-    for (const nome of ["public.search_barber_catalog"]) {
+    for (const nome of ["public.search_barber_catalog", "public.search_barber_catalog_nearby"]) {
       const corpo = compacta(funcao(nome));
       expect(corpo, nome).toContain("private.brizu_buscar_no_texto(v_consulta, v_servico)");
       expect(corpo, nome).not.toMatch(/to_tsvector|profile\.services/);
