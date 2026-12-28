@@ -211,7 +211,7 @@ BEGIN
                                           FROM public.appointments a
                                           JOIN public.customer_payments p ON p.appointment_id = a.id AND p.shop_id = a.shop_id
                                          WHERE a.shop_id = d.shop_id AND a.starts_at > now()
-                                           AND a.status IN ('scheduled', 'confirmed')
+                                           AND a.status IN ('pending', 'confirmed')
                                            AND p.status IN ('PAID', 'PARTIALLY_REFUNDED')),
                  'atos', coalesce((SELECT jsonb_agg(jsonb_build_object('ato', t.ato, 'texto', t.texto, 'feito_em', t.feito_em,
                                                                        'por', nullif(btrim(f.full_name), ''))
