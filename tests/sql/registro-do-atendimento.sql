@@ -240,7 +240,9 @@ BEGIN
     ('produtos não é lista', 'ap_a6', 'Limpeza de pele', '{"nome":"x"}'::jsonb, NULL, 'PRODUTOS_INVALIDOS'),
     ('produto sem nome', 'ap_a6', 'Limpeza de pele', '[{"lote":"1"}]'::jsonb, NULL, 'PRODUTOS_INVALIDOS'),
     ('produto com campo solto', 'ap_a6', 'Limpeza de pele', '[{"nome":"x","preco":3}]'::jsonb, NULL, 'PRODUTOS_INVALIDOS'),
-    ('retorno no passado', 'ap_a6', 'Limpeza de pele', '[]'::jsonb, current_date - 1, 'RETORNO_INVALIDO'),
+    -- "ontem" no dia do estabelecimento: das 21h à meia-noite de Brasília, o current_date (UTC) já é amanhã
+    ('retorno no passado', 'ap_a6', 'Limpeza de pele', '[]'::jsonb,
+     (now() AT TIME ZONE 'America/Sao_Paulo')::date - 1, 'RETORNO_INVALIDO'),
     ('retorno distante', 'ap_a6', 'Limpeza de pele', '[]'::jsonb, current_date + 900, 'RETORNO_INVALIDO')
   ) AS t (nome, ap, feito, produtos, retorno, esperado)
   LOOP
