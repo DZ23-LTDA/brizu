@@ -3232,7 +3232,7 @@ Ordem: depois da 003156. O app antigo segue certo com ela, e o app novo segue ce
 - **Voltar atrás:** `docs/deploy/rollback/20261124003162-desfaz-devolucoes-separadas.sql`, antes ou depois do app. Se for
   desfazer também a 003156, rode este primeiro.
 
-### 1.115 Plano vencido não começa nada novo (migração 003395, R64)
+### 1.275 Plano vencido não começa nada novo (migração 003395, R64)
 
 Com o plano vencido ainda passavam a resposta livre e a mídia no WhatsApp, o cadastro da equipe, o convite, o expediente,
 a configuração, a promoção e a troca de provedor. Agora param. Apagar e desligar continuam, e a mensagem do cliente continua
@@ -3361,8 +3361,6 @@ véspera: num estabelecimento aberto das 18h às 2h, a grade oferecia 00:30 e a 
 - **ACL do corte:** não muda (a função nova é de `private`).
 - **Voltar atrás:** `docs/deploy/rollback/20261124003256-desfaz-uma-regua-do-expediente.sql`, sempre depois de
   desfazer a 003389, que também mexe na remarcação. A recusa da madrugada volta.
-
-### 1.119 Sessão de pacote gera comissão (migração 003179)
 
 ### 1.119 Sessão de pacote gera comissão (migrações 003179 e 003183)
 
@@ -4469,7 +4467,7 @@ Acrescenta `private.brizu_ficha_numero` à lista do que se apaga na anonimizaç�
 trecho esperado não estiver lá ou se alguma linha sumir. Aplicar depois da 003279. Voltar atrás: o rollback dela
 (passo acima), antes do da 003279.
 
-### 1.115 Telas de quem herdou o número (migração 003336)
+### 1.276 Telas de quem herdou o número (migração 003336)
 
 Conta ligada só pelo telefone e sem confirmação do estabelecimento não lê o que é anterior à ligação: cadastro (nome,
 e-mail, nascimento), pontos, pacotes, assinatura e histórico. Horário em aberto marcado até 90 dias antes aparece e pode
