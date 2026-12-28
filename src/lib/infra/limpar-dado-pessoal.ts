@@ -18,10 +18,15 @@ const NO_ENDERECO =
 const CHAVE_SECRETA =
   /^(authorization|cookie|cpf|cnpj|card|cvv|cvc|nome|(full|first|last|client|customer|user|display)_?name|birth_?date|mobile(_?number)?|(mobile_?)?phone(_?number)?|telephone|cellphone|credentials?|card(_?number)?|pwd|passwd|telefone|whatsapp|birthday|email)$|(secret|token|password|senha|api[_-]?key|service[_-]?role[_-]?key)$/i;
 const QUALIFICADOR = /^(number|numero|address|titular|e164)$/;
+const LIGACAO = /^(d[aeo]s?)$/;
 const PARTE_PESSOAL =
   /^(email|phone|telefone|telephone|cellphone|celular|whatsapp|cpf|cnpj|surname|sobrenome|birthday|passwd|pwd|cvv|cvc|credentials?)$/;
-const NOME_DE_PESSOA =
-  /^((given|family|first|last|full|client|customer|user|display)_name|birth_date)$/;
+/**
+ * nomes que não são de gente. Campo composto de nome sai oculto por padrão: esquecer um aqui deixa o
+ * registro menos claro, e esquecer um nome de pessoa numa lista de ocultos o deixaria vazar
+ */
+const NOME_TECNICO_DE_CAMPO =
+  /^(instance|channel|host|step|etapa|tool|ferramenta|function|funcao|file|arquivo|table|tabela|column|constraint|schema|job|queue|fila|event|evento|error|erro|template|bucket|route|rota|provider|model|policy)$/;
 /** o mesmo critério para quem mascara por conta própria (o que vai para error_logs) */
 export function nomeDeCampoSensivel(nome: string): boolean {
   if (CHAVE_SECRETA.test(nome)) return true;
@@ -29,10 +34,19 @@ export function nomeDeCampoSensivel(nome: string): boolean {
   const partes = nome
     .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
     .toLowerCase()
-    .split(/[^a-z0-9]+/);
+    .split(/[^a-z0-9]+/)
+    .filter((parte) => parte && !LIGACAO.test(parte));
   while (partes.length > 1 && QUALIFICADOR.test(partes[partes.length - 1])) partes.pop();
-  const [antes = "", ultima = ""] = partes.length > 1 ? partes.slice(-2) : ["", partes[0]];
-  return PARTE_PESSOAL.test(ultima) || NOME_DE_PESSOA.test(`${antes}_${ultima}`);
+  const ultima = partes[partes.length - 1] ?? "";
+  if (PARTE_PESSOAL.test(ultima)) return true;
+  if (partes.length < 2) return false;
+  // `name` sozinho é o nome do erro; composto é nome de alguém até prova em contrário
+  if (/^(name|nome)s?$/.test(ultima)) {
+    const antes = partes[partes.length - 2];
+    return antes === "birth" || !NOME_TECNICO_DE_CAMPO.test(antes);
+  }
+  if (partes[0] === "nome") return !NOME_TECNICO_DE_CAMPO.test(ultima);
+  return partes.slice(-2).join("_") === "birth_date";
 }
 /** `Key (colunas)=(valores)` e `Failing row contains (valores)`: as colunas ficam */
 const CITADO_PELO_BANCO = /(\)=|contains )\((?:[^()]|\([^()]*\))*\)/g;
@@ -88,7 +102,7 @@ function limpar(valor: unknown, vistos: Set<unknown>, comPilha: boolean): unknow
         .filter(([k, v]) => v !== undefined && (comPilha || k !== "stack"))
         .map(([k, v]) => [
           limparTexto(k),
-          CHAVE_SECRETA.test(k) ? "[oculto]" : limpar(v, vistos, comPilha),
+          nomeDeCampoSensivel(k) ? "[oculto]" : limpar(v, vistos, comPilha),
         ]),
     );
   }

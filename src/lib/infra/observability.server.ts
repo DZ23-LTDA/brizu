@@ -70,6 +70,15 @@ function maskObject(obj: Record<string, unknown>): Record<string, unknown> {
   return out;
 }
 
+/** registrar nunca derruba a ação da pessoa: contexto que não monta sai marcado */
+function contextoSeguro(contexto: Record<string, unknown>): Record<string, unknown> {
+  try {
+    return maskObject(contexto);
+  } catch {
+    return { contexto: "não montado" };
+  }
+}
+
 type ErrorContext = {
   shopId?: string | null;
   userId?: string | null;
@@ -140,7 +149,7 @@ export const logger = {
       level: "info",
       scope,
       message,
-      context: maskObject(context),
+      context: contextoSeguro(context),
       ts: new Date().toISOString(),
     });
   },
@@ -149,7 +158,7 @@ export const logger = {
       level: "warn",
       scope,
       message,
-      context: maskObject(context),
+      context: contextoSeguro(context),
       ts: new Date().toISOString(),
     });
   },

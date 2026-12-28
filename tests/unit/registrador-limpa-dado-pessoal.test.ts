@@ -343,3 +343,51 @@ it("o campo sensível é reconhecido também com prefixo ou sufixo, sem esconder
   ])
     expect(nomeDeCampoSensivel(nome), nome).toBe(false);
 });
+
+it("campo composto terminado em nome sai oculto, salvo nome técnico", () => {
+  for (const nome of [
+    "contact_name",
+    "recipientName",
+    "patient_name",
+    "guest_name",
+    "nome_do_cliente",
+    "nomeCliente",
+    "fooBarName",
+    "cpf_do_titular",
+  ])
+    expect(nomeDeCampoSensivel(nome), nome).toBe(true);
+  for (const nome of [
+    "instanceName",
+    "channelName",
+    "hostname",
+    "name",
+    "step_name",
+    "nomeDaEtapa",
+    "tool_name",
+    "function_name",
+    "file_name",
+    "table_name",
+    "constraint_name",
+    "job_name",
+    "queue_name",
+    "event_name",
+  ])
+    expect(nomeDeCampoSensivel(nome), nome).toBe(false);
+});
+
+it("logger.info e logger.warn não lançam com contexto cíclico nem com getter que falha", async () => {
+  vi.spyOn(console, "info").mockImplementation(() => undefined);
+  vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  const { logger } = await import("@/lib/infra/observability.server");
+  const ciclo: Record<string, unknown> = {};
+  ciclo.eu = ciclo;
+  const falha = {
+    get x(): string {
+      throw new Error("getter");
+    },
+  };
+  for (const contexto of [ciclo, falha]) {
+    expect(() => logger.info("qa", "m", contexto)).not.toThrow();
+    expect(() => logger.warn("qa", "m", contexto)).not.toThrow();
+  }
+});
