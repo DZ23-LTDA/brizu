@@ -99,6 +99,40 @@ describe("fila de denúncias", () => {
   });
 });
 
+describe("pedido LGPD de quem denunciou", () => {
+  it("só apaga depois da confirmação, pelo contato consultado", async () => {
+    rpc.mockImplementation(async (nome: string) =>
+      nome === "lgpd_denuncias_do_contato"
+        ? { data: [{ perfil: "loja", criada_em: "2026-12-20T12:00:00Z" }], error: null }
+        : { data: fila, error: null },
+    );
+    const confirmar = vi.spyOn(window, "confirm").mockReturnValue(false);
+    render(<Pagina />);
+    fireEvent.change(await screen.findByLabelText("E-mail ou WhatsApp que a pessoa deixou"), {
+      target: { value: "Ana@Exemplo.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Buscar" }));
+    const apagar = await screen.findByRole("button", { name: "Apagar o contato e o texto" });
+    const pedidos = () =>
+      rpc.mock.calls.filter(
+        ([nome, a]) => nome === "lgpd_denuncias_do_contato" && (a as { _apagar: boolean })._apagar,
+      );
+
+    fireEvent.click(apagar);
+    expect(confirmar.mock.calls[0]![0]).toContain("1 denúncia(s) de ana@exemplo.com");
+    expect(pedidos()).toEqual([]);
+
+    confirmar.mockReturnValue(true);
+    fireEvent.click(apagar);
+    await waitFor(() =>
+      expect(pedidos()).toEqual([
+        ["lgpd_denuncias_do_contato", { _contato: "ana@exemplo.com", _apagar: true }],
+      ]),
+    );
+    confirmar.mockRestore();
+  });
+});
+
 describe("aviso ao estabelecimento", () => {
   it("mostra o que a plataforma escreveu", async () => {
     rpc.mockResolvedValue({

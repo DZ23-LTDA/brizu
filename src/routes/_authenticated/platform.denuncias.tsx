@@ -485,7 +485,16 @@ function PedidoDeQuemDenunciou() {
               variant="destructive"
               size="sm"
               disabled={ocupado}
-              onClick={() => void chamar(true, achadas.contato)}
+              onClick={() => {
+                // apagar não tem volta: diz de quem e quantas antes
+                const n = achadas.linhas.length;
+                if (
+                  window.confirm(
+                    `Apagar o contato e o texto de ${n} denúncia(s) de ${achadas.contato}? Não há como desfazer.`,
+                  )
+                )
+                  void chamar(true, achadas.contato);
+              }}
             >
               Apagar o contato e o texto
             </Button>
