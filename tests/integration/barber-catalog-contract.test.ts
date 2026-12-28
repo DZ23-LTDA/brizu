@@ -121,7 +121,10 @@ describe("public pre-registration catalog contract", () => {
     expect(catalogComponent).toMatch(
       /\{unclaimed && profile\.published !== true \? \(\s*<span[^>]*>\{profile\.name\}<\/span>\s*\) : \(\s*<a\s+href=\{`\/\$\{profile\.slug\}`\}/,
     );
-    expect(profileRoute).toContain("profile.published !== true) throw notFound()");
+    // o perfil escondido pela plataforma responde "indisponível"; qualquer outro não publicado é 404
+    expect(profileRoute).toMatch(
+      /profile\.published !== true\) \{[^}]*perfilIndisponivel\([^}]*\} \}\)[^}]*return \{ indisponivel: true as const \};\s*\}\s*throw notFound\(\);\s*\}/,
+    );
     expect(catalogComponent).toContain("href={`/reivindicar/${profile.slug}`}");
     expect(catalogComponent).toContain("href={`/remover/${profile.slug}`}");
     expect(profileRoute).toContain("href={`/remover/${profile.slug}`}");
