@@ -27,6 +27,7 @@ import {
   TEXTOS_DA_GORJETA,
   type ParteDaGorjeta,
 } from "@/lib/financeiro/gorjetas";
+import { caixaEstaFechado } from "@/lib/financeiro/turnos-do-caixa";
 import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 import { mensagemDoErro, mensagemDoMotivo } from "@/lib/financeiro/comanda-acoes";
 import { contaComOnline, lerPagoOnline } from "@/lib/financeiro/pago-online-na-comanda";
@@ -45,6 +46,8 @@ import { ComprovanteDaEquipe } from "@/components/agenda/comprovante-da-equipe";
 import { DevolucoesDaComanda } from "@/components/comandas/devolucoes-da-comanda";
 import { ReciboDaComanda } from "@/components/comandas/recibo-da-comanda";
 import { comandaDoRecibo } from "@/lib/financeiro/recibo-da-comanda";
+import { AbrirOCaixa } from "@/components/caixa/abrir-o-caixa";
+import { CaixaFechadoNaComanda } from "@/components/caixa/caixa-fechado-na-comanda";
 import { EditorDeFormas } from "@/components/comandas/editor-de-formas";
 import { RecebidoEmDinheiro } from "@/components/comandas/recebido-em-dinheiro";
 import { EditorDeGorjeta } from "@/components/gorjetas/editor-de-gorjeta";
@@ -463,6 +466,8 @@ function ComandaDetail({
   const [couponCode, setCouponCode] = useState("");
   const [closing, setClosing] = useState(false);
   const [confirmandoCancelar, setConfirmandoCancelar] = useState(false);
+  // dinheiro com o caixa fechado: primeiro o aviso e, se a pessoa quiser, a abertura ali mesmo
+  const [caixaFechado, setCaixaFechado] = useState<"aviso" | "abrindo" | null>(null);
 
   useEffect(() => {
     setPayment(comanda?.payment_method ?? "");
@@ -585,11 +590,13 @@ function ComandaDetail({
         ? null
         : { [payment]: falta };
   const emDinheiro = venda ? (venda.cash ?? 0) + somaDaForma(gorjetas, "cash") : 0;
+  // com cupom a conta é do banco: vale a forma escolhida
+  const recebeDinheiro = venda ? (venda.cash ?? 0) > 0 : payment === "cash";
   const troco = emDinheiro > 0 ? trocoDe(recebido, emDinheiro) : null;
   const somaDosItens = items.reduce((soma, i) => soma + i.total_cents, 0);
   useEffect(() => setContaDoBanco(null), [comandaId, couponCode, discount, somaDosItens]);
 
-  async function closeComanda() {
+  async function closeComanda(sabeQueOCaixaEstaFechado = false) {
     const dividida = partes && !semFalta ? formasDasPartes(partes, falta) : null;
     if (dividida && "erro" in dividida) return toast.error(dividida.erro);
     if (!payment && !semFalta && !dividida) return toast.error("Selecione a forma de pagamento");
@@ -598,6 +605,10 @@ function ComandaDetail({
     if ("erro" in comGorjeta) return toast.error(comGorjeta.erro);
     if (troco && "falta" in troco) return toast.error(faltaEmDinheiro(troco.falta));
     setClosing(true);
+    if (recebeDinheiro && !sabeQueOCaixaEstaFechado && (await caixaEstaFechado(shopId))) {
+      setClosing(false);
+      return setCaixaFechado("aviso");
+    }
 
     /*
      * TUDO numa transação só. Antes, o NAVEGADOR escrevia `discount_cents`
@@ -692,6 +703,15 @@ function ComandaDetail({
       );
     }
     if (res.sobra_online_cents > 0) toast.warning(TEXTOS_DO_ONLINE.sobra(res.sobra_online_cents));
+    // o caixa fechou no meio, ou não deu para saber antes. Com o cupom cobrindo tudo, não houve dinheiro
+    if (
+      recebeDinheiro &&
+      !sabeQueOCaixaEstaFechado &&
+      res.total_cents > 0 &&
+      res.cash_linked === false
+    ) {
+      toast.warning("O dinheiro desta comanda não entrou na conferência do caixa.");
+    }
 
     qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
     onChanged();
@@ -1049,7 +1069,7 @@ function ComandaDetail({
             </Button>
             {/* sem saber o que já foi pago, fechar cobraria duas vezes */}
             <Button
-              onClick={closeComanda}
+              onClick={() => void closeComanda()}
               aria-describedby={suspenso ? "comanda-suspenso" : undefined}
               disabled={closing || (temAtendimento && !online.isSuccess)}
             >
@@ -1067,6 +1087,24 @@ function ComandaDetail({
           </div>
         </>
       )}
+      {caixaFechado === "aviso" ? (
+        <CaixaFechadoNaComanda
+          onVoltar={() => setCaixaFechado(null)}
+          onAbrir={() => setCaixaFechado("abrindo")}
+          onSeguir={() => {
+            setCaixaFechado(null);
+            void closeComanda(true);
+          }}
+        />
+      ) : null}
+      {caixaFechado === "abrindo" ? (
+        <AbrirOCaixa
+          open
+          onOpenChange={(abrir) => !abrir && setCaixaFechado(null)}
+          shopId={shopId}
+          onSaved={() => setCaixaFechado(null)}
+        />
+      ) : null}
       <ConfirmarAcao
         aberto={confirmandoCancelar}
         onFechar={() => setConfirmandoCancelar(false)}

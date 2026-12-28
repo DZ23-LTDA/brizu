@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -32,6 +32,9 @@ const mocks = vi.hoisted(() => ({
   servicos: [] as Array<{ id: string; name: string; price: number; preco_tipo: string }>,
   precoDeCadastro: null as number | null,
   profissionais: [] as Array<{ id: string; name: string }>,
+  // a situação do caixa, uma por leitura; a última vale para as seguintes
+  caixas: [] as Array<"aberto" | "fechado" | "falha" | "sem resposta">,
+  aviso: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -45,7 +48,7 @@ vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: { id: "shop-a" }, loading: false }),
 }));
 vi.mock("sonner", () => ({
-  toast: { success: mocks.sucesso, error: mocks.erro, warning: vi.fn() },
+  toast: { success: mocks.sucesso, error: mocks.erro, warning: mocks.aviso },
 }));
 // papel na loja ativa (R24): "reception" só lê as fechadas de hoje
 vi.mock("@/hooks/use-contexts", () => ({
@@ -101,6 +104,15 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (nome: string, args: Record<string, unknown>) => {
       if (nome === "brizu_pode_encerrar") return Promise.resolve({ data: true, error: null });
+      if (nome === "brizu_turnos_do_caixa") {
+        const caixa = mocks.caixas.length > 1 ? mocks.caixas.shift() : mocks.caixas[0];
+        if (caixa === "sem resposta") return new Promise(() => {});
+        if (caixa === "falha") return Promise.resolve({ data: null, error: { message: "rede" } });
+        return Promise.resolve({
+          data: { turnos: [{ aberto: caixa === "aberto" }] },
+          error: null,
+        });
+      }
       mocks.rpcs.push({ nome, args });
       // resposta configurada para esta RPC (R28: abrir, cancelar, remover item)
       if (mocks.respostas[nome]) return Promise.resolve(mocks.respostas[nome]);
@@ -242,6 +254,8 @@ beforeEach(() => {
   mocks.servicos = [];
   mocks.precoDeCadastro = null;
   mocks.profissionais = [];
+  mocks.caixas = ["aberto"];
+  mocks.aviso.mockReset();
   mocks.sucesso.mockReset();
 });
 afterEach(() => {
@@ -313,6 +327,119 @@ describe("Comandas: dinheiro digitado", () => {
     expect((screen.getByRole("button", { name: /fechar/i }) as HTMLButtonElement).disabled).toBe(
       false,
     );
+  });
+});
+
+describe("Comandas: dinheiro com o caixa fechado (item 1.293)", () => {
+  const FORA = "O dinheiro desta comanda não entrou na conferência do caixa.";
+  const fechamentos = () => mocks.rpcs.filter((r) => r.nome === "dz23_close_comanda");
+  async function fecharEm(forma: string, cupom?: string) {
+    renderizar();
+    await screen.findByLabelText("Desconto R$");
+    await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
+    fireEvent.change(selectDePagamento(), { target: { value: forma } });
+    if (cupom) fireEvent.change(screen.getByLabelText("Cupom"), { target: { value: cupom } });
+    fireEvent.click(screen.getByRole("button", { name: /fechar comanda/i }));
+  }
+
+  it("avisa antes de fechar, e 'Fechar assim mesmo' fecha uma vez só", async () => {
+    mocks.caixas = ["fechado"];
+    await fecharEm("cash");
+    const dialogo = await screen.findByRole("dialog", { name: "O caixa está fechado" });
+    expect(dialogo.textContent).toContain("Este dinheiro não vai entrar na conferência do caixa.");
+    expect(fechamentos()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Fechar assim mesmo" }));
+    await waitFor(() => expect(mocks.sucesso).toHaveBeenCalled());
+    expect(fechamentos()).toHaveLength(1);
+    // quem já leu o aviso não o recebe de novo
+    expect(mocks.aviso).not.toHaveBeenCalled();
+  });
+
+  it("'Abrir o caixa' abre ali mesmo, sem perder o que foi digitado, e não fecha sozinho", async () => {
+    mocks.caixas = ["fechado", "aberto"];
+    mocks.respostas.brizu_abrir_caixa = { data: { ok: true, id: "caixa-1" }, error: null };
+    await fecharEm("cash");
+    fireEvent.click(await screen.findByRole("button", { name: "Abrir o caixa" }));
+    fireEvent.change(await screen.findByLabelText("Valor de abertura (R$)"), {
+      target: { value: "100,00" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Abrir" }));
+    await waitFor(() => expect(mocks.sucesso).toHaveBeenCalledWith("Caixa aberto"));
+    expect(mocks.rpcs.at(-1)).toMatchObject({
+      nome: "brizu_abrir_caixa",
+      args: { _shop_id: "shop-a", _abertura_cents: 10000 },
+    });
+    expect(fechamentos()).toHaveLength(0);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(selectDePagamento().value).toBe("cash");
+    fireEvent.click(screen.getByRole("button", { name: /fechar comanda/i }));
+    await waitFor(() => expect(fechamentos()).toHaveLength(1));
+  });
+
+  it("com cupom a tela não sabe a conta, mas avisa do mesmo jeito", async () => {
+    mocks.caixas = ["fechado"];
+    await fecharEm("cash", "volta10");
+    expect(await screen.findByRole("dialog", { name: "O caixa está fechado" })).toBeTruthy();
+  });
+
+  it("Pix não passa pelo caixa: fecha direto", async () => {
+    mocks.caixas = ["fechado"];
+    await fecharEm("pix");
+    await waitFor(() => expect(fechamentos()).toHaveLength(1));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(mocks.aviso).not.toHaveBeenCalled();
+  });
+
+  it.each(["falha", "aberto"] as const)(
+    "caixa %s na consulta e o dinheiro ficou fora: fecha e avisa depois",
+    async (caixa) => {
+      mocks.caixas = [caixa];
+      await fecharEm("cash");
+      await waitFor(() => expect(mocks.aviso).toHaveBeenCalledWith(FORA));
+      expect(fechamentos()).toHaveLength(1);
+    },
+  );
+
+  it("consulta sem resposta não segura o cliente no balcão", async () => {
+    mocks.caixas = ["sem resposta"];
+    await fecharEm("cash");
+    await waitFor(() => expect(fechamentos()).toHaveLength(1), { timeout: 8000 });
+    await waitFor(() => expect(mocks.aviso).toHaveBeenCalledWith(FORA));
+  }, 15000);
+
+  it("cupom que cobre tudo: não houve dinheiro, e não há aviso", async () => {
+    mocks.respostas.dz23_close_comanda = {
+      data: { ok: true, total_cents: 0, discount_cents: 5000, cash_linked: false },
+      error: null,
+    };
+    await fecharEm("cash", "volta10");
+    await waitFor(() => expect(mocks.sucesso).toHaveBeenCalled());
+    expect(mocks.aviso).not.toHaveBeenCalled();
+  });
+
+  it("o valor digitado e abandonado não volta na abertura seguinte", async () => {
+    mocks.caixas = ["fechado"];
+    await fecharEm("cash");
+    for (const digitar of [true, false]) {
+      fireEvent.click(await screen.findByRole("button", { name: "Abrir o caixa" }));
+      const campo = (await screen.findByLabelText("Valor de abertura (R$)")) as HTMLInputElement;
+      if (!digitar) return expect(campo.value).toBe("");
+      fireEvent.change(campo, { target: { value: "100,00" } });
+      const dialogo = screen.getByRole("dialog", { name: "Abrir caixa" });
+      fireEvent.click(within(dialogo).getByRole("button", { name: "Cancelar" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      fireEvent.click(screen.getByRole("button", { name: /fechar comanda/i }));
+    }
+  });
+
+  it("lançada no caixa: nenhum aviso", async () => {
+    mocks.respostas.dz23_close_comanda = {
+      data: { ok: true, total_cents: 5000, discount_cents: 0, cash_linked: true },
+      error: null,
+    };
+    await fecharEm("cash");
+    await waitFor(() => expect(mocks.sucesso).toHaveBeenCalled());
+    expect(mocks.aviso).not.toHaveBeenCalled();
   });
 });
 

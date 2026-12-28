@@ -44,6 +44,25 @@ export async function lerTurnosDoCaixa(loja: string): Promise<TurnosDoCaixa> {
   return data as unknown as TurnosDoCaixa;
 }
 
+/** O cliente está no balcão: a consulta não pode segurar o fechamento. */
+export const PRAZO_DO_CAIXA_FECHADO_MS = 4_000;
+
+/** Com a leitura fora do ar ou lenta não se sabe: quem pergunta segue sem afirmar que está fechado. */
+export async function caixaEstaFechado(loja: string): Promise<boolean> {
+  let relogio: ReturnType<typeof setTimeout> | undefined;
+  const semResposta = new Promise<null>((seguir) => {
+    relogio = setTimeout(() => seguir(null), PRAZO_DO_CAIXA_FECHADO_MS);
+  });
+  try {
+    const lido = await Promise.race([lerTurnosDoCaixa(loja), semResposta]);
+    return lido !== null && !lido.turnos.some((t) => t.aberto);
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(relogio);
+  }
+}
+
 export const nomeOu = (nome: string | null) => nome?.trim() || "Pessoa sem nome cadastrado";
 
 /** Falta ou sobra, por extenso: o sinal de menos sozinho confunde quem lê com pressa. */

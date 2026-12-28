@@ -88,6 +88,9 @@ vi.mock("@/integrations/supabase/client", () => ({
         return mocks.segurar.then(() => mocks.online);
       }
       if (nome === "brizu_pode_encerrar") return Promise.resolve(mocks.podeEncerrar);
+      if (nome === "brizu_turnos_do_caixa") {
+        return Promise.resolve({ data: { turnos: [{ aberto: true }] }, error: null });
+      }
       return Promise.resolve(mocks.fechar(nome, args));
     },
     from: (tabela: string) => {
