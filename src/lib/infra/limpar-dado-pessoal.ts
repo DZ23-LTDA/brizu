@@ -22,6 +22,8 @@ const LIGACAO = /^(d[aeo]s?)$/;
 /** endereço de gente sai oculto; o de máquina (`ip_address`) e o identificador (`endereco_id`) ficam */
 const ENDERECO = /^(address|addresses|endereco|enderecos|logradouro)$/;
 const ENDERECO_TECNICO = /^(ip|mac|remote|server|host|listen|bind|local|wallet|id)$/;
+/** o que vem depois e não muda o que o campo é: `address_number`, `address_line_1` */
+const SUFIXO_DE_ENDERECO = /^(number|numero|titular|e164|line\d*|linha\d*|\d+)$/;
 const PARTE_PESSOAL =
   /^(email|phone|telefone|telephone|cellphone|celular|whatsapp|cpf|cnpj|surname|sobrenome|birthday|passwd|pwd|cvv|cvc|credentials?)$/;
 /**
@@ -39,8 +41,9 @@ export function nomeDeCampoSensivel(nome: string): boolean {
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter((parte) => parte && !LIGACAO.test(parte));
-  if (ENDERECO.test(partes.at(-1) ?? "") && !ENDERECO_TECNICO.test(partes.at(-2) ?? ""))
-    return true;
+  const base = [...partes];
+  while (base.length > 1 && SUFIXO_DE_ENDERECO.test(base[base.length - 1])) base.pop();
+  if (ENDERECO.test(base.at(-1) ?? "") && !ENDERECO_TECNICO.test(base.at(-2) ?? "")) return true;
   if (/^enderecos?$/.test(partes[0] ?? "") && !ENDERECO_TECNICO.test(partes[1] ?? "")) return true;
   while (partes.length > 1 && QUALIFICADOR.test(partes[partes.length - 1])) partes.pop();
   const ultima = partes[partes.length - 1] ?? "";
