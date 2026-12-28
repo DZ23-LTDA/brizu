@@ -47,12 +47,14 @@ export function textoDoPedido(
         ? `A loja não respondeu até ${dataCurta(p.prazo_em)}. Fale com a loja ou escreva para ${MARCA.emailContato}.`
         : `Pedido recebido. A loja tem até ${dataCurta(p.prazo_em)} para responder.`;
     case "recusado":
-      return `A loja recusou em ${dataCurta(p.respondido_em ?? p.prazo_em)}${p.motivo_recusa ? `: ${p.motivo_recusa}` : "."}`;
+      return `${p.pela_plataforma ? "O Brizu" : "A loja"} recusou em ${dataCurta(p.respondido_em ?? p.prazo_em)}${p.motivo_recusa ? `: ${p.motivo_recusa}` : "."}`;
     case "cancelado":
       return `Você cancelou o pedido em ${dataCurta(p.respondido_em ?? p.pedido_em)}.`;
     case "anonimizado":
       return (
-        `A loja apagou seus dados em ${dataCurta(p.respondido_em ?? p.pedido_em)}. ` +
+        (p.pela_plataforma
+          ? `O Brizu apagou seus dados em ${dataCurta(p.respondido_em ?? p.pedido_em)}, porque ninguém da gestão do estabelecimento tinha acesso. `
+          : `A loja apagou seus dados em ${dataCurta(p.respondido_em ?? p.pedido_em)}. `) +
         "Ficam os registros de venda, sem identificar você (obrigação fiscal), e, como estão, os " +
         "registros técnicos e os consentimentos dos procedimentos, inclusive anotações feitas na " +
         `época, ${duracaoDosRegistros(mesesDosRegistros)}, como prova em caso de reclamação ` +
@@ -109,11 +111,24 @@ export const ORIGEM_BALCAO =
 export const ORIGEM_TELEFONE =
   "Pedido feito na página do Brizu, com o número confirmado. O número pode ter mudado de dono: confira quem é antes de apagar. A pessoa não acompanha pelo app: avise quando responder.";
 
+/** A gestão recuperou o acesso enquanto a plataforma respondia. */
+export const GESTAO_VOLTOU =
+  "Alguém da gestão voltou a ter acesso. Quem responde é o estabelecimento.";
+
+/** No pedido que a plataforma respondeu: quem foi, e por quê, se a gestão mudou ou foi bloqueada depois do pedido. */
+export function respostaDaPlataforma(p: PedidoDaLoja): string | null {
+  if (!p.pela_plataforma) return null;
+  const base = "Respondido pelo Brizu, porque ninguém da gestão tinha acesso.";
+  return p.plataforma_justificativa ? `${base} Justificativa: ${p.plataforma_justificativa}` : base;
+}
+
 /** Depois de responder a quem não acompanha pelo app. */
 export const AVISE_A_PESSOA = "Resposta registrada. Avise a pessoa: ela não acompanha pelo app.";
 
 /** Quem mais está ligado à ficha do pedido (o responsável pede, e o filho tem ficha com o mesmo número). */
-export function outrasPessoasDoPedido(p: PedidoDaLoja): string[] {
+export function outrasPessoasDoPedido(
+  p: Pick<PedidoDaLoja, "outras_fichas" | "atendidos" | "horarios_sem_nome">,
+): string[] {
   const textos: string[] = [];
   if (p.outras_fichas > 0)
     textos.push(

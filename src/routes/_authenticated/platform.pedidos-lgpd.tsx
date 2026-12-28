@@ -16,6 +16,10 @@ import { Card } from "@/components/ui/card";
 import { ApagarDaNewsletter } from "@/components/platform/apagar-da-newsletter";
 import { FaltaApagarFora } from "@/components/platform/falta-apagar-fora";
 import { PrazosDeRetencao } from "@/components/platform/prazos-de-retencao";
+import {
+  ResponderPedidoLgpd,
+  type AcaoDaPlataforma,
+} from "@/components/platform/responder-pedido-lgpd";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { dataCurta } from "@/lib/lgpd/datas";
 import {
@@ -35,6 +39,9 @@ type Estado =
 function PlatformPedidosLgpdPage() {
   const listar = useServerFn(listarPedidosLgpdPlataforma);
   const [estado, setEstado] = useState<Estado>({ tipo: "carregando" });
+  const [respondendo, setRespondendo] = useState<{ id: string; acao: AcaoDaPlataforma } | null>(
+    null,
+  );
 
   const carregar = useCallback(async () => {
     setEstado({ tipo: "carregando" });
@@ -50,6 +57,11 @@ function PlatformPedidosLgpdPage() {
   }, [listar]);
 
   useEffect(() => {
+    void carregar();
+  }, [carregar]);
+
+  const aoResponder = useCallback(() => {
+    setRespondendo(null);
     void carregar();
   }, [carregar]);
 
@@ -117,6 +129,32 @@ function PlatformPedidosLgpdPage() {
                       ) : (
                         <Badge variant="secondary">No prazo</Badge>
                       )}
+                      {p.sem_gestao && (
+                        <div className="w-full space-y-2 border-t pt-3">
+                          <Badge variant="outline">Sem ninguém para responder</Badge>
+                          <p className="text-sm text-muted-foreground">
+                            Ninguém da gestão deste estabelecimento consegue entrar. Você pode
+                            responder no lugar dele.
+                          </p>
+                          <div className="flex flex-col gap-2 sm:flex-row">
+                            <Button
+                              type="button"
+                              className="min-h-11 w-full sm:w-auto"
+                              onClick={() => setRespondendo({ id: p.id, acao: "apagar" })}
+                            >
+                              Apagar os dados
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              className="min-h-11 w-full sm:w-auto"
+                              onClick={() => setRespondendo({ id: p.id, acao: "recusar" })}
+                            >
+                              Recusar o pedido
+                            </Button>
+                          </div>
+                        </div>
+                      )}
                     </Card>
                   </li>
                 ))}
@@ -125,6 +163,14 @@ function PlatformPedidosLgpdPage() {
           </div>
         )}
       </div>
+      {respondendo && (
+        <ResponderPedidoLgpd
+          pedidoId={respondendo.id}
+          acao={respondendo.acao}
+          onFechar={() => setRespondendo(null)}
+          onRespondido={aoResponder}
+        />
+      )}
       <FaltaApagarFora />
       <PrazosDeRetencao />
       <ApagarDaNewsletter />

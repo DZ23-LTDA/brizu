@@ -35,6 +35,7 @@ import {
   ORIGEM_CONTA_EXCLUIDA,
   ORIGEM_TELEFONE,
   outrasPessoasDoPedido,
+  respostaDaPlataforma,
   ROTULO,
   SAI_NA_ANONIMIZACAO,
   type PrazoLido,
@@ -268,6 +269,11 @@ function PedidosLgpdPage() {
                   <p className="text-sm text-muted-foreground">{linhaDoPedido(p)}</p>
                   {LINHA_DA_ORIGEM[p.origem] && (
                     <p className="text-xs text-muted-foreground">{LINHA_DA_ORIGEM[p.origem]}</p>
+                  )}
+                  {respostaDaPlataforma(p) && (
+                    <p className="text-xs font-medium [overflow-wrap:anywhere]">
+                      {respostaDaPlataforma(p)}
+                    </p>
                   )}
                   {p.situacao === "aberto" &&
                     outrasPessoasDoPedido(p).map((t) => (

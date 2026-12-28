@@ -7,6 +7,7 @@ const listar = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (o: unknown) => o }));
 vi.mock("@/lib/lgpd/pedidos.functions", () => ({ listarPedidosLgpdPlataforma: listar }));
+vi.mock("@/components/platform/responder-pedido-lgpd", () => ({ ResponderPedidoLgpd: () => null }));
 vi.mock("@/components/platform/prazos-de-retencao", () => ({ PrazosDeRetencao: () => null }));
 vi.mock("@/components/platform/falta-apagar-fora", () => ({ FaltaApagarFora: () => null }));
 vi.mock("@/components/platform/apagar-da-newsletter", () => ({ ApagarDaNewsletter: () => null }));
@@ -28,6 +29,7 @@ it("mostra o último aviso, ou que nenhum chegou, só no pedido vencido", async 
     vencido,
     origem: "titular",
     ultimo_aviso_em,
+    sem_gestao: false,
   });
   listar.mockResolvedValue({
     abertos: 3,

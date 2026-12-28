@@ -7783,6 +7783,8 @@ export type Database = {
           loja_nome: string
           motivo_recusa: string | null
           origem: string
+          pela_plataforma: boolean
+          plataforma_justificativa: string | null
           prazo_em: string
           respondido_em: string | null
           respondido_por: string | null
@@ -7800,6 +7802,8 @@ export type Database = {
           loja_nome: string
           motivo_recusa?: string | null
           origem?: string
+          pela_plataforma?: boolean
+          plataforma_justificativa?: string | null
           prazo_em: string
           respondido_em?: string | null
           respondido_por?: string | null
@@ -7816,6 +7820,8 @@ export type Database = {
           loja_nome?: string
           motivo_recusa?: string | null
           origem?: string
+          pela_plataforma?: boolean
+          plataforma_justificativa?: string | null
           prazo_em?: string
           respondido_em?: string | null
           respondido_por?: string | null
@@ -20710,6 +20716,21 @@ export type Database = {
       lgpd_pedir_pelo_telefone: {
         Args: { _fone: string; _slug: string }
         Returns: undefined
+      }
+      lgpd_plataforma_abrir_pedido: {
+        Args: { _ator_id: string; _pedido_id: string }
+        Returns: Json
+      }
+      lgpd_plataforma_atender: {
+        Args: {
+          _acao: string
+          _ator_id: string
+          _conferencia?: string
+          _justificativa?: string
+          _motivo?: string
+          _pedido_id: string
+        }
+        Returns: string
       }
       lgpd_prazo_aprovado: { Args: { _categoria: string }; Returns: number }
       lgpd_prazos_retencao: { Args: { _ator_id: string }; Returns: Json }

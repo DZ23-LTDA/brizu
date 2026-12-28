@@ -237,6 +237,7 @@ describe("textos com o prazo aprovado", () => {
       prazo_em: "2026-12-16T12:00:00Z",
       respondido_em: "2026-12-10T12:00:00Z",
       motivo_recusa: null,
+      pela_plataforma: false,
     };
     const semPrazo = textoDoPedido(pedido, null);
     expect(semPrazo).toContain("ainda está em definição");
@@ -248,5 +249,29 @@ describe("textos com o prazo aprovado", () => {
       "não conseguimos mostrar o prazo agora",
     );
     expect(textoDoPedido(pedido, "indisponivel")).not.toMatch(/\d+ anos/);
+  });
+  it("quem respondeu: a loja ou o Brizu (20261124003480)", () => {
+    const pedido = {
+      id: "p1",
+      situacao: "anonimizado" as const,
+      pedido_em: "2026-12-01T12:00:00Z",
+      prazo_em: "2026-12-16T12:00:00Z",
+      respondido_em: "2026-12-10T12:00:00Z",
+      motivo_recusa: null,
+      pela_plataforma: false,
+    };
+    const recusado = {
+      ...pedido,
+      situacao: "recusado" as const,
+      motivo_recusa: "Processo em andamento",
+    };
+    expect(textoDoPedido(pedido, 60)).toMatch(/^A loja apagou seus dados em [^,]+\. Ficam/);
+    expect(textoDoPedido({ ...pedido, pela_plataforma: true }, 60)).toMatch(
+      /^O Brizu apagou seus dados em .+, porque ninguém da gestão do estabelecimento tinha acesso\. Ficam/,
+    );
+    expect(textoDoPedido(recusado, 60)).toMatch(/^A loja recusou em .+: Processo em andamento$/);
+    expect(textoDoPedido({ ...recusado, pela_plataforma: true }, 60)).toMatch(
+      /^O Brizu recusou em .+: Processo em andamento$/,
+    );
   });
 });

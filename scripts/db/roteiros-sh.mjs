@@ -96,6 +96,11 @@ export const SH_PERMITIDOS = new Map([
     "tests/sql/comecar-conta-nova-concorrencia.sh",
     "ok: dois cliques tiram o número uma vez só, e dois horários ao mesmo tempo abrem uma ficha só",
   ],
+  // a gestão volta a ter acesso enquanto a plataforma responde o Pedido LGPD (20261124003480)
+  [
+    "tests/sql/lgpd-plataforma-atende-concorrencia.sh",
+    "ok: gestão que volta a ter acesso e plataforma que responde esperam uma pela outra",
+  ],
   ["tests/sql/convite-pre-cadastro-concorrencia.sh", "ok: convite concorrência"],
   ["tests/sql/convite-reemissao-concorrencia.sh", "ok: reemissão concorrência"],
   [

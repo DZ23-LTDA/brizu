@@ -3092,3 +3092,37 @@ select case
       from (select to_regprocedure(n)::oid as f
               from unnest(array['public.lgpd_reservar_aviso_de_prazo()', 'public.lgpd_aviso_entregue(uuid,uuid,text[])']) n) x
   ) passo221;
+
+-- 252) TRAVA: a plataforma só responde o Pedido LGPD sem gestão com acesso (20261124003480, roteiro item 1.252). Dá ERRO se
+--      falta uma das rotinas, se a API as executa, se uma das duas antigas não reconhece a permissão, se falta
+--      ou está desligado um dos gatilhos que guardam a data em que a gestão mudou, ou se sobrou permissão
+--      gravada. Tudo certo = uma linha "ok".
+select case
+         when rotinas = 2 and abertas = 0 and internas = 6 and gatilhos = 2 and trocadas = 2 and sobras = 0 then 'ok: a plataforma só responde quando falta gestão com acesso'
+         else ('BLOQUEADOR plataforma atende: rotinas=' || rotinas || ' abertas=' || abertas || ' internas=' || internas || ' gatilhos=' || gatilhos || ' trocadas=' || trocadas
+               || ' sobras=' || sobras)::int::text
+       end as resultado
+  from (
+    select count(f) as rotinas,
+           count(f) filter (where has_function_privilege('anon', f, 'EXECUTE') or has_function_privilege('authenticated', f, 'EXECUTE')
+                               or not has_function_privilege('service_role', f, 'EXECUTE')) as abertas,
+           -- as seis de dentro existem e ninguém de fora executa
+           (select count(*) from unnest(array['private.lgpd_papel_de_gestao(text)', 'private.lgpd_marcar_mudanca_da_gestao()',
+                                              'private.lgpd_contas_da_gestao(uuid)', 'private.lgpd_gestao_ausente(uuid,timestamptz)',
+                                              'private.lgpd_gestao_mudou_depois(uuid,timestamptz)', 'private.lgpd_plataforma_atendendo(uuid,uuid)']) i
+             where to_regprocedure(i) is not null and not has_function_privilege('anon', to_regprocedure(i), 'EXECUTE')
+               and not has_function_privilege('authenticated', to_regprocedure(i), 'EXECUTE')
+               and not has_function_privilege('service_role', to_regprocedure(i), 'EXECUTE')) as internas,
+           -- os que guardam a data em que a gestão mudou, ligados
+           (select count(*) from pg_trigger t where t.tgname = 'zz_lgpd_gestao_mudou' and t.tgenabled = 'O'
+               and t.tgrelid in ('public.shops'::regclass, 'public.shop_members'::regclass)) as gatilhos,
+           (select count(*) from pg_proc p
+             where p.oid in (to_regprocedure('public.lgpd_anonimizar_ficha(uuid,uuid)'), to_regprocedure('public.lgpd_recusar_pedido(uuid,uuid,text)'))
+               and p.prosrc like '%OR private.lgpd_plataforma_atendendo(_pedido_id, _ator_id))%') as trocadas,
+           -- a tabela pode faltar: contada por fora, para a resposta ser BLOQUEADOR (-1), e não erro de SQL
+           case when to_regclass('private.lgpd_atendimentos_da_plataforma') is null then -1
+                else (xpath('/row/n/text()', query_to_xml('select count(*) as n from private.lgpd_atendimentos_da_plataforma', false, true, '')))[1]::text::int
+           end as sobras
+      from (select to_regprocedure(n)::oid as f
+              from unnest(array['public.lgpd_plataforma_abrir_pedido(uuid,uuid)', 'public.lgpd_plataforma_atender(uuid,uuid,text,text,text,text)']) n) x
+  ) passo252;

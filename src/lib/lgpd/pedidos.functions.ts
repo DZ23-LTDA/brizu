@@ -31,6 +31,8 @@ export type PedidoResumo = {
   prazo_em: string;
   respondido_em: string | null;
   motivo_recusa: string | null;
+  /** Respondido pela plataforma, sem ninguém da gestão com acesso (20261124003480). */
+  pela_plataforma: boolean;
 };
 
 /** Os pedidos da ficha, o mais recente primeiro (o mesmo histórico da exportação). */
@@ -59,6 +61,7 @@ export type PedidoDaLoja = PedidoResumo & {
   atendidos: number;
   /** Horários futuros dessas pessoas, que perdem o nome quando a ficha é apagada. */
   horarios_sem_nome: number;
+  plataforma_justificativa: string | null;
 };
 
 type PedidoNaPlataforma = {
@@ -72,6 +75,8 @@ type PedidoNaPlataforma = {
   vencido: boolean;
   /** Último aviso de prazo entregue a alguém da gestão; null: nenhum chegou. */
   ultimo_aviso_em: string | null;
+  /** Ninguém da gestão consegue entrar: a plataforma pode responder. */
+  sem_gestao: boolean;
   origem: OrigemDoPedido;
 };
 

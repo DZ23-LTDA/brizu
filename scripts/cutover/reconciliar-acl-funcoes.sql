@@ -1446,6 +1446,10 @@ REVOKE EXECUTE ON ROUTINE public.lgpd_pedir_exclusao_na_loja(uuid,uuid,text) FRO
 GRANT EXECUTE ON ROUTINE public.lgpd_pedir_exclusao_na_loja(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_pedir_pelo_telefone(text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_pedir_pelo_telefone(text,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_plataforma_abrir_pedido(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_plataforma_abrir_pedido(uuid,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_plataforma_atender(uuid,uuid,text,text,text,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_plataforma_atender(uuid,uuid,text,text,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_prazo_aprovado(text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_prazo_aprovado(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_prazos_retencao(uuid) FROM PUBLIC, anon, authenticated, service_role;

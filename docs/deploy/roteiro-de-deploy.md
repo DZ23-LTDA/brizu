@@ -4066,6 +4066,20 @@ chega, faltando 5 dias, quando vence e depois a cada 7 dias. A gerência recebe 
 - **ACL do corte:** muda (duas funções novas); o `reconciliar-acl-funcoes.sql` deste commit já as traz.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003507-desfaz-avisos-do-pedido-lgpd.sql`.
 
+### 1.252 A plataforma responde quando falta gestão (migração 003480)
+
+Se toda conta da gestão (dona, sócia, administração e gerência) está bloqueada além do prazo ou excluída, a plataforma pode apagar os
+dados ou recusar o pedido em Pedidos LGPD das lojas. Com uma pessoa da gestão com acesso, o banco recusa.
+
+- **Ordem:** antes do app. Tanto faz antes ou depois da 003507.
+- **Depois da migração:** o passo 252 do `pos-voo-migracoes.sql` responde "ok".
+- **Gestão que mudou ou foi bloqueada depois do pedido:** a tela exige justificativa por escrito, que o estabelecimento lê. Abrir e
+  responder ficam na auditoria. Pedido anterior à migração sempre pede: não se sabe quando a gestão mudou antes dela.
+- **ACL do corte:** muda (duas funções novas); o `reconciliar-acl-funcoes.sql` deste commit já as traz.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003480-desfaz-plataforma-atende-pedido-lgpd.sql`.
+  Ele PARA se a plataforma já respondeu algum pedido. As datas em que a gestão mudou se perdem; ao refazer, valem as da nova
+  migração.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

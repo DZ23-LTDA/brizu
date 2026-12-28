@@ -512,6 +512,34 @@ describe("Página Pedidos LGPD (painel)", () => {
     await waitFor(() => expect(screen.getByText(/excluiu a conta no Brizu/)).toBeTruthy());
   });
 
+  it("respondido pela plataforma: o estabelecimento lê quem foi e a justificativa", async () => {
+    const respondido = {
+      ...aberto,
+      situacao: "anonimizado",
+      respondido_em: "2026-12-16T12:00:00Z",
+      ficha_id: "f1",
+      origem: "titular",
+    };
+    mocks.listar.mockResolvedValue({
+      total: 2,
+      pedidos: [
+        {
+          ...respondido,
+          cliente: "Bia",
+          pela_plataforma: true,
+          plataforma_justificativa: "Conta invadida",
+        },
+        { ...respondido, id: "p2", cliente: "Lia", pela_plataforma: false },
+      ],
+    });
+    render(<PaginaDaLoja />);
+    const bia = (await screen.findByText("Bia")).closest("li")!;
+    expect(bia.textContent).toContain(
+      "Respondido pelo Brizu, porque ninguém da gestão tinha acesso. Justificativa: Conta invadida",
+    );
+    expect(screen.getByText("Lia").closest("li")!.textContent).not.toContain("Brizu");
+  });
+
   const semConta = {
     ...aberto,
     ficha_id: "f1",
