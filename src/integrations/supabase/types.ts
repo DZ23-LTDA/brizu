@@ -20680,6 +20680,10 @@ export type Database = {
       }
       lgpd_arquivos_a_apagar: { Args: { _limite?: number }; Returns: Json }
       lgpd_arquivos_apagados: { Args: { _ids: number[] }; Returns: number }
+      lgpd_aviso_entregue: {
+        Args: { _canais: string[]; _id: string; _reserva: string }
+        Returns: boolean
+      }
       lgpd_cancelar_pedido: {
         Args: { _pedido_id: string; _user_id: string }
         Returns: string
@@ -20720,6 +20724,19 @@ export type Database = {
       lgpd_registrar_pedido_no_balcao: {
         Args: { _ator_id: string; _client_id: string; _conferencia: string }
         Returns: Json
+      }
+      lgpd_reservar_aviso_de_prazo: {
+        Args: never
+        Returns: {
+          email: string
+          fuso: string
+          id: string
+          loja: string
+          marco: number
+          prazo_em: string
+          reserva: string
+          user_id: string
+        }[]
       }
       liberar_foto_de_perfil: {
         Args: { _reserva: string; _user_id: string }

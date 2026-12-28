@@ -102,6 +102,13 @@ function PlatformPedidosLgpdPage() {
                           {p.idade_dias} {p.idade_dias === 1 ? "dia" : "dias"}
                           {p.origem === "conta_excluida" && " · aberto ao excluir a conta"}
                         </p>
+                        {p.vencido && (
+                          <p className="text-xs text-muted-foreground">
+                            {p.ultimo_aviso_em
+                              ? `Último aviso em ${dataCurta(p.ultimo_aviso_em).slice(0, 5)}`
+                              : "Nenhum aviso foi entregue"}
+                          </p>
+                        )}
                       </div>
                       {p.vencido ? (
                         <Badge variant="destructive">Prazo vencido</Badge>

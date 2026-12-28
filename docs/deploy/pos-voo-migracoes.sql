@@ -3071,3 +3071,24 @@ select case when medidas = 3 and servidor and not aberto then 'ok: custo de IA'
              or has_table_privilege('authenticated', 'public.ai_usage_logs', 'DELETE, TRUNCATE') as aberto
       from (values (to_regprocedure('public.brizu_plataforma_uso_de_ia(date)'))) v(f)
   ) passo208;
+
+-- 221) TRAVA: avisos de prazo dos Pedidos LGPD (20261124003507, roteiro item 1.221). Dá ERRO se falta a tabela ou uma das duas
+--      rotinas, se a API as executa ou lê a tabela
+--      ou o horário, ou se a plataforma não vê o último aviso. Tudo certo = uma linha "ok".
+select case
+         when tabela and fechada and rotinas = 2 and abertas = 0 and lista then 'ok: os avisos de prazo dos Pedidos LGPD estão prontos'
+         else ('BLOQUEADOR avisos LGPD: tabela=' || tabela || ' fechada=' || fechada || ' rotinas=' || rotinas || ' abertas=' || abertas || ' lista=' || lista)::int::text
+       end as resultado
+  from (
+    select to_regclass('private.lgpd_avisos_de_prazo') is not null as tabela,
+           not exists (select 1 from unnest(array['anon', 'authenticated', 'service_role']) r
+                        where has_table_privilege(r, to_regclass('private.lgpd_avisos_de_prazo'), 'SELECT, INSERT, UPDATE, DELETE')
+                           or has_function_privilege(r, to_regprocedure('private.lgpd_hora_de_avisar(text,timestamptz)'), 'EXECUTE')) as fechada,
+           count(f) as rotinas,
+           count(f) filter (where has_function_privilege('anon', f, 'EXECUTE') or has_function_privilege('authenticated', f, 'EXECUTE')
+                               or not has_function_privilege('service_role', f, 'EXECUTE')) as abertas,
+           (select coalesce(bool_or(p.prosrc like '%FROM private.lgpd_avisos_de_prazo AS a WHERE a.pedido_id = x.id%'), false)
+              from pg_proc p where p.oid = to_regprocedure('public.lgpd_listar_pedidos_plataforma(uuid)')) as lista
+      from (select to_regprocedure(n)::oid as f
+              from unnest(array['public.lgpd_reservar_aviso_de_prazo()', 'public.lgpd_aviso_entregue(uuid,uuid,text[])']) n) x
+  ) passo221;

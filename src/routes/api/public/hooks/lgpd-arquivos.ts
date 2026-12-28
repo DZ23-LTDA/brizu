@@ -12,6 +12,10 @@
  * anonimização para sair. Fila que não esvazia responde 503 (alerta no
  * monitoramento), e fila que nem pôde ser lida também. Falha fechada: sem
  * segredo configurado, não roda.
+ *
+ * Na mesma rodada saem os avisos de prazo dos Pedidos LGPD (migração
+ * 20261124003507). Aviso que não chegou a ninguém não é erro da rotina: volta
+ * depois de uma espera, e a plataforma vê. Não conseguir ler a lista é 503.
  */
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createFileRoute } from "@tanstack/react-router";
@@ -55,10 +59,14 @@ export const Route = createFileRoute("/api/public/hooks/lgpd-arquivos")({
           supabaseAdmin.storage as unknown as StorageDosArquivos,
           10,
         );
-        logger.info("[lgpd-arquivos] rodada concluída", r);
+        const { enviarAvisosDePrazo } = await import("@/lib/lgpd/avisos-de-prazo.server");
+        const avisos = await enviarAvisosDePrazo((fn, args) =>
+          supabaseAdmin.rpc(fn as never, args as never),
+        );
+        logger.info("[lgpd-arquivos] rodada concluída", { ...r, avisos });
         // fila que não se lê ou que não esvaziou é alerta (503), nunca sucesso
-        const ok = r.ficaram === 0 && !r.falhou;
-        return Response.json({ ok, ...r }, { status: ok ? 200 : 503 });
+        const ok = r.ficaram === 0 && !r.falhou && !avisos.falhou;
+        return Response.json({ ok, ...r, avisos }, { status: ok ? 200 : 503 });
       },
     },
   },

@@ -70,6 +70,8 @@ type PedidoNaPlataforma = {
   idade_dias: number;
   atrasado: boolean;
   vencido: boolean;
+  /** Último aviso de prazo entregue a alguém da gestão; null: nenhum chegou. */
+  ultimo_aviso_em: string | null;
   origem: OrigemDoPedido;
 };
 

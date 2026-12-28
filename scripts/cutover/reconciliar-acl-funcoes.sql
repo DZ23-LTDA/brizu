@@ -1428,6 +1428,8 @@ REVOKE EXECUTE ON ROUTINE public.lgpd_arquivos_a_apagar(integer) FROM PUBLIC, an
 GRANT EXECUTE ON ROUTINE public.lgpd_arquivos_a_apagar(integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_arquivos_apagados(bigint[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_arquivos_apagados(bigint[]) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_aviso_entregue(uuid,uuid,text[]) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_aviso_entregue(uuid,uuid,text[]) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_cancelar_pedido(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_cancelar_pedido(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_definir_prazo_retencao(uuid,text,integer,boolean) FROM PUBLIC, anon, authenticated, service_role;
@@ -1454,6 +1456,8 @@ REVOKE EXECUTE ON ROUTINE public.lgpd_registrar_conferencia(uuid,uuid,text) FROM
 GRANT EXECUTE ON ROUTINE public.lgpd_registrar_conferencia(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_registrar_pedido_no_balcao(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_registrar_pedido_no_balcao(uuid,uuid,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_reservar_aviso_de_prazo() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_reservar_aviso_de_prazo() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.liberar_foto_de_perfil(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.liberar_foto_de_perfil(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.ligar_conta_ao_profissional(uuid,uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;

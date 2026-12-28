@@ -4050,6 +4050,22 @@ celular. Os dois caem em Pedidos LGPD, com prazo de 15 dias.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003468-desfaz-custo-de-ia.sql`. Perde as medidas
   novas; os tokens de texto ficam.
 
+### 1.221 Avisos de prazo dos Pedidos LGPD (migração 003507)
+
+O pedido só aparecia para quem abrisse a tela. Agora a dona, as sócias e a administração recebem e-mail e aviso no aparelho quando ele
+chega, faltando 5 dias, quando vence e depois a cada 7 dias. A gerência recebe só o da chegada.
+
+- **Ordem:** depois da 003392 e antes do app.
+- **Depois da migração:** o passo 221 do `pos-voo-migracoes.sql` responde "ok".
+- **Sem agendamento novo:** os avisos saem na rotina `brizu-lgpd-arquivos` (a cada 10 minutos), das 9h às 21h no
+  relógio de cada estabelecimento: o que ele confirmou ou, sem resposta, o do município.
+- **Depende de:** `RESEND_API_KEY` e `EMAIL_FROM` para o e-mail, e das chaves VAPID para o aviso no aparelho. Sem nenhum dos dois, a
+  plataforma mostra "Nenhum aviso foi entregue" no pedido vencido.
+- **Depois do app:** faça um pedido num estabelecimento de prova e espere até 10 minutos pelo e-mail.
+- **Pedidos já abertos:** cada um recebe o aviso do momento em que está, uma vez.
+- **ACL do corte:** muda (duas funções novas); o `reconciliar-acl-funcoes.sql` deste commit já as traz.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003507-desfaz-avisos-do-pedido-lgpd.sql`.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

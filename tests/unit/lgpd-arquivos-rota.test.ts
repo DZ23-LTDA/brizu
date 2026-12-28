@@ -13,6 +13,7 @@ type Context = { request: Request };
 
 const mocks = vi.hoisted(() => ({
   rpc: vi.fn(),
+  avisos: vi.fn(),
   segredo: "ok" as "ok" | "sem_segredo" | "errado",
   post: async (_context: Context): Promise<Response> => {
     throw new Error("rota dos arquivos da LGPD não registrada");
@@ -35,6 +36,7 @@ vi.mock("@/lib/infra/rate-limit.server", () => ({
   getClientIp: () => "192.0.2.1",
   tooManyRequests: () => new Response(null, { status: 429 }),
 }));
+vi.mock("@/lib/lgpd/avisos-de-prazo.server", () => ({ enviarAvisosDePrazo: mocks.avisos }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     rpc: mocks.rpc,
@@ -59,13 +61,20 @@ describe("rotina dos arquivos da LGPD: só a fila vazia e lida é sucesso", () =
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.segredo = "ok";
+    mocks.avisos.mockResolvedValue({ entregues: 0, sem_entrega: 0, falhou: false });
   });
 
   it("fila vazia: 200", async () => {
     mocks.rpc.mockResolvedValue({ data: [], error: null });
     const r = await mocks.post({ request: pedido() });
     expect(r.status).toBe(200);
-    expect(await r.json()).toEqual({ ok: true, apagados: 0, ficaram: 0, falhou: false });
+    expect(await r.json()).toEqual({
+      ok: true,
+      apagados: 0,
+      ficaram: 0,
+      falhou: false,
+      avisos: { entregues: 0, sem_entrega: 0, falhou: false },
+    });
   });
 
   it("fila que o banco não deixa ler: 503, nunca sucesso", async () => {
@@ -93,11 +102,22 @@ describe("rotina dos arquivos da LGPD: só a fila vazia e lida é sucesso", () =
     expect(await r.json()).toMatchObject({ ok: false, ficaram: 1, falhou: false });
   });
 
+  it("avisos de prazo na mesma rodada: não ler a lista é 503; não chegar a ninguém não é", async () => {
+    mocks.rpc.mockResolvedValue({ data: [], error: null });
+    mocks.avisos.mockResolvedValue({ entregues: 0, sem_entrega: 2, falhou: false });
+    expect((await mocks.post({ request: pedido() })).status).toBe(200);
+    mocks.avisos.mockResolvedValue({ entregues: 0, sem_entrega: 0, falhou: true });
+    const r = await mocks.post({ request: pedido() });
+    expect(r.status).toBe(503);
+    expect(await r.json()).toMatchObject({ ok: false, falhou: false, avisos: { falhou: true } });
+  });
+
   it("sem segredo configurado não roda (503); segredo errado é 401", async () => {
     mocks.segredo = "sem_segredo";
     expect((await mocks.post({ request: pedido() })).status).toBe(503);
     mocks.segredo = "errado";
     expect((await mocks.post({ request: pedido() })).status).toBe(401);
     expect(mocks.rpc).not.toHaveBeenCalled();
+    expect(mocks.avisos).not.toHaveBeenCalled();
   });
 });

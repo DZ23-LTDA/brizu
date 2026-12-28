@@ -49,6 +49,23 @@ describe("remetente do e-mail", () => {
     expect(remetente()).toBe("Brizu <oi@brizu.example>");
   });
 
+  it("recusa do Resend: devolve o status e o nome do erro, que separa os dois 409", async () => {
+    vi.stubEnv("EMAIL_FROM", "Brizu <oi@brizu.example>");
+    enviar.mockResolvedValueOnce(
+      new Response('{"name":"invalid_idempotent_request","message":"chave usada"}', {
+        status: 409,
+      }),
+    );
+    expect(await mandar()).toEqual({
+      ok: false,
+      error: "chave usada",
+      status: 409,
+      codigo: "invalid_idempotent_request",
+    });
+    enviar.mockResolvedValueOnce(new Response("fora", { status: 500 }));
+    expect(await mandar()).toEqual({ ok: false, error: "HTTP 500", status: 500 });
+  });
+
   it("o nome do estabelecimento vai no remetente, com o endereço do Brizu", async () => {
     vi.stubEnv("EMAIL_FROM", "Brizu <oi@brizu.example>");
     expect((await mandar("Salão da Ana via Brizu <oi@brizu.example>")).ok).toBe(true);

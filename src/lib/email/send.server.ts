@@ -32,6 +32,8 @@ interface SendEmailResult {
   error?: string;
   /** resposta HTTP do provedor quando ele recusou */
   status?: number;
+  /** nome do erro do provedor: distingue recusas com o mesmo status */
+  codigo?: string;
   /** nada chegou a ser enviado (configuração): pode tentar de novo */
   semEnvio?: boolean;
 }
@@ -105,9 +107,18 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
       // com chave de repetição dá para desistir de esperar: a próxima tentativa não duplica
       ...(input.chaveDeIdempotencia ? { signal: AbortSignal.timeout(10_000) } : {}),
     });
-    const data = (await res.json().catch(() => ({}))) as { id?: string; message?: string };
+    const data = (await res.json().catch(() => ({}))) as {
+      id?: string;
+      message?: string;
+      name?: string;
+    };
     if (!res.ok) {
-      return { ok: false, error: data.message || `HTTP ${res.status}`, status: res.status };
+      return {
+        ok: false,
+        error: data.message || `HTTP ${res.status}`,
+        status: res.status,
+        ...(typeof data.name === "string" ? { codigo: data.name } : {}),
+      };
     }
     return { ok: true, id: data.id };
   } catch (err) {
