@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { FormasRecebidas } from "@/components/comandas/formas-recebidas";
+import { DINHEIRO_FORA_DO_CAIXA } from "@/lib/financeiro/turnos-do-caixa";
 import { lerDevolucoes } from "@/lib/financeiro/devolver-no-balcao";
 import { corrigirFormas, POR_QUE_NAO_CORRIGE } from "@/lib/financeiro/formas-de-pagamento";
 
@@ -29,10 +30,11 @@ export function FormasDaComanda({
   const leitura = useQuery({ queryKey: chaveDoCache, queryFn: () => lerDevolucoes(comandaId) });
 
   if (!leitura.data || leitura.data.formas.length === 0) return null;
-  const { formas, naoCorrige, correcoes } = leitura.data;
+  const { formas, naoCorrige, correcoes, foraDoCaixa } = leitura.data;
 
   return (
     <FormasRecebidas
+      aviso={foraDoCaixa ? DINHEIRO_FORA_DO_CAIXA : null}
       formas={formas}
       naoCorrige={naoCorrige && POR_QUE_NAO_CORRIGE[naoCorrige]}
       correcoes={correcoes}

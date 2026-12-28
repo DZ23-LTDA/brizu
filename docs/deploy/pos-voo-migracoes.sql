@@ -1429,6 +1429,29 @@ select case when fechada and abertas = 0 and separa and termina and marca = 4 th
       from (select to_regprocedure('public.brizu_comecar_conta_nova(uuid,uuid,text)') as oid) f
   ) passo286;
 
+-- 297) TRAVA: concluir sem cobrança (20261124003560, roteiro item 1.297). Dá ERRO se a API alcança a rotina que diz quem cobre, se o
+--      fechamento ou a comanda deixaram de usá-la, se o quadro de formas voltou a contar a comanda sem cobrança, ou se há comanda
+--      do clube ou do pacote com valor ou com receita. Tudo certo = uma linha "ok".
+select case when interna and usam = 2 and fora_do_quadro and com_dinheiro = 0
+            then 'ok: concluir sem cobrança'
+            else ('BLOQUEADOR 003560: interna=' || interna || ', usam=' || usam || ' (esperado 2), fora_do_quadro=' || fora_do_quadro
+                  || ', com_dinheiro=' || com_dinheiro)::int::text end as resultado
+  from (
+    select (select bool_and(coalesce(not has_function_privilege(r.papel, to_regprocedure('private.brizu_quem_cobre(uuid)'), 'EXECUTE'), false))
+              from unnest(array['anon', 'authenticated', 'service_role']) as r(papel)) as interna,
+           (select count(*) from pg_proc p
+             where p.oid in (to_regprocedure('public.dz23_close_comanda(uuid,uuid,text,integer,text,uuid,integer,jsonb,jsonb)'),
+                             to_regprocedure('public.brizu_devolucoes_da_comanda(uuid)'))
+               and p.prosrc ~ 'brizu_quem_cobre') as usam,
+           -- os dois filtros: o do quadro e o da contagem do ticket médio
+           coalesce((select p.prosrc ~ 'c\.payment_method, ''''\) NOT IN \(''clube'', ''pacote''\)'
+                        and p.prosrc ~ 'n\.payment_method, ''''\) NOT IN \(''clube'', ''pacote''\)' from pg_proc p
+                      where p.oid = to_regprocedure('public.brizu_financeiro_pagamentos(uuid,timestamptz,timestamptz)')), false) as fora_do_quadro,
+           (select count(*) from public.comandas c
+             where c.payment_method in ('clube', 'pacote')
+               and (c.total_cents <> 0 or exists (select 1 from public.finance_entries f where f.comanda_id = c.id))) as com_dinheiro
+  ) passo297;
+
 -- 109) TRAVA: o teste grátis é um só por responsável (20261124003340). Dá ERRO e mostra o que falta: gatilho, segredo que
 --      sumiu ou mudou (o resumo de controle não bate), rotina de 24 meses parada ou lista da plataforma aberta à API.
 --      Rode também depois de restaurar uma cópia. Tudo certo = uma linha "ok".

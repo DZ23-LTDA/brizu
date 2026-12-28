@@ -97,6 +97,20 @@ describe("formas da comanda fechada", () => {
     expect(lista).toHaveTextContent(/PIX\s*R\$\s40,00/);
   });
 
+  it("o dinheiro que ficou fora do caixa segue marcado na comanda", async () => {
+    mocks.respostas.brizu_devolucoes_da_comanda = le({ fora_do_caixa: true });
+    renderizar();
+    expect(
+      await screen.findByText("O dinheiro desta comanda não entrou na conferência do caixa."),
+    ).toBeTruthy();
+  });
+
+  it("dentro do caixa, ou com o banco de antes: sem a marca", async () => {
+    renderizar();
+    await screen.findByRole("list", { name: "Recebido no local" });
+    expect(screen.queryByText(/não entrou na conferência do caixa/)).toBeNull();
+  });
+
   it("troca só a forma, mantendo o total, e a tela relê", async () => {
     mocks.respostas.brizu_corrigir_formas = { data: { ok: true }, error: null };
     renderizar();

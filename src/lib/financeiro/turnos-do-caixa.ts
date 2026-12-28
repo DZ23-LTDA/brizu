@@ -51,6 +51,9 @@ export async function lerTurnosDoCaixa(loja: string): Promise<TurnosDoCaixa> {
 /** O cliente está no balcão: a consulta não pode segurar o fechamento. */
 export const PRAZO_DO_CAIXA_FECHADO_MS = 4_000;
 
+export const DINHEIRO_FORA_DO_CAIXA =
+  "O dinheiro desta comanda não entrou na conferência do caixa.";
+
 /** Com a leitura fora do ar ou lenta não se sabe: quem pergunta segue sem afirmar que está fechado. */
 export async function caixaEstaFechado(loja: string): Promise<boolean> {
   let relogio: ReturnType<typeof setTimeout> | undefined;

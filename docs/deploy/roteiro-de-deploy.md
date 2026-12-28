@@ -2628,6 +2628,22 @@ servidor lê, e a linha sai no prazo do evento.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003535-desfaz-prazo-das-filas-de-eventos.sql`, antes do da 003382. O que
   já foi apagado não volta.
 
+### 1.297 Concluir sem cobrança, e a marca de dinheiro fora do caixa (migração 003560)
+
+A comanda em que o clube ou o pacote já pagou tudo fecha com "Concluir sem cobrança": total zero, sem receita, e fica registrado quem
+cobriu. Antes, só dava para cancelar. A comanda recebida em dinheiro com o caixa fechado passa a mostrar "O dinheiro desta comanda não
+entrou na conferência do caixa." (item 1.293).
+
+- **Ordem:** depois da 003486 (clube), da 003483 e da 003539. App e migração na mesma janela, com o app parado. Fora dela, com o app
+  novo e sem a migração, o botão não aparece e fechar sem forma é recusado; a tela antiga continua como está.
+- **Trava curta:** troca a regra das formas em `comandas`. Se passar de 10 segundos, a migração desiste sem mudar nada: rode de novo.
+- **Depois:** o passo 297 do pós-voo tem de dar "ok".
+- **Quadro de formas e ticket médio:** a comanda sem cobrança fica fora dos dois.
+- **ACL do corte:** muda (uma rotina nova, só de dentro do banco). Regere na Etapa 4.
+- **Voltar atrás:** na janela, com o app parado: `docs/deploy/rollback/20261124003560-desfaz-concluir-sem-cobranca.sql`, ANTES do da 003539, do da
+  003486, do da 003483 e do da 003465. As comandas já concluídas continuam fechadas com zero, sem dizer quem cobriu; o uso do clube e a sessão do
+  pacote seguem registrados.
+
 ### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)
 
 Falha alta fechada: todo estabelecimento novo ganhava 7 dias, sem limite por pessoa. Agora a mesma conta ou o mesmo e-mail

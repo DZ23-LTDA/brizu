@@ -27,7 +27,8 @@ import {
   TEXTOS_DA_GORJETA,
   type ParteDaGorjeta,
 } from "@/lib/financeiro/gorjetas";
-import { caixaEstaFechado } from "@/lib/financeiro/turnos-do-caixa";
+import { lerDevolucoes } from "@/lib/financeiro/devolver-no-balcao";
+import { caixaEstaFechado, DINHEIRO_FORA_DO_CAIXA } from "@/lib/financeiro/turnos-do-caixa";
 import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 import { mensagemDoErro, mensagemDoMotivo } from "@/lib/financeiro/comanda-acoes";
 import { contaComOnline, lerPagoOnline } from "@/lib/financeiro/pago-online-na-comanda";
@@ -438,6 +439,16 @@ function ComandaDetail({
     networkMode: "always",
   });
 
+  // o serviço que o clube ou o pacote já pagou não vira item. Sem resposta, a tela fica como sempre: quem recusa é o banco
+  const semValor = itensCarregados && items.every((i) => i.total_cents === 0);
+  const { data: quemCobre } = useQuery({
+    enabled: temAtendimento && semValor,
+    queryKey: ["comanda-coberta", shopId, comandaId, acesso],
+    queryFn: async () => (await lerDevolucoes(comandaId)).cobertaPor,
+    staleTime: 0,
+  });
+  const coberta = temAtendimento && semValor ? (quemCobre ?? null) : null;
+
   // a mesma regra que o banco aplica ao fechar. Sem resposta, a tela segue: quem recusa é o banco
   const { data: podeEncerrar } = useQuery({
     enabled: comanda?.status === "open",
@@ -580,7 +591,7 @@ function ComandaDetail({
   const pagoOnline = items.some((i) => i.kind === "service") ? (online.data?.centavos ?? 0) : 0;
   // enquanto não se sabe o que já foi pago, o botão não mostra valor nenhum
   const conta = temAtendimento && !online.isSuccess ? null : contaComOnline(previsto, pagoOnline);
-  const semFalta = pagoOnline > 0 && conta?.falta === 0;
+  const semFalta = coberta !== null || (pagoOnline > 0 && conta?.falta === 0);
   const falta = conta?.falta ?? contaDoBanco?.falta ?? null;
   // com cupom e uma forma só, a tela não sabe a conta: não promete troco nem total
   const venda: Formas | null = semFalta
@@ -601,10 +612,15 @@ function ComandaDetail({
     const dividida = partes && !semFalta ? formasDasPartes(partes, falta) : null;
     if (dividida && "erro" in dividida) return toast.error(dividida.erro);
     if (!payment && !semFalta && !dividida) return toast.error("Selecione a forma de pagamento");
-    if (!items.length) return toast.error("Adicione ao menos um item");
+    if (!items.length && !coberta) return toast.error("Adicione ao menos um item");
     const comGorjeta = gorjetasDasPartes(gorjetas);
     if ("erro" in comGorjeta) return toast.error(comGorjeta.erro);
     if (troco && "falta" in troco) return toast.error(faltaEmDinheiro(troco.falta));
+    const code = coberta ? "" : couponCode.trim();
+    // desconto ilegível não vira "sem desconto" em silêncio: a comanda não fecha até corrigir.
+    // Com cupom o campo fica travado e quem calcula o desconto é o servidor.
+    const lido = coberta ? 0 : (centavosDoCampo(discount) ?? 0);
+    if (!code && Number.isNaN(lido)) return toast.error(`Desconto: ${AVISO_FORMATO_REAIS}`);
     setClosing(true);
     if (recebeDinheiro && !sabeQueOCaixaEstaFechado && (await caixaEstaFechado(shopId))) {
       setClosing(false);
@@ -619,14 +635,6 @@ function ComandaDetail({
      * pagamento; quem decide valor, desconto e lançamento no caixa é o servidor,
      * e os quatro passos desfazem juntos se um falhar.
      */
-    const code = couponCode.trim();
-    // desconto ilegível não vira "sem desconto" em silêncio: a comanda não fecha até corrigir.
-    // Com cupom o campo fica travado e quem calcula o desconto é o servidor.
-    const lido = centavosDoCampo(discount) ?? 0;
-    if (!code && Number.isNaN(lido)) {
-      setClosing(false);
-      return toast.error(`Desconto: ${AVISO_FORMATO_REAIS}`);
-    }
     const manual = Number.isFinite(lido) ? lido : 0;
     const { data, error } = await supabase.rpc(
       "dz23_close_comanda" as never,
@@ -680,6 +688,15 @@ function ComandaDetail({
       void qc.invalidateQueries({ queryKey: ["comanda-online", shopId, comandaId] });
       return toast.error(TEXTOS_DO_ONLINE.mudou);
     }
+    // entrou um item, ou o clube deixou de cobrir, com a tela aberta
+    if (!res?.ok && coberta) {
+      for (const lista of ["comanda-items", "comanda-coberta"]) {
+        void qc.invalidateQueries({ queryKey: [lista, shopId, comandaId] });
+      }
+      if (res?.reason !== "comanda_nao_esta_aberta") {
+        return toast.error("A comanda mudou. Confira o que falta receber.");
+      }
+    }
     if (!res?.ok) {
       const motivos: Record<string, string> = {
         comanda_nao_encontrada: "Comanda não encontrada.",
@@ -695,6 +712,8 @@ function ComandaDetail({
       toast.warning(
         `Comanda fechada sem desconto: ${CUPOM_RECUSADO[res.coupon_error] ?? "não foi possível aplicar esse cupom"}.`,
       );
+    } else if (coberta) {
+      toast.success("Comanda concluída sem cobrança.");
     } else {
       toast.success(
         `Comanda fechada: ${fmt(res.total_cents)}` +
@@ -711,7 +730,7 @@ function ComandaDetail({
       res.total_cents > 0 &&
       res.cash_linked === false
     ) {
-      toast.warning("O dinheiro desta comanda não entrou na conferência do caixa.");
+      toast.warning(DINHEIRO_FORA_DO_CAIXA);
     }
 
     qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
@@ -926,51 +945,57 @@ function ComandaDetail({
             </Button>
           </div>
 
-          <div className="border-t pt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-            {semFalta || partes ? null : (
+          {coberta ? (
+            <p className="border-t pt-4 text-sm">
+              O {coberta} do cliente já cobre este atendimento. Nada a receber.
+            </p>
+          ) : (
+            <div className="border-t pt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+              {semFalta || partes ? null : (
+                <div>
+                  <label htmlFor="comanda-pagamento" className="text-xs text-muted-foreground">
+                    Forma de pagamento
+                  </label>
+                  <Select value={payment} onValueChange={setPayment}>
+                    <SelectTrigger id="comanda-pagamento">
+                      <SelectValue placeholder="Selecionar…" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {FORMAS_DO_BALCAO.map((f) => (
+                        <SelectItem key={f} value={f}>
+                          {rotuloMetodoPagamento(f)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
               <div>
-                <label htmlFor="comanda-pagamento" className="text-xs text-muted-foreground">
-                  Forma de pagamento
+                <label htmlFor="comanda-desconto" className="text-xs text-muted-foreground">
+                  Desconto R$
                 </label>
-                <Select value={payment} onValueChange={setPayment}>
-                  <SelectTrigger id="comanda-pagamento">
-                    <SelectValue placeholder="Selecionar…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {FORMAS_DO_BALCAO.map((f) => (
-                      <SelectItem key={f} value={f}>
-                        {rotuloMetodoPagamento(f)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <CampoDeReais
+                  id="comanda-desconto"
+                  value={discount}
+                  onValueChange={setDiscount}
+                  disabled={couponCode.trim().length > 0}
+                />
               </div>
-            )}
-            <div>
-              <label htmlFor="comanda-desconto" className="text-xs text-muted-foreground">
-                Desconto R$
-              </label>
-              <CampoDeReais
-                id="comanda-desconto"
-                value={discount}
-                onValueChange={setDiscount}
-                disabled={couponCode.trim().length > 0}
-              />
+              <div>
+                <label htmlFor="comanda-cupom" className="text-xs text-muted-foreground">
+                  Cupom
+                </label>
+                <Input
+                  id="comanda-cupom"
+                  value={couponCode}
+                  onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+                  placeholder="Ex.: VOLTA10"
+                  autoCapitalize="characters"
+                />
+              </div>
             </div>
-            <div>
-              <label htmlFor="comanda-cupom" className="text-xs text-muted-foreground">
-                Cupom
-              </label>
-              <Input
-                id="comanda-cupom"
-                value={couponCode}
-                onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
-                placeholder="Ex.: VOLTA10"
-                autoCapitalize="characters"
-              />
-            </div>
-          </div>
-          {couponCode.trim().length > 0 && (
+          )}
+          {!coberta && couponCode.trim().length > 0 && (
             <p className="text-xs text-muted-foreground">
               O desconto do cupom é calculado no servidor ao fechar a comanda.
             </p>
@@ -1088,11 +1113,13 @@ function ComandaDetail({
               ) : (
                 <CheckCircle2 className="h-4 w-4 mr-1" />
               )}
-              {conta === null
-                ? "Fechar comanda"
-                : pagoOnline > 0
-                  ? `Fechar comanda (receber ${fmt(conta.falta)})`
-                  : `Fechar comanda (${fmt(conta.falta)})`}
+              {coberta
+                ? "Concluir sem cobrança"
+                : conta === null
+                  ? "Fechar comanda"
+                  : pagoOnline > 0
+                    ? `Fechar comanda (receber ${fmt(conta.falta)})`
+                    : `Fechar comanda (${fmt(conta.falta)})`}
             </Button>
           </div>
         </>

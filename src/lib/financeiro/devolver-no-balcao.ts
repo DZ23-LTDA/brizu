@@ -145,6 +145,9 @@ export async function lerDevolucoes(comandaId: string) {
       entregue: boolean | null;
     }[];
     nao_corrige: NaoCorrige | null;
+    /** as duas: ausentes = banco sem a 20261124003560 */
+    coberta_por?: "clube" | "pacote" | null;
+    fora_do_caixa?: boolean;
     correcoes:
       | { antes: Formas; depois: Formas; feita_em: string; feita_por: string | null }[]
       | null;
@@ -164,6 +167,8 @@ export async function lerDevolucoes(comandaId: string) {
       }),
     ),
     naoCorrige: r.nao_corrige,
+    cobertaPor: r.coberta_por ?? null,
+    foraDoCaixa: r.fora_do_caixa ?? false,
     correcoes: (r.correcoes ?? []).map(
       (c): CorrecaoDeForma => ({
         antes: c.antes,

@@ -280,6 +280,8 @@ const USUARIO = new Map([
   // caixa-e-item-conferidos: caixa só pelas funções, item com conta que fecha e preço mudado no
   // balcão registrado para a gestão (20261124003372)
   ["tests/sql/caixa-e-item-conferidos.sql", "supabase_admin"],
+  // concluir-sem-cobranca: a comanda que o clube ou o pacote cobre fecha com zero, por papel (20261124003560), via authenticator
+  ["tests/sql/concluir-sem-cobranca.sql", "supabase_admin"],
   // passar-o-turno: conta, passa e confere o caixa como cada papel, com session_user authenticator (20261124003539)
   ["tests/sql/passar-o-turno.sql", "supabase_admin"],
   // excluir-cadastro-usado-em-comanda: serviço e produto vendidos saem do cadastro sem mudar a venda

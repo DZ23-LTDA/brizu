@@ -34,6 +34,7 @@ export function FormasRecebidas({
   naoCorrige,
   correcoes,
   fuso,
+  aviso = null,
   corrigir,
   aoCorrigir,
 }: {
@@ -43,6 +44,7 @@ export function FormasRecebidas({
   correcoes: CorrecaoDeForma[];
   /** o relógio do estabelecimento (shops.timezone) */
   fuso: string;
+  aviso?: string | null;
   corrigir: (formas: Formas) => Promise<CorrecaoFeita>;
   /** depois de cada tentativa, com ou sem sucesso: hora de reler o banco */
   aoCorrigir: (corrigiu: boolean) => void;
@@ -81,6 +83,7 @@ export function FormasRecebidas({
           </li>
         ))}
       </ul>
+      {aviso ? <p className="text-sm">{aviso}</p> : null}
       {naoCorrige ? (
         <p className="text-xs text-muted-foreground">{naoCorrige}</p>
       ) : (

@@ -13,6 +13,8 @@ const ROTULOS: Record<string, string> = {
   other: "Outro",
   online: "Pago online",
   varias: "Mais de uma forma",
+  clube: "Clube",
+  pacote: "Pacote",
 };
 
 export function rotuloMetodoPagamento(metodo: string | null | undefined): string {

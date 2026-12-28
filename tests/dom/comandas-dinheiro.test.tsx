@@ -355,6 +355,20 @@ describe("Comandas: dinheiro com o caixa fechado (item 1.293)", () => {
     expect(mocks.aviso).not.toHaveBeenCalled();
   });
 
+  it("desconto ilegível: corrige primeiro, sem falar do caixa", async () => {
+    mocks.caixas = ["fechado"];
+    renderizar();
+    fireEvent.change(await screen.findByLabelText("Desconto R$"), { target: { value: "12abc" } });
+    await waitFor(() => expect(screen.getAllByText("Corte").length).toBeGreaterThan(0));
+    fireEvent.change(selectDePagamento(), { target: { value: "cash" } });
+    fireEvent.click(screen.getByRole("button", { name: /fechar comanda/i }));
+    await waitFor(() =>
+      expect(mocks.erro).toHaveBeenCalledWith(expect.stringMatching(/^Desconto: /)),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(fechamentos()).toHaveLength(0);
+  });
+
   it("'Abrir o caixa' abre ali mesmo, sem perder o que foi digitado, e não fecha sozinho", async () => {
     mocks.caixas = ["fechado", "aberto"];
     mocks.respostas.brizu_abrir_caixa = { data: { ok: true, id: "caixa-1" }, error: null };

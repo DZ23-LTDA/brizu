@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   segurar: Promise.resolve(),
   podeEncerrar: { data: true, error: null } as { data: boolean | null; error: unknown },
   leituras: 0,
+  /** quem cobre a comanda sem item; ausente = não respondeu nada sobre isso */
+  coberta: undefined as undefined | null | "clube" | "pacote" | "falha",
   erro: vi.fn(),
   aviso: vi.fn(),
   sucesso: vi.fn(),
@@ -90,6 +92,14 @@ vi.mock("@/integrations/supabase/client", () => ({
         return mocks.segurar.then(() => mocks.online);
       }
       if (nome === "brizu_pode_encerrar") return Promise.resolve(mocks.podeEncerrar);
+      if (nome === "brizu_devolucoes_da_comanda" && mocks.coberta !== undefined) {
+        return mocks.coberta === "falha"
+          ? Promise.resolve({ data: null, error: { message: "rede" } })
+          : Promise.resolve({
+              data: { devolucoes: [], formas: [], coberta_por: mocks.coberta },
+              error: null,
+            });
+      }
       if (nome === "brizu_turnos_do_caixa") {
         return Promise.resolve({ data: { turnos: [{ aberto: true }] }, error: null });
       }
@@ -184,6 +194,7 @@ beforeEach(() => {
   mocks.itens = [{ kind: "service", total: 5000 }];
   mocks.online = pago(2000);
   mocks.leituras = 0;
+  mocks.coberta = undefined;
   mocks.segurar = Promise.resolve();
   mocks.podeEncerrar = { data: true, error: null };
   mocks.fechar.mockReset().mockReturnValue(fechou());
@@ -192,6 +203,71 @@ beforeEach(() => {
   mocks.sucesso.mockReset();
 });
 afterEach(cleanup);
+
+describe("Comanda sem cobrança: clube e pacote (item 1.297)", () => {
+  const concluir = () => screen.findByRole("button", { name: "Concluir sem cobrança" });
+  beforeEach(() => {
+    mocks.itens = [];
+    mocks.online = pago(0);
+    mocks.comanda = { ...mocks.comanda, total_cents: 0 };
+    mocks.fechar.mockReturnValue(fechou({ total_cents: 0, cash_linked: false }));
+  });
+
+  it.each([
+    ["clube", "O clube do cliente já cobre este atendimento. Nada a receber."],
+    ["pacote", "O pacote do cliente já cobre este atendimento. Nada a receber."],
+  ] as const)("%s: diz quem cobre, não pede forma e conclui", async (coberta, frase) => {
+    mocks.coberta = coberta;
+    abrir();
+    const botao = await concluir();
+    expect(screen.getByText(frase)).toBeTruthy();
+    expect(selectDePagamento()).toBeUndefined();
+    expect(screen.queryByLabelText("Desconto R$")).toBeNull();
+    expect(screen.queryByLabelText("Cupom")).toBeNull();
+    fireEvent.click(botao);
+    await waitFor(() =>
+      expect(mocks.sucesso).toHaveBeenCalledWith("Comanda concluída sem cobrança."),
+    );
+    const fechamentos = mocks.fechar.mock.calls.filter(([nome]) => nome === "dz23_close_comanda");
+    expect(fechamentos).toHaveLength(1);
+    expect(fechamentos[0]![1]).toMatchObject({
+      _payment_method: null,
+      _discount_cents: 0,
+      _coupon_code: null,
+    });
+    expect(mocks.erro).not.toHaveBeenCalled();
+  });
+
+  it.each([[null], ["falha"]] as const)(
+    "ninguém cobre, ou a leitura falha (%s): a de sempre",
+    async (c) => {
+      mocks.coberta = c;
+      abrir();
+      await botaoFechar(/fechar comanda/i);
+      await waitFor(() => expect(selectDePagamento()).toBeTruthy());
+      expect(screen.queryByRole("button", { name: "Concluir sem cobrança" })).toBeNull();
+    },
+  );
+
+  it("com o item de um acompanhante, cobra como sempre", async () => {
+    mocks.coberta = "clube";
+    mocks.itens = [{ kind: "service", total: 3000 }];
+    abrir();
+    await botaoFechar(/fechar comanda/i);
+    expect(selectDePagamento()).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Concluir sem cobrança" })).toBeNull();
+  });
+
+  it("entrou um item no meio: o banco recusa, e a tela relê para cobrar", async () => {
+    mocks.coberta = "clube";
+    mocks.fechar.mockReturnValue(fechou({ ok: false, reason: "forma_de_pagamento_invalida" }));
+    abrir();
+    fireEvent.click(await concluir());
+    await waitFor(() =>
+      expect(mocks.erro).toHaveBeenCalledWith("A comanda mudou. Confira o que falta receber."),
+    );
+  });
+});
 
 describe("Comanda: o que já foi pago online", () => {
   it("mostra total, pago e falta, e fecha mandando o que mostrou", async () => {
