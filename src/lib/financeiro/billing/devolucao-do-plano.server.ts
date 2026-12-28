@@ -588,7 +588,7 @@ async function avisarQuemPagou(d: Devolucao): Promise<void> {
     saiu =
       !a ||
       (await avisarPessoa(
-        a.user_id,
+        { userId: a.user_id, shopId: d.shop_id },
         textoDaDevolucao(d, a.shops?.name ?? null, a.current_period_end),
         "devolucao_do_plano",
       ));
@@ -617,7 +617,7 @@ async function avisarQueNaoChegou(d: Devolucao): Promise<void> {
   const saiu =
     !!a &&
     (await avisarPessoa(
-      a.user_id,
+      { userId: a.user_id, shopId: d.shop_id },
       {
         assunto: "A devolução da sua assinatura do Brizu não chegou",
         mensagem: `A devolução de ${formatBRLCents(d.valor_cents)} que avisamos não foi aceita pelo banco, e o valor não voltou para você. Nossa equipe já foi avisada.`,

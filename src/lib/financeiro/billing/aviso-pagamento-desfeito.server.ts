@@ -96,12 +96,19 @@ async function avisarResponsavel(shopId: string, motivo: MotivoDoRegistro): Prom
     .maybeSingle();
   if (error) return false;
   if (!loja?.owner_id) return true;
-  return avisarPessoa(loja.owner_id, textoDoAviso(motivo, loja.name), "pagamento_desfeito");
+  return avisarPessoa(
+    { userId: loja.owner_id, shopId },
+    textoDoAviso(motivo, loja.name),
+    "pagamento_desfeito",
+  );
 }
 
-/** E-mail e push de cobrança para uma pessoa. Verdadeiro se um dos dois chegou ao provedor. */
+/**
+ * E-mail e push de cobrança para uma pessoa. Verdadeiro se um dos dois chegou ao provedor. Sem estabelecimento (já
+ * excluído), o push abre o início do aplicativo.
+ */
 export async function avisarPessoa(
-  userId: string,
+  { userId, shopId }: { userId: string; shopId: string | null },
   { assunto, mensagem }: { assunto: string; mensagem: string },
   tipo: string,
 ): Promise<boolean> {
@@ -128,7 +135,7 @@ export async function avisarPessoa(
     const push = await sendPushToUser(userId, {
       title: assunto,
       body: "Veja o que mudou e o que continua funcionando.",
-      url: linkParaATelaDaLoja(shopId, "assinaturas"),
+      url: shopId ? linkParaATelaDaLoja(shopId, "assinaturas") : "/app",
     });
     return entregou || push.sent > 0;
   } catch {

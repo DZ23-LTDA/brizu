@@ -41,6 +41,7 @@ const estado = vi.hoisted(() => ({
   emails: [] as Array<{ to: string; subject: string; text: string }>,
   emailFalha: false,
   pushFalha: false,
+  pushes: [] as Array<{ para: string; url?: string }>,
   estornadaEm: {} as Record<string, number>,
   conferirPerdidas: (() => []) as (a: Record<string, unknown>) => Record<string, unknown>[],
 }));
@@ -72,8 +73,9 @@ vi.mock("@/lib/email/send.server", () => ({
   },
 }));
 vi.mock("@/lib/infra/push.server", () => ({
-  sendPushToUser: async () => {
+  sendPushToUser: async (para: string, { url }: { url?: string }) => {
     if (estado.pushFalha) throw new Error("push_delivery_partial_or_unknown");
+    estado.pushes.push({ para, url });
     return { sent: 0 };
   },
 }));
@@ -362,6 +364,7 @@ beforeEach(() => {
     emails: [],
     emailFalha: false,
     pushFalha: false,
+    pushes: [],
     estornadaEm: {},
     conferirPerdidas: () => [],
   });
@@ -537,6 +540,15 @@ describe("cartão: estorno", () => {
 });
 
 describe("aviso à responsável", () => {
+  it("o push sai para ela e abre a assinatura do estabelecimento certo", async () => {
+    assinar("sub_1", { loja: "loja-1", dona: "ana" });
+    estornar("ch_sub_1_0");
+    await avisarEstorno("ch_sub_1_0");
+    expect(estado.pushes).toEqual([
+      { para: "ana", url: "/escolher-contexto?loja=loja-1&tela=assinaturas" },
+    ]);
+  });
+
   it("o push falha depois do e-mail enviado: o e-mail não se repete", async () => {
     assinar("sub_1", { loja: "loja-1", dona: "ana" });
     estornar("ch_sub_1_0");

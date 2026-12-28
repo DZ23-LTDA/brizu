@@ -31,6 +31,7 @@ const estado = vi.hoisted(() => ({
   consultaFalha: null as null | "estornos" | "pagamento",
   aoReservar: null as null | (() => unknown),
   emails: [] as { to: string; subject: string; text: string }[],
+  pushes: [] as (string | undefined)[],
 }));
 
 const foraDoAr = () => Object.assign(new Error("fora do ar"), { type: "StripeConnectionError" });
@@ -77,7 +78,12 @@ vi.mock("@/lib/email/send.server", () => ({
     return { ok: true };
   },
 }));
-vi.mock("@/lib/infra/push.server", () => ({ sendPushToUser: async () => ({ sent: 0 }) }));
+vi.mock("@/lib/infra/push.server", () => ({
+  sendPushToUser: async (_para: string, { url }: { url?: string }) => {
+    estado.pushes.push(url);
+    return { sent: 0 };
+  },
+}));
 // o código segue o de verdade; aqui só se conta quem foi chamado e o que devolveu
 vi.mock("@/lib/financeiro/estorno-do-painel.server", { spy: true });
 vi.mock("@/lib/financeiro/billing/devolucao-do-plano.server", { spy: true });
@@ -249,6 +255,7 @@ beforeEach(() => {
     consultaFalha: null,
     aoReservar: null,
     emails: [],
+    pushes: [],
     sub: {
       id: "sub_1",
       status: "active",
@@ -541,6 +548,17 @@ describe("o que acontece com o plano", () => {
     expect(estado.sub.status).toBe("canceled");
     expect(loja().plan_status).toBe("canceled");
     expect(estado.emails[0]!.text).toContain("atender os horários já marcados");
+    expect(estado.pushes).toEqual([`/escolher-contexto?loja=${LOJA}&tela=assinaturas`]);
+  });
+
+  it("o estabelecimento já foi excluído: o aviso sai e abre o início do aplicativo", async () => {
+    estado.cancelarFalha = true;
+    await parte({ escolha: "encerrar" });
+    estado.cancelarFalha = false;
+    devolucoes()[0]!.shop_id = null;
+    await conferir();
+    expect(estado.emails).toHaveLength(1);
+    expect(estado.pushes).toEqual(["/app"]);
   });
 
   it("'fim do período': só desliga a renovação", async () => {
