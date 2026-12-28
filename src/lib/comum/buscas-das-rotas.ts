@@ -11,6 +11,7 @@ import {
   semAusentes,
   textoOpcional,
   uuidOpcional,
+  uuidOuAusente,
 } from "@/lib/comum/validar-busca";
 
 /** /blog: como z.string().optional().catch(""): ausente segue ausente; outro tipo vira "". */
@@ -53,4 +54,9 @@ export const buscaDoContato = esquemaDeBusca((b) =>
 /** /admin/atendimento: conversa aberta, como UUID. */
 export const buscaDoAtendimento = esquemaDeBusca((b) =>
   semAusentes({ conversation: uuidOpcional("conversation", b.conversation) }, b),
+);
+
+/** /platform/entrar-na-conta: a pessoa ou o estabelecimento, como UUID; fora disso vira ausente. */
+export const buscaDoSuporte = esquemaDeBusca((b) =>
+  semAusentes({ usuario: uuidOuAusente(b.usuario), loja: uuidOuAusente(b.loja) }, b),
 );

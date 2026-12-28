@@ -94,6 +94,11 @@ export function uuidOpcional(campo: string, valor: unknown): string | undefined 
   throw new ErroDeBusca(campo, "não é um UUID");
 }
 
+/** Como z.string().uuid().optional().catch(undefined): o que não é UUID vira ausente, sem erro. */
+export function uuidOuAusente(valor: unknown): string | undefined {
+  return typeof valor === "string" && UUID.test(valor) ? valor : undefined;
+}
+
 /** Como z.string().max(maximo).optional(): ausente passa; outro tipo ou longo lança. */
 export function textoOpcional(campo: string, valor: unknown, maximo: number): string | undefined {
   if (valor === undefined) return undefined;

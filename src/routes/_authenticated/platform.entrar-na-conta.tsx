@@ -6,13 +6,13 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { z } from "zod";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createSupabaseClient } from "@/integrations/supabase/client";
+import { buscaDoSuporte } from "@/lib/comum/buscas-das-rotas";
 import { limparAbaDoSuporte, marcarAbaDoSuporte } from "@/lib/conta/aba-do-suporte";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { privatePageMeta } from "@/lib/conteudo/seo";
@@ -23,10 +23,7 @@ import {
 } from "@/lib/plataforma/suporte-na-conta.functions";
 
 export const Route = createFileRoute("/_authenticated/platform/entrar-na-conta")({
-  validateSearch: z.object({
-    usuario: z.string().uuid().optional().catch(undefined),
-    loja: z.string().uuid().optional().catch(undefined),
-  }),
+  validateSearch: buscaDoSuporte,
   head: () => privatePageMeta("Entrar na conta · Plataforma Brizu"),
   component: EntrarNaContaPage,
 });

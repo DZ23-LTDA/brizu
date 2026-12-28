@@ -8,6 +8,7 @@ import {
   buscaDoBlog,
   buscaDoCheckout,
   buscaDoContato,
+  buscaDoSuporte,
 } from "@/lib/comum/buscas-das-rotas";
 import { catalogSearchSchema, marketplaceSearchSchema } from "@/lib/marketplace/search-params";
 import { diaDaBuscaOuVazio } from "@/lib/loja/tem-horario-pagina";
@@ -56,6 +57,10 @@ const ZOD = {
       .catch(undefined),
   }),
   atendimento: z.object({ conversation: z.string().uuid().optional() }),
+  suporte: z.object({
+    usuario: z.string().uuid().optional().catch(undefined),
+    loja: z.string().uuid().optional().catch(undefined),
+  }),
 };
 
 // Os novos: os MESMOS objetos que as rotas usam (src/lib/comum/buscas-das-rotas.ts).
@@ -66,6 +71,7 @@ const NOVO = {
   checkout: buscaDoCheckout,
   contato: buscaDoContato,
   atendimento: buscaDoAtendimento,
+  suporte: buscaDoSuporte,
 };
 
 const UUID_OK = "3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e";
@@ -137,6 +143,7 @@ const CAMPOS: Record<keyof typeof ZOD, string[]> = {
   checkout: ["plan", "cycle", "shop_id"],
   contato: ["assunto", "loja"],
   atendimento: ["conversation"],
+  suporte: ["usuario", "loja"],
 };
 
 type Saida = { ok: true; valor: unknown } | { ok: false };
