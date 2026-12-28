@@ -14,6 +14,7 @@ import { RamosDaTelaProvider } from "@/hooks/use-texto-do-ramo";
 import { textoDoRecibo, type ComandaDoRecibo } from "@/lib/financeiro/recibo-da-comanda";
 import { textoDoRamo } from "@/lib/loja/ramos";
 
+const BAIXANDO = "O PDF está sendo baixado. Se não aparecer nos arquivos baixados, toque de novo.";
 const ID = "abcdef12-0000-4000-8000-000000000000";
 const COMANDA = {
   id: ID,
@@ -314,9 +315,7 @@ describe("arquivo PDF do recibo", () => {
     expect(pdf.startsWith("%PDF-1.4")).toBe(true);
     expect(pdf).toContain("/Courier");
     expect(pdf).not.toContain("/Helvetica");
-    expect(toast.success).toHaveBeenCalledWith(
-      "PDF baixado. Procure nos arquivos baixados do aparelho.",
-    );
+    expect(toast.success).toHaveBeenCalledWith(BAIXANDO);
   });
 
   it("compartilhar: entrega o arquivo ao aparelho e não baixa nada", async () => {
@@ -340,7 +339,7 @@ describe("arquivo PDF do recibo", () => {
     fireEvent.click(await botao("Compartilhar PDF"));
     await vi.waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith(
-        "Este aparelho não compartilha arquivos. O PDF foi baixado.",
+        `Este aparelho não compartilha arquivos. ${BAIXANDO}`,
       ),
     );
     expect(share).not.toHaveBeenCalled();
@@ -366,9 +365,7 @@ describe("arquivo PDF do recibo", () => {
     abrir();
     fireEvent.click(await botao("Compartilhar PDF"));
     await vi.waitFor(() =>
-      expect(toast.success).toHaveBeenCalledWith(
-        "Não foi possível compartilhar. O PDF foi baixado.",
-      ),
+      expect(toast.success).toHaveBeenCalledWith(`Não foi possível compartilhar. ${BAIXANDO}`),
     );
     expect(cliques).toHaveLength(1);
   });

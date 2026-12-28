@@ -9,10 +9,13 @@ import { baixarPdf, compartilharPdf, type ResultadoDoArquivo } from "@/lib/comum
 import { pdfDoCupom, type CupomDoPdf } from "@/lib/comum/cupom-pdf";
 import { guardarPapel, lerPapel, PAPEIS, type Papel } from "@/lib/comum/papel-do-cupom";
 
+// o navegador não avisa se o download aconteceu: o texto não afirma que o arquivo chegou
+const BAIXANDO = "O PDF está sendo baixado. Se não aparecer nos arquivos baixados, toque de novo.";
+
 const AVISOS_DO_PDF: Record<Exclude<ResultadoDoArquivo, "compartilhado" | "cancelado">, string> = {
-  baixado: "PDF baixado. Procure nos arquivos baixados do aparelho.",
-  "sem-compartilhar": "Este aparelho não compartilha arquivos. O PDF foi baixado.",
-  "falhou-compartilhar": "Não foi possível compartilhar. O PDF foi baixado.",
+  baixado: BAIXANDO,
+  "sem-compartilhar": `Este aparelho não compartilha arquivos. ${BAIXANDO}`,
+  "falhou-compartilhar": `Não foi possível compartilhar. ${BAIXANDO}`,
   "no-app": "No aplicativo ainda não dá para salvar o PDF. Abra o Brizu no navegador.",
 };
 

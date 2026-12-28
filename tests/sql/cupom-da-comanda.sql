@@ -2,6 +2,7 @@
 --   * equipe: dona, sócia, administradora e gerente, qualquer dia; recepção, só a comanda fechada no dia; profissional
 --     (do atendimento ou não), ex-membro, outra loja, cliente, estranho, suporte da plataforma e visitante, nada;
 --   * cliente: só a conta que fez o agendamento; quem herdou o número e a equipe não passam por essa porta;
+--   * conta só de WhatsApp: no aparelho de quem herdou o número o recibo antigo não abre (brizu_sessao_ve, 003479);
 --   * o cupom da equipe leva só o primeiro nome do cliente; o do cliente não leva nome;
 --   * comanda aberta não tem cupom; o corpo único não é executável por nenhum papel da API.
 -- Cada leitura entra com a identidade da pessoa do zero (papel e token) e volta antes da próxima.
@@ -188,6 +189,59 @@ BEGIN
     PERFORM pg_temp.igual('primeiro nome de "' || c.nome || '"',
       pg_temp.equipe('dona', 'de_hoje') ->> 'cliente', c.esperado);
   END LOOP;
+END $$;
+
+-- conta só de WhatsApp cujo número trocou de dono: é a MESMA conta que agendou, em outro aparelho
+CREATE FUNCTION pg_temp.na_sessao(_sessao uuid, _sql text) RETURNS text LANGUAGE plpgsql AS $f$
+DECLARE v text;
+BEGIN
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', pg_temp.id('wa'), 'role', 'authenticated', 'session_id', _sessao)::text, true);
+  EXECUTE 'SET LOCAL SESSION AUTHORIZATION authenticator';
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  BEGIN
+    EXECUTE _sql INTO v;
+  EXCEPTION WHEN OTHERS THEN v := SQLSTATE;
+  END;
+  RESET ROLE;
+  RESET SESSION AUTHORIZATION;
+  PERFORM set_config('request.jwt.claims', '', true);
+  RETURN v;
+END $f$;
+
+DO $$
+DECLARE
+  v_wa constant uuid := gen_random_uuid();
+  s_dela constant uuid := gen_random_uuid();
+  s_dele constant uuid := gen_random_uuid();
+  v_loja uuid; v_ficha uuid; v_ag uuid; v_sql text;
+BEGIN
+  SELECT id INTO v_loja FROM ids WHERE nome = 'loja';
+  INSERT INTO ids VALUES ('wa', v_wa);
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO auth.users (id, email, email_confirmed_at, phone, phone_confirmed_at, created_at)
+  VALUES (v_wa, 'wa_5511933300537@dz23.local', now(), '5511933300537', now(), now() - interval '1 year');
+  INSERT INTO public.clients (shop_id, name, phone, auth_user_id, created_at)
+  VALUES (v_loja, 'Ela', '11933300537', v_wa, now() - interval '200 days') RETURNING id INTO v_ficha;
+  INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status,
+                                   price, agendado_por, created_at)
+  VALUES (v_loja, gen_random_uuid(), gen_random_uuid(), v_ficha, now() - interval '30 hours',
+          now() - interval '29 hours', 'completed', 80, v_wa, now() - interval '2 days') RETURNING id INTO v_ag;
+  INSERT INTO public.comandas (shop_id, appointment_id, client_id, status, payment_method, total_cents, closed_at)
+  VALUES (v_loja, v_ag, v_ficha, 'closed', 'pix', 8000, now() - interval '1 day');
+  INSERT INTO auth.sessions (id, user_id, created_at, updated_at, aal)
+  VALUES (s_dela, v_wa, now() - interval '1 year', now(), 'aal1'), (s_dele, v_wa, now() - interval '1 hour', now(), 'aal1');
+  SET LOCAL session_replication_role = origin;
+  PERFORM pg_temp.na_sessao(s_dela, format('SELECT public.brizu_reconhecer_aparelho(%L)::text', repeat('a', 64)));
+  PERFORM pg_temp.na_sessao(s_dele, format('SELECT public.brizu_reconhecer_aparelho(%L)::text', repeat('b', 64)));
+
+  -- sem os dois aparelhos registrados, o "não lê" abaixo passaria à toa
+  PERFORM pg_temp.igual('os dois aparelhos se apresentaram',
+    (SELECT count(*)::text FROM private.brizu_sessoes_do_aparelho WHERE session_id IN (s_dela, s_dele)), '2');
+
+  v_sql := format('SELECT (public.brizu_meu_recibo(%L) IS NOT NULL)::text', v_ag);
+  PERFORM pg_temp.igual('no aparelho dela o recibo abre', pg_temp.na_sessao(s_dela, v_sql), 'true');
+  PERFORM pg_temp.igual('quem herdou o número não lê o recibo antigo', pg_temp.na_sessao(s_dele, v_sql), 'false');
 END $$;
 
 DO $$
