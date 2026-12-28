@@ -3148,3 +3148,20 @@ select case
                and p.prosrc like '%brizu.ator_da_equipe%') as informam
       from (select to_regprocedure('public.brizu_plataforma_trocar_dona(uuid,uuid,uuid,uuid,text,text,text,text,text)')::oid as f) x
   ) passo253;
+
+-- 262) TRAVA: o histórico da equipe só sai pela rotina do servidor (20261124003523, roteiro item 1.262). Dá ERRO se falta a rotina
+--      ou o índice, ou se a API executa uma das duas funções. Tudo certo = uma linha "ok".
+select case
+         when rotina = 1 and abertas = 0 and dentro = 1 and indice = 1 then 'ok: só a dona e as sócias leem o histórico da equipe'
+         else ('BLOQUEADOR histórico da equipe: rotina=' || rotina || ' abertas=' || abertas || ' dentro=' || dentro || ' indice=' || indice)::int::text
+       end as resultado
+  from (
+    select count(f) as rotina,
+           count(f) filter (where has_function_privilege('anon', f, 'EXECUTE') or has_function_privilege('authenticated', f, 'EXECUTE')
+                               or not has_function_privilege('service_role', f, 'EXECUTE')) as abertas,
+           count(d) filter (where not has_function_privilege('anon', d, 'EXECUTE') and not has_function_privilege('authenticated', d, 'EXECUTE')
+                              and not has_function_privilege('service_role', d, 'EXECUTE')) as dentro,
+           (select count(*) from pg_index i where i.indexrelid = to_regclass('public.platform_audit_log_equipe_idx') and i.indisvalid) as indice
+      from (select to_regprocedure('public.brizu_historico_da_equipe(uuid,uuid,timestamptz,uuid)')::oid as f,
+                   to_regprocedure('private.brizu_quem_no_historico(uuid,uuid)')::oid as d) x
+  ) passo262;

@@ -4097,6 +4097,16 @@ acontece, e a pessoa lê que nada mudou e que pode tentar de novo.
 - **ACL do corte:** muda (uma função nova); o `reconciliar-acl-funcoes.sql` deste commit já a traz.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003515-desfaz-auditoria-da-equipe.sql`. Os registros ficam.
 
+### 1.262 O histórico da equipe em Acessos (migração 003523)
+
+A dona e as sócias veem quem entrou, saiu ou mudou de papel, quando e por quem. A administração não vê.
+
+- **Ordem:** depois da 003515, que grava os registros, e antes do app.
+- **Depois da migração:** o passo 262 do `pos-voo-migracoes.sql` responde "ok".
+- **Depois do app:** entre como dona em Acessos. O cartão "Histórico da equipe" diz desde que dia as mudanças são registradas.
+- **ACL do corte:** muda (uma função nova); o `reconciliar-acl-funcoes.sql` deste commit já a traz.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003523-desfaz-historico-da-equipe.sql`. Nenhum registro se perde.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

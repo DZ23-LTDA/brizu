@@ -42,6 +42,7 @@ vi.mock("@/lib/loja/shop-access.functions", () => ({
   convitesDaEquipe: "convites",
   cancelarConvite: "cancelar",
 }));
+vi.mock("@/components/admin/historico-da-equipe", () => ({ HistoricoDaEquipe: () => null }));
 vi.mock("@/lib/loja/membros-da-loja.functions", () => ({ contatosDosMembros: "contatos" }));
 vi.mock("@/hooks/use-active-shop", () => ({ useActiveShop: () => ({ shop: mocks.shop }) }));
 vi.mock("sonner", () => ({ toast: mocks.toast }));

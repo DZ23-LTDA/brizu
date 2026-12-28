@@ -19098,6 +19098,15 @@ export type Database = {
         Args: { _actor_id: string; _professional_id: string; _shop_id: string }
         Returns: string
       }
+      brizu_historico_da_equipe: {
+        Args: {
+          _antes_de?: string
+          _antes_do_id?: string
+          _ator: string
+          _shop_id: string
+        }
+        Returns: Json
+      }
       brizu_historico_do_atendimento: {
         Args: { _appointment_id: string }
         Returns: {

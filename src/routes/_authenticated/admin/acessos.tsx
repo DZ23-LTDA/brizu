@@ -24,6 +24,7 @@ import {
 import { ROLE_LABEL } from "@/hooks/use-contexts";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
+import { HistoricoDaEquipe } from "@/components/admin/historico-da-equipe";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -368,6 +369,8 @@ function AcessosPage() {
           </ul>
         )}
       </Card>
+
+      {shop && !loading && <HistoricoDaEquipe shop={shop} membros={members} />}
       <ConfirmarAcao
         aberto={aRemover !== null}
         onFechar={() => setARemover(null)}

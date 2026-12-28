@@ -631,6 +631,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_guardar_email_do_pagador(uuid,text) FROM 
 GRANT EXECUTE ON ROUTINE public.brizu_guardar_email_do_pagador(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_ha_sessao_pela_equipe(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_ha_sessao_pela_equipe(uuid) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_historico_da_equipe(uuid,uuid,timestamp with time zone,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_historico_da_equipe(uuid,uuid,timestamp with time zone,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_historico_do_atendimento(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_historico_do_atendimento(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_horario_mostra(uuid) FROM PUBLIC, anon, authenticated, service_role;
