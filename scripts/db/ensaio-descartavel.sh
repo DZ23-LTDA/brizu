@@ -99,7 +99,9 @@ TOKEN=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')
 # entram na rede VAZIA deste contêiner); a senha vai pelo ambiente, não pelo argv
 # --no-healthcheck: a imagem roda um docker exec a cada 2 s para sempre; com dez ensaios abertos isso
 # afoga o Docker (docker exec de 15 a 35 s, 25/12). Quem espera o banco é a função pronto
-POSTGRES_PASSWORD="$SENHA" docker run -d --name "$NOME" --pull=never --network none --no-healthcheck \
+# --init: sem ele o postgres é o processo 1, adota os órfãos dos roteiros rodados por dentro e, quando um
+# deles morre por sinal, conclui que perdeu um processo seu e reinicia o banco no meio da prova
+POSTGRES_PASSWORD="$SENHA" docker run -d --name "$NOME" --pull=never --network none --init --no-healthcheck \
   --label "brizu.ensaio=$TOKEN" -e POSTGRES_PASSWORD "$IMAGEM" >/dev/null || exit 2
 CRIADO=1
 
