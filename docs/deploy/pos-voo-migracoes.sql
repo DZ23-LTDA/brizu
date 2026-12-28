@@ -2391,3 +2391,15 @@ select case when d like '%brizu_gorjetas%' and d like '%brizu_formas_da_receita%
             else ('BLOQUEADOR recibo sem formas ou gorjeta: tamanho=' || length(d))::int::text
        end as resultado
   from (select coalesce(pg_get_functiondef(to_regprocedure('public.brizu_meu_recibo(uuid)')), '') as d) passo255;
+
+-- 256) denunciar este perfil (20261124003466, roteiro item 1.206). Certo = "ok".
+select case when f is not null
+             and not has_function_privilege('anon', f, 'EXECUTE')
+             and not has_function_privilege('authenticated', f, 'EXECUTE')
+             and has_function_privilege('service_role', f, 'EXECUTE')
+             and t is not null and not has_table_privilege('authenticated', t, 'SELECT')
+            then 'ok: denúncia só pelo servidor e tabelas fechadas'
+            else ('BLOQUEADOR denúncia de perfil: função=' || coalesce(f::text, 'não existe'))::int::text
+       end as resultado
+  from (select to_regprocedure('public.brizu_denunciar_perfil(text,text,text,text,text)') as f,
+               to_regclass('private.denuncias_de_perfil') as t) passo256;

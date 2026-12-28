@@ -19,7 +19,7 @@ SELECT pg_temp.trocar(
   'private.brizu_descartar_vencidos(integer)',
   $de$('public.error_logs', 'created_at < pg_catalog.now() - interval ''90 days'''),
       ('private.denuncias_de_perfil_contatos', 'apagar_apos < pg_catalog.now()'),
-      ('private.denuncias_de_perfil', 'encerrada_em < pg_catalog.now() - interval ''12 months'''),$de$,
+      ('private.denuncias_de_perfil', 'encerrada_em < pg_catalog.now() - interval ''12 months'' AND NOT EXISTS (SELECT 1 FROM private.perfis_escondidos e WHERE e.denuncia_id = denuncias_de_perfil.id)'),$de$,
   $para$('public.error_logs', 'created_at < pg_catalog.now() - interval ''90 days'''),$para$);
 
 SELECT pg_temp.trocar(

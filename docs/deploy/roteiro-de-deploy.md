@@ -2440,6 +2440,18 @@ sócia. Devolver mais do que entrou por uma forma pede confirmação. Comanda an
   Se já houver comanda com mais de uma forma, as partes, a gaveta e o relatório ficam como estão: sem isso, o dinheiro delas
   sumiria da conta do caixa. O arquivo avisa. O registro das correções também fica.
 
+### 1.206 Denunciar este perfil, parte do banco (migração 003466)
+
+Cria a denúncia, a fila da super administração (só com segundo fator), a marca de perfil escondido e o descarte: contato
+90 dias depois de encerrada (sem encerramento, 12 meses depois de recebido) e a denúncia 12 meses depois de encerrada.
+Sem tela ainda: nada muda para quem usa o sistema.
+
+- **Ordem:** depois da 003352 e da 003382, e ANTES do app que tiver as telas.
+- **Depois:** o passo 256 do pós-voo tem de dar "ok".
+- **ACL do corte:** regerada (funções novas).
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003466-desfaz-denunciar-perfil.sql`. APAGA as
+  denúncias e a marca de escondido: o perfil volta à vitrine.
+
 ### 1.224 Gorjeta (migração 003483)
 
 No fechamento da comanda dá para registrar a gorjeta que passou pelo caixa, para um ou mais profissionais. Ela não entra em
