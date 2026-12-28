@@ -646,3 +646,160 @@ describe("computeShopAvailability", () => {
     expect(out.notes).toEqual(["shop_timezone_invalid"]);
   });
 });
+
+/** Sexta 18:00 às 02:00 e sábado 18:00 às 02:00; o relógio está em sábado, 00:30. */
+describe("a noite que passa da meia-noite continua valendo até fechar", () => {
+  const SEXTA = "2026-07-03";
+  const noite = (weekday: number, campos: Record<string, unknown> = {}) => ({
+    shop_id: "s1",
+    weekday,
+    opens_at: "18:00",
+    closes_at: "02:00",
+    closed: false,
+    ...campos,
+  });
+  const as = (dia: string, hhmm: string) => new Date(`${dia}T${hhmm}:00-03:00`).toISOString();
+  const bloqueio = (campos: Record<string, unknown>) => ({
+    shop_id: "s1",
+    professional_id: null,
+    reason: null,
+    ...campos,
+  });
+  const pedir = async (dateISO: string, opcoes: Record<string, unknown> = {}) =>
+    (await loadAvailability())({ shopId: "s1", dateISO, durationMinutes: 30, ...opcoes });
+
+  beforeEach(() => {
+    vi.setSystemTime(new Date(as(DATE, "00:30")));
+    fixtures = {
+      business_hours: [noite(5), noite(WEEKDAY)],
+      professionals: [{ id: "p1", name: "Ana", shop_id: "s1", active: true }],
+      appointments: [],
+      barber_schedule_blocks: [],
+    };
+  });
+
+  it("pedir ontem ainda traz o resto da noite, e nada antes de agora", async () => {
+    const out = await pedir(SEXTA);
+    expect(out.slots.map((s) => s.starts_at)).toEqual(
+      ["00:30", "01:00", "01:30"].map((h) => as(DATE, h)),
+    );
+  });
+
+  it("pedir hoje traz o resto da noite e o dia até a próxima meia-noite, sem hora repetida", async () => {
+    const out = await pedir(DATE);
+    const horas = out.slots.map((s) => s.label);
+    expect(horas.slice(0, 4)).toEqual(["00:30", "01:00", "01:30", "18:00"]);
+    expect(horas.at(-1)).toBe("23:30");
+    expect(new Set(horas).size).toBe(horas.length);
+    expect(out.slots.every((s) => s.starts_at < as("2026-07-05", "00:00"))).toBe(true);
+  });
+
+  it("quando a noite fecha, ontem passou e hoje volta a ir até as 02:00", async () => {
+    vi.setSystemTime(new Date(as(DATE, "02:00")));
+    expect(await pedir(SEXTA)).toEqual({ slots: [], notes: ["booking_date_in_past"] });
+    const out = await pedir(DATE);
+    expect(out.slots[0].starts_at).toBe(as(DATE, "18:00"));
+    expect(out.slots.at(-1)?.starts_at).toBe(as("2026-07-05", "01:30"));
+  });
+
+  it("hoje fechado na semana: a noite de ontem aparece; lotada, vale o motivo de hoje", async () => {
+    fixtures.business_hours = [noite(5), noite(WEEKDAY, { closed: true })];
+    expect((await pedir(DATE)).slots).toHaveLength(3);
+    fixtures.appointments = [
+      {
+        shop_id: "s1",
+        professional_id: "p1",
+        starts_at: as(SEXTA, "23:00"),
+        ends_at: as(DATE, "02:00"),
+        status: "confirmed",
+      },
+    ];
+    expect(await pedir(DATE)).toEqual({ slots: [], notes: ["shop_closed_this_weekday"] });
+    const comTomados = await pedir(DATE, { incluirOcupados: true });
+    expect(comTomados.ocupados?.map((o) => o.label)).toEqual(["00:30", "01:00", "01:30"]);
+    expect(comTomados.ausentes).toEqual([]);
+  });
+
+  it("ontem foi dia fechado: a madrugada dele não abre", async () => {
+    fixtures.barber_schedule_blocks = [
+      bloqueio({
+        starts_at: as(SEXTA, "00:00"),
+        ends_at: as(DATE, "00:00"),
+        reason: `feriado_nacional:${SEXTA}`,
+      }),
+    ];
+    expect((await pedir(SEXTA)).notes).toEqual(["shop_closed_holiday"]);
+    expect((await pedir(DATE)).slots[0].label).toBe("18:00");
+  });
+
+  it("hoje é dia fechado: nem a noite de ontem passa da meia-noite", async () => {
+    fixtures.barber_schedule_blocks = [
+      bloqueio({
+        starts_at: as(DATE, "00:00"),
+        ends_at: as("2026-07-05", "00:00"),
+        reason: `feriado_nacional:${DATE}`,
+      }),
+    ];
+    expect(await pedir(DATE)).toEqual({ slots: [], notes: ["shop_closed_holiday"] });
+  });
+
+  it("de folga hoje, mas atendendo na noite de ontem: não é ausente", async () => {
+    fixtures.barber_schedule_blocks = [
+      bloqueio({
+        professional_id: "p1",
+        starts_at: as(DATE, "12:00"),
+        ends_at: as("2026-07-05", "12:00"),
+      }),
+    ];
+    const out = await pedir(DATE, { incluirOcupados: true });
+    expect(out.slots.map((s) => s.label)).toEqual(["00:30", "01:00", "01:30"]);
+    expect(out.ausentes).toEqual([]);
+  });
+
+  it("de folga só na noite de ontem: ausente quando hoje não abre, presente quando abre", async () => {
+    fixtures.barber_schedule_blocks = [
+      bloqueio({
+        professional_id: "p1",
+        starts_at: as(SEXTA, "12:00"),
+        ends_at: as(DATE, "12:00"),
+      }),
+    ];
+    const aberto = await pedir(DATE, { incluirOcupados: true });
+    expect(aberto.slots[0].label).toBe("18:00");
+    expect(aberto.ausentes).toEqual([]);
+    fixtures.business_hours = [noite(5), noite(WEEKDAY, { closed: true })];
+    expect((await pedir(DATE, { incluirOcupados: true })).ausentes).toEqual(["p1"]);
+  });
+
+  it("os dois dias abertos ao mesmo tempo: cada horário aparece uma vez", async () => {
+    fixtures.business_hours = [noite(5), noite(WEEKDAY, { opens_at: "00:00", closes_at: "00:00" })];
+    const inicios = (await pedir(DATE)).slots.map((s) => s.starts_at);
+    expect(new Set(inicios).size).toBe(inicios.length);
+    expect(inicios[0]).toBe(as(DATE, "00:30"));
+  });
+
+  it("quem fecha à meia-noite ou antes: ontem é passado e hoje não muda", async () => {
+    for (const closes_at of ["00:00", "23:00"]) {
+      fixtures.business_hours = [noite(5, { closes_at }), noite(WEEKDAY)];
+      expect((await pedir(SEXTA)).notes).toEqual(["booking_date_in_past"]);
+      const out = await pedir(DATE);
+      expect(out.slots[0].label).toBe("18:00");
+      expect(out.slots.at(-1)?.label).toBe("01:30");
+    }
+  });
+
+  it("no relógio da loja, não no do servidor", async () => {
+    // 00:30 em São Paulo são 23:30 em Manaus: sexta ainda é hoje lá
+    fixtures.shops = [{ id: "s1", timezone: "America/Manaus" }];
+    const out = await pedir(SEXTA);
+    expect(out.slots.map((s) => s.label)).toEqual(["23:30", "00:00", "00:30", "01:00", "01:30"]);
+  });
+
+  it("em Noronha, à frente de São Paulo, a noite de ontem já está mais adiantada", async () => {
+    // 00:30 em São Paulo são 01:30 em Noronha
+    fixtures.shops = [{ id: "s1", timezone: "America/Noronha" }];
+    expect((await pedir(SEXTA)).slots.map((s) => s.label)).toEqual(["01:30"]);
+    const hoje = (await pedir(DATE)).slots.map((s) => s.label);
+    expect(hoje.slice(0, 2)).toEqual(["01:30", "18:00"]);
+  });
+});

@@ -188,19 +188,20 @@ export function triagemDoDia(
   return { profissionais };
 }
 
-/** Os horários do dia. `agora` é o instante de quem chama (epoch): nada antes dele é oferecido. */
-export function resolverDia(dia: DiaDaLoja, pedido: PedidoDoDia, agora: number): ResultadoDoDia {
+/** Da abertura ao fechamento do dia, com o intervalo; ou por que o dia não tem horário. */
+export function janelaDoDia(
+  dia: Pick<DiaDaLoja, "timeZone" | "expediente">,
+  dateISO: string,
+): { notes: string[] } | { abre: number; fecha: number; intervalo: Faixa | null } {
   const { timeZone } = dia;
-  const { dateISO, incluirOcupados, somenteNoExpediente } = pedido;
-  const notes: string[] = [];
 
   if (!timeZone || !isValidTimeZone(timeZone)) {
-    return { slots: [], notes: ["shop_timezone_invalid"] };
+    return { notes: ["shop_timezone_invalid"] };
   }
   const dayEndEpoch = zonedLocalEpoch(addLocalDays(dateISO, 1), "00:00", timeZone);
   const bh = dia.expediente.find((h) => h.weekday === diaDaSemana(dateISO));
   if (!diaTemExpediente(bh)) {
-    return { slots: [], notes: ["shop_closed_this_weekday"] };
+    return { notes: ["shop_closed_this_weekday"] };
   }
 
   const dayOpen = zonedLocalEpoch(dateISO, bh.opens_at, timeZone);
@@ -209,7 +210,7 @@ export function resolverDia(dia: DiaDaLoja, pedido: PedidoDoDia, agora: number):
     dayClose = zonedLocalEpoch(addLocalDays(dateISO, 1), bh.closes_at, timeZone);
   }
   if (dayEndEpoch === null || dayOpen === null || dayClose === null || dayClose <= dayOpen) {
-    return { slots: [], notes: ["shop_timezone_invalid"] };
+    return { notes: ["shop_timezone_invalid"] };
   }
   let breakRange: [number, number] | null = null;
   if (bh.break_start && bh.break_end) {
@@ -222,10 +223,21 @@ export function resolverDia(dia: DiaDaLoja, pedido: PedidoDoDia, agora: number):
       breakEnd = zonedLocalEpoch(addLocalDays(dateISO, 1), bh.break_end, timeZone);
     }
     if (breakStart === null || breakEnd === null || breakEnd <= breakStart) {
-      return { slots: [], notes: ["shop_timezone_invalid"] };
+      return { notes: ["shop_timezone_invalid"] };
     }
     breakRange = [breakStart, breakEnd];
   }
+  return { abre: dayOpen, fecha: dayClose, intervalo: breakRange };
+}
+
+/** Os horários do dia. `agora` é o instante de quem chama (epoch): nada antes dele é oferecido. */
+export function resolverDia(dia: DiaDaLoja, pedido: PedidoDoDia, agora: number): ResultadoDoDia {
+  const { timeZone } = dia;
+  const { dateISO, incluirOcupados, somenteNoExpediente } = pedido;
+  const notes: string[] = [];
+  const janela = janelaDoDia(dia, dateISO);
+  if ("notes" in janela) return { slots: [], notes: janela.notes };
+  const { abre: dayOpen, fecha: dayClose, intervalo: breakRange } = janela;
 
   const stepMs = pedido.stepMinutes * 60_000;
   const out: SlotOut[] = [];

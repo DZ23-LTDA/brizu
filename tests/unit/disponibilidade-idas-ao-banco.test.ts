@@ -21,7 +21,7 @@ function consulta(alvo: string) {
   if (estado.lancam.has(alvo)) {
     const falha = () => ({ then: lancar() });
     const encadeadoQueLanca: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "in", "gt", "lt", "not", "neq", "abortSignal"]) {
+    for (const m of ["select", "eq", "in", "gt", "gte", "lt", "not", "neq", "abortSignal"]) {
       encadeadoQueLanca[m] = () => encadeadoQueLanca;
     }
     encadeadoQueLanca.maybeSingle = falha;
@@ -29,7 +29,7 @@ function consulta(alvo: string) {
     return encadeadoQueLanca;
   }
   const encadeado: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "in", "gt", "lt", "not", "neq", "abortSignal"]) {
+  for (const m of ["select", "eq", "in", "gt", "gte", "lt", "not", "neq", "abortSignal"]) {
     encadeado[m] = () => encadeado;
   }
   encadeado.maybeSingle = () => {

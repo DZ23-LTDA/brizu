@@ -13,9 +13,12 @@
 import { FILTRO_LIBERA_HORARIO } from "@/lib/estados-agendamento";
 import { dataValida } from "@/lib/shop-clock";
 import {
+  janelaDoDia,
   resolverDia,
   triagemDoDia,
   type BloqueioDoDia,
+  type DiaDaLoja,
+  type OcupadoOut,
   type ResultadoDoDia,
 } from "./agenda/motor/resolver-dia";
 import {
@@ -124,6 +127,34 @@ export function opcoesDaRemarcacao(
 // a única fonte de verdade, populada por seed_default_business_hours em toda
 // criação de loja.)
 
+/**
+ * Depois da meia-noite, "hoje" é o resto da noite de ontem e o dia até a próxima meia-noite. A
+ * madrugada seguinte volta à lista quando a noite de ontem fecha: juntas, as duas mostrariam "00:45"
+ * duas vezes, uma para agora e outra para amanhã.
+ */
+function comANoiteDeOntem(
+  noite: readonly OcupadoOut[],
+  hoje: readonly OcupadoOut[],
+  proximaMeiaNoite: string,
+): OcupadoOut[];
+function comANoiteDeOntem<T extends OcupadoOut>(
+  noite: readonly T[],
+  hoje: readonly T[],
+  proximaMeiaNoite: string,
+): T[];
+function comANoiteDeOntem<T extends OcupadoOut>(
+  noite: readonly T[],
+  hoje: readonly T[],
+  proximaMeiaNoite: string,
+): T[] {
+  const chave = (h: T) => `${h.starts_at}|${h.professional_id}`;
+  const daNoite = new Set(noite.map(chave));
+  return [
+    ...noite,
+    ...hoje.filter((h) => h.starts_at < proximaMeiaNoite && !daNoite.has(chave(h))),
+  ];
+}
+
 export async function computeShopAvailability(opts: ComputeOpts): Promise<ResultadoDoDia> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const {
@@ -169,10 +200,13 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<Result
   const consultaFimEpoch = zonedLocalEpoch(addLocalDays(dateISO, 2), "00:00", timeZone);
   const dayEnd = new Date(consultaFimEpoch ?? dayEndEpoch + 24 * 60 * 60_000).toISOString();
 
-  if (dayEndEpoch <= Date.now()) {
+  // O dia só passou quando o EXPEDIENTE dele fechou: à 00:30, quem abriu ontem até as 02:00 ainda
+  // atende. Nenhum expediente passa do fim do dia seguinte; o resto se confere depois da leitura.
+  const agora = Date.now();
+  if (new Date(dayEnd).getTime() <= agora) {
     return { slots: [], notes: ["booking_date_in_past"] };
   }
-  if (dayStartEpoch > Date.now() + 90 * 24 * 60 * 60_000) {
+  if (dayStartEpoch > agora + 90 * 24 * 60 * 60_000) {
     return { slots: [], notes: ["booking_too_far_ahead"] };
   }
 
@@ -243,7 +277,8 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<Result
       .from("barber_schedule_blocks")
       .select("professional_id, starts_at, ends_at, reason")
       .eq("shop_id", shopId)
-      .gt("ends_at", dayStart)
+      // inclusive: o dia fechado de ontem termina exatamente aqui, e fecha também a noite dele
+      .gte("ends_at", dayStart)
       .lt("starts_at", dayEnd),
     filtrarPeloServico || duracaoPorProfissional
       ? supabaseAdmin
@@ -271,18 +306,40 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<Result
     professional_id: string;
     duration_minutes: number | null;
   }>;
-  const triagem = triagemDoDia(
-    {
-      expediente,
-      profissionais: (prosR.data ?? []) as Array<{ id: string; name: string }>,
-      quemFaz: filtrarPeloServico ? new Set(vinculos.map((v) => v.professional_id)) : null,
-      bloqueios,
-    },
-    { dateISO, professionalId, dayStartEpoch, dayEndEpoch },
-  );
+  const aindaAberto = (data: string) => {
+    const janela = janelaDoDia({ timeZone, expediente }, data);
+    return "fecha" in janela && janela.fecha > agora;
+  };
+  if (dayEndEpoch <= agora && !aindaAberto(dateISO)) {
+    return { slots: [], notes: ["booking_date_in_past"] };
+  }
+  const base = {
+    expediente,
+    profissionais: (prosR.data ?? []) as Array<{ id: string; name: string }>,
+    quemFaz: filtrarPeloServico ? new Set(vinculos.map((v) => v.professional_id)) : null,
+    bloqueios,
+  };
+  const triagem = triagemDoDia(base, { dateISO, professionalId, dayStartEpoch, dayEndEpoch });
   if ("notes" in triagem) {
     return { slots: [], notes: triagem.notes };
   }
+  // a data pedida é hoje e o expediente de ontem, que passa da meia-noite, ainda não fechou
+  const ontem = addLocalDays(dateISO, -1);
+  const inicioDeOntem = zonedLocalEpoch(ontem, "00:00", timeZone);
+  const noiteDeOntemAberta =
+    dayStartEpoch <= agora &&
+    agora < dayEndEpoch &&
+    inicioDeOntem !== null &&
+    aindaAberto(ontem) &&
+    !(
+      "notes" in
+      triagemDoDia(base, {
+        dateISO: ontem,
+        professionalId,
+        dayStartEpoch: inicioDeOntem,
+        dayEndEpoch: dayStartEpoch,
+      })
+    );
 
   // com profissional pedido, a triagem deixa exatamente [professionalId]
   const [holdsR, calendarBlocksR] = await (ocupacaoAdiantada ??
@@ -292,43 +349,59 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<Result
   }
 
   const svc = (svcsR && "data" in svcsR ? svcsR.data : null) as { duration_minutes: number } | null;
-  return resolverDia(
-    {
-      timeZone,
-      expediente,
-      profissionais: triagem.profissionais,
-      atendimentos: (apptsR.data ?? []) as Array<{
-        professional_id: string;
-        starts_at: string;
-        ends_at: string;
-      }>,
-      bloqueios,
-      reservas: (holdsR.data ?? []) as Array<{
-        professional_id: string;
-        starts_at: string;
-        ends_at: string;
-      }>,
-      agendaExterna: (calendarBlocksR.data ?? []) as Array<{
-        professional_id: string;
-        start_time: string;
-        end_time: string;
-      }>,
-      duracoes: duracaoPorProfissional
-        ? Object.fromEntries(
-            vinculos.flatMap((v) =>
-              v.duration_minutes ? [[v.professional_id, v.duration_minutes]] : [],
-            ),
-          )
-        : undefined,
-    },
-    {
-      dateISO,
-      duracaoMin: durationMinutes ?? svc?.duration_minutes ?? 30,
-      stepMinutes,
-      maxPerProfessional,
-      somenteNoExpediente,
-      incluirOcupados,
-    },
-    Date.now(),
-  );
+  const dia: DiaDaLoja = {
+    timeZone,
+    expediente,
+    profissionais: triagem.profissionais,
+    atendimentos: (apptsR.data ?? []) as Array<{
+      professional_id: string;
+      starts_at: string;
+      ends_at: string;
+    }>,
+    bloqueios,
+    reservas: (holdsR.data ?? []) as Array<{
+      professional_id: string;
+      starts_at: string;
+      ends_at: string;
+    }>,
+    agendaExterna: (calendarBlocksR.data ?? []) as Array<{
+      professional_id: string;
+      start_time: string;
+      end_time: string;
+    }>,
+    duracoes: duracaoPorProfissional
+      ? Object.fromEntries(
+          vinculos.flatMap((v) =>
+            v.duration_minutes ? [[v.professional_id, v.duration_minutes]] : [],
+          ),
+        )
+      : undefined,
+  };
+  const resolver = (data: string) =>
+    resolverDia(
+      dia,
+      {
+        dateISO: data,
+        duracaoMin: durationMinutes ?? svc?.duration_minutes ?? 30,
+        stepMinutes,
+        maxPerProfessional,
+        somenteNoExpediente,
+        incluirOcupados,
+      },
+      agora,
+    );
+  const hoje = resolver(dateISO);
+  if (!noiteDeOntemAberta) return hoje;
+
+  const noite = resolver(ontem);
+  const proximaMeiaNoite = new Date(dayEndEpoch).toISOString();
+  const slots = comANoiteDeOntem(noite.slots, hoje.slots, proximaMeiaNoite);
+  // lista vazia sempre diz por quê
+  const notes = slots.length > 0 ? [] : hoje.notes.length > 0 ? hoje.notes : ["fully_booked"];
+  if (!incluirOcupados) return { slots, notes };
+  const ocupados = comANoiteDeOntem(noite.ocupados ?? [], hoje.ocupados ?? [], proximaMeiaNoite);
+  const comGrade = new Set([...slots, ...ocupados].map((h) => h.professional_id));
+  // com hoje fechado na semana, quem diz é a noite de ontem
+  const ausentes = (hoje.ausentes ?? noite.ausentes ?? []).filter((id) => !comGrade.has(id));
+  return { slots, notes, ocupados, ausentes };
 }
