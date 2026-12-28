@@ -33,7 +33,7 @@ function explicar(s: SaidaDoFator): { titulo: string; texto: string } {
   if (s.pedido) {
     return {
       titulo: "O pedido está em espera",
-      texto: `Volte a partir de ${quandoLibera(s.pedido.libera_em)}. Você tem 7 dias para concluir. Se achar o aplicativo ou um código antes, entre com ele.`,
+      texto: `Volte a partir de ${quandoLibera(s.pedido.libera_em)}. A partir desse dia, você tem 7 dias para concluir. Se achar o aplicativo ou um código antes, entre com ele.`,
     };
   }
   return {

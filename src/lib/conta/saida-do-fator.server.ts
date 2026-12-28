@@ -26,7 +26,7 @@ export function textoDaSaida(p: PassoDaSaida): { titulo: string; texto: string }
     return {
       titulo: "Pedido cancelado",
       texto:
-        "O pedido para entrar na sua conta do Brizu sem o aplicativo autenticador foi cancelado. Se não foi você quem cancelou, fale com o Brizu: outra pessoa pode estar na conta.",
+        "O pedido para entrar na sua conta do Brizu sem o aplicativo autenticador foi cancelado. Se não foi você quem cancelou, fale com o Brizu: outra pessoa pode estar usando a sua conta.",
     };
   }
   return {

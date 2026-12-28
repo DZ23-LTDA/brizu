@@ -97,7 +97,7 @@ function avisoDaSaidaDoFator(dados: unknown): TextoDeAviso | null {
       [
         "O pedido para entrar na sua conta do Brizu sem o aplicativo autenticador foi cancelado. Nada mudou na conta.",
         "Se foi você, troque agora a senha da conta e a deste e-mail: quem pediu sabia as duas.",
-        "Se não foi você quem cancelou, outra pessoa pode estar na conta. Fale com o Brizu.",
+        "Se não foi você quem cancelou, fale com o Brizu: outra pessoa pode estar usando a sua conta.",
       ],
       `${PUBLIC_APP_URL}/contato`,
       "Falar com o Brizu",

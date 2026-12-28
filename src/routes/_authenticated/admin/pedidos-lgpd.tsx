@@ -153,7 +153,7 @@ function PedidosLgpdPage() {
         toast.success("Dados apagados. O cliente vê no app que o pedido foi atendido.");
       else if (situacao === "aparelho_sem_confirmacao")
         toast.error(
-          "Nada foi apagado. O aparelho que fez este pedido perdeu a confirmação, e o cadastro pode ser de outra pessoa. Confirme quem é o cliente e peça um pedido novo, ou recuse este.",
+          "Nada foi apagado. O aparelho que fez este pedido não está mais confirmado, e o cadastro pode ser de outra pessoa. Confirme quem é o cliente e peça um pedido novo, ou recuse este.",
         );
       else toast.info("Este pedido já tinha sido respondido ou cancelado; nada foi apagado agora.");
       setAnonimizando(null);
