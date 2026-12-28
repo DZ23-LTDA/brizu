@@ -59,6 +59,10 @@ SELECT pg_temp.envio(107, 200, 'DELIVERED');
 SELECT pg_temp.envio(108, 200, 'DELIVERED');
 SELECT pg_temp.envio(109, 29, 'DEAD_LETTER');
 SELECT pg_temp.envio(110, 91, 'DEAD_LETTER');
+-- outro canal do evento 112 ainda pendente
+SELECT pg_temp.envio(112, 31, 'DEAD_LETTER');
+INSERT INTO public.outbox_events (tenant_id, event_id, event_type, aggregate_id, channel, status, payload)
+VALUES (pg_temp.id(10), pg_temp.id(112), 'WHATSAPP_REPLY_REQUESTED', pg_temp.id(112), 'push', 'PENDING', '{}');
 -- o gatilho da 003369 pode já ter tirado telefone e texto: aqui o que se prova é o descarte
 UPDATE public.outbox_events SET payload = payload || '{"text": "SEGREDO"}', last_error = 'erro com 61981113535'
  WHERE tenant_id = pg_temp.id(10);
@@ -92,6 +96,9 @@ BEGIN
     AND (SELECT payload = '{}'::jsonb AND error IS NULL
            FROM public.dead_letter_events WHERE outbox_event_id = pg_temp.id(5105)),
     'a morta de 31 dias perde o conteúdo nas três cópias e fica a linha');
+  PERFORM pg_temp.confere((SELECT NOT payload ? 'text' FROM public.outbox_events WHERE id = pg_temp.id(5112))
+    AND (SELECT payload ? 'text' FROM public.domain_events WHERE id = pg_temp.id(112)),
+    'a linha morta perde no prazo; o evento espera o canal pendente');
   PERFORM pg_temp.confere((SELECT payload ? 'text' FROM public.outbox_events WHERE id = pg_temp.id(5109)),
     'a morta de 29 dias ainda guarda');
   PERFORM pg_temp.confere(

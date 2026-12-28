@@ -17,3 +17,12 @@ it("o descarte das filas não adia o prazo menor: não mexe no relógio e no con
       expect(valor, trecho).toBe("private.brizu_so_ids");
   }
 });
+
+it("a cópia morta perde o conteúdo no prazo mesmo com outro canal pendente; só o evento espera", () => {
+  const selecao = /INTO v_filas[\s\S]*?LIMIT _lote\) AS x;/.exec(sql)![0];
+  expect(selecao).toMatch(/OR \(\(d\.payload[\s\S]*?AND NOT EXISTS[\s\S]*?'PENDING', 'PROCESSING'/);
+  const doEvento = /UPDATE public\.domain_events AS d SET[^;]*o\.id = ANY \(v_filas\)[^;]*;/.exec(
+    sql,
+  )![0];
+  expect(doEvento).toContain("'PENDING', 'PROCESSING'");
+});

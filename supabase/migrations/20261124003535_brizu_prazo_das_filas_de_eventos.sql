@@ -83,24 +83,26 @@ BEGIN
                  LIMIT _lote FOR UPDATE SKIP LOCKED);
   GET DIAGNOSTICS v_mortas = ROW_COUNT;
 
-  -- 2. conteúdo da morta, nas três cópias
+  -- 2. conteúdo da morta: a linha da fila e a cópia morta saem no prazo. O evento é de todos os canais, e espera
+  --    enquanto algum ainda envia
   SELECT coalesce(pg_catalog.array_agg(x.id), '{}') INTO v_filas
     FROM (SELECT o.id FROM public.outbox_events AS o
             JOIN public.domain_events AS d ON d.id = o.event_id
            WHERE o.status = 'DEAD_LETTER' AND coalesce(o.processed_at, o.claimed_at, o.created_at) < v_corte_conteudo
              AND (o.payload <> private.brizu_so_ids(o.payload) OR o.last_error IS NOT NULL
-                  OR d.payload <> private.brizu_so_ids(d.payload) OR d.last_error IS NOT NULL
                   OR EXISTS (SELECT 1 FROM public.dead_letter_events AS m
                               WHERE m.outbox_event_id = o.id
-                                AND (m.payload <> private.brizu_so_ids(m.payload) OR m.error IS NOT NULL)))
-             -- enquanto outro canal do mesmo evento ainda envia, o evento espera
-             AND NOT EXISTS (SELECT 1 FROM public.outbox_events AS p
-                              WHERE p.event_id = o.event_id AND p.status IN ('PENDING', 'PROCESSING'))
+                                AND (m.payload <> private.brizu_so_ids(m.payload) OR m.error IS NOT NULL))
+                  OR ((d.payload <> private.brizu_so_ids(d.payload) OR d.last_error IS NOT NULL)
+                      AND NOT EXISTS (SELECT 1 FROM public.outbox_events AS p
+                                       WHERE p.event_id = o.event_id AND p.status IN ('PENDING', 'PROCESSING'))))
            LIMIT _lote) AS x;
   v_conteudo := pg_catalog.cardinality(v_filas);
   UPDATE public.domain_events AS d SET payload = private.brizu_so_ids(d.payload), last_error = NULL
     FROM public.outbox_events AS o
-   WHERE o.id = ANY (v_filas) AND d.id = o.event_id;
+   WHERE o.id = ANY (v_filas) AND d.id = o.event_id
+     AND NOT EXISTS (SELECT 1 FROM public.outbox_events AS p
+                      WHERE p.event_id = d.id AND p.status IN ('PENDING', 'PROCESSING'));
   UPDATE public.outbox_events SET payload = private.brizu_so_ids(payload), last_error = NULL
    WHERE id = ANY (v_filas);
   UPDATE public.dead_letter_events SET payload = private.brizu_so_ids(payload), error = NULL
