@@ -2888,15 +2888,17 @@ ou na hora em que outra pessoa da super administração confirmar.
 - **Voltar atrás:** cancele pela tela o que estiver em espera, volte o app e rode
   `docs/deploy/rollback/20261124003445-desfaz-resgate-de-conta.sql`. Se as 003447 ou 003453 já entraram, desfaça essas antes.
 
-### 1.187 Quem herda o número não leva a conta (migração 003447)
+### 1.187 Quem herda o número não leva a conta (migrações 003447 e 003570)
 
 O código do WhatsApp só abre sozinho a conta com e-mail em aparelho que ela já usou nos últimos 90 dias. Em aparelho novo, pede também o
-código do e-mail. "Este e-mail não é meu" tira o número da conta antiga e começa uma vazia. Conta só de WhatsApp espera 7 dias para pôr o
-primeiro e-mail ou ser excluída, salvo no aparelho mais antigo dela. O número que saiu de uma conta não recebe lembrete, comprovante nem
-cobrança até o estabelecimento confirmar ou trocar o telefone na ficha.
+código do e-mail. "Este e-mail não é meu" tira o número da conta antiga e começa uma vazia. Conta só de WhatsApp só põe o primeiro e-mail
+ou é excluída por aparelho confirmado (item 1.239); a 003570 tira do banco a espera de 7 dias que havia antes. O número que saiu de uma
+conta não recebe lembrete, comprovante nem cobrança até o estabelecimento confirmar ou trocar o telefone na ficha.
 
 - **Ordem:** depois das migrações 003378, 003434 e 003445; antes ou junto da 003453. A migração ANTES do app: o app novo não entra pelo
   WhatsApp sem ela.
+- **Ordem da 003570:** depois da 003565, junto com o app, na mesma janela. Quem estiver com o app antigo aberto deixa de ver a faixa "conta sem
+  número" até recarregar a página. Não aparece erro na tela, e o resto do app segue igual.
 - **Depois da migração:** o passo 187 do `pos-voo-migracoes.sql` responde `ok`.
 - **O que precisa estar ligado:** a chave do Resend com o `EMAIL_FROM`. Sem e-mail, quem tem conta com e-mail e está em aparelho novo não
   entra pelo WhatsApp; entra com e-mail e senha.
@@ -2904,9 +2906,9 @@ cobrança até o estabelecimento confirmar ou trocar o telefone na ficha.
 - **Teste:** com uma conta de teste que tem e-mail, entre pelo WhatsApp numa aba anônima: o Brizu pede o código do e-mail.
 - **ACL do corte:** `scripts/cutover/reconciliar-acl-funcoes.sql` já está regerado.
 - **Limite conhecido:** quem herda o número de uma conta só de WhatsApp ainda a vê antes dos 90 dias sem uso da 003378. Não consegue pôr
-  e-mail nem excluir sem a espera.
-- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003447-desfaz-segunda-barreira-do-numero.sql`. Se a 003453 já
-  entrou, desfaça essa antes.
+  e-mail nem excluir.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003570-desfaz-tirar-a-espera-do-email.sql` e, para desfazer a barreira
+  inteira, `docs/deploy/rollback/20261124003447-desfaz-segunda-barreira-do-numero.sql`. Se a 003453 já entrou, desfaça essa antes.
 
 ### 1.189 Aceite dos termos com versão (migração 003449)
 

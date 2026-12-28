@@ -47,8 +47,6 @@ INSERT INTO livre(porta, motivo) VALUES
    'lê o registro; grava só quem abriu'),
   ('função brizu_responder_aparelho(uuid,boolean)',
    'é da conta da pessoa: responde se foi ela'),
-  ('função brizu_responder_pedido_do_numero(text,timestamp with time zone,boolean)',
-   'é da conta da pessoa: responde se foi ela'),
   ('função abrir_pedido_de_midia_whatsapp(uuid,text,text,text,text,boolean)',
    'o gatilho do plano de whatsapp_media_pedidos confere'),
   ('função assume_conversation(uuid)',

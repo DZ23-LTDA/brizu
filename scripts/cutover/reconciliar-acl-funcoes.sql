@@ -821,8 +821,6 @@ REVOKE EXECUTE ON ROUTINE public.brizu_resolver_pedido_de_remocao(uuid,text,text
 GRANT EXECUTE ON ROUTINE public.brizu_resolver_pedido_de_remocao(uuid,text,text,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_responder_aparelho(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_responder_aparelho(uuid,boolean) TO authenticated;
-REVOKE EXECUTE ON ROUTINE public.brizu_responder_pedido_do_numero(text,timestamp with time zone,boolean) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_responder_pedido_do_numero(text,timestamp with time zone,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_resposta_a_conferir(uuid,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_resposta_a_conferir(uuid,text,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_reter_pagamento_tardio(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -881,8 +879,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_sitemap_do_marketplace(text[],integer,int
 GRANT EXECUTE ON ROUTINE public.brizu_sitemap_do_marketplace(text[],integer,integer,text[]) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_situacao_apagar_fora() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_situacao_apagar_fora() TO service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_situacao_do_numero(text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_situacao_do_numero(text) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_situacao_do_numero() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_situacao_do_numero() TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_situacao_do_teste_gratis(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_situacao_do_teste_gratis(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_situacao_encerramento_google() FROM PUBLIC, anon, authenticated, service_role;

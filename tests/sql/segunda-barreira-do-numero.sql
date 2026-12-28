@@ -5,8 +5,8 @@
 --     cinco tentativas e dez minutos; segredo inventado ou parado há mais de 90 dias não vale como aparelho conhecido;
 --   * "este e-mail não é meu": o número sai, a conta antiga fica inteira, com sessão, fichas e horários, e o número não recebe mais
 --     nada das fichas dela até o estabelecimento confirmar ou trocar; no máximo duas vezes por número em 30 dias;
---   * conta só de WhatsApp: o aparelho mais antigo faz na hora; o novo espera 7 dias, não se aprova e não derruba os outros; "não fui
---     eu" tira o número e mantém só a sessão de quem respondeu;
+--   * conta só de WhatsApp: o aparelho provado faz na hora; o a confirmar é recusado, sem espera nem pedido aberto (20261124003570); "não
+--     fui eu" tira o número e mantém só a sessão de quem respondeu;
 --   * falando direto com o Auth, quem herdou não troca senha nem e-mail; e não exclui a conta;
 --   * o que é legítimo passa: exclusão da própria conta, faxinas, conta com e-mail, papel recusado como antes.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
@@ -232,47 +232,26 @@ BEGIN
   IF public.brizu_liberar_pelo_numero(v_wa, parado, 'email') IS NULL THEN RAISE EXCEPTION 'ATAQUE: uma semana de uso dispensou a confirmação'; END IF;
   DELETE FROM private.brizu_aparelhos WHERE user_id = v_wa AND segredo_hash = private.brizu_hash_do_aparelho(parado);
   IF EXISTS (SELECT 1 FROM private.brizu_pedidos_do_numero WHERE user_id = v_wa) THEN RAISE EXCEPTION 'a recusa abriu uma espera'; END IF;
-  -- um pedido de antes desta regra: quem responde continua sendo só o aparelho antigo
-  INSERT INTO private.brizu_pedidos_do_numero (user_id, acao, aparelho_hash, libera_em) VALUES (v_wa, 'email', private.brizu_hash_do_aparelho(novo), now() + interval '2 days');
-  PERFORM pg_temp.quer('senha durante a espera', pg_temp.pelo_auth(format('UPDATE auth.users SET encrypted_password = ''ladrao'' WHERE id = %L', v_wa)), 'confirmacao_do_numero_pendente');
-  -- a exclusão não sai pelo tempo, nem com o aparelho dela calado, e não mexe no pedido do e-mail
-  IF public.brizu_liberar_pelo_numero(v_wa, novo, 'exclusao') IS DISTINCT FROM '{"a_confirmar": true}' THEN RAISE EXCEPTION 'ATAQUE: a exclusão espera em vez de recusar'; END IF;
-
-  -- quem pediu não se aprova nem derruba os outros; o de antes responde
-  v_j := pg_temp.como(v_wa, v_s2, format('SELECT public.brizu_situacao_do_numero(%L)', novo));
-  IF NOT (v_j -> 'pedido' ->> 'meu')::boolean OR (v_j -> 'pedido' ->> 'posso_responder')::boolean THEN RAISE EXCEPTION 'quem pediu pode responder: %', v_j; END IF;
-  FOREACH v_e IN ARRAY ARRAY['true', 'false'] LOOP
-    PERFORM pg_temp.quer('ATAQUE: quem pediu responde', pg_temp.como(v_wa, v_s2, format('SELECT to_jsonb(public.brizu_responder_pedido_do_numero(%L, now(), %s))', novo, v_e)) ->> 'erro', 'aparelho_mais_novo');
-    PERFORM pg_temp.quer('ATAQUE: segredo inventado responde', pg_temp.como(v_wa, v_s2, format('SELECT to_jsonb(public.brizu_responder_pedido_do_numero(%L, now(), %s))', repeat('d', 64), v_e)) ->> 'erro', 'aparelho_mais_novo');
-  END LOOP;
-  v_j := pg_temp.como(v_wa, v_s, format('SELECT public.brizu_situacao_do_numero(%L)', velho));
-  IF NOT (v_j -> 'pedido' ->> 'posso_responder')::boolean THEN RAISE EXCEPTION 'o aparelho antigo não pode responder: %', v_j; END IF;
-
-  -- um terceiro aparelho, que entrou depois do pedido, também não aprova
-  PERFORM pg_temp.aparelho(v_wa, parado, '10 minutes');
-  PERFORM pg_temp.quer('ATAQUE: aparelho mais novo que o do pedido responde', pg_temp.como(v_wa, v_s2, format('SELECT to_jsonb(public.brizu_responder_pedido_do_numero(%L, now(), true))', parado)) ->> 'erro', 'aparelho_mais_novo');
-  DELETE FROM private.brizu_aparelhos WHERE user_id = v_wa AND segredo_hash = private.brizu_hash_do_aparelho(parado);
-
-  -- outro pedido tomou o lugar do que a pessoa leu: nada é liberado nem tirado
-  FOREACH v_e IN ARRAY ARRAY['true', 'false'] LOOP
-    IF pg_temp.como(v_wa, v_s, format('SELECT to_jsonb(public.brizu_responder_pedido_do_numero(%L, now() - interval ''1 minute'', %s))', velho, v_e)) <> to_jsonb('mudou'::text) THEN
-      RAISE EXCEPTION 'ATAQUE: a resposta a um pedido valeu para outro';
-    END IF;
-  END LOOP;
-  IF (SELECT libera_em FROM private.brizu_pedidos_do_numero WHERE user_id = v_wa) <> now() + interval '2 days' THEN RAISE EXCEPTION 'o pedido trocado foi liberado'; END IF;
-
-  -- "fui eu" libera só a ação pedida
-  IF pg_temp.como(v_wa, v_s, format('SELECT to_jsonb(public.brizu_responder_pedido_do_numero(%L, now(), true))', velho)) <> to_jsonb('liberado'::text) THEN RAISE EXCEPTION 'fui eu não liberou'; END IF;
-  IF public.brizu_liberar_pelo_numero(v_wa, novo, 'exclusao') IS DISTINCT FROM '{"a_confirmar": true}' THEN RAISE EXCEPTION 'ATAQUE: a liberação do e-mail valeu para a exclusão'; END IF;
+  -- a espera e a resposta a ela não existem mais (20261124003570)
+  IF to_regproc('public.brizu_responder_pedido_do_numero') IS NOT NULL OR to_regproc('private.brizu_responde_pelo_numero') IS NOT NULL
+     OR to_regprocedure('public.brizu_situacao_do_numero(text)') IS NOT NULL THEN RAISE EXCEPTION 'sobrou a espera do e-mail'; END IF;
+  -- a liberação do aparelho provado vale só para a ação que ele pediu, e vence
+  IF public.brizu_liberar_pelo_numero(v_wa, velho, 'exclusao') IS NOT NULL THEN RAISE EXCEPTION 'o aparelho provado foi recusado'; END IF;
+  PERFORM pg_temp.quer('ATAQUE: liberação da exclusão usada na senha', pg_temp.pelo_auth(format('UPDATE auth.users SET encrypted_password = ''ladrao'' WHERE id = %L', v_wa)), 'confirmacao_do_numero_pendente');
+  -- a recusa do outro não mexe na liberação dele
+  PERFORM public.brizu_liberar_pelo_numero(v_wa, novo, 'email');
+  IF (SELECT aparelho_hash || acao FROM private.brizu_pedidos_do_numero WHERE user_id = v_wa) IS DISTINCT FROM private.brizu_hash_do_aparelho(velho) || 'exclusao' THEN
+    RAISE EXCEPTION 'ATAQUE: o aparelho a confirmar tomou a liberação';
+  END IF;
 
   -- "não fui eu"
-  DELETE FROM private.brizu_pedidos_do_numero WHERE user_id = v_wa;
-  INSERT INTO private.brizu_pedidos_do_numero (user_id, acao, aparelho_hash, libera_em) VALUES (v_wa, 'email', private.brizu_hash_do_aparelho(novo), now() + interval '2 days');
+  INSERT INTO private.brizu_sessoes_do_aparelho (session_id, user_id, segredo_hash) VALUES (v_s, v_wa, private.brizu_hash_do_aparelho(velho));
+  SELECT a.id INTO v_p FROM private.brizu_aparelhos a WHERE a.user_id = v_wa AND a.provado_em IS NULL;
   SET LOCAL session_replication_role = replica;
   INSERT INTO public.user_passkeys (user_id, credential_id, public_key, counter) VALUES (v_wa, 'c3447-' || v_wa, 'k', 0);
   INSERT INTO public.push_subscriptions (user_id, endpoint, p256dh, auth) VALUES (v_wa, 'https://push.invalid/' || v_wa, 'k', 'a');
   SET LOCAL session_replication_role = origin;
-  IF pg_temp.como(v_wa, v_s, format('SELECT to_jsonb(public.brizu_responder_pedido_do_numero(%L, now(), false))', velho)) <> to_jsonb('numero_solto'::text) THEN RAISE EXCEPTION 'não fui eu não tirou o número'; END IF;
+  IF pg_temp.como(v_wa, v_s, format('SELECT to_jsonb(public.brizu_responder_aparelho(%L, false))', v_p)) <> to_jsonb('numero_solto'::text) THEN RAISE EXCEPTION 'não fui eu não tirou o número'; END IF;
   IF NOT EXISTS (SELECT 1 FROM auth.sessions WHERE id = v_s) OR EXISTS (SELECT 1 FROM auth.sessions WHERE id = v_s2)
      OR EXISTS (SELECT 1 FROM private.brizu_pedidos_do_numero WHERE user_id = v_wa) OR EXISTS (SELECT 1 FROM public.push_subscriptions WHERE user_id = v_wa) OR EXISTS (SELECT 1 FROM public.user_passkeys WHERE user_id = v_wa)
      OR (SELECT count(*) FROM private.brizu_aparelhos WHERE user_id = v_wa) <> 1
@@ -281,7 +260,7 @@ BEGIN
     RAISE EXCEPTION 'não fui eu: sobrou entrada de quem herdou, ou caiu a de quem respondeu';
   END IF;
   -- a tela diz que ela ficou sem porta, e ela põe o e-mail na hora
-  v_j := pg_temp.como(v_wa, v_s, format('SELECT public.brizu_situacao_do_numero(%L)', velho));
+  v_j := pg_temp.como(v_wa, v_s, 'SELECT public.brizu_situacao_do_numero()');
   IF NOT (v_j ->> 'sem_porta')::boolean OR NOT public.brizu_conta_ficou_sem_porta(v_wa) THEN RAISE EXCEPTION 'a pessoa não foi avisada de que ficou sem porta: %', v_j; END IF;
   IF public.brizu_conta_ficou_sem_porta(v_ana) THEN RAISE EXCEPTION 'conta com e-mail dispensada da entrada recente'; END IF;
   IF public.brizu_liberar_pelo_numero(v_wa, velho, 'email') IS NOT NULL THEN RAISE EXCEPTION 'sem número, ainda espera'; END IF;
@@ -316,10 +295,10 @@ BEGIN
   FOR v_e, v_n IN
     SELECT p.proname, CASE WHEN has_function_privilege('anon', p.oid, 'EXECUTE') THEN 1
                            WHEN has_function_privilege('authenticated', p.oid, 'EXECUTE')
-                                <> (p.proname IN ('brizu_situacao_do_numero', 'brizu_responder_pedido_do_numero')) THEN 2 ELSE 0 END
+                                <> (p.proname = 'brizu_situacao_do_numero') THEN 2 ELSE 0 END
       FROM pg_proc p WHERE p.pronamespace = 'public'::regnamespace
        AND p.proname IN ('brizu_entrada_whatsapp', 'brizu_confirmar_entrada', 'brizu_comecar_conta_vazia', 'brizu_liberar_pelo_numero',
-                         'brizu_conta_ficou_sem_porta', 'brizu_numero_recebe', 'brizu_situacao_do_numero', 'brizu_responder_pedido_do_numero')
+                         'brizu_conta_ficou_sem_porta', 'brizu_numero_recebe', 'brizu_situacao_do_numero')
   LOOP
     IF v_n <> 0 THEN RAISE EXCEPTION 'papel errado em %', v_e; END IF;
   END LOOP;

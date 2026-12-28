@@ -155,18 +155,15 @@ BEGIN
   PERFORM pg_temp.apresenta(v_wa, s_dele, dela);
   PERFORM pg_temp.quer('sessão ligada não troca de aparelho', pg_temp.ve(v_wa, s_dele), 'cadastro=- pontos=- extrato=- horarios=DELE');
 
-  -- ── só aparelho provado responde pelo número
+  -- ── aparelho a confirmar não põe e-mail
   IF public.brizu_liberar_pelo_numero(v_wa, dele, 'email') IS DISTINCT FROM '{"a_confirmar": true}' THEN RAISE EXCEPTION 'ATAQUE: e-mail com o aparelho dela em uso'; END IF;
-  INSERT INTO private.brizu_pedidos_do_numero (user_id, acao, aparelho_hash, libera_em)
-  VALUES (v_wa, 'email', encode(sha256(convert_to(dele, 'UTF8')), 'hex'), now() + interval '7 days');
   PERFORM pg_temp.apresenta(v_wa, pg_temp.sessao(v_wa, now() - interval '2 hours'), outro);
-  IF private.brizu_responde_pelo_numero(v_wa, outro) IS NOT FALSE THEN RAISE EXCEPTION 'ATAQUE: dois aparelhos de quem herdou se avalizam'; END IF;
-  IF private.brizu_responde_pelo_numero(v_wa, dela) IS NOT TRUE THEN RAISE EXCEPTION 'o aparelho dela não responde'; END IF;
 
   -- ── o primeiro e-mail
-  -- de quem herdou, depois da espera: a conta continua com o corte, também para quem entra depois com a senha
+  -- de quem herdou, mesmo com a liberação posta à força: a conta continua com o corte, também para quem entra depois com a senha
   BEGIN
-    UPDATE private.brizu_pedidos_do_numero SET libera_em = now(), liberacao_ate = now() + interval '5 minutes' WHERE user_id = v_wa;
+    INSERT INTO private.brizu_pedidos_do_numero (user_id, acao, aparelho_hash, liberacao_ate)
+    VALUES (v_wa, 'email', private.brizu_hash_do_aparelho(dele), now() + interval '5 minutes');
     UPDATE auth.users SET email = 'dele-3479@teste.invalid' WHERE id = v_wa;
     PERFORM pg_temp.quer('ATAQUE: pôs e-mail', pg_temp.ve(v_wa, s_dele), 'cadastro=- pontos=- extrato=- horarios=DELE');
     s := pg_temp.sessao(v_wa, clock_timestamp() + interval '1 second');
@@ -178,7 +175,6 @@ BEGIN
   END;
   -- dela: quem entra depois passou pelo e-mail ou pela senha. A sessão dele, aberta antes, cai na hora (20261124003538), e o aparelho dele não basta
   BEGIN
-    DELETE FROM private.brizu_pedidos_do_numero WHERE user_id = v_wa;
     IF public.brizu_liberar_pelo_numero(v_wa, dela, 'email') IS NOT NULL THEN RAISE EXCEPTION 'o aparelho dela esperou'; END IF;
     UPDATE auth.users SET email = 'dela-3479@teste.invalid' WHERE id = v_wa;
     PERFORM pg_temp.quer('ATAQUE: ela pôs e-mail, ele já estava dentro', pg_temp.ve(v_wa, s_dele), 'cadastro=- pontos=- extrato=- horarios=-');

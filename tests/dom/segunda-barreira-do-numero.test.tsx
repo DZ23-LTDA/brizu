@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ComponentType, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -125,76 +125,44 @@ describe("entrar com número de conta que tem e-mail, em aparelho novo", () => {
 });
 
 describe("faixa do número", () => {
-  const pedido = {
-    pedido_em: "2027-01-03T15:00:00.123456+00:00",
-    libera_em: "2027-01-10T15:00:00Z",
-    meu: false,
-    posso_responder: true,
-  };
   const com = (situacao: object) => {
     m.respostas.brizu_situacao_do_numero = {
       sem_porta: false,
       numero_saiu: false,
-      pedido: null,
       ...situacao,
     };
     return render(<FaixaDoNumero userId="u1" />);
   };
 
-  it("“não fui eu” explica que o número sai, e só depois tira", async () => {
-    com({ pedido });
-    fireEvent.click(await screen.findByRole("button", { name: "Não fui eu" }));
-    const dialogo = await screen.findByRole("alertdialog");
-    expect(dialogo.textContent).toContain("o WhatsApp não abre mais esta conta");
-    expect(m.rpc).toHaveBeenCalledTimes(1);
-    m.respostas.brizu_responder_pedido_do_numero = "numero_solto";
-    fireEvent.click(within(dialogo).getByRole("button", { name: "Tirar o número" }));
+  it("conta sem número e sem e-mail: não saia daqui, e o caminho para pôr os dois", async () => {
+    com({ sem_porta: true, numero_saiu: true });
     expect(
       await screen.findByText(/Se você sair deste aparelho, não consegue entrar/),
     ).toBeTruthy();
     expect(screen.getByRole("link", { name: "Pôr e-mail e senha" })).toBeTruthy();
-    expect(m.rpc.mock.calls[1]![1]).toMatchObject({
-      _fui_eu: false,
-      _pedido_em: pedido.pedido_em,
-    });
-  });
-
-  it("“fui eu” libera na hora", async () => {
-    com({ pedido });
-    m.respostas.brizu_responder_pedido_do_numero = "liberado";
-    fireEvent.click(await screen.findByRole("button", { name: "Fui eu" }));
-    await waitFor(() => expect(toast.success).toHaveBeenCalled());
-    expect(screen.queryByRole("button", { name: "Fui eu" })).toBeNull();
-  });
-
-  it("ataque: outro pedido no lugar do que a pessoa leu não é liberado; a tela mostra o novo", async () => {
-    com({ pedido });
-    const botao = await screen.findByRole("button", { name: "Fui eu" });
-    m.respostas.brizu_responder_pedido_do_numero = "mudou";
-    m.respostas.brizu_situacao_do_numero = {
-      sem_porta: false,
-      numero_saiu: false,
-      pedido: { ...pedido, libera_em: "2027-01-12T15:00:00Z" },
-    };
-    fireEvent.click(botao);
-    expect(await screen.findByText(/12\/01\/2027/)).toBeTruthy();
-    expect(toast.warning).toHaveBeenCalled();
-    expect(toast.success).not.toHaveBeenCalled();
-  });
-
-  it("aparelho mais novo vê o pedido, sem os botões; quem pediu não vê a faixa", async () => {
-    com({ pedido: { ...pedido, posso_responder: false } });
-    expect(await screen.findByText(/Só um aparelho mais antigo/)).toBeTruthy();
-    expect(screen.queryByRole("button")).toBeNull();
-    cleanup();
-    const { container } = com({ pedido: { ...pedido, meu: true, posso_responder: false } });
-    await waitFor(() => expect(m.rpc).toHaveBeenCalledTimes(2));
-    expect(container.textContent).toBe("");
+    expect(screen.queryByText(/outra pessoa entrou com ele/)).toBeNull();
   });
 
   it("conta que perdeu o número para outra pessoa fica sabendo", async () => {
     com({ numero_saiu: true });
     expect(await screen.findByText(/outra pessoa entrou com ele/)).toBeTruthy();
+  });
+
+  // app e banco de versões diferentes: a função mudou de assinatura na 20261124003570
+  it("banco que não conhece a consulta: a faixa some, e a página segue sem erro na tela", async () => {
+    const recusa = { code: "PGRST202", message: "Could not find the function" };
+    m.rpc.mockResolvedValue({ data: null, error: recusa });
+    render(
+      <main>
+        <FaixaDoNumero userId="u1" />
+        <h1>Perfil</h1>
+      </main>,
+    );
+    await waitFor(() => expect(m.rpc).toHaveBeenCalledOnce());
+    await act(async () => {});
+    expect(screen.getByRole("main").textContent).toBe("Perfil");
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(toast.warning).not.toHaveBeenCalled();
   });
 });
 

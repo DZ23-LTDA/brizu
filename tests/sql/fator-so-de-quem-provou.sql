@@ -201,8 +201,8 @@ BEGIN
     PERFORM pg_temp.quer('ATAQUE: e-mail direto no Auth', pg_temp.pelo_auth(format('UPDATE auth.users SET email = ''fp-ele@teste.invalid'' WHERE id = %L', v_wa)), 'confirmacao_do_numero_pendente');
     PERFORM pg_temp.quer('ATAQUE: e o fator', pg_temp.cadastra(v_wa, gen_random_uuid()), 'email_nao_confirmado');
     -- mesmo com o e-mail posto à força, o fator para
-    INSERT INTO private.brizu_pedidos_do_numero (user_id, acao, aparelho_hash, libera_em, liberacao_ate)
-    VALUES (v_wa, 'email', private.brizu_hash_do_aparelho(dele), now(), now() + interval '5 minutes');
+    INSERT INTO private.brizu_pedidos_do_numero (user_id, acao, aparelho_hash, liberacao_ate)
+    VALUES (v_wa, 'email', private.brizu_hash_do_aparelho(dele), now() + interval '5 minutes');
     PERFORM pg_temp.quer('e-mail à força', pg_temp.poe_email(v_wa, 'fp-ele@teste.invalid'), 'passou');
     PERFORM pg_temp.quer('ela continua dentro', pg_temp.viva(v_wa, s_dela), 'true');
     PERFORM pg_temp.quer('ATAQUE: fator com o e-mail dele', pg_temp.cadastra(v_wa, gen_random_uuid()), 'aparelho_a_confirmar');

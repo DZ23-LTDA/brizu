@@ -182,7 +182,7 @@ BEGIN
   PERFORM pg_temp.quer('ATAQUE: a conta antiga remarca o horário que foi', pg_temp.como(v_velha, s_dela, format('SELECT public.reschedule_appointment_authorized(%L, %L)::text', h_dele, v_dia + interval '5 hours')), '(f,not_authorized)');
   IF public.exportar_dados_do_titular(v_velha, NULL, NULL)::text LIKE '%' || h_dele || '%' THEN RAISE EXCEPTION 'ATAQUE: o horário que foi sai nos dados da conta antiga'; END IF;
   PERFORM pg_temp.quer('a ficha da conta antiga', pg_temp.como(v_velha, s_dela, 'SELECT string_agg(name, '','') FROM public.clients'), 'Ana Antiga');
-  PERFORM pg_temp.quer('a conta antiga sabe', pg_temp.como(v_velha, s_dela, 'SELECT public.brizu_situacao_do_numero(NULL)::text'), '%"sem_porta": true%');
+  PERFORM pg_temp.quer('a conta antiga sabe', pg_temp.como(v_velha, s_dela, 'SELECT public.brizu_situacao_do_numero()::text'), '%"sem_porta": true%');
   IF public.brizu_conta_ficou_sem_porta(v_velha) IS NOT TRUE THEN RAISE EXCEPTION 'a conta antiga não consegue pôr e-mail'; END IF;
   IF EXISTS (SELECT 1 FROM private.brizu_mudancas_de_conta WHERE conta_antiga = v_velha) THEN RAISE EXCEPTION 'a mudança ficou guardada'; END IF;
   PERFORM pg_temp.quer('a conta nova cancela o que marcou', pg_temp.como(v_nova, s_nova, format('SELECT public.cancel_appointment(%L, %L)::text', h_dele, 'não vou')), '(t,)');

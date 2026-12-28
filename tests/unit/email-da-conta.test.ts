@@ -7,10 +7,9 @@ const m = vi.hoisted(() => ({
   rpc: vi.fn(),
   liberacao: vi.fn(),
   /** brizu_liberar_pelo_numero: null = pode na hora */
-  espera: null as { libera_em: string; novo: boolean } | null,
+  recusa: null as { a_confirmar: true } | null,
   desconhecido: false,
   semPorta: false,
-  push: vi.fn(async () => ({})),
   atualizar: vi.fn(),
   enviar: vi.fn(),
   vazada: vi.fn(),
@@ -45,9 +44,8 @@ const rpc = async (nome: string, args: unknown) => {
   if (nome !== "brizu_liberar_pelo_numero") return m.rpc(nome, args);
   return m.desconhecido
     ? { data: null, error: { code: "42501", message: "aparelho_desconhecido" } }
-    : { data: m.espera, error: null };
+    : { data: m.recusa, error: null };
 };
-vi.mock("@/lib/infra/push.server", () => ({ sendPushToUser: m.push }));
 vi.mock("@/lib/email/send.server", () => ({ sendEmail: m.enviar }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
@@ -68,7 +66,7 @@ beforeEach(() => {
   m.liberacao.mockResolvedValue({ data: "s1", error: null });
   m.claims = agora();
   m.permitido = true;
-  m.espera = null;
+  m.recusa = null;
   m.desconhecido = false;
   m.semPorta = false;
   m.rpc.mockResolvedValue({ data: "enviar", error: null });
@@ -169,15 +167,12 @@ describe("confirmar", () => {
 
 // 3447: quem herdou o número não põe o próprio e-mail na conta da pessoa de antes
 describe("aparelho novo numa conta só de WhatsApp", () => {
-  it("ataque: espera 7 dias; nada é enviado nem trocado, e o aparelho antigo é chamado uma vez", async () => {
-    m.espera = { libera_em: "2027-01-10T15:00:00Z", novo: true };
+  it("ataque: aparelho a confirmar é recusado, e nada é enviado nem trocado", async () => {
+    m.recusa = { a_confirmar: true };
     const r = await pedir();
     expect(r).toMatchObject({ ok: false });
-    expect((r as { mensagem: string }).mensagem).toContain("10/01/2027");
-    expect(m.push).toHaveBeenCalledOnce();
-    m.espera.novo = false;
+    expect((r as { mensagem: string }).mensagem).toContain("ainda não foi confirmado");
     await expect(confirmar()).resolves.toMatchObject({ ok: false });
-    expect(m.push).toHaveBeenCalledOnce();
     expect(m.rpc).not.toHaveBeenCalled();
     expect(m.enviar).not.toHaveBeenCalled();
     expect(m.atualizar).not.toHaveBeenCalled();

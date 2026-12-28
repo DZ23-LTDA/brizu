@@ -344,7 +344,7 @@ BEGIN
     v_wa := gen_random_uuid();
     INSERT INTO auth.users (id, email, email_confirmed_at, encrypted_password) VALUES (v_wa, 'wa_b3572' || v_modo || '@dz23.local', now(), 'dela');
     PERFORM pg_temp.quer('sem o pedido do número, o servidor não libera', public.brizu_liberar_primeiro_email(v_wa, 'x@teste.invalid'), NULL);
-    INSERT INTO private.brizu_pedidos_do_numero (user_id, acao, aparelho_hash, libera_em, liberacao_ate) VALUES (v_wa, 'email', 'h', now(), now() + interval '5 minutes');
+    INSERT INTO private.brizu_pedidos_do_numero (user_id, acao, aparelho_hash, liberacao_ate) VALUES (v_wa, 'email', 'h', now() + interval '5 minutes');
     PERFORM pg_temp.quer('primeiro e-mail, ATAQUE: a senha dele antes de ela provar, ' || v_modo, pg_temp.senha(v_wa, 'do-invasor'), CASE v_modo WHEN 'com' THEN c_falta ELSE 'passou' END);
     IF v_modo = 'com' THEN
       v_seg := public.brizu_liberar_primeiro_email(v_wa, 'Primeiro3572@teste.invalid');
@@ -508,24 +508,22 @@ BEGIN
   END LOOP;
   SELECT string_agg(f.nome, ', ' ORDER BY f.nome) INTO v_api FROM funcoes f WHERE f.da_api AND NOT f.gatilho AND f.nome = ANY (v_nomes);
   PERFORM pg_temp.quer('funções da API que chegam a gravar no Auth', v_api,
-    'brizu_liberar_credencial, brizu_responder_aparelho, brizu_responder_pedido_do_numero');
+    'brizu_liberar_credencial, brizu_responder_aparelho');
 END $$;
 
 -- "não fui eu" tira fator sem liberação: em conta com segundo fator, nem o aparelho provado de sessão tomada chega lá
 CREATE FUNCTION pg_temp.nao_fui_eu(_conta uuid) RETURNS text LANGUAGE plpgsql AS $f$
 DECLARE
   v_s uuid := pg_temp.entra(_conta, CASE WHEN public.brizu_segundo_fator_da_conta(_conta) = 'nenhum' THEN NULL ELSE 'totp' END, '20 minutes');
-  v_ap text := encode(extensions.gen_random_bytes(32), 'hex'); v_outro uuid; v_r text; v_pedido timestamptz;
+  v_ap text := encode(extensions.gen_random_bytes(32), 'hex'); v_outro uuid; v_r text;
 BEGIN
   INSERT INTO private.brizu_aparelhos (user_id, segredo_hash, estreia, provado_em) VALUES (_conta, private.brizu_hash_do_aparelho(v_ap), now() - interval '1 year', now());
   INSERT INTO private.brizu_sessoes_do_aparelho (session_id, user_id, segredo_hash) VALUES (v_s, _conta, private.brizu_hash_do_aparelho(v_ap));
   INSERT INTO private.brizu_aparelhos (user_id, segredo_hash, estreia) VALUES (_conta, 'outro' || _conta, now() - interval '1 year') RETURNING id INTO v_outro;
-  PERFORM public.brizu_liberar_pelo_numero(_conta, v_ap, 'email');
-  SELECT p.pedido_em INTO v_pedido FROM private.brizu_pedidos_do_numero p WHERE p.user_id = _conta;
   PERFORM set_config('request.jwt.claims', json_build_object('sub', _conta, 'session_id', v_s, 'role', 'authenticated')::text, true);
   SET SESSION AUTHORIZATION authenticator;
   SET LOCAL ROLE authenticated;
-  v_r := public.brizu_responder_pedido_do_numero(v_ap, v_pedido, false) || ', ' || public.brizu_responder_aparelho(v_outro, false);
+  v_r := public.brizu_responder_aparelho(v_outro, false);
   RESET ROLE;
   RESET SESSION AUTHORIZATION;
   PERFORM set_config('request.jwt.claims', '', true);
@@ -535,11 +533,11 @@ DO $$
 DECLARE v_id uuid := pg_temp.conta('naofuieu3572@teste.invalid', 'aplicativo'); v_wa uuid := gen_random_uuid(); v_antes text := pg_temp.retrato(v_id);
 BEGIN
   INSERT INTO private.brizu_contas_por_aparelho (user_id, livre_desde) VALUES (v_id, now() - interval '1 year');
-  PERFORM pg_temp.quer('ATAQUE: "não fui eu" em conta com segundo fator', pg_temp.nao_fui_eu(v_id), 'terminou, terminou');
+  PERFORM pg_temp.quer('ATAQUE: "não fui eu" em conta com segundo fator', pg_temp.nao_fui_eu(v_id), 'terminou');
   PERFORM pg_temp.quer('o fator e as credenciais ficam', pg_temp.retrato(v_id), v_antes);
   -- contraprova: na conta só de WhatsApp, a mesma chamada age
   INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_wa, 'wa_n3572@dz23.local', now());
-  PERFORM pg_temp.quer('só de WhatsApp', pg_temp.nao_fui_eu(v_wa), 'terminou, numero_solto');
+  PERFORM pg_temp.quer('só de WhatsApp', pg_temp.nao_fui_eu(v_wa), 'numero_solto');
 END $$;
 
 -- a tabela das liberações e quem as cria: fechadas
@@ -583,7 +581,7 @@ BEGIN
     FROM alcanca a JOIN pg_proc p ON p.oid = a.oid
    WHERE p.prorettype <> 'trigger'::regtype
      -- "Não fui eu", só do aparelho já provado: tira o número da conta e derruba as outras sessões. Não põe credencial nenhuma
-     AND a.oid <> ALL (ARRAY['public.brizu_responder_pedido_do_numero(text,timestamptz,boolean)', 'public.brizu_responder_aparelho(uuid,boolean)',
+     AND a.oid <> ALL (ARRAY['public.brizu_responder_aparelho(uuid,boolean)',
                                 -- só tira fator por conferir da própria conta, depois do segundo fator (20261124003572)
                                 'public.brizu_liberar_credencial(text,text)']::regprocedure[])
      AND (has_function_privilege('anon', a.oid, 'EXECUTE') OR has_function_privilege('authenticated', a.oid, 'EXECUTE'));

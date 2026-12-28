@@ -2061,14 +2061,17 @@ select case when guardas = 8 and exporta and prazos and abertas = 0 and servidor
   ) passo185;
 
 -- 187) TRAVA: segunda barreira do número (20261124003447). Dá ERRO se o motivo saiu da guarda das credenciais, se a exclusão, o descarte ou o
---      aviso do horário perderam o trecho, ou se alguma função ficou com o papel errado.
-select case when motivo and exclusao and prazos and horario and servidor = 6 and app = 2 and abertas = 0
+--      aviso do horário perderam o trecho, se alguma função ficou com o papel errado, ou se sobrou a espera do e-mail (20261124003570).
+select case when motivo and exclusao and prazos and horario and sem_espera and servidor = 6 and app = 1 and abertas = 0
             then 'ok: o número sozinho não leva a conta'
             else ('BLOQUEADOR barreira do número: motivo=' || motivo || ' exclusao=' || exclusao || ' prazos=' || prazos || ' horario=' || horario
-                  || ' servidor=' || servidor || ' app=' || app || ' abertas=' || abertas)::int::text
+                  || ' sem_espera=' || sem_espera || ' servidor=' || servidor || ' app=' || app || ' abertas=' || abertas)::int::text
        end as resultado
   from (
-    select coalesce(pg_get_functiondef(to_regprocedure('private.brizu_recusa_credencial(uuid,text)')) like '%brizu_recusa_por_numero%', false) as motivo,
+    select to_regproc('public.brizu_responder_pedido_do_numero') is null and to_regproc('private.brizu_responde_pelo_numero') is null
+           and not exists (select 1 from pg_attribute
+                            where attrelid = 'private.brizu_pedidos_do_numero'::regclass and attname = 'libera_em' and not attisdropped) as sem_espera,
+           coalesce(pg_get_functiondef(to_regprocedure('private.brizu_recusa_credencial(uuid,text)')) like '%brizu_recusa_por_numero%', false) as motivo,
            coalesce(pg_get_functiondef(to_regprocedure('public.excluir_conta_de_cliente(uuid,uuid,boolean)')) like '%confirmacao_do_numero_pendente%', false) as exclusao,
            coalesce(pg_get_functiondef(to_regprocedure('private.brizu_descartar_vencidos(integer)')) like '%private.brizu_pedidos_do_numero%', false) as prazos,
            coalesce(pg_get_functiondef(to_regprocedure('public.brizu_horarios_a_conferir(uuid[])')) like '%saiu_em%', false) as horario,
@@ -2076,11 +2079,11 @@ select case when motivo and exclusao and prazos and horario and servidor = 6 and
            count(*) filter (where not servidor_so and has_function_privilege('authenticated', p.oid, 'EXECUTE')) as app,
            count(*) filter (where has_function_privilege('anon', p.oid, 'EXECUTE')
                                or (servidor_so and has_function_privilege('authenticated', p.oid, 'EXECUTE'))) as abertas
-      from (select oid, proname not in ('brizu_situacao_do_numero', 'brizu_responder_pedido_do_numero') as servidor_so
+      from (select oid, proname <> 'brizu_situacao_do_numero' as servidor_so
               from pg_proc
              where pronamespace = 'public'::regnamespace
                and proname in ('brizu_entrada_whatsapp', 'brizu_confirmar_entrada', 'brizu_comecar_conta_vazia', 'brizu_liberar_pelo_numero',
-                               'brizu_conta_ficou_sem_porta', 'brizu_numero_recebe', 'brizu_situacao_do_numero', 'brizu_responder_pedido_do_numero')) p
+                               'brizu_conta_ficou_sem_porta', 'brizu_numero_recebe', 'brizu_situacao_do_numero')) p
   ) passo187;
 
 -- 189) TRAVA: aceite dos termos com versão (20261124003449). Dá ERRO se a versão 1 não vale, se termos ou aceites podem ser mudados, se a

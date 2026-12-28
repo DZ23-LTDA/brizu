@@ -226,7 +226,7 @@ EMAIL=nova.s3572@prova.invalid; SENHA_DA_CONTA=Nova$SENHA; entrar; confere "quem
 EMAIL="wa_s3572@dz23.local"; SENHA_DA_CONTA=$SENHA
 auth POST /admin/users "$SERVICO" "{\"email\":\"$EMAIL\",\"password\":\"$SENHA\",\"email_confirm\":true}"; CONTA=$(campo id)
 entrar; TOKEN_DELE=$TOKEN
-echo "insert into private.brizu_pedidos_do_numero (user_id, acao, aparelho_hash, libera_em, liberacao_ate) values ('$CONTA', 'email', 'h', now(), now() + interval '5 minutes')" | db
+echo "insert into private.brizu_pedidos_do_numero (user_id, acao, aparelho_hash, liberacao_ate) values ('$CONTA', 'email', 'h', now() + interval '5 minutes')" | db
 invasor_comeca "email senha"
 ABERTO=$(echo "select public.brizu_liberar_primeiro_email('$CONTA', 'primeiro.s3572@prova.invalid')" | db); ele_tenta
 auth PUT "/admin/users/$CONTA" "$SERVICO" "{\"email\":\"primeiro.s3572@prova.invalid\",\"password\":\"Nova$SENHA\",\"email_confirm\":true,\"user_metadata\":{\"brizu_liberacao\":\"$ABERTO\"}}"

@@ -1584,13 +1584,6 @@
       "arquivo": "src/components/conta/faixa-do-numero.tsx"
     }
   },
-  "brizu_responder_pedido_do_numero": {
-    "papeis": ["authenticated"],
-    "chamador": {
-      "tipo": "app",
-      "arquivo": "src/components/conta/faixa-do-numero.tsx"
-    }
-  },
   "brizu_meus_termos": {
     "papeis": ["authenticated"],
     "chamador": {

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logger } from "@/lib/infra/logger";
 import { loginRecente } from "@/lib/conta/login-recente";
-import { COMO_CONFIRMAR, explicarEspera, SEM_APARELHO } from "@/lib/conta/pedido-do-numero";
+import { COMO_CONFIRMAR, SEM_APARELHO } from "@/lib/conta/pedido-do-numero";
 import { senhaNova } from "@/lib/conta/senha-nova";
 import { MENSAGEM_SENHA_VAZADA, senhaVazada } from "@/lib/conta/senha-vazada";
 
@@ -49,14 +49,13 @@ async function podeMexer(conta: string, claims: unknown): Promise<boolean> {
 }
 
 /** Quem herdou o número não põe o próprio e-mail na hora (20261124003447). null = pode seguir. */
-async function esperaDoNumero(
+async function recusaDoNumero(
   conta: string,
   segredo: string | undefined,
 ): Promise<Resposta | null> {
   const { liberarPeloNumero } = await import("@/lib/conta/pedido-do-numero.server");
   const r = await liberarPeloNumero(conta, segredo, "email");
   if (r.situacao === "liberado") return null;
-  if (r.situacao === "espera") return { ok: false, mensagem: explicarEspera(r.liberaEm) };
   if (r.situacao === "a_confirmar") {
     return { ok: false, mensagem: `Este aparelho ainda não foi confirmado. ${COMO_CONFIRMAR}` };
   }
@@ -75,8 +74,8 @@ export const pedirEmailDaConta = createServerFn({ method: "POST" })
       (await dentroDoLimite(`email-da-conta:pedir:${context.userId}`, 5, 3600)) &&
       (await dentroDoLimite(`email-da-conta:caixa:${data.email}`, 3, 3600));
     if (!pode) return { ok: false, mensagem: "Muitas tentativas. Aguarde um pouco." };
-    const espera = await esperaDoNumero(context.userId, data.aparelho);
-    if (espera) return espera;
+    const recusa = await recusaDoNumero(context.userId, data.aparelho);
+    if (recusa) return recusa;
 
     const { novoCodigo, resumoDoCodigo } = await import("@/lib/conta/codigo-com-segredo.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -122,8 +121,8 @@ export const confirmarEmailDaConta = createServerFn({ method: "POST" })
       return { ok: false, mensagem: "Muitas tentativas. Aguarde um pouco." };
     }
     // de novo, antes de gastar o código: a liberação da troca vale 5 minutos
-    const espera = await esperaDoNumero(context.userId, data.aparelho);
-    if (espera) return espera;
+    const recusa = await recusaDoNumero(context.userId, data.aparelho);
+    if (recusa) return recusa;
     // também antes: com o código inteiro, a pessoa escolhe outra senha e tenta de novo
     if (await senhaVazada(data.senha)) return { ok: false, mensagem: MENSAGEM_SENHA_VAZADA };
     const { resumoDoCodigo } = await import("@/lib/conta/codigo-com-segredo.server");
