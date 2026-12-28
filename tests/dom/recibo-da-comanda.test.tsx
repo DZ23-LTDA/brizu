@@ -17,7 +17,9 @@ vi.mock("@/lib/cliente/comprovante", () => ({ lerComprovantePelaEquipe: banco.on
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { ReciboDaComanda } from "@/components/comandas/recibo-da-comanda";
-import type { ComandaDoRecibo } from "@/lib/financeiro/recibo-da-comanda";
+import { RamosDaTelaProvider } from "@/hooks/use-texto-do-ramo";
+import { textoDoRecibo, type ComandaDoRecibo } from "@/lib/financeiro/recibo-da-comanda";
+import { textoDoRamo } from "@/lib/loja/ramos";
 
 const COMANDA: ComandaDoRecibo = {
   id: "abcdef12-0000-4000-8000-000000000000",
@@ -39,12 +41,19 @@ const devolucao = (centavos: number, desfeitaEm: string | null = null) => ({
   desfeitaEm,
 });
 
-function abrir(comanda = COMANDA) {
+function abrir(comanda = COMANDA, ramos: string[] = []) {
   render(
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <ReciboDaComanda comanda={comanda} podeConfigurar fuso="America/Sao_Paulo" acesso="u:owner" />
+      <RamosDaTelaProvider value={ramos}>
+        <ReciboDaComanda
+          comanda={comanda}
+          podeConfigurar
+          fuso="America/Sao_Paulo"
+          acesso="u:owner"
+        />
+      </RamosDaTelaProvider>
     </QueryClientProvider>,
   );
   fireEvent.click(screen.getByRole("button", { name: "Recibo" }));
@@ -148,6 +157,24 @@ describe("recibo da comanda", () => {
     expect(t).toContain("SubtotalR$ 60,00Desconto- R$ 10,00menos R$ 10,00TotalR$ 50,00");
     expect(t).toContain("Pago pela internetR$ 20,00Pago no local (PIX)R$ 30,00");
     expect(t).toMatch(/Emitido em .* Não é nota fiscal\./);
+  });
+
+  it("na clínica, a janela, o papel e o texto enviado dizem paciente; o nome da pessoa não muda", async () => {
+    abrir({ ...COMANDA, cliente: "Ana Cliente" }, ["clinica"]);
+    await within(await screen.findByRole("dialog")).findByText("Total");
+    expect(texto()).toContain("Imprima ou envie ao paciente.");
+    expect(document.getElementById("cupom-impressao")?.textContent).toContain(
+      "Paciente: Ana Cliente",
+    );
+    const enviado = textoDoRecibo({
+      estabelecimento: "Clínica",
+      comanda: { ...COMANDA, cliente: "Ana Cliente" },
+      linhas: [],
+      fechamento: null,
+      emissao: "Emitido hoje",
+      doRamo: textoDoRamo(["clinica"]),
+    });
+    expect(enviado).toContain("Paciente: Ana Cliente");
   });
 
   it("mostra a situação de agora: devolvido e estornado; devolução desfeita não entra", async () => {

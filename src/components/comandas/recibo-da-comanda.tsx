@@ -16,6 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import { lerComprovantePelaEquipe } from "@/lib/cliente/comprovante";
 import { ReciboImpresso } from "@/components/comandas/recibo-impresso";
 import { lerDevolucoes } from "@/lib/financeiro/devolver-no-balcao";
@@ -35,6 +36,7 @@ type Props = {
 };
 
 export function ReciboDaComanda(props: Props) {
+  const doRamo = useTextoDoRamo();
   const [aberto, setAberto] = useState(false);
   return (
     <>
@@ -46,7 +48,7 @@ export function ReciboDaComanda(props: Props) {
         <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader className="nao-imprimir">
             <DialogTitle>Recibo da comanda</DialogTitle>
-            <DialogDescription>Imprima ou envie ao cliente.</DialogDescription>
+            <DialogDescription>{doRamo("Imprima ou envie ao cliente.")}</DialogDescription>
           </DialogHeader>
           {aberto ? <Conteudo {...props} /> : null}
         </DialogContent>

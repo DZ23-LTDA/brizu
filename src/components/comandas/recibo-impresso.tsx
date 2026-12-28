@@ -1,5 +1,6 @@
 /** O recibo desenhado, o mesmo para a equipe e para o cliente: imprimir, salvar em PDF e compartilhar. */
 import { CupomImpresso } from "@/components/comandas/cupom-impresso";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import { formatarCnpj } from "@/lib/comum/cnpj";
 import { formatCents, formatDateBR, formatTimeBR } from "@/lib/comum/format";
 import { NAO_E_NOTA_FISCAL } from "@/lib/comum/nota-fiscal";
@@ -28,6 +29,7 @@ export function ReciboImpresso({
   linhas: LinhaDoRecibo[];
   emitidoEm: string;
 }) {
+  const doRamo = useTextoDoRamo();
   const emissao = `Emitido em ${formatDateBR(emitidoEm, fuso)} às ${formatTimeBR(emitidoEm, fuso)}`;
   const fechamento = comanda.fechadaEm
     ? `${formatDateBR(comanda.fechadaEm, fuso)} às ${formatTimeBR(comanda.fechadaEm, fuso)}`
@@ -51,7 +53,7 @@ export function ReciboImpresso({
           {fechamento ? `, fechada em ${fechamento}` : null}
         </p>
         {comanda.cliente ? (
-          <p className="[overflow-wrap:anywhere]">Cliente: {comanda.cliente}</p>
+          <p className="[overflow-wrap:anywhere]">{doRamo`Cliente: ${comanda.cliente}`}</p>
         ) : null}
         {comanda.profissional ? (
           <p className="[overflow-wrap:anywhere]">Atendimento com {comanda.profissional}</p>
@@ -108,6 +110,7 @@ export function ReciboImpresso({
           linhas,
           fechamento,
           emissao,
+          doRamo,
         })
       }
     >

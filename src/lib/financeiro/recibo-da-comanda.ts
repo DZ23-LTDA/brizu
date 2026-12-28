@@ -3,6 +3,7 @@ import { formatCents } from "@/lib/comum/format";
 import { NAO_E_NOTA_FISCAL } from "@/lib/comum/nota-fiscal";
 import { valorDaComanda } from "@/lib/financeiro/comanda-valores";
 import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
+import type { TextoDoRamo } from "@/lib/loja/ramos";
 
 export type ComandaDoRecibo = {
   id: string;
@@ -132,6 +133,7 @@ export function textoDoRecibo(r: {
   linhas: LinhaDoRecibo[];
   fechamento: string | null;
   emissao: string;
+  doRamo: TextoDoRamo;
 }): string {
   const c = r.comanda;
   return [
@@ -139,7 +141,7 @@ export function textoDoRecibo(r: {
     r.razaoSocial ? `Razão social: ${r.razaoSocial}` : null,
     r.cnpj ? `CNPJ: ${formatarCnpj(r.cnpj)}` : null,
     `Comanda #${c.id.slice(0, 8)}${r.fechamento ? `, fechada em ${r.fechamento}` : ""}`,
-    c.cliente ? `Cliente: ${c.cliente}` : null,
+    c.cliente ? r.doRamo`Cliente: ${c.cliente}` : null,
     c.profissional ? `Atendimento com ${c.profissional}` : null,
     "",
     ...c.itens.map((i) => {

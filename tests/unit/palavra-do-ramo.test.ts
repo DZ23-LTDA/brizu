@@ -4,6 +4,8 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 import { flatten, menuDoRamo, NAV } from "@/components/admin-nav-items";
+import { textoDoAviso } from "@/lib/financeiro/billing/aviso-pagamento-desfeito.server";
+import { textoDoRecibo } from "@/lib/financeiro/recibo-da-comanda";
 import { RAMO_IDS, textoDoRamo, type RamoId } from "@/lib/loja/ramos";
 import { NIVEIS_AINDA_NAO_SOBEM } from "@/lib/clientes/loyalty-mensagens";
 import { exemploDePremio, exemploDeServicos } from "@/lib/loja/servicos-sugeridos";
@@ -12,16 +14,30 @@ import { exemploDePremio, exemploDeServicos } from "@/lib/loja/servicos-sugerido
  * Item 1.191: numa clínica o painel fala em paciente, no pilates em aluno, e nos outros ramos em cliente. E nenhum ramo
  * vê exemplo de barbearia no lugar do seu.
  */
-const PALAVRA: Partial<Record<RamoId, string>> = {
+const maiuscula = (s: string) => s[0]!.toUpperCase() + s.slice(1);
+
+/** A tabela aprovada em 28/12. O tipo obriga a dizer a palavra de um ramo novo. */
+const TABELA: Record<RamoId, "cliente" | "paciente" | "aluno"> = {
+  barbearia: "cliente",
+  salao: "cliente",
+  nails: "cliente",
+  cilios: "cliente",
+  maquiagem: "cliente",
+  depilacao: "cliente",
+  micro: "cliente",
+  bronze: "cliente",
+  tattoo: "cliente",
+  estetica: "cliente",
   clinica: "paciente",
   podologia: "paciente",
+  massagem: "cliente",
   academia: "aluno",
+  holistico: "cliente",
 };
-const maiuscula = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 describe("a palavra de quem é atendido", () => {
   it.each(RAMO_IDS)("%s: frase, plural, maiúscula, menu e lista vazia", (ramo) => {
-    const p = PALAVRA[ramo] ?? "cliente";
+    const p = TABELA[ramo];
     const doRamo = textoDoRamo([ramo]);
     expect(doRamo("Nenhum cliente encontrado.")).toBe(`Nenhum ${p} encontrado.`);
     expect(doRamo("Clientes: o cliente e os clientes")).toBe(`${maiuscula(p)}s: o ${p} e os ${p}s`);
@@ -34,6 +50,41 @@ describe("a palavra de quem é atendido", () => {
       flatten(NAV).map(({ to, icon }) => ({ to, icon })),
     );
   });
+
+  it.each(Object.entries(TABELA))(
+    "tabela: %s diz %s no recibo e no e-mail à dona; atendimento e profissional não mudam",
+    (ramo, palavra) => {
+      const doRamo = textoDoRamo([ramo]);
+      const recibo = textoDoRecibo({
+        estabelecimento: "Studio Cliente",
+        comanda: {
+          id: "abcdef12",
+          agendamentoId: null,
+          fechadaEm: null,
+          cliente: "Ana Cliente",
+          profissional: "Bia",
+          itens: [],
+          totalCentavos: 0,
+          descontoCentavos: 0,
+          pagoOnlineCentavos: 0,
+          forma: null,
+        },
+        linhas: [],
+        fechamento: null,
+        emissao: "",
+        doRamo,
+      });
+      const rotulo = palavra[0]!.toUpperCase() + palavra.slice(1);
+      expect(recibo).toContain(`${rotulo}: Ana Cliente\nAtendimento com Bia`);
+      expect(recibo).toContain("Studio Cliente");
+      const { mensagem } = textoDoAviso("contestacao_aberta", "Studio Cliente", doRamo);
+      expect(mensagem).toContain(`devolver valores aos ${palavra}s e exportar`);
+      expect(mensagem).toContain("de Studio Cliente.");
+      expect(doRamo("O profissional concluiu o atendimento do cliente")).toBe(
+        `O profissional concluiu o atendimento do ${palavra}`,
+      );
+    },
+  );
 
   it("vários ramos só mudam a palavra se concordam; sem ramo, ou com um que não existe mais, é cliente", () => {
     expect(textoDoRamo(["clinica", "podologia"])("cliente")).toBe("paciente");
@@ -69,7 +120,6 @@ describe("a palavra de quem é atendido", () => {
 
 /** Cada exceção guarda a marca dos seus textos: um texto novo, trocado ou retirado nela também reprova. */
 const RECUSA = "recusa e erro continuam dizendo cliente";
-const RECIBO = "o recibo só muda junto com a frente visual (3517)";
 const EXCECOES: Record<string, [marca: string, motivo: string]> = {
   "src/components/admin-nav-dados.ts": ["67ec54e8", "o menu passa por menuDoRamo"],
   "src/components/agenda/repetir-atendimento.tsx": ["a0b8ebe5", RECUSA],
@@ -77,8 +127,6 @@ const EXCECOES: Record<string, [marca: string, motivo: string]> = {
     "4d014640",
     "a tabela passa por doRamo ao mostrar",
   ],
-  "src/components/comandas/recibo-da-comanda.tsx": ["6958a01a", RECIBO],
-  "src/components/comandas/recibo-impresso.tsx": ["07dc559c", RECIBO],
   "src/components/sofia/previa-acao.tsx": ["0616210a", RECUSA],
   "src/routes/_authenticated/professional.agenda.tsx": ["4c8f3483", RECUSA],
   "src/routes/_authenticated/admin/automacoes.tsx": [

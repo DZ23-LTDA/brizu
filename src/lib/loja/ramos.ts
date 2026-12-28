@@ -265,6 +265,8 @@ const TEXTOS = {
 /**
  * Troca "cliente" pela palavra que vale para todos os ramos marcados: paciente ou aluno; se eles discordam, ou sem ramo,
  * cliente mesmo. Mensagem de erro e de recusa não passa por aqui: continua dizendo "cliente", que vale nos 15 ramos.
+ * Só esta palavra muda por ramo. "Atendimento" e "profissional" são fixos nos 15: "sessão" já é a do pacote, a do caixa e a
+ * do login, e nome de ofício daria a alguém um título que a pessoa pode não ter.
  * Escreva a frase com "o cliente": as três palavras aceitam o mesmo artigo e fazem o plural com "s". A mesma palavra
  * devolve sempre a mesma função, então ela pode entrar na lista de dependências de um efeito.
  */
