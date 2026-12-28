@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 type Linha = Record<string, unknown>;
 const mocks = vi.hoisted(() => ({
   sessoes: [] as Linha[],
+  movimentos: [] as Linha[],
+  colunas: {} as Record<string, string>,
   turnos: null as unknown,
   erroDosTurnos: null as unknown,
   respostas: {} as Record<string, unknown>,
@@ -32,10 +34,14 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: (tabela: string) => {
       const q: Record<string, unknown> = {};
-      for (const m of ["select", "order", "limit", "in", "eq"]) q[m] = () => q;
+      for (const m of ["order", "limit", "in", "eq"]) q[m] = () => q;
+      q.select = (colunas: string) => {
+        mocks.colunas[tabela] = colunas;
+        return q;
+      };
       q.then = (ok: (v: unknown) => unknown) =>
         Promise.resolve({
-          data: tabela === "cash_register_sessions" ? mocks.sessoes : [],
+          data: tabela === "cash_register_sessions" ? mocks.sessoes : mocks.movimentos,
           error: null,
         }).then(ok);
       return q;
@@ -62,7 +68,6 @@ const sessao = (mais: Linha = {}): Linha => ({
   closing_amount_cents: null,
   expected_amount_cents: null,
   difference_cents: null,
-  notes: null,
   ...mais,
 });
 const turno = (mais: Linha = {}): Linha => ({
@@ -77,6 +82,8 @@ const turno = (mais: Linha = {}): Linha => ({
   aguarda: false,
   conferido_por: null,
   explicacao: null,
+  observacao: null,
+  motivos: {},
   passagem: null,
   contagens: null,
   primeira_contagem_cents: null,
@@ -92,6 +99,7 @@ const pedidos = (nome: string) => mocks.pedidos.filter((p) => p.nome === nome).m
 
 beforeEach(() => {
   mocks.sessoes = [sessao()];
+  mocks.movimentos = [];
   mocks.turnos = lista([turno()]);
   mocks.erroDosTurnos = null;
   mocks.respostas = {};
@@ -121,6 +129,91 @@ async function contar(valor: string) {
   });
   await clicar("Conferir", dialogo());
 }
+
+describe("a observação do caixa", () => {
+  afterEach(() => window.sessionStorage.clear());
+
+  async function contarParaFechar() {
+    mocks.respostas.brizu_contar_caixa = { ok: true, esperado_cents: 10000 };
+    mocks.respostas.dz23_close_cash_session = [
+      { ok: true, expected_cents: 10000, difference_cents: 0, reason: null },
+    ];
+    await abrirTela();
+    await clicar("Fechar caixa");
+    fireEvent.change(within(dialogo()).getByLabelText("Valor conferido (R$)"), {
+      target: { value: "100,00" },
+    });
+    await clicar("Conferir", dialogo());
+  }
+
+  it("vem dos turnos: a tabela não entrega a coluna, e pedir tudo falharia", async () => {
+    mocks.turnos = lista([turno({ observacao: "troco da manhã" })]);
+    await abrirTela();
+    expect(screen.getByText("troco da manhã")).toBeTruthy();
+    expect(mocks.colunas.cash_register_sessions).toContain("difference_cents");
+    expect(mocks.colunas.cash_register_sessions).not.toMatch(/notes|\*/);
+  });
+
+  it("apagada no fechamento, vai vazia: sem texto, o banco guarda a que já existe", async () => {
+    mocks.turnos = lista([turno({ observacao: "troco da manhã" })]);
+    await contarParaFechar();
+    fireEvent.change(within(dialogo()).getByDisplayValue("troco da manhã"), {
+      target: { value: " " },
+    });
+    await clicar("Fechar caixa", dialogo());
+    expect(pedidos("dz23_close_cash_session")[0]).toMatchObject({ _notes: "" });
+  });
+
+  it("com os turnos fora do ar, fecha sem apagar a que a tela não conhece", async () => {
+    mocks.erroDosTurnos = { message: "fora do ar" };
+    await contarParaFechar();
+    await clicar("Fechar caixa", dialogo());
+    expect(pedidos("dz23_close_cash_session")[0]!._notes).toBeUndefined();
+  });
+
+  it("na aba do suporte, diz que está oculta", async () => {
+    await abrirTela();
+    expect(document.body.textContent).not.toContain("Observação oculta para o suporte");
+    cleanup();
+    window.sessionStorage.setItem("brizu-suporte", "1");
+    await abrirTela();
+    expect(document.body.textContent).toContain("Observação oculta para o suporte");
+  });
+});
+
+describe("o motivo da sangria", () => {
+  afterEach(() => window.sessionStorage.clear());
+  const sangria = { kind: "sangria", amount_cents: 300, created_at: "2026-12-28T13:00:00Z" };
+
+  beforeEach(() => {
+    mocks.movimentos = [
+      { ...sangria, id: "m1", session_id: "s1" },
+      { ...sangria, id: "m2", session_id: "s1", amount_cents: 700 },
+    ];
+  });
+
+  it("vem dos turnos, no movimento certo, e a tabela não é pedida inteira", async () => {
+    mocks.turnos = lista([turno({ motivos: { m2: "pagou o motoboy" } })]);
+    await abrirTela();
+    const linhas = screen.getAllByText("sangria").map((e) => textoDe(e.parentElement!));
+    expect(linhas).toEqual(["sangria", "sangriapagou o motoboy"]);
+    expect(mocks.colunas.cash_movements).toContain("amount_cents");
+    expect(mocks.colunas.cash_movements).not.toMatch(/reason|\*/);
+    expect(document.body.textContent).not.toContain("Motivo oculto");
+  });
+
+  it("com os turnos fora do ar, o valor continua na tela", async () => {
+    mocks.erroDosTurnos = { message: "fora do ar" };
+    await abrirTela();
+    expect(textoDe(document.body)).toContain("R$ 7,00");
+  });
+
+  it("na aba do suporte, diz que está oculto", async () => {
+    window.sessionStorage.setItem("brizu-suporte", "1");
+    await abrirTela();
+    expect(screen.getByText("Motivo oculto para o suporte")).toBeTruthy();
+  });
+});
 
 describe("passar o turno", () => {
   it("antes de contar: avisa das formas, não mostra o esperado e não deixa passar", async () => {

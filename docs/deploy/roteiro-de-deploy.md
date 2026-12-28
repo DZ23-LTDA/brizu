@@ -2564,6 +2564,11 @@ recepção vê só os próprios turnos. O número 003476, reservado antes para e
   a do clube (003486), se entrar depois, precisa usar `private.brizu_travar_caixa_aberto`.
 - **Limite conhecido:** quem é da recepção consegue ler no banco a abertura do caixa que um colega ainda vai conferir; a tela não a mostra.
 - **ACL do corte:** muda (quatro rotinas novas, uma a menos). Regere na Etapa 4.
+- **Suporte (migração 003574):** depois da 003453 e da 003539, banco e app juntos, o banco primeiro. O suporte lê os números do caixa e
+  dos turnos, sem a explicação, a observação nem o motivo da sangria, e não abre, movimenta, conta, confere, passa nem fecha. A tela aberta
+  desde antes mostra "Não foi possível conferir as sessões de caixa" até recarregar. O passo 165 do pós-voo cobra. A ACL do corte não
+  muda. Coluna nova em `cash_register_sessions` ou `cash_movements` precisa de `GRANT SELECT` próprio.
+- **Voltar atrás a 003574:** primeiro o app, depois `docs/deploy/rollback/20261124003574-desfaz-observacao-do-caixa-fora-do-suporte.sql`, ANTES do da 003539. Encerra as sessões de suporte abertas.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003539-desfaz-passar-o-turno.sql`, ANTES do da 003519 e do da 003483. Os turnos já passados ficam como caixas comuns, e as contagens ficam guardadas. Recusa enquanto estiver aberto um caixa
   que teve diferença na passagem.
 

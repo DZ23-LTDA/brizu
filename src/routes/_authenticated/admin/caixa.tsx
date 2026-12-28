@@ -50,6 +50,7 @@ import { ConferirOCaixa } from "@/components/caixa/conferir-o-caixa";
 import { FecharSemConferir } from "@/components/caixa/fechar-sem-conferir";
 import { PassarOTurno } from "@/components/caixa/passar-o-turno";
 import { SomaDoDia, TurnoDaSessao } from "@/components/caixa/turno-da-sessao";
+import { emSuporte, MOTIVO_OCULTO, OBSERVACAO_OCULTA } from "@/lib/conta/aba-do-suporte";
 import { lerTurnosDoCaixa, nomeOu, type TurnosDoCaixa } from "@/lib/financeiro/turnos-do-caixa";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
@@ -75,20 +76,19 @@ type Session = {
   expected_amount_cents: number | null;
   difference_cents: number | null;
   aguarda_conferencia: boolean;
-  notes: string | null;
 };
-
-/** O caixa recebido e não conferido não vem na lista de quem recebeu; sem observação, porque só a abertura e o fechamento gravam uma. */
-type CaixaAFechar = Pick<Session, "id" | "notes">;
+// a observação e o motivo da sangria ficam de fora: as tabelas não os entregam (20261124003574), eles vêm nos turnos
+const COLUNAS_DA_SESSAO =
+  "id, status, opened_at, closed_at, opening_amount_cents, closing_amount_cents, expected_amount_cents, difference_cents, aguarda_conferencia";
 
 type Movement = {
   id: string;
   session_id: string;
   kind: "sangria" | "suprimento";
   amount_cents: number;
-  reason: string | null;
   created_at: string;
 };
+const COLUNAS_DO_MOVIMENTO = "id, session_id, kind, amount_cents, created_at";
 
 const SEM_TURNOS: TurnosDoCaixa = { gestao: false, turnos: [], dias: [] };
 type DadosDoCaixa = {
@@ -110,8 +110,8 @@ function CaixaPage() {
   } = useDadosDaLoja<DadosDoCaixa>(shop?.id ?? null, SEM_CAIXA);
   const [openDialog, setOpenDialog] = useState(false);
   const [movDialog, setMovDialog] = useState<{ sessionId: string } | null>(null);
-  const [closeDialog, setCloseDialog] = useState<CaixaAFechar | null>(null);
-  const [avisoDialog, setAvisoDialog] = useState<CaixaAFechar | null>(null);
+  const [closeDialog, setCloseDialog] = useState<string | null>(null);
+  const [avisoDialog, setAvisoDialog] = useState<string | null>(null);
   const [passarDialog, setPassarDialog] = useState<string | null>(null);
   const [conferirDialog, setConferirDialog] = useState<string | null>(null);
   // loja cuja leitura das sessões falhou: estado do caixa DESCONHECIDO
@@ -152,7 +152,7 @@ function CaixaPage() {
     try {
       const { data: ss, error: se } = await supabase
         .from("cash_register_sessions")
-        .select("*")
+        .select(COLUNAS_DA_SESSAO)
         .eq("shop_id", shop.id)
         .order("opened_at", { ascending: false })
         .limit(50);
@@ -167,7 +167,7 @@ function CaixaPage() {
         const ids = list.map((s) => s.id);
         const { data: ms, error: me } = await supabase
           .from("cash_movements")
-          .select("*")
+          .select(COLUNAS_DO_MOVIMENTO)
           .in("session_id", ids)
           .order("created_at", { ascending: false });
         if (!carga.vale()) return;
@@ -200,10 +200,10 @@ function CaixaPage() {
   const aConferir = turnos.turnos.find((turno) => turno.meu && turno.aguarda && turno.aberto);
   const visiveis = sessions.filter((s) => s.id !== aConferir?.id);
 
-  const turnoDoAviso = avisoDialog ? turnoDe.get(avisoDialog.id) : undefined;
-  const turnoDoFechamento = closeDialog ? turnoDe.get(closeDialog.id) : undefined;
-  const pedirFechamento = (caixa: CaixaAFechar) =>
-    turnoDe.get(caixa.id)?.aguarda ? setAvisoDialog(caixa) : setCloseDialog(caixa);
+  const turnoDoAviso = avisoDialog ? turnoDe.get(avisoDialog) : undefined;
+  const turnoDoFechamento = closeDialog ? turnoDe.get(closeDialog) : undefined;
+  const pedirFechamento = (id: string) =>
+    turnoDe.get(id)?.aguarda ? setAvisoDialog(id) : setCloseDialog(id);
 
   return (
     <div className="space-y-6">
@@ -212,6 +212,7 @@ function CaixaPage() {
           <h1 className="text-2xl md:text-3xl font-bold">Abrir e fechar caixa</h1>
           <p className="text-sm text-muted-foreground">
             Abertura, sangrias, suprimentos e fechamento do caixa.
+            {emSuporte() ? ` ${OBSERVACAO_OCULTA}.` : ""}
           </p>
         </div>
 
@@ -249,7 +250,7 @@ function CaixaPage() {
                 <Button
                   variant="outline"
                   className="min-h-11"
-                  onClick={() => pedirFechamento({ id: aConferir.id, notes: null })}
+                  onClick={() => pedirFechamento(aConferir.id)}
                 >
                   <Lock className="h-4 w-4 mr-1" />
                   Fechar caixa
@@ -315,7 +316,7 @@ function CaixaPage() {
                           <Plus className="h-4 w-4 mr-1" />
                           Movimentação
                         </Button>
-                        <Button size="sm" onClick={() => pedirFechamento(s)}>
+                        <Button size="sm" onClick={() => pedirFechamento(s.id)}>
                           <Lock className="h-4 w-4 mr-1" />
                           Fechar caixa
                         </Button>
@@ -350,6 +351,9 @@ function CaixaPage() {
                       <div className="text-xs font-medium text-muted-foreground mb-1">
                         Movimentações
                       </div>
+                      {emSuporte() && (
+                        <p className="text-xs text-muted-foreground">{MOTIVO_OCULTO}</p>
+                      )}
                       {ms.map((m) => (
                         <div key={m.id} className="flex items-center justify-between text-sm py-1">
                           <div className="flex items-center gap-2 min-w-0">
@@ -359,8 +363,10 @@ function CaixaPage() {
                               <ArrowDownCircle className="h-4 w-4 text-destructive shrink-0" />
                             )}
                             <span className="capitalize">{m.kind}</span>
-                            {m.reason && (
-                              <span className="text-muted-foreground truncate">{m.reason}</span>
+                            {turno?.motivos?.[m.id] && (
+                              <span className="text-muted-foreground truncate">
+                                {turno.motivos[m.id]}
+                              </span>
                             )}
                           </div>
                           <span
@@ -378,9 +384,9 @@ function CaixaPage() {
                     </div>
                   )}
 
-                  {s.notes && (
+                  {turno?.observacao && (
                     <p className="text-xs text-muted-foreground border-t border-border pt-2">
-                      {s.notes}
+                      {turno.observacao}
                     </p>
                   )}
                 </Card>
@@ -428,7 +434,7 @@ function CaixaPage() {
           podeConferir={turnoDoAviso.meu || turnos.gestao}
           onVoltar={() => setAvisoDialog(null)}
           onConferir={() => {
-            setConferirDialog(avisoDialog.id);
+            setConferirDialog(avisoDialog);
             setAvisoDialog(null);
           }}
           onSeguir={() => {
@@ -439,8 +445,9 @@ function CaixaPage() {
       )}
       {closeDialog && shop && (
         <CloseSessionDialog
-          key={closeDialog.id}
-          session={closeDialog}
+          key={closeDialog}
+          sessionId={closeDialog}
+          observacao={turnoDoFechamento?.observacao ?? null}
           semPrevia={!!turnoDoFechamento?.meu && turnoDoFechamento.aguarda}
           fuso={shop.timezone}
           onClose={() => setCloseDialog(null)}
@@ -581,13 +588,15 @@ const PRAZO_DA_PREVIA_MS = 8_000;
 type ContaDaPrevia = { centavos: number; consultadoEm: Date };
 
 function CloseSessionDialog({
-  session,
+  sessionId,
+  observacao,
   semPrevia,
   fuso,
   onClose,
   onSaved,
 }: {
-  session: CaixaAFechar;
+  sessionId: string;
+  observacao: string | null;
   /** quem recebeu e não conferiu fecha sem ver o esperado antes: o banco recusa a contagem dela */
   semPrevia: boolean;
   fuso: string;
@@ -616,7 +625,7 @@ function CloseSessionDialog({
   // o esperado e a diferença aparecem
   const [closingAmount, setClosingAmount] = useState("");
   const [conferido, setConferido] = useState(false);
-  const [notes, setNotes] = useState(session.notes ?? "");
+  const [notes, setNotes] = useState(observacao ?? "");
   const [saving, setSaving] = useState(false);
   // "atualizando": uma conta foi pedida (se já havia outra na tela, ela fica, com a hora dela)
   const [previa, setPrevia] = useState<"parada" | "atualizando" | "ok" | FalhaDaPrevia>("parada");
@@ -645,7 +654,7 @@ function CloseSessionDialog({
       if (vale()) setPrevia((atual) => (atual === "atualizando" ? "falhou" : atual));
     }, PRAZO_DA_PREVIA_MS);
     try {
-      const { data, error } = await contarCaixa(session.id, closingCents);
+      const { data, error } = await contarCaixa(sessionId, closingCents);
       if (!vale()) return;
       if (error) {
         setPrevia(tipoDaFalhaDaPrevia(error));
@@ -691,9 +700,10 @@ function CloseSessionDialog({
     let error: { message: string } | null;
     try {
       ({ data, error } = await supabase.rpc("dz23_close_cash_session", {
-        _session_id: session.id,
+        _session_id: sessionId,
         _closing_amount_cents: closingCents,
-        _notes: notes.trim() || undefined,
+        // sem texto, o banco guarda a que já existe: vazia só quando a pessoa apagou a que estava aqui
+        _notes: notes.trim() || (observacao ? "" : undefined),
       }));
     } catch (e) {
       error = { message: e instanceof Error ? e.message : "falha de rede" };
@@ -768,7 +778,7 @@ function CloseSessionDialog({
                 ) : null}
                 {!conta && previa === "atualizando" ? <p>Conferindo o esperado…</p> : null}
                 {conta ? (
-                  <GorjetasNoCaixa key={conta.consultadoEm.getTime()} sessao={session.id} />
+                  <GorjetasNoCaixa key={conta.consultadoEm.getTime()} sessao={sessionId} />
                 ) : null}
                 {/* fica enquanto houver conta anterior: uma atualização que falha depois não
                     apaga o registro de que o número mudou desde a contagem */}

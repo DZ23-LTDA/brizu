@@ -233,6 +233,75 @@ BEGIN
   PERFORM pg_temp.confere('configuração passa', pg_temp.como(s, d, '/services', 'PATCH', 'SELECT 1') = '1');
 END $$;
 
+-- o caixa e os turnos (20261124003539 e 20261124003574): o suporte lê os números, nunca o que a equipe escreveu, e não conta,
+-- não confere, não passa nem fecha
+INSERT INTO s425 (chave) VALUES ('caixa_a'), ('caixa_b');
+INSERT INTO public.cash_register_sessions (id, shop_id, opened_by, opened_at, opening_amount_cents, status, closed_by, closed_at,
+                                           closing_amount_cents, expected_amount_cents, difference_cents, notes)
+SELECT pg_temp.id(x.caixa), pg_temp.id(x.loja), pg_temp.id('dona'), now() - interval '2 hours', 1000, 'closed', pg_temp.id('dona'),
+       now() - interval '1 hour', 500, 1000, -500, 'faltou por causa da Maria'
+  FROM (VALUES ('caixa_a', 'loja_a'), ('caixa_b', 'loja_b')) x (caixa, loja);
+INSERT INTO private.brizu_contagens_do_caixa (sessao_id, tipo, contado_por, contado_cents, esperado_cents, explicacao)
+VALUES (pg_temp.id('caixa_a'), 'passagem', pg_temp.id('dona'), 500, 1000, 'a Maria pegou emprestado');
+INSERT INTO public.cash_movements (shop_id, session_id, kind, amount_cents, reason, created_by)
+SELECT pg_temp.id(x.loja), pg_temp.id(x.caixa), 'sangria', 300, 'adiantamento da Maria', pg_temp.id('dona')
+  FROM (VALUES ('caixa_a', 'loja_a'), ('caixa_b', 'loja_b')) x (caixa, loja);
+DO $$
+DECLARE
+  s uuid := (SELECT sessao FROM aberta);
+  d uuid := pg_temp.id('dona');
+  ds uuid := pg_temp.id('dona_s');
+  n text;
+  v_numeros constant text := 'SELECT string_agg(difference_cents::text, '','') FROM public.cash_register_sessions '
+                             || 'WHERE id IN (pg_temp.id(''caixa_a''), pg_temp.id(''caixa_b''))';
+  v_textos constant text := 'SELECT coalesce(t ->> ''explicacao'', ''vazio'') || ''/'' || coalesce(t ->> ''observacao'', ''vazio'') || ''/'' || '
+                            || 'coalesce((SELECT string_agg(m.value, '','') FROM jsonb_each_text(t -> ''motivos'') m), ''vazio'') '
+                            || 'FROM jsonb_array_elements(public.brizu_turnos_do_caixa(pg_temp.id(''loja_a'')) -> ''turnos'') t '
+                            || 'WHERE t ->> ''id'' = pg_temp.id(''caixa_a'')::text';
+  v_lidos constant text := 'a Maria pegou emprestado/faltou por causa da Maria/adiantamento da Maria';
+  v_sangrias constant text := 'SELECT string_agg(kind || '':'' || amount_cents, '','') FROM public.cash_movements '
+                              || 'WHERE session_id IN (pg_temp.id(''caixa_a''), pg_temp.id(''caixa_b''))';
+BEGIN
+  -- como num pedido em conexão nova: nenhuma marca de antes
+  PERFORM set_config('brizu.sem_suporte', '', true);
+  PERFORM pg_temp.confere('o suporte lê as sangrias, só do escolhido', pg_temp.como(s, d, '/cash_movements', 'GET', v_sangrias) = 'sangria:300');
+  PERFORM pg_temp.confere('a dona lê as sangrias dos dois', pg_temp.como(ds, d, '/cash_movements', 'GET', v_sangrias) = 'sangria:300,sangria:300');
+  FOREACH n IN ARRAY ARRAY['SELECT max(reason) FROM public.cash_movements', 'SELECT to_jsonb(m)::text FROM (SELECT * FROM public.cash_movements LIMIT 1) m',
+                           'SELECT count(*) FROM public.cash_movements WHERE reason ILIKE ''%Maria%'''] LOOP
+    PERFORM set_config('brizu.sem_suporte', '', true);
+    PERFORM pg_temp.confere('ATAQUE: o motivo pela tabela: ' || n, pg_temp.como(s, d, '/cash_movements', 'GET', n) LIKE 'erro 42501 %');
+  END LOOP;
+  PERFORM pg_temp.confere('o suporte lê os números, só do escolhido', pg_temp.como(s, d, '/cash_register_sessions', 'GET', v_numeros) = '-500');
+  PERFORM pg_temp.confere('a dona lê os números dos dois', pg_temp.como(ds, d, '/cash_register_sessions', 'GET', v_numeros) = '-500,-500');
+  FOREACH n IN ARRAY ARRAY['SELECT max(notes) FROM public.cash_register_sessions',
+                           'SELECT to_jsonb(c)::text FROM (SELECT * FROM public.cash_register_sessions LIMIT 1) c',
+                           'SELECT count(*) FROM public.cash_register_sessions WHERE notes ILIKE ''%Maria%'''] LOOP
+    PERFORM pg_temp.confere('ATAQUE: a observação pela tabela: ' || n, pg_temp.como(s, d, '/cash_register_sessions', 'GET', n) LIKE 'erro 42501 %');
+  END LOOP;
+  PERFORM pg_temp.confere('ATAQUE: as contagens pela tabela',
+    pg_temp.como(s, d, '/cash_movements', 'GET', 'SELECT count(*) FROM private.brizu_contagens_do_caixa') LIKE 'erro 42501 %');
+  PERFORM set_config('brizu.sem_suporte', '', true);
+  PERFORM pg_temp.confere('ATAQUE: os textos pelos turnos', pg_temp.como(s, d, '/rpc/brizu_turnos_do_caixa', 'POST', v_textos) = 'vazio/vazio/vazio');
+  PERFORM set_config('brizu.sem_suporte', '', true);
+  PERFORM pg_temp.confere('ATAQUE: os textos pelos turnos, sem o gancho', pg_temp.como(s, d, NULL, NULL, v_textos) = 'vazio/vazio/vazio');
+  PERFORM pg_temp.confere('ATAQUE: os turnos do outro estabelecimento', pg_temp.como(s, d, '/rpc/brizu_turnos_do_caixa', 'POST',
+    'SELECT public.brizu_turnos_do_caixa(pg_temp.id(''loja_b''))::text') = 'erro 42501 forbidden');
+  PERFORM pg_temp.confere('a dona lê os três textos', pg_temp.como(ds, d, '/rpc/brizu_turnos_do_caixa', 'POST', v_textos) = v_lidos);
+  FOREACH n IN ARRAY ARRAY['brizu_abrir_caixa', 'brizu_movimentar_caixa', 'brizu_contar_caixa', 'brizu_conferir_o_caixa', 'brizu_passar_o_caixa',
+                           'dz23_close_cash_session', 'brizu_gorjetas_do_caixa'] LOOP
+    PERFORM pg_temp.confere('a função existe: ' || n, EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname = n));
+    PERFORM pg_temp.confere('ATAQUE: o suporte chama ' || n, pg_temp.como(s, d, '/rpc/' || n, 'POST', 'SELECT 1') = 'erro PT403 suporte_nao_pode');
+    PERFORM pg_temp.confere('a dona chama ' || n, pg_temp.como(ds, d, '/rpc/' || n, 'POST', 'SELECT 1') = '1');
+  END LOOP;
+  -- contraprova: sem o trecho, o suporte lê os três
+  BEGIN
+    EXECUTE replace(pg_get_functiondef('public.brizu_turnos_do_caixa(uuid)'::regprocedure), ' AND NOT (SELECT private.brizu_em_suporte())', '');
+    RAISE EXCEPTION 'desfaz %', pg_temp.como(s, d, '/rpc/brizu_turnos_do_caixa', 'POST', v_textos);
+  EXCEPTION WHEN raise_exception THEN
+    PERFORM pg_temp.confere('contraprova dos turnos: ' || SQLERRM, SQLERRM = 'desfaz ' || v_lidos);
+  END;
+END $$;
+
 -- a ficha do cliente, no estabelecimento ESCOLHIDO. Primeira camada: o gancho. As da ficha e do registro pelo
 -- nome, e mais toda função aberta ao app que toque numa tabela de saúde
 CREATE FUNCTION pg_temp.portas_de_saude() RETURNS SETOF text LANGUAGE sql AS $f$

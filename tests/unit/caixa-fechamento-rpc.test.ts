@@ -21,7 +21,7 @@ describe("Fechamento do caixa", () => {
   });
 
   it("o esperado vem do servidor, em resposta à contagem (R59 item 14 e 20261124003539)", () => {
-    expect(fonte).toMatch(/contarCaixa\(session\.id, /);
+    expect(fonte).toMatch(/contarCaixa\(sessionId, /);
     expect(fonte).not.toContain("brizu_previa_do_caixa");
     // a tela não soma mais no navegador: não lê os lançamentos financeiros (só da dona)
     expect(fonte).not.toContain('from("finance_entries")');

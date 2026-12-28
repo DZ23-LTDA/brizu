@@ -22,6 +22,10 @@ export type Turno = {
   aguarda: boolean;
   conferido_por: string | null;
   explicacao: string | null;
+  /** o que foi escrito na abertura ou no fechamento; para o suporte, sempre vazio */
+  observacao: string | null;
+  /** o que foi escrito em cada sangria e suprimento, pelo id do movimento; para o suporte, sempre vazio */
+  motivos: Record<string, string>;
   passagem: { contado_cents: number; esperado_cents: number } | null;
   contagens: number | null;
   primeira_contagem_cents: number | null;

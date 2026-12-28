@@ -213,16 +213,20 @@ DECLARE v_antigo uuid; v_novo uuid;
 BEGIN
   PERFORM pg_temp.tenta('dona', format('SELECT public.brizu_abrir_caixa(%L, 5000)::text', pg_temp.id('loja')));
   v_antigo := pg_temp.agora();
+  PERFORM pg_temp.caixa('dona', format('brizu_movimentar_caixa(%L, ''sangria'', 100, ''faltavam 3 reais'')', v_antigo));
+  PERFORM pg_temp.caixa('dona', format('brizu_movimentar_caixa(%L, ''suprimento'', 100)', v_antigo));
   PERFORM pg_temp.igual('a dona conta', pg_temp.contar('dona', 5000), 'ok:5000');
   PERFORM pg_temp.igual('e passa para a gerente', pg_temp.passar('dona', 5000, 'gerente', 'sobrou um troco antes'), 'ok:5000');
   v_novo := pg_temp.agora();
   PERFORM pg_temp.igual('a gerente não lê os dois', pg_temp.le('gerente', v_novo) || ',' || pg_temp.le('gerente', v_antigo), '0:0,0:0');
   PERFORM pg_temp.igual('nem a primeira contagem', pg_temp.turno('gerente', v_antigo, 'primeira_contagem_cents'), 'nulo');
   PERFORM pg_temp.igual('nem a explicação', pg_temp.turno('gerente', v_antigo, 'explicacao'), 'nulo');
-  PERFORM pg_temp.igual('a sócia lê', pg_temp.le('socia', v_novo) || ',' || pg_temp.le('socia', v_antigo), '1:0,1:0');
+  PERFORM pg_temp.igual('nem o motivo da sangria', pg_temp.turno('gerente', v_antigo, 'motivos'), '{}');
+  PERFORM pg_temp.igual('a sócia lê', pg_temp.le('socia', v_novo) || ',' || pg_temp.le('socia', v_antigo), '1:0,1:2');
   PERFORM pg_temp.igual('a gerente sabe que tem de conferir', pg_temp.turno('gerente', v_novo, 'aguarda') || ':' || pg_temp.turno('gerente', v_novo, 'meu'), 'true:true');
   PERFORM pg_temp.igual('confere', pg_temp.conferir('gerente', 5000), 'ok:5000');
-  PERFORM pg_temp.igual('e volta a ler', pg_temp.le('gerente', v_novo) || ',' || pg_temp.le('gerente', v_antigo) || ',' || pg_temp.turno('gerente', v_antigo, 'primeira_contagem_cents') || ',' || pg_temp.turno('gerente', v_antigo, 'explicacao'), '1:0,1:0,5000,sobrou um troco antes');
+  PERFORM pg_temp.igual('e volta a ler', pg_temp.le('gerente', v_novo) || ',' || pg_temp.le('gerente', v_antigo) || ',' || pg_temp.turno('gerente', v_antigo, 'primeira_contagem_cents') || ',' || pg_temp.turno('gerente', v_antigo, 'explicacao'), '1:0,1:2,5000,sobrou um troco antes');
+  PERFORM pg_temp.igual('com o motivo', (SELECT value FROM jsonb_each_text(pg_temp.turno('gerente', v_antigo, 'motivos')::jsonb)), 'faltavam 3 reais');
 END $$;
 
 -- 8) quem trabalha só: não há a quem passar. E plano suspenso não passa, mas conta e fecha
@@ -239,6 +243,41 @@ BEGIN
   PERFORM pg_temp.igual('suspenso não passa', pg_temp.caixa('dona_b', format('brizu_passar_o_caixa(%L, 0, %L)', v, pg_temp.id('recep_b'))), '42501');
   PERFORM pg_temp.igual('suspenso conta', pg_temp.caixa('dona_b', format('brizu_contar_caixa(%L, 0)', v)), 'ok:0');
   PERFORM pg_temp.igual('e fecha', pg_temp.tenta('dona_b', format('SELECT ok::text FROM public.dz23_close_cash_session(%L, 0, NULL)', v)), 'true');
+END $$;
+
+-- a observação do caixa e o motivo da sangria saem só pelos turnos, a quem lê aquele turno (20261124003574). Fechar sem falar na
+-- observação não a apaga
+DO $$
+DECLARE v uuid; q text; v_motivos text;
+BEGIN
+  PERFORM pg_temp.igual('fecha o que estava aberto', pg_temp.tenta('gerente', format('SELECT ok::text FROM public.dz23_close_cash_session(%L, 5000, NULL)', pg_temp.agora())), 'true');
+  INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (pg_temp.id('loja'), pg_temp.id('ana'), 'reception');
+  PERFORM pg_temp.igual('bia abre com observação', pg_temp.tenta('bia', format('SELECT public.brizu_abrir_caixa(%L, 100, ''troco da manhã'') ->> ''ok''', pg_temp.id('loja'))), 'true');
+  v := pg_temp.agora();
+  PERFORM pg_temp.igual('bia põe dinheiro com motivo', pg_temp.caixa('bia', format('brizu_movimentar_caixa(%L, ''suprimento'', 50, ''moedas da Carla'')', v)), 'ok');
+  PERFORM pg_temp.igual('e tira sem motivo', pg_temp.caixa('bia', format('brizu_movimentar_caixa(%L, ''sangria'', 50)', v)), 'ok');
+  v_motivos := (SELECT jsonb_build_object(m.id::text, m.reason)::text FROM public.cash_movements AS m WHERE m.session_id = v AND m.reason IS NOT NULL);
+  PERFORM pg_temp.igual('o motivo foi gravado', (SELECT value FROM jsonb_each_text(v_motivos::jsonb)), 'moedas da Carla');
+  FOREACH q IN ARRAY ARRAY['dona', 'socia', 'gerente', 'ana', 'bia'] LOOP
+    PERFORM pg_temp.igual(q || ' lê a observação do caixa aberto', pg_temp.turno(q, v, 'observacao'), 'troco da manhã');
+    PERFORM pg_temp.igual(q || ' lê o motivo, só do movimento que tem um', pg_temp.turno(q, v, 'motivos'), v_motivos);
+  END LOOP;
+  PERFORM pg_temp.igual('bia fecha sem falar da observação', pg_temp.tenta('bia', format('SELECT ok::text FROM public.dz23_close_cash_session(%L, 100, NULL)', v)), 'true');
+  FOREACH q IN ARRAY ARRAY['dona', 'socia', 'gerente', 'bia'] LOOP
+    PERFORM pg_temp.igual(q || ' continua lendo', pg_temp.turno(q, v, 'observacao') || pg_temp.turno(q, v, 'motivos'), 'troco da manhã' || v_motivos);
+  END LOOP;
+  PERFORM pg_temp.igual('fechado, o turno da colega não é da ana', pg_temp.turno('ana', v, 'id') || ':' || pg_temp.turno('ana', v, 'motivos'), 'nulo:nulo');
+  FOREACH q IN ARRAY ARRAY['prof', 'cliente', 'estranha', 'dona_b'] LOOP
+    PERFORM pg_temp.igual(q || ' não lê', pg_temp.turno(q, v, 'observacao') || ':' || pg_temp.turno(q, v, 'motivos'), '42501:42501');
+  END LOOP;
+  FOREACH q IN ARRAY ARRAY['dona', 'bia', 'prof', 'estranha'] LOOP
+    PERFORM pg_temp.igual(q || ' não lê pela tabela', pg_temp.tenta(q, format('SELECT notes FROM public.cash_register_sessions WHERE id = %L', v))
+      || ':' || pg_temp.tenta(q, format('SELECT reason FROM public.cash_movements WHERE session_id = %L', v)), '42501:42501');
+  END LOOP;
+  PERFORM pg_temp.igual('bia abre outro', pg_temp.tenta('bia', format('SELECT public.brizu_abrir_caixa(%L, 100, ''troco'') ->> ''ok''', pg_temp.id('loja'))), 'true');
+  v := pg_temp.agora();
+  PERFORM pg_temp.igual('apagada na tela, sai', pg_temp.tenta('bia', format('SELECT ok::text FROM public.dz23_close_cash_session(%L, 100, '''')', v))
+    || ':' || pg_temp.turno('bia', v, 'observacao'), 'true:nulo');
 END $$;
 
 -- 9) todo dinheiro procura o caixa aberto pela mesma função. A exceção corrige a forma de uma venda e exige o caixa da hora dela

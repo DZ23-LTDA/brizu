@@ -2356,6 +2356,14 @@ select case when abertas is null then 'ok: a sessão de suporte está travada'
          where p.pronamespace = 'private'::regnamespace and p.proname = 'brizu_ficha_papel'
            and p.prosrc not like '%IF private.brizu_em_suporte() OR %'
         union all
+        select 'o suporte lê o que a equipe escreveu no caixa (20261124003574)'
+         where has_column_privilege('authenticated', 'public.cash_register_sessions', 'notes', 'SELECT')
+            or has_column_privilege('authenticated', 'public.cash_movements', 'reason', 'SELECT')
+            or has_any_column_privilege('anon', 'public.cash_register_sessions', 'SELECT')
+            or has_any_column_privilege('anon', 'public.cash_movements', 'SELECT')
+            or (select count(*) from regexp_matches(coalesce(pg_get_functiondef(to_regprocedure('public.brizu_turnos_do_caixa(uuid)')), ''),
+                                                    'NOT \(SELECT private\.brizu_em_suporte\(\)\) THEN (valeu\.explicacao END|s\.notes END|\(\s+SELECT coalesce\(jsonb_object_agg\(m\.id, m\.reason)', 'g')) <> 3
+        union all
         select 'falta a política dos arquivos guardados'
          where not exists (select 1 from pg_policy where polrelid = 'storage.objects'::regclass and polname = 'brizu_no_suporte')
         union all
