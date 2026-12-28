@@ -408,29 +408,37 @@ function PlatformDenunciasPage() {
 /** LGPD: quem denunciou pede os próprios dados; acha pelo contato e apaga o contato e o texto. */
 function PedidoDeQuemDenunciou() {
   const [contato, setContato] = useState("");
-  const [achadas, setAchadas] = useState<Array<{ perfil: string; criada_em: string }> | null>(null);
+  // o resultado guarda o contato consultado: apagar vale para o que está na tela, não para o que foi digitado depois
+  const [achadas, setAchadas] = useState<{
+    contato: string;
+    linhas: Array<{ perfil: string; criada_em: string }>;
+  } | null>(null);
+  const consulta = useRef(0);
   const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
 
-  async function chamar(apagar: boolean) {
-    const n = normalizarContato(contato);
+  async function chamar(apagar: boolean, procurado: string) {
+    const n = normalizarContato(procurado);
     if (!n.ok || !n.contato) return setAviso("Escreva um e-mail ou um WhatsApp com DDD.");
     setAviso(null);
     setOcupado(true);
+    const minha = ++consulta.current;
     const r = await supabase.rpc("lgpd_denuncias_do_contato", {
       _contato: n.contato,
       _apagar: apagar,
     });
     setOcupado(false);
+    // o campo mudou enquanto a resposta vinha: ela não vale mais
+    if (minha !== consulta.current) return;
     if (r.error) return setAviso("Não foi possível consultar. Tente de novo.");
     const linhas = r.data as unknown as Array<{ perfil: string; criada_em: string }>;
-    setAchadas(apagar ? null : linhas);
+    setAchadas(apagar ? null : { contato: n.contato, linhas });
     if (apagar) setAviso(`Contato e texto apagados de ${linhas.length} denúncia(s).`);
   }
 
   function aoBuscar(e: FormEvent) {
     e.preventDefault();
-    void chamar(false);
+    void chamar(false, contato);
   }
 
   return (
@@ -445,6 +453,7 @@ function PedidoDeQuemDenunciou() {
             maxLength={120}
             onChange={(e) => {
               setContato(e.target.value);
+              consulta.current += 1;
               setAchadas(null);
             }}
           />
@@ -459,14 +468,14 @@ function PedidoDeQuemDenunciou() {
         </p>
       ) : null}
       {achadas ? (
-        achadas.length === 0 ? (
+        achadas.linhas.length === 0 ? (
           <p role="status" className="text-sm text-muted-foreground">
             Nenhuma denúncia com este contato.
           </p>
         ) : (
           <div className="space-y-2 text-sm">
             <ul>
-              {achadas.map((a) => (
+              {achadas.linhas.map((a) => (
                 <li key={a.perfil + a.criada_em}>
                   /{a.perfil}, em {data(a.criada_em)}
                 </li>
@@ -476,7 +485,7 @@ function PedidoDeQuemDenunciou() {
               variant="destructive"
               size="sm"
               disabled={ocupado}
-              onClick={() => void chamar(true)}
+              onClick={() => void chamar(true, achadas.contato)}
             >
               Apagar o contato e o texto
             </Button>

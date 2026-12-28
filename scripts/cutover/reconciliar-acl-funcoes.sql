@@ -352,8 +352,10 @@ REVOKE EXECUTE ON ROUTINE public.brizu_denuncia_agir(uuid,text,text) FROM PUBLIC
 GRANT EXECUTE ON ROUTINE public.brizu_denuncia_agir(uuid,text,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_denunciar_perfil(text,text,text,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_denunciar_perfil(text,text,text,text,text) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_denuncias_listar(boolean,integer) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_denuncias_listar(boolean,integer) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_denuncias_do_perfil(uuid,boolean,timestamp with time zone,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_denuncias_do_perfil(uuid,boolean,timestamp with time zone,uuid) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_denuncias_listar(boolean,timestamp with time zone,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_denuncias_listar(boolean,timestamp with time zone,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_desconectar_google(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_desconectar_google(uuid,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_desfazer_chegada(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -643,6 +645,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_perfil_indisponivel(text) FROM PUBLIC, an
 GRANT EXECUTE ON ROUTINE public.brizu_perfil_indisponivel(text) TO anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_perfil_mostrar(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_perfil_mostrar(uuid,text) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_perfis_escondidos(timestamp with time zone,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_perfis_escondidos(timestamp with time zone,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_pix_cobre_hoje(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_pix_cobre_hoje(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_plataforma_concluir_loja(uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
