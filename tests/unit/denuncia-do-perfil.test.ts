@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 /* 1.206: o envio passa por limite, captcha e consentimento antes de chegar ao banco. */
 const estado = vi.hoisted(() => ({
   permitido: true,
+  contados: 0,
   captcha: { ok: true } as { ok: true } | { ok: false; motivo: "recusado" | "indisponivel" },
   chamadas: [] as Array<{ nome: string; args: Record<string, unknown> }>,
   erro: null as null | { code: string; message: string },
@@ -30,7 +31,10 @@ vi.mock("@tanstack/react-start/server", () => ({ getRequest: () => new Request("
 vi.mock("@/lib/config/ambiente.server", () => ({ lerAmbiente: () => "segredo-de-teste" }));
 vi.mock("@/lib/seguranca/assinatura.server", () => ({ pseudonimoDoIpPorDia: () => "pseudo" }));
 vi.mock("@/lib/infra/rate-limit.server", () => ({
-  checkRateLimit: async () => ({ allowed: estado.permitido }),
+  checkRateLimit: async () => {
+    estado.contados += 1;
+    return { allowed: estado.permitido };
+  },
   getClientIp: () => "1.2.3.4",
 }));
 vi.mock("@/lib/conta/turnstile.server", () => ({
@@ -64,6 +68,7 @@ const base = {
 
 beforeEach(() => {
   estado.permitido = true;
+  estado.contados = 0;
   estado.captcha = { ok: true };
   estado.chamadas = [];
   estado.erro = null;
@@ -104,6 +109,8 @@ describe("denunciar perfil no servidor", () => {
       motivo: "sem_consentimento",
     });
     expect(estado.chamadas).toEqual([]);
+    // só o primeiro caso (captcha aprovado) contou na cota
+    expect(estado.contados).toBe(1);
   });
 
   it("repassa o 'em análise' e não leva a mensagem do banco para o log", async () => {

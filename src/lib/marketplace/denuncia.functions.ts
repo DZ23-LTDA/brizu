@@ -31,8 +31,6 @@ export const denunciarPerfil = createServerFn({ method: "POST" })
     const { pseudonimoDoIpPorDia } = await import("@/lib/seguranca/assinatura.server");
     const ip = getClientIp(getRequest());
     const chave = `denuncia:${pseudonimoDoIpPorDia(ip, new Date(), segredo)}`;
-    const rl = await checkRateLimit(chave, 5, 3600);
-    if (!rl.allowed) return { ok: false, motivo: "limite" };
 
     const { verificarTurnstile } = await import("@/lib/conta/turnstile.server");
     const captcha = await verificarTurnstile(data.captcha, "denunciar", ip);
@@ -42,6 +40,10 @@ export const denunciarPerfil = createServerFn({ method: "POST" })
         motivo: captcha.motivo === "indisponivel" ? "captcha_indisponivel" : "captcha",
       };
     }
+
+    // a cota só conta envio com captcha aprovado: quem divide o mesmo IP não perde o canal por tentativa vazia
+    const rl = await checkRateLimit(chave, 5, 3600);
+    if (!rl.allowed) return { ok: false, motivo: "limite" };
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: resposta, error } = await supabaseAdmin.rpc("brizu_denunciar_perfil", {
