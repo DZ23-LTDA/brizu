@@ -74,11 +74,11 @@ BEGIN
     RAISE EXCEPTION '1: a linha e a chave de idempotência têm de ficar';
   END IF;
 
-  v_falhou := pg_temp.envio(v_loja, m[2], 'DEAD_LETTER');
+  v_falhou := pg_temp.envio(v_loja, m[2], 'DEAD_LETTER', now() - interval '6 days');
   v_velho := pg_temp.envio(v_loja, m[3], 'DEAD_LETTER', now() - interval '8 days');
   v_pendente := pg_temp.envio(v_loja, m[4], 'PENDING', now() - interval '8 days');
   PERFORM public.brizu_limpar_conteudo_dos_envios(1000);
-  IF pg_temp.copias(v_falhou) <> 3 THEN RAISE EXCEPTION '2: falha recente tem de guardar 7 dias (%)', pg_temp.copias(v_falhou); END IF;
+  IF pg_temp.copias(v_falhou) <> 3 THEN RAISE EXCEPTION '2: falha de 6 dias tem de guardar até os 7 (%)', pg_temp.copias(v_falhou); END IF;
   IF pg_temp.copias(v_velho) <> 0 THEN RAISE EXCEPTION '2: falha de 8 dias ainda guarda (%)', pg_temp.copias(v_velho); END IF;
   IF pg_temp.copias(v_pendente) <> 2 THEN RAISE EXCEPTION '2: envio pendente foi tocado (%)', pg_temp.copias(v_pendente); END IF;
 

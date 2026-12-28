@@ -51,6 +51,7 @@ BEGIN
               'path', v_loja || '/' || v_vazia || '/de-outra-conversa.jpg')::text, 'utf8'), 'base64'), E'\n', ''), '+/', '-_'), '='),
           v_velha),
          (v_mista, v_loja, 'inbound', 'recente', NULL, NULL, now()),
+         (v_mista, v_loja, 'inbound', 'um dia antes', NULL, NULL, now() - interval '12 months' + interval '1 day'),
          (v_vazia, v_loja, 'inbound', 'velha', 'image', v_ref, v_velha),
          (v_segura, v_loja, 'inbound', 'velha', NULL, NULL, v_velha);
   INSERT INTO public.platform_notifications (kind, severity, title, message, source_shop_id, metadata, created_at)
@@ -60,7 +61,7 @@ BEGIN
   r := public.brizu_apagar_conversas_vencidas(1000);
 
   IF (SELECT array_agg(body ORDER BY body) FROM public.whatsapp_messages WHERE conversation_id = v_mista)
-     IS DISTINCT FROM ARRAY['recente'] THEN
+     IS DISTINCT FROM ARRAY['recente', 'um dia antes'] THEN
     RAISE EXCEPTION '1: só a mensagem vencida deveria sair (%)', r;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM private.lgpd_arquivos_a_apagar WHERE bucket = 'whatsapp-media' AND caminho = v_caminho) THEN

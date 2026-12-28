@@ -12,10 +12,17 @@ BEGIN
   INSERT INTO public.whatsapp_messages (conversation_id, shop_id, direction, body, external_id)
   VALUES (v_conv, v_loja, 'inbound', 'SEGREDO-3437', 'prova3437');
   PERFORM public.brizu_apagar_mensagem_para_todos(v_loja, 'prova3437');
+  -- a lista cobre 35 dias: a de 34 entra, a de 36 já saiu
+  INSERT INTO public.whatsapp_messages (conversation_id, shop_id, direction, external_id, apagada_em)
+  VALUES (v_conv, v_loja, 'inbound', 'prova3437-dentro', now() - interval '34 days'),
+         (v_conv, v_loja, 'inbound', 'prova3437-fora', now() - interval '36 days');
 
   v_lista := public.brizu_lista_de_apagamentos();
   IF v_lista::text !~ 'prova3437' THEN
     RAISE EXCEPTION 'a mensagem apagada não entrou na lista (%)', v_lista;
+  END IF;
+  IF v_lista::text !~ 'prova3437-dentro' OR v_lista::text ~ 'prova3437-fora' THEN
+    RAISE EXCEPTION 'o prazo da lista é de 35 dias (%)', v_lista;
   END IF;
   IF v_lista::text ~ 'SEGREDO-3437|5561900003437|Nome-3437|@' THEN
     RAISE EXCEPTION 'a lista leva dado pessoal';

@@ -75,8 +75,9 @@ INSERT INTO public.dead_letter_events (tenant_id, outbox_event_id, event_type, p
 VALUES (pg_temp.id(10), pg_temp.id(5105), 'WHATSAPP_REPLY_REQUESTED', '{"to": "5561900003535"}', 'SEGREDO', 5);
 SET LOCAL session_replication_role = replica;
 INSERT INTO public.whatsapp_campaign_delivery_reconciliations
-  (shop_id, campaign_id, recipient_id, outbox_event_id, resolution, evidence, resolved_by)
-VALUES (pg_temp.id(10), pg_temp.id(40), pg_temp.id(42), pg_temp.id(5108), 'sent', 'conferido no aparelho', pg_temp.id(1));
+  (shop_id, campaign_id, recipient_id, outbox_event_id, resolution, evidence, resolved_by, created_at)
+VALUES (pg_temp.id(10), pg_temp.id(40), pg_temp.id(42), pg_temp.id(5108), 'sent', 'conferido no aparelho', pg_temp.id(1),
+  now() - interval '12 months' + interval '1 day');
 INSERT INTO public.whatsapp_campaign_delivery_reconciliations
   (shop_id, campaign_id, recipient_id, outbox_event_id, resolution, provider_reference, evidence, resolved_by, created_at)
 VALUES (pg_temp.id(10), pg_temp.id(40), pg_temp.id(42), pg_temp.id(5108), 'sent', 'wamid.HBgNNTU2MTk4',
@@ -121,7 +122,7 @@ BEGIN
        AND evidence = 'texto retirado pelo prazo' AND resolved_by = pg_temp.id(1) AND resolution = 'sent')
     AND EXISTS (SELECT 1 FROM public.whatsapp_campaign_delivery_reconciliations
      WHERE outbox_event_id = pg_temp.id(5108) AND evidence = 'conferido no aparelho'),
-    'o texto da conciliação sai em 12 meses; a recente guarda');
+    'o texto da conciliação sai em 12 meses; um dia antes ainda guarda');
   PERFORM pg_temp.confere((SELECT count(*) FROM public.platform_audit_log
     WHERE action = 'lgpd.descarte.fila_parada') = 1, 'o parado vira uma linha só');
 END $$;
