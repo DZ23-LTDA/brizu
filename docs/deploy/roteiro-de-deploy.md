@@ -2452,6 +2452,16 @@ cada pessoa, inclusive a quem saiu da equipe, e marcam entregue. O profissional 
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003483-desfaz-gorjeta.sql`, ANTES do da 003465. Se já
   houver gorjeta gravada, a tabela e a conta da gaveta ficam, e o arquivo mostra como listar quem falta receber.
 
+### 1.285 O que falta para receber agendamento, para a sócia e a gerente (migração 003546)
+
+No Início, sócia e gerente liam "Não foi possível conferir se a sua empresa já recebe agendamentos online": a leitura era só da
+dona. Agora responde à dona, à sócia e à gerente do estabelecimento. A recepção e o profissional não veem esse aviso.
+
+- **Ordem:** a migração ANTES do app novo. Só com o app antigo, sócia e gerente já passam a ler o aviso.
+- **Depois:** o passo 285 do pós-voo tem de dar "ok".
+- **ACL do corte:** não muda (mesma função, mesmos grants).
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003546-desfaz-prontidao-para-a-gestao.sql`.
+
 ### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)
 
 Falha alta fechada: todo estabelecimento novo ganhava 7 dias, sem limite por pessoa. Agora a mesma conta ou o mesmo e-mail

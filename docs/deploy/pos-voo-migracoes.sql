@@ -1253,6 +1253,14 @@ select case when funcoes = 6 and tabela_fechada and na_gaveta and no_livro = 0 t
            (select count(*) from public.finance_entries f where f.description ~* 'gorjeta' and f.external_ref is not null) as no_livro
   ) passo224;
 
+-- 285) TRAVA: o que falta para receber agendamento responde à gestão (20261124003546, roteiro item 1.285). Dá ERRO se a função
+--      ainda exige a dona, ou se anon a executa. Tudo certo = uma linha "ok".
+select case when gestao and fechada then 'ok: a gestão lê o que falta'
+            else ('BLOQUEADOR 003546: gestao=' || gestao || ', fechada_para_anon=' || fechada)::int::text end as resultado
+  from (select p.prosrc ~ 'is_shop_manager\(s\.id, _uid\)' as gestao,
+               not has_function_privilege('anon', p.oid, 'EXECUTE') as fechada
+          from pg_proc p where p.oid = 'public.barber_onboarding_readiness(uuid)'::regprocedure) passo285;
+
 -- 109) TRAVA: o teste grátis é um só por responsável (20261124003340). Dá ERRO e mostra o que falta: gatilho, segredo que
 --      sumiu ou mudou (o resumo de controle não bate), rotina de 24 meses parada ou lista da plataforma aberta à API.
 --      Rode também depois de restaurar uma cópia. Tudo certo = uma linha "ok".

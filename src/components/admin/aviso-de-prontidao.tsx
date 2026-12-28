@@ -11,15 +11,16 @@ import { useServicosSemProfissional } from "@/hooks/use-servicos-sem-profissiona
 import { supabase } from "@/integrations/supabase/client";
 import { useVencimentoDoPlano } from "@/hooks/use-vencimento-do-plano";
 import { gerenciaALoja } from "@/lib/loja/gerencia-da-loja";
+import { podeAbrirRotaAdmin } from "@/lib/plataforma/rbac-matrix";
+import type { AppRoleStr } from "@/lib/plataforma/rbac.functions";
 import { itensDeProntidao } from "@/lib/loja/motivos-de-prontidao";
 import { textoDosServicosSoltos } from "@/lib/loja/servicos-sem-profissional";
 
 /**
  * Aviso do Início com o que falta para a empresa receber agendamento online (o contexto e a razão de ser
- * estão em src/lib/loja/motivos-de-prontidao.ts). Os motivos de plano trazem o texto do estado de acesso
- * (carência com o dia do fim, modo de leitura) e o botão "Ver plano" só aparece para quem gerencia a loja. Hoje a leitura
- * (barber_onboarding_readiness) é só da dona, então a trava do botão é defesa: vale se a leitura abrir para a
- * gestão ou para a equipe.
+ * estão em src/lib/loja/motivos-de-prontidao.ts). A leitura (barber_onboarding_readiness) é da gestão:
+ * dona, sócia, administração e gerência. Quem não gerencia não consulta. O botão de cada item só aparece para quem abre a
+ * tela de destino (a mesma trava das rotas); os outros leem a quem pedir.
  */
 type ItemDeProntidao = ReturnType<typeof itensDeProntidao>[number];
 
@@ -48,31 +49,19 @@ export function AvisoDeProntidao({
       .toUpperCase() === "GRACE";
   const { vencimento: planExpiresAt } = useVencimentoDoPlano(shopId, naCarencia);
   const { contexts } = useUserContexts();
+  const gere = gerenciaALoja(contexts, shopId);
+  const papelNaLoja = contexts.find((c) => c.kind === "admin" && c.shopId === shopId)?.role;
+  const abre = (para: string) =>
+    podeAbrirRotaAdmin(papelNaLoja ? [papelNaLoja as AppRoleStr] : [], para);
   // serviço ativo e visível que nenhum profissional ativo atende: a RPC só diz isso quando NENHUM serviço da
   // loja tem vínculo; aqui é por serviço, e entra como mais uma linha do mesmo aviso
   const soltos = useServicosSemProfissional(shopId);
   const prontidao = useQuery({
     queryKey: ["shop-readiness", shopId],
-    enabled: !!shopId,
+    enabled: !!shopId && gere,
     queryFn: async () => {
-      /*
-       * `barber_onboarding_readiness`, NÃO `shop_ready_for_bookings`.
-       *
-       * As duas devolvem (ready, missing), mas só esta tem GRANT para
-       * `authenticated` — conferido em pg_proc.proacl:
-       *
-       *   shop_ready_for_bookings .... postgres, service_role   (SEM authenticated)
-       *   barber_onboarding_readiness  postgres, authenticated
-       *
-       * A primeira versão deste componente chamava a errada: o RPC devolvia
-       * erro de permissão, o `isError` escondia o banner, e o painel continuava
-       * sem dizer nada ao dono — exatamente o defeito que este aviso existe
-       * para corrigir. Só apareceu porque fui olhar a tela depois do deploy.
-       *
-       * Esta é SECURITY DEFINER, exige `owner_id = auth.uid()` e
-       * `business_type = 'barbearia'`, e delega a checagem canônica para
-       * shop_ready_for_bookings — então o diagnóstico é o mesmo.
-       */
+      // `barber_onboarding_readiness`, NÃO `shop_ready_for_bookings`: a segunda só o servidor chama.
+      // Esta confere a gerência de quem chama e delega o diagnóstico à segunda.
       const { data, error } = await supabase.rpc(
         "barber_onboarding_readiness" as never,
         {
@@ -105,7 +94,6 @@ export function AvisoDeProntidao({
     soltos.erro || (itensDaRpc.length > 0 && rpcJaDizOsServicos)
       ? null
       : textoDosServicosSoltos(soltos.soltos);
-  const gere = gerenciaALoja(contexts, shopId);
   const faltas: Array<ItemDeProntidao & { deServico?: boolean }> = [
     ...itensDaRpc,
     ...(textoSoltos
@@ -182,7 +170,11 @@ export function AvisoDeProntidao({
               </span>
               {falta.deServico && !gere ? (
                 <span className="text-xs text-muted-foreground">Avise quem gerencia a loja.</span>
-              ) : falta.ehDePlano && !gere ? null : (
+              ) : !abre(falta.para) ? (
+                <span className="text-xs text-muted-foreground">
+                  Peça à dona ou à sócia do estabelecimento.
+                </span>
+              ) : (
                 <Button asChild size="sm" variant="outline">
                   <Link to={falta.para}>
                     {falta.acao}
