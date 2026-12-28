@@ -91,8 +91,9 @@ export const Route = createFileRoute("/api/public/agendamento-pagamento")({
                     return null;
                   })
                 : null;
+            // só confere depois do fim: lido antes, a pessoa ainda podia pagar
             const nadaCobrado =
-              situacao === "pendente" || situacao === "sem_cobranca"
+              reservadoAte && Date.parse(reservadoAte) <= Date.now()
                 ? await servico.nadaFoiCobrado(posse).catch((e) => {
                     logger.error("[agendamento-pagamento] cobrança não conferida", e);
                     return false;

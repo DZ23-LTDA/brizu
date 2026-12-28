@@ -70,7 +70,6 @@ type Tela =
       situacao: SituacaoDoPagamento;
       reservadoAte: string | null;
       nadaCobrado: boolean;
-      consultadoEm: number;
     }
   | { fase: "erro"; mensagem: string };
 
@@ -130,21 +129,12 @@ function PagamentoDoAgendamentoPage() {
       // G6, item 8: com a situação vem o prazo real da reserva deste agendamento
       const r = await consultarPagamentoEReserva(token);
       if (!vale()) return;
-      const consultadoEm = Date.now();
-      setTela((antes) => ({
+      setTela({
         fase: "situacao",
         situacao: r.situacao,
-        // vencido, o servidor para de mandar o prazo: a tela não pode esquecer que venceu
-        reservadoAte:
-          r.reservadoAte ??
-          (antes.fase === "situacao" &&
-          antes.reservadoAte &&
-          Date.parse(antes.reservadoAte) <= consultadoEm
-            ? antes.reservadoAte
-            : null),
+        reservadoAte: r.reservadoAte,
         nadaCobrado: r.nadaCobrado,
-        consultadoEm,
-      }));
+      });
     } catch (e) {
       if (!vale()) return;
       const codigo = e instanceof Error ? e.message : "";
@@ -238,12 +228,8 @@ function PagamentoDoAgendamentoPage() {
       ? faseDoPrazo(reservadoAte, agora)
       : "sem_prazo";
   const acabou = fase === "acabou";
-  // só vale a confirmação pedida depois do fim: antes dele a pessoa ainda podia pagar
-  const nadaCobrado =
-    tela.fase === "situacao" &&
-    tela.nadaCobrado &&
-    !!reservadoAte &&
-    tela.consultadoEm >= Date.parse(reservadoAte);
+  // o servidor só confirma depois do fim do prazo
+  const nadaCobrado = tela.fase === "situacao" && tela.nadaCobrado;
   useEffect(() => {
     if (acabou) void consultar();
   }, [acabou, consultar]);

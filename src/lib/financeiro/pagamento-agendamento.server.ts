@@ -176,13 +176,16 @@ export async function comprovanteDoConvidado(posse: PosseDoAgendamento): Promise
 export async function reservaDoHorario(posse: PosseDoAgendamento): Promise<string | null> {
   const { data: ag, error } = await supabaseAdmin
     .from("appointments")
-    .select("shop_id, client_id, status, payment_hold_until")
+    .select("shop_id, client_id, status, payment_hold_until, cancelled_at, cancellation_reason")
     .eq("id", posse.agendamentoId)
     .maybeSingle();
   if (error) throw new Error("RESERVA_LEITURA_FALHOU");
   if (!ag || ag.shop_id !== posse.lojaId || ag.client_id !== posse.clienteId) return null;
-  if (ag.status !== "pending" || !ag.payment_hold_until) return null;
-  const ate = Date.parse(ag.payment_hold_until);
+  // solta a reserva vencida, a varredura apaga o prazo: quem recarrega a tela ainda precisa saber
+  const liberada =
+    ag.status === "canceled" && ag.cancellation_reason === "pagamento_online_nao_concluido";
+  if (!liberada && (ag.status !== "pending" || !ag.payment_hold_until)) return null;
+  const ate = Date.parse((liberada ? ag.cancelled_at : ag.payment_hold_until) ?? "");
   if (!Number.isFinite(ate)) return null;
   return new Date(ate).toISOString();
 }

@@ -30,7 +30,10 @@ export function guardarEscolhaDoEnvio(rascunho: BookingDraft): void {
 export function retomarEscolha(slug: string): void {
   try {
     const escolha = window.sessionStorage.getItem(escolhaDa(slug));
-    if (escolha) window.sessionStorage.setItem(CHAVE_DO_RASCUNHO, escolha);
+    if (!escolha) return;
+    window.sessionStorage.setItem(CHAVE_DO_RASCUNHO, escolha);
+    // vale uma vez: não reaparece num agendamento futuro
+    window.sessionStorage.removeItem(escolhaDa(slug));
   } catch {
     // armazenamento bloqueado: a pessoa escolhe de novo
   }

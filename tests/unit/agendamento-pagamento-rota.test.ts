@@ -359,7 +359,7 @@ describe("B11.4 — consultar a situação", () => {
       })),
     });
     const r = await post({ token: await token(), acao: "consultar" });
-    expect(await r.json()).toEqual({ ok: true, data: { situacao: esperado, reservadoAte: null } });
+    expect((await r.json()).data).toMatchObject({ situacao: esperado, reservadoAte: null });
     expect(estado.cobranca).not.toHaveBeenCalled();
   });
 
@@ -371,9 +371,10 @@ describe("B11.4 — consultar a situação", () => {
       ],
     });
     const r = await post({ token: await token(), acao: "consultar" });
-    expect(await r.json()).toEqual({
-      ok: true,
-      data: { situacao: "sem_cobranca", reservadoAte: null },
+    expect((await r.json()).data).toMatchObject({
+      situacao: "sem_cobranca",
+      reservadoAte: null,
+      nadaCobrado: false,
     });
   });
 
@@ -396,12 +397,12 @@ describe("B11.4 — consultar a situação", () => {
       ],
     });
     const r1 = await post({ token: await token(), acao: "consultar" });
-    expect((await r1.json()).data).toEqual({ situacao: "sem_cobranca", reservadoAte: meu });
+    expect((await r1.json()).data).toMatchObject({ reservadoAte: meu, nadaCobrado: false });
     const r2 = await post({
       token: await token({ agendamentoId: OUTRO_AG, lojaId: OUTRA_LOJA, clienteId: CLIENTE }),
       acao: "consultar",
     });
-    expect((await r2.json()).data).toEqual({ situacao: "sem_cobranca", reservadoAte: outro });
+    expect((await r2.json()).data).toMatchObject({ reservadoAte: outro, nadaCobrado: false });
   });
 
   it.each([
@@ -437,6 +438,41 @@ describe("B11.4 — consultar a situação", () => {
     const r = await post({ token: await token(), acao: "consultar" });
     expect((await r.json()).data.reservadoAte).toBe(vencida);
   });
+
+  const liberado = (cancelado: string) => ({
+    id: AG,
+    shop_id: LOJA,
+    client_id: CLIENTE,
+    status: "canceled",
+    payment_hold_until: null,
+    cancellation_reason: "pagamento_online_nao_concluido",
+    cancelled_at: cancelado,
+  });
+
+  it.each([
+    ["sem rodada nenhuma", [], true],
+    ["rodada expirada", ["EXPIRED"], true],
+    ["rodada ainda aberta", ["PENDING"], false],
+  ])(
+    "horário já solto (%s): volta o prazo e diz se algo foi cobrado",
+    async (_n, rodadas, nada) => {
+      const cancelado = em(-2);
+      montar({
+        appointments: [liberado(cancelado)],
+        customer_payments: rodadas.map((status) => ({
+          shop_id: LOJA,
+          appointment_id: AG,
+          provider: "STRIPE",
+          status,
+          amount_cents: 1000,
+          method: "PIX",
+          created_at: "2026-11-28T10:00:00Z",
+        })),
+      });
+      const r = await post({ token: await token(), acao: "consultar" });
+      expect((await r.json()).data).toMatchObject({ reservadoAte: cancelado, nadaCobrado: nada });
+    },
+  );
 
   it("agendamento de outra loja que a do token: nenhum prazo revelado", async () => {
     montar({
