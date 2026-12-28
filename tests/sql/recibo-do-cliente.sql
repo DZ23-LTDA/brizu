@@ -27,6 +27,7 @@ DECLARE
   v_wa constant uuid := gen_random_uuid();   -- conta nascida do WhatsApp, número parado há 200 dias
   v_nova constant uuid := gen_random_uuid(); -- a conta que a 3378 deve abrir para o novo dono
   v_velho uuid;
+  v_outra_ficha uuid; v_serv uuid; v_modelo uuid; v_pac uuid; v_ap uuid;
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email) VALUES
@@ -131,6 +132,57 @@ BEGIN
                           {"nome": "Bia", "forma": "cash", "centavos": 500, "devolvida": true}]'::jsonb
      OR v_j->'comanda'->>'total_cents' <> '7000' THEN
     RAISE EXCEPTION 'gorjeta errada ou somada ao total: %', v_j;
+  END IF;
+
+  -- vale-presente ainda não é forma aceita: a soma recusa e o recibo segue com o que foi pago
+  IF private.brizu_soma_das_formas('{"vale": 1000}'::jsonb) IS NOT NULL
+     OR private.brizu_soma_das_formas('{"cash": 1500, "vale": 1000}'::jsonb) IS NOT NULL THEN
+    RAISE EXCEPTION 'vale-presente passou a ser aceito: provar o recibo com ele';
+  END IF;
+
+  -- gorjeta em dinheiro que ficou com o profissional; comanda com pacote; marcado para outra pessoa
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO private.brizu_gorjetas (shop_id, comanda_id, profissional_id, profissional_nome, valor_cents, forma,
+                                      registrada_em)
+  VALUES (v_loja, v_k, v_prof, 'Caio', 300, 'cash', now() + interval '1 minute');
+  INSERT INTO public.services (shop_id, name, price, duration_minutes)
+  VALUES (v_loja, 'Barba', 40, 30) RETURNING id INTO v_serv;
+  INSERT INTO public.clients (shop_id, name, phone) VALUES (v_loja, 'NOME DE OUTRA PESSOA', '11900000033')
+  RETURNING id INTO v_outra_ficha;
+  INSERT INTO public.service_packages (shop_id, name, total_sessions)
+  VALUES (v_loja, 'Dez barbas', 10) RETURNING id INTO v_modelo;
+  INSERT INTO public.client_packages (shop_id, client_id, package_id, total_sessions, sessions_used)
+  VALUES (v_loja, v_outra_ficha, v_modelo, 10, 1) RETURNING id INTO v_pac;
+  INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status,
+                                   price, agendado_por)
+  VALUES (v_loja, v_prof, v_serv, v_outra_ficha, now() - interval '3 days', now() - interval '71 hours',
+          'completed', 0, v_u1) RETURNING id INTO v_ap;
+  INSERT INTO public.appointment_status_history (appointment_id, shop_id, evento, de, para, origem, detalhes)
+  VALUES (v_ap, v_loja, 'pacote', 'confirmed', 'confirmed', 'equipe',
+          jsonb_build_object('client_package_id', v_pac, 'sessions_used', 1, 'total_sessions', 10));
+  INSERT INTO public.comandas (shop_id, appointment_id, client_id, status, payment_method, total_cents, closed_at)
+  VALUES (v_loja, v_ap, v_outra_ficha, 'closed', 'cash', 1200, now() - interval '70 hours') RETURNING id INTO v_k2;
+  INSERT INTO public.comanda_items (comanda_id, shop_id, kind, name, unit_price_cents, quantity, total_cents)
+  VALUES (v_k2, v_loja, 'product', 'Pomada', 400, 3, 1200);
+  SET LOCAL session_replication_role = origin;
+  PERFORM pg_temp.como(v_u1);
+  v_j := public.brizu_meu_recibo(v_a);
+  RESET ROLE;
+  IF v_j->'gorjetas'->2 <> '{"nome": "Caio", "forma": "cash", "centavos": 300, "devolvida": false}'::jsonb
+     OR v_j->'comanda'->>'total_cents' <> '7000' THEN
+    RAISE EXCEPTION 'gorjeta em dinheiro errada: %', v_j->'gorjetas';
+  END IF;
+  PERFORM pg_temp.como(v_u1);
+  v_j := public.brizu_meu_recibo(v_ap);
+  RESET ROLE;
+  IF v_j IS NULL OR v_j->'pacote' <> '{"pacote": "Dez barbas", "servico": "Barba"}'::jsonb
+     OR v_j->'itens'->0->>'unit_price_cents' <> '400' OR v_j->'comanda'->>'total_cents' <> '1200'
+     OR v_j->'gorjetas' <> '[]'::jsonb OR v_j->'formas' <> '[]'::jsonb THEN
+    RAISE EXCEPTION 'recibo com pacote errado: %', v_j;
+  END IF;
+  -- quem marcou para outra pessoa lê o recibo, sem o nome dela e sem dado de nota fiscal
+  IF v_j::text ~* 'NOME DE OUTRA|nota_fiscal|nfse|cpf' THEN
+    RAISE EXCEPTION 'o recibo de quem marcou para outra pessoa levou o que não devia: %', v_j;
   END IF;
 
   -- quem não agendou não lê, nem ligado à ficha, nem a equipe
