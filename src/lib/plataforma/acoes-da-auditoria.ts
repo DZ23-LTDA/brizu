@@ -46,6 +46,8 @@ export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: bool
   "shop.reactivate": { rotulo: "Estabelecimento reativado", sensivel: true },
   "shop.change_plan": { rotulo: "Plano alterado", sensivel: true },
   "shop.revoke_override": { rotulo: "Concessão de plano revogada", sensivel: true },
+  "shop.plan_refund": { rotulo: "Mensalidade devolvida pela plataforma", sensivel: true },
+  "shop.plan_refund_failed": { rotulo: "Devolução de mensalidade não feita", sensivel: true },
   "sofia.pause": { rotulo: "Sofia pausada ou retomada", sensivel: true },
   "sofia.prompt_update": { rotulo: "Instruções da Sofia alteradas", sensivel: true },
   "pre_registration.invite_force_reissue": { rotulo: "Convite reemitido à força", sensivel: true },

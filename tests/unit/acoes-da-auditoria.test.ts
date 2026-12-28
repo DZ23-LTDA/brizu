@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import ts from "typescript";
 import { describe, expect, it } from "vitest";
 import {
   ACOES_DA_AUDITORIA,
@@ -41,7 +42,7 @@ function gravadas(): Set<string> {
   const achadas = new Set<string>();
   for (const f of arquivos("src", /\.tsx?$/)) {
     const texto = readFileSync(f, "utf8");
-    if (!texto.includes("logPlatformAudit")) continue;
+    if (!/logPlatformAudit|comAuditoriaAntes/.test(texto)) continue;
     // auditar(): o atalho de platform-exclusoes.functions.ts, que recebe a ação como argumento
     for (const c of [...chamadas(texto, "logPlatformAudit"), ...chamadas(texto, "auditar")]) {
       nomes(c).forEach((n) => achadas.add(n));
@@ -64,6 +65,29 @@ function gravadas(): Set<string> {
   return achadas;
 }
 
+/**
+ * Chamadas de comAuditoriaAntes em que a ação seguiria sem o registro: sem await nem return, com a falha tratada na
+ * própria chamada, ou dentro de um try cujo catch não termina lançando.
+ */
+function auditoriaIgnorada(texto: string): string[] {
+  const achadas: string[] = [];
+  const visitar = (no: ts.Node) => {
+    if (ts.isCallExpression(no) && no.expression.getText() === "comAuditoriaAntes") {
+      let ignorada = !ts.isAwaitExpression(no.parent) && !ts.isReturnStatement(no.parent);
+      for (let filho: ts.Node = no; filho.parent; filho = filho.parent) {
+        const pai = filho.parent;
+        if (!ts.isTryStatement(pai) || pai.tryBlock !== filho || !pai.catchClause) continue;
+        const fim = pai.catchClause.block.statements.at(-1);
+        if (!fim || !ts.isThrowStatement(fim)) ignorada = true;
+      }
+      if (ignorada) achadas.push(no.parent.getText().slice(0, 80));
+    }
+    ts.forEachChild(no, visitar);
+  };
+  visitar(ts.createSourceFile("a.ts", texto, ts.ScriptTarget.Latest, true));
+  return achadas;
+}
+
 describe("ações da auditoria", () => {
   const reais = gravadas();
 
@@ -82,6 +106,31 @@ describe("ações da auditoria", () => {
     const antigas = ["shop.delete", "shop.delete_failed"];
     expect(Object.keys(ACOES_DA_AUDITORIA).filter((a) => !reais.has(a))).toEqual(antigas);
     antigas.forEach((a) => expect(ACOES_SENSIVEIS).toContain(a));
+  });
+
+  it("quem audita antes espera o registro e não engole a falha dele", () => {
+    const chamada = 'comAuditoriaAntes({ action: "a.b" }, () => agir())';
+    for (const certo of [
+      `const x = await ${chamada};`,
+      `try { return await ${chamada}; } catch (e) { if (esperado(e)) return null; throw e; }`,
+    ]) {
+      expect(auditoriaIgnorada(certo), certo).toEqual([]);
+    }
+    for (const ataque of [
+      `${chamada};`,
+      `void ${chamada};`,
+      `const x = ${chamada};`,
+      `await ${chamada}.catch(() => null);`,
+      `try { await ${chamada}; } catch { agir(); }`,
+      `try { if (x) { await ${chamada}; } } catch (e) { if (grave(e)) throw e; }`,
+    ]) {
+      expect(auditoriaIgnorada(ataque), ataque).toHaveLength(1);
+    }
+    const codigo = arquivos("src", /\.tsx?$/)
+      .map((f) => readFileSync(f, "utf8"))
+      .filter((texto) => texto.includes("comAuditoriaAntes("));
+    expect(codigo.length).toBeGreaterThan(2);
+    expect(codigo.flatMap(auditoriaIgnorada)).toEqual([]);
   });
 
   it("banir, entrar na conta de alguém e mexer em funções são sensíveis", () => {

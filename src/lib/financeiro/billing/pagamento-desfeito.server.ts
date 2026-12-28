@@ -3,6 +3,11 @@
  * repetido ou fora de ordem dá a mesma resposta. Falha na consulta é erro para quem chamou, nunca "voltou".
  */
 import type Stripe from "stripe";
+import {
+  devolucoesDaAssinatura,
+  devolvidaSoPorAqui,
+  idDe,
+} from "@/lib/financeiro/billing/devolucoes-registradas.server";
 
 export type MotivoDoDesfazimento = "estorno_total" | "contestacao_aberta" | "contestacao_perdida";
 export type PagamentoDesfeito = { motivo: MotivoDoDesfazimento; referencia: string };
@@ -27,9 +32,6 @@ type LinhaDeFatura = {
 export function ehProporcional(linha: LinhaDeFatura): boolean {
   return !!(linha.proration || linha.parent?.subscription_item_details?.proration);
 }
-
-const idDe = (x: string | { id: string } | null | undefined): string | null =>
-  typeof x === "string" ? x : (x?.id ?? null);
 
 type FaturaPaga = { assinatura: string; inicio: number; fim: number };
 
@@ -108,7 +110,8 @@ async function pagamentosDaFatura(
  *  - contestação perdida: só a do período de agora. Perder a de um período anterior não cancela (decisão de 26/12/2026);
  *    o valor vai em `perdas`. Sem fatura paga do período de agora, a renovação está em processamento (o débito do Pix
  *    leva dias) ou falhou: aí a Stripe marca a assinatura como atrasada, e vale a cobrança de qualquer atraso;
- *  - estorno total: só o da fatura do período de agora. O parcial e o de período antigo não contam.
+ *  - estorno total: só o da fatura do período de agora. O parcial e o de período antigo não contam. O que a plataforma
+ *    devolveu pela tela dela também não: ali ela escolheu o que acontece com o plano.
  */
 export async function avaliarPagamentos(
   stripe: Stripe,
@@ -119,10 +122,17 @@ export async function avaliarPagamentos(
   if (!cliente) return { desfeito: null, perdas };
   const devolvidas = new Set<string>();
   const contestadas: Stripe.Charge[] = [];
+  const estornadas: Stripe.Charge[] = [];
   for await (const c of stripe.charges.list({ customer: cliente, limit: 100 })) {
-    const pi = idDe(c.payment_intent);
-    if (c.refunded && pi) devolvidas.add(pi);
+    if (c.refunded) estornadas.push(c);
     if (c.disputed) contestadas.push(c);
+  }
+  if (estornadas.length) {
+    const devolucoes = await devolucoesDaAssinatura(sub.id);
+    for (const c of estornadas) {
+      const pi = idDe(c.payment_intent);
+      if (pi && !(await devolvidaSoPorAqui(stripe, c.id, devolucoes))) devolvidas.add(pi);
+    }
   }
   if (!devolvidas.size && !contestadas.length) return { desfeito: null, perdas };
 

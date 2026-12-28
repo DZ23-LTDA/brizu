@@ -22,6 +22,11 @@ vi.mock("@/lib/plataforma/billing-override.functions", () => ({
   listPlanosDesfeitos: desfeitos,
 }));
 
+vi.mock("@/lib/plataforma/devolucao-do-plano.functions", () => ({
+  mensalidadesDaLoja: vi.fn(),
+  devolverMensalidadeDaLoja: vi.fn(),
+}));
+
 afterEach(cleanup);
 
 const m = (await import("@/routes/_authenticated/platform.billing")) as unknown as {

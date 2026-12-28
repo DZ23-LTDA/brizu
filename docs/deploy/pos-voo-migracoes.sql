@@ -2042,3 +2042,34 @@ select case when abertas is null then 'ok: documento e contestação perdida con
          where has_table_privilege(r.papel, t.nome, 'SELECT, INSERT, UPDATE, DELETE')
       ) o
   ) passo186;
+
+-- 210) TRAVA: devolução de mensalidade só pelo servidor, uma aberta por pagamento (20261124003470). Dá ERRO e mostra o que
+--      falta. Tudo certo = uma linha "ok".
+select case when abertas is null then 'ok: devolução de mensalidade reservada antes da Stripe'
+            else ('BLOQUEADOR devolução de mensalidade: ' || abertas)::int::text end as resultado
+  from (
+    select string_agg(o.que, ', ') as abertas
+      from (
+        select 'tabela aberta para ' || r.papel as que
+          from unnest(array['anon', 'authenticated']) as r(papel)
+         where has_any_column_privilege(r.papel, 'public.brizu_devolucoes_do_plano', 'SELECT, INSERT, UPDATE')
+            or has_table_privilege(r.papel, 'public.brizu_devolucoes_do_plano', 'DELETE, TRUNCATE')
+        union all
+        select 'o servidor muda ' || c.coluna
+          from unnest(array['shop_id', 'pagamento', 'valor_cents', 'motivo', 'escolha', 'pedida_por']) as c(coluna)
+         where has_column_privilege('service_role', 'public.brizu_devolucoes_do_plano', c.coluna, 'INSERT, UPDATE')
+        union all
+        select 'o servidor apaga' where has_table_privilege('service_role', 'public.brizu_devolucoes_do_plano', 'DELETE, TRUNCATE')
+        union all
+        select 'função aberta para ' || r.papel
+          from unnest(array['anon', 'authenticated']) as r(papel)
+          join pg_proc p on p.oid = to_regproc('public.brizu_reservar_devolucao_do_plano')
+         where has_function_privilege(r.papel, p.oid, 'EXECUTE')
+        union all
+        select 'falta a função' where to_regproc('public.brizu_reservar_devolucao_do_plano') is null
+        union all
+        select 'falta a trava de uma aberta por pagamento'
+         where not exists (select 1 from pg_index i where i.indexrelid = to_regclass('public.brizu_devolucoes_do_plano_uma_aberta')
+                              and i.indisunique and i.indisvalid)
+      ) o
+  ) passo210;

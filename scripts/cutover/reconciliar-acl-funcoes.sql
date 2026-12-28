@@ -731,6 +731,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_reservar_cobrancas_a_encerrar(uuid,intege
 GRANT EXECUTE ON ROUTINE public.brizu_reservar_cobrancas_a_encerrar(uuid,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_reservar_contato_google(uuid,uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_reservar_contato_google(uuid,uuid,uuid,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_reservar_devolucao_do_plano(uuid,uuid,text,text,text,text,text,timestamp with time zone,timestamp with time zone,integer,integer,integer,text,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_reservar_devolucao_do_plano(uuid,uuid,text,text,text,text,text,timestamp with time zone,timestamp with time zone,integer,integer,integer,text,text,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_reservar_encerramento_google(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_reservar_encerramento_google(integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_reservar_estorno(uuid,integer,text,uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;

@@ -3009,8 +3009,7 @@ tudo em **Contestações** (`/platform/contestacoes`).
 - **ACL do corte:** regerada; entram as funções `brizu_repasse*`, `brizu_saldo*`, `brizu_gravar_saldo`,
   `brizu_anotar_contestacao`, `brizu_segurar_conversas_contestadas` e `brizu_plataforma_contestacoes`.
 - **Desligar sem desfazer:** `ligada = false, refazer_ligado = false`. O que está na fila espera, sem se perder.
-- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003396-desfaz-contestacao-perdida.sql`, antes do da
-  003311. Os movimentos já feitos ficam gravados de propósito: sem eles, reaplicar poderia mover o mesmo valor outra vez.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003396-desfaz-contestacao-perdida.sql`, antes do da 003311. Os movimentos já feitos ficam gravados de propósito: sem eles, reaplicar poderia mover o mesmo valor outra vez.
   Desfeita, a comanda volta a contar o valor que saiu; o arquivo avisa os pagamentos.
 
 ### 1.106 Ficha herdada: quem liga só pelo telefone não recebe o que é anterior (migração 003276)
@@ -3512,6 +3511,43 @@ perdida avisa a plataforma, uma vez por assinatura, por e-mail e em Cobrança. N
 - **HIPÓTESE:** a assinatura criada pela página de pagamento traz o cartão em `default_payment_method`. Confira na conta de
   teste; se vier vazio, só o documento liga.
 - **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003446-desfaz-documento-e-contestacao-no-teste.sql`.
+
+### 1.210 Devolver mensalidade já paga (migração 003470)
+
+A plataforma devolve uma mensalidade paga na Stripe, inteira ou em parte, em Plataforma > Cobrança, aba "Devolver mensalidade".
+Pede a super administração com segundo fator, entrada nos últimos 15 minutos, motivo e o valor escrito de novo. A pessoa escolhe
+se o plano acaba agora, no fim do período ou continua, e o plano só muda depois que a Stripe confirma.
+
+- **Ordem:** banco primeiro, app em seguida. Com o app novo e sem a migração, qualquer pagamento devolvido faz o aviso da Stripe
+  falhar e ser reenviado; nada se perde.
+- **Depois:** passo 210 do `pos-voo-migracoes.sql` tem de terminar em `ok`.
+- **Avisos da Stripe:** o endereço cadastrado precisa receber `refund.created`, `refund.updated`, `refund.failed` e
+  `charge.refunded`. Sem eles, a rotina de 10 minutos descobre a confirmação, mas não a falha que vier depois dela.
+- **O que esperar:** o dinheiro sai da conta da plataforma, e a tarifa original não volta. Sem saldo na Stripe, a devolução no
+  cartão espera, e a de outros meios falha. Com contestação no banco do cartão não dá para devolver.
+- **Devolução feita direto no painel da Stripe:** continua como antes. Tudo devolvido encerra o plano do período de agora; uma
+  parte não muda nada. Parte pela tela e o resto pelo painel, até completar o total, também encerra.
+- **Woovi:** pelo painel da Woovi, em até 90 dias do Pix. Tudo devolvido encerra o plano; uma parte só aparece no histórico.
+- **Risco que resta:** sem resposta da Stripe, o pedido fica preso por 10 minutos. Depois disso, se a Stripe responde que não tem
+  a devolução, ele vira "não foi feita" e aceita um pedido novo. Se ela só mostrar a primeira devolução depois do segundo pedido,
+  o dinheiro sai duas vezes. Se a consulta falha, nada é solto. Antes de repetir um pedido "não chegou à Stripe", confira o
+  pagamento no painel dela.
+- **HIPÓTESE, para a conta de teste:** a cobrança com devolução ainda em processamento já aparece como devolvida, e o meio "pix"
+  vem com esse nome em `payment_method_details.type`.
+- **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003470-desfaz-devolucao-de-mensalidade.sql`. Ele se recusa a
+  rodar com devolução em andamento.
+
+#### Mudar o preço de um plano sem mexer em quem já paga
+
+1. No catálogo de produtos da Stripe, abra o produto do plano e ADICIONE um preço novo, com a mesma moeda e o mesmo período. Não
+   mexa no antigo.
+2. Copie o identificador do preço novo (começa com `price_`) e mande ao desenvolvimento, com o valor e a data em que passa a valer.
+3. O desenvolvimento troca o identificador e o valor em `src/data/stripe-catalog.ts`, passa o antigo para `LEGACY_PRICE_IDS` (sem
+   isso o sistema deixa de reconhecer quem já paga) e publica.
+4. Confira a página de planos e abra um pagamento sem concluir: o valor tem de ser o novo. O sistema recusa valor diferente do
+   catálogo.
+5. Só então ARQUIVE o preço antigo na Stripe. Quem já assina continua nele.
+6. Não use "atualizar preço" dentro da assinatura de ninguém. Quem trocar de plano depois entra no preço novo.
 
 ## Etapa 2 — Abrir a janela
 

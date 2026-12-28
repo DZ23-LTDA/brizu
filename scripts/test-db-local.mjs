@@ -404,6 +404,8 @@ const USUARIO = new Map([
   // contestacao-perdida-e-documento: documento informado depois do teste conta; assinatura nova de quem perdeu contestação
   // aparece para a plataforma (20261124003446, R64)
   ["tests/sql/contestacao-perdida-e-documento.sql", "supabase_admin"],
+  // devolucao-de-mensalidade: só o servidor reserva, uma por pagamento, nunca acima do pago (20261124003470, item 1.210)
+  ["tests/sql/devolucao-de-mensalidade.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,
   // R24), a matriz em tests/fixtures/matriz-de-papeis.json, via authenticator
   ["tests/sql/matriz-de-papeis.sql", "supabase_admin"],

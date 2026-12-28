@@ -7,7 +7,8 @@
  *  - skipped: a contestação foi ganha e o plano voltou.
  * A contestação perdida de um período anterior, o Pix que a Woovi devolve com outro código ou valor e a contestação que o
  * banco reverteu depois do cancelamento também ficam aqui, e quem é avisada é a plataforma. O mesmo vale para a
- * assinatura nova com o documento ou o cartão de uma contestação perdida.
+ * assinatura nova com o documento ou o cartão de uma contestação perdida, e para a devolução feita pela tela da plataforma
+ * que a Stripe recusou depois de aceitar. O Pix devolvido em parte na Woovi só fica registrado: não muda o plano nem avisa.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { origemDoSite } from "@/lib/config/publico";
@@ -28,13 +29,17 @@ export const PERDA_ANTERIOR = "perda_de_periodo_anterior";
 const PIX_DIVERGENTE = "pix_divergente";
 const CONTESTACAO_REVERTIDA = "contestacao_revertida";
 const CONTESTACAO_ANTERIOR = "contestacao_anterior";
+const DEVOLUCAO_FALHOU = "devolucao_falhou";
+export const PIX_EM_PARTE = "pix_devolvido_em_parte";
 type Detalhe = {
   motivo:
     | MotivoDoRegistro
     | typeof PERDA_ANTERIOR
     | typeof PIX_DIVERGENTE
     | typeof CONTESTACAO_REVERTIDA
-    | typeof CONTESTACAO_ANTERIOR;
+    | typeof CONTESTACAO_ANTERIOR
+    | typeof DEVOLUCAO_FALHOU
+    | typeof PIX_EM_PARTE;
   acessoCaiu: boolean;
   aviso?: string;
   /** só na perda de período anterior; valor em centavos */
@@ -45,6 +50,10 @@ type Detalhe = {
   revertida?: true;
   /** só na assinatura nova: o que ela tem em comum com uma contestação perdida */
   emComum?: "documento" | "cartao";
+  /** só na devolução que falhou depois de aceita; valor em centavos */
+  devolucao?: { valor: number; planoEncerrado: boolean };
+  /** só no Pix devolvido em parte na Woovi; em centavos */
+  parcial?: { devolvido: number; pago: number };
 };
 
 const SEM_CAIXA = "@dz23.local";
@@ -54,7 +63,7 @@ const AVISO_ATE_DIAS = 7;
 
 const chave = (assinatura: string, referencia: string) => `${assinatura}:${referencia}`;
 
-const O_QUE_CONTINUA =
+export const O_QUE_CONTINUA =
   "Seus dados continuam guardados. Você ainda pode ver tudo, atender os horários já marcados, devolver valores aos clientes e exportar.";
 
 export function textoDoAviso(motivo: MotivoDoRegistro, loja: string | null) {
@@ -86,9 +95,17 @@ async function avisarResponsavel(shopId: string, motivo: MotivoDoRegistro): Prom
     .maybeSingle();
   if (error) return false;
   if (!loja?.owner_id) return true;
-  const { assunto, mensagem } = textoDoAviso(motivo, loja.name);
+  return avisarPessoa(loja.owner_id, textoDoAviso(motivo, loja.name), "pagamento_desfeito");
+}
+
+/** E-mail e push de cobrança para uma pessoa. Verdadeiro se um dos dois chegou ao provedor. */
+export async function avisarPessoa(
+  userId: string,
+  { assunto, mensagem }: { assunto: string; mensagem: string },
+  tipo: string,
+): Promise<boolean> {
   let entregou = false;
-  const { data } = await supabaseAdmin.auth.admin.getUserById(loja.owner_id);
+  const { data } = await supabaseAdmin.auth.admin.getUserById(userId);
   const email = data?.user?.email;
   if (email && !email.endsWith(SEM_CAIXA)) {
     const { html, text } = renderTemplate("billing-notice", {
@@ -100,14 +117,14 @@ async function avisarResponsavel(shopId: string, motivo: MotivoDoRegistro): Prom
       subject: assunto,
       html,
       text,
-      tags: [{ name: "tipo", value: "pagamento_desfeito" }],
+      tags: [{ name: "tipo", value: tipo }],
     });
     entregou = envio.ok;
   }
   // no aplicativo não se oferece plano: o push só leva à tela da assinatura
   const { sendPushToUser } = await import("@/lib/infra/push.server");
   try {
-    const push = await sendPushToUser(loja.owner_id, {
+    const push = await sendPushToUser(userId, {
       title: assunto,
       body: "Veja o que mudou e o que continua funcionando.",
       url: "/admin/assinaturas",
@@ -138,7 +155,19 @@ export function textoDoEmComum(emComum: NonNullable<Detalhe["emComum"]>): string
   return emComum === "documento" ? "mesmo CNPJ ou CPF" : "mesmo cartão";
 }
 
-function textoParaPlataforma({ perda, divergencia, revertida, emComum }: Detalhe, loja: string) {
+export function textoDoParcial(p: NonNullable<Detalhe["parcial"]>): string {
+  return `${formatBRLCents(p.devolvido)} de ${formatBRLCents(p.pago)}; o plano não muda`;
+}
+
+function textoParaPlataforma(
+  { perda, divergencia, revertida, emComum, devolucao }: Detalhe,
+  loja: string,
+) {
+  if (devolucao)
+    return {
+      assunto: "Uma devolução de mensalidade falhou",
+      mensagem: `A Stripe tinha aceitado devolver ${formatBRLCents(devolucao.valor)} a ${loja}, mas a devolução falhou, e o dinheiro não chegou a quem pagou. ${devolucao.planoEncerrado ? "O plano já foi encerrado por causa dela. " : ""}Veja o motivo em Plataforma > Cobrança, na aba Devolver mensalidade, combine outro meio com a pessoa responsável ou tente de novo.`,
+    };
   if (emComum)
     return {
       assunto: "Assinatura nova ligada a uma contestação perdida",
@@ -202,7 +231,8 @@ async function avisarUmaVez(r: Registro): Promise<void> {
     detalhe.perda ||
     detalhe.divergencia ||
     detalhe.revertida ||
-    detalhe.emComum
+    detalhe.emComum ||
+    detalhe.devolucao
   );
   if (!r.shop_id || !(detalhe.acessoCaiu || paraPlataforma)) return;
   const parado =
@@ -277,6 +307,38 @@ export async function registrarCobrancaDivergente(
     { motivo: PIX_DIVERGENTE, acessoCaiu: false, divergencia },
     "processed",
   );
+}
+
+/** A Stripe aceitou a devolução pedida pela plataforma e depois ela falhou: a plataforma fica sabendo uma vez. */
+export async function registrarDevolucaoQueFalhou(
+  shopId: string,
+  id: string,
+  devolucao: NonNullable<Detalhe["devolucao"]>,
+): Promise<void> {
+  await registrar(
+    shopId,
+    chave("devolucao-falhou", id),
+    { motivo: DEVOLUCAO_FALHOU, acessoCaiu: false, devolucao },
+    "processed",
+  );
+}
+
+/** Pix do plano devolvido em parte pelo painel da Woovi: um registro por Pix, com o total devolvido até agora. */
+export async function registrarPixEmParte(
+  shopId: string,
+  pix: string,
+  parcial: NonNullable<Detalhe["parcial"]>,
+): Promise<void> {
+  const eventId = chave("pix-em-parte", pix);
+  const detalhe: Detalhe = { motivo: PIX_EM_PARTE, acessoCaiu: false, parcial };
+  await registrar(shopId, eventId, detalhe, "processed");
+  // outra parte devolvida depois: o mesmo registro passa a dizer o total novo
+  const { error } = await supabaseAdmin
+    .from("payment_provider_events")
+    .update({ raw_payload: detalhe })
+    .eq("provider", REGISTRO_DO_DESFEITO)
+    .eq("event_id", eventId);
+  if (error) throw new Error("plano_desfeito_sem_registro");
 }
 
 /**

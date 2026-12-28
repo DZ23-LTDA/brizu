@@ -272,6 +272,7 @@ function banco(extra: TableFixtures = {}) {
       integration_logs: [],
       customer_payments: [],
       pix_charges: [],
+      brizu_devolucoes_do_plano: [],
       user_roles: [{ user_id: "equipe", role: "super_admin" }],
       ...extra,
     },

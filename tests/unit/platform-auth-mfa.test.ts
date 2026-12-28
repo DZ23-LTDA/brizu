@@ -91,6 +91,7 @@ describe("guarda da plataforma exige o segundo fator", () => {
 const MODULOS = [
   "src/lib/loja/barber-catalog.server.ts",
   "src/lib/plataforma/billing-override.functions.ts",
+  "src/lib/plataforma/devolucao-do-plano.functions.ts",
   "src/lib/loja/marketplace-import.functions.ts",
   "src/lib/plataforma/platform-centers.functions.ts",
   "src/lib/plataforma/platform-contestacoes.functions.ts",

@@ -54,6 +54,8 @@ const MOTIVO_DO_DESFEITO: Record<string, string> = {
   pix_divergente: "Pix que não confere com a Woovi",
   contestacao_revertida: "Contestação revertida depois do cancelamento",
   contestacao_anterior: "Assinatura nova ligada a uma contestação perdida",
+  devolucao_falhou: "Devolução de mensalidade que falhou",
+  pix_devolvido_em_parte: "Pix devolvido em parte na Woovi",
 };
 
 function fmtCents(c: number) {
@@ -296,6 +298,7 @@ function BillingPage() {
           <TabsTrigger value="overrides">Overrides</TabsTrigger>
           <TabsTrigger value="audit">Auditoria</TabsTrigger>
           <TabsTrigger value="teste">Teste grátis</TabsTrigger>
+          <TabsTrigger value="devolver">Devolver mensalidade</TabsTrigger>
         </TabsList>
         <TabsContent value="overrides">
           <Card className="p-4">
@@ -379,6 +382,9 @@ function BillingPage() {
             )}
           </Card>
         </TabsContent>
+        <TabsContent value="devolver">
+          <DevolverMensalidade lojas={shops?.items ?? []} />
+        </TabsContent>
       </Tabs>
       <PedirMotivo pedido={pedido} fechar={() => setPedido(null)} />
     </div>
@@ -436,6 +442,7 @@ function OverrideRow({
   );
 }
 
+import { DevolverMensalidade } from "@/components/platform/devolver-mensalidade";
 import { PedirMotivo, type PedidoDeMotivo } from "@/components/platform/pedir-motivo";
 import { TIERS } from "@/lib/financeiro/billing/catalog";
 import type { Source, Action } from "@/lib/plataforma/billing-override.functions";

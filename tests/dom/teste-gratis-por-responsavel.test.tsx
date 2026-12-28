@@ -52,6 +52,10 @@ vi.mock("@/lib/plataforma/billing-override.functions", () => ({
   revokeOverride: vi.fn(),
   billingDashboard: vi.fn(async () => ({ stats: null })),
 }));
+vi.mock("@/lib/plataforma/devolucao-do-plano.functions", () => ({
+  mensalidadesDaLoja: vi.fn(),
+  devolverMensalidadeDaLoja: vi.fn(),
+}));
 
 import { TrialBanner } from "@/components/trial-banner";
 import { Route as Comecar } from "@/routes/_authenticated/comecar";

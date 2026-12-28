@@ -2367,6 +2367,108 @@ export type Database = {
           },
         ]
       }
+      brizu_devolucoes_do_plano: {
+        Row: {
+          ambiente: string
+          assinatura: string
+          aviso: string | null
+          created_at: string
+          erro: string | null
+          escolha: string
+          fatura: string
+          id: string
+          id_na_stripe: string | null
+          meio: string | null
+          motivo: string
+          pagamento: string
+          pedida_por: string | null
+          periodo_fim: string
+          periodo_inicio: string
+          plano_em: string | null
+          plano_erro: string | null
+          shop_id: string | null
+          situacao: string
+          updated_at: string
+          valor_cents: number
+        }
+        ComputedFields: never
+        Insert: {
+          ambiente: string
+          assinatura: string
+          aviso?: string | null
+          created_at?: string
+          erro?: string | null
+          escolha: string
+          fatura: string
+          id: string
+          id_na_stripe?: string | null
+          meio?: string | null
+          motivo: string
+          pagamento: string
+          pedida_por?: string | null
+          periodo_fim: string
+          periodo_inicio: string
+          plano_em?: string | null
+          plano_erro?: string | null
+          shop_id?: string | null
+          situacao?: string
+          updated_at?: string
+          valor_cents: number
+        }
+        Update: {
+          ambiente?: string
+          assinatura?: string
+          aviso?: string | null
+          created_at?: string
+          erro?: string | null
+          escolha?: string
+          fatura?: string
+          id?: string
+          id_na_stripe?: string | null
+          meio?: string | null
+          motivo?: string
+          pagamento?: string
+          pedida_por?: string | null
+          periodo_fim?: string
+          periodo_inicio?: string
+          plano_em?: string | null
+          plano_erro?: string | null
+          shop_id?: string | null
+          situacao?: string
+          updated_at?: string
+          valor_cents?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brizu_devolucoes_do_plano_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_devolucoes_do_plano_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brizu_devolucoes_do_plano_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_devolucoes_do_plano_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       brizu_lembretes_cobranca: {
         Row: {
           canais: string[]
@@ -18599,6 +18701,26 @@ export type Database = {
           p_shop: string
         }
         Returns: string
+      }
+      brizu_reservar_devolucao_do_plano: {
+        Args: {
+          _ambiente: string
+          _assinatura: string
+          _escolha: string
+          _fatura: string
+          _ja_devolvido_cents: number
+          _meio: string
+          _motivo: string
+          _pagamento: string
+          _pago_cents: number
+          _pedido: string
+          _periodo_fim: string
+          _periodo_inicio: string
+          _por: string
+          _shop_id: string
+          _valor_cents: number
+        }
+        Returns: boolean
       }
       brizu_reservar_estorno: {
         Args: {

@@ -1403,7 +1403,7 @@ const ESTORNO_EM_PARALELO = 5;
 export async function conferirEstornoDoPix(id: string): Promise<SituacaoDoEstorno> {
   const { data: pix, error } = await supabaseAdmin
     .from("pix_charges")
-    .select("correlation_id, amount_cents")
+    .select("shop_id, correlation_id, amount_cents")
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error("PIX_CHARGE_LOOKUP_FAILED");
@@ -1428,7 +1428,11 @@ export async function conferirEstornoDoPix(id: string): Promise<SituacaoDoEstorn
     return "total";
   }
   if (devolvido + soma(["IN_PROCESSING", "PROCESSING"]) >= pix.amount_cents) return "em_andamento";
-  return devolvido > 0 ? "parcial" : "nenhum";
+  if (devolvido <= 0) return "nenhum";
+  const { registrarPixEmParte } =
+    await import("@/lib/financeiro/billing/aviso-pagamento-desfeito.server");
+  await registrarPixEmParte(pix.shop_id, id, { devolvido, pago: pix.amount_cents });
+  return "parcial";
 }
 
 /** Conferência diária dos Pix que ainda podem ter sido devolvidos, para o aviso que se perdeu. */

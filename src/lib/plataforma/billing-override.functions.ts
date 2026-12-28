@@ -76,8 +76,13 @@ export const listPlanosDesfeitos = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { REGISTRO_DO_DESFEITO, textoDaDivergencia, textoDaPerda, textoDoEmComum } =
-      await import("@/lib/financeiro/billing/aviso-pagamento-desfeito.server");
+    const {
+      REGISTRO_DO_DESFEITO,
+      textoDaDivergencia,
+      textoDaPerda,
+      textoDoEmComum,
+      textoDoParcial,
+    } = await import("@/lib/financeiro/billing/aviso-pagamento-desfeito.server");
     const { data, error } = await supabaseAdmin
       .from("payment_provider_events")
       .select(
@@ -99,10 +104,11 @@ export const listPlanosDesfeitos = createServerFn({ method: "GET" })
     return {
       items: data.map((e) => {
         const loja = e.shop_id ? porId.get(e.shop_id) : undefined;
-        const { perda, divergencia, emComum } = e.raw_payload as {
+        const { perda, divergencia, emComum, parcial } = e.raw_payload as {
           perda?: Parameters<typeof textoDaPerda>[0];
           divergencia?: Parameters<typeof textoDaDivergencia>[0];
           emComum?: Parameters<typeof textoDoEmComum>[0];
+          parcial?: Parameters<typeof textoDoParcial>[0];
         };
         return {
           id: e.id,
@@ -116,7 +122,9 @@ export const listPlanosDesfeitos = createServerFn({ method: "GET" })
               ? textoDaDivergencia(divergencia)
               : emComum
                 ? textoDoEmComum(emComum)
-                : null,
+                : parcial
+                  ? textoDoParcial(parcial)
+                  : null,
           assinatura: e.event_id.split(":")[0]!,
           cancelamentoPendente: e.processing_status === "failed",
           erro: e.processing_error,

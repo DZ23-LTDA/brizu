@@ -120,6 +120,8 @@ function montar(l: Record<string, unknown> | null = linha(), erros = {}) {
     {
       customer_payments: l ? [l] : [],
       payment_provider_events: [],
+      // o estorno que não é do cliente final passa pela devolução de mensalidade (3470): aqui, nenhuma reserva
+      brizu_devolucoes_do_plano: [],
     },
     {
       gravar: true,

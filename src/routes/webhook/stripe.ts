@@ -107,7 +107,15 @@ async function handleWebhook(req: Request, env: StripeEnv) {
         await import("@/lib/financeiro/cobranca-cliente-webhook.server");
       const { createStripeClient } = await import("@/lib/financeiro/stripe.server");
       const doClienteFinal = await tratarEventoEstorno(event, () => createStripeClient(env));
-      if (!doClienteFinal) await conferirCobrancaDaAssinatura(event, env, eventId);
+      if (doClienteFinal || event.account) break;
+      // a devolução pedida pela plataforma é conferida antes: a escolha feita na tela decide o que acontece com o plano
+      const { tratarAvisoDeEstorno } =
+        await import("@/lib/financeiro/billing/devolucao-do-plano.server");
+      await tratarAvisoDeEstorno(
+        event.data.object as Stripe.Charge | Stripe.Refund,
+        createStripeClient(env),
+      );
+      await conferirCobrancaDaAssinatura(event, env, eventId);
       break;
     }
 
