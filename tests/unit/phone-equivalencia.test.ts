@@ -238,10 +238,12 @@ describe("login por WhatsApp: telefoneLoginBR", () => {
 
   it("tela e servidor usam a mesma regra", async () => {
     const { readFileSync } = await import("node:fs");
-    const otp = readFileSync("src/lib/conta/auth-otp.functions.ts", "utf8");
+    const entrada = readFileSync("src/lib/conta/auth-otp.functions.ts", "utf8");
+    const codigo = readFileSync("src/lib/conta/codigo-do-whatsapp.server.ts", "utf8");
     const tela = readFileSync("src/routes/login.tsx", "utf8");
-    expect(otp.match(/telefoneLoginBR\(data\.phone\)/g)).toHaveLength(2);
-    expect(otp).not.toMatch(/phone\.length < 12/);
+    expect(entrada).toContain("telefoneLoginBR(data.phone)");
+    expect(codigo).toContain("telefoneLoginBR(telefone)");
+    expect(entrada + codigo).not.toMatch(/phone\.length < 12/);
     expect(tela).toContain("if (!telefoneLoginBR(waPhone)) {");
   });
 });

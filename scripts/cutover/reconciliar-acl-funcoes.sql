@@ -256,6 +256,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_codigo_deste_aparelho() FROM PUBLIC, anon
 GRANT EXECUTE ON ROUTINE public.brizu_codigo_deste_aparelho() TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_codigos_de_recuperacao_restantes(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_codigos_de_recuperacao_restantes(uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_comecar_conta_nova(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_comecar_conta_nova(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_comecar_conta_vazia(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_comecar_conta_vazia(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_comissao_dos_profissionais(uuid) FROM PUBLIC, anon, authenticated, service_role;

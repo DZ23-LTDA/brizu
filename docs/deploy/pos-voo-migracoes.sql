@@ -1408,6 +1408,28 @@ select case when grava and le and abertas = 0 then 'ok: a saída não se cancela
              where has_table_privilege(r.papel, to_regclass(t.nome), 'SELECT, INSERT, UPDATE, DELETE') is not false) as abertas
   ) passo289;
 
+-- 286) TRAVA: começar uma conta nova num número que já tinha conta (20261124003565, roteiro item 1.286). Dá ERRO se a API alcança a
+--      função ou as tabelas, se a conta antiga ainda vê o horário que foi junto, se a prova do telefone não termina a troca, ou se a
+--      marcação ainda cai na ficha de quem usava o número. Tudo certo = uma linha "ok".
+select case when fechada and abertas = 0 and separa and termina and marca = 4 then 'ok: a conta nova começa vazia e marca horário'
+            else ('BLOQUEADOR 003565: fechada=' || fechada || ', abertas=' || abertas || ', separa=' || separa || ', termina=' || termina
+                  || ', marca=' || marca)::int::text end as resultado
+  from (
+    select coalesce(has_function_privilege('service_role', f.oid, 'EXECUTE') and not has_function_privilege('authenticated', f.oid, 'EXECUTE')
+                    and not has_function_privilege('anon', f.oid, 'EXECUTE'), false) as fechada,
+           (select count(*) from unnest(array['anon', 'authenticated', 'service_role']) as r(papel),
+                                 unnest(array['private.brizu_mudancas_de_conta', 'private.brizu_contas_separadas']) as t(nome)
+             where has_table_privilege(r.papel, to_regclass(t.nome), 'SELECT, INSERT, UPDATE, DELETE') is not false) as abertas,
+           coalesce(pg_get_functiondef(to_regprocedure('public.eh_agendamento_do_usuario(uuid,uuid)'))
+             like '%AND NOT private.brizu_marcado_por_quem_saiu(_agendado_por)%', false) as separa,
+           coalesce(pg_get_functiondef(to_regprocedure('public.brizu_confirmar_telefone_whatsapp(uuid,text)'))
+             like '%PERFORM private.brizu_levar_para_a_conta_nova(_user_id, _fone);%', false) as termina,
+           (select count(*) from regexp_matches(pg_get_functiondef(to_regprocedure(
+              'public.book_appointment_guest(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,text,text)')),
+              '(ALL|ANY) \(_do_anterior\)|unnest\(_do_anterior\)', 'g')) as marca
+      from (select to_regprocedure('public.brizu_comecar_conta_nova(uuid,uuid,text)') as oid) f
+  ) passo286;
+
 -- 109) TRAVA: o teste grátis é um só por responsável (20261124003340). Dá ERRO e mostra o que falta: gatilho, segredo que
 --      sumiu ou mudou (o resumo de controle não bate), rotina de 24 meses parada ou lista da plataforma aberta à API.
 --      Rode também depois de restaurar uma cópia. Tudo certo = uma linha "ok".

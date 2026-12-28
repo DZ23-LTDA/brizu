@@ -1,4 +1,4 @@
--- Rollback da 20261124003552. Desfaça ANTES da 20261124003538. O app funciona com e sem ela.
+-- Rollback da 20261124003552. Desfaça ANTES da 20261124003538 e depois da 20261124003565. O app funciona com e sem ela.
 -- Depois dele, quem ligou o aplicativo há mais de 30 dias volta a cancelar todo pedido sem provar o e-mail: não deixe assim. O pedido em
 -- andamento mantém a exigência com que nasceu.
 BEGIN;

@@ -17747,6 +17747,10 @@ export type Database = {
         Returns: Json
       }
       brizu_confirmar_entrada: { Args: { _pedido: string; _codigo_hash: string }; Returns: Json }
+      brizu_comecar_conta_nova: {
+        Args: { _user_id: string; _sessao: string; _provado?: string }
+        Returns: Json
+      }
       brizu_comecar_conta_vazia: { Args: { _pedido: string }; Returns: Json }
       brizu_liberar_pelo_numero: {
         Args: { _user_id: string; _segredo: string; _acao: string }

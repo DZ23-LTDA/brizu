@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 
 import { ApagarDesteAparelho } from "@/components/conta/apagar-deste-aparelho";
+import { ComecarContaNova } from "@/components/conta/comecar-conta-nova";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
@@ -98,6 +99,14 @@ export function CartaoDoAparelho({ userId }: { userId: string }) {
           quem pediu, fale com o estabelecimento.
         </p>
       ))}
+      {situacao?.a_confirmar && (
+        <div className="space-y-3 border-t border-border pt-4">
+          <p className="text-sm text-muted-foreground">
+            Este número era de outra pessoa? Tire o número desta conta e comece a sua.
+          </p>
+          <ComecarContaNova />
+        </div>
+      )}
       {situacao?.a_confirmar && (
         <div className="space-y-3 border-t border-border pt-4">
           <p className="text-sm text-muted-foreground">

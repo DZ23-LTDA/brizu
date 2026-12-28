@@ -22,6 +22,9 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("sonner", () => ({
   toast: { error: vi.fn(), success: vi.fn(), warning: vi.fn(), info: vi.fn() },
 }));
+vi.mock("@/components/conta/comecar-conta-nova", () => ({
+  ComecarContaNova: () => <button type="button">Começar uma conta nova</button>,
+}));
 const { toast } = await import("sonner");
 const { FaixaDoAparelho } = await import("@/components/conta/faixa-do-aparelho");
 const { CartaoDoAparelho } = await import("@/components/conta/cartao-do-aparelho");
@@ -131,6 +134,7 @@ describe("cartão do aparelho", () => {
     m.respostas.brizu_apagar_deste_aparelho = "tem_horario";
     render(<CartaoDoAparelho userId="u1" />);
     fireEvent.click(await screen.findByRole("button", { name: "Apagar o que fiz neste aparelho" }));
+    expect(screen.getByText("Começar uma conta nova")).toBeTruthy();
     const dialogo = await screen.findByRole("alertdialog");
     fireEvent.click(within(dialogo).getByRole("button", { name: "Apagar e sair" }));
     expect((await within(dialogo).findByRole("alert")).textContent).toContain("horário marcado");
@@ -146,7 +150,7 @@ describe("cartão do aparelho", () => {
     });
     render(<CartaoDoAparelho userId="u1" />);
     expect(await screen.findByText(/Studio X passou o seu cadastro/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Apagar o que fiz/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Apagar o que fiz|conta nova/ })).toBeNull();
   });
 });
 

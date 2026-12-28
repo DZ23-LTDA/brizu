@@ -26,6 +26,7 @@ export type Entrada =
   | { ok: true; access_token: string; refresh_token: string; conta: string }
   | { ok: false; code: "CONFIRME_O_EMAIL"; error: string; pedido: string; email: string }
   | typeof RECUSA_DE_QUEM_ADMINISTRA
+  | { ok: false; code: "ENTRE_DE_NOVO"; error: string }
   | { ok: false; error: string };
 
 /** Quem já é da conta reconhece o endereço; quem só tem o número não o descobre. */
@@ -133,6 +134,9 @@ export async function confirmarEntrada(pedido: string, codigo: string): Promise<
   return abrirSessaoDoWhatsapp(r.telefone, r.email);
 }
 
+export const LIMITE_DE_TROCAS =
+  "Este número já trocou de conta duas vezes neste mês. Fale com o Brizu para continuar.";
+
 /** "Este e-mail não é meu": o número sai da conta antiga, e quem está com ele começa uma vazia. */
 export async function comecarContaVazia(pedido: string): Promise<Entrada> {
   const { data, error } = await supabaseAdmin.rpc("brizu_comecar_conta_vazia", { _pedido: pedido });
@@ -142,21 +146,22 @@ export async function comecarContaVazia(pedido: string): Promise<Entrada> {
   }
   const r = data as { situacao: string; telefone?: string } | null;
   if (r?.situacao === "limite") {
-    return {
-      ok: false,
-      error:
-        "Este número já trocou de conta duas vezes neste mês. Fale com o Brizu para continuar.",
-    };
+    return { ok: false, error: LIMITE_DE_TROCAS };
   }
   if (r?.situacao !== "solto" || !r.telefone) {
     return { ok: false, error: "Este pedido venceu. Peça outro código pelo WhatsApp." };
   }
-  const nova = await supabaseAdmin.rpc("brizu_conta_do_whatsapp", { _fone: r.telefone });
+  return abrirContaDoNumero(r.telefone);
+}
+
+/** Depois de o número sair da conta antiga: a conta que ele abre agora, nova. */
+export async function abrirContaDoNumero(telefone: string): Promise<Entrada> {
+  const nova = await supabaseAdmin.rpc("brizu_conta_do_whatsapp", { _fone: telefone });
   if (nova.error || !nova.data) {
     logger.error("[otp] escolha da conta falhou", { codigo: nova.error?.code });
     return SEM_SESSAO;
   }
-  return abrirSessaoDoWhatsapp(r.telefone, nova.data);
+  return abrirSessaoDoWhatsapp(telefone, nova.data);
 }
 
 async function abrirSessaoDoWhatsapp(phone: string, email: string): Promise<Entrada> {

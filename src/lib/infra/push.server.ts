@@ -113,7 +113,7 @@ export interface PushPayload {
   requireInteraction?: boolean;
 }
 
-interface PushSubscriptionRow {
+export interface PushSubscriptionRow {
   id: string;
   endpoint: string;
   p256dh: string;
@@ -149,7 +149,7 @@ async function enviarComPrazo(s: PushSubscriptionRow, body: string): Promise<voi
  * endereço fora dos serviços de push (gravadas direto na tabela): essas nem abrem
  * conexão.
  */
-async function sendPushBatch(
+export async function sendPushBatch(
   subs: PushSubscriptionRow[],
   payload: PushPayload,
 ): Promise<{ sent: number; failed: number; removed: string[] }> {

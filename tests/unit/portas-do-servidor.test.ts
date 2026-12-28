@@ -188,6 +188,10 @@ const CHAVE_SEM_LOJA_NEM_PAPEL: Record<string, string> = {
     "conta/passkeys.functions.ts#deleteMyPasskey": "filtra pela conta da sessão; login recente",
     "conta/trocar-telefone.functions.ts#numeroServeParaTroca":
       "só a conta da sessão; limite por conta e por IP, contado no banco",
+    "conta/conta-nova.functions.ts#pedirCodigoDaContaNova":
+      "só a conta e a sessão de quem chama; o número vem do banco, que decide se pode",
+    "conta/conta-nova.functions.ts#comecarContaNova":
+      "só a conta e a sessão de quem chama; o banco decide, e o código do WhatsApp é a credencial",
     "conta/segundo-fator.functions.ts#situacaoDaEntrada": "só a conta da sessão",
     "conta/segundo-fator.functions.ts#faltaSenhaNova": "só a conta da sessão",
     "conta/segundo-fator.functions.ts#minhaSaidaDoFator": "só a conta da sessão",

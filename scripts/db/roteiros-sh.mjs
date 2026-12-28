@@ -90,6 +90,12 @@ export const SH_PERMITIDOS = new Map([
   ],
   // a troca de fuso com reserva, lista de espera e outra troca ao mesmo tempo (20261124003548)
   ["tests/sql/troca-de-fuso-concorrencia.sh", "ok: troca de fuso concorrência"],
+
+  // dois "Começar a conta nova", e dois horários da conta nova no mesmo instante (20261124003565)
+  [
+    "tests/sql/comecar-conta-nova-concorrencia.sh",
+    "ok: dois cliques tiram o número uma vez só, e dois horários ao mesmo tempo abrem uma ficha só",
+  ],
   ["tests/sql/convite-pre-cadastro-concorrencia.sh", "ok: convite concorrência"],
   ["tests/sql/convite-reemissao-concorrencia.sh", "ok: reemissão concorrência"],
   [

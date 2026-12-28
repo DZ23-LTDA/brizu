@@ -3032,6 +3032,24 @@ cancelamento dispensa o código do e-mail.
 - **ACL do corte:** não muda.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003552-desfaz-cancelar-saida-prova-email.sql`, antes do da 003538.
 
+### 1.286 Começar uma conta nova num número que já tinha conta (migração 003565)
+
+Quem recebia um número que já tinha conta só de WhatsApp entrava nela e não tinha saída: não confirmava o aparelho e não começava outra.
+Agora, no Perfil, um código novo do WhatsApp tira o número da conta antiga e abre uma vazia.
+
+- **Ordem:** depois da 003552. Primeiro a migração, depois o app: a tela chama a função nova.
+- **Depois da migração:** o passo 286 do `pos-voo-migracoes.sql` responde `ok`.
+- **O que vai junto:** o que a pessoa fez naquele aparelho, com o pagamento, se nenhum outro usou a conta desde então. Com outro em uso, nada vai:
+  o horário não guarda o aparelho, e a tela avisa antes.
+- **A conta antiga:** fica inteira, nos aparelhos em que está aberta, com o aviso para pôr e-mail e senha. Sem aparelho aberto, ninguém entra
+  nela: nada é apagado, e o prazo de guarda depende do advogado.
+- **No estabelecimento:** a ficha antiga e a nova aparecem em "Possíveis duplicadas" ("Telefone trocado que já era de outra ficha"). São pessoas
+  diferentes. A gestão corrige o telefone da antiga; até lá, nenhuma mensagem automática vai a esse número ali.
+- **Suporte, "este número já trocou de conta duas vezes":** o limite é de duas trocas em 30 dias por número.
+- **ACL do corte:** muda. O arquivo `scripts/cutover/reconciliar-acl-funcoes.sql` já saiu regerado.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003565-desfaz-comecar-conta-nova.sql`, antes do da 003552. O arquivo se recusa
+  quando alguém já começou uma conta nova por aqui: aí basta voltar o app, porque sem a tela ninguém chama a função.
+
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)
 
 A 003270 deixava a conta ligada à ficha ler o comprovante; com número reciclado, telefone trocado pela equipe ou

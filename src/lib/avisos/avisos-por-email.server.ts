@@ -144,10 +144,14 @@ export function montarAviso(tipo: string, dados: unknown): TextoDeAviso | null {
   }
   if (tipo === "conta.saida_do_fator") return avisoDaSaidaDoFator(dados);
   if (tipo === "conta.numero_saiu") {
+    const oQueFez =
+      (dados as { motivo?: unknown } | null)?.motivo === "comecou_conta_nova"
+        ? "começou uma conta nova com ele"
+        : "disse que este e-mail não é dele";
     return montarTexto(
       "O seu WhatsApp saiu da sua conta do Brizu",
       [
-        "Alguém entrou com o código do número que estava na sua conta e disse que este e-mail não é dele. Por isso tiramos o número. A conta continua sua, com tudo o que havia nela, e abre com este e-mail.",
+        `Alguém entrou com o código do número que estava na sua conta e ${oQueFez}. Por isso tiramos o número. A conta continua sua, com tudo o que havia nela, e abre com este e-mail.`,
         "Os estabelecimentos não mandam mais lembrete a esse número até confirmarem o seu telefone. Os seus horários continuam marcados.",
         "Se o número ainda é seu, entre e ponha o telefone de novo no Perfil. Se você esqueceu a senha, toque em “Esqueci minha senha”.",
       ],

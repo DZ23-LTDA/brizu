@@ -412,6 +412,8 @@ const USUARIO = new Map([
   ["tests/sql/endereco-segue-o-numero.sql", "supabase_admin"],
   // fator-so-de-quem-provou: quem herdou o número não põe segundo fator nem chave, e quem ficou trancado sai (20261124003538)
   ["tests/sql/fator-so-de-quem-provou.sql", "supabase_admin"],
+  // comecar-conta-nova: quem herdou o número começa uma conta vazia, leva só o que fez e marca no mesmo estabelecimento (20261124003565)
+  ["tests/sql/comecar-conta-nova.sql", "supabase_admin"],
   // aceite-dos-termos: versões, quem aceita e pelo quê (20261124003449); troca de sessão e desliga gatilhos para o preparo
   ["tests/sql/aceite-dos-termos.sql", "supabase_admin"],
   // prontidao-para-a-gestao: o que falta só para a gestão do estabelecimento (20261124003546)

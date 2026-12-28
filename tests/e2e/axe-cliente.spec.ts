@@ -313,6 +313,47 @@ for (const tema of TEMAS)
       }
     });
 
+// número que já tinha conta (20261124003565): o cartão só aparece em aparelho a confirmar, e a resposta do banco é trocada
+// aqui. O servidor de verdade recusa, porque a conta do teste não é essa; a etapa do código está em tests/dom
+for (const tema of TEMAS)
+  test(`perfil, aparelho a confirmar: começar uma conta nova pelo teclado, ${tema}`, async ({
+    browser,
+  }) => {
+    const l = LARGURAS[0];
+    const ctx = await abrirContexto(browser, l, tema, { serviceWorkers: "block" });
+    const page = await ctx.newPage();
+    const medir = async (etapa: string) => {
+      await conferirAxe(page, `conta nova, ${etapa}, ${tema}`);
+      const m = await medirTela(page, l.celular);
+      expect({ ...m, etapa }).toMatchObject({ estouro: null, foraDaTela: [], alvosPequenos: [] });
+      expect(await focoEncoberto(page), etapa).toEqual([]);
+    };
+    try {
+      await entrarComoCliente(page);
+      await page.route("**/rest/v1/rpc/brizu_meu_aparelho*", (rota) =>
+        rota.fulfill({ json: { a_confirmar: true, novos: [], fichas_passadas: [] } }),
+      );
+      await carregarTela(page, "/app/perfil", /^Perfil$/, tema);
+      const abrir = page.getByRole("button", { name: "Começar uma conta nova" });
+      await abrir.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("heading", { name: "Começar uma conta nova" })).toBeFocused();
+      const enviar = page.getByRole("button", { name: "Enviar o código" });
+      await tabAte(page, enviar);
+      // a medida do foco percorre a página inteira e tira o foco do lugar
+      await medir("explicação");
+      await enviar.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.locator("#codigo-do-aparelho").getByRole("alert")).toBeVisible();
+      await medir("recusa");
+      await page.getByRole("button", { name: "Voltar", exact: true }).focus();
+      await page.keyboard.press("Enter");
+      await expect(abrir).toBeFocused();
+    } finally {
+      await ctx.close();
+    }
+  });
+
 // cadastro da empresa (/comecar), visto por quem ainda não tem loja: o cliente comum
 for (const tema of TEMAS)
   for (const l of LARGURAS_DA_PASSADA)
