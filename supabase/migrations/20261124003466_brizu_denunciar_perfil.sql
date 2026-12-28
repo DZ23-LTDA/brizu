@@ -8,7 +8,8 @@
 --   * perfil escondido sai da vitrine, da página, da busca e do mapa do site; opcionalmente para de receber
 --     agendamento novo pelo site. O que já está marcado continua, e o estabelecimento segue atendendo;
 --   * o estabelecimento (dona, administração, gerência) lê o que a plataforma escreveu, nunca quem denunciou;
---   * guarda: o contato sai 90 dias depois de encerrada, o resto 12 meses depois, na rotina brizu_descartar_vencidos.
+--   * guarda: o contato sai 90 dias depois de encerrada (sem encerramento, 12 meses depois de recebido), o resto
+--     12 meses depois de encerrada, na rotina brizu_descartar_vencidos.
 --
 -- Depende de 003256 (régua do expediente), 003352 (listas sem telefone) e 003382 (descarte).
 -- Rollback: docs/deploy/rollback/20261124003466-desfaz-denunciar-perfil.sql
@@ -54,7 +55,8 @@ CREATE TABLE private.denuncias_de_perfil_contatos (
   denuncia_id uuid PRIMARY KEY REFERENCES private.denuncias_de_perfil (id) ON DELETE CASCADE,
   contato text NOT NULL CHECK (length(contato) <= 254),
   consentido_em timestamptz NOT NULL DEFAULT now(),
-  apagar_apos timestamptz
+  -- prazo de quem nunca teve a denúncia encerrada: ÚNICO lugar do número (encerrar passa para 90 dias)
+  apagar_apos timestamptz NOT NULL DEFAULT now() + interval '12 months'
 );
 
 CREATE TABLE private.denuncias_de_perfil_atos (
@@ -197,6 +199,8 @@ BEGIN
                jsonb_build_object(
                  'id', d.id, 'slug', d.slug, 'estabelecimento', s.name, 'shop_id', d.shop_id,
                  'motivo', d.motivo, 'texto', d.texto, 'contato', c.contato, 'situacao', d.situacao,
+                 -- aviso nos 30 dias antes, para a plataforma não perder o contato por esquecimento
+                 'contato_apaga_em', CASE WHEN c.apagar_apos <= now() + interval '30 days' THEN c.apagar_apos END,
                  'desfecho', d.desfecho, 'criada_em', d.criada_em, 'encerrada_em', d.encerrada_em,
                  'denuncias_do_perfil', (SELECT count(*) FROM private.denuncias_de_perfil o WHERE o.profile_id = d.profile_id),
                  'escondido', (SELECT jsonb_build_object('bloqueia_agendamento', e.bloqueia_agendamento,

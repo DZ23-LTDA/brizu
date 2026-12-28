@@ -163,6 +163,20 @@ BEGIN
     RAISE EXCEPTION 'a fila não trouxe a denúncia';
   END IF;
 
+  -- nunca encerrada: o contato tem prazo, e a fila só avisa nos 30 dias finais
+  IF NOT EXISTS (SELECT 1 FROM private.denuncias_de_perfil_contatos
+                  WHERE denuncia_id = v_id AND apagar_apos = now() + interval '12 months') THEN
+    RAISE EXCEPTION 'o contato de denúncia aberta ficou sem prazo';
+  END IF;
+  IF (SELECT e->>'contato_apaga_em' FROM jsonb_array_elements(public.brizu_denuncias_listar(false)) e
+       WHERE e->>'id' = v_id::text) IS NOT NULL THEN
+    RAISE EXCEPTION 'avisou cedo demais';
+  END IF;
+  UPDATE private.denuncias_de_perfil_contatos SET apagar_apos = now() + interval '29 days' WHERE denuncia_id = v_id;
+  IF (SELECT e->>'contato_apaga_em' FROM jsonb_array_elements(public.brizu_denuncias_listar(false)) e
+       WHERE e->>'id' = v_id::text) IS NULL THEN
+    RAISE EXCEPTION 'não avisou que o contato vai sair';
+  END IF;
   PERFORM public.brizu_denuncia_agir(v_id, 'pedir_correcao', 'confira o nome e a foto do perfil');
   PERFORM public.brizu_perfil_esconder(v_id, true, 'use o nome do seu estabelecimento');
   IF EXISTS (SELECT 1 FROM public.barber_catalog_profiles_scoped WHERE slug = v_slug)
@@ -227,8 +241,9 @@ BEGIN
   END IF;
   v_j := public.lgpd_denuncias_do_contato('QUEM@teste.invalid', false);
   IF jsonb_array_length(v_j) <> 1 THEN RAISE EXCEPTION 'não achou pelo contato: %', v_j; END IF;
-  IF (SELECT apagar_apos FROM private.denuncias_de_perfil_contatos WHERE denuncia_id = v_id) IS NULL THEN
-    RAISE EXCEPTION 'o contato ficou sem prazo';
+  IF (SELECT apagar_apos FROM private.denuncias_de_perfil_contatos WHERE denuncia_id = v_id)
+       IS DISTINCT FROM now() + interval '90 days' THEN
+    RAISE EXCEPTION 'encerrar não passou o prazo para 90 dias';
   END IF;
   -- apagar pelo contato tira contato, texto e chave
   PERFORM public.brizu_denunciar_perfil(v_slug, 'conteudo_improprio', 'texto a apagar', 'apagar@teste.invalid', 'c9');
