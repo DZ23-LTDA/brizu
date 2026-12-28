@@ -2453,3 +2453,29 @@ select case
      where p.pronamespace = 'public'::regnamespace
        and p.proname in ('book_appointment_guest', 'book_appointment_customer', 'sofia_reservar_por_mensagem')
   ) passo176;
+
+-- 188) TRAVA: a confirmação do número está dentro da reserva e fechada à API (20261124003448, roteiro item 1.188).
+--      Dá ERRO se falta função, se uma migração posterior recriou a reserva sem a exigência, ou se algo está aberto.
+select case
+         when quantas = 8 and exige and liga and conta and not aberto then 'ok: confirmação do número dentro da reserva'
+         else ('BLOQUEADOR confirmacao: funcoes=' || quantas || ' exige=' || exige || ' liga=' || liga || ' conta=' || conta
+               || ' aberto=' || aberto)::int::text
+       end as resultado
+  from (
+    select count(*) filter (where p.proname in (
+             'brizu_conexao_da_prova', 'brizu_confirmacao_do_numero', 'brizu_gravar_conexao_da_prova', 'brizu_ligar_confirmacao_do_numero',
+             'brizu_pedir_prova_do_numero', 'brizu_receber_prova_do_numero', 'brizu_reservar_com_prova', 'brizu_situacao_da_prova')) as quantas,
+           coalesce(bool_or(p.prosrc like '%brizu_prova_exigida%') filter (where p.proname = 'book_appointment_guest'), false) as exige,
+           coalesce(bool_or(p.prosrc like '%brizu.confere_numero%') filter (where p.proname = 'book_appointment_guest_com_reserva'), false) as liga,
+           coalesce(bool_or(p.prosrc like '%numero_provado%') filter (where p.proname = 'brizu_freio_do_numero'), false) as conta,
+           coalesce(bool_or(has_function_privilege('anon', p.oid, 'EXECUTE')), true)
+             or coalesce(bool_or(has_function_privilege('authenticated', p.oid, 'EXECUTE')) filter (where p.proname not in
+                  ('brizu_confirmacao_do_numero', 'brizu_ligar_confirmacao_do_numero')), true)
+             or has_table_privilege('service_role', 'private.brizu_prova_do_numero', 'SELECT') as aberto
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname in ('public', 'private')
+       and p.proname in ('brizu_conexao_da_prova', 'brizu_confirmacao_do_numero', 'brizu_gravar_conexao_da_prova',
+             'brizu_ligar_confirmacao_do_numero', 'brizu_pedir_prova_do_numero', 'brizu_receber_prova_do_numero',
+             'brizu_reservar_com_prova', 'brizu_situacao_da_prova', 'brizu_freio_do_numero', 'book_appointment_guest',
+             'book_appointment_guest_com_reserva')
+  ) passo188;

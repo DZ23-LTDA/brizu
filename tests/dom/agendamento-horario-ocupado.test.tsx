@@ -10,7 +10,10 @@ const mocks = vi.hoisted(() => ({
   toastError: vi.fn(),
 }));
 
-vi.mock("@tanstack/react-start", () => ({ useServerFn: () => mocks.fetchAvailability }));
+vi.mock("@tanstack/react-start", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-start")>()),
+  useServerFn: () => mocks.fetchAvailability,
+}));
 vi.mock("@/lib/availability.functions", () => ({ getPublicAvailability: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { auth: { getSession: async () => ({ data: { session: null } }) } },

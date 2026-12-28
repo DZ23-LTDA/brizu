@@ -248,6 +248,14 @@ describe("central única de atendimento humano", () => {
     expect(linha?.getAttribute("href")).toBe("/admin/configuracoes/recebimentos");
   });
 
+  it("confirmação do telefone suspensa: aparece no sino e leva a conectar o WhatsApp", async () => {
+    m.avisos = [aviso("reserva.confirmacao_suspensa")];
+    montarPainel();
+    fireEvent.click(await screen.findByRole("button", { name: "Notificações 1" }));
+    const linha = (await screen.findByText("A confirmação do telefone está suspensa")).closest("a");
+    expect(linha?.getAttribute("href")).toBe("/admin/whatsapp");
+  });
+
   it("limite da Sofia sai do sino na virada do mês", async () => {
     const mesPassado = new Date(Date.now() - 32 * 24 * 60 * 60_000);
     m.avisos = [
@@ -262,6 +270,7 @@ describe("central única de atendimento humano", () => {
         sofiaSemContatosNovos: false,
         sofiaSemAudios: false,
         muitaReserva: false,
+        confirmacaoSuspensa: false,
       }),
     );
     expect(screen.getByRole("button", { name: "Notificações" })).toBeTruthy();

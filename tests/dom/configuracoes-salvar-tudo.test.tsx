@@ -53,6 +53,9 @@ vi.mock("@/components/conta/cartao-baixar-meus-dados", () => ({
 vi.mock("@/components/conta/cartao-excluir-conta", () => ({ CartaoExcluirConta: () => null }));
 vi.mock("@/components/conta/cartao-passkeys", () => ({ CartaoPasskeys: () => null }));
 vi.mock("@/components/admin/ordem-do-agendamento", () => ({ OrdemDoAgendamento: () => null }));
+vi.mock("@/components/admin/confirmar-telefone-ao-marcar", () => ({
+  ConfirmarTelefoneAoMarcar: () => null,
+}));
 vi.mock("@/components/shop/public-booking-link", () => ({ PublicBookingLink: () => null }));
 vi.mock("@/components/shop/ramos-editor", () => ({ RamosEditor: () => null }));
 vi.mock("@/components/admin/municipio-da-loja", () => ({ MunicipioDaLoja: () => null }));

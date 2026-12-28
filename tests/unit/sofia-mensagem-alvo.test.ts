@@ -22,6 +22,7 @@ vi.mock("@/lib/sofia/ai/ai-router.server", () => ({
   getProviderChain: vi.fn(() => []),
 }));
 
+import { mensagemDaProva } from "@/lib/atendimento/prova-do-numero";
 import { sofiaBarberReply } from "@/lib/sofia/sofia-barber.server";
 
 const mensagem = (id: string, direction: string, minuto: number) => ({
@@ -91,5 +92,23 @@ describe("Sofia responde a mensagem do item da fila", () => {
     // gravadas fora de ordem: a mais nova (por created_at) é m-2
     montar([mensagem("m-2", "inbound", 2), mensagem("m-1", "inbound", 1)]);
     expect((await sofiaBarberReply("loja-1", "conv-1", "m-1")).skipped).toBe("mensagem_superada");
+  });
+
+  describe("confirmação do número pedida pela página (3448)", () => {
+    const prova = (id: string, minuto: number) => ({
+      ...mensagem(id, "inbound", minuto),
+      body: mensagemDaProva("Studio X", "BZ-ABCD2345"),
+    });
+    const perdida = ["mensagem_superada", "no_messages", "last_not_inbound"];
+
+    it("chegou depois da pergunta: a pergunta continua sendo respondida", async () => {
+      montar([mensagem("m-1", "inbound", 1), prova("m-2", 2)]);
+      expect(perdida).not.toContain((await sofiaBarberReply("loja-1", "conv-1", "m-1")).skipped);
+    });
+
+    it("virou mensagem comum (passou do limite por hora): também é respondida", async () => {
+      montar([mensagem("m-1", "inbound", 1), prova("m-2", 2)]);
+      expect(perdida).not.toContain((await sofiaBarberReply("loja-1", "conv-1", "m-2")).skipped);
+    });
   });
 });

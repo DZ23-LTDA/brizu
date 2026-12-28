@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
   from: vi.fn(),
   getUser: vi.fn(),
   checkRateLimit: vi.fn(),
+  warn: vi.fn(),
+  ip: "192.0.2.1",
   post: async (_context: Context): Promise<Response> => {
     throw new Error("rota de agendamento não registrada");
   },
@@ -30,10 +32,12 @@ vi.mock("@tanstack/react-router", () => ({
     return options;
   },
 }));
-vi.mock("@/lib/infra/logger", () => ({ logger: { info: vi.fn(), error: vi.fn() } }));
+vi.mock("@/lib/infra/logger", () => ({
+  logger: { info: vi.fn(), error: vi.fn(), warn: mocks.warn },
+}));
 vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: mocks.checkRateLimit,
-  getClientIp: () => "192.0.2.1",
+  getClientIp: () => mocks.ip,
   tooManyRequests: () => new Response(null, { status: 429 }),
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -208,6 +212,66 @@ describe("limite de reservas por hora: por conta para quem entrou, por endereço
   });
   afterEach(() => {
     vi.unstubAllEnvs();
+    mocks.ip = "192.0.2.1";
+  });
+
+  /** Conta de verdade, por chave, como o banco faz. */
+  const contar = () => {
+    const usos = new Map<string, number>();
+    mocks.checkRateLimit.mockImplementation(async (chave: string, limite: number) => {
+      usos.set(chave, (usos.get(chave) ?? 0) + 1);
+      return { allowed: usos.get(chave)! <= limite, retryAfter: 60 };
+    });
+  };
+  const situacoes = async (vezes: number) => {
+    const lista: number[] = [];
+    for (let i = 0; i < vezes; i++)
+      lista.push((await mocks.post({ request: pedido(null) })).status);
+    return lista;
+  };
+
+  it("60 pessoas sem conta no mesmo endereço marcam na mesma hora; a 61ª espera", async () => {
+    contar();
+    const r = await situacoes(61);
+    expect(r.slice(0, 60).every((s) => s === 201)).toBe(true);
+    expect(r[60]).toBe(429);
+    expect(mocks.warn).not.toHaveBeenCalledWith("public_booking_sem_endereco");
+  });
+
+  it("sem endereço vindo do proxy: ninguém divide limite, e o log avisa", async () => {
+    contar();
+    mocks.ip = "unknown";
+    expect((await situacoes(200)).every((s) => s === 201)).toBe(true);
+    expect(chaves()).toEqual([]);
+    expect(mocks.warn).toHaveBeenCalledWith("public_booking_sem_endereco");
+  });
+
+  it("sem endereço, o não sou robô e o freio por número continuam valendo", async () => {
+    mocks.ip = "unknown";
+    mocks.rpc.mockResolvedValue({
+      data: [{ ok: false, appointment_id: null, client_id: null, error: "limite_do_numero" }],
+      error: null,
+    });
+    const freio = await mocks.post({ request: pedido(null) });
+    expect(freio.status).toBe(409);
+    expect(await freio.json()).toEqual({ ok: false, code: "ENTRE_PARA_MARCAR" });
+    vi.stubEnv("TURNSTILE_DESLIGADO", "");
+    vi.stubEnv("TURNSTILE_SECRET", "segredo-de-teste");
+    vi.stubEnv("TURNSTILE_SITE_KEY", "chave-de-teste");
+    mocks.rpc.mockClear();
+    expect((await mocks.post({ request: pedido(null) })).status).toBe(403);
+    expect(reservou()).toBe(false);
+  });
+
+  it("sem endereço, quem entrou na conta continua com as 10 dela", async () => {
+    contar();
+    mocks.ip = "unknown";
+    const r: number[] = [];
+    for (let i = 0; i < 11; i++) {
+      r.push((await mocks.post({ request: pedido("token-da-a") })).status);
+    }
+    expect(r).toEqual([...Array(10).fill(201), 429]);
+    expect(mocks.warn).not.toHaveBeenCalledWith("public_booking_sem_endereco");
   });
 
   it("endereço lotado: quem entrou na conta marca, o convidado espera", async () => {
@@ -216,7 +280,7 @@ describe("limite de reservas por hora: por conta para quem entrou, por endereço
     expect(chaves()).not.toContain(LOTADO);
     mocks.rpc.mockClear();
     expect((await mocks.post({ request: pedido(null) })).status).toBe(429);
-    expect(mocks.checkRateLimit).toHaveBeenCalledWith(LOTADO, 10, 3600);
+    expect(mocks.checkRateLimit).toHaveBeenCalledWith(LOTADO, 60, 3600);
     expect(reservou()).toBe(false);
   });
 
@@ -228,7 +292,7 @@ describe("limite de reservas por hora: por conta para quem entrou, por endereço
     for (const quem of [null, "token-adulterado"]) {
       expect((await mocks.post({ request: pedido(quem) })).status).toBe(429);
     }
-    expect(mocks.checkRateLimit).toHaveBeenCalledWith(TENTATIVAS, 30, 3600);
+    expect(mocks.checkRateLimit).toHaveBeenCalledWith(TENTATIVAS, 180, 3600);
     expect(reservou()).toBe(false);
   });
 

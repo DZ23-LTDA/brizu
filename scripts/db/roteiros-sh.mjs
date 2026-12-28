@@ -100,6 +100,8 @@ export const SH_PERMITIDOS = new Map([
   ["tests/sql/receita-do-atendimento-concorrencia.sh", "ok: receita do atendimento concorrência"],
   ["tests/sql/registrar-token-concorrencia.sh", "ok: token concorrência"],
   ["tests/sql/token-aparelho-vinculo-concorrencia.sh", "ok: token vínculo concorrência"],
+  // duas reservas com a mesma confirmação de número (20261124003448)
+  ["tests/sql/prova-do-numero-concorrencia.sh", "ok: prova do número concorrência"],
   ["tests/sql/exclusao-de-conta-concorrencia.sh", "ok: exclusão de conta concorrência"],
   [
     "tests/sql/foto-exclusao-corrida.sh",

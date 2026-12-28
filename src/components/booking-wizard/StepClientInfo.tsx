@@ -70,6 +70,16 @@ import { logger } from "@/lib/infra/logger";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { enderecoEscrito } from "@/lib/loja/contato-loja";
 import { PoliticaDaLoja } from "@/components/shop/politica-da-loja";
+import {
+  CABECALHO_DA_PROVA,
+  cabecalhoDaProva,
+  esquecerProva,
+  guardarProva,
+  lerProva,
+  provaGuardada,
+  type ProvaDoNumero,
+} from "@/lib/atendimento/prova-do-numero";
+import { ConfirmarNumero } from "./ConfirmarNumero";
 
 function semRespostaDoServidor(err: unknown): boolean {
   return err instanceof TypeError || (err as { name?: string } | null)?.name === "AbortError";
@@ -134,6 +144,10 @@ export function StepClientInfo({
   useEffect(() => {
     if (semResposta) avisoRef.current?.focus();
   }, [semResposta]);
+  // 3448: o estabelecimento pede a confirmação do número. O pedido que espera é ESTE, mesmo se a página recarregar
+  const [prova, setProva] = useState<ProvaDoNumero | null>(null);
+  // "seguir" = acabou de confirmar, falta reenviar; "sim" = já reenviado, e o botão de sempre volta a valer
+  const [numeroConfirmado, setNumeroConfirmado] = useState<"seguir" | "sim" | null>(null);
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [captchaAtivo, setCaptchaAtivo] = useState(false);
   const captchaRef = useRef<TurnstileHandle>(null);
@@ -332,6 +346,7 @@ export function StepClientInfo({
       // logada: o servidor confere o token e só então usa a ficha com conta do
       // mesmo telefone (sem isso, a reserva entra numa ficha a conferir)
       const sessao = authedUser ? (await supabase.auth.getSession()).data.session : null;
+      const provaDesteEnvio = authedUser ? null : provaGuardada(shop.id);
       requisicaoEnviada = true;
       limite = window.setTimeout(() => abortar.abort(), LIMITE_DO_ENVIO_MS);
       const resp = await fetch("/api/public/booking", {
@@ -341,6 +356,7 @@ export function StepClientInfo({
           ...(sessao?.access_token ? { Authorization: `Bearer ${sessao.access_token}` } : {}),
           // a chave capturada ANTES do await: um envio concorrente pode ter trocado o ref
           "Idempotency-Key": chaveDesteEnvio,
+          ...(provaDesteEnvio ? { [CABECALHO_DA_PROVA]: cabecalhoDaProva(provaDesteEnvio) } : {}),
           ...(captcha ? { "CF-Turnstile-Response": captcha } : {}),
         },
         body: JSON.stringify(payload),
@@ -359,6 +375,7 @@ export function StepClientInfo({
         pagamento?: RespostaDoPagamento | null;
         link_do_horario?: string | null;
         declaracao?: unknown;
+        prova?: unknown;
       } | null;
       // a resposta chegou inteira: erro daqui em diante (ex.: ao lembrar os dados) não é "sem resposta"
       requisicaoEnviada = false;
@@ -367,6 +384,14 @@ export function StepClientInfo({
       // recusa de um envio que a pessoa já abandonou não interrompe o que ela faz agora
       if ((!resp.ok || !booked?.ok) && !naTela()) return;
       if (!resp.ok || !booked?.ok) {
+        if (booked?.code === "CONFIRMAR_NUMERO") {
+          const pedida = lerProva(booked.prova);
+          if (!pedida) throw new Error("Não foi possível concluir o agendamento. Tente novamente.");
+          guardarProva(shop.id, pedida);
+          setNumeroConfirmado(null);
+          setProva(pedida);
+          return;
+        }
         if (booked?.code === "CAPTCHA_REQUIRED" || booked?.code === "CAPTCHA_UNAVAILABLE") {
           // a tela pode estar com a configuração velha (ex.: deploy): reconsulta
           captchaRef.current?.recarregar();
@@ -426,13 +451,14 @@ export function StepClientInfo({
           );
           return;
         }
-        // o convite para entrar na conta já está na tela; aqui fica dito o porquê, junto do telefone
+        // o convite para entrar na conta já está na tela; aqui fica dito como seguir, junto do telefone. A frase é uma só para
+        // o teto e para o PIX que venceu: dizer qual contaria a um estranho que o número tem horário marcado
         if (booked?.code === "ENTRE_PARA_MARCAR") {
           setError(
             "phone",
             {
               message:
-                "Não deu para marcar agora com este telefone. Entre na sua conta, fale com o estabelecimento ou tente de novo amanhã.",
+                "Não deu para marcar com este telefone. Entre na sua conta para marcar ou fale com o estabelecimento.",
             },
             { shouldFocus: true },
           );
@@ -470,6 +496,7 @@ export function StepClientInfo({
       // a reserva existe: a chave cumpriu o papel (pedido igual depois é outro agendamento)
       // só a chave DESTE envio: um envio mais novo pode ter gravado outra
       esquecerTentativa(shop.id, chaveDesteEnvio);
+      esquecerProva(shop.id);
       if (bookingAttempt.current?.key === chaveDesteEnvio) bookingAttempt.current = null;
       // agendou: guarda (ou apaga) nome e telefone conforme a escolha do cliente
       // só grava com o opt-in; apagar é sempre ação explícita (desmarcar ou "Esquecer")
@@ -605,6 +632,20 @@ export function StepClientInfo({
     }
   }
 
+  // confirmado o número, o mesmo pedido segue sozinho; com o "não sou robô" ligado, espera o próximo token
+  const reenviar = useRef(() => {});
+  reenviar.current = () => void handleSubmit(onSubmit)();
+  useEffect(() => {
+    if (numeroConfirmado !== "seguir" || isSubmitting || (captchaAtivo && !captcha)) return;
+    setNumeroConfirmado("sim");
+    reenviar.current();
+  }, [numeroConfirmado, isSubmitting, captchaAtivo, captcha]);
+  function fecharProva() {
+    esquecerProva(shop.id);
+    setNumeroConfirmado(null);
+    setProva(null);
+  }
+
   return (
     <div className={`space-y-4 ${ENTRADA_DA_ETAPA}`}>
       <h1 className="titulo-tela" aria-describedby={ID_DO_RESUMO}>
@@ -658,6 +699,8 @@ export function StepClientInfo({
               {...register("phone", {
                 onChange: (e) => {
                   e.target.value = formatPhone(e.target.value);
+                  // a prova é do número anterior
+                  if (prova) fecharProva();
                 },
               })}
               type="tel"
@@ -825,6 +868,23 @@ export function StepClientInfo({
               </Button>
             </div>
           ) : null}
+          {prova ? (
+            <ConfirmarNumero
+              shop={shop}
+              prova={prova}
+              telefone={getValues("phone")}
+              concluindo={numeroConfirmado === "seguir" || isSubmitting}
+              onConfirmada={() => setNumeroConfirmado("seguir")}
+              onOutroCodigo={() => {
+                fecharProva();
+                void handleSubmit(onSubmit)();
+              }}
+              onCorrigir={() => {
+                fecharProva();
+                document.getElementById("phone")?.focus();
+              }}
+            />
+          ) : null}
           <TurnstileWidget
             ref={captchaRef}
             acao="agendar"
@@ -833,7 +893,10 @@ export function StepClientInfo({
           />
           <Button
             type="submit"
-            disabled={isSubmitting || consultandoPrevisao}
+            // enquanto espera a mensagem, reenviar trocaria o código que a pessoa acabou de mandar
+            disabled={
+              isSubmitting || consultandoPrevisao || (prova !== null && numeroConfirmado === null)
+            }
             className={`h-12 text-base ${TOQUE}`}
           >
             {isSubmitting && <Loader2 className="h-4 w-4 animate-spin mr-2" />}

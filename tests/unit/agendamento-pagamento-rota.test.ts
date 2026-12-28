@@ -610,10 +610,11 @@ describe("B11.4 — a rota de agendamento devolve a prova de posse", () => {
     expect((await agendar()).status).toBe(201);
     // depois da reserva, o link para ver, remarcar ou cancelar (o mesmo dos lembretes)
     expect(estado.sb!.chamadasRpc.map((c) => c.nome)).toEqual([
+      "brizu_conexao_da_prova",
       "book_appointment_guest_com_reserva",
       "brizu_criar_link_do_horario",
     ]);
-    expect(estado.sb!.chamadasRpc[0].args).toMatchObject({
+    expect(estado.sb!.chamadasRpc[1].args).toMatchObject({
       _shop_id: LOJA,
       _service_id: SERVICO,
       _guest_name: "Cliente QA",
@@ -641,6 +642,7 @@ describe("B11.4 — a rota de agendamento devolve a prova de posse", () => {
     const r = await agendar();
     expect(r.status).toBe(502);
     expect(estado.sb!.chamadasRpc.map((c) => c.nome)).toEqual([
+      "brizu_conexao_da_prova",
       "book_appointment_guest_com_reserva",
     ]);
   });
@@ -690,6 +692,7 @@ describe("B11.4 — a rota de agendamento devolve a prova de posse", () => {
       expect(texto).not.toContain("/horario#t=");
       // nenhum link é criado para pedido recusado
       expect(estado.sb!.chamadasRpc.map((c) => c.nome)).toEqual([
+        "brizu_conexao_da_prova",
         "book_appointment_guest_com_reserva",
       ]);
     }
@@ -724,6 +727,7 @@ describe("B11.4 — a rota de agendamento devolve a prova de posse", () => {
       expect(j.pagamento).toBeNull();
       expect(estado.cobranca).not.toHaveBeenCalled();
       expect(estado.sb!.chamadasRpc.map((c) => c.nome)).toEqual([
+        "brizu_conexao_da_prova",
         "book_appointment_guest_com_reserva",
         "brizu_soltar_reserva_sem_cobranca",
         "brizu_criar_link_do_horario",

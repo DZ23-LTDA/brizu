@@ -213,7 +213,10 @@
   },
   "brizu_conferir_o_caixa": {
     "papeis": ["authenticated"],
-    "chamador": { "tipo": "app", "arquivo": "src/lib/financeiro/caixa-acoes.ts" }
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/caixa-acoes.ts"
+    }
   },
   "brizu_confirmar_fuso_da_loja": {
     "papeis": ["authenticated"],
@@ -252,7 +255,10 @@
   },
   "brizu_contar_caixa": {
     "papeis": ["authenticated"],
-    "chamador": { "tipo": "app", "arquivo": "src/lib/financeiro/caixa-acoes.ts" }
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/caixa-acoes.ts"
+    }
   },
   "brizu_contato_das_minhas_lojas": {
     "papeis": ["authenticated"],
@@ -530,7 +536,9 @@
     }
   },
   "brizu_feriados_nacionais": {
-    "papeis": ["PUBLIC"],
+    "papeis": [
+      "PUBLIC"
+    ],
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/agenda/expediente/feriados.functions.ts"
@@ -645,7 +653,10 @@
   },
   "brizu_passar_o_caixa": {
     "papeis": ["authenticated"],
-    "chamador": { "tipo": "app", "arquivo": "src/lib/financeiro/caixa-acoes.ts" }
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/caixa-acoes.ts"
+    }
   },
   "brizu_saidas_da_equipe": {
     "papeis": ["authenticated"],
@@ -708,7 +719,9 @@
     }
   },
   "brizu_limpar_reserva_ao_sair_de_pendente": {
-    "papeis": ["PUBLIC"],
+    "papeis": [
+      "PUBLIC"
+    ],
     "chamador": {
       "tipo": "sql",
       "arquivo": "supabase/migrations/20261124001560_brizu_reserva_aguardando_pagamento.sql",
@@ -885,7 +898,9 @@
     }
   },
   "brizu_profissional_espera_feriados": {
-    "papeis": ["PUBLIC"],
+    "papeis": [
+      "PUBLIC"
+    ],
     "chamador": {
       "tipo": "sql",
       "arquivo": "supabase/migrations/20261124000800_brizu_feriados.sql",
@@ -989,7 +1004,9 @@
     }
   },
   "brizu_shops_fuso_unico": {
-    "papeis": ["PUBLIC"],
+    "papeis": [
+      "PUBLIC"
+    ],
     "chamador": {
       "tipo": "sql",
       "arquivo": "supabase/migrations/20261124001480_brizu_fuso_unico.sql",
@@ -1036,7 +1053,10 @@
   },
   "brizu_turnos_do_caixa": {
     "papeis": ["authenticated"],
-    "chamador": { "tipo": "app", "arquivo": "src/lib/financeiro/turnos-do-caixa.ts" }
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/turnos-do-caixa.ts"
+    }
   },
   "brizu_usar_sessao_do_pacote": {
     "papeis": ["authenticated"],
@@ -1633,6 +1653,20 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/routes/_authenticated/platform.denuncias.tsx"
+    }
+  },
+  "brizu_confirmacao_do_numero": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/atendimento/prova-do-numero.functions.ts"
+    }
+  },
+  "brizu_ligar_confirmacao_do_numero": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/atendimento/prova-do-numero.functions.ts"
     }
   }
 }

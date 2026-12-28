@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { ehMensagemDaProva } from "@/lib/atendimento/prova-do-numero";
 import { mensagemParaONavegador } from "@/lib/infra/erro-para-o-navegador";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -118,7 +119,8 @@ export const analyzeContactAI = createServerFn({ method: "POST" })
       .limit(20);
     if (msgErr) throw new Error(msgErr.message);
 
-    const messages = (msgs ?? []).slice().reverse();
+    // 3448: a confirmação do número não conta como resposta
+    const messages = (msgs ?? []).filter((m) => !ehMensagemDaProva(m.body)).reverse();
     if (messages.length === 0) {
       return { ok: false, skipped: "no_messages" as const };
     }

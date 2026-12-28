@@ -18,6 +18,7 @@ import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 import { belongsToVertical } from "@/lib/marketplace/verticals";
 import { origemDoSite } from "@/lib/config/publico";
 import { DECLARACAO_DO_RESPONSAVEL } from "@/lib/atendimento/declaracao-do-responsavel";
+import { CABECALHO_DA_PROVA, provaDoCabecalho } from "@/lib/atendimento/prova-do-numero";
 
 const Body = z.object({
   shop_id: z.string().uuid(),
@@ -41,6 +42,13 @@ const Body = z.object({
 const IDEM_KEY = /^[A-Za-z0-9_-]{8,128}$/;
 /** Quanto a resposta do agendamento espera a abertura do pagamento online (B11.4). */
 export const PRAZO_DA_COBRANCA_MS = 15_000;
+
+/**
+ * Sem conta, por endereço e por hora. No 4G e no Wi-Fi do estabelecimento muita gente divide o mesmo endereço: quem segura
+ * o abuso é o "não sou robô" e o freio por número (3436). As tentativas são mais que as reservas, senão pegariam antes.
+ */
+const RESERVAS_POR_ENDERECO = 60;
+const TENTATIVAS_POR_ENDERECO = 180;
 
 /** Mapeia erros da RPC para o modelo de erro tipado (§49). */
 function mapError(error: string): { status: number; code: string } {
@@ -70,6 +78,9 @@ function mapError(error: string): { status: number; code: string } {
     // freios da reserva sem login (3436): o código não diz se é teto ou pagamento que venceu
     case "limite_do_numero":
       return { status: 409, code: "ENTRE_PARA_MARCAR" };
+    // 3448: a resposta leva o código que a pessoa manda ao estabelecimento
+    case "confirmar_numero":
+      return { status: 409, code: "CONFIRMAR_NUMERO" };
     case "numero_bloqueado":
       return { status: 409, code: "FALE_COM_O_ESTABELECIMENTO" };
     // duas fichas novas com o mesmo telefone ao mesmo tempo: tentar de novo
@@ -96,11 +107,16 @@ export const Route = createFileRoute("/api/public/booking")({
         });
 
         // Fail-closed. Primeiro um orçamento folgado só para TENTATIVAS; a cota de
-        // AGENDAMENTO (10/hora) só conta depois do "não sou robô" — robô sem token não
+        // AGENDAMENTO só conta depois do "não sou robô" — robô sem token não
         // esgota a cota de um IP compartilhado (NAT, escritório). Quem entrou na conta
         // tem as próprias 30, porque a operadora de celular põe muita gente no mesmo IP.
-        // Só o login conferido vale: token inválido cai nas 30 do convidado.
+        // Só o login conferido vale: token inválido cai nas do convidado.
         const ip = getClientIp(request);
+        // sem endereço vindo do proxy, um limite só juntaria o país inteiro: fica o "não sou robô" e o freio por número
+        const porEndereco = (cota: string, limite: number) =>
+          ip === "unknown"
+            ? { allowed: true, retryAfter: 0 }
+            : checkRateLimit(`${cota}:${ip}`, limite, 3600);
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         // Conta logada (opcional): só com token VÁLIDO a RPC pode usar a ficha com
         // conta do mesmo telefone. Token ausente ou inválido = cliente sem login;
@@ -123,11 +139,10 @@ export const Route = createFileRoute("/api/public/booking")({
             });
           }
         }
-        const tentativas = await checkRateLimit(
-          contaLogada ? `public_booking_tentativas:${contaLogada}` : `public_booking_captcha:${ip}`,
-          30,
-          3600,
-        );
+        if (!contaLogada && ip === "unknown") logger.warn("public_booking_sem_endereco");
+        const tentativas = await (contaLogada
+          ? checkRateLimit(`public_booking_tentativas:${contaLogada}`, 30, 3600)
+          : porEndereco("public_booking_captcha", TENTATIVAS_POR_ENDERECO));
         if (!tentativas.allowed) return tooManyRequests(tentativas.retryAfter);
 
         // "não sou robô": token no cabeçalho (fora do corpo, que gera a chave de
@@ -153,14 +168,6 @@ export const Route = createFileRoute("/api/public/booking")({
           );
         }
 
-        // 3436: quem entrou na conta tem a própria cota, em qualquer rede. Token inválido conta no IP
-        const rl = await checkRateLimit(
-          contaLogada ? `public_booking_conta:${contaLogada}` : `public_booking:${ip}`,
-          10,
-          3600,
-        );
-        if (!rl.allowed) return tooManyRequests(rl.retryAfter);
-
         let body: z.infer<typeof Body>;
         try {
           body = Body.parse(await request.json());
@@ -178,6 +185,22 @@ export const Route = createFileRoute("/api/public/booking")({
             headers: json(new Headers()),
           });
         }
+
+        // 3436: quem entrou na conta tem a própria cota, em qualquer rede. Token inválido conta no IP
+        // 3448: quem volta com o número confirmado já gastou uma vez ao pedir o código, e a confirmação só marca uma vez.
+        // Cabeçalho inventado, usado ou de outro estabelecimento conta como todo mundo
+        const { conferirConexaoDaProva, provaConfirmada } =
+          await import("@/lib/atendimento/prova-do-numero.server");
+        const prova = contaLogada
+          ? null
+          : provaDoCabecalho(request.headers.get(CABECALHO_DA_PROVA));
+        const jaPagou = prova !== null && (await provaConfirmada(prova, body.shop_id));
+        const rl = await (contaLogada
+          ? checkRateLimit(`public_booking_conta:${contaLogada}`, 10, 3600)
+          : jaPagou
+            ? checkRateLimit(`public_booking_prova:${prova.pedido}`, 10, 3600)
+            : porEndereco("public_booking", RESERVAS_POR_ENDERECO));
+        if (!rl.allowed) return tooManyRequests(rl.retryAfter);
 
         // A rota Barber jamais pode gravar em um tenant de outro produto.
         const { data: shop, error: shopError } = await supabaseAdmin
@@ -213,7 +236,9 @@ export const Route = createFileRoute("/api/public/booking")({
           _auth_user_id: contaLogada,
           _atendido_nome: body.atendido_nome ?? undefined,
           _declaracao_versao: body.declaracao_versao ?? undefined,
+          ...(prova ? { _pedido: prova.pedido, _segredo: prova.segredo } : {}),
         };
+        if (!contaLogada) await conferirConexaoDaProva(body.shop_id);
         // chamada direta (não guardar o método numa variável: perde o this do cliente)
         const reservar = () =>
           (
@@ -221,7 +246,7 @@ export const Route = createFileRoute("/api/public/booking")({
               nome: string,
               args: Record<string, unknown>,
             ) => Promise<{ data: unknown; error: { code?: string } | null }>
-          )("book_appointment_guest_com_reserva", argumentos);
+          )(prova ? "brizu_reservar_com_prova" : "book_appointment_guest_com_reserva", argumentos);
         let { data, error } = await reservar();
         // duas primeiras reservas ao mesmo tempo com o mesmo número: só acontece com número sem conta, então a
         // recusa diria isso. A segunda chamada já encontra a ficha criada pela outra
@@ -257,14 +282,34 @@ export const Route = createFileRoute("/api/public/booking")({
         }
 
         if (!row.ok) {
-          const mapped = mapError(row.error ?? "unknown");
+          let mapped = mapError(row.error ?? "unknown");
+          let pedidoDeProva: unknown = null;
+          if (mapped.code === "CONFIRMAR_NUMERO") {
+            // código novo gasta sempre a cota comum, que só quem voltou confirmado ainda não gastou aqui
+            const cota = jaPagou
+              ? await porEndereco("public_booking", RESERVAS_POR_ENDERECO)
+              : { allowed: true, retryAfter: 0 };
+            if (!cota.allowed) return tooManyRequests(cota.retryAfter);
+            const pedido = await supabaseAdmin.rpc("brizu_pedir_prova_do_numero", {
+              _shop_id: body.shop_id,
+              _telefone: body.guest.phone,
+            });
+            if (pedido.error) {
+              logger.error("public_booking_prova_nao_pedida", { code: pedido.error.code });
+            }
+            pedidoDeProva = pedido.data;
+            // a conexão do estabelecimento caiu neste instante: na próxima vez a confirmação não é pedida
+            if (!pedidoDeProva) mapped = { status: 503, code: "TRY_AGAIN" };
+          }
           logger.info("public_booking_rejected", { code: mapped.code });
           // texto desatualizado: a resposta leva o texto vigente, para a página
           // aberta com o antigo mostrar o novo e pedir a confirmação de novo
           const extra =
             mapped.code === "DECLARACAO_DESATUALIZADA"
               ? { declaracao: DECLARACAO_DO_RESPONSAVEL }
-              : {};
+              : pedidoDeProva
+                ? { prova: pedidoDeProva }
+                : {};
           return new Response(JSON.stringify({ ok: false, code: mapped.code, ...extra }), {
             status: mapped.status,
             headers: json(new Headers()),

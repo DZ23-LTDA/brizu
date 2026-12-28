@@ -67,6 +67,9 @@ const EXCECOES: Record<Regra, Record<string, string>> = {
     "components/app/minhas-confirmacoes.tsx": "perfil do cliente: o dia no relógio de quem lê",
     "components/conta/acessos-do-suporte.tsx": "acessos do suporte à conta, sem loja",
     "components/conta/faixa-do-suporte.tsx": "fim do acesso, no relógio de quem está atendendo",
+
+    "components/booking-wizard/ConfirmarNumero.tsx":
+      "prazo para mandar a mensagem agora: no relógio de quem está na página",
     "components/platform/emitir-convite.tsx": "painel da plataforma",
     "components/ui/calendar.tsx": "dia de calendário do seletor",
     "lib/cliente/fuso-da-loja.ts": "lê o fuso do aparelho",

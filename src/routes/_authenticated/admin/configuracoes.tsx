@@ -17,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
+import { ConfirmarTelefoneAoMarcar } from "@/components/admin/confirmar-telefone-ao-marcar";
 import { OrdemDoAgendamento } from "@/components/admin/ordem-do-agendamento";
 import {
   Select,
@@ -947,6 +948,7 @@ function ConfiguracoesGerais() {
               />
             </div>
             {shop && <OrdemDoAgendamento shopId={shop.id} />}
+            {shop && <ConfirmarTelefoneAoMarcar shopId={shop.id} />}
           </Card>
         </TabsContent>
 

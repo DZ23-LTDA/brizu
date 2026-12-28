@@ -20,5 +20,6 @@ export async function avisosDoSino(shopId: string, agora: Date = new Date()) {
     sofiaSemContatosNovos: !sofiaNoTeto && nesteMes(AVISO_SEM_CONTATOS_NOVOS),
     sofiaSemAudios: !sofiaNoTeto && nesteMes(AVISO_SEM_AUDIOS),
     muitaReserva: data.some((a) => a.tipo === "reserva.muitas_sem_conta"),
+    confirmacaoSuspensa: data.some((a) => a.tipo === "reserva.confirmacao_suspensa"),
   };
 }

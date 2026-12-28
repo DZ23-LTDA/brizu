@@ -18223,6 +18223,28 @@ export type Database = {
         Args: never;
         Returns: Json;
       };
+      brizu_conexao_da_prova: { Args: { _shop_id: string }; Returns: string | null };
+      brizu_confirmacao_do_numero: { Args: { _shop_id: string }; Returns: Json };
+      brizu_gravar_conexao_da_prova: {
+        Args: { _numero: string | null; _shop_id: string };
+        Returns: undefined;
+      };
+      brizu_ligar_confirmacao_do_numero: {
+        Args: { _ligar: boolean; _shop_id: string };
+        Returns: Json;
+      };
+      brizu_pedir_prova_do_numero: {
+        Args: { _shop_id: string; _telefone: string };
+        Returns: Json;
+      };
+      brizu_receber_prova_do_numero: {
+        Args: { _shop_id: string; _telefone: string | null; _texto: string };
+        Returns: string | null;
+      };
+      brizu_situacao_da_prova: {
+        Args: { _pedido: string; _segredo: string; _shop_id?: string };
+        Returns: string;
+      };
       brizu_comprovantes_a_enviar: {
         Args: { _limite: number };
         Returns: Json;

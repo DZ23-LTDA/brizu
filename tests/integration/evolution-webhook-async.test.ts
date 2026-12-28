@@ -39,6 +39,7 @@ let saida: { data: unknown; error: unknown } = { data: null, error: null };
 let aConferir = false;
 let erroAoConferir = false;
 let bloqueado: boolean | null = false;
+let prova: string | null = null;
 const enviarPeloHub = vi.fn(async (_entrada: unknown) => ({ id: "prov-1", status: "sent" }));
 vi.mock("@/lib/atendimento/whatsapp-hub.server", () => ({
   sendText: (entrada: unknown) => enviarPeloHub(entrada),
@@ -114,6 +115,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
             : { data: aConferir, error: null };
         if (name === "brizu_numero_bloqueado") return { data: bloqueado, error: null };
         if (name === "brizu_sair_das_ofertas") return saida;
+        if (name === "brizu_receber_prova_do_numero") return { data: prova, error: null };
         if (name === "brizu_recurso_liberado") return { data: planoComWhatsApp, error: null };
         if (name === "persist_whatsapp_message_with_sofia_outbox") {
           return {
@@ -710,8 +712,10 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
       // a única escrita é o registro de recebimento (log); nada em shops nem status
       expect(new Set(writeCalls.map((c) => c.table))).toEqual(new Set(["whatsapp_message_logs"]));
       expect(JSON.stringify(writeCalls)).not.toContain("whatsapp_status");
-      // nenhuma RPC: o evento não persiste nada por função do banco
-      expect(rpcCalls).toEqual([]);
+      // o evento não persiste nada por função do banco: só pergunta se a loja pede a confirmação do número (3448)
+      expect(rpcCalls.map((c) => c.name)).toEqual(
+        estadoConexao === "connecting" ? [] : ["brizu_conexao_da_prova"],
+      );
     },
   );
 
@@ -1028,5 +1032,44 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
 
     expect(response.status).toBe(413);
     expect(await response.text()).toBe("Payload Too Large");
+  });
+
+  describe("confirmação do número pedida pela página (3448)", () => {
+    const TEXTO = "Quero confirmar meu telefone para marcar em Espaço Pessoa. Código: BZ-ABCD2345";
+    const recebidas = () => rpcCalls.filter((c) => c.name === "brizu_receber_prova_do_numero");
+    afterEach(() => {
+      prova = null;
+      aConferir = false;
+    });
+
+    it("fica guardada na conversa, sem Sofia, sem chamar a equipe e sem contar como resposta", async () => {
+      prova = "confirmada";
+      aConferir = true;
+      await receber(TEXTO);
+      expect(recebidas()[0]!.params).toEqual({
+        _shop_id: "shop-1",
+        _texto: TEXTO,
+        _telefone: "5561999990000",
+      });
+      expect(chaveDaSofia()).toBeNull();
+      expect(enviar).not.toHaveBeenCalled();
+      expect(updateCalls.some((c) => "human_requested" in c.patch)).toBe(false);
+      expect(rpcCalls.some((c) => c.name === "brizu_resposta_a_conferir")).toBe(false);
+    });
+
+    it("código que ninguém pediu segue como mensagem comum", async () => {
+      await receber("meu cupom é BZ-ABCD2345");
+      expect(recebidas()).toHaveLength(1);
+      expect(chaveDaSofia()).not.toBeNull();
+    });
+
+    it("sem o número de quem mandou: o banco fica sabendo, e nenhuma conversa é criada", async () => {
+      prova = "sem_numero";
+      await receber(TEXTO, { key: { id: "ext-lid", remoteJid: "123456789@lid", fromMe: false } });
+      expect(recebidas()[0]!.params._telefone).toBeNull();
+      // só o registro de que o provedor chamou
+      expect(new Set(writeCalls.map((c) => c.table))).toEqual(new Set(["whatsapp_message_logs"]));
+      expect(rpcCalls.some((c) => c.name.startsWith("persist_whatsapp_message"))).toBe(false);
+    });
   });
 });

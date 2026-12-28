@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { ehMensagemDaProva } from "@/lib/atendimento/prova-do-numero";
 import { mensagemParaONavegador } from "@/lib/infra/erro-para-o-navegador";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
@@ -57,7 +58,7 @@ export const suggestConversationReply = createServerFn({ method: "POST" })
       semIdentidade(texto, [conv.contact_name, ficha?.name], conv.phone);
 
     const transcript = (msgs ?? [])
-      .slice()
+      .filter((m) => !ehMensagemDaProva(m.body))
       .reverse()
       .map((m) => {
         const who = m.direction === "inbound" ? "Cliente" : "Atendente";

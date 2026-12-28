@@ -629,6 +629,30 @@ async function getLiveShopInstance(
   return { instance: snapshot.instanceName, skipped: "" };
 }
 
+/**
+ * O número do WhatsApp conectado por QR, olhado ao vivo (3448). null = desconectado; undefined = o provedor não respondeu.
+ * A ficha da instância só é lida com a conexão aberta: fechada, ela guarda o número antigo.
+ */
+export async function numeroConectadoDaLoja(shopId: string): Promise<string | null | undefined> {
+  try {
+    const instancia = (await captureEvolutionStatusSnapshot(shopId))?.instanceName;
+    if (!instancia) return null;
+    const estado = await getConnectionState(instancia);
+    if ((estado?.instance?.state ?? estado?.state) !== "open") return null;
+    // a resposta traz também o token da instância: nada dela vai para o registro
+    const lista = await request<Array<{ name?: string; ownerJid?: string | null }>>(
+      `/instance/fetchInstances?instanceName=${encodeURIComponent(instancia)}`,
+      { timeoutMs: 5000 },
+    );
+    const dona = Array.isArray(lista) ? lista.find((i) => i.name === instancia) : undefined;
+    return dona?.ownerJid?.match(/^(\d{8,15})(?::\d+)?@s\.whatsapp\.net$/)?.[1];
+  } catch (erro) {
+    if (isEvolutionInstanceMissing(erro)) return null;
+    logger.warn("[evolution] número conectado não lido", { shopId });
+    return undefined;
+  }
+}
+
 async function getShopInstance(shopId: string) {
   return (await getLiveShopInstance(shopId)).instance;
 }

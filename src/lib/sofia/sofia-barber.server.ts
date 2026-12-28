@@ -1,4 +1,5 @@
 import { rotuloDoPeriodo } from "@/lib/agenda/bloqueio";
+import { ehMensagemDaProva } from "@/lib/atendimento/prova-do-numero";
 import { horariosAConferir } from "@/lib/horario/horario-a-conferir.server";
 import { textoDoPreco, valorEfetivo, type ValorDoServico } from "@/lib/agenda/valor-do-servico";
 import { INSTABILIDADE_DA_SOFIA } from "@/lib/atendimento/mensagens-whatsapp";
@@ -343,6 +344,8 @@ export async function sofiaBarberReply(
     }>,
     mensagemAlvo,
   )
+    // 3448: a confirmação do número não é conversa; se chegou até aqui para ser respondida, é
+    .filter((m) => m.id === mensagemAlvo || !ehMensagemDaProva(m.body))
     .reverse()
     // ao provedor não vai a conversa de quem usava o número antes; a mensagem atendida vai sempre
     .filter(

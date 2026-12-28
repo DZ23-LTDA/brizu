@@ -2,6 +2,10 @@ import { CHAMANDO_ATENDENTE } from "@/lib/atendimento/mensagens-whatsapp";
 import { RESPOSTA } from "@/lib/atendimento/finalidade-do-envio";
 import { numeroBloqueado } from "@/lib/atendimento/numero-bloqueado.server";
 import { ehPedidoDeSair } from "@/lib/atendimento/pedido-de-sair";
+import {
+  conferirConexaoDaProva,
+  receberProvaDoNumero,
+} from "@/lib/atendimento/prova-do-numero.server";
 import type { Saida } from "@/lib/atendimento/sair-das-ofertas.server";
 import { citadasDoEvento } from "@/lib/atendimento/citadas-do-evento";
 import { logger } from "@/lib/infra/logger";
@@ -297,9 +301,17 @@ async function processMessagesUpsert(
   // single Sofia intent for the last inbound message of each phone in the batch.
   // This preserves the durable outbox without producing two assistant replies.
   const lastInboundByPhone = new Map<string, EvolutionMessage>();
+  // 3448: a confirmação do número pedida pela página não é conversa. Vale até sem o número de quem mandou, para a página
+  // dizer o que fazer em vez de esperar
+  const provas = new Set<EvolutionMessage>();
   for (const candidate of list) {
     if (candidate.key?.fromMe) continue;
     const candidatePhone = extractPhone(candidate.key);
+    const { body: texto, media_type: midia } = extractBody(candidate.message);
+    if (!midia && (await receberProvaDoNumero(shopId, texto, candidatePhone))) {
+      provas.add(candidate);
+      continue;
+    }
     if (candidatePhone) lastInboundByPhone.set(candidatePhone, candidate);
   }
 
@@ -392,7 +404,8 @@ async function processMessagesUpsert(
         if (semRastro) logger.warn("[evolution-webhook] falha do SAIR não anotada", { shopId });
       }
     }
-    const handoffRequested = direction === "inbound" && !bloqueado && isHumanHandoffRequest(body);
+    const handoffRequested =
+      direction === "inbound" && !bloqueado && !provas.has(msg) && isHumanHandoffRequest(body);
     const aConferir =
       direction === "inbound" &&
       lastInboundByPhone.get(phone) === msg &&
@@ -555,7 +568,7 @@ async function processContactsUpsert(admin: AdminClient, shopId: string, payload
   }
 }
 
-function processConnectionUpdate(shopId: string, payload: unknown) {
+async function processConnectionUpdate(shopId: string, payload: unknown) {
   const state =
     payload && typeof payload === "object" && "state" in payload
       ? String((payload as { state?: string }).state ?? "")
@@ -564,6 +577,8 @@ function processConnectionUpdate(shopId: string, payload: unknown) {
   // poderia restaurar `connected` depois de logout/delete; a UI faz probe vivo
   // com generation+binding CAS.
   logger.info("[evolution-webhook] connection.update observado", { shopId, state });
+  // o evento só avisa que algo mudou: quem diz se está conectado é a consulta ao vivo (3448)
+  if (state === "open" || state === "close") await conferirConexaoDaProva(shopId, true);
 }
 
 async function processMessagesUpdate(admin: AdminClient, shopId: string, payload: unknown) {
@@ -772,7 +787,7 @@ export const Route = createFileRoute("/api/public/evolution-webhook/$instanceId"
             await processMessagesUpsert(admin, shop.id, instanceId, data);
           } else if (event === "messages.update") await processMessagesUpdate(admin, shop.id, data);
           else if (event === "contacts.upsert") await processContactsUpsert(admin, shop.id, data);
-          else if (event === "connection.update") processConnectionUpdate(shop.id, data);
+          else if (event === "connection.update") await processConnectionUpdate(shop.id, data);
         } catch (e) {
           if (e instanceof EvolutionWebhookBodyTooLargeError) {
             return new Response("Payload Too Large", { status: 413 });

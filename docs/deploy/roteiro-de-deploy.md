@@ -4915,6 +4915,7 @@ Depende da 003411. Fecha o caso de quem enche a agenda sem intenção de ir.
 - **Aviso no sino:** 10 reservas sem conta em uma hora, ou o dobro do dia mais cheio do mês, o que for maior. Leva para a
   cobrança de sinal, que é o freio mais forte. Conserta também o aviso do limite mensal da Sofia, que o sino não lia.
 - **Limite por hora na página:** quem entrou na conta tem 10 reservas por hora na própria conta, em qualquer rede. Sem conta,
+  são 60 por hora por endereço, porque no 4G e no Wi-Fi do estabelecimento muita gente divide o mesmo; o "não sou robô" e o teto
   O login é conferido até 300 vezes por hora por endereço. Se clientes que entraram na conta lerem "Você fez muitas tentativas" na rede
   de uma operadora de celular, aumente esse número em `src/routes/api/public/booking.ts`.
 - **Sofia:** 60 respostas e 30 áudios por número no dia, e 70% do mês para quem ainda não teve atendimento concluído. Passou, a
@@ -4927,3 +4928,27 @@ Depende da 003411. Fecha o caso de quem enche a agenda sem intenção de ir.
 - **Depois:** o passo 176 do pós-voo tem de dar "ok".
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003436-desfaz-freios-da-reserva.sql`, que APAGA os
   bloqueios e reabre a brecha. Guarde antes uma cópia: `\copy private.brizu_bloqueio_da_ficha to 'bloqueios-3436.csv' csv header`.
+
+### 1.188 Confirmar o telefone de quem marca sem conta (migração 003448)
+
+Depende da 003411 e da 003436. Cada estabelecimento liga em Configurações. Nasce desligado, e desligado nada muda.
+
+- **Como funciona:** antes de marcar, a pessoa manda uma mensagem pronta ao WhatsApp do estabelecimento. O número de quem mandou é a
+  prova. São 10 minutos para mandar e 30 para usar, uma vez só, no navegador que pediu.
+- **O que resolve:** reserva com número falso ou de outra pessoa. **O que não resolve:** falta de quem usa o próprio número.
+- **Quem liga:** dona, sócia e administração. A gerência vê.
+- **Quem entrou na conta e quem marca pela Sofia** não passam por isso.
+- **WhatsApp desconectado:** a exigência fica suspensa, o sino avisa enquanto durar e ela volta sozinha. O servidor confere a conexão a
+  cada reserva, no máximo uma vez por minuto. Se o provedor não responde, vale o último estado visto.
+- **Conexão oficial da Meta:** só vale com o número verificado e o telefone de exibição preenchido.
+- **A mensagem fica na conversa**, sem contar como não lida, sem chamar a equipe e sem ir para a Sofia. Se a pessoa escrever outra coisa
+  junto do código, o texto também não gera aviso.
+- **Limites:** 60 pedidos de código por hora por endereço, a mesma cota das reservas sem conta, e 10 códigos por hora do mesmo número; depois disso são mensagens comuns.
+- **Dados pessoais:** o telefone do pedido sai a partir de 1 hora depois de a confirmação não servir mais, na rotina de hora em hora. Código e segredo só em resumo.
+- **Conferir com um aparelho antes de oferecer:** ligar num estabelecimento de teste, marcar, mandar a mensagem e ver a reserva sair. O
+  número conectado por QR vem do campo `ownerJid` da Evolution 2.3.7, lido no código dela e ainda não testado com aparelho.
+- **Rever os prazos** com um mês de uso: estão em `private.brizu_prazos_da_prova()`.
+- **Ordem:** a migração ANTES do app.
+- **Depois:** o passo 188 do pós-voo tem de dar "ok".
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003448-desfaz-confirmar-numero-pelo-whatsapp.sql`, que APAGA quem
+  ligou e quais reservas tiveram o número confirmado. Guarde antes: `\copy private.brizu_prova_ligada to 'ligadas-3448.csv' csv header`.

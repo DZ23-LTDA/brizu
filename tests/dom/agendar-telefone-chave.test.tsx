@@ -120,7 +120,7 @@ describe("último passo do agendamento", () => {
     await enviar();
     expect(
       await screen.findByText(
-        "Não deu para marcar agora com este telefone. Entre na sua conta, fale com o estabelecimento ou tente de novo amanhã.",
+        "Não deu para marcar com este telefone. Entre na sua conta para marcar ou fale com o estabelecimento.",
       ),
     ).toBeTruthy();
     expect(screen.getByRole("link", { name: /Entre para ver o horário no app/ })).toBeTruthy();

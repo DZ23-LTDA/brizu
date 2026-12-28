@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { fichaAConferirDesde } from "@/lib/atendimento/ficha-a-conferir.server";
 import { fichaPeloWhatsApp } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
 import { ehPedidoDeSair } from "@/lib/atendimento/pedido-de-sair";
+import { receberProvaDoNumero } from "@/lib/atendimento/prova-do-numero.server";
 
 export async function processWhatsAppInbound(payload: {
   /**
@@ -106,6 +107,9 @@ export async function processWhatsAppInbound(payload: {
     });
     return { error: msgErr.message, ok: false };
   }
+
+  // 3448: a confirmação do número pedida pela página. Falhou, o erro sobe e a Meta entrega de novo
+  if (!payload.media_type) await receberProvaDoNumero(shopId, payload.body, phoneRaw || null);
 
   // SAIR (F27-9). Se a gravação falhar, o erro sobe: a Meta reentrega e o
   // pedido não se perde

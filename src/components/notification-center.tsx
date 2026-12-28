@@ -131,8 +131,10 @@ export function NotificationCenter() {
   const sofiaSemContatosNovos = avisos.data?.sofiaSemContatosNovos === true;
   const sofiaSemAudios = avisos.data?.sofiaSemAudios === true;
   const muitaReserva = avisos.data?.muitaReserva === true;
+  const confirmacaoSuspensa = avisos.data?.confirmacaoSuspensa === true;
   const count =
     (muitaReserva ? 1 : 0) +
+    (confirmacaoSuspensa ? 1 : 0) +
     (sofiaNoTeto ? 1 : 0) +
     (sofiaSemContatosNovos ? 1 : 0) +
     (sofiaSemAudios ? 1 : 0) +
@@ -210,6 +212,15 @@ export function NotificationCenter() {
               icon={<ShieldAlert className="h-4 w-4 text-status-aviso-fg" />}
               title="Muitas reservas em pouco tempo"
               hint="Se forem falsas, passe a cobrar sinal"
+              onClick={() => setOpen(false)}
+            />
+          )}
+          {confirmacaoSuspensa && (
+            <SummaryRow
+              to="/admin/whatsapp"
+              icon={<ShieldAlert className="h-4 w-4 text-status-aviso-fg" />}
+              title="A confirmação do telefone está suspensa"
+              hint="O WhatsApp desconectou. Conecte de novo e ela volta sozinha"
               onClick={() => setOpen(false)}
             />
           )}
@@ -302,6 +313,7 @@ function SummaryRow({
     | "/admin/atendimento"
     | "/admin/agenda"
     | "/admin/satisfacao"
+    | "/admin/whatsapp"
     | "/admin/configuracoes/recebimentos";
   /** Atendimento aberto nas conversas que ninguém assumiu */
   aba?: "fila";
