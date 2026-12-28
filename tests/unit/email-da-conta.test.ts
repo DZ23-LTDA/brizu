@@ -5,6 +5,7 @@ const m = vi.hoisted(() => ({
   claims: {} as Record<string, unknown>,
   permitido: true,
   rpc: vi.fn(),
+  liberacao: vi.fn(),
   /** brizu_liberar_pelo_numero: null = pode na hora */
   espera: null as { libera_em: string; novo: boolean } | null,
   desconhecido: false,
@@ -40,6 +41,7 @@ vi.mock("@/lib/config/ambiente.server", () => ({
 }));
 const rpc = async (nome: string, args: unknown) => {
   if (nome === "brizu_conta_ficou_sem_porta") return { data: m.semPorta, error: null };
+  if (nome === "brizu_liberar_primeiro_email") return m.liberacao(args);
   if (nome !== "brizu_liberar_pelo_numero") return m.rpc(nome, args);
   return m.desconhecido
     ? { data: null, error: { code: "42501", message: "aparelho_desconhecido" } }
@@ -63,6 +65,7 @@ const confirmar = (senha = "uma-senha-1") =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  m.liberacao.mockResolvedValue({ data: "s1", error: null });
   m.claims = agora();
   m.permitido = true;
   m.espera = null;
@@ -113,13 +116,15 @@ describe("confirmar", () => {
     m.rpc.mockResolvedValue({ data: "ana@exemplo.test", error: null });
     await expect(confirmar()).resolves.toEqual({ ok: true });
     // uma chamada só, com os dois: separados, o Auth cria o login por e-mail antes de trocar o endereço, e a trava das
-    // credenciais (20261124003462) recusa a conclusão pelo número
+    // credenciais (20261124003572) recusa a conclusão pelo número
     expect(m.atualizar).toHaveBeenCalledTimes(1);
     expect(m.atualizar).toHaveBeenCalledWith("u1", {
       email: "ana@exemplo.test",
       password: "uma-senha-1",
       email_confirm: true,
+      user_metadata: { brizu_liberacao: "s1" },
     });
+    expect(m.liberacao).toHaveBeenCalledWith({ _user_id: "u1", _email: "ana@exemplo.test" });
   });
 
   it.each([
@@ -143,6 +148,16 @@ describe("confirmar", () => {
   it("ataque: senha de 7 direto na função nem chega ao banco", () => {
     expect(() => confirmar("1234567")).toThrow("Use pelo menos 8 caracteres.");
     expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["o banco não liberou", { data: null, error: null }],
+    ["o banco falhou", { data: null, error: { code: "57014" } }],
+  ])("%s: não chama o Auth", async (_nome, resposta) => {
+    m.rpc.mockResolvedValue({ data: "ana@exemplo.test", error: null });
+    m.liberacao.mockResolvedValue(resposta);
+    await expect(confirmar()).resolves.toMatchObject({ ok: false });
+    expect(m.atualizar).not.toHaveBeenCalled();
   });
 
   it("o Auth recusou: não diz que guardou", async () => {

@@ -246,6 +246,9 @@ if [ -n "$PROVA_COM_AUTH" ]; then
   # o nome antes de subir: interrompido no meio, a limpeza já sabe o que apagar
   # SENHA e SEGREDO_JWT não são exportadas: só este docker run as recebe, e somem antes de a prova rodar. A prova
   # é código do repositório, com o mesmo poder deste roteiro
+  # GOTRUE_SMS_AUTOCONFIRM=true SÓ AQUI, no contêiner sem rede que o ensaio apaga: não há provedor de SMS, e sem isso o Auth
+  # recusaria a troca de telefone por falta dele, então a prova da nossa trava passaria sem prová-la. Em qualquer outro
+  # ambiente a linha deixaria trocar o telefone sem código (tests/unit/ensaio-descartavel.test.ts cobra que não exista)
   NOME_AUTH="$NOME-auth"
   GOTRUE_DB_DATABASE_URL="postgres://supabase_auth_admin:$SENHA@127.0.0.1:5432/postgres" \
   GOTRUE_JWT_SECRET="$SEGREDO_JWT" \
@@ -257,6 +260,7 @@ if [ -n "$PROVA_COM_AUTH" ]; then
     -e GOTRUE_JWT_EXP=600 -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated \
     -e GOTRUE_JWT_ADMIN_ROLES=service_role -e GOTRUE_DISABLE_SIGNUP=true \
     -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true -e GOTRUE_MAILER_AUTOCONFIRM=false -e GOTRUE_SMTP_HOST= \
+    -e GOTRUE_SMS_AUTOCONFIRM=true \
     "$IMAGEM_AUTH" >/dev/null || { echo "FALHA: o Auth do ensaio não subiu"; exit 2; }
   unset SENHA SEGREDO_JWT
   docker exec "$NOME" sh -c '

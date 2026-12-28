@@ -33,7 +33,9 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
+import { ConfirmarSegundoFator } from "@/components/auth/confirmar-segundo-fator";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { liberarCredencial, NAO_CONFERIU } from "@/lib/conta/liberar-credencial";
 
 type Estado =
   | { fase: "carregando" }
@@ -49,6 +51,7 @@ type Estado =
    * abrir a tela".
    */
   | { fase: "convite" }
+  | { fase: "confirmar" }
   | { fase: "cadastro"; qr: string; segredo: string; factorId: string }
   | { fase: "verificar"; factorId: string }
   | { fase: "erro"; mensagem: string };
@@ -122,7 +125,21 @@ export function MfaGate({ children }: { children: React.ReactNode }) {
    */
   const iniciarCadastro = useCallback(async () => {
     setEstado({ fase: "carregando" });
-    const { data, error } = await supabase.auth.mfa.enroll({ factorType: "totp" });
+    // quem já usa o código por e-mail prova que é ele antes de trocar pelo aplicativo
+    const liberacao = await liberarCredencial("aplicativo");
+    if (liberacao.situacao !== "pode") {
+      setEstado(
+        liberacao.situacao === "confirmar"
+          ? { fase: "confirmar" }
+          : { fase: "erro", mensagem: NAO_CONFERIU },
+      );
+      return;
+    }
+    const { data, error } = await supabase.auth.mfa.enroll({
+      factorType: "totp",
+      // o banco tira o segredo do nome antes de gravar
+      ...(liberacao.segredo && { friendlyName: `Aplicativo #${liberacao.segredo}` }),
+    });
 
     if (error) {
       if (/already exists/i.test(error.message ?? "")) {
@@ -182,6 +199,16 @@ export function MfaGate({ children }: { children: React.ReactNode }) {
   }
 
   if (estado.fase === "liberado") return <>{children}</>;
+
+  if (estado.fase === "confirmar") {
+    return (
+      <ConfirmarSegundoFator
+        aberto
+        onDesistir={() => setEstado({ fase: "convite" })}
+        onPronto={() => void iniciarCadastro()}
+      />
+    );
+  }
 
   /*
    * CONVITE — nada foi criado ainda.

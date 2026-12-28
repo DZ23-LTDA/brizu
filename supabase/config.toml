@@ -52,6 +52,11 @@ enabled = true
 subject = "O e-mail da sua conta no Brizu foi alterado"
 content_path = "./supabase/templates/email-alterado.html"
 
+[auth.email.notification.identity_linked]
+enabled = true
+subject = "Um novo login foi ligado à sua conta do Brizu"
+content_path = "./supabase/templates/login-ligado.html"
+
 [auth.email.notification.mfa_factor_enrolled]
 enabled = true
 subject = "Aplicativo autenticador ligado na sua conta do Brizu"

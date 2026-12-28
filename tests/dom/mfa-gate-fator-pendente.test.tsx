@@ -55,6 +55,23 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
+const liberar = vi.hoisted(() =>
+  vi.fn<(tipo: string, valor?: string) => Promise<{ situacao: string; segredo?: string }>>(
+    async () => ({ situacao: "pode" }),
+  ),
+);
+vi.mock("@/lib/conta/liberar-credencial", () => ({
+  NAO_CONFERIU: "não conferiu",
+  liberarCredencial: liberar,
+}));
+vi.mock("@/components/auth/confirmar-segundo-fator", () => ({
+  ConfirmarSegundoFator: ({ aberto, onPronto }: { aberto: boolean; onPronto: () => void }) =>
+    aberto ? (
+      <button type="button" onClick={onPronto}>
+        Verificar código
+      </button>
+    ) : null,
+}));
 vi.mock("sonner", () => ({
   toast: { error: vi.fn(), success: vi.fn() },
 }));
@@ -180,5 +197,47 @@ describe("MfaGate — fator pendente de super_admin", () => {
       expect(screen.getByText(/falha de rede/)).toBeInTheDocument();
     });
     expect(screen.queryByTestId("conteudo-protegido")).not.toBeInTheDocument();
+  });
+
+  it("quem usa o código por e-mail confirma antes de cadastrar o aplicativo", async () => {
+    mocks.getAuthenticatorAssuranceLevel.mockResolvedValue({
+      data: { currentLevel: "aal1", nextLevel: "aal1" },
+      error: null,
+    });
+    mocks.enroll.mockResolvedValue({
+      data: { id: "f9", totp: { qr_code: "data:,", secret: "S" } },
+      error: null,
+    });
+    liberar.mockResolvedValueOnce({ situacao: "confirmar" });
+    render(<MfaGate>dentro</MfaGate>);
+    fireEvent.click(await screen.findByRole("button", { name: "Ativar o segundo fator" }));
+    const verificar = await screen.findByRole("button", { name: "Verificar código" });
+    expect(mocks.enroll).not.toHaveBeenCalled();
+    fireEvent.click(verificar);
+    await waitFor(() => expect(mocks.enroll).toHaveBeenCalledTimes(1));
+    // conta sem segundo fator não recebe segredo: o cadastro é o de sempre
+    expect(mocks.enroll).toHaveBeenCalledWith({ factorType: "totp" });
+  });
+
+  it("o segredo da liberação vai no nome do aplicativo, e não aparece na tela", async () => {
+    mocks.getAuthenticatorAssuranceLevel.mockResolvedValue({
+      data: { currentLevel: "aal1", nextLevel: "aal1" },
+      error: null,
+    });
+    mocks.enroll.mockResolvedValue({
+      data: { id: "f9", totp: { qr_code: "data:,", secret: "S" } },
+      error: null,
+    });
+    const segredo = "a".repeat(64);
+    liberar.mockResolvedValueOnce({ situacao: "pode", segredo });
+    const { container } = render(<MfaGate>dentro</MfaGate>);
+    fireEvent.click(await screen.findByRole("button", { name: "Ativar o segundo fator" }));
+    await screen.findByRole("heading", { name: "Ative o segundo fator" });
+    expect(liberar).toHaveBeenLastCalledWith("aplicativo");
+    expect(mocks.enroll).toHaveBeenCalledWith({
+      factorType: "totp",
+      friendlyName: `Aplicativo #${segredo}`,
+    });
+    expect(container.innerHTML).not.toContain(segredo);
   });
 });

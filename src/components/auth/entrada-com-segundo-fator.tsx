@@ -1,13 +1,15 @@
 /**
  * A segunda etapa da entrada: código do aplicativo, código do e-mail, chave de acesso ou código de recuperação.
  * Usar um código de recuperação não desliga nada; a pergunta "Perdeu o aparelho?" é que oferece desligar.
+ * Com onDesistir, a pessoa já entrou e confirma de novo antes de uma mudança: abre num diálogo, na mesma sessão. Sem chave de acesso
+ * ali, porque ela abre outra sessão, que pode ser de outra conta.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { KeyRound, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { Moldura } from "@/components/auth/moldura";
+import { Moldura, MolduraNoDialogo } from "@/components/auth/moldura";
 import { SaidaSemAplicativo } from "@/components/auth/saida-sem-aplicativo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,10 +17,12 @@ import { Label } from "@/components/ui/label";
 import { usePasskey, usePasskeySupport } from "@/hooks/use-passkey";
 import { supabase } from "@/integrations/supabase/client";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { mascararEmail } from "@/lib/conta/passkeys-tela";
 import {
   desligarFatorPerdido,
   entrarComCodigoDeRecuperacao,
   entrarComCodigoDoEmail,
+  meuSegundoFator,
   pedirCodigoDoSegundoFator,
   situacaoDaEntrada,
 } from "@/lib/conta/segundo-fator.functions";
@@ -34,8 +38,17 @@ type Fase =
 
 const TENTE = "Não foi possível agora. Tente de novo.";
 
-export function EntradaComSegundoFator({ onPronto }: { onPronto: () => void }) {
+export function EntradaComSegundoFator({
+  onPronto,
+  onDesistir,
+}: {
+  onPronto: () => void;
+  onDesistir?: () => void;
+}) {
+  const confirmando = Boolean(onDesistir);
+  const Caixa = confirmando ? MolduraNoDialogo : Moldura;
   const verSituacao = useServerFn(situacaoDaEntrada);
+  const verMeuFator = useServerFn(meuSegundoFator);
   const pedirCodigo = useServerFn(pedirCodigoDoSegundoFator);
   const entrarPeloEmail = useServerFn(entrarComCodigoDoEmail);
   const recuperar = useServerFn(entrarComCodigoDeRecuperacao);
@@ -80,9 +93,12 @@ export function EntradaComSegundoFator({ onPronto }: { onPronto: () => void }) {
       const { data } = await supabase.auth.getSession();
       if (!data.session) return pronto.current();
       const s = await verSituacao();
-      if (!s.falta) return pronto.current();
-      if (s.fator === "email") {
-        setFase({ nome: "email", email: s.email });
+      if (!s.falta && !confirmando) return pronto.current();
+      const fator = s.falta ? s.fator : (await verMeuFator()).fator;
+      if (fator === "nenhum") return pronto.current();
+      if (fator === "email") {
+        const email = s.falta ? s.email : mascararEmail(data.session.user?.email ?? "");
+        setFase({ nome: "email", email });
         await enviarCodigo();
       } else {
         setFase({ nome: "aplicativo" });
@@ -90,7 +106,7 @@ export function EntradaComSegundoFator({ onPronto }: { onPronto: () => void }) {
     } catch (e) {
       setFase({ nome: "erro", mensagem: mensagemDeErroParaTela(e, TENTE) });
     }
-  }, [verSituacao, enviarCodigo]);
+  }, [verSituacao, verMeuFator, enviarCodigo, confirmando]);
 
   useEffect(() => {
     void carregar();
@@ -126,7 +142,8 @@ export function EntradaComSegundoFator({ onPronto }: { onPronto: () => void }) {
       }
       const r = await recuperar({ data: { codigo } });
       if (!r.ok) return r.mensagem;
-      setFase({ nome: "perdeu", restantes: r.restantes });
+      if (confirmando) onPronto();
+      else setFase({ nome: "perdeu", restantes: r.restantes });
     });
   }
 
@@ -147,6 +164,10 @@ export function EntradaComSegundoFator({ onPronto }: { onPronto: () => void }) {
     window.location.replace("/login");
   }
 
+  if (fase.nome === "carregando" && confirmando) {
+    return <Caixa titulo="Confirme que é você" texto="Conferindo a sua entrada…" />;
+  }
+
   if (fase.nome === "carregando") {
     return (
       <main className="flex min-h-screen items-center justify-center bg-background" role="status">
@@ -158,16 +179,20 @@ export function EntradaComSegundoFator({ onPronto }: { onPronto: () => void }) {
 
   if (fase.nome === "erro") {
     return (
-      <Moldura titulo="Não foi possível conferir a entrada" texto={fase.mensagem}>
+      <Caixa titulo="Não foi possível conferir a entrada" texto={fase.mensagem}>
         <div className="flex flex-col gap-2">
           <Button className="min-h-11" onClick={() => void carregar()}>
             Tentar de novo
           </Button>
-          <Button variant="ghost" className="min-h-11" onClick={() => void sair()}>
-            Sair
+          <Button
+            variant="ghost"
+            className="min-h-11"
+            onClick={() => (onDesistir ? onDesistir() : void sair())}
+          >
+            {confirmando ? "Cancelar" : "Sair"}
           </Button>
         </div>
-      </Moldura>
+      </Caixa>
     );
   }
 
@@ -179,7 +204,7 @@ export function EntradaComSegundoFator({ onPronto }: { onPronto: () => void }) {
 
   if (fase.nome === "perdeu") {
     return (
-      <Moldura
+      <Caixa
         titulo="Perdeu o aparelho?"
         texto="Se perdeu, desligue o segundo fator agora. Os outros aparelhos saem da conta, e você cadastra um novo no seu perfil."
       >
@@ -216,14 +241,14 @@ export function EntradaComSegundoFator({ onPronto }: { onPronto: () => void }) {
             {erro}
           </p>
         )}
-      </Moldura>
+      </Caixa>
     );
   }
 
   const recuperando = fase.nome === "recuperacao";
   const minimo = recuperando ? 12 : 6;
   return (
-    <Moldura
+    <Caixa
       titulo={recuperando ? "Use um código de recuperação" : "Confirme que é você"}
       texto={
         recuperando
@@ -269,7 +294,7 @@ export function EntradaComSegundoFator({ onPronto }: { onPronto: () => void }) {
           disabled={ocupado || codigo.replace(/[^0-9A-Z]/g, "").length < minimo}
         >
           {ocupado && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
-          Entrar
+          {confirmando ? "Confirmar" : "Entrar"}
         </Button>
       </form>
       <div className="flex flex-col gap-1 border-t border-border pt-4">
@@ -283,7 +308,7 @@ export function EntradaComSegundoFator({ onPronto }: { onPronto: () => void }) {
             Mandar outro código
           </Button>
         )}
-        {supported && !recuperando && (
+        {supported && !recuperando && !confirmando && (
           <Button
             variant="ghost"
             className="min-h-11 justify-start"
@@ -316,20 +341,26 @@ export function EntradaComSegundoFator({ onPronto }: { onPronto: () => void }) {
         >
           {recuperando ? "Voltar" : "Usar um código de recuperação"}
         </Button>
-        {(fase.nome === "aplicativo" || (recuperando && fase.antes === "aplicativo")) && (
-          <Button
-            variant="ghost"
-            className="min-h-11 justify-start"
-            disabled={ocupado}
-            onClick={() => setFase({ nome: "sem-nada" })}
-          >
-            Perdi o aplicativo e os códigos
-          </Button>
-        )}
-        <Button variant="ghost" className="min-h-11 justify-start" onClick={() => void sair()}>
-          Sair e entrar com outra conta
+        {/* entrar sem o aplicativo é da entrada; quem já está dentro só confirma */}
+        {!confirmando &&
+          (fase.nome === "aplicativo" || (recuperando && fase.antes === "aplicativo")) && (
+            <Button
+              variant="ghost"
+              className="min-h-11 justify-start"
+              disabled={ocupado}
+              onClick={() => setFase({ nome: "sem-nada" })}
+            >
+              Perdi o aplicativo e os códigos
+            </Button>
+          )}
+        <Button
+          variant="ghost"
+          className="min-h-11 justify-start"
+          onClick={() => (onDesistir ? onDesistir() : void sair())}
+        >
+          {confirmando ? "Cancelar" : "Sair e entrar com outra conta"}
         </Button>
       </div>
-    </Moldura>
+    </Caixa>
   );
 }

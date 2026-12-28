@@ -8,7 +8,7 @@ import { AcessosDoSuporte } from "@/components/conta/acessos-do-suporte";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import { MfaGate } from "@/components/auth/mfa-gate";
+import { ConfirmarSegundoFator } from "@/components/auth/confirmar-segundo-fator";
 import { PasswordInput } from "@/components/auth/password-input";
 import { CartaoPasskeys } from "@/components/conta/cartao-passkeys";
 import { FaixaDeResgate } from "@/components/conta/faixa-de-resgate";
@@ -16,6 +16,7 @@ import { LinkParaCriarSenha } from "@/components/conta/link-para-criar-senha";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { conteudoDoToken, entrouPorLinkOuCodigo, loginRecente } from "@/lib/conta/login-recente";
+import { liberarCredencial, NAO_CONFERIU } from "@/lib/conta/liberar-credencial";
 import { SENHA_CURTA, SENHA_NOVA_MINIMA } from "@/lib/conta/senha-nova";
 import { MENSAGEM_SENHA_VAZADA, senhaVazada } from "@/lib/conta/senha-vazada";
 
@@ -105,6 +106,10 @@ function ResetPasswordPage() {
     e.preventDefault();
     if (pw1.length < SENHA_NOVA_MINIMA) return toast.error(SENHA_CURTA);
     if (pw1 !== pw2) return toast.error("As senhas não coincidem.");
+    await trocar();
+  }
+
+  async function trocar() {
     setBusy(true);
     try {
       // a tela pode ter ficado aberta: o login recente é conferido de novo na hora de trocar
@@ -117,9 +122,19 @@ function ResetPasswordPage() {
         toast.error(MENSAGEM_SENHA_VAZADA);
         return;
       }
+      const liberacao = await liberarCredencial("senha");
+      if (liberacao.situacao === "confirmar") {
+        setPedeFator(true);
+        return;
+      }
+      if (liberacao.situacao !== "pode") {
+        toast.error(NAO_CONFERIU);
+        return;
+      }
       const { error } = await supabase.auth.updateUser({
         password: pw1,
         ...(pedeAtual && { current_password: atual }),
+        ...(liberacao.segredo && { data: { brizu_liberacao: liberacao.segredo } }),
       });
       if (error?.code === "reauthentication_needed") {
         setEntrarDeNovo(true);
@@ -172,16 +187,16 @@ function ResetPasswordPage() {
     }
   }
 
-  if (pedeFator) {
-    return (
-      <MfaGate>
-        <FatorConferido aoConferir={() => setPedeFator(false)} />
-      </MfaGate>
-    );
-  }
-
   return (
     <div className="min-h-screen bg-muted/30 flex items-center justify-center px-4 py-12">
+      <ConfirmarSegundoFator
+        aberto={pedeFator}
+        onDesistir={() => setPedeFator(false)}
+        onPronto={() => {
+          setPedeFator(false);
+          void trocar();
+        }}
+      />
       <div className="w-full max-w-md space-y-4">
         {userId && <FaixaDeResgate userId={userId} />}
         <Card className="p-8">
@@ -297,10 +312,4 @@ function ResetPasswordPage() {
       </div>
     </div>
   );
-}
-
-/** O segundo fator foi conferido: volta ao formulário, com o que a pessoa já tinha digitado. */
-function FatorConferido({ aoConferir }: { aoConferir: () => void }) {
-  useEffect(aoConferir, [aoConferir]);
-  return null;
 }

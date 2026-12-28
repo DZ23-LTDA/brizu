@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { ShieldCheck } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
+import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 /** A página de uma tarefa só, das telas de entrada e de recuperação da conta. */
 export function Moldura({
@@ -24,5 +25,26 @@ export function Moldura({
         {children}
       </Card>
     </main>
+  );
+}
+
+/** O mesmo conteúdo dentro de um diálogo. */
+export function MolduraNoDialogo({
+  titulo,
+  texto,
+  children,
+}: {
+  titulo: string;
+  texto?: string;
+  children?: ReactNode;
+}) {
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle>{titulo}</DialogTitle>
+        <DialogDescription>{texto}</DialogDescription>
+      </DialogHeader>
+      {children}
+    </>
   );
 }

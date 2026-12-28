@@ -16,6 +16,7 @@ const auth = vi.hoisted(() => ({
     }),
   ),
   getUser: vi.fn(),
+  signOut: vi.fn(async () => ({ error: null })),
   aoMudarAutenticacao: { fn: null as null | ((evento: string) => void) },
 }));
 vi.mock("@/integrations/supabase/client", () => ({
@@ -106,6 +107,20 @@ describe("login: sessão não confirmada por falta de conexão", () => {
     auth.getUser.mockResolvedValue({ data: { user: { id: "u1" } }, error: null });
     render(<Pagina />);
     await waitFor(() => expect(local.href).toBe("/admin/agenda"));
+  });
+
+  it("foi ligar o Google e voltou em outra conta: sai dela, avisa e não abre o destino", async () => {
+    const local = { ...locationOriginal, href: "http://localhost/login" };
+    vi.stubGlobal("location", local);
+    window.sessionStorage.setItem("brizu-login-externo", "google ana");
+    const access_token = `x.${btoa(JSON.stringify({ amr: [{ method: "oauth" }] }))}.x`;
+    auth.getSession.mockResolvedValue({ data: { session: { access_token, user: { id: "bia" } } } });
+    auth.getUser.mockResolvedValue({ data: { user: { id: "bia" } }, error: null });
+    render(<Pagina />);
+    expect(await screen.findByText(/outro e-mail e não foi ligado/)).toBeInTheDocument();
+    await waitFor(() => expect(auth.signOut).toHaveBeenCalledWith({ scope: "local" }));
+    expect(local.href).toBe("http://localhost/login");
+    window.sessionStorage.clear();
   });
 
   it("o evento SIGNED_IN também espera o servidor confirmar a sessão", async () => {

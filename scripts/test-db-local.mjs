@@ -417,6 +417,8 @@ const USUARIO = new Map([
   ["tests/sql/devolucao-de-mensalidade.sql", "supabase_admin"],
   // busca-por-texto-gravado: texto igual ao da visão, uma gravação por comando, suspenso some na hora (20261124003512, item 1.250)
   ["tests/sql/busca-por-texto-gravado.sql", "supabase_admin"],
+  // segundo-fator-na-credencial: grava como o Auth (supabase_auth_admin) e como a API (20261124003572)
+  ["tests/sql/segundo-fator-na-credencial.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,
   // R24), a matriz em tests/fixtures/matriz-de-papeis.json, via authenticator
   ["tests/sql/matriz-de-papeis.sql", "supabase_admin"],

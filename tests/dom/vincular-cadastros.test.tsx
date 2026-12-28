@@ -19,12 +19,15 @@ const auth = vi.hoisted(() => ({
 vi.mock("@/components/conta/acessos-do-suporte", () => ({ AcessosDoSuporte: () => null }));
 vi.mock("@/integrations/supabase/client", () => ({
   // o aparelho é da conta (3497)
-  supabase: { auth, rpc: () => Promise.resolve({ data: true, error: null }) },
+  supabase: { auth, rpc: () => Promise.resolve({ data: { situacao: "livre" }, error: null }) },
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
 vi.mock("@/lib/conta/trocar-telefone.functions", () => ({
   numeroServeParaTroca: () => Promise.resolve("serve"),
 }));
+// conta sem segundo fator e sem suporte aberto: nenhum dos dois aparece aqui
+vi.mock("@/components/auth/confirmar-segundo-fator", () => ({ ConfirmarSegundoFator: () => null }));
+vi.mock("@/components/conta/acessos-do-suporte", () => ({ AcessosDoSuporte: () => null }));
 
 import { TrocarTelefone } from "@/components/conta/trocar-telefone";
 import { MENSAGEM_SMS_MUITAS_TENTATIVAS } from "@/lib/sms/mensagens";

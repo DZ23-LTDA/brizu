@@ -2107,10 +2107,10 @@ select case when exclusao and telefone and desfaz and saidas = 6 and not aberta 
        end as resultado
   from (
     select coalesce(pg_get_functiondef(to_regprocedure('public.brizu_liberar_pelo_numero(uuid,text,text)')) like '%a_confirmar%', false) as exclusao,
-           coalesce(pg_get_functiondef(to_regprocedure('private.brizu_recusa_por_numero(uuid,text)')) like '%troca_de_telefone_ate%', false) as telefone,
+           coalesce(pg_get_functiondef(to_regprocedure('private.brizu_recusa_por_numero(uuid,text)')) like '%brizu_liberacoes_abertas%', false) as telefone,
            coalesce(pg_get_functiondef(to_regprocedure('private.brizu_titular_marcar(uuid,boolean)')) like '%brizu_fichas_do_aparelho%', false) as desfaz,
            (select count(*) from (values ('public.brizu_meu_aparelho()'), ('public.brizu_responder_aparelho(uuid,boolean)'), ('public.brizu_codigo_deste_aparelho()'),
-                                         ('public.brizu_confirmar_pelo_codigo(uuid,text,boolean)'), ('public.brizu_liberar_troca_de_telefone()'),
+                                         ('public.brizu_confirmar_pelo_codigo(uuid,text,boolean)'), ('public.brizu_liberar_credencial(text,text)'),
                                          ('public.brizu_apagar_deste_aparelho()')) as f (nome)
              where has_function_privilege('authenticated', to_regprocedure(f.nome), 'EXECUTE')) as saidas,
            has_function_privilege('authenticated', 'public.brizu_nome_neste_horario(uuid,uuid,text,text)', 'EXECUTE')
@@ -2363,3 +2363,24 @@ select case when abertas is null then 'ok: a sessão de suporte está travada'
          where not exists (select 1 from cron.job where jobname = 'brizu-suporte-vencido' and active)
       ) o
   ) passo165;
+
+-- 202) TRAVA: conta com segundo fator só muda credencial com a liberação da sessão que o conferiu (20261124003572). Dá ERRO se falta um
+--      dos cinco gatilhos, se o resgate ou o desarme do cadastro não conversam com eles, se desligar o código por e-mail não pede a
+--      conferência, se sobrou a liberação de telefone que valia pela conta, ou se a API alcança as liberações.
+select case when gatilhos = 5 and vizinhas and not antiga and fechadas
+            then 'ok: credencial pede o segundo fator, na sessão que o conferiu'
+            else ('BLOQUEADOR 003572: gatilhos=' || gatilhos || ' (esperado 5) vizinhas=' || vizinhas || ' antiga=' || antiga || ' fechadas=' || fechadas)::int::text
+       end as resultado
+  from (
+    select (select count(*) from pg_trigger where tgenabled in ('O', 'A') and (tgrelid, tgname) in (
+              ('auth.users'::regclass, 'ab_brizu_exige_liberacao'), ('auth.users'::regclass, 'ab_brizu_tira_o_segredo'), ('auth.users'::regclass, 'zz_brizu_confere_o_segredo'),
+              ('auth.identities'::regclass, 'ab_brizu_exige_liberacao'), ('auth.mfa_factors'::regclass, 'ab_brizu_exige_liberacao'))) as gatilhos,
+           coalesce(pg_get_functiondef(to_regprocedure('public.brizu_abrir_conclusao_do_resgate(text)')) like '%brizu_nova_liberacao(%', false)
+             and coalesce(pg_get_functiondef(to_regprocedure('private.brizu_cadastro_desarmar_conta(uuid)')) like '%brizu.desarme%UPDATE auth.users SET encrypted_password%', false)
+             and coalesce(pg_get_functiondef(to_regprocedure('public.brizu_desligar_codigo_por_email(uuid,uuid)')) like '%brizu_sessao_provou_o_fator(_user_id, _sessao)%', false) as vizinhas,
+           to_regprocedure('public.brizu_liberar_troca_de_telefone()') is not null
+             or exists (select 1 from information_schema.columns where table_schema = 'private' and column_name = 'troca_de_telefone_ate') as antiga,
+           not has_table_privilege('service_role', 'private.brizu_liberacoes', 'SELECT, INSERT, UPDATE')
+             and not has_function_privilege('anon', 'public.brizu_liberar_credencial(text,text)', 'EXECUTE')
+             and not has_function_privilege('authenticated', 'public.brizu_liberar_primeiro_email(uuid,text)', 'EXECUTE') as fechadas
+  ) passo202;

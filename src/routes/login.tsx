@@ -6,6 +6,7 @@ import { paginaDaLojaDoRetorno } from "@/lib/loja/vitrine-isolada";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import type { Session } from "@supabase/supabase-js";
 import { Fingerprint, Loader2, Shield } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -45,6 +46,11 @@ import {
 import { MENSAGEM_SENHA_VAZADA, senhaVazada } from "@/lib/conta/senha-vazada";
 import { PRAZO_DA_CONFIRMACAO_MS, resultadoDoErroDeSessao } from "@/lib/conta/erro-de-sessao";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import {
+  entrouEmOutraConta,
+  recusaDoLoginExterno,
+  saindoParaLoginExterno,
+} from "@/lib/conta/volta-do-login-externo";
 
 const REMEMBER_KEY = CHAVE_LEMBRAR_EMAIL;
 
@@ -204,6 +210,8 @@ function LoginPage() {
   );
 
   const [submitting, setSubmitting] = useState(false);
+  const [recusaExterna, setRecusaExterna] = useState<string | null>(null);
+  useEffect(() => setRecusaExterna(recusaDoLoginExterno(window.location)), []);
   // Turnstile ("não sou robô"): um token por envio. E-mail: o Supabase Auth
   // confere (só quando o servidor declara TURNSTILE_SUPABASE); WhatsApp: o
   // servidor do Brizu confere. Cada widget tem o seu estado.
@@ -296,26 +304,32 @@ function LoginPage() {
     let cancelled = false;
     const cancelado = () => cancelled;
     let agendado: ReturnType<typeof setTimeout> | undefined;
+    const abrir = async (sessao: Session | null) => {
+      const outraConta = sessao && entrouEmOutraConta(sessao);
+      if (!outraConta) return void (await seguir({ cancelado }));
+      setRecusaExterna(outraConta);
+      await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
+    };
     // sem sessão legível (cliente sem configuração, rede), a tela vale como para
     // visitante: o formulário fica, e quem tenta entrar recebe o erro do envio.
     // Sem isto, a falha do cliente subia ao ErrorComponent da raiz e trocava o
     // login por "Algo deu errado"
     void (async () => {
-      let sessao: unknown = null;
+      let sessao: Session | null = null;
       try {
         sessao = (await supabase.auth.getSession()).data.session;
       } catch {
         return;
       }
       if (cancelled || !sessao) return;
-      await seguir({ cancelado });
+      await abrir(sessao);
     })();
     let parar: (() => void) | undefined;
     try {
-      const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      const { data: sub } = supabase.auth.onAuthStateChange((event, sessao) => {
         // fora do callback: chamar o Auth aqui dentro pode travar o cliente (deadlock)
         if (event === "SIGNED_IN" && safeRedirect) {
-          agendado = setTimeout(() => void seguir({ cancelado }), 0);
+          agendado = setTimeout(() => void abrir(sessao), 0);
         }
       });
       parar = () => sub.subscription.unsubscribe();
@@ -556,6 +570,7 @@ function LoginPage() {
   }
 
   async function handleOAuth(provider: "google" | "apple") {
+    saindoParaLoginExterno(provider);
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider,
       options: { redirectTo: buildAuthCallbackUrl(next) },
@@ -759,6 +774,14 @@ function LoginPage() {
             </div>
           ) : (
             <>
+              {recusaExterna && (
+                <p
+                  role="alert"
+                  className="mb-3 rounded-md border border-border bg-muted p-3 text-sm"
+                >
+                  {recusaExterna}
+                </p>
+              )}
               {search.motivo === "sem-conexao" && (
                 <p
                   role="status"

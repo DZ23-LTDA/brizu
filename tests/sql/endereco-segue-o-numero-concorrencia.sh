@@ -34,8 +34,8 @@ insert into auth.users (id, email, email_confirmed_at, phone, phone_confirmed_at
 values ('$CONTA', 'wa_$ANTIGO@dz23.local', now(), '$ANTIGO', now(), '', now());
 insert into private.brizu_cadastro_prova_canal (user_id, canal, valor, origem) values ('$CONTA', 'phone', '11933513101', 'whatsapp')
   on conflict (user_id, canal) do update set valor = excluded.valor, origem = excluded.origem;
-insert into private.brizu_contas_por_aparelho (user_id, troca_de_telefone_ate) values ('$CONTA', now() + interval '1 hour')
-  on conflict (user_id) do update set troca_de_telefone_ate = excluded.troca_de_telefone_ate;
+insert into private.brizu_contas_por_aparelho (user_id) values ('$CONTA') on conflict do nothing;
+select private.brizu_nova_liberacao('$CONTA', null, 'telefone', '$NOVO', '1 hour', false);
 SQL
 }
 # espera a conexão $1 ficar na situação $2 ('dorme' ou 'espera a trava')
@@ -119,8 +119,8 @@ semear
 $DB >/dev/null <<SQL
 insert into auth.users (id, email, email_confirmed_at, phone, phone_confirmed_at, encrypted_password, created_at)
 values ('$OUTRA', 'wa_$NOVO@dz23.local', now(), '$NOVO', now(), '', now());
-insert into private.brizu_contas_por_aparelho (user_id, troca_de_telefone_ate) values ('$OUTRA', now() + interval '1 hour')
-  on conflict (user_id) do update set troca_de_telefone_ate = excluded.troca_de_telefone_ate;
+insert into private.brizu_contas_por_aparelho (user_id) values ('$OUTRA') on conflict do nothing;
+select private.brizu_nova_liberacao('$OUTRA', null, 'telefone', '$ANTIGO', '1 hour', false);
 SQL
 SAIDA2=$(mktemp)
 par() {
@@ -152,6 +152,7 @@ R=$($DB -c "select string_agg(phone || '|' || email, ' ' order by phone) from au
 [ "$R" = "$ANTIGO|wa_$ANTIGO@dz23.local $NOVO|wa_$NOVO@dz23.local" ] || { echo "FALHOU: a troca cruzada deixou $R"; exit 1; }
 
 # 6: as duas vão para o mesmo número livre no mesmo instante. Uma fica com ele; a outra é recusada e continua no dela
+$DB -c "select private.brizu_nova_liberacao(u, null, 'telefone', '$LIVRE', '1 hour', false) from unnest(array['$CONTA', '$OUTRA']::uuid[]) u" >/dev/null
 juntas "$LIVRE" "$LIVRE"
 R=$($DB -c "select count(*) filter (where phone = '$LIVRE' and email = 'wa_$LIVRE@dz23.local') || '|' ||
                    count(*) filter (where phone in ('$ANTIGO', '$NOVO') and email = 'wa_' || phone || '@dz23.local')

@@ -12,6 +12,7 @@ import { Loader2 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 
+import { ConfirmarSegundoFator } from "@/components/auth/confirmar-segundo-fator";
 import { AcessosDoSuporte } from "@/components/conta/acessos-do-suporte";
 import { supabase } from "@/integrations/supabase/client";
 import { soDigitos } from "@/lib/comum/phone";
@@ -31,6 +32,7 @@ import {
   TAMANHO_DO_CODIGO,
   type ErroDoAuth,
 } from "@/lib/conta/trocar-telefone";
+import { liberarCredencial, NAO_CONFERIU } from "@/lib/conta/liberar-credencial";
 import { esperarAparelhoNaSessaoNova } from "@/lib/conta/reconhecer-aparelho";
 import { numeroServeParaTroca } from "@/lib/conta/trocar-telefone.functions";
 import { MENSAGEM_SMS_INDISPONIVEL } from "@/lib/sms/mensagens";
@@ -91,6 +93,8 @@ export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: 
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [espera, setEspera] = useState(0);
+  // o número que espera o segundo fator para seguir
+  const [confirmando, setConfirmando] = useState<Destino | null>(null);
   const campoCodigo = useRef<HTMLInputElement>(null);
   // um pedido por vez ao Auth, mesmo com clique duplo antes de a tela redesenhar
   const emVoo = useRef(false);
@@ -131,13 +135,22 @@ export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: 
     setErro(null);
     let usuario: { phone?: string; new_phone?: string } | null = null;
     let error: ErroDoAuth | null = null;
-    let aConfirmar = false;
     try {
-      // o telefone da conta leva o de todas as fichas: só aparelho confirmado o troca (20261124003497)
-      const liberada = await supabase.rpc("brizu_liberar_troca_de_telefone");
-      if (liberada.error) throw liberada.error;
-      aConfirmar = !liberada.data;
-      if (aConfirmar) return;
+      // vale para este número, até a confirmação
+      const { situacao } = await liberarCredencial("telefone", alvo.paraOAuth);
+      if (situacao === "confirmar") {
+        setConfirmando(alvo);
+        return;
+      }
+      if (situacao !== "pode") {
+        // o telefone da conta leva o de todas as fichas: só aparelho confirmado o troca (20261124003497)
+        setErro(
+          situacao === "aparelho"
+            ? `Este aparelho ainda não foi confirmado. ${COMO_CONFIRMAR}`
+            : NAO_CONFERIU,
+        );
+        return;
+      }
       const numero = await numeroServe({ data: { fone: alvo.paraOAuth } });
       if (numero === "nao_serve") {
         error = { code: "phone_exists" };
@@ -153,7 +166,6 @@ export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: 
     } finally {
       emVoo.current = false;
       setEnviando(false);
-      if (aConfirmar) setErro(`Este aparelho ainda não foi confirmado. ${COMO_CONFIRMAR}`);
     }
     if (error) {
       setErro(mensagemAoPedirCodigo(error));
@@ -181,8 +193,7 @@ export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: 
     setErro(MENSAGEM_SMS_INDISPONIVEL);
   }
 
-  async function enviarNumero(e: React.FormEvent) {
-    e.preventDefault();
+  async function enviarNumero() {
     const conferido = conferirNumeroNovo(numero, atuais);
     if (!conferido.ok) {
       setErro(conferido.mensagem);
@@ -191,8 +202,7 @@ export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: 
     await pedirCodigo({ nacional: conferido.nacional, paraOAuth: conferido.paraOAuth });
   }
 
-  async function confirmar(e: React.FormEvent) {
-    e.preventDefault();
+  async function confirmar() {
     if (!destino) return;
     const token = codigoDigitado(codigo);
     if (token.length !== TAMANHO_DO_CODIGO) {
@@ -274,6 +284,14 @@ export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: 
 
   return (
     <>
+      <ConfirmarSegundoFator
+        aberto={confirmando !== null}
+        onDesistir={() => setConfirmando(null)}
+        onPronto={() => {
+          setConfirmando(null);
+          if (confirmando) void pedirCodigo(confirmando);
+        }}
+      />
       <Button
         type="button"
         variant="outline"
@@ -285,7 +303,10 @@ export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: 
       <Dialog open={aberto} onOpenChange={abrirOuFechar}>
         <DialogContent>
           <form
-            onSubmit={(e) => void (etapa === "numero" ? enviarNumero(e) : confirmar(e))}
+            onSubmit={(e) => {
+              e.preventDefault();
+              void (etapa === "numero" ? enviarNumero() : confirmar());
+            }}
             noValidate
           >
             <DialogHeader>

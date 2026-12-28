@@ -303,6 +303,7 @@ describe("criar a senha", () => {
     id: R,
     conta: DONA,
     email_novo: "nova@exemplo.com",
+    segredo: "s1",
   };
 
   it("troca e-mail e senha e fecha; o aviso à caixa antiga é da rotina", async () => {
@@ -315,6 +316,7 @@ describe("criar a senha", () => {
       email: "nova@exemplo.com",
       password: "senha-nova-1",
       email_confirm: true,
+      user_metadata: { brizu_liberacao: "s1" },
     });
     expect(args("brizu_fechar_resgate")).toEqual({ _id: R });
     expect(m.emails).toEqual([]);

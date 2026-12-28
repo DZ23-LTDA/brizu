@@ -136,15 +136,15 @@ BEGIN
     RAISE EXCEPTION USING ERRCODE = 'P0098';
   EXCEPTION WHEN SQLSTATE 'P0098' THEN NULL;
   END;
-  PERFORM pg_temp.quer('ATAQUE: troca o telefone', pg_temp.como(v_wa, s_dele, 'SELECT public.brizu_liberar_troca_de_telefone()::text'), 'false');
+  PERFORM pg_temp.quer('ATAQUE: troca o telefone', pg_temp.como(v_wa, s_dele, 'SELECT public.brizu_liberar_credencial(''telefone'', ''5511933347999'') ->> ''situacao'''), 'aparelho');
   PERFORM pg_temp.quer('ATAQUE: troca pelo Auth', pg_temp.pelo_auth(format('UPDATE auth.users SET phone_change = ''5511933347999'' WHERE id = %L', v_wa)), 'confirmacao_do_numero_pendente');
   PERFORM pg_temp.quer('ATAQUE: gasta os pontos', pg_temp.como(v_wa, s_dele, 'WITH u AS (UPDATE public.clients SET loyalty_points = 0 RETURNING 1) SELECT count(*)::text FROM u'), '0');
   PERFORM pg_temp.quer('ATAQUE: gasta o saldo', pg_temp.como(v_wa, s_dele, 'WITH u AS (UPDATE public.loyalty_accounts SET points = 0 RETURNING 1) SELECT count(*)::text FROM u'), '%');
   IF (SELECT loyalty_points FROM public.clients WHERE id = v_f1) <> 77 OR (SELECT points FROM public.loyalty_accounts WHERE client_id = v_f1) <> 77 THEN RAISE EXCEPTION 'ATAQUE: pontos gastos'; END IF;
   -- ela troca, por uma hora; login e o resto não pedem nada
-  PERFORM pg_temp.quer('ela libera a troca', pg_temp.como(v_wa, s_dela, 'SELECT public.brizu_liberar_troca_de_telefone()::text'), 'true');
+  PERFORM pg_temp.quer('ela libera a troca', pg_temp.como(v_wa, s_dela, 'SELECT public.brizu_liberar_credencial(''telefone'', ''5511933347999'') ->> ''situacao'''), 'liberada');
   PERFORM pg_temp.quer('ela troca', pg_temp.pelo_auth(format('UPDATE auth.users SET phone_change = ''5511933347999'' WHERE id = %L', v_wa)), 'passou');
-  UPDATE private.brizu_contas_por_aparelho SET troca_de_telefone_ate = now() WHERE user_id = v_wa;
+  UPDATE private.brizu_liberacoes SET vale_ate = now() WHERE user_id = v_wa;
   PERFORM pg_temp.quer('passada a hora', pg_temp.pelo_auth(format('UPDATE auth.users SET phone = ''5511933347999'' WHERE id = %L', v_wa)), 'confirmacao_do_numero_pendente');
   PERFORM pg_temp.quer('conta com e-mail troca', pg_temp.pelo_auth(format('UPDATE auth.users SET phone_change = ''5511933347998'' WHERE id = %L', v_cli)), 'passou');
 

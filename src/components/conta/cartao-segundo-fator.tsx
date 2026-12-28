@@ -8,7 +8,9 @@ import { useServerFn } from "@tanstack/react-start";
 import { Loader2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 
+import { ConfirmarSegundoFator } from "@/components/auth/confirmar-segundo-fator";
 import { CodigosDeRecuperacao } from "@/components/conta/codigos-de-recuperacao";
+import { LigarLoginExterno } from "@/components/conta/ligar-login-externo";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,6 +29,8 @@ import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { AVISO_FATOR_SEM_EMAIL, temEmailVerdadeiro } from "@/lib/conta/email-verdadeiro";
+import { listMyPasskeys } from "@/lib/conta/passkeys.functions";
+import { liberarCredencial, NAO_CONFERIU } from "@/lib/conta/liberar-credencial";
 import {
   desligarCodigoPorEmail,
   ligarCodigoPorEmail,
@@ -38,7 +42,13 @@ import {
 type Estado =
   | { fase: "carregando" }
   | { fase: "erro"; mensagem: string }
-  | { fase: "pronto"; fator: SegundoFator; recusa: string | null; codigosRestantes: number };
+  | {
+      fase: "pronto";
+      fator: SegundoFator;
+      recusa: string | null;
+      codigosRestantes: number;
+      temChave: boolean;
+    };
 
 const TENTE = "Não foi possível agora. Tente de novo.";
 
@@ -58,6 +68,7 @@ export function CartaoSegundoFator() {
 
 function Cartao() {
   const ver = useServerFn(meuSegundoFator);
+  const verChaves = useServerFn(listMyPasskeys);
   const pedir = useServerFn(pedirCodigoDoSegundoFator);
   const ligar = useServerFn(ligarCodigoPorEmail);
   const desligarEmail = useServerFn(desligarCodigoPorEmail);
@@ -72,14 +83,17 @@ function Cartao() {
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<{ texto: string; entrarDeNovo?: boolean } | null>(null);
   const [desligando, setDesligando] = useState(false);
+  const [confirmando, setConfirmando] = useState<SegundoFator | null>(null);
 
   const carregar = useCallback(async () => {
     try {
-      setEstado({ fase: "pronto", ...(await ver()) });
+      // a lista de chaves só muda uma frase: sem ela, o cartão continua
+      const [atual, chaves] = await Promise.all([ver(), verChaves().catch(() => [])]);
+      setEstado({ fase: "pronto", ...atual, temChave: chaves.length > 0 });
     } catch (e) {
       setEstado({ fase: "erro", mensagem: mensagemDeErroParaTela(e, TENTE) });
     }
-  }, [ver]);
+  }, [ver, verChaves]);
   useEffect(() => {
     void carregar();
   }, [carregar]);
@@ -121,11 +135,21 @@ function Cartao() {
     fazer(async () => {
       if (fator === "email") {
         const r = await desligarEmail();
+        if (!r.ok && r.confirmar) {
+          setConfirmando(fator);
+          return;
+        }
         if (!r.ok) return r;
       } else {
         const { data, error } = await supabase.auth.mfa.listFactors();
         if (error) throw error;
         for (const f of data.totp) {
+          const { situacao } = await liberarCredencial("desligar_aplicativo", f.id);
+          if (situacao === "confirmar") {
+            setConfirmando(fator);
+            return;
+          }
+          if (situacao !== "pode") return { mensagem: NAO_CONFERIU };
           const saida = await supabase.auth.mfa.unenroll({ factorId: f.id });
           // sessão aberta com chave ou código de recuperação: o Auth só tira o aplicativo de quem digitou o código dele
           if (saida.error?.code === "insufficient_aal") {
@@ -181,6 +205,11 @@ function Cartao() {
 
       {estado.fase === "pronto" && estado.fator === "nenhum" && !estado.recusa && !digitando && (
         <div className="space-y-3">
+          {estado.temChave && (
+            <p className="text-sm font-medium">
+              A sua senha ainda abre a conta sozinha. Ligue a confirmação em duas etapas.
+            </p>
+          )}
           <p className="text-sm">
             Está desligado. Recomendamos ligar, principalmente se você administra um estabelecimento
             ou mexe com dinheiro.
@@ -270,6 +299,7 @@ function Cartao() {
               onMudou={() => void carregar()}
             />
           </div>
+          <LigarLoginExterno />
         </>
       )}
 
@@ -284,6 +314,14 @@ function Cartao() {
         </div>
       )}
 
+      <ConfirmarSegundoFator
+        aberto={confirmando !== null}
+        onDesistir={() => setConfirmando(null)}
+        onPronto={() => {
+          setConfirmando(null);
+          if (confirmando) void desligar(confirmando);
+        }}
+      />
       <AlertDialog open={desligando} onOpenChange={setDesligando}>
         <AlertDialogContent>
           <AlertDialogHeader>

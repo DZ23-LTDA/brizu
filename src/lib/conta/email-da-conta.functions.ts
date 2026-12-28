@@ -137,11 +137,21 @@ export const confirmarEmailDaConta = createServerFn({ method: "POST" })
       return FALHA;
     }
     if (!email) return CODIGO_RECUSADO;
+    // o banco só grava este e-mail e esta senha com o segredo: outra sessão da conta não passa na frente (20261124003572)
+    const { data: segredo, error: erroDaLiberacao } = await supabaseAdmin.rpc(
+      "brizu_liberar_primeiro_email",
+      { _user_id: context.userId, _email: email },
+    );
+    if (erroDaLiberacao || !segredo) {
+      logger.error("[email-da-conta] liberação falhou", { codigo: erroDaLiberacao?.code });
+      return { ok: false, mensagem: "Não foi possível agora. Peça um código novo." };
+    }
 
     const { error: erroDoAuth } = await supabaseAdmin.auth.admin.updateUserById(context.userId, {
       email,
       password: data.senha,
       email_confirm: true,
+      user_metadata: { brizu_liberacao: segredo },
     });
     if (erroDoAuth) {
       logger.error("[email-da-conta] o Auth recusou", { codigo: erroDoAuth.code });

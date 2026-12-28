@@ -5,7 +5,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
-  rpc: {} as Record<string, { data?: unknown; error?: { code: string } | null }>,
+  rpc: {} as Record<string, { data?: unknown; error?: { code?: string; message?: string } | null }>,
   chamadas: [] as Array<[string, Record<string, unknown>]>,
   emails: [] as Array<{ to: string; subject: string; text: string }>,
   emailOk: true,
@@ -221,6 +221,17 @@ describe("código por e-mail", () => {
     m.emails = [];
     m.rpc.brizu_segundo_fator_da_conta = { data: "aplicativo" };
     await chamar(fator.desligarCodigoPorEmail);
+    expect(m.emails).toEqual([]);
+  });
+});
+
+describe("desligar o código por e-mail com login recente, sem conferência nova", () => {
+  it("o banco recusa: pede a confirmação, e ninguém é avisado de que desligou", async () => {
+    m.rpc.brizu_desligar_codigo_por_email = { error: { message: "falta_segundo_fator" } };
+    expect(await chamar(fator.desligarCodigoPorEmail)).toMatchObject({
+      ok: false,
+      confirmar: true,
+    });
     expect(m.emails).toEqual([]);
   });
 });

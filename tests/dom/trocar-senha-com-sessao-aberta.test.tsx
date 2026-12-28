@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { useState, type ComponentType, type ReactNode } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
@@ -55,17 +55,22 @@ vi.mock("@/components/turnstile-widget", async () => {
     },
   };
 });
-vi.mock("@/components/auth/mfa-gate", () => ({
-  MfaGate: ({ children }: { children: ReactNode }) => {
-    const [conferido, conferir] = useState(false);
-    return conferido ? (
-      children
-    ) : (
-      <button type="button" onClick={() => conferir(true)}>
+const liberar = vi.hoisted(() =>
+  vi.fn<(tipo: string, valor?: string) => Promise<{ situacao: string; segredo?: string }>>(
+    async () => ({ situacao: "pode" }),
+  ),
+);
+vi.mock("@/lib/conta/liberar-credencial", () => ({
+  NAO_CONFERIU: "não conferiu",
+  liberarCredencial: liberar,
+}));
+vi.mock("@/components/auth/confirmar-segundo-fator", () => ({
+  ConfirmarSegundoFator: ({ aberto, onPronto }: { aberto: boolean; onPronto: () => void }) =>
+    aberto ? (
+      <button type="button" onClick={onPronto}>
         Verificar código
       </button>
-    );
-  },
+    ) : null,
 }));
 vi.mock("@/components/conta/faixa-de-resgate", () => ({
   FaixaDeResgate: ({ userId }: { userId: string }) => <p>resgates de {userId}</p>,
@@ -219,18 +224,44 @@ describe("trocar a senha com a sessão aberta", () => {
     expect(await screen.findByLabelText("Senha atual")).toBeTruthy();
   });
 
-  it("conta com segundo fator: pede o código e volta com o que já foi digitado", async () => {
+  it.each([
+    ["o banco pede a conferência", () => liberar.mockResolvedValueOnce({ situacao: "confirmar" })],
+    [
+      "o Auth pede o código do aplicativo",
+      () => auth.updateUser.mockResolvedValueOnce({ error: { code: "insufficient_aal" } }),
+    ],
+  ])("conta com segundo fator, %s: confirma e troca, sem digitar de novo", async (_caso, armar) => {
     auth.sessao = tokenDeLogin(2, "otp");
-    auth.updateUser.mockResolvedValueOnce({ error: { code: "insufficient_aal" } });
+    armar();
     render(<Pagina />);
     await digitarEEnviar();
-    fireEvent.click(await screen.findByRole("button", { name: "Verificar código" }));
-    expect(await screen.findByLabelText<HTMLInputElement>("Nova senha")).toHaveProperty(
-      "value",
-      "Senha-nova-1",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Atualizar senha" }));
+    const verificar = await screen.findByRole("button", { name: "Verificar código" });
+    expect(screen.getByLabelText<HTMLInputElement>("Nova senha").value).toBe("Senha-nova-1");
+    fireEvent.click(verificar);
     expect(await screen.findByText("Senha alterada com sucesso!")).toBeTruthy();
+    expect(auth.updateUser).toHaveBeenLastCalledWith({ password: "Senha-nova-1" });
+  });
+
+  it("conta com segundo fator: o segredo vai na mesma chamada da senha", async () => {
+    auth.sessao = tokenDeLogin(2, "otp");
+    liberar.mockResolvedValueOnce({ situacao: "pode", segredo: "s3" });
+    render(<Pagina />);
+    await digitarEEnviar();
+    expect(await screen.findByText("Senha alterada com sucesso!")).toBeTruthy();
+    expect(liberar).toHaveBeenLastCalledWith("senha");
+    expect(auth.updateUser).toHaveBeenCalledWith({
+      password: "Senha-nova-1",
+      data: { brizu_liberacao: "s3" },
+    });
+  });
+
+  it("sem resposta do banco: não chama o Auth e diz o que fazer", async () => {
+    auth.sessao = tokenDeLogin(2, "otp");
+    liberar.mockResolvedValueOnce({ situacao: "sem-resposta" });
+    render(<Pagina />);
+    await digitarEEnviar();
+    await waitFor(() => expect(auth.erro).toHaveBeenCalledWith("não conferiu"));
+    expect(auth.updateUser).not.toHaveBeenCalled();
   });
 
   it("ataque: o link abriu a tela, mas depois outra sessão, antiga, tomou o lugar: não troca", async () => {

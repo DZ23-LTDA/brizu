@@ -17,14 +17,24 @@ BEGIN;
 
 CREATE FUNCTION pg_temp.pelo_auth(_sql text) RETURNS text LANGUAGE plpgsql AS $f$
 BEGIN
+  -- cada pedido é uma transação do Auth: o que ficou de antes é conferido antes
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
   SET SESSION AUTHORIZATION supabase_auth_admin;
   EXECUTE _sql;
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
   RESET SESSION AUTHORIZATION;
   RETURN 'passou';
 EXCEPTION WHEN OTHERS THEN
   RESET SESSION AUTHORIZATION;
   RETURN SQLERRM;
 END $f$;
+-- o servidor conclui o primeiro e-mail com o segredo que o banco lhe deu (20261124003572)
+CREATE FUNCTION pg_temp.poe_email(_conta uuid, _email text) RETURNS text LANGUAGE sql AS $f$
+  SELECT pg_temp.pelo_auth(format('UPDATE auth.users SET email = %L, encrypted_password = ''nova'', raw_user_meta_data = %L WHERE id = %L',
+    _email, jsonb_build_object('brizu_liberacao', public.brizu_liberar_primeiro_email(_conta, _email)), _conta));
+$f$;
 CREATE FUNCTION pg_temp.quer(_nome text, _veio text, _espera text) RETURNS void LANGUAGE plpgsql AS $f$
 BEGIN
   IF _veio IS NULL OR _veio NOT LIKE _espera THEN RAISE EXCEPTION '%: esperava "%", veio "%"', _nome, _espera, _veio; END IF;
@@ -172,7 +182,7 @@ BEGIN
   BEGIN
     s_solta := pg_temp.sessao(v_wa, now() - interval '30 minutes');
     PERFORM public.brizu_liberar_pelo_numero(v_wa, dela, 'email');
-    PERFORM pg_temp.quer('ela põe o e-mail', pg_temp.pelo_auth(format('UPDATE auth.users SET email = ''fp-ela@teste.invalid'', encrypted_password = ''dela'' WHERE id = %L', v_wa)), 'passou');
+    PERFORM pg_temp.quer('ela põe o e-mail', pg_temp.poe_email(v_wa, 'fp-ela@teste.invalid'), 'passou');
     IF EXISTS (SELECT 1 FROM auth.sessions WHERE id IN (s_dele, s_solta)) THEN RAISE EXCEPTION 'ATAQUE: a sessão de quem herdou sobreviveu ao e-mail, e troca a senha no Auth'; END IF;
     PERFORM pg_temp.quer('ela fica', pg_temp.viva(v_wa, s_dela), 'true');
     PERFORM pg_temp.quer('e vê tudo', pg_temp.como(v_wa, s_dela, 'SELECT public.brizu_sessao_ve_desde()::text'), '-infinity');
@@ -193,7 +203,7 @@ BEGIN
     -- mesmo com o e-mail posto à força, o fator para
     INSERT INTO private.brizu_pedidos_do_numero (user_id, acao, aparelho_hash, libera_em, liberacao_ate)
     VALUES (v_wa, 'email', private.brizu_hash_do_aparelho(dele), now(), now() + interval '5 minutes');
-    PERFORM pg_temp.quer('e-mail à força', pg_temp.pelo_auth(format('UPDATE auth.users SET email = ''fp-ele@teste.invalid'' WHERE id = %L', v_wa)), 'passou');
+    PERFORM pg_temp.quer('e-mail à força', pg_temp.poe_email(v_wa, 'fp-ele@teste.invalid'), 'passou');
     PERFORM pg_temp.quer('ela continua dentro', pg_temp.viva(v_wa, s_dela), 'true');
     PERFORM pg_temp.quer('ATAQUE: fator com o e-mail dele', pg_temp.cadastra(v_wa, gen_random_uuid()), 'aparelho_a_confirmar');
     RAISE EXCEPTION USING ERRCODE = 'P0098';
@@ -204,7 +214,7 @@ BEGIN
     SELECT a.id INTO v_p FROM private.brizu_aparelhos a WHERE a.user_id = v_wa AND a.provado_em IS NULL;
     PERFORM pg_temp.quer('fui eu', pg_temp.como(v_wa, s_dela, format('SELECT public.brizu_responder_aparelho(%L, true)', v_p)), 'confirmado');
     IF public.brizu_liberar_pelo_numero(v_wa, dele, 'email') IS NOT NULL THEN RAISE EXCEPTION 'confirmado, e ainda não põe e-mail'; END IF;
-    PERFORM pg_temp.quer('ela põe o e-mail no novo', pg_temp.pelo_auth(format('UPDATE auth.users SET email = ''fp-ela2@teste.invalid'' WHERE id = %L', v_wa)), 'passou');
+    PERFORM pg_temp.quer('ela põe o e-mail no novo', pg_temp.poe_email(v_wa, 'fp-ela2@teste.invalid'), 'passou');
     PERFORM pg_temp.quer('e liga o segundo fator', pg_temp.cadastra(v_wa, gen_random_uuid()), 'passou');
     IF (SELECT count(*) FROM auth.sessions WHERE id IN (s_dela, s_dele)) <> 2 THEN RAISE EXCEPTION 'os dois aparelhos dela deviam ficar'; END IF;
     RAISE EXCEPTION USING ERRCODE = 'P0098';
@@ -304,7 +314,8 @@ BEGIN
   BEGIN
     PERFORM pg_temp.quer('com o e-mail, cancela', public.brizu_cancelar_saida_do_segundo_fator(v_cli, true), 'cancelada');
     PERFORM pg_temp.quer('nada a cancelar', public.brizu_cancelar_saida_do_segundo_fator(v_cli, true), 'nao_ha');
-    PERFORM pg_temp.quer('cancelado, a senha troca', pg_temp.pelo_auth(format('UPDATE auth.users SET encrypted_password = ''nova'' WHERE id = %L', v_cli)), 'passou');
+    PERFORM pg_temp.quer('cancelado, a senha troca com a liberação', pg_temp.pelo_auth(format('UPDATE auth.users SET encrypted_password = ''nova'', raw_user_meta_data = %L WHERE id = %L',
+      jsonb_build_object('brizu_liberacao', private.brizu_nova_liberacao(v_cli, NULL, 'senha', '', '2 minutes', true)), v_cli)), 'passou');
     IF (SELECT string_agg(dados ->> 'passo', ',' ORDER BY dados ->> 'passo') FROM private.brizu_avisos_por_email WHERE user_id = v_cli AND tipo = 'conta.saida_do_fator') IS DISTINCT FROM 'cancelada,pedida' THEN
       RAISE EXCEPTION 'o cancelamento não avisou';
     END IF;

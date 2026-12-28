@@ -34,9 +34,13 @@ END $f$;
 CREATE FUNCTION pg_temp.pelo_auth(_sql text) RETURNS text LANGUAGE plpgsql AS $f$
 DECLARE v text;
 BEGIN
+  -- cada pedido é uma transação do Auth: o que ficou de antes é conferido antes
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
   SET SESSION AUTHORIZATION supabase_auth_admin;
   BEGIN
     EXECUTE _sql;
+    SET CONSTRAINTS ALL IMMEDIATE;
     RAISE EXCEPTION 'passou' USING ERRCODE = 'ZZ001';
   EXCEPTION WHEN OTHERS THEN v := SQLERRM;
   END;
@@ -282,7 +286,8 @@ BEGIN
   IF public.brizu_conta_ficou_sem_porta(v_ana) THEN RAISE EXCEPTION 'conta com e-mail dispensada da entrada recente'; END IF;
   IF public.brizu_liberar_pelo_numero(v_wa, velho, 'email') IS NOT NULL THEN RAISE EXCEPTION 'sem número, ainda espera'; END IF;
   PERFORM pg_temp.quer('primeiro e-mail', public.brizu_pedir_email_da_conta(v_wa, 'ana-nova-3447@teste.invalid', 'h'), 'enviar');
-  PERFORM pg_temp.quer('e-mail e senha liberados', pg_temp.pelo_auth(format('UPDATE auth.users SET email = ''ana-nova-3447@teste.invalid'', encrypted_password = ''n'' WHERE id = %L', v_wa)), 'passou');
+  PERFORM pg_temp.quer('e-mail e senha liberados', pg_temp.pelo_auth(format('UPDATE auth.users SET email = ''ana-nova-3447@teste.invalid'', encrypted_password = ''n'', raw_user_meta_data = %L WHERE id = %L',
+    jsonb_build_object('brizu_liberacao', public.brizu_liberar_primeiro_email(v_wa, 'ana-nova-3447@teste.invalid')), v_wa)), 'passou');
   UPDATE private.brizu_pedidos_do_numero SET liberacao_ate = now() - interval '1 second' WHERE user_id = v_wa;
   PERFORM pg_temp.quer('liberação vencida', pg_temp.pelo_auth(format('UPDATE auth.users SET encrypted_password = ''n'' WHERE id = %L', v_wa)), 'confirmacao_do_numero_pendente');
 
@@ -290,7 +295,8 @@ BEGIN
   PERFORM pg_temp.conta(v_nova, 'wa_5511933347705@dz23.local', '5511933347705', now());
   PERFORM pg_temp.aparelho(v_nova, novo, '0', '0', true);
   IF public.brizu_liberar_pelo_numero(v_nova, novo, 'email') IS NOT NULL THEN RAISE EXCEPTION 'conta nascida neste aparelho esperou'; END IF;
-  PERFORM pg_temp.quer('e-mail na hora', pg_temp.pelo_auth(format('UPDATE auth.users SET email = ''nova-3447@teste.invalid'', encrypted_password = ''n'' WHERE id = %L', v_nova)), 'passou');
+  PERFORM pg_temp.quer('e-mail na hora', pg_temp.pelo_auth(format('UPDATE auth.users SET email = ''nova-3447@teste.invalid'', encrypted_password = ''n'', raw_user_meta_data = %L WHERE id = %L',
+    jsonb_build_object('brizu_liberacao', public.brizu_liberar_primeiro_email(v_nova, 'nova-3447@teste.invalid')), v_nova)), 'passou');
   PERFORM pg_temp.conta(v_sai, 'wa_' || f_sai || '@dz23.local', f_sai);
   INSERT INTO public.account_deletion_requests (user_id, tipo) VALUES (v_sai, 'imediata') RETURNING id INTO v_p;
   PERFORM pg_temp.quer('ATAQUE: exclusão sem liberação', public.excluir_conta_de_cliente(v_sai, v_p), 'confirmacao_do_numero_pendente');

@@ -1435,6 +1435,13 @@
       "arquivo": "src/components/plataforma/resgates/contas-guardadas.tsx"
     }
   },
+  "brizu_liberar_credencial": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/conta/liberar-credencial.ts"
+    }
+  },
   "brizu_confirmar_resgate": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -1521,13 +1528,6 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/clientes/titular-da-ficha.ts"
-    }
-  },
-  "brizu_liberar_troca_de_telefone": {
-    "papeis": ["authenticated"],
-    "chamador": {
-      "tipo": "app",
-      "arquivo": "src/components/conta/trocar-telefone.tsx"
     }
   },
   "brizu_apagar_deste_aparelho": {

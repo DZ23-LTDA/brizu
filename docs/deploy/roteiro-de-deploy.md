@@ -4784,6 +4784,36 @@ não esconde.
 - **Ordem:** a migração ANTES do app (sem ela o botão não aparece).
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003430-desfaz-recibo-do-cliente.sql`.
 
+### 1.202 Conta com segundo fator: mudar credencial pede a liberação de quem o conferiu (migração 003572)
+
+O Auth só cobra o segundo fator que conhece, o aplicativo autenticador. Numa conta com o código por e-mail do Brizu, quem tinha só a senha
+chamava o Auth direto e trocava senha, e-mail ou telefone, ou cadastrava o próprio aplicativo. E o primeiro e-mail, a troca de telefone e o
+fim do resgate abriam a conta inteira por alguns minutos: outra sessão aberta podia passar na frente. Agora a liberação é da sessão que
+conferiu o segundo fator há até 15 minutos, para uma mudança e um valor só. O primeiro e-mail e o resgate levam um segredo do servidor.
+
+- **Ordem:** 003414, 003415, 003432, 003433, 003434, 003445, 003447, 003453, 003497, 003514 e 003572, nessa ordem e JUNTAS: nenhuma vai ao
+  ar sem a 003572. **BLOQUEADOR:** a migração e o app sobem na mesma janela. Entre um e outro, trocar o telefone, pôr o primeiro e-mail e
+  terminar um resgate são recusados. Quem estava com o app aberto recarrega a página.
+- **"Secure email change" LIGADO** (no painel, Authentication, provedor Email). **BLOQUEADOR** antes de abrir ao público: sem ele, quem tem uma sessão aberta numa conta sem segundo fator troca o e-mail só com a caixa nova.
+- **Aviso à pessoa:** quem avisa é o Auth. Além dos cinco do item 0.6a, ligue "Identity linked"
+  (`mailer_notifications_identity_linked_enabled`) e cole o modelo de `modelos-de-email-do-auth.md`. **BLOQUEADOR** antes de abrir ao público.
+- **Depois da migração:** o passo 202 do `pos-voo-migracoes.sql` responde `ok`. Sem permissão para criar gatilho nas tabelas do
+  Auth, a migração para sozinha e nada muda: o passo 202 do `pre-voo-migracoes.sql` diz isso antes. Não contorne.
+- **SMS com código, em produção:** rode de novo a conferência da etapa 0.6 (`scripts/deploy/conferir-auth.mjs`): ela para se
+  `phone_autoconfirm` não for `false`. Com `GOTRUE_SMS_AUTOCONFIRM` ligado, o Auth troca o telefone sem mandar código: o número não é
+  provado, e quem conferiu o fator põe na conta o telefone de outra pessoa. **BLOQUEADOR**. Só o `ensaio-descartavel.sh` o liga.
+- **Teste:** numa conta de teste com o código por e-mail, entre só com a senha, sem o código, e chame `PUT /auth/v1/user` com uma senha
+  nova: tem de falhar, também logo depois de conferir o código em outro aparelho. Troque a senha pela tela, com o código: tem de passar.
+- **A cada versão nova do Auth:** repita `scripts/db/prova-segundo-fator-no-auth.sh`. Se ele passar a gravar a senha e os dados da pessoa em
+  duas transações, toda troca de senha dessas contas é recusada: ninguém invade, mas ninguém troca.
+- **ACL do corte:** `scripts/cutover/reconciliar-acl-funcoes.sql` já está regerado.
+- **Limites:** conta com segundo fator não troca de e-mail nem desliga um login ligado: a pessoa desliga antes o segundo fator, com a
+  conferência dela. O login do Google ou da Apple só é ligado com o mesmo e-mail da conta. Quem escolhe um login de outro e-mail entra em
+  outra conta (o Auth a cria, se não existir): o app sai dela na hora e avisa, mas a conta criada fica. A troca recusada no fim pode já ter mandado o
+  e-mail "sua senha mudou": o Auth o envia antes de concluir. O Auth responde à recusa com um erro genérico (500), por isso a tela pede a
+  liberação antes. Conta só com chave de acesso não tem segundo fator, e a senha dela ainda a abre sozinha: a tela diz isso.
+- **Voltar atrás:** volte o app e rode `docs/deploy/rollback/20261124003572-desfaz-credencial-pede-segundo-fator.sql`.
+
 ### 1.165 Suporte dentro da conta de outra pessoa (migração 003453, R64)
 
 Antes, "entrar como" entregava à tela da plataforma um link da conta: quem o abrisse virava a pessoa, sem prazo e com tudo o

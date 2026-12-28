@@ -46,11 +46,19 @@ BEGIN
   RETURN v::text;
 END $f$;
 -- as duas gravações do Auth: pedir o código e conferi-lo
+-- a tela pede a liberação deste número antes de falar com o Auth (20261124003572)
+CREATE FUNCTION pg_temp.pede(_para text) RETURNS text LANGUAGE sql AS $f$
+  SELECT format('SELECT public.brizu_liberar_credencial(''telefone'', %L) ->> ''situacao''', _para); $f$;
 CREATE FUNCTION pg_temp.troca(_conta uuid, _para text) RETURNS text LANGUAGE plpgsql AS $f$
 BEGIN
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
   SET SESSION AUTHORIZATION supabase_auth_admin;
   UPDATE auth.users SET phone_change = _para, phone_change_sent_at = now() WHERE id = _conta;
   UPDATE auth.users SET phone = _para, phone_change = '', phone_confirmed_at = now() WHERE id = _conta;
+  -- o fim da transação do Auth, com a conferência adiada (20261124003572)
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
   RESET SESSION AUTHORIZATION;
   RETURN 'trocou';
 EXCEPTION WHEN OTHERS THEN
@@ -60,9 +68,14 @@ END $f$;
 -- a chave de serviço grava o telefone sem código
 CREATE FUNCTION pg_temp.troca_pelo_servico(_conta uuid, _para text) RETURNS text LANGUAGE plpgsql AS $f$
 BEGIN
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
   SET SESSION AUTHORIZATION supabase_auth_admin;
   UPDATE auth.users SET phone = _para WHERE id = _conta;
   UPDATE auth.users SET phone_confirmed_at = now() WHERE id = _conta;
+  -- o fim da transação do Auth, com a conferência adiada (20261124003572)
+  SET CONSTRAINTS ALL IMMEDIATE;
+  SET CONSTRAINTS ALL DEFERRED;
   RESET SESSION AUTHORIZATION;
   RETURN 'trocou';
 EXCEPTION WHEN OTHERS THEN
@@ -120,8 +133,8 @@ BEGIN
   PERFORM pg_temp.quer('o número abre a conta dela', pg_temp.entra(a1), 'wa_' || a1 || '@dz23.local');
   -- sem a liberação do aparelho provado, o Auth não troca
   PERFORM pg_temp.quer('troca sem liberação', pg_temp.troca(v_wa, a2), 'ERRO confirmacao_do_numero_pendente');
-  PERFORM pg_temp.quer('aparelho a confirmar não libera', pg_temp.como(v_wa, s_dele, 'SELECT public.brizu_liberar_troca_de_telefone()::text'), 'false');
-  PERFORM pg_temp.quer('o dela libera', pg_temp.como(v_wa, s_dela, 'SELECT public.brizu_liberar_troca_de_telefone()::text'), 'true');
+  PERFORM pg_temp.quer('aparelho a confirmar não libera', pg_temp.como(v_wa, s_dele, pg_temp.pede(a2)), 'aparelho');
+  PERFORM pg_temp.quer('o dela libera', pg_temp.como(v_wa, s_dela, pg_temp.pede(a2)), 'liberada');
   UPDATE auth.users SET phone_change = a2, phone_change_sent_at = now() WHERE id = v_wa;
   PERFORM pg_temp.quer('pedida e não conferida: o antigo ainda é dela', private.brizu_conta_da_entrada_whatsapp(a1)::text, v_wa::text);
   PERFORM pg_temp.quer('pedida e não conferida: ninguém sai', (SELECT count(*)::text FROM auth.sessions WHERE user_id = v_wa), '3');
@@ -152,6 +165,7 @@ BEGIN
   PERFORM pg_temp.quer('confirma o novo', pg_temp.confirma(v_wa, a2), 'confirmado');
   PERFORM pg_temp.quer('sessão nova no aparelho dela vê tudo',
     pg_temp.como(v_wa, pg_temp.sessao(v_wa, now(), repeat('a', 64)), 'SELECT public.brizu_sessao_ve_desde()::text'), '-infinity');
+  PERFORM pg_temp.quer('libera a volta', pg_temp.como(v_wa, s_dela, pg_temp.pede(a1)), 'liberada');
   PERFORM pg_temp.quer('volta ao antigo', pg_temp.troca(v_wa, a1), 'trocou');
   PERFORM pg_temp.quer('o antigo abre a conta dela outra vez', private.brizu_conta_da_entrada_whatsapp(a1)::text, v_wa::text);
   PERFORM pg_temp.quer('e o outro ficou livre', coalesce(private.brizu_conta_da_entrada_whatsapp(a2)::text, 'ninguém'), 'ninguém');
@@ -161,7 +175,7 @@ BEGIN
   -- A conta com e-mail troca sem pedir nada: caso 8
   PERFORM pg_temp.quer('app de antes, só WhatsApp', pg_temp.troca(v_serv, b2), 'ERRO confirmacao_do_numero_pendente');
   PERFORM pg_temp.quer('app de antes: nada mudou', (SELECT email || ' ' || phone || ' ' || coalesce(phone_change, '') FROM auth.users WHERE id = v_serv), 'wa_' || b1 || '@dz23.local ' || b1 || ' ');
-  INSERT INTO private.brizu_contas_por_aparelho (user_id, troca_de_telefone_ate) VALUES (v_serv, now() + interval '1 hour');
+  PERFORM private.brizu_nova_liberacao(v_serv, NULL, 'telefone', b2, '1 hour', false);
   PERFORM pg_temp.quer('troca pelo serviço', pg_temp.troca_pelo_servico(v_serv, b2), 'trocou');
   PERFORM pg_temp.quer('serviço: antigo', coalesce(private.brizu_conta_da_entrada_whatsapp(b1)::text, 'ninguém'), 'ninguém');
   PERFORM pg_temp.quer('serviço: novo', private.brizu_conta_da_entrada_whatsapp(b2)::text, v_serv::text);
@@ -169,7 +183,7 @@ BEGIN
   -- 6. conta de WhatsApp que já tem e-mail
   s_dela := pg_temp.sessao(v_mail, now() - interval '200 days', repeat('a', 64));
   s_dele := pg_temp.sessao(v_mail, now() - interval '1 day', repeat('b', 64));
-  PERFORM pg_temp.quer('com e-mail: libera', pg_temp.como(v_mail, s_dela, 'SELECT public.brizu_liberar_troca_de_telefone()::text'), 'true');
+  PERFORM pg_temp.quer('com e-mail: libera', pg_temp.como(v_mail, s_dela, pg_temp.pede(c2)), 'liberada');
   PERFORM pg_temp.quer('com e-mail: troca', pg_temp.troca(v_mail, c2), 'trocou');
   PERFORM pg_temp.quer('com e-mail: antigo', coalesce(private.brizu_conta_da_entrada_whatsapp(c1)::text, 'ninguém'), 'ninguém');
   PERFORM pg_temp.quer('com e-mail: o endereço não muda', (SELECT email || '[' || recovery_token || ']' FROM auth.users WHERE id = v_mail), 'mail-3513@teste.invalid[]');
@@ -178,7 +192,7 @@ BEGIN
 
   -- 7. o número novo já é de outra conta: nada muda em nenhuma das duas. As trocas daqui não perguntam antes, como o app de antes desta
   -- migração: quem segura é o banco
-  INSERT INTO private.brizu_contas_por_aparelho (user_id, troca_de_telefone_ate) VALUES (v_muda, now() + interval '1 hour');
+  PERFORM private.brizu_nova_liberacao(v_muda, NULL, 'telefone', d2, '1 hour', false);
   PERFORM pg_temp.quer('número de outra conta', public.brizu_numero_serve_para_troca(v_muda, d2, '203.0.113.1'), 'nao_serve');
   PERFORM pg_temp.quer('livre', public.brizu_numero_serve_para_troca(v_muda, '5511933513099', '203.0.113.1'), 'serve');
   PERFORM pg_temp.quer('inválido: a mesma resposta', public.brizu_numero_serve_para_troca(v_muda, '1', '203.0.113.1'), 'nao_serve');

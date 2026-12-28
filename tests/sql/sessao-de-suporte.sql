@@ -204,6 +204,7 @@ BEGIN
   -- a porta que nasce fora da lista é recusada
   FOR porta IN SELECT * FROM (VALUES
       ('/rpc/dz23_close_comanda', 'POST'), ('/rpc/brizu_cancelar_e_devolver', 'POST'), ('/rpc/brizu_salvar_ficha', 'POST'),
+      ('/rpc/brizu_vender_pacote', 'POST'), ('/rpc/brizu_passar_o_caixa', 'POST'), ('/rpc/brizu_contar_caixa', 'POST'),
       ('/rpc/graphql', 'POST'), ('/rpc/porta_que_ainda_nao_existe', 'POST'), ('/rpc/porta_que_ainda_nao_existe', 'GET'),
       ('/shop_members', 'DELETE'), ('/services', 'DELETE'), ('/shops', 'PATCH'), ('/clients', 'POST'), ('/shop_secrets', 'PATCH'), ('/', 'GET'),
       ('/rpc/has_role/x', 'POST'), ('/rpc/%68as_role', 'POST'), ('', 'POST')) v (caminho, metodo)
@@ -312,7 +313,7 @@ DECLARE
 BEGIN
   FOREACH v_def IN ARRAY ARRAY['brizu_meus_termos', 'brizu_aceitar_termos', 'brizu_publicar_termos', 'brizu_reconhecer_aparelho',
                                'brizu_meu_aparelho', 'brizu_responder_aparelho', 'brizu_codigo_deste_aparelho',
-                               'brizu_confirmar_pelo_codigo', 'brizu_liberar_troca_de_telefone', 'brizu_apagar_deste_aparelho'] LOOP
+                               'brizu_confirmar_pelo_codigo', 'brizu_liberar_credencial', 'brizu_apagar_deste_aparelho'] LOOP
     PERFORM pg_temp.confere('ATAQUE: o suporte chama ' || v_def,
       pg_temp.como(s, d, '/rpc/' || v_def, 'POST', 'SELECT 1') = 'erro PT403 suporte_nao_pode');
   END LOOP;

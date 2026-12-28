@@ -252,6 +252,8 @@ BEGIN
   INSERT INTO auth.identities (provider_id, user_id, identity_data, provider, created_at, updated_at)
   VALUES ('google-troca-' || v_tag, v_marca, jsonb_build_object('sub', 'google-troca-' || v_tag), 'google',
           now() - interval '1 hour', now() - interval '1 hour');
+  -- com o segundo fator ligado, trocar o telefone pede a liberação deste número (20261124003572)
+  PERFORM private.brizu_nova_liberacao(v_marca, v_sess_troca, 'telefone', '5511988881321', '2 minutes', false);
   PERFORM private.brizu_cadastro_requer_prova_nova(v_marca, 'phone', 'conta com senha');
   SET SESSION AUTHORIZATION supabase_auth_admin;  -- a troca com código vem do GoTrue (R43, 2440)
   UPDATE auth.users SET phone_change = '5511988881321', phone_change_sent_at = now() - interval '1 minute' WHERE id = v_marca;

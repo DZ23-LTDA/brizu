@@ -194,7 +194,7 @@ const CHAVE_SEM_LOJA_NEM_PAPEL: Record<string, string> = {
     "conta/segundo-fator.functions.ts#meuSegundoFator": "só a conta da sessão",
     "conta/segundo-fator.functions.ts#ligarCodigoPorEmail": "só a conta da sessão; login recente",
     "conta/segundo-fator.functions.ts#desligarCodigoPorEmail":
-      "só a conta da sessão; login recente",
+      "só a conta da sessão; login recente; o banco exige a conferência nova do fator",
     "conta/segundo-fator.functions.ts#gerarMeusCodigosDeRecuperacao":
       "só a conta da sessão; login recente",
     "conta/email-da-conta.functions.ts#pedirEmailDaConta":

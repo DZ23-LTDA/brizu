@@ -29,7 +29,7 @@ INSERT INTO livre(porta, motivo) VALUES
    'lê a ficha; grava só o registro de quem abriu'),
   ('função brizu_gravar_lista_do_resgate(text[])',
    'resgate de conta, mantido pela plataforma'),
-  ('função brizu_liberar_troca_de_telefone()',
+  ('função brizu_liberar_credencial(text,text)',
    'é da conta da pessoa, sem estabelecimento'),
   ('função brizu_publicar_termos(timestamp with time zone,text,text,boolean,boolean)',
    'os termos são publicados pela plataforma'),

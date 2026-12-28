@@ -1,7 +1,7 @@
 # E-mails do Supabase Auth (colar no painel de produção)
 
 Os e-mails de confirmação, convite, senha, link de entrada, troca de e-mail e os
-avisos de senha, telefone e e-mail alterados e de aplicativo autenticador saem do Supabase Auth, não do app. O Supabase local e o banco do CI leem os
+avisos de senha, telefone e e-mail alterados, de login ligado e de aplicativo autenticador saem do Supabase Auth, não do app. O Supabase local e o banco do CI leem os
 modelos pelo `supabase/config.toml`; **em produção é colagem manual** (pendência
 da dona).
 
@@ -18,10 +18,11 @@ o assunto e colar o **arquivo inteiro** como corpo.
 | Password changed      | A senha do Brizu foi alterada                           | `supabase/templates/senha-alterada.html`       |
 | Phone number changed  | O telefone da sua conta no Brizu foi alterado           | `supabase/templates/telefone-alterado.html`    |
 | Email address changed | O e-mail da sua conta no Brizu foi alterado             | `supabase/templates/email-alterado.html`       |
+| Identity linked       | Um novo login foi ligado à sua conta do Brizu           | `supabase/templates/login-ligado.html`         |
 | MFA factor enrolled   | Aplicativo autenticador ligado na sua conta do Brizu    | `supabase/templates/aplicativo-ligado.html`    |
 | MFA factor unenrolled | Aplicativo autenticador desligado na sua conta do Brizu | `supabase/templates/aplicativo-desligado.html` |
 
-Os cinco últimos são avisos: além de colar, é preciso **ligar** cada um (etapa 0.6a do
+Os seis últimos são avisos: além de colar, é preciso **ligar** cada um (etapa 0.6a do
 `roteiro-de-deploy.md`). Não têm link, de propósito: quem recebe abre o Brizu por conta própria.
 
 O **Magic Link** é obrigatório para o cadastro da chave de acesso (traz o código):

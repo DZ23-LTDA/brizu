@@ -31,6 +31,7 @@ type ModeloDoAuth = {
     | "password_changed"
     | "email_changed"
     | "phone_changed"
+    | "identity_linked"
     | "mfa_factor_enrolled"
     | "mfa_factor_unenrolled";
   arquivo: string;
@@ -165,6 +166,17 @@ export const MODELOS_DO_AUTH: ModeloDoAuth[] = [
     depois: [
       "Se foi você, não precisa fazer nada.",
       "Se não foi você, abra o Brizu agora e escreva para a gente na página Contato, com este e-mail como prova.",
+    ],
+  }),
+  montar({
+    tipo: "identity_linked",
+    arquivo: "login-ligado",
+    assunto: "Um novo login foi ligado à sua conta do Brizu",
+    titulo: "Um novo login foi ligado à sua conta",
+    antes: "Agora dá para entrar na sua conta do Brizu com outro login, como o do Google.",
+    depois: [
+      "Se foi você, não precisa fazer nada.",
+      "Se não foi você, abra o Brizu agora, use “Esqueci minha senha” na tela de entrada e crie uma nova: isso tira da conta, em até 10 minutos, quem estiver nela. Depois, escreva para a gente na página Contato para desligar esse login.",
     ],
   }),
   montar({

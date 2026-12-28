@@ -17598,6 +17598,11 @@ export type Database = {
       }
       brizu_sessao_da_conferencia: { Args: { _sessao: string }; Returns: undefined }
       brizu_confirmacao_recente: { Args: never; Returns: boolean }
+      brizu_liberar_credencial: { Args: { _tipo: string; _valor?: string }; Returns: Json }
+      brizu_liberar_primeiro_email: {
+        Args: { _user_id: string; _email: string }
+        Returns: string | null
+      }
       brizu_loja_em_resgate: { Args: { _shop_id: string }; Returns: string | null }
       brizu_lista_do_resgate: { Args: never; Returns: string[] }
       brizu_gravar_lista_do_resgate: { Args: { _itens: string[] }; Returns: undefined }
@@ -17633,7 +17638,6 @@ export type Database = {
       brizu_responder_aparelho: { Args: { _aparelho: string; _fui_eu: boolean }; Returns: string }
       brizu_codigo_deste_aparelho: { Args: never; Returns: Json }
       brizu_confirmar_pelo_codigo: { Args: { _client: string; _codigo: string; _passar?: boolean }; Returns: string }
-      brizu_liberar_troca_de_telefone: { Args: never; Returns: boolean }
       brizu_numero_serve_para_troca: { Args: { _conta: string; _fone: string; _internet: string }; Returns: string }
       brizu_apagar_deste_aparelho: { Args: never; Returns: string }
       brizu_nome_neste_horario: { Args: { _appointment_id: string; _user_id: string; _sessao: string; _nome: string }; Returns: boolean }

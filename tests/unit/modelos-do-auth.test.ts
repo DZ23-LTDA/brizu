@@ -29,6 +29,7 @@ const VARIAVEIS: Record<string, string[]> = {
   password_changed: [],
   phone_changed: [],
   email_changed: [],
+  identity_linked: [],
   mfa_factor_enrolled: [],
   mfa_factor_unenrolled: [],
 };
@@ -37,6 +38,7 @@ const AVISOS = [
   "password_changed",
   "phone_changed",
   "email_changed",
+  "identity_linked",
   "mfa_factor_enrolled",
   "mfa_factor_unenrolled",
 ];

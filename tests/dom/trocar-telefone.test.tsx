@@ -17,13 +17,29 @@ const auth = vi.hoisted(() => ({
   signOut: vi.fn<(o: { scope: string }) => Promise<{ error: unknown }>>(),
 }));
 
-const liberar = vi.hoisted(() => vi.fn());
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth, rpc: liberar } }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth } }));
+const liberar = vi.hoisted(() =>
+  vi.fn<(tipo: string, valor?: string) => Promise<{ situacao: string; segredo?: string }>>(
+    async () => ({ situacao: "pode" }),
+  ),
+);
+vi.mock("@/lib/conta/liberar-credencial", () => ({
+  NAO_CONFERIU: "não conferiu",
+  liberarCredencial: liberar,
+}));
 const numeroServe = vi.hoisted(() =>
   vi.fn<(d: { data: { fone: string } }) => Promise<string>>(async () => "serve"),
 );
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
 vi.mock("@/lib/conta/trocar-telefone.functions", () => ({ numeroServeParaTroca: numeroServe }));
+vi.mock("@/components/auth/confirmar-segundo-fator", () => ({
+  ConfirmarSegundoFator: ({ aberto, onPronto }: { aberto: boolean; onPronto: () => void }) =>
+    aberto ? (
+      <button type="button" onClick={onPronto}>
+        Verificar código
+      </button>
+    ) : null,
+}));
 const aviso = vi.hoisted(() => vi.fn());
 vi.mock("sonner", () => ({ toast: { warning: aviso } }));
 vi.mock("@/components/conta/acessos-do-suporte", () => ({
@@ -72,7 +88,7 @@ function digitarNumero(valor: string) {
 
 beforeEach(() => {
   auth.updateUser.mockReset();
-  liberar.mockReset().mockResolvedValue({ data: true, error: null });
+  liberar.mockReset().mockResolvedValue({ situacao: "pode" });
   numeroServe.mockReset().mockResolvedValue("serve");
   auth.verifyOtp.mockReset();
   auth.signOut.mockReset().mockResolvedValue({ error: null });
@@ -85,14 +101,14 @@ afterEach(() => {
 
 describe("Trocar telefone: número novo", () => {
   it("aparelho a confirmar: não pede o código, e diz como confirmar (3497)", async () => {
-    liberar.mockResolvedValue({ data: false, error: null });
+    liberar.mockResolvedValue({ situacao: "aparelho" });
     renderizar();
     digitarNumero("(61) 98888-0000");
     expect(await screen.findByText(/ainda não foi confirmado/)).toBeTruthy();
-    expect(liberar).toHaveBeenCalledWith("brizu_liberar_troca_de_telefone");
+    expect(liberar).toHaveBeenCalledWith("telefone", "5561988880000");
     expect(auth.updateUser).not.toHaveBeenCalled();
     // o banco não respondeu: também não pede
-    liberar.mockResolvedValue({ data: null, error: { message: "x" } });
+    liberar.mockResolvedValue({ situacao: "sem-resposta" });
     fireEvent.click(screen.getByRole("button", { name: "Enviar código" }));
     await waitFor(() => expect(liberar).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByText(/ainda não foi confirmado/)).toBeNull());
@@ -134,6 +150,27 @@ describe("Trocar telefone: número novo", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(MENSAGEM_SMS_FORA_DO_BRASIL);
     expect(screen.getByLabelText("Número novo").getAttribute("aria-invalid")).toBe("true");
     expect(auth.updateUser).not.toHaveBeenCalled();
+  });
+
+  it("conta com segundo fator: confirma antes, e o SMS sai para o número já digitado", async () => {
+    liberar.mockResolvedValueOnce({ situacao: "confirmar" });
+    auth.updateUser.mockResolvedValue(pendente("5561988887777"));
+    renderizar();
+    digitarNumero("(61) 98888-7777");
+    const verificar = await screen.findByText("Verificar código");
+    expect(auth.updateUser).not.toHaveBeenCalled();
+    fireEvent.click(verificar);
+    await waitFor(() => expect(auth.updateUser).toHaveBeenCalledWith({ phone: "5561988887777" }));
+    expect(await screen.findByLabelText("Código do SMS")).toBeTruthy();
+  });
+
+  it("sem resposta do banco: nenhum SMS pedido, e o número fica", async () => {
+    liberar.mockResolvedValueOnce({ situacao: "sem-resposta" });
+    renderizar();
+    digitarNumero("(61) 98888-7777");
+    expect((await screen.findByRole("alert")).textContent).toBe("não conferiu");
+    expect(auth.updateUser).not.toHaveBeenCalled();
+    expect(screen.getByLabelText<HTMLInputElement>("Número novo").value).toBe("(61) 98888-7777");
   });
 
   it("o mesmo número de hoje: mensagem e nenhum SMS pedido", async () => {

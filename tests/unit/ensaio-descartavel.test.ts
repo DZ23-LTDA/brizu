@@ -303,6 +303,50 @@ describe("ensaio no banco descartável", () => {
   });
 });
 
+describe("SMS sem código (GOTRUE_SMS_AUTOCONFIRM=true)", () => {
+  // compose, .env.example, roteiros, workflows e documentos: tudo que o repositório tem, menos o que não é dele
+  const FORA = new Set(["node_modules", ".git", "dist", ".output", ".vinxi", ".tanstack"]);
+  const arquivos = (pasta: string): string[] =>
+    readdirSync(join(raiz, pasta), { withFileTypes: true }).flatMap((e) => {
+      const caminho = pasta ? `${pasta}/${e.name}` : e.name;
+      if (e.isDirectory()) return FORA.has(e.name) ? [] : arquivos(caminho);
+      // .env de verdade não é do repositório e não se abre aqui
+      if (!e.isFile() || (e.name.startsWith(".env") && e.name !== ".env.example")) return [];
+      return /\.(sh|mjs|cjs|js|ts|tsx|json|ya?ml|toml|md|sql|example|conf)$|^Dockerfile/.test(
+        e.name,
+      )
+        ? [caminho]
+        : [];
+    });
+
+  it("só o contêiner descartável liga; o outro arquivo apenas confere o ambiente local", () => {
+    const todos = arquivos("");
+    expect(todos).toContain(".env.example");
+    const ligam = todos.filter((f) => {
+      if (f === "tests/unit/ensaio-descartavel.test.ts") return false;
+      const conteudo = readFileSync(join(raiz, f));
+      // o nome exato primeiro, nos bytes: a expressão sobre o repositório inteiro é o que demora
+      return (
+        conteudo.includes("GOTRUE_SMS_AUTOCONFIRM") &&
+        /GOTRUE_SMS_AUTOCONFIRM["']?\s*[=:]\s*["']?(true|1|t|yes)\b/i.test(conteudo.toString())
+      );
+    });
+    expect(ligam.sort()).toEqual([ROTEIRO, "scripts/verificar-cadastro-gotrue.mjs"]);
+    const conferencia = readFileSync(join(raiz, "scripts/verificar-cadastro-gotrue.mjs"), "utf8");
+    expect(conferencia.match(/GOTRUE_SMS_AUTOCONFIRM=true/g)).toHaveLength(1);
+    expect(conferencia).toContain('!env.includes("GOTRUE_SMS_AUTOCONFIRM=true")');
+  });
+
+  it("no roteiro, a linha está só no Auth da prova, que usa a rede do contêiner do ensaio", () => {
+    expect(semComentario.match(/GOTRUE_SMS_AUTOCONFIRM/g)).toHaveLength(1);
+    const inicio = semComentario.lastIndexOf(
+      "docker run",
+      semComentario.indexOf("GOTRUE_SMS_AUTOCONFIRM"),
+    );
+    expect(semComentario.slice(inicio).split("\n")[0]).toContain('--network "container:$NOME"');
+  });
+});
+
 describe("semMarcaDoCi (a marca desta execução do CI, na guarda em Node)", () => {
   const marca = "123-2-0123456789abcdef0123456789abcdef";
   const env = {

@@ -17,7 +17,9 @@ import { mascararEmail } from "@/lib/conta/passkeys-tela";
 import { logger } from "@/lib/infra/logger";
 
 export type SegundoFator = "nenhum" | "aplicativo" | "email";
-export type RespostaDoFator = { ok: true } | { ok: false; entrarDeNovo?: true; mensagem: string };
+export type RespostaDoFator =
+  | { ok: true }
+  | { ok: false; entrarDeNovo?: true; confirmar?: true; mensagem: string };
 
 const FALHA = { ok: false, mensagem: "Não foi possível agora. Tente de novo." } as const;
 const MUITAS = { ok: false, mensagem: "Muitas tentativas. Aguarde um pouco." } as const;
@@ -272,7 +274,10 @@ export const ligarCodigoPorEmail = createServerFn({ method: "POST" })
     return r;
   });
 
-/** Desliga o código por e-mail: a pessoa não quer mais, ou acabou de ativar o aplicativo no lugar dele. */
+/**
+ * Desliga o código por e-mail: a pessoa não quer mais, ou acabou de ativar o aplicativo no lugar dele. Sem o aplicativo, o banco pede
+ * a conferência do código nesta sessão, feita há até 15 minutos (20261124003572).
+ */
 export const desligarCodigoPorEmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<RespostaDoFator> => {
@@ -283,6 +288,9 @@ export const desligarCodigoPorEmail = createServerFn({ method: "POST" })
       _user_id: context.userId,
       _sessao: sessaoDe(context),
     });
+    if (error?.message === "falta_segundo_fator") {
+      return { ok: false, confirmar: true, mensagem: "Confirme o código de novo para desligar." };
+    }
     if (error || !data) {
       if (error) logger.error("[segundo-fator] desligar o e-mail falhou", { codigo: error.code });
       return FALHA;

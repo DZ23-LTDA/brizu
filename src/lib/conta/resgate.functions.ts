@@ -150,15 +150,18 @@ export const concluirResgate = createServerFn({ method: "POST" })
         mensagem: "Este link venceu, já foi usado ou o pedido foi cancelado.",
       };
     }
-    const { id, conta, email_novo } = aberto as {
+    const { id, conta, email_novo, segredo } = aberto as {
       id: string;
       conta: string;
       email_novo: string;
+      segredo: string;
     };
     const { error: erroDoAuth } = await supabaseAdmin.auth.admin.updateUserById(conta, {
       email: email_novo,
       password: data.senha,
       email_confirm: true,
+      // sem ele o banco desfaz a troca: a sessão aberta de quem invadiu não passa na frente (20261124003572)
+      user_metadata: { brizu_liberacao: segredo },
     });
     if (erroDoAuth) {
       logger.error("[resgate] o Auth recusou", { codigo: erroDoAuth.code });

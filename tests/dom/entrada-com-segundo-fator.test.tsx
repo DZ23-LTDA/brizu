@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
   situacao: vi.fn(),
+  meu: vi.fn(),
   pedir: vi.fn(),
   email: vi.fn(),
   recuperar: vi.fn(),
@@ -18,6 +19,7 @@ const m = vi.hoisted(() => ({
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@/lib/conta/segundo-fator.functions", () => ({
   situacaoDaEntrada: m.situacao,
+  meuSegundoFator: m.meu,
   pedirCodigoDoSegundoFator: m.pedir,
   entrarComCodigoDoEmail: m.email,
   entrarComCodigoDeRecuperacao: m.recuperar,
@@ -46,6 +48,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
+import { ConfirmarSegundoFator } from "@/components/auth/confirmar-segundo-fator";
 import { EntradaComSegundoFator } from "@/components/auth/entrada-com-segundo-fator";
 
 const pronto = vi.fn();
@@ -232,5 +235,48 @@ describe("perdi o aplicativo e os códigos", () => {
     abrir();
     await screen.findByLabelText("Código");
     expect(screen.queryByRole("button", { name: "Perdi o aplicativo e os códigos" })).toBeNull();
+  });
+});
+
+describe("confirmar de novo, já dentro da conta", () => {
+  const desistir = vi.fn();
+  const confirmar = () =>
+    render(<ConfirmarSegundoFator aberto onPronto={pronto} onDesistir={desistir} />);
+  beforeEach(() => {
+    m.situacao.mockResolvedValue({ falta: false });
+    m.meu.mockResolvedValue({ fator: "email", codigosRestantes: 3 });
+    m.sessao = { access_token: "t", user: { email: "dona@exemplo.com" } };
+  });
+
+  it("a sessão completa também digita o código, e o endereço vai mascarado", async () => {
+    m.email.mockResolvedValue({ ok: true });
+    confirmar();
+    const dialogo = await screen.findByRole("dialog", { name: "Confirme que é você" });
+    await waitFor(() => expect(m.pedir).toHaveBeenCalledTimes(1));
+    expect(dialogo).not.toHaveTextContent("dona@exemplo.com");
+    expect(pronto).not.toHaveBeenCalled();
+    digitar("Código", "123456");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Confirmar" })).toBeEnabled());
+    clicar("Confirmar");
+    await waitFor(() => expect(pronto).toHaveBeenCalledTimes(1));
+  });
+
+  it("não oferece chave de acesso (abriria outra sessão), e cancelar não sai da conta", async () => {
+    confirmar();
+    await screen.findByLabelText("Código");
+    expect(screen.queryByRole("button", { name: "Entrar com chave de acesso" })).toBeNull();
+    clicar("Cancelar");
+    expect(desistir).toHaveBeenCalledTimes(1);
+  });
+
+  it("código de recuperação confirma direto, sem perguntar se perdeu o aparelho", async () => {
+    m.recuperar.mockResolvedValue({ ok: true, restantes: 2 });
+    confirmar();
+    await screen.findByLabelText("Código");
+    clicar("Usar um código de recuperação");
+    digitar("Código de recuperação", "k7qf-9m2x-rt4h");
+    clicar("Confirmar");
+    await waitFor(() => expect(pronto).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("Perdeu o aparelho?")).toBeNull();
   });
 });

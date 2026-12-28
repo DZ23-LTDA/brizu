@@ -17,6 +17,7 @@ const m = vi.hoisted(() => ({
   gerar: vi.fn(),
   chaves: vi.fn(),
   unenroll: vi.fn(),
+  entrarCom: vi.fn(),
   signOut: vi.fn(async () => ({})),
   navegar: vi.fn(),
   usuario: null as unknown,
@@ -41,6 +42,23 @@ vi.mock("@/lib/conta/passkeys.functions", () => ({
   listMyPasskeys: m.chaves,
   pedirCodigoDaPasskey: vi.fn(),
 }));
+const liberar = vi.hoisted(() =>
+  vi.fn<(tipo: string, valor?: string) => Promise<{ situacao: string; segredo?: string }>>(
+    async () => ({ situacao: "pode" }),
+  ),
+);
+vi.mock("@/lib/conta/liberar-credencial", () => ({
+  NAO_CONFERIU: "não conferiu",
+  liberarCredencial: liberar,
+}));
+vi.mock("@/components/auth/confirmar-segundo-fator", () => ({
+  ConfirmarSegundoFator: ({ aberto, onPronto }: { aberto: boolean; onPronto: () => void }) =>
+    aberto ? (
+      <button type="button" onClick={onPronto}>
+        Verificar código
+      </button>
+    ) : null,
+}));
 vi.mock("@/hooks/use-passkey", () => ({
   usePasskey: () => ({ register: vi.fn() }),
   usePasskeySupport: () => ({ supported: true, platform: true }),
@@ -50,6 +68,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: {
       signOut: m.signOut,
+      signInWithOAuth: m.entrarCom,
       mfa: {
         listFactors: async () => ({ data: { totp: [{ id: "f1" }] }, error: null }),
         unenroll: m.unenroll,
@@ -58,6 +77,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 
+import { LigarLoginExterno } from "@/components/conta/ligar-login-externo";
 import { CartaoSegundoFator } from "@/components/conta/cartao-segundo-fator";
 import { Route } from "@/routes/_authenticated/conta.segundo-fator";
 import { ConviteChaveDeAcesso } from "@/components/conta/convite-chave-de-acesso";
@@ -138,6 +158,64 @@ describe("cartão Segundo fator", () => {
     );
   });
 
+  it("desligar o aplicativo sem conferência recente: confirma e desliga aquele fator, sem recomeçar", async () => {
+    m.meu.mockResolvedValue({ fator: "aplicativo", codigosRestantes: 3 });
+    m.unenroll.mockResolvedValue({ error: null });
+    liberar.mockResolvedValueOnce({ situacao: "confirmar" });
+    render(<CartaoSegundoFator />);
+    fireEvent.click(await screen.findByRole("button", { name: "Desligar" }));
+    const dialogo = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Desligar" }));
+    const verificar = await screen.findByText("Verificar código");
+    expect(m.unenroll).not.toHaveBeenCalled();
+    fireEvent.click(verificar);
+    await waitFor(() => expect(m.unenroll).toHaveBeenCalledWith({ factorId: "f1" }));
+    expect(liberar).toHaveBeenLastCalledWith("desligar_aplicativo", "f1");
+  });
+
+  it("desligar o código por e-mail: o servidor pede a conferência, a pessoa confirma e desliga", async () => {
+    m.meu.mockResolvedValue({ fator: "email", codigosRestantes: 3 });
+    m.desligar
+      .mockResolvedValueOnce({ ok: false, confirmar: true, mensagem: "x" })
+      .mockResolvedValue({ ok: true });
+    render(<CartaoSegundoFator />);
+    fireEvent.click(await screen.findByRole("button", { name: "Desligar" }));
+    const dialogo = await screen.findByRole("alertdialog");
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Desligar" }));
+    fireEvent.click(await screen.findByText("Verificar código"));
+    await waitFor(() => expect(m.desligar).toHaveBeenCalledTimes(2));
+    expect(screen.queryByText("Verificar código")).toBeNull();
+  });
+
+  it("com o segundo fator ligado, oferece ligar o Google e a Apple; desligado, não", async () => {
+    m.meu.mockResolvedValue({ fator: "email", codigosRestantes: 3 });
+    m.usuario = { ...conta(), identities: [{ provider: "email" }] };
+    const { unmount } = render(<CartaoSegundoFator />);
+    expect(await screen.findByRole("button", { name: "Ligar Google" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ligar Apple" })).toBeTruthy();
+    unmount();
+    m.meu.mockResolvedValue({ fator: "nenhum", codigosRestantes: 0 });
+    render(<CartaoSegundoFator />);
+    await screen.findByText(/Está desligado/);
+    expect(screen.queryByRole("button", { name: "Ligar Google" })).toBeNull();
+  });
+
+  it.each([
+    ["com chave de acesso, a senha ainda abre sozinha", [{ id: "k1" }], true],
+    ["sem chave, a frase não aparece", [], false],
+  ])("desligado, %s", async (_n, chaves, aparece) => {
+    m.chaves.mockResolvedValue(chaves);
+    render(<CartaoSegundoFator />);
+    await screen.findByText(/Está desligado/);
+    expect(
+      Boolean(
+        screen.queryByText(
+          "A sua senha ainda abre a conta sozinha. Ligue a confirmação em duas etapas.",
+        ),
+      ),
+    ).toBe(aparece);
+  });
+
   it("erro ao carregar não vira 'desligado'", async () => {
     m.meu.mockRejectedValueOnce(new Error("x"));
     render(<CartaoSegundoFator />);
@@ -188,4 +266,43 @@ it("conta sem e-mail verdadeiro não liga o aplicativo nem pelo endereço direto
     "href",
     "/app/perfil",
   );
+});
+
+describe("ligar o Google ou a Apple", () => {
+  beforeEach(() => {
+    m.usuario = { ...conta(), identities: [{ provider: "email" }, { provider: "apple" }] };
+    m.entrarCom.mockResolvedValue({ data: { url: "https://exemplo.test" }, error: null });
+  });
+
+  it("sem conferência recente, confirma o código antes de sair para o Google", async () => {
+    liberar.mockResolvedValueOnce({ situacao: "confirmar" });
+    render(<LigarLoginExterno />);
+    // o que já está ligado não aparece
+    expect(screen.queryByRole("button", { name: "Ligar Apple" })).toBeNull();
+    clicar("Ligar Google");
+    const verificar = await screen.findByText("Verificar código");
+    expect(m.entrarCom).not.toHaveBeenCalled();
+    fireEvent.click(verificar);
+    await waitFor(() => expect(m.entrarCom).toHaveBeenCalledTimes(1));
+    expect(liberar).toHaveBeenLastCalledWith("identidade", "google");
+    expect(m.entrarCom.mock.calls[0]![0]).toMatchObject({ provider: "google" });
+  });
+
+  it("banco sem resposta: não sai da tela, e diz", async () => {
+    liberar.mockResolvedValueOnce({ situacao: "sem-resposta" });
+    render(<LigarLoginExterno />);
+    clicar("Ligar Google");
+    expect((await screen.findByRole("alert")).textContent).toBe("não conferiu");
+    expect(m.entrarCom).not.toHaveBeenCalled();
+  });
+
+  it("o Google não respondeu: diz, e o botão volta", async () => {
+    m.entrarCom.mockResolvedValue({ data: { url: null }, error: null });
+    render(<LigarLoginExterno />);
+    clicar("Ligar Google");
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Tente de novo/);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Ligar Google" }).disabled).toBe(
+      false,
+    );
+  });
 });
