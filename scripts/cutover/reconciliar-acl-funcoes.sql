@@ -586,8 +586,6 @@ REVOKE EXECUTE ON ROUTINE public.brizu_limpar_baldes_vencidos() FROM PUBLIC, ano
 GRANT EXECUTE ON ROUTINE public.brizu_limpar_baldes_vencidos() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_limpar_conteudo_dos_envios(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_limpar_conteudo_dos_envios(integer) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_lista_de_apagamentos() FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_lista_de_apagamentos() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_limpar_reserva_ao_sair_de_pendente() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_limpar_reserva_ao_sair_de_pendente() TO PUBLIC, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_link_cancelar(text) FROM PUBLIC, anon, authenticated, service_role;
@@ -602,6 +600,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_link_para_horarios(text) FROM PUBLIC, ano
 GRANT EXECUTE ON ROUTINE public.brizu_link_para_horarios(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_link_remarcar(text,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_link_remarcar(text,timestamp with time zone) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_lista_de_apagamentos() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_lista_de_apagamentos() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_lista_do_resgate() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_lista_do_resgate() TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_loja_em_resgate(uuid) FROM PUBLIC, anon, authenticated, service_role;
