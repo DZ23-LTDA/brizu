@@ -42,12 +42,7 @@ describe("error.message no registro do servidor", () => {
         (m) => /\.message\b/.test(m[0]) && !m[0].includes("limparTexto("),
       ),
     );
-    // os que sobram rodam no navegador de quem usa, não no servidor
-    expect(crus.sort()).toEqual([
-      "src/lib/financeiro/devolver-no-balcao.ts",
-      "src/lib/financeiro/formas-de-pagamento.ts",
-      "src/lib/financeiro/gorjetas.ts",
-    ]);
+    expect(crus).toEqual([]);
   });
 
   it("nenhum arquivo ganha ocorrência nova, e a lista não fica com folga", () => {

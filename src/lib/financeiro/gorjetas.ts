@@ -4,6 +4,7 @@ import { centavosDoCampo } from "@/lib/financeiro/dinheiro";
 import type { Formas } from "@/lib/financeiro/formas-de-pagamento";
 import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 import { formatarReais } from "@/lib/financeiro/pagamento-agendamento";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 
 /**
  * Gorjeta que passou pelo caixa (migração 20261124003483). É do profissional: nunca entra na conta da comanda nem em
@@ -154,7 +155,7 @@ async function responder(
       if (error.code === "42501") {
         return { ok: false, mensagem: "Só a dona e a sócia podem fazer isso." };
       }
-      console.error("[gorjetas] chamada recusada", { motivo: error.message });
+      console.error("[gorjetas] chamada recusada", { motivo: resumoDoErro(error) });
       return { ok: false, mensagem: falhou };
     }
     const r = data as { ok?: boolean; code?: string } | null;

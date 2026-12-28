@@ -4,6 +4,7 @@ import type { Formas, NaoCorrige } from "@/lib/financeiro/formas-de-pagamento";
 import type { GorjetaDaComanda } from "@/lib/financeiro/gorjetas";
 import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 import { formatarReais } from "@/lib/financeiro/pagamento-agendamento";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 
 /**
  * Devolver ao cliente, pela comanda, o que ele pagou no balcão, e desfazer (migração 20261124003161). O banco decide
@@ -97,7 +98,7 @@ type RespostaDoBanco = {
 function recusaDoErro(acao: string, erro: { code?: string; message: string }): string | null {
   if (/shop_is_read_only/.test(erro.message)) return mensagemDeErroParaTela(erro);
   if (erro.code === "42501") return SEM_PERMISSAO;
-  console.error(`[comandas] ${acao} falhou`, { motivo: erro.message });
+  console.error(`[comandas] ${acao} falhou`, { motivo: resumoDoErro(erro) });
   return null;
 }
 

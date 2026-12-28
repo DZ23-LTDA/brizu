@@ -2,6 +2,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { centavosDoCampo } from "@/lib/financeiro/dinheiro";
 import { formatarReais } from "@/lib/financeiro/pagamento-agendamento";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 
 /**
  * Mais de uma forma de pagamento na mesma comanda (migração 20261124003465). O banco confere a soma e grava; aqui ficam
@@ -126,7 +127,7 @@ export function lerCorrecao(
     if (error.code === "42501") {
       return { ok: false, mensagem: "Você não tem permissão para corrigir a forma aqui." };
     }
-    console.error("[formas] corrigir a forma falhou", { motivo: error.message });
+    console.error("[formas] corrigir a forma falhou", { motivo: resumoDoErro(error) });
     return { ok: false, mensagem: "Não foi possível corrigir a forma. Tente de novo." };
   }
   const r = data as { ok?: boolean; code?: string; falta_cents?: number } | null;
