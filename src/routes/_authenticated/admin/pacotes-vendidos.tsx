@@ -501,9 +501,12 @@ function PacotesVendidosPage() {
             id: paraVerPagamento.id,
             nome: paraVerPagamento.service_packages?.name ?? "Pacote",
             cliente: paraVerPagamento.clients?.name ?? "cliente",
+            // o da lista relida: devolver e desfazer mudam o status com a janela aberta
+            cancelado: sold.find((s) => s.id === paraVerPagamento.id)?.status === "canceled",
           }}
           fuso={relogioDaLoja(shop)}
           onFechar={() => setParaVerPagamento(null)}
+          aoMudar={() => void reload()}
         />
       )}
       <ConfirmarAcao
@@ -512,7 +515,7 @@ function PacotesVendidosPage() {
         titulo="Cancelar este pacote?"
         descricao={
           paraCancelar &&
-          `O pacote “${paraCancelar.service_packages?.name ?? "Pacote"}” de ${paraCancelar.clients?.name ?? "um cliente"} será cancelado. Sobram ${paraCancelar.total_sessions - paraCancelar.sessions_used} de ${paraCancelar.total_sessions} sessões, que deixam de poder ser usadas.`
+          `O pacote “${paraCancelar.service_packages?.name ?? "Pacote"}” de ${paraCancelar.clients?.name ?? "um cliente"} será cancelado. Sobram ${paraCancelar.total_sessions - paraCancelar.sessions_used} de ${paraCancelar.total_sessions} sessões, que deixam de poder ser usadas.${paraCancelar.price_paid_cents > 0 ? " Cancelar não devolve o valor: para devolver, use “Pagamento”." : ""}`
         }
         rotuloConfirmar="Cancelar pacote"
         rotuloCancelar="Voltar"

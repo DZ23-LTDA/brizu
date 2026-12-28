@@ -14,7 +14,7 @@ import {
   situacaoDoPacote,
   type MeuPacote,
 } from "@/lib/cliente/meus-pacotes";
-import { formatDateBR } from "@/lib/comum/format";
+import { formatCents, formatDateBR } from "@/lib/comum/format";
 import { rotulo, PACOTE_VENDIDO } from "@/lib/comum/rotulos";
 
 export const Route = createFileRoute("/_authenticated/app/pacotes")({
@@ -104,7 +104,11 @@ function MyPackagesPage() {
                 </div>
                 <div className="space-y-1">
                   <div className="flex justify-between text-sm">
-                    <span>{sessoesRestantes(r)} sessões restantes</span>
+                    <span>
+                      {r.status === "canceled"
+                        ? "Nenhuma sessão disponível"
+                        : `${sessoesRestantes(r)} sessões restantes`}
+                    </span>
                     <span className="text-muted-foreground">
                       {r.sessoes_usadas}/{r.total_sessoes}
                     </span>
@@ -114,6 +118,12 @@ function MyPackagesPage() {
                     aria-label={`Sessões usadas do pacote ${r.pacote}`}
                   />
                 </div>
+                {r.devolvido_cents > 0 && (
+                  <p className="text-sm">
+                    {r.status === "canceled" ? "Cancelado, com devolução" : "Devolução"} de{" "}
+                    {formatCents(r.devolvido_cents)}.
+                  </p>
+                )}
                 {r.vence_em && (
                   <div className="text-xs text-muted-foreground">
                     {jaVenceu(r) ? "Venceu em" : "Vence em"} {formatDateBR(r.vence_em, r.loja_fuso)}

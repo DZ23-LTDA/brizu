@@ -5,10 +5,10 @@ import { toast } from "sonner";
 
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { CampoDeReais } from "@/components/campo-de-reais";
+import { ListaDeDevolucoes } from "@/components/comandas/lista-de-devolucoes";
 import { GorjetasDaComanda } from "@/components/gorjetas/gorjetas-da-comanda";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import {
   Dialog,
   DialogContent,
@@ -27,14 +27,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { chaveDoEnvioGuardada, esquecerChaveDoEnvio } from "@/lib/comum/chave-de-idempotencia";
-import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
-import { formatCents, formatDateBR, formatTimeBR } from "@/lib/comum/format";
+import { formatCents } from "@/lib/comum/format";
 import {
-  desfazerDevolucao,
   devolverNoBalcao,
   lerDevolucoes,
   TEXTOS_DA_DEVOLUCAO,
-  type Devolucao,
 } from "@/lib/financeiro/devolver-no-balcao";
 import { centavosDoCampo, centavosParaTexto } from "@/lib/financeiro/dinheiro";
 import { FORMAS_DO_BALCAO } from "@/lib/financeiro/formas-de-pagamento";
@@ -95,7 +92,6 @@ export function DevolucoesDaComanda({
   const [enviando, setEnviando] = useState(false);
   // o pedido que o banco devolveu com o aviso da forma: a confirmação vale só para ele, igual
   const [avisado, setAvisado] = useState<string | null>(null);
-  const [desfazendo, setDesfazendo] = useState<Devolucao | null>(null);
   // a mesma chave até o banco responder, mesmo saindo da tela ou recarregando: repetir não devolve duas vezes.
   // Guarda só a chave: o motivo é texto livre e pode citar o cliente
   const envio = `brizu:devolucao:${comandaId}`;
@@ -208,54 +204,12 @@ export function DevolucoesDaComanda({
     <>
       {listaDeGorjetas}
       <section aria-label="Devoluções ao cliente" className="space-y-3 border-t pt-4">
-        {devolucoes.length > 0 ? (
-          <>
-            <h3 className="text-sm font-medium">Devoluções ao cliente</h3>
-            <ul className="divide-y">
-              {devolucoes.map((d) => (
-                <li key={d.id} className="flex items-start justify-between gap-3 py-3 text-sm">
-                  <div className="min-w-0 space-y-1">
-                    <p className="font-medium [overflow-wrap:anywhere]">
-                      {d.motivo ?? "Motivo removido a pedido do cliente"}
-                    </p>
-                    <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                      {d.feitaPor ?? "Pessoa sem nome no cadastro"}, {formatDateBR(d.feitaEm, fuso)}{" "}
-                      às {formatTimeBR(d.feitaEm, fuso)}
-                    </p>
-                    {d.desfeitaEm ? (
-                      <p className="text-xs [overflow-wrap:anywhere]">
-                        Desfeita por {d.desfeitaPor ?? "pessoa sem nome no cadastro"},{" "}
-                        {formatDateBR(d.desfeitaEm, fuso)} às {formatTimeBR(d.desfeitaEm, fuso)}
-                      </p>
-                    ) : podeDevolver && d.naoDesfaz ? (
-                      <p className="text-xs text-muted-foreground">
-                        {TEXTOS_DA_DEVOLUCAO.naoDesfaz[d.naoDesfaz]}
-                      </p>
-                    ) : null}
-                  </div>
-                  <div className="shrink-0 text-right">
-                    <p className={d.desfeitaEm ? "line-through" : "font-medium"}>
-                      {formatCents(d.centavos)}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {rotuloMetodoPagamento(d.forma)}
-                    </p>
-                    {podeDevolver && !d.desfeitaEm && !d.naoDesfaz ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        aria-label={`Desfazer a devolução de ${formatCents(d.centavos)}`}
-                        onClick={() => setDesfazendo(d)}
-                      >
-                        Desfazer
-                      </Button>
-                    ) : null}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : null}
+        <ListaDeDevolucoes
+          devolucoes={devolucoes}
+          podeDevolver={podeDevolver}
+          fuso={fuso}
+          aoDesfazer={() => void reler()}
+        />
 
         {podeDevolver && pagoOnline > 0 ? (
           <p className="text-sm text-muted-foreground">
@@ -399,25 +353,6 @@ export function DevolucoesDaComanda({
             </form>
           </DialogContent>
         </Dialog>
-
-        <ConfirmarAcao
-          aberto={desfazendo !== null}
-          onFechar={() => setDesfazendo(null)}
-          titulo="Desfazer esta devolução?"
-          descricao={
-            desfazendo
-              ? TEXTOS_DA_DEVOLUCAO.desfazer(desfazendo.centavos, desfazendo.forma)
-              : undefined
-          }
-          rotuloConfirmar="Desfazer devolução"
-          rotuloCancelar="Voltar"
-          onConfirmar={async () => {
-            const r = await desfazerDevolucao(desfazendo!.id);
-            void reler();
-            if (!r.ok) throw new ErroComMensagemPronta(r.mensagem);
-            toast.success("Devolução desfeita.");
-          }}
-        />
       </section>
     </>
   );

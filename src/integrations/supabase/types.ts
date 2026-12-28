@@ -17685,6 +17685,7 @@ export type Database = {
         Returns: {
           comprado_em: string
           descricao: string | null
+          devolvido_cents: number
           id: string
           loja: string
           loja_fuso: string
@@ -18364,6 +18365,21 @@ export type Database = {
       brizu_devolver_ao_ar: {
         Args: { _medida: string; _shop_id: string }
         Returns: undefined
+      }
+      brizu_devolucoes_do_pacote: {
+        Args: { _client_package_id: string }
+        Returns: Json
+      }
+      brizu_devolver_do_pacote: {
+        Args: {
+          _chave: string
+          _ciente?: boolean
+          _client_package_id: string
+          _forma: string
+          _motivo: string
+          _valor_cents: number
+        }
+        Returns: Json
       }
       brizu_devolver_no_balcao: {
         Args: {

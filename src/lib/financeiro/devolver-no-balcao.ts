@@ -67,8 +67,8 @@ export const TEXTOS_DA_DEVOLUCAO = {
     CAIXA_FECHADO: "O caixa desta devolução já fechou: não é mais possível desfazer.",
     OUTRO_DIA: "Só é possível desfazer no mesmo dia da devolução.",
   } satisfies Record<NaoDesfaz, string>,
-  formaDiferente: (forma: string, resta: number, centavos: number) =>
-    `Em ${NO_MEIO_DA_FRASE[forma] ?? rotuloMetodoPagamento(forma)}, ${resta > 0 ? `só restam ${formatarReais(resta)} desta comanda` : "não resta nada desta comanda"}. Os ${formatarReais(centavos)} saem por uma forma diferente da que o cliente usou. Confira antes de confirmar.`,
+  formaDiferente: (forma: string, resta: number, centavos: number, desta: string) =>
+    `Em ${NO_MEIO_DA_FRASE[forma] ?? rotuloMetodoPagamento(forma)}, ${resta > 0 ? `só restam ${formatarReais(resta)} ${desta}` : `não resta nada ${desta}`}. Os ${formatarReais(centavos)} saem por uma forma diferente da que o cliente usou. Confira antes de confirmar.`,
   semResposta: "Não foi possível confirmar. Tente de novo: a devolução não sai duas vezes.",
 };
 
@@ -101,6 +101,30 @@ function recusaDoErro(acao: string, erro: { code?: string; message: string }): s
   return null;
 }
 
+export type DevolucaoDoBanco = {
+  id: string;
+  valor_cents: number;
+  forma: string;
+  motivo: string | null;
+  feita_em: string;
+  feita_por: string | null;
+  desfeita_em: string | null;
+  desfeita_por: string | null;
+  nao_desfaz: NaoDesfaz | "JA_DESFEITA" | null;
+};
+
+export const lerDevolucao = (d: DevolucaoDoBanco): Devolucao => ({
+  id: d.id,
+  centavos: d.valor_cents,
+  forma: d.forma,
+  motivo: d.motivo,
+  feitaEm: d.feita_em,
+  feitaPor: d.feita_por,
+  desfeitaEm: d.desfeita_em,
+  desfeitaPor: d.desfeita_por,
+  naoDesfaz: d.nao_desfaz === "JA_DESFEITA" ? null : d.nao_desfaz,
+});
+
 export async function lerDevolucoes(comandaId: string) {
   const { data, error } = await supabase.rpc("brizu_devolucoes_da_comanda", {
     _comanda_id: comandaId,
@@ -109,17 +133,7 @@ export async function lerDevolucoes(comandaId: string) {
   const r = data as {
     pode_devolver: boolean;
     saldo_cents: number | null;
-    devolucoes: {
-      id: string;
-      valor_cents: number;
-      forma: string;
-      motivo: string | null;
-      feita_em: string;
-      feita_por: string | null;
-      desfeita_em: string | null;
-      desfeita_por: string | null;
-      nao_desfaz: NaoDesfaz | "JA_DESFEITA" | null;
-    }[];
+    devolucoes: DevolucaoDoBanco[];
     formas: { forma: string; valor_cents: number }[];
     gorjetas?: {
       id: string;
@@ -157,40 +171,19 @@ export async function lerDevolucoes(comandaId: string) {
         feitaPor: c.feita_por,
       }),
     ),
-    devolucoes: r.devolucoes.map(
-      (d): Devolucao => ({
-        id: d.id,
-        centavos: d.valor_cents,
-        forma: d.forma,
-        motivo: d.motivo,
-        feitaEm: d.feita_em,
-        feitaPor: d.feita_por,
-        desfeitaEm: d.desfeita_em,
-        desfeitaPor: d.desfeita_por,
-        naoDesfaz: d.nao_desfaz === "JA_DESFEITA" ? null : d.nao_desfaz,
-      }),
-    ),
+    devolucoes: r.devolucoes.map(lerDevolucao),
   };
 }
 
 /** `respondeu` falso: não se sabe se saiu; repita com a mesma chave. */
-export async function devolverNoBalcao(pedido: {
-  comandaId: string;
-  centavos: number;
-  forma: string;
-  motivo: string;
-  chave: string;
-  /** a pessoa já viu que o dinheiro sai por uma forma em que não entrou tanto */
-  ciente?: boolean;
-}): Promise<Resposta & { respondeu: boolean; pedeCiencia?: boolean }> {
-  const { data, error } = await supabase.rpc("brizu_devolver_no_balcao", {
-    _comanda_id: pedido.comandaId,
-    _valor_cents: pedido.centavos,
-    _forma: pedido.forma,
-    _motivo: pedido.motivo,
-    _chave: pedido.chave,
-    ...(pedido.ciente ? { _ciente: true } : {}),
-  });
+export type RespostaDaDevolucao = Resposta & { respondeu: boolean; pedeCiencia?: boolean };
+
+/** O que o banco respondeu a um pedido de devolução, em frase. A mesma leitura para a comanda e para o pacote. */
+export function lerRespostaDaDevolucao(
+  { data, error }: { data: unknown; error: { code?: string; message: string } | null },
+  pedido: { centavos: number; forma: string },
+  venda: { desta: string; nesta: string; recusas?: Record<string, string> },
+): RespostaDaDevolucao {
   if (error) {
     const recusa = recusaDoErro("devolver", error);
     return {
@@ -209,7 +202,7 @@ export async function devolverNoBalcao(pedido: {
       mensagem:
         saldo > 0
           ? `O valor a devolver mudou: agora é possível devolver até ${formatarReais(saldo)}.`
-          : "Tudo o que foi pago no balcão nesta comanda já foi devolvido.",
+          : `Tudo o que foi pago no balcão ${venda.nesta} já foi devolvido.`,
     };
   }
   if (r?.code === "FORMA_DIFERENTE") {
@@ -221,15 +214,39 @@ export async function devolverNoBalcao(pedido: {
         pedido.forma,
         r.resta_cents ?? 0,
         pedido.centavos,
+        venda.desta,
       ),
     };
   }
-  const mensagem = RECUSAS[r?.code ?? ""];
+  const mensagem = venda.recusas?.[r?.code ?? ""] ?? RECUSAS[r?.code ?? ""];
   return {
     ok: false,
     respondeu: mensagem !== undefined,
     mensagem: mensagem ?? TEXTOS_DA_DEVOLUCAO.semResposta,
   };
+}
+
+export async function devolverNoBalcao(pedido: {
+  comandaId: string;
+  centavos: number;
+  forma: string;
+  motivo: string;
+  chave: string;
+  /** a pessoa já viu que o dinheiro sai por uma forma em que não entrou tanto */
+  ciente?: boolean;
+}): Promise<RespostaDaDevolucao> {
+  const resposta = await supabase.rpc("brizu_devolver_no_balcao", {
+    _comanda_id: pedido.comandaId,
+    _valor_cents: pedido.centavos,
+    _forma: pedido.forma,
+    _motivo: pedido.motivo,
+    _chave: pedido.chave,
+    ...(pedido.ciente ? { _ciente: true } : {}),
+  });
+  return lerRespostaDaDevolucao(resposta, pedido, {
+    desta: "desta comanda",
+    nesta: "nesta comanda",
+  });
 }
 
 export async function desfazerDevolucao(id: string): Promise<Resposta> {

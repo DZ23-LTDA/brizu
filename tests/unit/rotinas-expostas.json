@@ -442,6 +442,20 @@
       "arquivo": "src/components/agenda/devolucoes-que-falharam.tsx"
     }
   },
+  "brizu_devolucoes_do_pacote": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/devolver-do-pacote.ts"
+    }
+  },
+  "brizu_devolver_do_pacote": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/devolver-do-pacote.ts"
+    }
+  },
   "brizu_devolver_no_balcao": {
     "papeis": ["authenticated"],
     "chamador": {

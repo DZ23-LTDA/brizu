@@ -68,9 +68,10 @@ const abrir = () =>
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <PagamentoDoPacote
-        pacote={{ id: "pac-1", nome: "10 cortes", cliente: "Ana" }}
+        pacote={{ id: "pac-1", nome: "10 cortes", cliente: "Ana", cancelado: false }}
         fuso="America/Sao_Paulo"
         onFechar={vi.fn()}
+        aoMudar={vi.fn()}
       />
     </QueryClientProvider>,
   );
@@ -90,6 +91,11 @@ beforeEach(() => {
   mocks.sucesso.mockReset();
   mocks.respostas = {
     brizu_pagamento_do_pacote: le(),
+    // devolver tem a prova em devolver-o-pacote.test.tsx
+    brizu_devolucoes_do_pacote: {
+      data: { pode_devolver: false, conta: null, horarios: [], devolucoes: [] },
+      error: null,
+    },
     brizu_corrigir_formas_do_pacote: { data: { ok: true }, error: null },
   };
 });

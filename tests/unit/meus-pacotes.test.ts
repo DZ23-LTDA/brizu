@@ -63,6 +63,7 @@ const PACOTE = {
   loja: "Prova",
   loja_slug: "prova",
   loja_fuso: "America/Manaus",
+  devolvido_cents: 0,
 };
 
 describe("listMyPackages", () => {

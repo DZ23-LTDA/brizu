@@ -20,6 +20,8 @@ export type MeuPacote = {
   loja_slug: string;
   /** shops.timezone: a validade é o dia da loja */
   loja_fuso: string;
+  /** o que o estabelecimento já devolveu deste pacote (migração 20261124003519) */
+  devolvido_cents: number;
 };
 
 /** Sessões que sobram (nunca negativo). */

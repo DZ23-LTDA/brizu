@@ -39,7 +39,7 @@ function sessao(resposta: Resposta) {
       const registro = { tabela, passos: [] as Array<[string, unknown[]]> };
       chamadas.push(registro);
       const q: Record<string, unknown> = {};
-      for (const m of ["update", "eq", "select"]) {
+      for (const m of ["update", "eq", "neq", "select"]) {
         q[m] = (...args: unknown[]) => {
           registro.passos.push([m, args]);
           return q;
@@ -71,21 +71,31 @@ describe("cancelar pacote vendido", () => {
         passos: [
           ["update", [{ status: "canceled" }]],
           ["eq", ["id", PACOTE]],
+          ["neq", ["status", "canceled"]],
           ["select", ["id"]],
         ],
       },
     ]);
   });
 
+  it("chamada duas vezes: a segunda é recusada e não responde que cancelou", async () => {
+    await expect(cancelar({ data: [{ id: PACOTE }], error: null })).resolves.toEqual({ ok: true });
+    // o filtro do status já não acha a linha
+    await expect(cancelar({ data: [], error: null })).rejects.toThrow("já estava cancelado");
+    expect(
+      chamadas.every((c) => c.passos.some(([m, a]) => m === "neq" && a[1] === "canceled")),
+    ).toBe(true);
+  });
+
   it("sem a política (recepção, profissional, outra loja): nenhuma linha volta e recusa", async () => {
     await expect(cancelar({ data: [], error: null })).rejects.toThrow(
-      "Não foi possível cancelar: o pacote não foi encontrado ou só a gestão da loja pode cancelar.",
+      "Não foi possível cancelar: o pacote já estava cancelado, não foi encontrado ou só a gestão do estabelecimento pode cancelar.",
     );
   });
 
   it("resposta sem linhas (null) também recusa", async () => {
     await expect(cancelar({ data: null, error: null })).rejects.toThrow(
-      "só a gestão da loja pode cancelar",
+      "só a gestão do estabelecimento pode cancelar",
     );
   });
 

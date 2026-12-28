@@ -1297,6 +1297,26 @@ select case when comissoes and gorjetas then 'ok: o profissional leva só as pr�
       from pg_proc p where p.oid = 'public.exportar_dados_do_titular(uuid, text, text)'::regprocedure
   ) t;
 
+-- 258) TRAVA: devolver o valor de um pacote (20261124003519, roteiro item 1.258). Dá ERRO se a tela não alcança as duas funções, se
+--      alguém além dela alcança, se a API lê a tabela, se desfazer não devolve o status do pacote, ou se há devolução de pacote de pé
+--      com o pacote ainda valendo. Tudo certo = uma linha "ok".
+select case when funcoes = 2 and fechada and desfaz and valendo = 0 then 'ok: devolver o pacote'
+            else ('BLOQUEADOR 003519: funcoes=' || funcoes || ' (esperado 2), fechada=' || fechada || ', desfaz=' || desfaz
+                  || ', valendo=' || valendo)::int::text end as resultado
+  from (
+    select (select count(*) from unnest(array['public.brizu_devolucoes_do_pacote(uuid)',
+                                              'public.brizu_devolver_do_pacote(uuid,integer,text,text,uuid,boolean)']) as f(nome)
+             where has_function_privilege('authenticated', to_regprocedure(f.nome), 'EXECUTE')
+               and not has_function_privilege('anon', to_regprocedure(f.nome), 'EXECUTE')
+               and not has_function_privilege('service_role', to_regprocedure(f.nome), 'EXECUTE')) as funcoes,
+           (select bool_and(coalesce(not has_table_privilege(r.papel, to_regclass('private.brizu_devolucoes_do_pacote'), 'SELECT, INSERT, UPDATE, DELETE'), false))
+              from unnest(array['anon', 'authenticated', 'service_role']) as r(papel)) as fechada,
+           coalesce((select p.prosrc ~ 'status_antes' from pg_proc p where p.oid = to_regprocedure('public.brizu_desfazer_devolucao(uuid)')), false) as desfaz,
+           (select count(*) from private.brizu_devolucoes_do_pacote x
+              join private.brizu_devolucoes_de_balcao d on d.id = x.devolucao_id and d.desfeita_em is null
+              join public.client_packages cp on cp.id = x.client_package_id and cp.status <> 'canceled') as valendo
+  ) passo258;
+
 -- 260) TRAVA: os dados de quem excluiu a conta (20261124003521, roteiro item 1.260). Dá ERRO se um gatilho falta, se alguém além do
 --      banco alcança uma tabela à parte, ou se a conclusão não apaga os dados do profissional. Tudo certo = uma linha "ok".
 select case when gatilhos = 3 and abertas = 0 and apaga

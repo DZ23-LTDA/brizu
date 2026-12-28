@@ -36,6 +36,7 @@ const PACOTE = {
   loja: "Studio Prova",
   loja_slug: "prova",
   loja_fuso: "America/Manaus",
+  devolvido_cents: 0,
 };
 
 afterEach(() => {
@@ -53,6 +54,13 @@ describe("/app/pacotes", () => {
     expect(screen.getByText("3 sessões restantes")).toBeTruthy();
     expect(screen.getByText("Ativo")).toBeTruthy();
     expect(screen.getByText("Vence em 12/01/2099")).toBeTruthy();
+  });
+
+  it("cancelado com devolução: diz quanto voltou, e não promete sessão", async () => {
+    mocks.listar.mockResolvedValue([{ ...PACOTE, status: "canceled", devolvido_cents: 7000 }]);
+    render(<Pagina />);
+    expect((await screen.findByText(/com devolução de/)).textContent).toMatch(/R\$\s70,00/);
+    expect(screen.queryByText(/sessões restantes/)).toBeNull();
   });
 
   it("ativo com a validade passada aparece como Vencido", async () => {

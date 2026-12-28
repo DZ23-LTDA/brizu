@@ -85,6 +85,8 @@ export const SH_PERMITIDOS = new Map([
     "ok: ficha gravar e anonimizar concorrência",
   ],
   ["tests/sql/profissional-conta-concorrencia.sh", "ok: conta do profissional concorrência"],
+  // devolver o valor de um pacote junto com quem o usa (20261124003519)
+  ["tests/sql/devolver-o-pacote-concorrencia.sh", "ok: devolver o pacote concorrência"],
   // concluir a exclusão de quem atendia junto com a agenda (20261124003521)
   ["tests/sql/dados-de-quem-saiu-concorrencia.sh", "ok: dados de quem saiu concorrência"],
   // duas ativações com uma vaga só no plano (20261124003335)

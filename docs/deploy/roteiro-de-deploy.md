@@ -2486,6 +2486,18 @@ de cliente não sai.
 - **Depois:** o passo 249 do pós-voo tem de dar "ok". **ACL do corte:** não muda.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003511-desfaz-comissoes-na-exportacao.sql`, ANTES do da 003483. Nenhum dado muda.
 
+### 1.258 Devolver o valor de um pacote (migração 003519)
+
+A dona e a sócia devolvem o valor de um pacote vendido, em Pacotes vendidos, "Pagamento". A tela sugere o que foi pago menos as
+sessões usadas ao preço da sessão; outro valor pede motivo. Devolver cancela o pacote. Horário em aberto marcado com ele segura a
+devolução. O cliente vê em Meus pacotes quanto voltou.
+
+- **Ordem:** depois da 003494, e a migração ANTES do app novo. A tela aberta desde antes continua funcionando.
+- **Depois:** o passo 258 do pós-voo tem de dar "ok".
+- **ACL do corte:** muda (duas rotinas novas). Regere na Etapa 4.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003519-desfaz-devolver-o-pacote.sql`, ANTES do da 003494
+  e do da 003465. As devoluções já feitas continuam no livro, e os pacotes delas continuam cancelados.
+
 ### 1.260 Dados do profissional que excluiu a conta (migração 003521)
 
 Concluir a exclusão de quem atendia passa a apagar nome, especialidade e foto da ficha, e a tratar os horários futuros. Dentro do

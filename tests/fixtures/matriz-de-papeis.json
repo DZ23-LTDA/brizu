@@ -349,6 +349,15 @@
       "permitido": ["dona", "dona_socia"]
     },
     {
+      "acao": "devolver_o_pacote",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/devolver-o-pacote.sql"],
+      "regra": "Devolver o valor de um pacote vendido, que é cancelado junto (brizu_devolver_do_pacote, brizu_dona_da_loja, 20261124003519): as mesmas duas que devolvem a comanda. A gestão lê o que já voltou (brizu_devolucoes_do_pacote), sem a conta.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
       "acao": "ver_devolucoes_da_comanda",
       "item": 1,
       "rodada": 2,

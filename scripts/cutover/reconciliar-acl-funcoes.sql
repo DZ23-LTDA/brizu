@@ -378,6 +378,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_destino_da_chave_google(uuid,uuid) FROM P
 GRANT EXECUTE ON ROUTINE public.brizu_destino_da_chave_google(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_devolucoes_da_comanda(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_devolucoes_da_comanda(uuid) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_devolucoes_do_pacote(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_devolucoes_do_pacote(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_devolucoes_que_falharam(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_devolucoes_que_falharam(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_devolve_sessao_de_pacote_ao_cancelar() FROM PUBLIC, anon, authenticated, service_role;
@@ -385,6 +387,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_devolver_ao_ar(uuid,text) FROM PUBLIC, an
 GRANT EXECUTE ON ROUTINE public.brizu_devolver_ao_ar(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_devolver_conta_pela_plataforma(uuid,text[],text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_devolver_conta_pela_plataforma(uuid,text[],text) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_devolver_do_pacote(uuid,integer,text,text,uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_devolver_do_pacote(uuid,integer,text,text,uuid,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_devolver_gorjeta(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_devolver_gorjeta(uuid,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_devolver_no_balcao(uuid,integer,text,text,uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;

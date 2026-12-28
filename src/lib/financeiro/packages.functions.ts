@@ -270,11 +270,13 @@ export const cancelClientPackage = createServerFn({ method: "POST" })
       .from("client_packages")
       .update({ status: "canceled" })
       .eq("id", data.clientPackageId)
+      // já cancelado (à mão ou por uma devolução): a segunda chamada não acha linha, e é recusada
+      .neq("status", "canceled")
       .select("id");
     if (error) throw error;
     if (!gravados || gravados.length === 0) {
       throw new Error(
-        "Não foi possível cancelar: o pacote não foi encontrado ou só a gestão da loja pode cancelar.",
+        "Não foi possível cancelar: o pacote já estava cancelado, não foi encontrado ou só a gestão do estabelecimento pode cancelar.",
       );
     }
     return { ok: true };
