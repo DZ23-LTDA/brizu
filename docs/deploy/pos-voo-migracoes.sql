@@ -1980,3 +1980,35 @@ select case when count(*) = 1 then 'ok: avisos de fim do teste'
   from pg_constraint
  where conrelid = 'public.brizu_lembretes_cobranca'::regclass and conname = 'brizu_lembretes_cobranca_tipo_check'
    and pg_get_constraintdef(oid) ~ 'teste_em_3_dias.*teste_em_1_dia.*teste_terminou';
+
+-- 149) TRAVA: a vitrine e a reserva online seguem a regra do plano (20261124003410). Dá ERRO e mostra quem ainda decide por
+--      plan_status = 'active'. Tudo certo = uma linha "ok".
+select case when erradas is null then 'ok: vitrine e reserva seguem a regra do plano'
+            else ('BLOQUEADOR vitrine: ' || erradas)::int::text end as resultado
+  from (
+    select string_agg(x.nome, ', ') as erradas from (
+      select n.nspname || '.' || p.proname as nome
+        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where n.nspname in ('public', 'private') and p.prokind = 'f'
+         and p.prosrc ~ 'plan_status\s*(=|<>|!=|IS DISTINCT FROM|IS NOT DISTINCT FROM)\s*''active'''
+         and n.nspname || '.' || p.proname <> 'public.shop_ready_for_bookings'
+      union all
+      select n.nspname || '.' || c.relname
+        from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname in ('public', 'dz23_public_projection') and c.relkind in ('v', 'm')
+         and pg_get_viewdef(c.oid) ~ 'plan_status = ''active'''
+      union all
+      select 'private.brizu_atende_online sem anon'
+       where not coalesce(has_function_privilege('anon', to_regprocedure('private.brizu_atende_online(uuid)'), 'EXECUTE'), false)
+    ) x
+  ) passo149;
+
+-- 149b) TRAVA: a prontidão foi regravada depois da 20261124003410. Dá ERRO com quantos estabelecimentos faltam: com o app
+--      ainda parado, repita `select public.brizu_reavaliar_prontidao(2000);` até devolver 0. Tudo certo = "ok".
+select case when faltam = 0 then 'ok: prontidão regravada'
+            else ('BLOQUEADOR prontidão: faltam ' || faltam)::int::text end as resultado
+  from (
+    select count(*) as faltam
+      from public.shops s left join private.brizu_prontidao_loja pr on pr.shop_id = s.id
+     where pr.shop_id is null or pr.reavaliar_em <= now()
+  ) passo149b;

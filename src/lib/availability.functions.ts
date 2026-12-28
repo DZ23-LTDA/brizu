@@ -62,7 +62,7 @@ export const getPublicAvailability = createServerFn({ method: "POST" })
       liberadoPeloLimite(data.shopId),
       supabaseAdmin
         .from("shops")
-        .select("business_type, marketplace_visible, plan_status, bookings_enabled, timezone")
+        .select("business_type, marketplace_visible, bookings_enabled, timezone")
         .eq("id", data.shopId)
         .maybeSingle(),
       supabaseAdmin.rpc("dz23_shop_ready_for_booking", {
@@ -104,7 +104,6 @@ export const getPublicAvailability = createServerFn({ method: "POST" })
       ready !== true ||
       !belongsToVertical(CURRENT_VERTICAL, businessType) ||
       shop?.marketplace_visible !== true ||
-      shop?.plan_status !== "active" ||
       shop?.bookings_enabled !== true ||
       serviceResult.error ||
       (data.serviceId && !service)

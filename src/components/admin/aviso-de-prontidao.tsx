@@ -155,7 +155,7 @@ export function AvisoDeProntidao({
             Falta {faltas.length === 1 ? "1 item" : `${faltas.length} itens`}.{" "}
             {soCausaDeServico
               ? "Enquanto isso, esses serviços não aparecem no link público nem na Sofia."
-              : "Enquanto isso, o link público responde “ainda não está recebendo agendamentos”."}
+              : "Enquanto isso, o link público responde “agendamento online indisponível no momento”."}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-2">

@@ -478,14 +478,15 @@ function ContatoDireto({ profile }: { profile: BarberCatalogProfile }) {
   if (!contato.whatsapp && !contato.telefone && !contato.rota) {
     return (
       <p className="mt-3 text-sm leading-6 text-muted-foreground">
-        Este estabelecimento ainda não recebe agendamentos online pelo Brizu.
+        O agendamento online está indisponível no momento.
       </p>
     );
   }
   return (
     <div className="mt-4 space-y-3">
       <p className="text-sm leading-6 text-muted-foreground">
-        Fale direto com o estabelecimento para marcar seu horário:
+        O agendamento online está indisponível no momento. Fale direto com o estabelecimento para
+        marcar seu horário:
       </p>
       {contato.whatsapp ? (
         <Button asChild className="w-full bg-gold text-gold-foreground hover:bg-gold/90">

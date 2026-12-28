@@ -35,7 +35,6 @@ const loja = (
   logo_url,
   cover_url,
   marketplace_visible: visivel,
-  plan_status: "active",
 });
 const montar = (...shops: Array<ReturnType<typeof loja>>) => {
   m.admin = { ...makeSupabaseMock({ shops }, { gravar: true }), storage: {} };

@@ -15,7 +15,7 @@ interface PublicBookingLinkProps {
   compact?: boolean;
   /**
    * `false` quando o perfil ainda não está publicado ("Aparecer no marketplace"
-   * desligado ou plano inativo): o link existe, mas abre "não encontrado" até lá.
+   * desligado): o link existe, mas abre "não encontrado" até lá.
    * Aproximação do filtro da projeção pública (que também exige claim_status
    * 'claimed', o padrão de toda loja). Loja vinda de pré-cadastro reivindicado sai
    * da projeção de lojas, mas o perfil do pré-cadastro usa o mesmo slug, então o
@@ -94,7 +94,7 @@ export function PublicBookingLink({
       {!publicado && (
         <p className="w-full text-xs text-status-aviso-fg" role="status">
           Sua página ainda não está publicada: o link só abre depois que você ligar “Aparecer no
-          marketplace” em Ajustes e o plano estiver ativo.
+          marketplace” em Ajustes.
         </p>
       )}
     </div>

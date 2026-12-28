@@ -552,7 +552,7 @@ function ConfiguracoesGerais() {
          * `shop_ready_for_bookings` passou a dizer ready=true, o aviso de
          * prontidão do painel desapareceu — e `marketplace_visible` continuou
          * **false**, então a loja seguiu fora de `marketplace_shops` e o link
-         * público respondeu "ainda não está recebendo agendamentos".
+         * público respondeu "agendamento online indisponível no momento".
          *
          * O dono acabou de fazer tudo certo e o produto o contradisse.
          *
@@ -1280,7 +1280,7 @@ function ConfiguracoesGerais() {
                 rotuladoPor="rotulo-do-link-publico"
                 slug={shop.slug}
                 shopName={shop.name ?? undefined}
-                publicado={shop.marketplace_visible === true && shop.plan_status === "active"}
+                publicado={shop.marketplace_visible === true}
               />
             </div>
           </Card>

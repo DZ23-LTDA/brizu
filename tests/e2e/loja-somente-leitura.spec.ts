@@ -148,7 +148,7 @@ test("loja só leitura: a equipe lê e só abre o caixa, o visitante não agenda
       { timeout: 60_000 },
     );
     await expect(
-      vitrine.getByText("Esta empresa ainda não está recebendo agendamentos online."),
+      vitrine.getByText("O agendamento online está indisponível no momento."),
     ).toBeVisible();
     await expect(vitrine.getByText("Corte E2E Leitura")).toHaveCount(0);
     // o fluxo inteiro rodou: o executor só aceita o banco com esta marca

@@ -6,8 +6,8 @@ import { createOptimizedSignedImageUrlMap } from "@/lib/media/storage-image-deli
  * SEGURANÇA: o bucket `shop-assets` é privado. Os signed URLs gerados aqui
  * só são liberados quando o path solicitado é EXATAMENTE igual ao
  * `logo_url`/`cover_url` registrado em `public.shops` para uma loja que está
- * publicamente visível no marketplace (`marketplace_visible = true` e
- * `plan_status = 'active'`) E o arquivo é DESTA loja. Conhecer um path válido não é
+ * publicamente visível no marketplace (`marketplace_visible = true`; o perfil
+ * grátis fica no ar com qualquer plano) E o arquivo é DESTA loja. Conhecer um path válido não é
  * suficiente: o relacionamento precisa existir no banco, e gravar como logo o arquivo
  * de outra loja (inclusive de uma oculta) não o torna público (R64).
  */
@@ -67,7 +67,6 @@ async function filterPubliclyAuthorizedPaths(paths: string[]): Promise<string[]>
       .from("shops")
       .select("id, slug, logo_url, cover_url")
       .eq("marketplace_visible", true)
-      .eq("plan_status", "active")
       .or(
         // Match exato em logo_url OU cover_url
         [

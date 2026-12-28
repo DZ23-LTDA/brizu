@@ -3474,6 +3474,20 @@ estabelecimento. Saem na rotina de cobrança, que já existe: não há agendamen
   tem de ser 0. Quem já está nos últimos 3 dias do teste recebe o aviso na primeira rodada.
 - **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003399-desfaz-lembretes-do-fim-do-teste.sql`.
 
+### 1.149 Vitrine e reserva seguem a regra do plano (migração 003410, R64)
+
+Quem estava em atraso dentro do período pago, ou com plano concedido pela plataforma, sumia da busca e recusava reserva
+mesmo com o plano valendo: doze funções e nove visões exigiam `plan_status = 'active'`. Agora todas perguntam à regra do
+plano. Não muda o que a dona decidiu: na carência e depois dela, a página fica no ar e o agendamento online fica pausado.
+
+- **Ordem:** depois da 003150, da 003333 e da 003352. O app pode vir antes ou depois.
+- **Se parar com "o trecho esperado não está uma vez em":** a definição em vigor não é a do repositório. Nada foi mudado;
+  confira quem a alterou antes de seguir.
+- **Depois:** passos 149 e 149b do `pos-voo-migracoes.sql` têm de terminar em `ok`. A migração invalida a prontidão gravada.
+  Com o app ainda parado, rode `select public.brizu_reavaliar_prontidao(2000);` até devolver 0. Sem isso a busca faz a conta de
+  cada estabelecimento até a rotina de 15 minutos regravar: com 10 mil, 18 s em vez de 1,5 s.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003410-desfaz-vitrine-segue-a-regra-do-plano.sql`.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

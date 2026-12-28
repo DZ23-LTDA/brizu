@@ -399,6 +399,8 @@ const USUARIO = new Map([
   ["tests/sql/aceite-dos-termos.sql", "supabase_admin"],
   // prontidao-para-a-gestao: o que falta só para a gestão do estabelecimento (20261124003546)
   ["tests/sql/prontidao-para-a-gestao.sql", "supabase_admin"],
+  // vitrine-segue-a-regra-do-plano: atraso no período pago atende online; carência e vencido, só a página (20261124003410, R64)
+  ["tests/sql/vitrine-segue-a-regra-do-plano.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,
   // R24), a matriz em tests/fixtures/matriz-de-papeis.json, via authenticator
   ["tests/sql/matriz-de-papeis.sql", "supabase_admin"],

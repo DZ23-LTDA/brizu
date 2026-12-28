@@ -11,7 +11,7 @@
 --      prazo vencido, a linha invalidada ou sem linha, a função (o valor exato);
 --   5) o prazo: o menor instante futuro entre teste, plano pago, carência de 3 dias e concessão; sem
 --      nenhum, o teto de 1 dia a 1 dia e meio;
---   6) a view inteira continua com o booking_enabled de antes (a expressão antiga, perfil a perfil);
+--   6) a view inteira: o booking_enabled é a função exata, perfil a perfil, sem olhar plan_status (20261124003410);
 --   7) as cidades da vitrine, como o anônimo chama, e mais de 1.000 delas numa resposta só.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste.
 BEGIN;
@@ -206,7 +206,7 @@ SELECT pg_temp.confere(current_setting('brizu_teste.a')::uuid, false, 'loja ocul
 UPDATE public.shops SET marketplace_visible = true WHERE id = current_setting('brizu_teste.a')::uuid;
 SELECT pg_temp.confere(current_setting('brizu_teste.a')::uuid, true, 'loja visível');
 UPDATE public.shops SET plan_status = 'past_due' WHERE id = current_setting('brizu_teste.a')::uuid;
-SELECT pg_temp.confere(current_setting('brizu_teste.a')::uuid, false, 'plano atrasado');
+SELECT pg_temp.confere(current_setting('brizu_teste.a')::uuid, false, 'plano atrasado, sem vencimento');
 UPDATE public.shops SET plan_status = 'active' WHERE id = current_setting('brizu_teste.a')::uuid;
 SELECT pg_temp.confere(current_setting('brizu_teste.a')::uuid, true, 'plano ativo');
 UPDATE public.shops SET address = NULL, city = NULL WHERE id = current_setting('brizu_teste.a')::uuid;
@@ -412,7 +412,7 @@ BEGIN
   PERFORM pg_temp.confere(v_a, public.dz23_shop_ready_for_booking(v_a), 'prazo');
 END $$;
 
--- ===== 6) a view inteira: o booking_enabled de antes, perfil a perfil =====
+-- ===== 6) a view inteira: o booking_enabled da função exata, perfil a perfil =====
 DO $$
 BEGIN
   IF EXISTS (
@@ -423,20 +423,20 @@ BEGIN
              CASE WHEN v.source_kind = 'SHOP'
                   THEN (s.bookings_enabled = true) AND public.dz23_shop_ready_for_booking(s.id)
                   ELSE (v.shop_id IS NOT NULL) AND (s.bookings_enabled = true) AND (s.marketplace_visible = true)
-                       AND (s.plan_status = 'active') AND public.dz23_shop_ready_for_booking(s.id)
+                       AND public.dz23_shop_ready_for_booking(s.id)
              END)) THEN
-    RAISE EXCEPTION 'booking_enabled da view diferente da expressão de antes';
+    RAISE EXCEPTION 'booking_enabled da view diferente da função exata';
   END IF;
   IF EXISTS (
     SELECT id FROM public.marketplace_shops
     EXCEPT
     SELECT id FROM public.shops
-     WHERE marketplace_visible = true AND plan_status = 'active' AND public.dz23_shop_ready_for_booking(id)) OR EXISTS (
+     WHERE marketplace_visible = true AND public.dz23_shop_ready_for_booking(id)) OR EXISTS (
     SELECT id FROM public.shops
-     WHERE marketplace_visible = true AND plan_status = 'active' AND public.dz23_shop_ready_for_booking(id)
+     WHERE marketplace_visible = true AND public.dz23_shop_ready_for_booking(id)
     EXCEPT
     SELECT id FROM public.marketplace_shops) THEN
-    RAISE EXCEPTION 'marketplace_shops diferente do filtro de antes';
+    RAISE EXCEPTION 'marketplace_shops diferente da função exata';
   END IF;
 END $$;
 

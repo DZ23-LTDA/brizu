@@ -815,7 +815,7 @@ function BookingWizard() {
         setShopError({
           tipo: "indisponivel",
           mensagem:
-            "Esta empresa ainda não está recebendo agendamentos online. Fale direto com o estabelecimento.",
+            "O agendamento online está indisponível no momento. Fale direto com o estabelecimento.",
           ...(contato
             ? { contato: { whatsapp: contato.whatsapp, telefone: contato.telefone } }
             : {}),
@@ -857,7 +857,7 @@ function BookingWizard() {
         setShopError({
           tipo: "indisponivel",
           mensagem:
-            "Esta empresa ainda não está recebendo agendamentos online. Fale direto com o estabelecimento.",
+            "O agendamento online está indisponível no momento. Fale direto com o estabelecimento.",
           contato: { whatsapp: contato.whatsapp, telefone: contato.telefone },
         });
         setShopLoading(false);

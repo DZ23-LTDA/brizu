@@ -34,7 +34,6 @@ function loja(id: string, extra: Partial<LojaLida> = {}): LojaLida {
     id,
     business_type: "barbearia",
     marketplace_visible: true,
-    plan_status: "active",
     bookings_enabled: true,
     timezone: "America/Sao_Paulo",
     ...extra,
@@ -113,7 +112,6 @@ describe("tem horário: o que a resposta leva", () => {
 describe("tem horário: só loja que a vitrine pode agendar", () => {
   it.each([
     ["oculta", { marketplace_visible: false }],
-    ["sem plano ativo", { plan_status: "canceled" }],
     ["sem agendamento", { bookings_enabled: false }],
     ["de outra vertical", { business_type: "estetica" }],
   ])("loja %s: sem horário, sem motor", async (_nome, extra) => {

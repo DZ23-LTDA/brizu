@@ -414,7 +414,7 @@ function AdminDashboard() {
                     rotuladoPor="titulo-da-vitrine"
                     slug={shop.slug}
                     shopName={shop.name ?? undefined}
-                    publicado={shop.marketplace_visible === true && shop.plan_status === "active"}
+                    publicado={shop.marketplace_visible === true}
                   />
                 ) : (
                   <Skeleton className="h-10 w-full" />

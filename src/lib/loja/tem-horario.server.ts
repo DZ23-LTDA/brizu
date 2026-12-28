@@ -48,7 +48,6 @@ export type LojaLida = {
   id: string;
   business_type: string | null;
   marketplace_visible: boolean | null;
-  plan_status: string | null;
   bookings_enabled: boolean | null;
   timezone: string | null;
 };
@@ -187,7 +186,6 @@ export function criarConsultaTemHorario(deps: Dependencias) {
       (l) =>
         aLer.includes(l.id) &&
         l.marketplace_visible === true &&
-        l.plan_status === "active" &&
         l.bookings_enabled === true &&
         deps.daVertical(l.business_type),
     );
@@ -292,7 +290,7 @@ export function dependenciasReais(): Dependencias {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const { data, error } = await supabaseAdmin
         .from("shops")
-        .select("id, business_type, marketplace_visible, plan_status, bookings_enabled, timezone")
+        .select("id, business_type, marketplace_visible, bookings_enabled, timezone")
         .in("id", ids);
       if (error) throw new Error("tem_horario_lojas_falhou");
       return (data ?? []) as LojaLida[];
