@@ -91,22 +91,25 @@ describe("finalidade do envio de WhatsApp", () => {
     );
   });
 
-  it("a primitiva da Evolution (sendText por instância) só serve à conta: o código de acesso e o aviso de resgate", () => {
+  it("a primitiva da Evolution (sendText por instância) só serve à conta: o código de acesso e os avisos de resgate e de saída do segundo fator", () => {
     // o OTP é de LOGIN (conta, não loja): transacional por natureza, sem loja nem
-    // cliente para o portão. O aviso de resgate (20261124003445) também: vai ao número da própria conta, pela
-    // instância da plataforma. Qualquer outro uso da primitiva quebra aqui.
+    // cliente para o portão. Os avisos de resgate (20261124003445) e de saída do segundo fator (20261124003538)
+    // também: vão ao número da própria conta, pela instância da plataforma. Qualquer outro uso quebra aqui.
     const usaPrimitiva =
       /\{[^}]*\bsendText\b[^}]*\}\s*=\s*await import\("@\/lib\/atendimento\/evolution\.server"\)|import \{[^}]*\bsendText\b[^}]*\} from "@\/lib\/atendimento\/evolution\.server"/;
     const quem = FONTES.filter((f) => !DEFINICOES.has(f.caminho) && usaPrimitiva.test(f.texto)).map(
       (f) => f.caminho,
     );
-    expect(quem).toEqual([
-      "src/lib/conta/auth-otp.functions.ts",
+    const avisosDaConta = [
       "src/lib/conta/resgate.server.ts",
-    ]);
-    expect(FONTES.find((f) => f.caminho === "src/lib/conta/resgate.server.ts")!.texto).toContain(
-      "pareceInstanciaDeLoja(instancia)",
-    );
+      "src/lib/conta/saida-do-fator.server.ts",
+    ];
+    expect(quem.sort()).toEqual(["src/lib/conta/auth-otp.functions.ts", ...avisosDaConta]);
+    for (const caminho of avisosDaConta) {
+      expect(FONTES.find((f) => f.caminho === caminho)!.texto).toContain(
+        "pareceInstanciaDeLoja(instancia)",
+      );
+    }
   });
 
   it("o pedido de avaliação do cron lê o cliente do agendamento (o portão depende dele)", () => {
