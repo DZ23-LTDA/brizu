@@ -106,12 +106,6 @@ function PlansPage() {
 
   return (
     <div className="min-h-screen bg-background text-foreground font-sans selection:bg-gold selection:text-gold-foreground pt-20">
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-[60] focus:bg-gold focus:text-gold-foreground focus:px-4 focus:py-2 focus:rounded-md focus:font-bold"
-      >
-        Pular para o conteúdo
-      </a>
       <PublicHeader />
       {/* no app nativo os planos não são vendidos (src/lib/infra/app-nativo.ts) */}
       <AvisoPlanosNoApp className="mx-auto mt-12 max-w-lg" />

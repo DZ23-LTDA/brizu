@@ -223,12 +223,6 @@ export const Route = createFileRoute("/")({
 function PaginaInicial() {
   return (
     <div className="min-h-screen bg-background text-foreground">
-      <a
-        href="#conteudo"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-gold focus:px-4 focus:py-2 focus:font-bold focus:text-gold-foreground"
-      >
-        Pular para o conteúdo
-      </a>
       <PublicHeader />
       <main id="conteudo">
         <Hero />

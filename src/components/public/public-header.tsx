@@ -1,4 +1,5 @@
 import { Link, useRouterState } from "@tanstack/react-router";
+import { PularParaConteudo } from "@/components/pular-para-conteudo";
 import { Menu, X, Moon, Sun } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
@@ -91,6 +92,7 @@ export function PublicHeader() {
             "bg-background/95 backdrop-blur-md border-b border-border/60 py-3",
       )}
     >
+      <PularParaConteudo />
       <AudienceSwitch className={cn("mb-2", scrolled ? "bg-transparent" : "bg-black/5")} />
 
       <div className="mx-auto flex max-w-7xl items-center justify-between px-4">

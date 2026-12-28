@@ -2,6 +2,7 @@ import { Moon, Phone, Sun } from "lucide-react";
 import { useTheme } from "@/components/theme-context";
 import { useHydrated } from "@/hooks/use-hydrated";
 import { LogoMarca } from "@/components/logo-marca";
+import { PularParaConteudo } from "@/components/pular-para-conteudo";
 import { abrirPreferenciasDeCookies } from "@/lib/conta/consentimento";
 import { cn } from "@/lib/utils";
 import { iniciais } from "@/lib/loja/vitrine-isolada";
@@ -91,49 +92,52 @@ export function VitrineCabecalho({ loja }: { loja: IdentidadeDaLoja }) {
   );
 
   return (
-    <header className="border-b border-border bg-background pt-[env(safe-area-inset-top)]">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
-        {loja.href ? (
-          <a
-            href={loja.href}
-            className="flex min-w-0 items-center gap-3 rounded-sm hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring any-pointer-coarse:min-h-11"
-          >
-            {marca}
-          </a>
-        ) : (
-          <div className="flex min-w-0 items-center gap-3">{marca}</div>
-        )}
-        <div className="flex shrink-0 items-center gap-2">
-          {loja.whatsapp ? (
+    <>
+      <PularParaConteudo />
+      <header className="border-b border-border bg-background pt-[env(safe-area-inset-top)]">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+          {loja.href ? (
             <a
-              href={loja.whatsapp}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(
-                ALVO,
-                "h-9 w-9 rounded-full border border-border hover:border-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              )}
-              aria-label={`WhatsApp de ${loja.nome} (abre em nova aba)`}
+              href={loja.href}
+              className="flex min-w-0 items-center gap-3 rounded-sm hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring any-pointer-coarse:min-h-11"
             >
-              <LogoMarca marca="whatsapp" />
+              {marca}
             </a>
-          ) : null}
-          {loja.telefone ? (
-            <a
-              href={loja.telefone}
-              className={cn(
-                ALVO,
-                "h-9 w-9 rounded-full border border-border text-muted-foreground hover:border-gold hover:text-gold-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              )}
-              aria-label={`Ligar para ${loja.nome}`}
-            >
-              <Phone className="h-4 w-4" aria-hidden="true" />
-            </a>
-          ) : null}
-          <SelecaoDeTema />
+          ) : (
+            <div className="flex min-w-0 items-center gap-3">{marca}</div>
+          )}
+          <div className="flex shrink-0 items-center gap-2">
+            {loja.whatsapp ? (
+              <a
+                href={loja.whatsapp}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={cn(
+                  ALVO,
+                  "h-9 w-9 rounded-full border border-border hover:border-gold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                )}
+                aria-label={`WhatsApp de ${loja.nome} (abre em nova aba)`}
+              >
+                <LogoMarca marca="whatsapp" />
+              </a>
+            ) : null}
+            {loja.telefone ? (
+              <a
+                href={loja.telefone}
+                className={cn(
+                  ALVO,
+                  "h-9 w-9 rounded-full border border-border text-muted-foreground hover:border-gold hover:text-gold-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                )}
+                aria-label={`Ligar para ${loja.nome}`}
+              >
+                <Phone className="h-4 w-4" aria-hidden="true" />
+              </a>
+            ) : null}
+            <SelecaoDeTema />
+          </div>
         </div>
-      </div>
-    </header>
+      </header>
+    </>
   );
 }
 

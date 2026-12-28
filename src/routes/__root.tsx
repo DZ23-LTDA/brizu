@@ -1,4 +1,5 @@
 import { SCRIPT_MARCA_APP_NATIVO } from "@/lib/infra/app-nativo";
+import { AnuncioPublico } from "@/components/anuncio-publico";
 import {
   agendarReservaDasFontes,
   carregarFontesAdiadas,
@@ -336,6 +337,7 @@ function RootComponent() {
         <AvisoSemConexao />
         {!naAreaLogada && <FaixaDoSuporteSobDemanda />}
         <Outlet />
+        <AnuncioPublico />
         <AvisosSobDemanda richColors position="top-right" containerAriaLabel="Avisos" />
         {/* instalar o app, versão nova e WhatsApp: num momento ocioso, fora da entrada */}
         <EnfeitesSobDemanda />

@@ -65,7 +65,7 @@ export function BookingProgress({
       role="region"
       aria-label="Resumo do agendamento"
       // nos dados não fica preso ao topo: com o teclado aberto cobriria o campo
-      className={`${step === 6 ? "" : "sticky top-0 z-10 "}mb-5 grid grid-cols-2 gap-x-3 gap-y-2 p-3 text-xs text-muted-foreground`}
+      className={`${step === 6 ? "" : "sticky top-0 z-10 [@media(max-height:500px)]:static "}mb-5 grid grid-cols-2 gap-x-3 gap-y-2 p-3 text-xs text-muted-foreground`}
     >
       {profissionalPrimeiro ? (
         <>

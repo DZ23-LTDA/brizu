@@ -31,7 +31,9 @@ function comTema(ui: React.ReactNode) {
 }
 
 function hrefs(container: HTMLElement): string[] {
-  return [...container.querySelectorAll("a")].map((a) => a.getAttribute("href") ?? "");
+  return [...container.querySelectorAll("a")]
+    .map((a) => a.getAttribute("href") ?? "")
+    .filter((h) => h !== "#conteudo");
 }
 
 afterEach(() => sessionStorage.clear());
