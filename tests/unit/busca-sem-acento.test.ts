@@ -61,18 +61,18 @@ describe("busca da vitrine sem acento nem caixa (3115)", () => {
       expect(b).toContain("AND (v_bairro IS NULL OR profile.bairro_busca = v_bairro)");
       expect(b).not.toMatch(/profile\.(city|neighborhood) ILIKE/);
       expect(b).not.toMatch(/services::text ILIKE/);
+      // texto livre e serviço normalizados dos dois lados: aqui o que se pede, no texto gravado (3512) o que se acha
+      expect(b).toContain("private.brizu_normalizar_busca(left(coalesce(_query, ''), 120))");
       expect(b).toContain(
-        "private.brizu_normalizar_busca(profile.services::text) LIKE '%' || args.service || '%'",
+        "v_servico text := private.brizu_normalizar_busca(left(coalesce(_service, ''), 100));",
       );
-      // texto livre normalizado dos dois lados
-      expect(b).toContain(
-        "private.brizu_normalizar_busca(left(coalesce(_query, ''), 120)) AS query",
-      );
-      expect(b).toMatch(/coalesce\(private\.brizu_normalizar_busca\(\s*coalesce\(profile\.name/);
+      expect(b).toContain("private.brizu_buscar_no_texto(v_consulta, v_servico)");
       // as colunas de busca não saem na resposta
-      // (a 3150 tira as duas numa lista, com a chave do cursor)
-      expect(b).toMatch(/to_jsonb\(paged\)\s*-\s*ARRAY\['cidade_busca', 'bairro_busca'/);
+      expect(b).toMatch(/to_jsonb\(profile\)\s*-\s*ARRAY\['cidade_busca', 'bairro_busca'/);
     }
+    const gravado = funcao("private.brizu_refazer_texto_da_busca");
+    expect(gravado).toMatch(/coalesce\(private\.brizu_normalizar_busca\(\s*coalesce\(p\.name/);
+    expect(gravado).toContain("private.brizu_normalizar_busca(p.services::text)");
   });
 
   it("a conferência do dia compara o serviço sem acento", () => {
