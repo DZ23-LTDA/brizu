@@ -98,8 +98,9 @@ BEGIN
   IF (SELECT count(*) FROM private.denuncias_de_perfil WHERE shop_id = v_loja) <> 31 THEN
     RAISE EXCEPTION 'o volume descartou denúncia';
   END IF;
-  IF public.brizu_denunciar_perfil(v_slug, 'golpe', 'grave, depois do volume', NULL, 'tarde')
-       <> '{"ok": true, "em_analise": true}'::jsonb
+  -- em duas instruções: a consulta não vê a linha gravada pela função na mesma instrução
+  v_j := public.brizu_denunciar_perfil(v_slug, 'golpe', 'grave, depois do volume', NULL, 'tarde');
+  IF v_j <> '{"ok": true, "em_analise": true}'::jsonb
      OR NOT EXISTS (SELECT 1 FROM private.denuncias_de_perfil WHERE texto = 'grave, depois do volume') THEN
     RAISE EXCEPTION 'a denúncia depois do volume sumiu';
   END IF;
