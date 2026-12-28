@@ -4080,7 +4080,7 @@ celular. Os dois caem em Pedidos LGPD, com prazo de 15 dias.
 Além de apagar, a pessoa sem conta pode pedir para corrigir um dado, na página ou no balcão. A gestão corrige pelo próprio pedido, só nos
 campos marcados, e ele fica respondido. Vale também com o plano vencido, sem liberar a edição da ficha.
 
-- **Ordem:** depois da 003392, da 003480 e da 003507, e antes do app. O app antigo continua funcionando.
+- **Ordem:** depois da 003392, da 003480, da 003507 e da 003538, e antes do app. O app antigo continua funcionando.
 - **Depois da migração:** o passo 219 do `pos-voo-migracoes.sql` responde "ok".
 - **Telefone:** só muda para quem foi visto pessoalmente ou mostrou documento. Em ficha com conta, telefone e e-mail só mudam pela pessoa.
 - **ACL do corte:** muda (duas funções novas, duas com parâmetros novos); o `reconciliar-acl-funcoes.sql` deste commit já as traz.

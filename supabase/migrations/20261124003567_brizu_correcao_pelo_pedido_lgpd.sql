@@ -8,7 +8,7 @@
 -- Trocar o telefone, ou corrigir pedido que veio da página, exige ver a pessoa ou um documento. Em ficha com conta, telefone e
 -- e-mail só mudam pela própria pessoa.
 -- Só o pedido de exclusão termina em dados apagados, e só os outros terminam em 'atendido': é um CHECK, vale para qualquer caminho.
--- Ordem: depois da 20261124003480 (usa a lista e a rotina da plataforma) e ANTES do app. O app antigo continua funcionando.
+-- Ordem: depois da 20261124003480 (usa a lista e a rotina da plataforma) e da 20261124003538 (move a do pedido na conta), e ANTES do app. O app antigo continua funcionando.
 -- Roteiro: item 1.219. Rollback: docs/deploy/rollback/20261124003567-desfaz-correcao-pelo-pedido.sql.
 BEGIN;
 
