@@ -6405,3 +6405,15 @@ estabelecimento). A tela passa a dizer isso e a pedir confirmação com o númer
 - **ACL do corte:** regerada; entra `brizu_campanha_publico`.
 - **Voltar atrás:** o app primeiro (junto com o `reconciliar-acl-funcoes.sql` da versão anterior), depois
   `docs/deploy/rollback/20261124003630-desfaz-publico-da-campanha.sql`.
+
+### 1.277 Cupom não fiscal em PDF, com um só corpo de dados (migração 003609)
+
+O recibo da equipe e o do cliente passam a sair do mesmo corpo de dados, e os dois ganham "Baixar PDF" e "Compartilhar
+PDF" em A4, 80 mm e 58 mm. O da equipe leva só o primeiro nome do cliente; a recepção continua só no dia.
+
+- **Ordem:** depois da 003430, 003479, 003496 e 003517, e a migração ANTES do app novo. O app antigo continua funcionando:
+  as duas funções que ele usa no recibo ficam.
+- **Depois:** os passos 255 e 277 do pós-voo têm de dar "ok".
+- **ACL do corte:** entra `brizu_cupom_da_comanda`.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003609-desfaz-cupom-da-comanda.sql`, ANTES dos
+  desfazeres da 003517 e da 003496.

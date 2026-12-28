@@ -476,6 +476,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_dar_adiantamento(uuid,uuid,integer,text,u
 GRANT EXECUTE ON ROUTINE public.brizu_dar_adiantamento(uuid,uuid,integer,text,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_decidir_folga(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_decidir_folga(uuid,boolean) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_cupom_da_comanda(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_cupom_da_comanda(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_definir_canal_de_aviso(text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_definir_canal_de_aviso(text,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_definir_chaves_do_profissional(uuid,boolean,boolean,boolean,boolean) FROM PUBLIC, anon, authenticated, service_role;

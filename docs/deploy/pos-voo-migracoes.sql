@@ -3094,7 +3094,9 @@ select case when d like '%brizu_gorjetas%' and d like '%brizu_formas_da_receita%
             then 'ok: recibo do cliente com formas e gorjeta'
             else ('BLOQUEADOR recibo sem formas ou gorjeta: tamanho=' || length(d))::int::text
        end as resultado
-  from (select coalesce(pg_get_functiondef(to_regprocedure('public.brizu_meu_recibo(uuid)')), '') as d) passo255;
+  from (select coalesce(pg_get_functiondef(to_regprocedure('public.brizu_meu_recibo(uuid)')), '')
+            -- desde a 003609 os dados moram no corpo único
+            || coalesce(pg_get_functiondef(to_regprocedure('private.brizu_cupom_dados(uuid)')), '') as d) passo255;
 
 -- 256) denunciar este perfil (20261124003466, roteiro item 1.206). Certo = "ok".
 select case when f is not null
@@ -4052,3 +4054,27 @@ select case when liga and servidor and not api then 'ok: a resposta automática 
            bool_or(has_function_privilege('authenticated', f, 'EXECUTE') or has_function_privilege('anon', f, 'EXECUTE')) as api
       from unnest(array['public.brizu_resposta_automatica(uuid,text)', 'public.brizu_resposta_automatica_vale(uuid,uuid)']) as f
   ) passo645;
+
+-- 277) TRAVA: um só corpo de dados do cupom, com a porta da equipe e a do cliente (20261124003609, roteiro item
+--      1.277). Certo = "ok".
+select case when equipe and not anonimo and existe and not corpo and usa_corpo
+            then 'ok: cupom com corpo único e duas portas'
+            else ('BLOQUEADOR cupom: equipe=' || equipe || ' anonimo=' || anonimo || ' corpo_existe=' || existe || ' corpo_aberto=' || corpo
+                  || ' portas_no_corpo=' || usa_corpo)::int::text
+       end as resultado
+  from (
+    select coalesce(has_function_privilege('authenticated', to_regprocedure('public.brizu_cupom_da_comanda(uuid)'),
+                    'EXECUTE'), false) as equipe,
+           coalesce(has_function_privilege('anon', to_regprocedure('public.brizu_cupom_da_comanda(uuid)'), 'EXECUTE'),
+                    false) as anonimo,
+           to_regprocedure('private.brizu_cupom_dados(uuid)') is not null as existe,
+           coalesce(has_function_privilege('authenticated', to_regprocedure('private.brizu_cupom_dados(uuid)'), 'EXECUTE')
+                    or has_function_privilege('anon', to_regprocedure('private.brizu_cupom_dados(uuid)'), 'EXECUTE')
+                    or has_function_privilege('service_role', to_regprocedure('private.brizu_cupom_dados(uuid)'), 'EXECUTE'),
+                    false) as corpo,
+           coalesce(pg_get_functiondef(to_regprocedure('public.brizu_cupom_da_comanda(uuid)')) like '%brizu_cupom_dados%'
+                    and pg_get_functiondef(to_regprocedure('public.brizu_meu_recibo(uuid)')) like '%brizu_cupom_dados%'
+                    and pg_get_functiondef(to_regprocedure('public.brizu_meu_recibo(uuid)')) like '%agendado_por = auth.uid()%'
+                    and pg_get_functiondef(to_regprocedure('public.brizu_meu_recibo(uuid)')) like '%brizu_sessao_ve%',
+                    false) as usa_corpo
+  ) passo277;

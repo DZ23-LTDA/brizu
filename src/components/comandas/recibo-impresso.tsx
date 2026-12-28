@@ -5,6 +5,7 @@ import { formatarCnpj } from "@/lib/comum/cnpj";
 import { formatCents, formatDateBR, formatTimeBR } from "@/lib/comum/format";
 import { NAO_E_NOTA_FISCAL } from "@/lib/comum/nota-fiscal";
 import {
+  cupomDoRecibo,
   NOTA_DA_GORJETA,
   precoDeCada,
   textoDoRecibo,
@@ -98,21 +99,22 @@ export function ReciboImpresso({
     </>
   );
 
+  const escrito = {
+    estabelecimento,
+    razaoSocial,
+    cnpj,
+    comanda,
+    linhas,
+    fechamento,
+    emissao,
+    doRamo,
+  };
   return (
     <CupomImpresso
       titulo="Recibo"
-      texto={() =>
-        textoDoRecibo({
-          estabelecimento,
-          razaoSocial,
-          cnpj,
-          comanda,
-          linhas,
-          fechamento,
-          emissao,
-          doRamo,
-        })
-      }
+      texto={() => textoDoRecibo(escrito)}
+      // o nome do arquivo não leva dado de ninguém
+      pdf={{ nome: `cupom-${comanda.id.slice(0, 8)}.pdf`, cupom: () => cupomDoRecibo(escrito) }}
     >
       {cupom}
     </CupomImpresso>

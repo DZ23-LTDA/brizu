@@ -19635,6 +19635,10 @@ export type Database = {
         Args: { _shop_id: string; _user_id: string }
         Returns: boolean
       }
+      brizu_cupom_da_comanda: {
+        Args: { _comanda_id: string }
+        Returns: Json
+      }
       brizu_emitente_da_comanda: {
         Args: { _comanda_id: string }
         Returns: Json

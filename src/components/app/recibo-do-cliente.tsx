@@ -1,9 +1,10 @@
 /** Botão "Recibo do atendimento" no histórico do cliente, com o recibo em janela. */
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Loader2, ReceiptText } from "lucide-react";
+import { ReceiptText } from "lucide-react";
 
 import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { MontandoRecibo } from "@/components/comandas/montando-recibo";
 import { ReciboImpresso } from "@/components/comandas/recibo-impresso";
 import { Button } from "@/components/ui/button";
 import {
@@ -62,12 +63,7 @@ function Conteudo({ agendamentoId }: { agendamentoId: string }) {
     );
   }
   if (!leitura.data) {
-    return (
-      <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-        Montando o recibo…
-      </p>
-    );
+    return <MontandoRecibo semConexao={leitura.isPaused} />;
   }
   const { recibo, emitidoEm } = leitura.data;
   if (!recibo) {

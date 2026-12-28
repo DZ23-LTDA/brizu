@@ -54,7 +54,6 @@ import { EscolherAtendimento } from "@/components/comandas/escolher-atendimento"
 import { ComprovanteDaEquipe } from "@/components/agenda/comprovante-da-equipe";
 import { DevolucoesDaComanda } from "@/components/comandas/devolucoes-da-comanda";
 import { ReciboDaComanda } from "@/components/comandas/recibo-da-comanda";
-import { comandaDoRecibo } from "@/lib/financeiro/recibo-da-comanda";
 import { AbrirOCaixa } from "@/components/caixa/abrir-o-caixa";
 import { CaixaFechadoNaComanda } from "@/components/caixa/caixa-fechado-na-comanda";
 import { EditorDeFormas } from "@/components/comandas/editor-de-formas";
@@ -926,13 +925,12 @@ function ComandaDetail({
         ))}
       </div>
 
-      {comanda.status === "closed" && itensCarregados ? (
+      {comanda.status === "closed" ? (
         <ReciboDaComanda
           key={comanda.id}
+          comandaId={comanda.id}
           podeConfigurar={podeConfigurar}
-          fuso={fuso}
           acesso={acesso}
-          comanda={comandaDoRecibo(comanda, items)}
         />
       ) : null}
 

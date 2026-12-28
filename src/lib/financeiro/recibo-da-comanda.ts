@@ -1,4 +1,5 @@
 import { formatarCnpj } from "@/lib/comum/cnpj";
+import type { CupomDoPdf } from "@/lib/comum/cupom-pdf";
 import { formatCents } from "@/lib/comum/format";
 import { NAO_E_NOTA_FISCAL } from "@/lib/comum/nota-fiscal";
 import { valorDaComanda } from "@/lib/financeiro/comanda-valores";
@@ -124,8 +125,7 @@ export function linhasDoRecibo(c: ComandaDoRecibo, agora: DevolvidoAgora): Linha
   return linhas;
 }
 
-/** O mesmo recibo em texto, para mandar ao cliente. */
-export function textoDoRecibo(r: {
+type ReciboEscrito = {
   estabelecimento: string;
   razaoSocial?: string | null;
   cnpj?: string | null;
@@ -134,7 +134,44 @@ export function textoDoRecibo(r: {
   fechamento: string | null;
   emissao: string;
   doRamo: TextoDoRamo;
-}): string {
+};
+
+/** O mesmo recibo para o arquivo PDF; o aviso fiscal é o escritor que põe. */
+export function cupomDoRecibo(r: ReciboEscrito): CupomDoPdf {
+  const c = r.comanda;
+  return {
+    estabelecimento: r.estabelecimento,
+    dadosDoEstabelecimento: [
+      r.razaoSocial ? `Razão social: ${r.razaoSocial}` : null,
+      r.cnpj ? `CNPJ: ${formatarCnpj(r.cnpj)}` : null,
+    ].filter((l) => l !== null),
+    titulo: "Recibo",
+    dados: [
+      `Comanda #${c.id.slice(0, 8)}${r.fechamento ? `, fechada em ${r.fechamento}` : ""}`,
+      c.cliente ? r.doRamo`Cliente: ${c.cliente}` : null,
+      c.profissional ? `Atendimento com ${c.profissional}` : null,
+    ].filter((l) => l !== null),
+    itens: c.itens.map((i) => ({
+      descricao: i.nome,
+      quantidade: i.quantidade,
+      unitario:
+        i.quantidade > 1 && i.unitarioCentavos !== undefined
+          ? formatCents(i.unitarioCentavos)
+          : undefined,
+      total: formatCents(i.totalCentavos),
+    })),
+    totais: r.linhas.map((l) => ({
+      rotulo: l.rotulo,
+      valor: `${l.menos ? "- " : ""}${formatCents(l.centavos)}`,
+      destaque: l.destaque,
+    })),
+    notas: r.linhas.some((l) => l.gorjeta) ? [NOTA_DA_GORJETA] : [],
+    emissao: r.emissao,
+  };
+}
+
+/** O mesmo recibo em texto, para mandar ao cliente. */
+export function textoDoRecibo(r: ReciboEscrito): string {
   const c = r.comanda;
   return [
     r.estabelecimento,

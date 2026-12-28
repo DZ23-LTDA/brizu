@@ -563,6 +563,8 @@ const USUARIO = new Map([
   // convite-de-equipe: ninguém entra na equipe sem aceitar, e o papel global sai com o
   // último vínculo (20261124003370); grava em auth.users
   ["tests/sql/convite-de-equipe.sql", "supabase_admin"],
+  // cupom-da-comanda: um corpo de dados, porta da equipe (recepção só no dia) e do cliente (20261124003609)
+  ["tests/sql/cupom-da-comanda.sql", "supabase_admin"],
   // pacote-e-cupom-do-catalogo: cupom não aceita uso escolhido por quem grava, e pacote
   // não se vende por INSERT direto (20261124003371), via authenticator
   ["tests/sql/pacote-e-cupom-do-catalogo.sql", "supabase_admin"],

@@ -397,6 +397,13 @@
       "arquivo": "src/lib/financeiro/lancamentos.ts"
     }
   },
+  "brizu_cupom_da_comanda": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/cupom.ts"
+    }
+  },
   "brizu_desfazer_entrega_da_gorjeta": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -668,8 +675,8 @@
   "brizu_emitente_da_comanda": {
     "papeis": ["authenticated"],
     "chamador": {
-      "tipo": "app",
-      "arquivo": "src/lib/financeiro/emitente.ts"
+      "tipo": "teste-de-paridade",
+      "arquivo": "tests/sql/cupom-da-comanda.sql"
     }
   },
   "brizu_encerrar_bloqueio_semanal": {
@@ -1244,8 +1251,8 @@
   "brizu_sessao_da_comanda": {
     "papeis": ["authenticated"],
     "chamador": {
-      "tipo": "app",
-      "arquivo": "src/lib/financeiro/sessao-de-pacote.ts"
+      "tipo": "teste-de-paridade",
+      "arquivo": "tests/sql/cupom-da-comanda.sql"
     }
   },
   "brizu_sessao_pela_equipe": {
