@@ -9,6 +9,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { KeyRound, Loader2, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { ConfirmarSegundoFator } from "@/components/auth/confirmar-segundo-fator";
 import { CadastrarChave } from "@/components/conta/cadastrar-chave";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
@@ -48,6 +49,7 @@ export function CartaoPasskeys() {
   const [removendo, setRemovendo] = useState(false);
   const [cadastroAberto, setCadastroAberto] = useState(false);
   const [reautenticarRemocao, setReautenticarRemocao] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
 
   const carregar = useCallback(async () => {
     setEstado({ fase: "carregando" });
@@ -75,6 +77,10 @@ export function CartaoPasskeys() {
       const r = await remover({ data: { id: aRemover.id } });
       if (r.resultado === "reautenticar") {
         setReautenticarRemocao(true);
+        return;
+      }
+      if (r.resultado === "confirmar") {
+        setConfirmando(true);
         return;
       }
       if (r.resultado === "ultimo_meio") {
@@ -196,7 +202,7 @@ export function CartaoPasskeys() {
       )}
 
       <AlertDialog
-        open={aRemover !== null}
+        open={aRemover !== null && !confirmando}
         onOpenChange={(aberto) => {
           if (!aberto && !removendo) {
             setARemover(null);
@@ -257,6 +263,18 @@ export function CartaoPasskeys() {
           )}
         </AlertDialogContent>
       </AlertDialog>
+
+      <ConfirmarSegundoFator
+        aberto={confirmando}
+        onDesistir={() => {
+          setConfirmando(false);
+          setARemover(null);
+        }}
+        onPronto={() => {
+          setConfirmando(false);
+          void confirmarRemocao();
+        }}
+      />
 
       <CadastrarChave
         aberto={cadastroAberto}

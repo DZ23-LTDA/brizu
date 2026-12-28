@@ -164,12 +164,14 @@ const MSG_TENTE_DE_NOVO = "Não conseguimos criar a chave de acesso agora. Tente
 export type InicioCadastro =
   | { resultado: "ok"; options: PublicKeyCredentialCreationOptionsJSON }
   | { resultado: "reautenticar" }
+  | { resultado: "confirmar" }
   | { resultado: "codigo_invalido"; mensagem: string }
   | { resultado: "erro"; mensagem: string };
 
 export type FimCadastro =
   | { resultado: "ok" }
   | { resultado: "reautenticar" }
+  | { resultado: "confirmar" }
   | { resultado: "erro"; mensagem: string };
 
 /** Pedidos de código por conta e por hora. */
@@ -177,13 +179,21 @@ const LIMITE_CODIGO_POR_HORA = 5;
 /** Conferências de código por conta a cada 15 min (o GoTrue também limita). */
 const LIMITE_CONFERENCIA_POR_15MIN = 5;
 
-type Barrado = { resultado: "reautenticar" } | { resultado: "erro"; mensagem: string };
+type Barrado =
+  | { resultado: "reautenticar" }
+  /** Falta provar o segundo fator nesta sessão (20261124003575). */
+  | { resultado: "confirmar" }
+  | { resultado: "erro"; mensagem: string };
+
+const sessaoDe = (claims: Record<string, unknown>) => String(claims.session_id ?? "");
 
 /**
  * Regras comuns do cadastro (pedir código, início e fim). Cadastrar passkey
  * cria um meio de entrar na conta PARA SEMPRE: token antigo não basta (login
  * recente, 15 min), a conta precisa de e-mail CONFIRMADO (é para ele que vai o
- * código, e o login por passkey entra por ele) e há limite por conta.
+ * código, e o login por passkey entra por ele) e há limite por conta. Conta
+ * com segundo fator precisa dele nesta sessão: aqui, para pedir antes do
+ * código; quem garante é o banco, ao gravar.
  * Devolve o e-mail da conta (do Auth, não do token) ou o motivo da recusa.
  */
 async function podeCadastrar(
@@ -220,6 +230,12 @@ async function podeCadastrar(
         "O e-mail desta conta entrou por um aparelho que ninguém confirmou. Para criar uma chave de acesso, fale com o Brizu.",
     };
   }
+  const fator = await supabaseAdmin.rpc("brizu_chave_pede_fator", {
+    _user_id: userId,
+    _sessao: sessaoDe(claims),
+  });
+  if (fator.error) return { resultado: "erro", mensagem: MSG_TENTE_DE_NOVO };
+  if (fator.data) return { resultado: "confirmar" };
   return { email };
 }
 
@@ -396,13 +412,14 @@ export const finishPasskeyRegistration = createServerFn({ method: "POST" })
     }
 
     const { credential } = verification.registrationInfo;
-    const { error } = await supabaseAdmin.from("user_passkeys").insert({
-      user_id: context.userId,
-      credential_id: credential.id,
-      public_key: Buffer.from(credential.publicKey).toString("base64url"),
-      counter: credential.counter,
-      transports: data.response.response?.transports ?? null,
-      device_name: limparNomeDoAparelho(data.deviceName),
+    const { data: gravacao, error } = await supabaseAdmin.rpc("brizu_cadastrar_chave", {
+      _user_id: context.userId,
+      _sessao: sessaoDe(claims),
+      _credencial: credential.id,
+      _chave_publica: Buffer.from(credential.publicKey).toString("base64url"),
+      _contador: credential.counter,
+      _transportes: data.response.response?.transports ?? null,
+      _nome: limparNomeDoAparelho(data.deviceName),
     });
     if (error) {
       // 23514 = o gatilho private.brizu_passkeys_teto (20261124002500): o teto
@@ -417,6 +434,9 @@ export const finishPasskeyRegistration = createServerFn({ method: "POST" })
             : "Não conseguimos salvar a chave de acesso. Tente de novo.",
       };
     }
+    // a conferência venceu entre o começo e o fim
+    if (gravacao === "confirmar") return { resultado: "confirmar" };
+    if (gravacao !== "cadastrada") return { resultado: "erro", mensagem: MSG_TENTE_DE_NOVO };
     // aviso ao dono da conta (não impede o ataque; avisa). Falha no envio não
     // desfaz o cadastro: fica no log.
     // com prazo: um provedor lento não pode fazer a tela achar que o cadastro falhou
@@ -660,6 +680,7 @@ type ResultadoRemocao =
   | { resultado: "ultimo_meio" }
   | { resultado: "nao_encontrada" }
   | { resultado: "reautenticar" }
+  | { resultado: "confirmar" }
   | { resultado: "erro"; mensagem: string };
 
 /**
@@ -667,16 +688,16 @@ type ResultadoRemocao =
  * mesma resposta ("não encontrada"): não revela se o id existe. A que é o único
  * meio de entrar na conta não sai: quem confere é o banco, com a conta presa.
  * Exige login recente, como o cadastro: um token roubado não apaga as passkeys
- * da vítima (achado do DeepSeek, rodada 2).
+ * da vítima (achado do DeepSeek, rodada 2). Conta com segundo fator precisa
+ * dele nesta sessão (20261124003575).
  */
 export const deleteMyPasskey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }): Promise<ResultadoRemocao> => {
     const { loginRecente } = await import("@/lib/conta/login-recente");
-    if (!loginRecente((context.claims ?? {}) as Record<string, unknown>)) {
-      return { resultado: "reautenticar" };
-    }
+    const claims = (context.claims ?? {}) as Record<string, unknown>;
+    if (!loginRecente(claims)) return { resultado: "reautenticar" };
     const ok = await dentroDoLimite(
       () => `passkey:remocao:${context.userId}`,
       LIMITE_REMOCAO_POR_HORA,
@@ -688,11 +709,14 @@ export const deleteMyPasskey = createServerFn({ method: "POST" })
     const { data: feito, error } = await supabaseAdmin.rpc("brizu_remover_chave", {
       _user_id: context.userId,
       _chave: data.id,
+      _sessao: sessaoDe(claims),
     });
     if (error) {
       return { resultado: "erro", mensagem: "Não conseguimos remover agora. Tente de novo." };
     }
-    if (feito === "ultimo_meio" || feito === "nao_encontrada") return { resultado: feito };
+    if (feito === "ultimo_meio" || feito === "nao_encontrada" || feito === "confirmar") {
+      return { resultado: feito };
+    }
 
     const { count, error: erroContagem } = await supabaseAdmin
       .from("user_passkeys")

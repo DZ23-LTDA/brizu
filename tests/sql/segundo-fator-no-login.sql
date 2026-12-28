@@ -146,16 +146,16 @@ BEGIN
   -- última chave: conta com e-mail e sem senha, Google nem número
   INSERT INTO public.user_passkeys (id, user_id, credential_id, public_key, counter) VALUES
     (v_k1, v_eva, 'cred-' || v_k1, 'x', 0), (v_k2, v_eva, 'cred-' || v_k2, 'x', 0);
-  PERFORM pg_temp.confere('chave de outra conta', public.brizu_remover_chave(v_ana, v_k1), 'nao_encontrada');
-  PERFORM pg_temp.confere('sobra outra chave', public.brizu_remover_chave(v_eva, v_k1), 'removida');
-  PERFORM pg_temp.confere('a última', public.brizu_remover_chave(v_eva, v_k2), 'ultimo_meio');
+  PERFORM pg_temp.confere('chave de outra conta', public.brizu_remover_chave(v_ana, v_k1, NULL), 'nao_encontrada');
+  PERFORM pg_temp.confere('sobra outra chave', public.brizu_remover_chave(v_eva, v_k1, NULL), 'removida');
+  PERFORM pg_temp.confere('a última', public.brizu_remover_chave(v_eva, v_k2, NULL), 'ultimo_meio');
   UPDATE auth.users SET encrypted_password = 'x', email_confirmed_at = NULL WHERE id = v_eva;
-  PERFORM pg_temp.confere('senha sem e-mail confirmado', public.brizu_remover_chave(v_eva, v_k2), 'ultimo_meio');
+  PERFORM pg_temp.confere('senha sem e-mail confirmado', public.brizu_remover_chave(v_eva, v_k2, NULL), 'ultimo_meio');
   UPDATE auth.users SET encrypted_password = '', email_confirmed_at = now(), phone = '5511973341499', phone_confirmed_at = now() WHERE id = v_eva;
   INSERT INTO public.user_roles (user_id, role) VALUES (v_eva, 'super_admin');
-  PERFORM pg_temp.confere('número de quem tem papel', public.brizu_remover_chave(v_eva, v_k2), 'ultimo_meio');
+  PERFORM pg_temp.confere('número de quem tem papel', public.brizu_remover_chave(v_eva, v_k2, NULL), 'ultimo_meio');
   UPDATE auth.users SET encrypted_password = 'x' WHERE id = v_eva;
-  PERFORM pg_temp.confere('com senha', public.brizu_remover_chave(v_eva, v_k2), 'removida');
+  PERFORM pg_temp.confere('com senha', public.brizu_remover_chave(v_eva, v_k2, NULL), 'removida');
 
   -- conta desarmada perde o segundo fator que outra pessoa ligou
   INSERT INTO private.brizu_segundo_fator_email (user_id) VALUES (v_ana);
@@ -170,7 +170,7 @@ BEGIN
     'public.brizu_sessao_por_chave(uuid,uuid)', 'public.brizu_segundo_fator_da_conta(uuid)',
     'public.brizu_pedir_codigo_do_segundo_fator(uuid,uuid,text)',
     'public.brizu_conferir_codigo_do_segundo_fator(uuid,uuid,text,boolean)',
-    'public.brizu_desligar_codigo_por_email(uuid,uuid)', 'public.brizu_remover_chave(uuid,uuid)']::regprocedure[]
+    'public.brizu_desligar_codigo_por_email(uuid,uuid)', 'public.brizu_remover_chave(uuid,uuid,uuid)']::regprocedure[]
   LOOP
     FOREACH p IN ARRAY ARRAY['anon', 'authenticated'] LOOP
       IF has_function_privilege(p, f, 'EXECUTE') THEN RAISE EXCEPTION '% executa %', p, f; END IF;

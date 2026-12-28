@@ -17817,7 +17817,20 @@ export type Database = {
         Returns: boolean
       }
       brizu_desligar_codigo_por_email: { Args: { _user_id: string; _sessao: string }; Returns: boolean }
-      brizu_remover_chave: { Args: { _user_id: string; _chave: string }; Returns: string }
+      brizu_remover_chave: { Args: { _user_id: string; _chave: string; _sessao: string }; Returns: string }
+      brizu_chave_pede_fator: { Args: { _user_id: string; _sessao: string }; Returns: boolean }
+      brizu_cadastrar_chave: {
+        Args: {
+          _user_id: string
+          _sessao: string
+          _credencial: string
+          _chave_publica: string
+          _contador: number
+          _transportes: string[] | null
+          _nome: string | null
+        }
+        Returns: string
+      }
       brizu_gravar_codigos_de_recuperacao: { Args: { _user_id: string; _hashes: string[] }; Returns: boolean }
       brizu_codigos_de_recuperacao_restantes: { Args: { _user_id: string }; Returns: number }
       brizu_usar_codigo_de_recuperacao: {

@@ -436,6 +436,8 @@ const USUARIO = new Map([
 
   // clube-com-beneficios: incluir, receber, usar e encerrar o clube, por papel (20261124003486), via authenticator
   ["tests/sql/clube-com-beneficios.sql", "supabase_admin"],
+
+  ["tests/sql/chave-de-acesso-pede-fator.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,
   // R24), a matriz em tests/fixtures/matriz-de-papeis.json, via authenticator
   ["tests/sql/matriz-de-papeis.sql", "supabase_admin"],

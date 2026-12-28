@@ -236,7 +236,7 @@ select indice,
 -- 3) TRAVA: passkeys só do servidor (20261124002500, R111). Dá ERRO se anon ou
 --    authenticated tiver qualquer privilégio em public.user_passkeys ou em
 --    public.passkey_challenges (os desafios do cadastro), se
---    sobrar política nela, se o service_role perder um dos quatro ou se o
+--    sobrar política nela, se o service_role perder a leitura ou se o
 --    gatilho do teto (brizu_passkeys_teto) faltar, ou se a busca da conta por
 --    e-mail (brizu_passkey_conta_por_email) faltar ou tiver EXECUTE fora do
 --    service_role. Tudo certo = uma linha "ok".
@@ -244,7 +244,7 @@ select case
          when not navegador and politicas = 0 and servidor and gatilho and busca
            then 'ok: user_passkeys só do servidor, com teto e busca por e-mail'
          else ('BLOQUEADOR user_passkeys: navegador_com_acesso=' || navegador
-               || ', politicas=' || politicas || ', service_role_completo=' || servidor
+               || ', politicas=' || politicas || ', service_role_le=' || servidor
                || ', gatilho_do_teto=' || gatilho
                || ', busca_por_email_so_do_servidor=' || busca)::int::text
        end as resultado
@@ -259,8 +259,7 @@ select case
            (select count(*) from pg_policies
              where schemaname = 'public'
                and tablename in ('user_passkeys', 'passkey_challenges')) as politicas,
-           (select bool_and(has_table_privilege('service_role', 'public.user_passkeys', v.priv))
-              from unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE']) as v(priv)) as servidor,
+           has_table_privilege('service_role', 'public.user_passkeys', 'SELECT') as servidor,
            exists (select 1 from pg_trigger
                     where tgrelid = 'public.user_passkeys'::regclass
                       and tgname = 'brizu_passkeys_teto' and tgenabled <> 'D') as gatilho,
@@ -2731,6 +2730,24 @@ select case when ligado and not exposto and indice
              or has_function_privilege('anon', to_regprocedure('private.brizu_podar_filas(integer)'), 'EXECUTE'), false) as exposto,
            to_regclass('public.brizu_conciliacoes_outbox_idx') is not null as indice
   ) passo274;
+-- 304) TRAVA: chave de acesso de conta com segundo fator só muda na sessão que o conferiu (20261124003575). Dá ERRO se o servidor ainda grava,
+--      apaga ou troca a chave direto na tabela, se perdeu a gravação do uso, se a API alcança as funções ou se sobrou a remoção antiga.
+select case when funcoes = 3 and not aberta and not direta and uso and not antiga then 'ok: chave de acesso pede o segundo fator, e só há uma porta'
+            else ('BLOQUEADOR 003575: funcoes=' || funcoes || ' (esperado 3) aberta=' || aberta || ' direta=' || direta || ' uso=' || uso || ' antiga=' || antiga)::int::text
+       end as resultado
+  from (
+    select count(*) filter (where has_function_privilege('service_role', f, 'EXECUTE')) as funcoes,
+           coalesce(bool_or(has_function_privilege('anon', f, 'EXECUTE') or has_function_privilege('authenticated', f, 'EXECUTE')), true) as aberta,
+           has_table_privilege('service_role', 'public.user_passkeys', 'DELETE') or has_any_column_privilege('service_role', 'public.user_passkeys', 'INSERT')
+             or has_column_privilege('service_role', 'public.user_passkeys', 'user_id', 'UPDATE') or has_column_privilege('service_role', 'public.user_passkeys', 'credential_id', 'UPDATE')
+             or has_column_privilege('service_role', 'public.user_passkeys', 'public_key', 'UPDATE') as direta,
+           has_column_privilege('service_role', 'public.user_passkeys', 'counter', 'UPDATE')
+             and has_column_privilege('service_role', 'public.user_passkeys', 'last_used_at', 'UPDATE') as uso,
+           to_regprocedure('public.brizu_remover_chave(uuid,uuid)') is not null as antiga
+      from unnest(array[to_regprocedure('public.brizu_chave_pede_fator(uuid,uuid)'), to_regprocedure('public.brizu_remover_chave(uuid,uuid,uuid)'),
+                        to_regprocedure('public.brizu_cadastrar_chave(uuid,uuid,text,text,bigint,text[],text)')]) as f
+     where f is not null
+  ) passo304;
 
 -- 190) TRAVA: prazo dos termos (20261124003533). Dá ERRO se a reserva do horário não olha a regra, se falta o gatilho da troca de dona, se a
 --      pergunta do servidor ficou aberta à API, ou se alguma venda já parou: sem a cláusula publicada, nenhuma pode ter parado.

@@ -55,7 +55,8 @@ export function usePasskey() {
   /**
    * Cadastra uma passkey neste aparelho com o código que chegou no e-mail
    * (pedido antes por pedirCodigoDaPasskey). Devolve o resultado do servidor:
-   * "reautenticar" (login antigo), "codigo_invalido" ou erro. Cancelar o
+   * "reautenticar" (login antigo), "confirmar" (falta o segundo fator),
+   * "codigo_invalido" ou erro. Cancelar o
    * diálogo do navegador lança o erro do WebAuthn (NotAllowedError).
    */
   const register = useCallback(

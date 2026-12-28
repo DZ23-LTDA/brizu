@@ -5,7 +5,7 @@
 --     as PRÓPRIAS passkeys pela API (era o furo: token roubado plantava chave);
 --   outra conta (authenticated): idem para as da dona;
 --   anon: idem;
---   service_role (o servidor): lê, insere, altera e apaga;
+--   service_role (o servidor): lê e grava o uso; cadastrar e apagar, só pelas funções (20261124003575);
 --   nenhuma política sobra na tabela e o RLS segue ligado;
 --   passkey_challenges (desafios do cadastro, que só nascem no servidor depois
 --   do código do e-mail): nem a dona nem anon leem ou gravam um desafio;
@@ -119,7 +119,7 @@ BEGIN
   END LOOP;
 END $$;
 
--- o servidor (service_role) faz as quatro
+-- o servidor (service_role) lê, grava o uso, cadastra e remove. As recusas estão em chave-de-acesso-pede-fator.sql
 DO $$
 DECLARE
   _r text;
@@ -132,12 +132,13 @@ BEGIN
     format('UPDATE public.user_passkeys SET last_used_at = now() WHERE id = %s', _alvo));
   PERFORM pg_temp.confere(_r = 'ok:1', 'service_role não alterou (' || _r || ')');
   _r := pg_temp.tenta('service_role', NULL,
-    format('INSERT INTO public.user_passkeys (user_id, credential_id, public_key) VALUES (%L, %L, %L)',
+    format('SELECT public.brizu_cadastrar_chave(%L, NULL, %L, %L, 0, NULL, NULL)',
            pg_temp.id('outra'), 'cred-servidor-' || pg_temp.id('outra'), 'chave'));
-  PERFORM pg_temp.confere(_r = 'ok:1', 'service_role não inseriu (' || _r || ')');
+  PERFORM pg_temp.confere(_r = 'ok:1', 'service_role não cadastrou (' || _r || ')');
   _r := pg_temp.tenta('service_role', NULL,
-    format('DELETE FROM public.user_passkeys WHERE id = %s', _alvo));
-  PERFORM pg_temp.confere(_r = 'ok:1', 'service_role não apagou (' || _r || ')');
+    format('SELECT public.brizu_remover_chave(%L, %s, NULL)', pg_temp.id('outra'),
+           (SELECT quote_literal(id) FROM public.user_passkeys WHERE user_id = pg_temp.id('outra'))));
+  PERFORM pg_temp.confere(_r = 'ok:1', 'service_role não removeu (' || _r || ')');
 
   PERFORM pg_temp.confere(
     NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'user_passkeys'),
@@ -153,18 +154,17 @@ DECLARE
   _i int;
   _r text;
 BEGIN
-  -- a dona fica com exatamente 10 (a da prova foi apagada acima pelo service_role)
+  -- a dona fica com exatamente 10
   DELETE FROM public.user_passkeys WHERE user_id = pg_temp.id('dona');
   FOR _i IN 1..10 LOOP
     _r := pg_temp.tenta('service_role', NULL,
-      format('INSERT INTO public.user_passkeys (user_id, credential_id, public_key) VALUES (%L, %L, %L)',
+      format('SELECT public.brizu_cadastrar_chave(%L, NULL, %L, %L, 0, NULL, NULL)',
              pg_temp.id('dona'), 'cred-teto-' || _i || '-' || pg_temp.id('dona'), 'chave'));
     PERFORM pg_temp.confere(_r = 'ok:1', 'service_role não inseriu a ' || _i || 'ª (' || _r || ')');
   END LOOP;
   BEGIN
     SET LOCAL ROLE service_role;
-    INSERT INTO public.user_passkeys (user_id, credential_id, public_key)
-    VALUES (pg_temp.id('dona'), 'cred-teto-11-' || pg_temp.id('dona'), 'chave');
+    PERFORM public.brizu_cadastrar_chave(pg_temp.id('dona'), NULL, 'cred-teto-11-' || pg_temp.id('dona'), 'chave', 0, NULL, NULL);
     RESET ROLE;
     RAISE EXCEPTION 'FALHOU: a 11ª passkey entrou';
   EXCEPTION WHEN check_violation THEN
@@ -176,7 +176,7 @@ BEGIN
     'a dona passou de 10');
   -- a outra conta segue cadastrando
   _r := pg_temp.tenta('service_role', NULL,
-    format('INSERT INTO public.user_passkeys (user_id, credential_id, public_key) VALUES (%L, %L, %L)',
+    format('SELECT public.brizu_cadastrar_chave(%L, NULL, %L, %L, 0, NULL, NULL)',
            pg_temp.id('outra'), 'cred-outra-2-' || pg_temp.id('outra'), 'chave'));
   PERFORM pg_temp.confere(_r = 'ok:1', 'o teto da dona travou a outra conta (' || _r || ')');
 END $$;

@@ -145,7 +145,7 @@ BEGIN
     v_t := CASE WHEN v_quem = v_herdou THEN 'aparelho_a_confirmar' ELSE 'email_nao_confirmado' END;
     BEGIN
       SET LOCAL ROLE service_role;
-      INSERT INTO public.user_passkeys (user_id, credential_id, public_key, counter) VALUES (v_quem, 'fp-' || v_quem, 'k', 0);
+      PERFORM public.brizu_cadastrar_chave(v_quem, NULL, 'fp-' || v_quem, 'k', 0, NULL, NULL);
       RAISE EXCEPTION 'ATAQUE: a chave entrou';
     EXCEPTION WHEN insufficient_privilege THEN PERFORM pg_temp.quer('ATAQUE: chave de acesso', SQLERRM, v_t);
     END;

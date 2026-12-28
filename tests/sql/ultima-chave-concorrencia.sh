@@ -49,14 +49,14 @@ end \$espera\$;
 SQL
 }
 
-( { echo "begin; select 'r=' || public.brizu_remover_chave('$CONTA', '$K1'); select 'travou';"; esperar_preso; echo "commit;"; } | $DB >"$SAIDA" 2>&1 ) &
+( { echo "begin; select 'r=' || public.brizu_remover_chave('$CONTA', '$K1', null); select 'travou';"; esperar_preso; echo "commit;"; } | $DB >"$SAIDA" 2>&1 ) &
 PA=$!
 i=0
 until grep -qx 'travou' "$SAIDA"; do
   i=$((i + 1)); [ "$i" -le 120 ] || { echo "FALHOU: a primeira remoção não chegou à trava: $(cat "$SAIDA")"; exit 1; }
   sleep 0.5
 done
-R=$($DB -c "select 'r=' || public.brizu_remover_chave('$CONTA', '$K2');") || { echo "FALHOU: a segunda remoção deu erro: $R"; exit 1; }
+R=$($DB -c "select 'r=' || public.brizu_remover_chave('$CONTA', '$K2', null);") || { echo "FALHOU: a segunda remoção deu erro: $R"; exit 1; }
 wait $PA || { echo "FALHOU: a primeira remoção deu erro: $(cat "$SAIDA")"; exit 1; }
 grep -qx 'r=removida' "$SAIDA" || { echo "FALHOU: a primeira remoção: $(cat "$SAIDA")"; exit 1; }
 [ "$R" = "r=ultimo_meio" ] || { echo "FALHOU: a segunda remoção devia ser recusada, veio '$R'"; exit 1; }

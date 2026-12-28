@@ -5031,7 +5031,22 @@ conferiu o segundo fator há até 15 minutos, para uma mudança e um valor só. 
   outra conta (o Auth a cria, se não existir): o app sai dela na hora e avisa, mas a conta criada fica. A troca recusada no fim pode já ter mandado o
   e-mail "sua senha mudou": o Auth o envia antes de concluir. O Auth responde à recusa com um erro genérico (500), por isso a tela pede a
   liberação antes. Conta só com chave de acesso não tem segundo fator, e a senha dela ainda a abre sozinha: a tela diz isso.
-- **Voltar atrás:** volte o app e rode `docs/deploy/rollback/20261124003572-desfaz-credencial-pede-segundo-fator.sql`.
+- **Voltar atrás:** volte o app e rode `docs/deploy/rollback/20261124003572-desfaz-credencial-pede-segundo-fator.sql`, depois da volta da 003575.
+
+### 1.304 Chave de acesso de conta com segundo fator (migração 003575)
+
+A chave de acesso entra sozinha, para sempre, e já conta como os dois fatores. Cadastrar uma pedia login recente e o código do e-mail, mas não
+o segundo fator. Agora a conta que tem segundo fator só cadastra ou remove chave na sessão que o conferiu há até 15 minutos, e quem confere é o
+banco. Conta sem segundo fator não muda.
+
+- **Ordem:** depois da 003572, na mesma janela que o app. Entre um e outro, criar e remover chave dão "tente de novo"; entrar com chave
+  continua funcionando.
+- **Depois da migração:** o passo 304 do `pos-voo-migracoes.sql` responde `ok`, e o passo 3 também.
+- **Teste:** numa conta com o código por e-mail, entre com o código e crie uma chave: passa sem pedir de novo. Mais de 15 minutos depois, a tela
+  pede para entrar de novo antes de criar ou remover.
+- **Ninguém fica preso:** a chave não vira o segundo fator. Quem só usa o código por e-mail continua entrando com ele, com ou sem chave.
+- **ACL do corte:** `scripts/cutover/reconciliar-acl-funcoes.sql` já está regerado.
+- **Voltar atrás:** volte o app e rode `docs/deploy/rollback/20261124003575-desfaz-chave-de-acesso-pede-segundo-fator.sql`. Nenhuma chave muda.
 
 ### 1.306 Os textos livres saem da leitura do suporte (migração 003578)
 

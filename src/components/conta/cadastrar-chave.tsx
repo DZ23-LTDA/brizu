@@ -5,6 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { ConfirmarSegundoFator } from "@/components/auth/confirmar-segundo-fator";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -44,6 +45,7 @@ export function CadastrarChave({
   const [cadastrando, setCadastrando] = useState(false);
   const [erroCadastro, setErroCadastro] = useState<string | null>(null);
   const [reautenticar, setReautenticar] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
   const [etapa, setEtapa] = useState<"nome" | "codigo">("nome");
   const [codigo, setCodigo] = useState("");
   const campoCodigo = useRef<HTMLInputElement>(null);
@@ -61,6 +63,7 @@ export function CadastrarChave({
     setEtapa("nome");
     setErroCadastro(null);
     setReautenticar(false);
+    setConfirmando(false);
   }, [aberto]);
 
   /** 1º passo: o servidor pede ao GoTrue o código no e-mail da conta. */
@@ -76,6 +79,10 @@ export function CadastrarChave({
       const r = await pedirCodigo();
       if (r.resultado === "reautenticar") {
         setReautenticar(true);
+        return;
+      }
+      if (r.resultado === "confirmar") {
+        setConfirmando(true);
         return;
       }
       if (r.resultado !== "enviado") {
@@ -107,6 +114,12 @@ export function CadastrarChave({
         setReautenticar(true);
         return;
       }
+      if (r.resultado === "confirmar") {
+        // o código do e-mail pode já ter sido gasto: depois de confirmar, vai outro
+        setEtapa("nome");
+        setConfirmando(true);
+        return;
+      }
       if (r.resultado === "erro" || r.resultado === "codigo_invalido") {
         setErroCadastro(r.mensagem);
         return;
@@ -126,6 +139,19 @@ export function CadastrarChave({
   async function entrarDeNovo() {
     await supabase.auth.signOut({ scope: "local" });
     void navigate({ to: "/login", search: { redirect: pathname } });
+  }
+
+  if (confirmando) {
+    return (
+      <ConfirmarSegundoFator
+        aberto={aberto}
+        onDesistir={() => setConfirmando(false)}
+        onPronto={() => {
+          setConfirmando(false);
+          void enviarCodigo();
+        }}
+      />
+    );
   }
 
   return (

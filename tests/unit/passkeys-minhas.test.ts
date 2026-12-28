@@ -141,6 +141,7 @@ const CHAVE_RECUSADA =
 
 type Chamada = (a: { data?: unknown; context?: unknown }) => Promise<unknown>;
 const agora = () => Math.floor(Date.now() / 1000);
+const SESSAO = "99999999-9999-4999-8999-999999999999";
 const ctx = (
   userId = "user-1",
   loginHaSegundos = 60,
@@ -150,6 +151,7 @@ const ctx = (
   claims: {
     ...(email ? { email } : {}),
     amr: [{ method: "otp", timestamp: agora() - loginHaSegundos }],
+    session_id: SESSAO,
   },
 });
 const chamar = (fn: unknown, data: unknown, context: unknown = ctx()) =>
@@ -205,7 +207,6 @@ function montar(passkeys?: Record<string, unknown>[], extra: Extra = {}) {
     },
     {
       gravar: true,
-      unicas: { user_passkeys: ["credential_id"] },
       padroes: { passkey_challenges: { expires_at: daqui(5) } },
       ...extra,
       rpc: {
@@ -218,6 +219,25 @@ function montar(passkeys?: Record<string, unknown>[], extra: Extra = {}) {
           if (todas[i]!.unica) return { data: "ultimo_meio", error: null };
           todas.splice(i, 1);
           return { data: "removida", error: null };
+        },
+        // a regra é provada em tests/sql/chave-de-acesso-pede-fator.sql
+        brizu_chave_pede_fator: () => ({ data: false, error: null }),
+        brizu_cadastrar_chave: (a) => {
+          const p = a as Record<string, unknown>;
+          const todas = linhas("user_passkeys");
+          if (todas.some((k) => k.credential_id === p._credencial)) {
+            return { data: null, error: { code: "23505", message: "duplicate key" } };
+          }
+          todas.push({
+            id: "nova",
+            user_id: p._user_id,
+            credential_id: p._credencial,
+            public_key: p._chave_publica,
+            counter: p._contador,
+            transports: p._transportes,
+            device_name: p._nome,
+          });
+          return { data: "cadastrada", error: null };
         },
         // a regra é provada em tests/sql/fator-so-de-quem-provou.sql
         brizu_recusa_do_segundo_fator: () => ({ data: null, error: null }),
@@ -398,6 +418,48 @@ describe("remover", () => {
 
   it("id que não é uuid é recusado na entrada", async () => {
     await expect(chamar(deleteMyPasskey, { id: "1 or 1=1" })).rejects.toThrow();
+  });
+});
+
+describe("conta com segundo fator: cada passo confere a sessão que chama", () => {
+  const chamadasDe = (nome: string) =>
+    m.sb!.chamadasRpc.filter((c) => c.nome === nome).map((c) => c.args);
+  const pedeFator = { brizu_chave_pede_fator: () => ({ data: true, error: null }) };
+
+  it.each([
+    ["pedir o código", pedirCodigoDaPasskey, undefined],
+    ["começar", beginPasskeyRegistration, { codigo: "123456" }],
+  ])(
+    "%s sem o fator provado: pede a conferência, e o código do e-mail não é gasto",
+    async (_n, fn, dados) => {
+      montar(undefined, { rpc: pedeFator });
+      expect(await chamar(fn, dados)).toEqual({ resultado: "confirmar" });
+      expect(chamadasDe("brizu_chave_pede_fator")).toEqual([
+        { _user_id: "user-1", _sessao: SESSAO },
+      ]);
+      expect(m.enviados).toEqual([]);
+      expect(m.conferidos).toEqual([]);
+      expect(linhas("passkey_challenges")).toHaveLength(0);
+    },
+  );
+
+  it("sem resposta do banco, não segue", async () => {
+    montar(undefined, {
+      rpc: { brizu_chave_pede_fator: () => ({ data: null, error: { message: "banco fora" } }) },
+    });
+    expect(await chamar(pedirCodigoDaPasskey, undefined)).toMatchObject({ resultado: "erro" });
+    expect(m.enviados).toEqual([]);
+  });
+
+  it("remover: o banco recebe a sessão, e a recusa dele chega à tela", async () => {
+    montar(undefined, {
+      rpc: { brizu_remover_chave: () => ({ data: "confirmar", error: null }) },
+    });
+    expect(await chamar(deleteMyPasskey, { id: ID_DA_DONA })).toEqual({ resultado: "confirmar" });
+    expect(chamadasDe("brizu_remover_chave")).toEqual([
+      { _user_id: "user-1", _chave: ID_DA_DONA, _sessao: SESSAO },
+    ]);
+    expect(linhas("user_passkeys")).toHaveLength(3);
   });
 });
 
@@ -623,6 +685,20 @@ describe("cadastrar — fim", () => {
     });
   });
 
+  it("a conferência venceu no meio do cadastro: o banco recusa, e ninguém é avisado de chave nova", async () => {
+    montar(undefined, {
+      rpc: { brizu_cadastrar_chave: () => ({ data: "confirmar", error: null }) },
+    });
+    desafio("user-1");
+    const r = await chamar(finishPasskeyRegistration, { response: resposta() });
+    expect(r).toEqual({ resultado: "confirmar" });
+    expect(m.sb!.chamadasRpc.at(-1)).toMatchObject({
+      nome: "brizu_cadastrar_chave",
+      args: { _user_id: "user-1", _sessao: SESSAO, _credencial: "cred-novo" },
+    });
+    expect(m.avisos).toEqual([]);
+  });
+
   it("provedor de e-mail que nunca responde não segura a resposta do cadastro", async () => {
     desafio("user-1");
     m.avisoPendura = true;
@@ -681,11 +757,11 @@ describe("cadastrar — fim", () => {
 
   it("teto recusado pelo banco (gatilho, 23514): mensagem traduzida, nada gravado", async () => {
     montar(undefined, {
-      erros: {
-        "user_passkeys.insert": {
-          code: "23514",
-          message: "brizu_passkeys_teto: a conta já tem 10 passkeys",
-        },
+      rpc: {
+        brizu_cadastrar_chave: () => ({
+          data: null,
+          error: { code: "23514", message: "brizu_passkeys_teto: a conta já tem 10 passkeys" },
+        }),
       },
     });
     desafio("user-1");

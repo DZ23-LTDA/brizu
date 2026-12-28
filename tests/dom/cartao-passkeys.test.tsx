@@ -32,6 +32,15 @@ vi.mock("@/lib/conta/passkeys.functions", () => ({
   deleteMyPasskey: (a: unknown) => m.remover(a),
   pedirCodigoDaPasskey: () => m.pedirCodigo(),
 }));
+vi.mock("@/components/auth/confirmar-segundo-fator", () => ({
+  ConfirmarSegundoFator: (p: { aberto: boolean; onPronto: () => void; onDesistir: () => void }) =>
+    p.aberto ? (
+      <>
+        <button onClick={p.onPronto}>Verificar código</button>
+        <button onClick={p.onDesistir}>Desistir</button>
+      </>
+    ) : null,
+}));
 vi.mock("@/hooks/use-passkey", () => ({
   usePasskey: () => ({ register: m.registrar }),
   usePasskeySupport: () => ({ supported: m.suporte, platform: m.suporte }),
@@ -231,6 +240,38 @@ describe("cartão das chaves de acesso — remover", () => {
     expect(m.signOut).toHaveBeenCalledWith({ scope: "local" });
   });
 
+  it("conta com segundo fator: pede a conferência e, depois dela, remove a mesma chave", async () => {
+    m.remover
+      .mockResolvedValueOnce({ resultado: "confirmar" })
+      .mockResolvedValueOnce({ resultado: "removida", restantes: 1 });
+    render(<CartaoPasskeys />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Remover a chave de acesso iPhone da Joana" }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remover" }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Verificar código" }));
+    await waitFor(() => expect(m.sucesso).toHaveBeenCalledWith("Chave de acesso removida."));
+    expect(m.remover.mock.calls).toEqual([[{ data: { id: "pk-1" } }], [{ data: { id: "pk-1" } }]]);
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("desistiu da conferência: nada é removido e o diálogo fecha", async () => {
+    m.remover.mockResolvedValue({ resultado: "confirmar" });
+    render(<CartaoPasskeys />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Remover a chave de acesso iPhone da Joana" }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Remover" }),
+    );
+    fireEvent.click(await screen.findByRole("button", { name: "Desistir" }));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(m.remover).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("iPhone da Joana")).toBeInTheDocument();
+  });
+
   it("já removida em outro aparelho: avisa e recarrega", async () => {
     m.remover.mockResolvedValue({ resultado: "nao_encontrada" });
     render(<CartaoPasskeys />);
@@ -341,6 +382,43 @@ describe("cartão das chaves de acesso — cadastrar (nome, código do e-mail, a
       expect(m.navegar).toHaveBeenCalledWith({ to: "/login", search: { redirect: "/app/perfil" } }),
     );
     expect(m.signOut).toHaveBeenCalledWith({ scope: "local" });
+  });
+
+  it("conta com segundo fator: confere antes, e o código do e-mail sai em seguida, com o nome digitado", async () => {
+    m.pedirCodigo.mockResolvedValueOnce({ resultado: "confirmar" });
+    const dialogo = await abrir();
+    fireEvent.change(within(dialogo).getByLabelText("Nome do aparelho"), {
+      target: { value: "Tablet" },
+    });
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Enviar código" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Verificar código" }));
+    fireEvent.change(await screen.findByLabelText("Código do e-mail"), {
+      target: { value: "123456" },
+    });
+    m.registrar.mockResolvedValue({ resultado: "ok" });
+    fireEvent.click(screen.getByRole("button", { name: "Criar chave de acesso" }));
+    await waitFor(() => expect(m.registrar).toHaveBeenCalledWith("Tablet", "123456"));
+    expect(m.pedirCodigo).toHaveBeenCalledTimes(2);
+  });
+
+  it("a conferência venceu no fim do cadastro: confere e recebe outro código", async () => {
+    m.registrar.mockResolvedValue({ resultado: "confirmar" });
+    const { dialogo, campo } = await ateOCodigo();
+    fireEvent.change(campo, { target: { value: "123456" } });
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Criar chave de acesso" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Verificar código" }));
+    expect(await screen.findByLabelText("Código do e-mail")).toHaveValue("");
+    expect(m.pedirCodigo).toHaveBeenCalledTimes(2);
+    expect(m.sucesso).not.toHaveBeenCalled();
+  });
+
+  it("desistiu da conferência: volta ao diálogo sem mandar código", async () => {
+    m.pedirCodigo.mockResolvedValue({ resultado: "confirmar" });
+    const dialogo = await abrir();
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Enviar código" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Desistir" }));
+    expect(await screen.findByLabelText("Nome do aparelho")).toBeInTheDocument();
+    expect(m.pedirCodigo).toHaveBeenCalledTimes(1);
   });
 
   it("cancelar no aparelho: mensagem traduzida, diálogo segue aberto", async () => {
