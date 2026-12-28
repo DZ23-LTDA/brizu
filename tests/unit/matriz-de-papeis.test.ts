@@ -175,6 +175,7 @@ describe("matriz de papéis", () => {
       "marcar_falta_de_colega",
       "marcar_falta_do_proprio",
       "pagar_comissoes",
+      "passar_e_conferir_o_caixa",
       "pedir_avaliacao_de_colega",
       "pedir_avaliacao_do_proprio",
       "por_mensagem_na_fila_direto",
@@ -194,6 +195,7 @@ describe("matriz de papéis", () => {
       "ver_atendido_no_proprio_horario",
       "ver_devolucao_que_falhou",
       "ver_devolucoes_da_comanda",
+      "ver_diferenca_do_caixa_dos_colegas",
       "ver_e_definir_metas_da_equipe",
       "ver_pagamento_contestado",
       "ver_preco_de_hoje",
@@ -225,6 +227,8 @@ describe("matriz de papéis", () => {
     ]);
     expect(matriz.acoes.filter((a) => camada(a) === "declarada").map((a) => a.acao)).toEqual([
       "abrir_e_movimentar_caixa",
+      "passar_e_conferir_o_caixa",
+      "ver_diferenca_do_caixa_dos_colegas",
       "ver_precos_diferentes_do_cadastro",
       "ver_e_definir_metas_da_equipe",
       "ver_a_propria_meta",

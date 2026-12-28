@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import {
   Loader2,
   Plus,
@@ -44,7 +44,17 @@ import {
 } from "@/lib/financeiro/fechamento-de-caixa";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { AVISO_FORMATO_REAIS, centavosDoCampo } from "@/lib/financeiro/dinheiro";
-import { abrirCaixa, movimentarCaixa } from "@/lib/financeiro/caixa-acoes";
+import {
+  abrirCaixa,
+  contarCaixa,
+  esperadoDaResposta,
+  movimentarCaixa,
+} from "@/lib/financeiro/caixa-acoes";
+import { ConferirOCaixa } from "@/components/caixa/conferir-o-caixa";
+import { FecharSemConferir } from "@/components/caixa/fechar-sem-conferir";
+import { PassarOTurno } from "@/components/caixa/passar-o-turno";
+import { SomaDoDia, TurnoDaSessao } from "@/components/caixa/turno-da-sessao";
+import { lerTurnosDoCaixa, nomeOu, type TurnosDoCaixa } from "@/lib/financeiro/turnos-do-caixa";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import {
@@ -68,8 +78,12 @@ type Session = {
   closing_amount_cents: number | null;
   expected_amount_cents: number | null;
   difference_cents: number | null;
+  aguarda_conferencia: boolean;
   notes: string | null;
 };
+
+/** O caixa recebido e não conferido não vem na lista de quem recebeu; sem observação, porque só a abertura e o fechamento gravam uma. */
+type CaixaAFechar = Pick<Session, "id" | "notes">;
 
 type Movement = {
   id: string;
@@ -80,8 +94,13 @@ type Movement = {
   created_at: string;
 };
 
-type DadosDoCaixa = { sessions: Session[]; movements: Record<string, Movement[]> };
-const SEM_CAIXA: DadosDoCaixa = { sessions: [], movements: {} };
+const SEM_TURNOS: TurnosDoCaixa = { gestao: false, turnos: [], dias: [] };
+type DadosDoCaixa = {
+  sessions: Session[];
+  movements: Record<string, Movement[]>;
+  turnos: TurnosDoCaixa;
+};
+const SEM_CAIXA: DadosDoCaixa = { sessions: [], movements: {}, turnos: SEM_TURNOS };
 
 function CaixaPage() {
   const { shop, loading: lendoLoja } = useActiveShop({ kind: "admin" });
@@ -89,24 +108,30 @@ function CaixaPage() {
   // sessões e movimentos presos à loja que os carregou (troca de loja não mostra
   // nem deixa mexer no caixa da anterior)
   const {
-    dados: { sessions, movements },
+    dados: { sessions, movements, turnos },
     iniciar,
     emVigor,
   } = useDadosDaLoja<DadosDoCaixa>(shop?.id ?? null, SEM_CAIXA);
   const [openDialog, setOpenDialog] = useState(false);
   const [movDialog, setMovDialog] = useState<{ sessionId: string } | null>(null);
-  const [closeDialog, setCloseDialog] = useState<Session | null>(null);
+  const [closeDialog, setCloseDialog] = useState<CaixaAFechar | null>(null);
+  const [avisoDialog, setAvisoDialog] = useState<CaixaAFechar | null>(null);
+  const [passarDialog, setPassarDialog] = useState<string | null>(null);
+  const [conferirDialog, setConferirDialog] = useState<string | null>(null);
   // loja cuja leitura das sessões falhou: estado do caixa DESCONHECIDO
   const [erroLeitura, setErroLeitura] = useState<string | null>(null);
   const leituraFalhou = erroLeitura !== null && erroLeitura === (shop?.id ?? null);
 
-  // trocou de loja: fecha abrir/lançar/fechar caixa, que apontam para a anterior
+  // trocou de loja: fecha abrir/lançar/fechar/passar/conferir caixa, que apontam para a anterior
   const [lojaDosDialogos, setLojaDosDialogos] = useState<string | null>(shop?.id ?? null);
   if ((shop?.id ?? null) !== lojaDosDialogos) {
     setLojaDosDialogos(shop?.id ?? null);
     setOpenDialog(false);
     setMovDialog(null);
     setCloseDialog(null);
+    setAvisoDialog(null);
+    setPassarDialog(null);
+    setConferirDialog(null);
   }
 
   const reload = useCallback(async () => {
@@ -126,6 +151,8 @@ function CaixaPage() {
       setErroLeitura(shop.id);
       setLoading(false);
     };
+    // sem os turnos a tela perde os nomes e o "Passar o turno", mas abre, movimenta e fecha o caixa
+    const pedidoDosTurnos = lerTurnosDoCaixa(shop.id).catch(() => null);
     try {
       const { data: ss, error: se } = await supabase
         .from("cash_register_sessions")
@@ -154,7 +181,11 @@ function CaixaPage() {
           (grouped[m.session_id] ||= []).push(m);
         });
       }
-      carga.gravar({ sessions: list, movements: grouped });
+      const lidos = await pedidoDosTurnos;
+      if (!carga.vale()) return;
+      // o caixa recebido e não conferido só aparece nos turnos: sem eles e sem caixa aberto na lista, não dá para saber
+      if (!lidos && !list.some((s) => s.status === "open")) return falhou();
+      carga.gravar({ sessions: list, movements: grouped, turnos: lidos ?? SEM_TURNOS });
       setErroLeitura(null);
       setLoading(false);
     } catch {
@@ -168,6 +199,15 @@ function CaixaPage() {
   }, [reload]);
 
   const openSession = sessions.find((s) => s.status === "open");
+  const turnoDe = new Map(turnos.turnos.map((turno) => [turno.id, turno]));
+  // recebi e ainda não contei: o cartão desse caixa traria o valor de quem passou
+  const aConferir = turnos.turnos.find((turno) => turno.meu && turno.aguarda && turno.aberto);
+  const visiveis = sessions.filter((s) => s.id !== aConferir?.id);
+
+  const turnoDoAviso = avisoDialog ? turnoDe.get(avisoDialog.id) : undefined;
+  const turnoDoFechamento = closeDialog ? turnoDe.get(closeDialog.id) : undefined;
+  const pedirFechamento = (caixa: CaixaAFechar) =>
+    turnoDe.get(caixa.id)?.aguarda ? setAvisoDialog(caixa) : setCloseDialog(caixa);
 
   return (
     <div className="space-y-6">
@@ -180,7 +220,7 @@ function CaixaPage() {
         </div>
 
         {/* só com a lista confirmada: sem saber se há caixa aberto, não oferece abrir outro */}
-        {!loading && !lendoLoja && !leituraFalhou && !openSession && (
+        {!loading && !lendoLoja && !leituraFalhou && !openSession && !aConferir && (
           <Button onClick={() => setOpenDialog(true)}>
             <Unlock className="h-4 w-4 mr-2" />
             Abrir caixa
@@ -197,13 +237,34 @@ function CaixaPage() {
           mensagem="Não foi possível conferir as sessões de caixa. Tente de novo antes de abrir, lançar ou fechar o caixa."
           onTentar={() => void reload()}
         />
-      ) : sessions.length === 0 ? (
+      ) : sessions.length === 0 && !aConferir ? (
         <Card className="p-8 text-center text-sm text-muted-foreground">
           Nenhuma sessão registrada ainda.
         </Card>
       ) : (
         <div className="space-y-4">
-          {sessions.map((s) => {
+          {aConferir && (
+            <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
+              <p className="text-sm">
+                {nomeOu(aConferir.passado_por)} passou o caixa para você. Conte o dinheiro para
+                conferir.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  variant="outline"
+                  className="min-h-11"
+                  onClick={() => pedirFechamento({ id: aConferir.id, notes: null })}
+                >
+                  <Lock className="h-4 w-4 mr-1" />
+                  Fechar caixa
+                </Button>
+                <Button className="min-h-11" onClick={() => setConferirDialog(aConferir.id)}>
+                  Conferir o caixa
+                </Button>
+              </div>
+            </Card>
+          )}
+          {visiveis.map((s, i) => {
             const ms = movements[s.id] ?? [];
             const suprimentos = ms
               .filter((m) => m.kind === "suprimento")
@@ -211,92 +272,123 @@ function CaixaPage() {
             const sangrias = ms
               .filter((m) => m.kind === "sangria")
               .reduce((a, b) => a + b.amount_cents, 0);
-            const saldoEstimado = s.opening_amount_cents + suprimentos - sangrias;
+            const turno = turnoDe.get(s.id);
+            const anterior = i > 0 ? turnoDe.get(visiveis[i - 1]!.id) : undefined;
+            const dia =
+              turno && turno.dia !== anterior?.dia
+                ? turnos.dias.find((d) => d.dia === turno.dia)
+                : undefined;
 
             return (
-              <Card key={s.id} className="p-4 space-y-3">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <Badge variant={s.status === "open" ? "default" : "secondary"}>
-                      {s.status === "open" ? "Aberta" : "Fechada"}
-                    </Badge>
-                    <span className="text-sm text-muted-foreground">
-                      {formatDateTimeLocal(s.opened_at, relogioDaLoja(shop))}
-                      {s.closed_at
-                        ? ` até ${formatDateTimeLocal(s.closed_at, relogioDaLoja(shop))}`
-                        : ""}
-                    </span>
-                  </div>
-                  {s.status === "open" && (
-                    <div className="flex gap-2">
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setMovDialog({ sessionId: s.id })}
-                      >
-                        <Plus className="h-4 w-4 mr-1" />
-                        Movimentação
-                      </Button>
-                      <Button size="sm" onClick={() => setCloseDialog(s)}>
-                        <Lock className="h-4 w-4 mr-1" />
-                        Fechar caixa
-                      </Button>
+              <Fragment key={s.id}>
+                {dia && <SomaDoDia dia={dia} />}
+                <Card className="p-4 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-2">
+                      <Badge variant={s.status === "open" ? "default" : "secondary"}>
+                        {s.status === "open" ? "Aberta" : "Fechada"}
+                      </Badge>
+                      <span className="text-sm text-muted-foreground">
+                        {formatDateTimeLocal(s.opened_at, relogioDaLoja(shop))}
+                        {s.closed_at
+                          ? ` até ${formatDateTimeLocal(s.closed_at, relogioDaLoja(shop))}`
+                          : ""}
+                      </span>
                     </div>
-                  )}
-                </div>
-
-                <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-sm">
-                  <Metric label="Abertura" value={s.opening_amount_cents} />
-                  <Metric label="Suprimentos" value={suprimentos} positive />
-                  <Metric label="Sangrias" value={-sangrias} />
-                  {/* só no histórico: no caixa aberto entregaria o esperado antes da contagem */}
-                  {s.status === "closed" && (
-                    <>
-                      <Metric label="Saldo estimado" value={saldoEstimado} bold />
-                      <Metric label="Diferença" value={s.difference_cents ?? 0} bold />
-                    </>
-                  )}
-                </div>
-
-                {ms.length > 0 && (
-                  <div className="border-t border-border pt-2 space-y-1">
-                    <div className="text-xs font-medium text-muted-foreground mb-1">
-                      Movimentações
-                    </div>
-                    {ms.map((m) => (
-                      <div key={m.id} className="flex items-center justify-between text-sm py-1">
-                        <div className="flex items-center gap-2 min-w-0">
-                          {m.kind === "suprimento" ? (
-                            <ArrowUpCircle className="h-4 w-4 text-status-sucesso-fg shrink-0" />
-                          ) : (
-                            <ArrowDownCircle className="h-4 w-4 text-destructive shrink-0" />
-                          )}
-                          <span className="capitalize">{m.kind}</span>
-                          {m.reason && (
-                            <span className="text-muted-foreground truncate">{m.reason}</span>
-                          )}
-                        </div>
-                        <span
-                          className={
-                            m.kind === "suprimento"
-                              ? "text-status-sucesso-fg font-medium"
-                              : "text-destructive font-medium"
-                          }
+                    {s.status === "open" && (
+                      <div className="flex flex-wrap gap-2">
+                        {turno?.aguarda && turnos.gestao && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => setConferirDialog(s.id)}
+                          >
+                            Conferir o caixa
+                          </Button>
+                        )}
+                        {turno && turno.pode_receber.length > 0 && (
+                          <Button size="sm" variant="outline" onClick={() => setPassarDialog(s.id)}>
+                            Passar o turno
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setMovDialog({ sessionId: s.id })}
                         >
-                          {m.kind === "suprimento" ? "+" : "−"}
-                          {formatMoney(m.amount_cents / 100)}
-                        </span>
+                          <Plus className="h-4 w-4 mr-1" />
+                          Movimentação
+                        </Button>
+                        <Button size="sm" onClick={() => pedirFechamento(s)}>
+                          <Lock className="h-4 w-4 mr-1" />
+                          Fechar caixa
+                        </Button>
                       </div>
-                    ))}
+                    )}
                   </div>
-                )}
 
-                {s.notes && (
-                  <p className="text-xs text-muted-foreground border-t border-border pt-2">
-                    {s.notes}
-                  </p>
-                )}
-              </Card>
+                  {turno && <TurnoDaSessao turno={turno} />}
+
+                  <div className="grid grid-cols-2 md:grid-cols-6 gap-3 text-sm">
+                    {/* o valor de quem passou: numa tela dividida, quem ainda vai contar o leria */}
+                    <Metric
+                      label="Abertura"
+                      value={
+                        s.status === "open" && s.aguarda_conferencia ? null : s.opening_amount_cents
+                      }
+                    />
+                    <Metric label="Suprimentos" value={suprimentos} positive />
+                    <Metric label="Sangrias" value={-sangrias} />
+                    {/* só no histórico: no caixa aberto entregaria o esperado antes da contagem */}
+                    {s.status === "closed" && (
+                      <>
+                        <Metric label="Esperado" value={s.expected_amount_cents} />
+                        <Metric label="Contado" value={s.closing_amount_cents} />
+                        <Metric label="Diferença" value={s.difference_cents} bold />
+                      </>
+                    )}
+                  </div>
+
+                  {ms.length > 0 && (
+                    <div className="border-t border-border pt-2 space-y-1">
+                      <div className="text-xs font-medium text-muted-foreground mb-1">
+                        Movimentações
+                      </div>
+                      {ms.map((m) => (
+                        <div key={m.id} className="flex items-center justify-between text-sm py-1">
+                          <div className="flex items-center gap-2 min-w-0">
+                            {m.kind === "suprimento" ? (
+                              <ArrowUpCircle className="h-4 w-4 text-status-sucesso-fg shrink-0" />
+                            ) : (
+                              <ArrowDownCircle className="h-4 w-4 text-destructive shrink-0" />
+                            )}
+                            <span className="capitalize">{m.kind}</span>
+                            {m.reason && (
+                              <span className="text-muted-foreground truncate">{m.reason}</span>
+                            )}
+                          </div>
+                          <span
+                            className={
+                              m.kind === "suprimento"
+                                ? "text-status-sucesso-fg font-medium"
+                                : "text-destructive font-medium"
+                            }
+                          >
+                            {m.kind === "suprimento" ? "+" : "−"}
+                            {formatMoney(m.amount_cents / 100)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {s.notes && (
+                    <p className="text-xs text-muted-foreground border-t border-border pt-2">
+                      {s.notes}
+                    </p>
+                  )}
+                </Card>
+              </Fragment>
             );
           })}
         </div>
@@ -317,10 +409,43 @@ function CaixaPage() {
           onSaved={reload}
         />
       )}
+      {passarDialog && (
+        <PassarOTurno
+          key={passarDialog}
+          sessaoId={passarDialog}
+          pessoas={turnoDe.get(passarDialog)?.pode_receber ?? []}
+          onFechar={() => setPassarDialog(null)}
+          onMudou={() => void reload()}
+        />
+      )}
+      {conferirDialog && (
+        <ConferirOCaixa
+          key={conferirDialog}
+          sessaoId={conferirDialog}
+          onFechar={() => setConferirDialog(null)}
+          onMudou={() => void reload()}
+        />
+      )}
+      {avisoDialog && turnoDoAviso && (
+        <FecharSemConferir
+          turno={turnoDoAviso}
+          podeConferir={turnoDoAviso.meu || turnos.gestao}
+          onVoltar={() => setAvisoDialog(null)}
+          onConferir={() => {
+            setConferirDialog(avisoDialog.id);
+            setAvisoDialog(null);
+          }}
+          onSeguir={() => {
+            setCloseDialog(avisoDialog);
+            setAvisoDialog(null);
+          }}
+        />
+      )}
       {closeDialog && shop && (
         <CloseSessionDialog
           key={closeDialog.id}
           session={closeDialog}
+          semPrevia={!!turnoDoFechamento?.meu && turnoDoFechamento.aguarda}
           fuso={shop.timezone}
           onClose={() => setCloseDialog(null)}
           onSaved={reload}
@@ -337,16 +462,19 @@ function Metric({
   positive,
 }: {
   label: string;
-  value: number;
+  /** nulo: o banco não guardou esse valor (nunca "R$ 0,00" no lugar) */
+  value: number | null;
   bold?: boolean;
   positive?: boolean;
 }) {
   const color =
-    value < 0 ? "text-destructive" : positive ? "text-status-sucesso-fg" : "text-foreground";
+    (value ?? 0) < 0 ? "text-destructive" : positive ? "text-status-sucesso-fg" : "text-foreground";
   return (
     <div>
       <div className="text-xs text-muted-foreground">{label}</div>
-      <div className={`${bold ? "font-semibold" : ""} ${color}`}>{formatMoney(value / 100)}</div>
+      <div className={`${bold ? "font-semibold" : ""} ${color}`}>
+        {value === null ? "—" : formatMoney(value / 100)}
+      </div>
     </div>
   );
 }
@@ -545,18 +673,21 @@ type ContaDaPrevia = { centavos: number; consultadoEm: Date };
 
 function CloseSessionDialog({
   session,
+  semPrevia,
   fuso,
   onClose,
   onSaved,
 }: {
-  session: Session;
+  session: CaixaAFechar;
+  /** quem recebeu e não conferiu fecha sem ver o esperado antes: o banco recusa a contagem dela */
+  semPrevia: boolean;
   fuso: string;
   onClose: () => void;
   onSaved: () => void;
 }) {
-  // O esperado mostrado é a prévia do SERVIDOR (brizu_previa_do_caixa, só para a equipe que
-  // opera o caixa), pela MESMA conta que o fechamento grava (private.brizu_esperado_do_caixa,
-  // migração 20261124003125): abertura + entradas/saídas em dinheiro + suprimentos − sangrias.
+  // O esperado mostrado vem do SERVIDOR, e só em resposta à contagem (brizu_contar_caixa, que a
+  // registra, migração 20261124003539), pela MESMA conta que o fechamento grava
+  // (private.brizu_esperado_do_caixa): abertura + entradas/saídas em dinheiro + suprimentos − sangrias.
   // Antes a tela somava no navegador e, como os lançamentos financeiros só são lidos pela dona,
   // para admin, gerente e recepção a prévia saía sem as vendas em dinheiro (R59 item 14). Quem
   // fecha e grava o esperado de verdade continua sendo dz23_close_cash_session, numa transação
@@ -578,48 +709,46 @@ function CloseSessionDialog({
   const [conferido, setConferido] = useState(false);
   const [notes, setNotes] = useState(session.notes ?? "");
   const [saving, setSaving] = useState(false);
-  // "lendo": a primeira conta ainda não chegou (Conferir espera); "atualizando": há uma conta na
-  // tela e uma nova foi pedida (a antiga fica, com a hora dela, marcada como atualizando)
-  const [previa, setPrevia] = useState<"lendo" | "atualizando" | "ok" | FalhaDaPrevia>("lendo");
+  // "atualizando": uma conta foi pedida (se já havia outra na tela, ela fica, com a hora dela)
+  const [previa, setPrevia] = useState<"parada" | "atualizando" | "ok" | FalhaDaPrevia>("parada");
   // só a resposta do último pedido vale (um "Atualizar" lento não sobrescreve um mais novo)
   const pedidoAtual = useRef(0);
 
   const closingCents = centavosDoCampo(closingAmount);
   const fechamentoValido =
     closingCents !== null && Number.isFinite(closingCents) && closingCents >= 0;
-  // com a prévia ainda lendo, não há o que mostrar: "Conferir" espera
-  const podeConferir = fechamentoValido && previa !== "lendo";
+  // a primeira resposta ainda não veio: fechar agora esconderia a diferença de quem acabou de contar
+  const esperandoAPrimeira = previa === "atualizando" && !conta;
   const difference =
     conferido && fechamentoValido && esperado !== null ? closingCents - esperado : null;
 
-  const lerPrevia = useCallback(async () => {
+  async function lerPrevia() {
+    if (!fechamentoValido) return;
     const pedido = ++pedidoAtual.current;
     const vale = () => pedido === pedidoAtual.current;
     // a hora do pedido: a conta do servidor é feita depois dela, então nunca parece mais nova
     const consultadoEm = new Date();
-    setPrevia((atual) => (atual === "lendo" ? "lendo" : "atualizando"));
+    setPrevia("atualizando");
     // leitura que trava não pode prender o fechamento: passado o prazo, segue sem a conta nova
     // (a anterior, se houver, fica com a hora dela) e com a ressalva
     // (se a resposta deste pedido chegar depois do prazo, ela ainda vale e preenche a conta)
     const prazo = setTimeout(() => {
-      if (vale())
-        setPrevia((atual) => (atual === "lendo" || atual === "atualizando" ? "falhou" : atual));
+      if (vale()) setPrevia((atual) => (atual === "atualizando" ? "falhou" : atual));
     }, PRAZO_DA_PREVIA_MS);
     try {
-      const { data, error } = await supabase.rpc("brizu_previa_do_caixa", {
-        _session_id: session.id,
-      });
+      const { data, error } = await contarCaixa(session.id, closingCents);
       if (!vale()) return;
       if (error) {
         setPrevia(tipoDaFalhaDaPrevia(error));
         return;
       }
-      // sessão que o servidor não achou (null) ou resposta fora do esperado: não há conta
-      if (typeof data !== "number" || !Number.isFinite(data)) {
+      // recusa (caixa já fechado) ou resposta fora do esperado: não há conta
+      const centavos = esperadoDaResposta(data);
+      if (centavos === null) {
         setPrevia("falhou");
         return;
       }
-      const nova: ContaDaPrevia = { centavos: data, consultadoEm };
+      const nova: ContaDaPrevia = { centavos, consultadoEm };
       // "anterior" é a última conta com OUTRO número: atualizar de novo e receber o mesmo valor
       // não apaga o aviso de que ele mudou
       setContas(({ atual, anterior }) => ({
@@ -633,15 +762,15 @@ function CloseSessionDialog({
     } finally {
       clearTimeout(prazo);
     }
-  }, [session.id]);
+  }
 
-  useEffect(() => {
-    void lerPrevia();
-    return () => {
+  useEffect(
+    () => () => {
       // fechar o diálogo descarta a resposta que ainda vier
       pedidoAtual.current += 1;
-    };
-  }, [lerPrevia]);
+    },
+    [],
+  );
 
   async function submit() {
     if (!fechamentoValido) {
@@ -709,9 +838,7 @@ function CloseSessionDialog({
           <DialogTitle>Fechar caixa</DialogTitle>
           <DialogDescription>
             {!conferido
-              ? fechamentoValido && previa === "lendo"
-                ? "Conferindo os lançamentos…"
-                : "Conte o dinheiro do caixa, digite o valor e toque em Conferir."
+              ? "Conte o dinheiro do caixa, digite o valor e toque em Conferir."
               : "Valor contado travado. Confira o esperado e a diferença antes de fechar."}
           </DialogDescription>
         </DialogHeader>
@@ -726,6 +853,9 @@ function CloseSessionDialog({
                     {rotuloDaPrevia(conta.centavos, conta.consultadoEm, fuso)}
                     {previa === "atualizando" ? " (atualizando…)" : ""}
                   </p>
+                ) : null}
+                {semPrevia ? (
+                  <p>O banco calcula no fechamento e mostra a diferença em seguida.</p>
                 ) : null}
                 {!conta && previa === "atualizando" ? <p>Conferindo o esperado…</p> : null}
                 {conta ? (
@@ -768,7 +898,7 @@ function CloseSessionDialog({
           </div>
           {/* sem permissão e sem valor: não há o que atualizar. Com valor, o botão fica (como
               aria-disabled), para o foco não cair para fora se ele estava nele */}
-          {conferido && previa !== "lendo" && !(previa === "sem_permissao" && !conta) ? (
+          {conferido && !semPrevia && !(previa === "sem_permissao" && !conta) ? (
             <Button
               type="button"
               variant="outline"
@@ -824,7 +954,9 @@ function CloseSessionDialog({
             </span>
           </div>
           <div>
-            <Label htmlFor="caixa-fechamento-obs">Observações</Label>
+            <Label htmlFor="caixa-fechamento-obs">
+              {difference ? "Quer explicar a diferença?" : "Observações"}
+            </Label>
             <Textarea
               id="caixa-fechamento-obs"
               value={notes}
@@ -841,6 +973,9 @@ function CloseSessionDialog({
               variant="outline"
               disabled={saving}
               onClick={() => {
+                pedidoAtual.current += 1;
+                setPrevia("parada");
+                setContas({ atual: null, anterior: null });
                 setClosingAmount("");
                 setConferido(false);
               }}
@@ -848,11 +983,18 @@ function CloseSessionDialog({
               Contar de novo
             </Button>
           ) : (
-            <Button variant="secondary" disabled={!podeConferir} onClick={() => setConferido(true)}>
+            <Button
+              variant="secondary"
+              disabled={!fechamentoValido}
+              onClick={() => {
+                setConferido(true);
+                if (!semPrevia) void lerPrevia();
+              }}
+            >
               Conferir
             </Button>
           )}
-          <Button onClick={submit} disabled={saving || !conferido}>
+          <Button onClick={submit} disabled={saving || !conferido || esperandoAPrimeira}>
             {saving && <Loader2 className="h-4 w-4 animate-spin mr-2" />}
             Fechar caixa
           </Button>

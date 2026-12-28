@@ -280,6 +280,8 @@ const USUARIO = new Map([
   // caixa-e-item-conferidos: caixa só pelas funções, item com conta que fecha e preço mudado no
   // balcão registrado para a gestão (20261124003372)
   ["tests/sql/caixa-e-item-conferidos.sql", "supabase_admin"],
+  // passar-o-turno: conta, passa e confere o caixa como cada papel, com session_user authenticator (20261124003539)
+  ["tests/sql/passar-o-turno.sql", "supabase_admin"],
   // excluir-cadastro-usado-em-comanda: serviço e produto vendidos saem do cadastro sem mudar a venda
   // (20261124003374)
   ["tests/sql/excluir-cadastro-usado-em-comanda.sql", "supabase_admin"],

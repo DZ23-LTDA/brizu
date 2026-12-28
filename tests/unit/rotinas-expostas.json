@@ -190,6 +190,10 @@
       "arquivo": "src/lib/clientes/conciliacao-de-telefones.ts"
     }
   },
+  "brizu_conferir_o_caixa": {
+    "papeis": ["authenticated"],
+    "chamador": { "tipo": "app", "arquivo": "src/lib/financeiro/caixa-acoes.ts" }
+  },
   "brizu_confirmar_fuso_da_loja": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -224,6 +228,10 @@
       "tipo": "app",
       "arquivo": "src/lib/clientes/titular-da-ficha.ts"
     }
+  },
+  "brizu_contar_caixa": {
+    "papeis": ["authenticated"],
+    "chamador": { "tipo": "app", "arquivo": "src/lib/financeiro/caixa-acoes.ts" }
   },
   "brizu_contato_das_minhas_lojas": {
     "papeis": ["authenticated"],
@@ -614,6 +622,10 @@
       "arquivo": "src/lib/loja/fora-do-ar.ts"
     }
   },
+  "brizu_passar_o_caixa": {
+    "papeis": ["authenticated"],
+    "chamador": { "tipo": "app", "arquivo": "src/lib/financeiro/caixa-acoes.ts" }
+  },
   "brizu_saidas_da_equipe": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -837,13 +849,6 @@
       "arquivo": "src/lib/agenda-v2.functions.ts"
     }
   },
-  "brizu_previa_do_caixa": {
-    "papeis": ["authenticated"],
-    "chamador": {
-      "tipo": "app",
-      "arquivo": "src/routes/_authenticated/admin/caixa.tsx"
-    }
-  },
   "brizu_profissional_espera_feriados": {
     "papeis": ["PUBLIC"],
     "chamador": {
@@ -993,6 +998,10 @@
       "tipo": "app",
       "arquivo": "src/lib/clientes/titular-da-ficha.ts"
     }
+  },
+  "brizu_turnos_do_caixa": {
+    "papeis": ["authenticated"],
+    "chamador": { "tipo": "app", "arquivo": "src/lib/financeiro/turnos-do-caixa.ts" }
   },
   "brizu_usar_sessao_do_pacote": {
     "papeis": ["authenticated"],

@@ -2,6 +2,8 @@
 # Mexer no caixa e fechá-lo ao mesmo tempo (migração 20261124003372): a sangria que chega durante o fechamento
 # espera e é recusada, e o fechamento que chega durante a sangria espera e a desconta do esperado. Nunca sai
 # dinheiro que o fechamento não contou. Duas aberturas juntas: um caixa só.
+# E passar o turno (migração 20261124003539) com alguém vendendo, devolvendo ou entregando gorjeta em dinheiro: quem espera a
+# troca entra no caixa novo, e nunca fica sem caixa.
 # Rodar: sh tests/sql/caixa-concorrencia.sh   (apaga os dados no fim)
 set -eu
 . "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
@@ -17,6 +19,8 @@ conectar
 DONO=00000000-0000-4000-8000-0000000032a1
 SLUG=conc-caixa-teste
 EMAIL=conc-caixa@teste.invalid
+RECEP=00000000-0000-4000-8000-0000000032a2
+EMAIL_R=conc-caixa-recepcao@teste.invalid
 
 # ── limpeza por MARCADOR (R15): a dona de id fixo COM o e-mail desta prova e a
 # loja de slug fixo dela; sessões 'conc-caixa-<token>...'. Os dados de
@@ -25,12 +29,12 @@ EMAIL=conc-caixa@teste.invalid
 . "$(dirname "$0")/lib/limpeza-comum.inc"
 SESSOES_DA_PROVA="application_name ~ '^conc-caixa-[0-9a-f]{12}(-|\$)'"
 CONTAR_MARCADOR="select (select count(*) from public.shops where slug='$SLUG' and owner_id='$DONO')
-  + (select count(*) from auth.users where id='$DONO' and email='$EMAIL')"
+  + (select count(*) from auth.users where (id='$DONO' and email='$EMAIL') or (id='$RECEP' and email='$EMAIL_R'))"
 apagar_sobras() {
-  ALHEIO=$($DB -c "select count(*) from auth.users where id='$DONO' and coalesce(email, '') <> '$EMAIL'")
-  [ "$ALHEIO" = "0" ] || { echo "AVISO: o id da dona desta prova é de outro usuário; nada apagado"; return 1; }
+  ALHEIO=$($DB -c "select count(*) from auth.users where (id='$DONO' and coalesce(email, '') <> '$EMAIL') or (id='$RECEP' and coalesce(email, '') <> '$EMAIL_R')")
+  [ "$ALHEIO" = "0" ] || { echo "AVISO: o id da dona ou da recepção desta prova é de outro usuário; nada apagado"; return 1; }
   apagar_e_conferir "delete from public.shops where slug='$SLUG' and owner_id='$DONO';
-    delete from auth.users where id='$DONO' and email='$EMAIL'
+    delete from auth.users where ((id='$DONO' and email='$EMAIL') or (id='$RECEP' and email='$EMAIL_R'))
       and not exists (select 1 from public.shops s where s.owner_id = auth.users.id);" \
     "$CONTAR_MARCADOR + (select count(*) from pg_stat_activity
        where $SESSOES_DA_PROVA and not $(registrada_desta) and pid <> pg_backend_pid())"
@@ -167,6 +171,80 @@ segurar "$DONA" "$(sangrar "$S2")" instrucao
 no_meio "$DONA" "$(fechar "$S2");" "fechamento durante a sangria"
 espera_r "true:700:300" "fechamento durante a sangria"
 espera_caixa "$S2" "closed:700:300:300" "fechamento durante a sangria"
+
+# 4) passando o turno: cada caminho do dinheiro que espera a troca entra no caixa NOVO. Sem a busca repetida, a venda ficava
+#    sem caixa: a comanda fechava com cash_session_id nulo, e as outras eram recusadas
+$DB -q -c "INSERT INTO auth.users (id, instance_id, aud, role, email, email_confirmed_at, created_at, updated_at)
+  VALUES ('$RECEP','00000000-0000-0000-0000-000000000000','authenticated','authenticated','$EMAIL_R',now(),now(),now());
+  INSERT INTO public.shop_members (shop_id, user_id, role) VALUES ('$LOJA', '$RECEP', 'reception')" >/dev/null
+PROF=$($DB -q -c "INSERT INTO public.professionals (shop_id, name) VALUES ('$LOJA', 'Prova') RETURNING id")
+CLI=$($DB -q -c "INSERT INTO public.clients (shop_id, name, phone) VALUES ('$LOJA', 'Prova', '61900003539') RETURNING id")
+SERV=$($DB -q -c "INSERT INTO public.services (shop_id, name, price, duration_minutes) VALUES ('$LOJA', 'Prova', 50, 30) RETURNING id")
+PAC=$($DB -q -c "INSERT INTO public.service_packages (shop_id, name, total_sessions, price_cents, service_ids) VALUES ('$LOJA', 'Prova', 4, 5000, ARRAY['$SERV'::uuid]) RETURNING id")
+como_dona() { printf '%s\n%s;\n' "$DONA" "$1" | $DB -q | tail -1; }
+# explicação sempre: a prova não é da diferença
+passar() { printf "SELECT coalesce(r->>'code', 'ok') FROM public.brizu_passar_o_caixa('%s', 1000, '%s', 'prova') AS r" "$1" "$2"; }
+nova_comanda() {
+  $DB -q -c "WITH c AS (INSERT INTO public.comandas (shop_id, client_id) VALUES ('$LOJA', '$CLI') RETURNING id),
+    i AS (INSERT INTO public.comanda_items (comanda_id, shop_id, kind, name, unit_price_cents, quantity, total_cents)
+          SELECT id, '$LOJA', 'other', 'Pomada', 5000, 1, 5000 FROM c)
+    SELECT id FROM c"
+}
+fechar_comanda() { printf "SELECT ok || ':' || coalesce(reason, 'sem motivo') FROM public.dz23_close_comanda('%s', '%s', '%s'%s)" "$LOJA" "$1" "$2" "${3:-}"; }
+# abre um caixa da dona, passa enquanto a segunda conexão roda $1, e confere: a resposta $2 e quanto entrou em cada caixa
+na_troca() {
+  [ -z "$(aberto)" ] || como_dona "$(fechar "$(aberto)")" >/dev/null
+  como_dona "$(abrir)" >/dev/null
+  ANTIGO=$(aberto)
+  segurar "$DONA" "$(passar "$ANTIGO" "$RECEP")" instrucao
+  no_meio "$DONA" "$1;" "$3 durante a troca"
+  espera_r "$2" "$3 durante a troca"
+  NOVO=$(aberto)
+  C=$($DB -c "select private.brizu_esperado_do_caixa('$ANTIGO') || ':' || private.brizu_esperado_do_caixa('$NOVO')")
+  [ "$ANTIGO" != "$NOVO" ] && [ "$C" = "$4" ] || { echo "FALHOU ($3 durante a troca): antigo e novo deviam ficar $4; ficaram $C"; exit 1; }
+}
+C4=$(nova_comanda)
+na_troca "$(fechar_comanda "$C4" cash)" "true:sem motivo" "comanda em dinheiro" "1000:6000"
+V=$($DB -c "select count(*) from public.finance_entries where comanda_id = '$C4' and cash_session_id = '$NOVO'")
+[ "$V" = "1" ] || { echo "FALHOU: a receita da comanda não ficou no caixa novo"; exit 1; }
+# a comanda em Pix com a gorjeta em dinheiro: a busca é outra, na mesma função
+C5=$(nova_comanda)
+na_troca "$(fechar_comanda "$C5" pix ", _gorjetas => '[{\"profissional\": \"$PROF\", \"forma\": \"cash\", \"valor_cents\": 700}]'")" \
+  "true:sem motivo" "gorjeta em dinheiro" "1000:1700"
+na_troca "SELECT coalesce(v.erro, 'ok') FROM public.brizu_vender_pacote('$LOJA', '$CLI', '$PAC', 'cash', gen_random_uuid(), 5000) AS v" \
+  "ok" "pacote em dinheiro" "1000:6000"
+na_troca "SELECT coalesce(r->>'code', 'ok') FROM public.brizu_devolver_no_balcao('$C4', 400, 'cash', 'prova', gen_random_uuid(), true) AS r" \
+  "ok" "devolução em dinheiro" "1000:600"
+G5=$($DB -c "select id from private.brizu_gorjetas where comanda_id = '$C5'")
+na_troca "SELECT coalesce(r->>'code', 'ok') FROM public.brizu_entregar_gorjetas('$LOJA', ARRAY['$G5']::uuid[], 'cash') AS r" \
+  "ok" "entrega da gorjeta" "1000:300"
+# a sangria aponta um caixa: no antigo, é recusada
+[ -z "$(aberto)" ] || como_dona "$(fechar "$(aberto)")" >/dev/null
+como_dona "$(abrir)" >/dev/null
+S4=$(aberto)
+segurar "$DONA" "$(passar "$S4" "$RECEP")" instrucao
+no_meio "$DONA" "$(sangrar "$S4");" "sangria durante a troca"
+espera_r CAIXA_FECHADO "sangria durante a troca"
+
+# 5) duas passagens juntas: uma só acontece. E a venda que chega primeiro entra no esperado de quem passa
+S5=$(aberto)
+segurar "$DONA" "$(passar "$S5" "$DONO")" instrucao
+no_meio "$DONA" "$(passar "$S5" "$DONO");" "duas passagens"
+espera_r CAIXA_FECHADO "duas passagens"
+S5=$(aberto)
+C6=$(nova_comanda)
+segurar "$DONA" "$(fechar_comanda "$C6" cash)" instrucao
+no_meio "$DONA" "$(passar "$S5" "$RECEP");" "passagem durante a venda"
+espera_r ok "passagem durante a venda"
+C=$($DB -c "select expected_amount_cents || ':' || difference_cents from public.cash_register_sessions where id = '$S5'")
+[ "$C" = "6000:-5000" ] || { echo "FALHOU (passagem durante a venda): devia esperar 6000 e faltar 5000; ficou $C"; exit 1; }
+
+# 6) conferir duas vezes juntas: uma contagem só
+S6=$(aberto)
+conferir() { printf "SELECT coalesce(r->>'code', 'ok') FROM public.brizu_conferir_o_caixa('%s', 900) AS r" "$S6"; }
+segurar "$DONA" "$(conferir)" instrucao
+no_meio "$DONA" "$(conferir);" "duas conferências"
+espera_r JA_CONFERIDO "duas conferências"
 
 # o "ok" sai no limpar, depois de conferida a limpeza
 OK=1

@@ -1,5 +1,5 @@
 // Prévia "Esperado em caixa" do fechamento (src/routes/_authenticated/admin/caixa.tsx): o
-// número vem do servidor (brizu_previa_do_caixa) e envelhece se entrar movimento depois. Quem
+// número vem do servidor, depois da contagem (brizu_contar_caixa), e envelhece se entrar movimento depois. Quem
 // conta o dinheiro precisa ver DE QUANDO é a conta e perceber quando ela mudou.
 import { formatMoney } from "@/lib/comum/format";
 import { horarioNaLoja } from "@/lib/shop-clock";
@@ -7,10 +7,10 @@ import { horarioNaLoja } from "@/lib/shop-clock";
 /** Por que a prévia não veio: muda o que a tela diz e se vale tentar de novo. */
 export type FalhaDaPrevia = "sem_permissao" | "offline" | "falhou";
 
-// só o marcador da própria função: um 42501 sem ele (a sessão que venceu, authentication_required,
+// só a recusa da própria função, por inteiro: um 42501 sem ele (a sessão que venceu, authentication_required,
 // também é 42501) ou "permission denied" solto de um proxy esconderiam o "Tentar de novo" de quem
 // pode, sim, tentar de novo
-const MARCAS_SEM_PERMISSAO = /cash_session_preview_forbidden/i;
+const MARCAS_SEM_PERMISSAO = /^forbidden$/i;
 const MARCAS_REDE = /failed to fetch|networkerror|network request failed|load failed|fetch failed/i;
 
 /**

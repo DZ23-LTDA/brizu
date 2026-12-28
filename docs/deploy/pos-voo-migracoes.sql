@@ -1357,6 +1357,39 @@ select case when anotam = 3 and fechadas and servidor and solta and descarte the
                       where p.oid = to_regprocedure('private.brizu_descartar_vencidos(integer)')), false) as descarte
   ) passo273;
 
+-- 216) TRAVA: passar o turno do caixa (20261124003539, roteiro item 1.216). Dá ERRO se uma das quatro funções da tela falta ou está aberta
+--      demais, se a prévia sem contagem voltou, se a API lê as contagens, se a recepção voltou a ler a diferença dos colegas, se a gaveta
+--      esqueceu a diferença na passagem, ou se alguma função procura o caixa aberto sem passar por private.brizu_travar_caixa_aberto:
+--      durante a troca, o dinheiro dela ficaria sem caixa. Tudo certo = uma linha "ok".
+select case when funcoes = 4 and sem_previa and tabela_fechada and so_os_proprios and na_gaveta and busca_propria is null
+            then 'ok: turno do caixa'
+            else ('BLOQUEADOR 003539: funcoes_certas=' || funcoes || ' (esperado 4), sem_previa=' || sem_previa || ', tabela_fechada='
+                  || tabela_fechada || ', so_os_proprios=' || so_os_proprios || ', na_gaveta=' || na_gaveta
+                  || ', busca_propria=' || coalesce(busca_propria, 'nenhuma'))::int::text end as resultado
+  from (
+    select (select count(*)
+              from unnest(array['public.brizu_contar_caixa(uuid,integer)', 'public.brizu_passar_o_caixa(uuid,integer,uuid,text)',
+                                'public.brizu_conferir_o_caixa(uuid,integer)', 'public.brizu_turnos_do_caixa(uuid)']) as f(assinatura)
+             where to_regprocedure(f.assinatura) is not null
+               and has_function_privilege('authenticated', to_regprocedure(f.assinatura), 'EXECUTE')
+               and not has_function_privilege('anon', to_regprocedure(f.assinatura), 'EXECUTE')
+               and not has_function_privilege('service_role', to_regprocedure(f.assinatura), 'EXECUTE')) as funcoes,
+           to_regprocedure('public.brizu_previa_do_caixa(uuid)') is null as sem_previa,
+           (select bool_and(coalesce(not has_table_privilege(r.papel, to_regclass('private.brizu_contagens_do_caixa'), 'SELECT, INSERT, UPDATE, DELETE'), false))
+              from unnest(array['anon', 'authenticated', 'service_role']) as r(papel)) as tabela_fechada,
+           (select count(*) = 1 and bool_and(pg_get_expr(p.polqual, p.polrelid) ~ 'is_shop_manager')
+              from pg_policy p where p.polrelid = 'public.cash_register_sessions'::regclass and p.polpermissive and p.polcmd in ('r', '*')) as so_os_proprios,
+           coalesce((select p.prosrc ~ 'brizu_diferenca_na_passagem' from pg_proc p
+                      where p.oid = to_regprocedure('private.brizu_esperado_do_caixa(uuid)')), false) as na_gaveta,
+           (select string_agg(p.oid::regprocedure::text, ', ')
+              from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+             where n.nspname in ('public', 'private')
+               and p.oid is distinct from to_regprocedure('private.brizu_travar_caixa_aberto(uuid)')
+               and p.prosrc ~ 'cash_register_sessions[^;]*status = ''open''[^;]*FOR UPDATE'
+               -- corrigir a forma do pacote exige, de propósito, um caixa que já estava aberto na hora da venda
+               and p.prosrc !~ 'cash_register_sessions[^;]*status = ''open'' AND s\.opened_at <= [^;]*FOR UPDATE') as busca_propria
+  ) passo216;
+
 -- 109) TRAVA: o teste grátis é um só por responsável (20261124003340). Dá ERRO e mostra o que falta: gatilho, segredo que
 --      sumiu ou mudou (o resumo de controle não bate), rotina de 24 meses parada ou lista da plataforma aberta à API.
 --      Rode também depois de restaurar uma cópia. Tudo certo = uma linha "ok".

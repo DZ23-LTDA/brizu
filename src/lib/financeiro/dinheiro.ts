@@ -85,3 +85,9 @@ export const AVISO_FORMATO_REAIS =
 export function centavosDoCampo(texto: string): number | null {
   return texto.trim() === "" ? null : reaisParaCentavos(texto);
 }
+
+/** O valor contado no caixa, em centavos (zero vale), ou nulo enquanto o campo não dá para usar. */
+export function contadoDoCampo(texto: string): number | null {
+  const v = centavosDoCampo(texto);
+  return v !== null && Number.isFinite(v) && v >= 0 ? v : null;
+}

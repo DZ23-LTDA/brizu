@@ -76,7 +76,7 @@
       "acao": "previa_do_esperado_em_caixa_confere",
       "item": 14,
       "rota": "/admin/caixa",
-      "regra": "Decisão do orquestrador (24/12, R59 item 14): o caixa abre para quem o opera (RECEPTION_ALLOWED) e a prévia \"Esperado em caixa\" sai do servidor (public.brizu_previa_do_caixa, só staff), pela mesma conta que dz23_close_cash_session grava (private.brizu_esperado_do_caixa), sem abrir finance_entries para a equipe (migração 20261124003125).",
+      "regra": "Decisão do orquestrador (24/12, R59 item 14): o caixa abre para quem o opera (RECEPTION_ALLOWED) e o \"Esperado em caixa\" sai do servidor, só depois da contagem (public.brizu_contar_caixa, só staff, 20261124003539), pela mesma conta que dz23_close_cash_session grava (private.brizu_esperado_do_caixa), sem abrir finance_entries para a equipe (migração 20261124003125).",
       "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
     },
     {
@@ -87,6 +87,24 @@
       "provado_em": ["tests/sql/caixa-e-item-conferidos.sql"],
       "regra": "brizu_abrir_caixa e brizu_movimentar_caixa exigem is_shop_staff (20261124003372). Ninguém grava direto nas tabelas do caixa: autor, data e situação saem do banco.",
       "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "passar_e_conferir_o_caixa",
+      "item": 14,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/passar-o-turno.sql"],
+      "regra": "Decisão do orquestrador (28/12, item 1.216): passa o turno quem está com o caixa, ou a gestão; confere quem recebeu, ou a gestão por quem perdeu o acesso (brizu_passar_o_caixa e brizu_conferir_o_caixa, 20261124003539).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "ver_diferenca_do_caixa_dos_colegas",
+      "item": 14,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/passar-o-turno.sql"],
+      "regra": "Decisão do orquestrador (28/12, item 1.216): a recepção lê o caixa aberto e os próprios turnos; a diferença dos outros e a da passagem são da gestão (política de cash_register_sessions e brizu_turnos_do_caixa, 20261124003539).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
     },
     {
       "acao": "ver_precos_diferentes_do_cadastro",

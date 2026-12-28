@@ -26,10 +26,10 @@ describe("prévia do caixa: por que não veio", () => {
   it.each([
     // 42501 sem o marcador da função (ex.: sessão vencida) segue recuperável
     [{ code: "42501", message: "authentication_required" }, true, "falhou"],
-    [{ code: "42501", message: "cash_session_preview_forbidden" }, true, "sem_permissao"],
-    [{ message: "cash_session_preview_forbidden" }, true, "sem_permissao"],
+    [{ code: "42501", message: "forbidden" }, true, "sem_permissao"],
+    [{ message: "forbidden" }, true, "sem_permissao"],
     // sem rede, nada do servidor é de agora
-    [{ message: "cash_session_preview_forbidden" }, false, "offline"],
+    [{ message: "forbidden" }, false, "offline"],
     [new TypeError("Failed to fetch"), true, "offline"],
     [{ message: "TypeError: NetworkError when attempting to fetch resource." }, true, "offline"],
     [{ message: "boom" }, false, "offline"],

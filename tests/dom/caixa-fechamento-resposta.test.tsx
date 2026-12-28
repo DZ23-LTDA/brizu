@@ -46,8 +46,11 @@ vi.mock("@/components/gorjetas/gorjetas-no-caixa", () => ({ GorjetasNoCaixa: () 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (nome: string) => {
-      // a prévia do esperado vem do servidor: 10000 centavos, o mesmo da abertura sem movimento
-      if (nome === "brizu_previa_do_caixa") return Promise.resolve({ data: 10000, error: null });
+      // o esperado vem do servidor, na resposta da contagem: 10000 centavos, o mesmo da abertura sem movimento
+      if (nome === "brizu_contar_caixa")
+        return Promise.resolve({ data: { ok: true, esperado_cents: 10000 }, error: null });
+      if (nome === "brizu_turnos_do_caixa")
+        return Promise.resolve({ data: { gestao: true, turnos: [], dias: [] }, error: null });
       const r = mocks.resposta as Resposta;
       return r === "rejeita" ? Promise.reject(new Error("tempo esgotado")) : Promise.resolve(r);
     },

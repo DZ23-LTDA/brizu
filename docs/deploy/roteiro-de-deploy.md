@@ -2539,6 +2539,23 @@ reserva do site que ainda espera o pagamento, nem de que ela caiu.
   O aviso que estava na fila só por causa de uma pessoa é encerrado: ela não o recebe, e os outros não o recebem de novo.
   O que ninguém recebeu (nem tentado, ou falhou para todos) segue na fila.
 
+### 1.216 Passar o turno do caixa (migração 003539)
+
+Quem está com o caixa conta o dinheiro, passa para outra pessoa e o caixa dela abre com esse valor, sem parar as vendas. Quem recebe
+conta com o próprio acesso; se der diferente, ficam os dois valores para a gestão. O valor esperado só aparece depois da contagem, e a
+recepção vê só os próprios turnos. O número 003476, reservado antes para este item, ficou aposentado: não o use.
+
+- **Ordem:** depois da 003519 e da 003483, e a migração ANTES do app novo. A tela aberta desde antes continua fechando o caixa, sem
+  mostrar o esperado antes ("O banco calcula no fechamento").
+- **Trava curta:** duas colunas novas no caixa. Se passar de 10 segundos, a migração desiste sem mudar nada: rode de novo.
+- **Depois:** o passo 216 do pós-voo tem de dar "ok". Ele acusa também qualquer função que procure o caixa aberto por conta própria:
+  a do clube (003486), se entrar depois, precisa usar `private.brizu_travar_caixa_aberto`.
+- **Limite conhecido:** quem é da recepção consegue ler no banco a abertura do caixa que um colega ainda vai conferir; a tela não a mostra.
+- **ACL do corte:** muda (quatro rotinas novas, uma a menos). Regere na Etapa 4.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003539-desfaz-passar-o-turno.sql`, ANTES do da 003519 e do da
+  003483. Os turnos já passados ficam como caixas comuns, e as contagens ficam guardadas. Recusa enquanto estiver aberto um caixa
+  que teve diferença na passagem.
+
 ### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)
 
 Falha alta fechada: todo estabelecimento novo ganhava 7 dias, sem limite por pessoa. Agora a mesma conta ou o mesmo e-mail

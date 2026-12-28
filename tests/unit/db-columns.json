@@ -720,6 +720,7 @@
 "updated_at"
 ],
 "cash_register_sessions": [
+"aguarda_conferencia",
 "closed_at",
 "closed_by",
 "closing_amount_cents",
@@ -731,6 +732,7 @@
 "opened_at",
 "opened_by",
 "opening_amount_cents",
+"sessao_anterior",
 "shop_id",
 "status",
 "updated_at"

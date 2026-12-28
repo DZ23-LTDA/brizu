@@ -225,7 +225,7 @@ BEGIN
       AND has_table_privilege('authenticated', 'public.service_packages', 'UPDATE')
       AND has_function_privilege('authenticated', 'public.brizu_vender_pacote(uuid, uuid, uuid, text, uuid, integer, jsonb)', 'EXECUTE')
       AND has_function_privilege('authenticated', 'public.dz23_close_cash_session(uuid, integer, text)', 'EXECUTE')
-      AND has_function_privilege('authenticated', 'public.brizu_previa_do_caixa(uuid)', 'EXECUTE')
+      AND has_function_privilege('authenticated', 'public.brizu_contar_caixa(uuid, integer)', 'EXECUTE')
       AND has_table_privilege('authenticated', 'public.brizu_observacoes_da_ficha', 'SELECT')
       AND has_table_privilege('authenticated', 'public.barber_schedule_blocks', 'INSERT')
       AND has_table_privilege('authenticated', 'public.barber_schedule_blocks', 'DELETE')
@@ -649,8 +649,8 @@ BEGIN
     n := pg_temp.aceitas(ARRAY[
       format('SELECT public.brizu_relatorio_da_loja(%L, current_date - 30, current_date)', pg_temp.id('loja'))]);
   WHEN 'previa_do_esperado_em_caixa_confere' THEN
-    -- a prévia que a tela pede (brizu_previa_do_caixa, src/routes/_authenticated/admin/caixa.tsx)...
-    v := public.brizu_previa_do_caixa(pg_temp.id('caixa'));
+    -- o esperado que a tela pede depois da contagem (brizu_contar_caixa, src/lib/financeiro/caixa-acoes.ts)...
+    v := (public.brizu_contar_caixa(pg_temp.id('caixa'), 0) ->> 'esperado_cents')::integer;
     -- ...contra o que o fechamento de verdade grava, como a mesma pessoa, e
     -- desfeito na hora (só conta um fechamento aceito: ok = true). Se o fechamento
     -- barra a pessoa e a prévia saiu, a prévia vazou para quem não fecha o caixa:
@@ -660,13 +660,13 @@ BEGIN
         FROM public.dz23_close_cash_session(pg_temp.id('caixa'), 0, NULL) r;
       -- o caixa da prova está aberto: quem recebeu a prévia tem de conseguir fechar
       IF ok_rpc IS NOT TRUE THEN
-        RAISE EXCEPTION 'FALHOU: brizu_previa_do_caixa entregou %, mas o fechamento não aceitou (ok = %)', v, ok_rpc;
+        RAISE EXCEPTION 'FALHOU: brizu_contar_caixa entregou %, mas o fechamento não aceitou (ok = %)', v, ok_rpc;
       END IF;
       RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
     EXCEPTION
       WHEN SQLSTATE 'ZM001' THEN NULL;
       WHEN insufficient_privilege THEN
-        RAISE EXCEPTION 'FALHOU: brizu_previa_do_caixa entregou % a quem o fechamento barra', v;
+        RAISE EXCEPTION 'FALHOU: brizu_contar_caixa entregou % a quem o fechamento barra', v;
     END;
     -- 1700 = abertura 1000 + venda em dinheiro 500 + suprimento 200; a venda
     -- no pix não entra

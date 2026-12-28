@@ -32,9 +32,13 @@ vi.mock("@/components/gorjetas/gorjetas-no-caixa", () => ({ GorjetasNoCaixa: () 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (nome: string, args: Record<string, unknown>) => {
+      // a leitura dos turnos acompanha a lista e não é gravação: fica fora da conta
+      if (nome === "brizu_turnos_do_caixa")
+        return Promise.resolve({ data: { gestao: true, turnos: [], dias: [] }, error: null });
       mocks.rpcs.push({ nome, args });
-      // a prévia do esperado vem do servidor (brizu_previa_do_caixa): um número de centavos
-      if (nome === "brizu_previa_do_caixa") return Promise.resolve({ data: 10000, error: null });
+      // o esperado vem do servidor, em resposta à contagem
+      if (nome === "brizu_contar_caixa")
+        return Promise.resolve({ data: { ok: true, esperado_cents: 10000 }, error: null });
       if (mocks.recusa) return Promise.resolve(mocks.recusa);
       return Promise.resolve({
         data: { ok: true, expected_cents: 10000, difference_cents: 0, reason: null },
@@ -77,7 +81,7 @@ const ABERTA = {
   notes: null,
 };
 
-/** Só as chamadas que FECHAM o caixa (a prévia é leitura). */
+/** Só as chamadas que FECHAM o caixa (a contagem não fecha). */
 const fechamentos = () => mocks.rpcs.filter((r) => r.nome === "dz23_close_cash_session");
 
 beforeEach(() => {
@@ -234,9 +238,9 @@ describe("Caixa: dinheiro digitado", () => {
       nome: "dz23_close_cash_session",
       args: { _closing_amount_cents: 123456 },
     });
-    // a única outra chamada é a leitura da prévia, uma vez, ao abrir o diálogo
+    // a única outra chamada é a contagem, uma vez, ao conferir
     expect(mocks.rpcs.map((r) => r.nome)).toEqual([
-      "brizu_previa_do_caixa",
+      "brizu_contar_caixa",
       "dz23_close_cash_session",
     ]);
   });
@@ -252,10 +256,8 @@ describe("Caixa: dinheiro digitado", () => {
     const confirmar = botoes[botoes.length - 1] as HTMLButtonElement;
     expect(confirmar.disabled).toBe(true);
     fireEvent.click(confirmar);
-    // o fechar não sai; a prévia (só leitura, escondida até Conferir) foi lida ao abrir, antes
-    // de digitar, e o valor ilegível não pede outra leitura
-    expect(fechamentos()).toHaveLength(0);
-    expect(mocks.rpcs.map((r) => r.nome)).toEqual(["brizu_previa_do_caixa"]);
+    // o fechar não sai, e sem um valor legível o esperado nem é pedido
+    expect(mocks.rpcs).toEqual([]);
   });
 });
 

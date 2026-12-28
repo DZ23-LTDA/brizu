@@ -20,8 +20,9 @@ describe("Fechamento do caixa", () => {
     expect(fonte).not.toMatch(/from\("cash_register_sessions"\)\s*\.update/);
   });
 
-  it("a prévia do esperado vem do servidor, pela sessão do diálogo (R59 item 14)", () => {
-    expect(fonte).toMatch(/rpc\("brizu_previa_do_caixa",\s*\{\s*_session_id: session\.id,?\s*\}\)/);
+  it("o esperado vem do servidor, em resposta à contagem (R59 item 14 e 20261124003539)", () => {
+    expect(fonte).toMatch(/contarCaixa\(session\.id, /);
+    expect(fonte).not.toContain("brizu_previa_do_caixa");
     // a tela não soma mais no navegador: não lê os lançamentos financeiros (só da dona)
     expect(fonte).not.toContain('from("finance_entries")');
   });

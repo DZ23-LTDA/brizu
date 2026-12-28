@@ -259,6 +259,7 @@ END $$;
 DO $$
 DECLARE v_sessao uuid := (SELECT id FROM public.cash_register_sessions WHERE shop_id = pg_temp.id('loja') AND status = 'open');
 BEGIN
+  PERFORM pg_temp.igual('conta antes', pg_temp.tenta('recepcao', format('SELECT public.brizu_contar_caixa(%L, 0) ->> ''ok''', v_sessao)), 'true');
   PERFORM pg_temp.igual('linha do caixa', pg_temp.tenta('recepcao', format('SELECT (r->>''entrou_cents'') || '':'' || (r->>''saiu_cents'') FROM public.brizu_gorjetas_do_caixa(%L) AS r', v_sessao)), '1500:2000');
   PERFORM pg_temp.igual('a profissional não vê o caixa', pg_temp.tenta('profissional', format('SELECT public.brizu_gorjetas_do_caixa(%L)::text', v_sessao)), '42501:forbidden');
   PERFORM pg_temp.igual('entrega para desfazer depois', pg_temp.entrega('dona', pg_temp.da('gratis'), 'cash'), 'ok');

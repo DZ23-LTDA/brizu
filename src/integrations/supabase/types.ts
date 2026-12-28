@@ -3513,6 +3513,7 @@ export type Database = {
       }
       cash_register_sessions: {
         Row: {
+          aguarda_conferencia: boolean
           closed_at: string | null
           closed_by: string | null
           closing_amount_cents: number | null
@@ -3524,12 +3525,14 @@ export type Database = {
           opened_at: string
           opened_by: string
           opening_amount_cents: number
+          sessao_anterior: string | null
           shop_id: string
           status: string
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          aguarda_conferencia?: boolean
           closed_at?: string | null
           closed_by?: string | null
           closing_amount_cents?: number | null
@@ -3541,11 +3544,13 @@ export type Database = {
           opened_at?: string
           opened_by: string
           opening_amount_cents?: number
+          sessao_anterior?: string | null
           shop_id: string
           status?: string
           updated_at?: string
         }
         Update: {
+          aguarda_conferencia?: boolean
           closed_at?: string | null
           closed_by?: string | null
           closing_amount_cents?: number | null
@@ -3557,11 +3562,19 @@ export type Database = {
           opened_at?: string
           opened_by?: string
           opening_amount_cents?: number
+          sessao_anterior?: string | null
           shop_id?: string
           status?: string
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "cash_register_sessions_sessao_anterior_fkey"
+            columns: ["sessao_anterior"]
+            isOneToOne: false
+            referencedRelation: "cash_register_sessions"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "cash_register_sessions_shop_id_fkey"
             columns: ["shop_id"]
@@ -17430,7 +17443,15 @@ export type Database = {
         }
         Returns: boolean
       }
+      brizu_conferir_o_caixa: {
+        Args: { _contado_cents: number; _session_id: string }
+        Returns: Json
+      }
       brizu_confirmar_numero_da_ficha: { Args: { _client: string }; Returns: Json }
+      brizu_contar_caixa: {
+        Args: { _contado_cents: number; _session_id: string }
+        Returns: Json
+      }
       brizu_desfazer_entrega_da_gorjeta: {
         Args: { _gorjeta_id: string }
         Returns: Json
@@ -17544,6 +17565,15 @@ export type Database = {
         }[]
       }
       brizu_o_que_segura_a_saida: { Args: { _pedidos: string[] }; Returns: Json }
+      brizu_passar_o_caixa: {
+        Args: {
+          _contado_cents: number
+          _explicacao?: string
+          _para: string
+          _session_id: string
+        }
+        Returns: Json
+      }
       brizu_saidas_da_equipe: { Args: { _shop_id: string }; Returns: Json }
       brizu_pegar_avisos_de_saida: { Args: { _limite?: number }; Returns: Json }
       brizu_aviso_de_saida_enviado: {
@@ -17558,6 +17588,7 @@ export type Database = {
         Args: { _client_package_id: string }
         Returns: Json
       }
+      brizu_turnos_do_caixa: { Args: { _shop_id: string }; Returns: Json }
       brizu_whatsapp_de_quem_administra: { Args: { _fone: string }; Returns: boolean }
       brizu_avisos_a_enviar: { Args: { _limite: number }; Returns: Json }
       brizu_reconhecer_aparelho: { Args: { _segredo: string }; Returns: undefined }
@@ -17920,10 +17951,6 @@ export type Database = {
           quantidade: number
           quem: string | null
         }[]
-      }
-      brizu_previa_do_caixa: {
-        Args: { _session_id: string }
-        Returns: number
       }
       brizu_registro_do_teste_gratis: {
         Args: { _user_id: string }

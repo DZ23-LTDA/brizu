@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Caixa: o fechamento é contagem às cegas (o esperado só aparece depois de digitar) e a
 // aba "Abrir e fechar caixa" do Financeiro é um atalho para /admin/caixa. A prévia do esperado vem
-// do SERVIDOR (brizu_previa_do_caixa, R59 item 14): a tela não lê lançamentos nem soma nada.
+// do SERVIDOR, em resposta à contagem (brizu_contar_caixa, 20261124003539): a tela não o pede antes, não lê
+// lançamentos nem soma nada.
 const mocks = vi.hoisted(() => ({
   segurarPrevia: false,
   derrubarPrevia: false,
@@ -66,14 +67,19 @@ vi.mock("@/integrations/supabase/client", () => ({
       return q;
     },
     rpc: (nome: string, args: unknown) => {
-      if (nome === "brizu_previa_do_caixa") {
+      if (nome === "brizu_turnos_do_caixa")
+        return Promise.resolve({ data: { gestao: true, turnos: [], dias: [] }, error: null });
+      if (nome === "brizu_contar_caixa") {
         mocks.pedidosDePrevia.push(args);
         if (mocks.segurarPrevia) return new Promise(() => {});
         if (mocks.derrubarPrevia) return Promise.reject(mocks.erroDeRede);
         // uma promessa em "previa" faz a resposta chegar quando o teste mandar
         if (mocks.previa instanceof Promise)
-          return mocks.previa.then((v) => ({ data: v, error: null }));
-        return Promise.resolve({ data: mocks.previa, error: mocks.erroDaPrevia });
+          return mocks.previa.then((v) => ({ data: { ok: true, esperado_cents: v }, error: null }));
+        return Promise.resolve({
+          data: mocks.previa === null ? null : { ok: true, esperado_cents: mocks.previa },
+          error: mocks.erroDaPrevia,
+        });
       }
       mocks.rpcs += 1;
       return Promise.resolve({ data: [], error: null });
@@ -148,6 +154,8 @@ describe("fechamento do caixa às cegas", () => {
     expect(conferir().disabled).toBe(false);
     expect(confirmar().disabled).toBe(true);
     expect(mocks.rpcs).toBe(0);
+    // e o banco nem foi perguntado: a contagem às cegas não é só da tela
+    expect(mocks.pedidosDePrevia).toEqual([]);
   });
 
   it("conferido: o valor trava, aparecem esperado e diferença, e Fechar libera", async () => {
@@ -172,7 +180,7 @@ describe("fechamento do caixa às cegas", () => {
     const campo = (await screen.findByLabelText("Valor conferido (R$)")) as HTMLInputElement;
     await act(async () => {});
     await contarE(campo, "90,00");
-    expect(mocks.pedidosDePrevia).toEqual([{ _session_id: "s1" }]);
+    expect(mocks.pedidosDePrevia).toEqual([{ _session_id: "s1", _contado_cents: 9000 }]);
     expect(mocks.tabelasLidas.slice(antes)).toEqual([]);
     // e os lançamentos financeiros (só da dona) não são lidos pela tela em momento nenhum
     expect(mocks.tabelasLidas).not.toContain("finance_entries");
@@ -189,12 +197,13 @@ describe("fechamento do caixa às cegas", () => {
     expect(confirmar().disabled).toBe(true);
   });
 
-  it("com os lançamentos ainda sendo lidos, não dá para conferir nem fechar", async () => {
+  it("com o esperado ainda a caminho, o valor já está travado e não dá para fechar", async () => {
     mocks.segurarPrevia = true;
     const campo = await abrirFechamento();
-    digitar(campo, "90,00");
+    await contarE(campo, "90,00");
+    expect(campo.readOnly).toBe(true);
+    expect(texto()).toContain("Conferindo o esperado…");
     expect(texto()).not.toContain("Esperado em caixa");
-    expect(conferir().disabled).toBe(true);
     expect(confirmar().disabled).toBe(true);
   });
 
@@ -212,10 +221,9 @@ describe("prévia do servidor que não responde ou recusa", () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     mocks.segurarPrevia = true;
     const campo = await abrirFechamento();
-    digitar(campo, "90,00");
-    expect(texto()).toContain("Conferindo os lançamentos");
-    await act(() => vi.advanceTimersByTimeAsync(9_000));
     await contarE(campo, "90,00");
+    expect(texto()).toContain("Conferindo o esperado…");
+    await act(() => vi.advanceTimersByTimeAsync(9_000));
     semConta();
     expect(confirmar().disabled).toBe(false);
   });
@@ -229,7 +237,7 @@ describe("prévia do servidor que não responde ou recusa", () => {
   });
 
   it.each([
-    ["sessão que o servidor não achou (null)", null, null],
+    ["resposta vazia (null)", null, null],
     ["resposta que não é número", "170", null],
   ])("%s: o mesmo aviso, sem número inventado", async (_caso, previa, erro) => {
     mocks.previa = previa;
@@ -411,13 +419,12 @@ describe("prévia com a hora da conta e Atualizar", () => {
     const original = mocks.previa;
     mocks.previa = new Promise((r) => (responder = r));
     const campo = await abrirFechamento();
-    digitar(campo, "90,00");
+    await contarE(campo, "90,00");
     // a resposta chega 3 minutos depois do pedido
     vi.setSystemTime(new Date(AS_14_05.getTime() + 3 * 60_000));
     await act(async () => {
       responder(original);
     });
-    await contarE(campo, "90,00");
     expect(texto()).toContain("consultado às 14:05");
   });
 
@@ -427,9 +434,8 @@ describe("prévia com a hora da conta e Atualizar", () => {
     let responder: (v: unknown) => void = () => {};
     mocks.previa = new Promise((r) => (responder = r));
     const campo = await abrirFechamento();
-    digitar(campo, "90,00");
-    await act(() => vi.advanceTimersByTimeAsync(9_000));
     await contarE(campo, "90,00");
+    await act(() => vi.advanceTimersByTimeAsync(9_000));
     expect(texto()).toContain("Não foi possível conferir o esperado agora");
     await act(async () => {
       responder(17000);
@@ -451,7 +457,7 @@ describe("prévia com a hora da conta e Atualizar", () => {
 
   it("sem permissão depois de já ter um valor: diz que o valor é o da hora indicada", async () => {
     await conferidoAs1405();
-    mocks.erroDaPrevia = { message: "cash_session_preview_forbidden", code: "42501" };
+    mocks.erroDaPrevia = { message: "forbidden", code: "42501" };
     await aposDezMinutosClicarAtualizar();
     expect(texto()).toContain("Esperado em caixa: R$ 170,00, consultado às 14:05");
     expect(texto()).toContain(
@@ -465,7 +471,7 @@ describe("prévia com a hora da conta e Atualizar", () => {
   });
 
   it("sem permissão: diz isso, sem número e sem botão de atualizar (tentar de novo não adianta)", async () => {
-    mocks.erroDaPrevia = { message: "cash_session_preview_forbidden", code: "42501" };
+    mocks.erroDaPrevia = { message: "forbidden", code: "42501" };
     const campo = await abrirFechamento();
     await contarE(campo, "90,00");
     expect(texto()).toContain("Você não tem permissão para ver o esperado deste caixa");
