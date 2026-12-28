@@ -47,14 +47,10 @@ export async function guardaDePapel(opts: {
   // preservando o `redirect` de volta. Redirecionar daqui perderia o destino.
   if (!sessao) return;
 
+  let roles: AppRoleStr[];
   try {
-    const { roles } = await getMyRoles();
-    if (roles.length === 0 || !roles.some((r) => opts.permitidos.includes(r))) {
-      throw redirect({ to: opts.semPermissao });
-    }
+    ({ roles } = await getMyRoles());
   } catch (e) {
-    if (e && typeof e === "object" && "to" in e) throw e;
-
     // Falta o segundo fator: attachSupabaseAuth já mandou a página para a tela do código, com a volta para cá, e a rota espera essa saída sem
     // abrir. Ir para /sem-acesso no meio trocaria a volta, e a pessoa confirmaria o código para ler que não tem acesso. Se a saída não
     // aconteceu (cancelada, ou a pessoa voltou pelo navegador), a guarda leva.
@@ -83,4 +79,6 @@ export async function guardaDePapel(opts: {
      */
     throw redirect({ to: "/sem-acesso" });
   }
+
+  if (!roles.some((r) => opts.permitidos.includes(r))) throw redirect({ to: opts.semPermissao });
 }

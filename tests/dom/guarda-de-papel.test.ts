@@ -28,13 +28,13 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 it.each([
-  ["cliente abre", ["customer"], true],
-  ["cliente com outros papéis abre", ["reception", "customer"], true],
-  ["quem só tem outro papel não abre", ["professional"], false],
-  ["conta sem papel nenhum não abre", [], false],
-])("%s", async (_nome, roles, abre) => {
+  ["cliente abre", ["customer"], "abriu"],
+  ["cliente com outros papéis abre", ["reception", "customer"], "abriu"],
+  ["quem só tem outro papel vai para o destino da área", ["professional"], { to: "/login" }],
+  ["conta sem papel nenhum também", [], { to: "/login" }],
+])("%s", async (_nome, roles, quer) => {
   m.papeis.mockResolvedValue({ roles });
-  expect((await resposta()) === "abriu").toBe(abre);
+  expect(await resposta()).toEqual(typeof quer === "string" ? quer : expect.objectContaining(quer));
 });
 
 it("sem sessão, quem cuida é o login da área", async () => {
