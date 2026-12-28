@@ -84,6 +84,10 @@ const FUNCAO_SEM_SESSAO = comPasta(LIB, {
   "loja/tem-horario.functions.ts#consultarTemHorario": "rótulo da vitrine, só sim ou não",
   "marketplace/cidades-do-catalogo.functions.ts#buscarSugestoesDeCidade":
     "nomes de cidade com perfil publicado",
+  "marketplace/denuncia.functions.ts#denunciarPerfil":
+    "denúncia do visitante; robô e limite por IP antes de gravar",
+  "marketplace/denuncia.functions.ts#perfilIndisponivel":
+    "só diz sim ou não sobre um perfil público escondido",
   "marketplace/escolha-de-cidade.functions.ts#carregarEscolhaDeCidade":
     "nomes de cidade com perfil publicado",
   "marketplace/indicacao.functions.ts#indicarSalao": "indicação do visitante; limite por IP",
@@ -287,6 +291,8 @@ const CHAVE_SEM_LOJA_NEM_PAPEL: Record<string, string> = {
     "loja/tem-horario.functions.ts#consultarTemHorario": "só sim ou não, de loja da vitrine",
     "marketplace/cidades-do-catalogo.functions.ts#buscarSugestoesDeCidade":
       "só nomes de cidade com perfil publicado",
+    "marketplace/denuncia.functions.ts#denunciarPerfil":
+      "denúncia do visitante; robô e limite por IP antes, e o banco só guarda a denúncia",
     "marketplace/indicacao.functions.ts#indicarSalao":
       "limite por IP antes; volta só o motivo da recusa",
     "marketplace/marketplace.functions.ts#listMarketplaceShops":
