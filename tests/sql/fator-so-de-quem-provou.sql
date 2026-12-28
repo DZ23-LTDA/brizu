@@ -326,6 +326,27 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM public.platform_audit_log WHERE target_user_id = v_cli AND action = 'conta.saida_do_fator_cancelada' AND metadata ->> 'provou_email' = 'false') THEN
       RAISE EXCEPTION 'a plataforma não vê quem cancelou sem provar o e-mail';
     END IF;
+    -- uma vez (20261124003552): quem ligou o aplicativo há meses não cancela para sempre. O cancelamento com o e-mail, acima, não contou
+    PERFORM public.brizu_pedir_saida_do_segundo_fator(v_cli, s_cli);
+    PERFORM pg_temp.quer('ATAQUE: cancela o segundo pedido', public.brizu_cancelar_saida_do_segundo_fator(v_cli, false), 'confirme_o_email');
+    PERFORM pg_temp.quer('ATAQUE: insiste', public.brizu_cancelar_saida_do_segundo_fator(v_cli, NULL), 'confirme_o_email');
+    PERFORM pg_temp.quer('quem prova o e-mail ainda cancela', public.brizu_cancelar_saida_do_segundo_fator(v_cli, true), 'cancelada');
+    PERFORM public.brizu_pedir_saida_do_segundo_fator(v_cli, s_cli);
+    PERFORM pg_temp.quer('ATAQUE: cancela o terceiro', public.brizu_cancelar_saida_do_segundo_fator(v_cli, false), 'confirme_o_email');
+    UPDATE private.brizu_saidas_do_segundo_fator SET libera_em = now() WHERE user_id = v_cli;
+    IF NOT public.brizu_concluir_saida_do_segundo_fator(v_cli, s_cli) THEN RAISE EXCEPTION 'a dona da conta segue trancada'; END IF;
+    RAISE EXCEPTION USING ERRCODE = 'P0098';
+  EXCEPTION WHEN SQLSTATE 'P0098' THEN NULL;
+  END;
+  BEGIN
+    -- o cancelamento de outra conta não pesa nesta
+    INSERT INTO private.brizu_saidas_canceladas_sem_codigo (user_id) VALUES (v_wa);
+    PERFORM pg_temp.quer('com o e-mail, não gasta', public.brizu_cancelar_saida_do_segundo_fator(v_cli, true), 'cancelada');
+    PERFORM pg_temp.quer('sem pedido, não gasta', public.brizu_cancelar_saida_do_segundo_fator(v_cli, false), 'nao_ha');
+    UPDATE auth.mfa_factors SET created_at = now() - interval '31 days' WHERE id = v_f;
+    PERFORM public.brizu_pedir_saida_do_segundo_fator(v_cli, s_cli);
+    PERFORM pg_temp.quer('o de outra conta não conta', public.brizu_cancelar_saida_do_segundo_fator(v_cli, false), 'cancelada');
+    DELETE FROM private.brizu_saidas_canceladas_sem_codigo WHERE user_id = v_cli;
     -- um aplicativo novo ao lado do antigo: volta a exigir o e-mail
     INSERT INTO auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret) VALUES (gen_random_uuid(), v_cli, 'novo', 'totp', 'verified', now(), now(), 'x');
     PERFORM public.brizu_pedir_saida_do_segundo_fator(v_cli, s_cli);

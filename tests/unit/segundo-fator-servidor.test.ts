@@ -418,6 +418,7 @@ describe("entrar sem o aplicativo (20261124003538)", () => {
     expect(await chamar(fator.cancelarSaidaDoFator, {})).toMatchObject({
       ok: false,
       falta_codigo: true,
+      mensagem: expect.stringContaining("código do e-mail da conta"),
     });
     m.rpc.brizu_cancelar_saida_do_segundo_fator = { data: "cancelada" };
     expect(await chamar(fator.cancelarSaidaDoFator, { codigo: "482913" })).toEqual({ ok: true });

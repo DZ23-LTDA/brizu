@@ -3018,7 +3018,19 @@ confirmado, e em conta cujo e-mail foi posto por um aparelho que ninguém confir
 - **Resgate de conta:** não há mais limite por conta informada. A tela junta os pedidos da mesma conta e marca "Muitos pedidos".
 - **Exclusão pedida ao estabelecimento:** aparelho a confirmar não pede. Se o aparelho que pediu perdeu a confirmação, a gestão recebe
   "Nada foi apagado" e confere com o cliente.
-- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003538-desfaz-fator-so-de-quem-provou.sql`, antes do da 003513.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003538-desfaz-fator-so-de-quem-provou.sql`, depois do da
+  003552 e antes do da 003513.
+
+### 1.289 A saída sem o aplicativo não se cancela para sempre (migração 003552)
+
+Quem tinha ligado um aplicativo na conta alheia há mais de 30 dias cancelava, sem código, todo pedido da pessoa. Agora só o primeiro
+cancelamento dispensa o código do e-mail.
+
+- **Ordem:** depois da 003538. O app funciona antes e depois.
+- **Depois da migração:** o passo 289 do `pos-voo-migracoes.sql` responde `ok`.
+- **Suporte, quem diz que não consegue cancelar:** o código chega ao e-mail da conta. Quem não lê esse e-mail não deve cancelar.
+- **ACL do corte:** não muda.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003552-desfaz-cancelar-saida-prova-email.sql`, antes do da 003538.
 
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)
 

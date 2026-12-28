@@ -469,7 +469,7 @@ export const sairSemOAplicativo = createServerFn({ method: "POST" })
     return { ok: true, entrou: false, libera_em: r.libera_em };
   });
 
-/** Quem está dentro cancela. Com aplicativo ligado há pouco, só provando o e-mail: quem invadiu não segura a porta. */
+/** Quem está dentro cancela. Com aplicativo ligado há pouco, ou depois de um cancelamento sem o código, só provando o e-mail: quem invadiu não segura a porta. */
 export const cancelarSaidaDoFator = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => CODIGO_DO_AUTH.partial().parse(d))
@@ -492,7 +492,7 @@ export const cancelarSaidaDoFator = createServerFn({ method: "POST" })
       return {
         ok: false,
         falta_codigo: true,
-        mensagem: "O aplicativo foi ligado há pouco tempo. Para cancelar, confirme pelo e-mail.",
+        mensagem: "Para cancelar, confirme com o código do e-mail da conta.",
       };
     }
     // terminou antes do toque: dizer "cancelado" esconderia que a conta já abriu sem o aplicativo

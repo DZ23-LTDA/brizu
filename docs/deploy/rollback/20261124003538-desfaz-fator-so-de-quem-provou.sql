@@ -1,5 +1,5 @@
 -- Rollback da 20261124003538 (segundo fator só de quem provou). Volte o app ANTES: a tela de entrada e a do segundo fator chamam as
--- funções daqui. Desfaça antes da 20261124003513.
+-- funções daqui. Desfaça antes da 20261124003513 e depois da 20261124003552.
 -- Depois dele, quem herdou um número volta a poder ligar um autenticador e trancar a pessoa: não deixe assim. Quem esperava os 7 dias
 -- para entrar sem o aplicativo perde o pedido. O que a migração apagou não volta: o fator de quem não provou a conta e o pedido de
 -- e-mail de aparelho a confirmar. Pedido de exclusão feito por aparelho que perdeu a confirmação volta a poder ser atendido: antes de

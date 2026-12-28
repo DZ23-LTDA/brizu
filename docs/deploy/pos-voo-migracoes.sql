@@ -1394,6 +1394,20 @@ select case when funcoes = 4 and sem_previa and tabela_fechada and so_os_proprio
                and p.prosrc !~ 'cash_register_sessions[^;]*status = ''open'' AND s\.opened_at <= [^;]*FOR UPDATE') as busca_propria
   ) passo216;
 
+-- 289) TRAVA: cancelar a saída de 7 dias sem o código do e-mail só vale uma vez (20261124003552, roteiro item 1.289). Dá ERRO se o
+--      cancelamento não fica gravado, se o pedido seguinte não o lê, ou se a API alcança as tabelas. Tudo certo = uma linha "ok".
+select case when grava and le and abertas = 0 then 'ok: a saída não se cancela para sempre sem o e-mail'
+            else ('BLOQUEADOR 003552: grava=' || grava || ', le=' || le || ', abertas=' || abertas)::int::text end as resultado
+  from (
+    select coalesce(pg_get_functiondef(to_regprocedure('public.brizu_cancelar_saida_do_segundo_fator(uuid,boolean)'))
+             ~ '\n  IF _provou_email IS NOT TRUE THEN\n    INSERT INTO private\.brizu_saidas_canceladas_sem_codigo ', false) as grava,
+           coalesce(pg_get_functiondef(to_regprocedure('public.brizu_pedir_saida_do_segundo_fator(uuid,uuid)'))
+             ~ '\n      OR EXISTS \(SELECT 1 FROM private\.brizu_saidas_canceladas_sem_codigo c WHERE c\.user_id = _user_id\)', false) as le,
+           (select count(*) from unnest(array['anon', 'authenticated', 'service_role']) as r(papel),
+                                 unnest(array['private.brizu_saidas_canceladas_sem_codigo', 'private.brizu_saidas_do_segundo_fator']) as t(nome)
+             where has_table_privilege(r.papel, to_regclass(t.nome), 'SELECT, INSERT, UPDATE, DELETE') is not false) as abertas
+  ) passo289;
+
 -- 109) TRAVA: o teste grátis é um só por responsável (20261124003340). Dá ERRO e mostra o que falta: gatilho, segredo que
 --      sumiu ou mudou (o resumo de controle não bate), rotina de 24 meses parada ou lista da plataforma aberta à API.
 --      Rode também depois de restaurar uma cópia. Tudo certo = uma linha "ok".
