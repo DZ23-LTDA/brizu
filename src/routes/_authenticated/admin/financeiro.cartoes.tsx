@@ -29,6 +29,14 @@ function brl(cents: number) {
   return `R$ ${(cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+/** "3 comandas, 1 pacote e 2 mensalidades do clube"; sem pacote nem clube, só as comandas. */
+function oQueSomou(comandas: number, pacotes: number, clube: number): string {
+  const partes = [`${comandas} ${comandas === 1 ? "comanda" : "comandas"}`];
+  if (pacotes) partes.push(`${pacotes} ${pacotes === 1 ? "pacote" : "pacotes"}`);
+  if (clube) partes.push(`${clube} ${clube === 1 ? "mensalidade" : "mensalidades"} do clube`);
+  return new Intl.ListFormat("pt-BR").format(partes);
+}
+
 function PaymentsPage() {
   const { shop, loading: shopLoading } = useActiveShop({ kind: "admin" });
 
@@ -72,11 +80,14 @@ function PaymentsPage() {
         .abortSignal(signal);
       // erro vira estado de erro na tela, nunca "R$ 0,00 / nenhuma comanda"
       if (erroSoma) throw erroSoma;
-      // resposta { linhas, comandas, fechada_sem_data } (20261124002180 e 20261124003149). Fora desse formato,
+      // resposta { linhas, comandas, pacotes, clube, devolvido_cents, fechada_sem_data } (20261124003520). Fora desse formato,
       // ou com número ilegível, é erro: nunca R$ 0,00 nem NaN na tela
       const resposta = bruto as {
         linhas?: unknown;
         comandas?: unknown;
+        pacotes?: unknown;
+        clube?: unknown;
+        devolvido_cents?: unknown;
         fechada_sem_data?: unknown;
       } | null;
       if (!resposta || typeof resposta !== "object" || !Array.isArray(resposta.linhas)) {
@@ -95,7 +106,13 @@ function PaymentsPage() {
       let grandTotal = 0;
       // a comanda paga em duas partes (online e no local) aparece em duas linhas: contam as comandas
       const quantidade = Number(resposta.comandas ?? Number.NaN);
-      if (!Number.isFinite(quantidade)) throw new Error("pagamentos: número fora do formato");
+      // ausentes = banco sem a 20261124003520, que só soma comandas
+      const pacotes = Number(resposta.pacotes ?? 0);
+      const clube = Number(resposta.clube ?? 0);
+      const devolvido = Number(resposta.devolvido_cents ?? 0);
+      if (![quantidade, pacotes, clube, devolvido].every(Number.isFinite)) {
+        throw new Error("pagamentos: número fora do formato");
+      }
       for (const l of linhas) {
         const m = rotuloMetodoPagamento(l.metodo);
         const qtd = Number(l.quantidade);
@@ -112,6 +129,9 @@ function PaymentsPage() {
       return {
         indisponivel: false as const,
         quantidade,
+        pacotes,
+        clube,
+        devolvido,
         byMethod: [...byMethod.entries()].sort((a, b) => b[1].total - a[1].total),
         grandTotal,
       };
@@ -139,7 +159,9 @@ function PaymentsPage() {
           <h1 className="text-2xl font-semibold flex items-center gap-2">
             <CreditCard className="h-6 w-6" /> Total por forma de pagamento
           </h1>
-          <p className="text-sm text-muted-foreground">Comandas fechadas por método</p>
+          <p className="text-sm text-muted-foreground">
+            Comandas fechadas, pacotes vendidos e mensalidades do clube
+          </p>
         </div>
         <div className="flex flex-wrap gap-2 items-end">
           <div>
@@ -213,14 +235,22 @@ function PaymentsPage() {
             <div className="text-xs text-muted-foreground">Total recebido</div>
             <div className="text-3xl font-semibold mt-1">{brl(data.grandTotal)}</div>
             <div className="text-xs text-muted-foreground mt-1">
-              {data.quantidade} comandas fechadas
+              {oQueSomou(data.quantidade, data.pacotes, data.clube)}
             </div>
+            {data.devolvido > 0 && (
+              <p className="mt-2 text-sm">{`Devolvido no período: ${brl(data.devolvido)}`}</p>
+            )}
+            <p className="mt-2 text-xs text-muted-foreground">
+              Ficam de fora: atendimento concluído sem comanda, sinal de horário ainda não atendido,
+              valor que ficou de um cancelamento, gorjeta e lançamento feito à mão. O devolvido não
+              é descontado do total. O resultado do mês está em Entradas e saídas.
+            </p>
           </Card>
 
           <Card className="p-4">
             <h3 className="font-medium mb-3">Por método de pagamento</h3>
             {data.byMethod.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Nenhuma comanda fechada no período.</p>
+              <p className="text-sm text-muted-foreground">Nenhum recebimento no período.</p>
             ) : (
               <div className="space-y-2">
                 {data.byMethod.map(([method, info]) => {
@@ -231,7 +261,7 @@ function PaymentsPage() {
                         <div className="flex items-center gap-2">
                           <Badge variant="outline">{method}</Badge>
                           <span className="text-xs text-muted-foreground">
-                            {info.count} comanda(s)
+                            {info.count} {info.count === 1 ? "recebimento" : "recebimentos"}
                           </span>
                         </div>
                         <div className="font-semibold">{brl(info.total)}</div>

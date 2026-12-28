@@ -1196,7 +1196,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
           }),
           query_payments: tool({
             description:
-              "Resumo de pagamentos via comandas fechadas nos últimos N dias: total, ticket médio, método mais usado. O número de comandas é comandas_closed. methods_breakdown conta partes por forma: a comanda paga em duas partes (online e no local) aparece em duas formas, então NÃO some methods_breakdown para contar comandas. refunded_brl, quando vier, é o que foi devolvido a clientes no período: o total NÃO desconta esse valor, então informe os dois.",
+              'Resumo do que foi recebido nos últimos N dias em comandas fechadas, pacotes vendidos (packages_sold, packages_brl) e mensalidades do clube (club_payments, club_brl): total, ticket médio por comanda e método mais usado. avg_ticket_per_comanda_brl é só das comandas: chame de "ticket médio por comanda". O número de comandas é comandas_closed. methods_breakdown conta partes por forma: a comanda paga em duas partes (online e no local) aparece em duas formas, então NÃO some methods_breakdown para contar comandas. O total NÃO inclui atendimento concluído sem comanda, sinal de horário ainda não atendido, gorjeta nem lançamento manual. refunded_brl, quando vier, é o que foi devolvido a clientes no período: o total NÃO desconta esse valor, então informe os dois.',
             inputSchema: z.object({ days: z.number().int().min(1).max(180).default(30) }),
             execute: audited("query_payments", async ({ days }: { days: number }) => {
               if (!shopId) return { error: "Nenhuma empresa selecionada." };

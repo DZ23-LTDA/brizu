@@ -105,8 +105,14 @@ export async function receitaDosAtendimentos(
 type ResumoPagamentos = {
   period_days: number;
   comandas_closed: number;
+  /** comandas, pacotes e clube */
   total_brl: number;
-  avg_ticket_brl: number;
+  /** só das comandas: dividir o total por elas daria um ticket falso */
+  avg_ticket_per_comanda_brl: number;
+  packages_sold?: number;
+  packages_brl?: number;
+  club_payments?: number;
+  club_brl?: number;
   refunded_brl?: number;
   top_payment_method: string | null;
   /** partes por forma: a comanda paga em duas partes conta em duas; não somar para contar comandas */
@@ -115,7 +121,7 @@ type ResumoPagamentos = {
 
 type LinhaPagamento = { metodo: string | null; quantidade: number; liquido_cents: number };
 
-/** query_payments: comandas fechadas nos últimos `days` dias, total e métodos. */
+/** query_payments: comandas fechadas, pacotes e clube nos últimos `days` dias, total e métodos. */
 export async function resumoDosPagamentos(
   supabase: Cliente,
   shopId: string,
@@ -133,6 +139,10 @@ export async function resumoDosPagamentos(
   const resposta = data as {
     linhas?: unknown;
     comandas?: unknown;
+    pacotes?: unknown;
+    pacotes_cents?: unknown;
+    clube?: unknown;
+    clube_cents?: unknown;
     fechada_sem_data?: string | null;
   } | null;
   if (!resposta || !Array.isArray(resposta.linhas)) {
@@ -151,6 +161,16 @@ export async function resumoDosPagamentos(
   const comandas = Number(resposta.comandas ?? Number.NaN);
   if (!Number.isFinite(comandas)) {
     return negado("query_payments", shopId, { message: "resposta sem a contagem de comandas" });
+  }
+  // ausentes = banco sem a 20261124003520, que só soma comandas
+  const [pacotes, pacotesCents, clube, clubeCents] = [
+    resposta.pacotes,
+    resposta.pacotes_cents,
+    resposta.clube,
+    resposta.clube_cents,
+  ].map((n) => Number(n ?? 0)) as [number, number, number, number];
+  if (![pacotes, pacotesCents, clube, clubeCents].every(Number.isFinite)) {
+    return negado("query_payments", shopId, { message: "pacotes ou clube ilegíveis" });
   }
   let totalCents = 0;
   const methods: Record<string, number> = {};
@@ -173,7 +193,11 @@ export async function resumoDosPagamentos(
     period_days: days,
     comandas_closed: comandas,
     total_brl: arredondar(totalBRL),
-    avg_ticket_brl: comandas ? arredondar(totalBRL / comandas) : 0,
+    avg_ticket_per_comanda_brl: comandas
+      ? arredondar((totalCents - pacotesCents - clubeCents) / 100 / comandas)
+      : 0,
+    ...(pacotes ? { packages_sold: pacotes, packages_brl: arredondar(pacotesCents / 100) } : {}),
+    ...(clube ? { club_payments: clube, club_brl: arredondar(clubeCents / 100) } : {}),
     top_payment_method: topMethod,
     methods_breakdown: methods,
   };

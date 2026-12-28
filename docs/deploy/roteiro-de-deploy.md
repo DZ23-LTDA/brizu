@@ -2662,6 +2662,19 @@ se pagou uma despesa. A tela passa a mostrar também os meses anteriores.
 - **Voltar atrás:** na janela, com o app parado: o desfazer da 003562, o da 003556 e o app anterior, ANTES do da 003539 e do da 003162. Os lançamentos
   ficam. Se alguém já corrigiu, cancelou ou lançou pelo caixa, as colunas do histórico e a ligação com a sangria também ficam.
 
+### 1.259 Pacote e clube em "Total por forma de pagamento" (migração 003520)
+
+O quadro e a Sofia passam a somar também os pacotes vendidos e as mensalidades do clube, e mostram o devolvido do período. As três telas
+do Financeiro dizem o que cada total deixa de fora. Só leitura: nenhum dinheiro muda.
+
+- **Ordem:** depois da 003494 e da 003486; sem a 003486 a migração para e avisa. App e migração na mesma janela, com o app parado. Fora
+  dela, com o app novo e sem a migração, faltam o devolvido e a contagem de pacotes e do clube.
+- **Tela antiga aberta:** soma o total novo, mas continua escrevendo só o número de comandas, até recarregar.
+- **O total sobe** para quem vende pacote ou clube. Avise a dona: são vendas que já estavam em Entradas e saídas.
+- **Depois:** o passo 259 do pós-voo tem de dar "ok". **ACL do corte:** não muda.
+- **Voltar atrás:** na janela, com o app parado: `docs/deploy/rollback/20261124003520-desfaz-quadro-com-pacote-e-clube.sql`, ANTES do
+  da 003494 e do da 003486.
+
 ### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)
 
 Falha alta fechada: todo estabelecimento novo ganhava 7 dias, sem limite por pessoa. Agora a mesma conta ou o mesmo e-mail

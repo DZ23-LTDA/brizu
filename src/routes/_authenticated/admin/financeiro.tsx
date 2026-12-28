@@ -250,6 +250,10 @@ function FinanceiroGeral() {
         </Card>
       </div>
 
+      <p className="text-xs text-muted-foreground">
+        Ficam de fora: gorjeta, que é da equipe, e comissão paga.
+      </p>
+
       {mes.isError && (
         <AvisoDeErro
           mensagem="Não foi possível carregar os lançamentos do mês. Os totais não estão certos."

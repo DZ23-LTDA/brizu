@@ -99,7 +99,7 @@ afterEach(cleanup);
 describe("Pagamentos por método", () => {
   it("soma do banco: total, comandas e métodos em português; sem método vira Não informado", async () => {
     renderizar();
-    expect(await screen.findByText("4 comandas fechadas")).toBeTruthy();
+    expect(await screen.findByText("4 comandas")).toBeTruthy();
     expect(screen.getAllByText(/R\$\s*90,00/).length).toBeGreaterThan(0);
     expect(screen.getByText("Dinheiro")).toBeTruthy();
     expect(screen.getByText("Crédito")).toBeTruthy();
@@ -117,9 +117,45 @@ describe("Pagamentos por método", () => {
     ];
     mocks.comandas = 1;
     renderizar();
-    expect(await screen.findByText("1 comandas fechadas")).toBeTruthy();
+    expect(await screen.findByText("1 comanda")).toBeTruthy();
     expect(screen.getByText("Pago online")).toBeTruthy();
     expect(screen.getAllByText(/R\$\s*50,00/).length).toBeGreaterThan(0);
+  });
+
+  it("pacote e clube: contados à parte, no mesmo total, com o devolvido e o que fica de fora", async () => {
+    mocks.bruto = {
+      linhas: [
+        { metodo: "pix", quantidade: 2, liquido_cents: 25000 },
+        { metodo: "credit", quantidade: 1, liquido_cents: 10000 },
+        { metodo: "debit", quantidade: 2, liquido_cents: 16000 },
+      ],
+      comandas: 1,
+      pacotes: 1,
+      pacotes_cents: 30000,
+      clube: 2,
+      clube_cents: 16000,
+      devolvido_cents: 1000,
+      fechada_sem_data: null,
+    };
+    renderizar();
+    expect(await screen.findByText("1 comanda, 1 pacote e 2 mensalidades do clube")).toBeTruthy();
+    expect(screen.getByText(/^R\$\s*510,00$/)).toBeTruthy();
+    expect(screen.getByText("Devolvido no período: R$ 10,00")).toBeTruthy();
+    expect(screen.getAllByText("2 recebimentos")).toHaveLength(2);
+    expect(screen.getByText("1 recebimento")).toBeTruthy();
+    expect(screen.getByText(/^Ficam de fora: atendimento concluído sem comanda/)).toBeTruthy();
+  });
+
+  it("sem devolução no período, a linha não aparece", async () => {
+    renderizar();
+    await screen.findByText("4 comandas");
+    expect(screen.queryByText(/Devolvido no período/)).toBeNull();
+  });
+
+  it("número de pacotes ilegível é erro, nunca um total sem explicação", async () => {
+    mocks.bruto = { linhas: [], comandas: 0, pacotes: "x", fechada_sem_data: null };
+    renderizar();
+    await screen.findByText("Não foi possível carregar os pagamentos do período.");
   });
 
   it("leitura que falha: aviso com Tentar de novo, nunca R$ 0,00 / nenhuma comanda", async () => {
@@ -128,7 +164,7 @@ describe("Pagamentos por método", () => {
     const aviso = await screen.findByText("Não foi possível carregar os pagamentos do período.");
     expect(aviso.closest("[role=alert]")).toBeTruthy();
     expect(screen.queryByText("Total recebido")).toBeNull();
-    expect(screen.queryByText("Nenhuma comanda fechada no período.")).toBeNull();
+    expect(screen.queryByText("Nenhum recebimento no período.")).toBeNull();
 
     mocks.erro = null;
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
@@ -212,8 +248,8 @@ describe("Pagamentos por método", () => {
   it("período sem comanda fechada: nenhuma comanda, R$ 0,00 só porque o banco somou zero", async () => {
     mocks.linhas = [];
     renderizar();
-    expect(await screen.findByText("Nenhuma comanda fechada no período.")).toBeTruthy();
-    expect(screen.getByText("0 comandas fechadas")).toBeTruthy();
+    expect(await screen.findByText("Nenhum recebimento no período.")).toBeTruthy();
+    expect(screen.getByText("0 comandas")).toBeTruthy();
   });
 
   it("loja ainda carregando: não manda cadastrar empresa", () => {

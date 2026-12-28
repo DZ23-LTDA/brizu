@@ -1471,6 +1471,13 @@ select case when abertas = 5 and internas = 0 and soltas = 0
              where (m.amount_cents, m.shop_id, m.kind) is distinct from (f.amount_cents, f.shop_id, case f.kind when 'expense' then 'sangria' else 'suprimento' end)) as soltas
   ) passo292;
 
+-- 259) TRAVA: quadro com pacote e clube (20261124003520, roteiro item 1.259). Dá ERRO se o quadro deixou de somar o pacote ou o clube, se
+--      perdeu o devolvido, ou se alguém fora da conta logada o lê. Tudo certo = uma linha "ok".
+select case when p.prosrc ~ 'clube_periodo_id' and p.prosrc ~ 'client_package_id' and p.prosrc ~ 'devolvido_cents'
+              and not has_function_privilege('anon', p.oid, 'EXECUTE')
+            then 'ok: quadro com pacote e clube' else ('BLOQUEADOR 003520: brizu_financeiro_pagamentos não é a esperada')::int::text end as resultado
+  from pg_proc p where p.oid = 'public.brizu_financeiro_pagamentos(uuid,timestamptz,timestamptz)'::regprocedure;
+
 -- 109) TRAVA: o teste grátis é um só por responsável (20261124003340). Dá ERRO e mostra o que falta: gatilho, segredo que
 --      sumiu ou mudou (o resumo de controle não bate), rotina de 24 meses parada ou lista da plataforma aberta à API.
 --      Rode também depois de restaurar uma cópia. Tudo certo = uma linha "ok".

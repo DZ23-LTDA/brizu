@@ -442,6 +442,8 @@ const USUARIO = new Map([
 
   // clube-com-beneficios: incluir, receber, usar e encerrar o clube, por papel (20261124003486), via authenticator
   ["tests/sql/clube-com-beneficios.sql", "supabase_admin"],
+  // quadro-com-pacote-e-clube: o quadro de formas soma pacote e clube e bate com o livro, por papel (20261124003520), via authenticator
+  ["tests/sql/quadro-com-pacote-e-clube.sql", "supabase_admin"],
 
   ["tests/sql/chave-de-acesso-pede-fator.sql", "supabase_admin"],
 

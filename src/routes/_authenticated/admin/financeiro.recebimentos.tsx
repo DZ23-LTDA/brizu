@@ -132,6 +132,10 @@ function AdminRecebimentosPage() {
           </Card>
         ))}
       </div>
+      <p className="text-xs text-muted-foreground">
+        Estes totais somam só comandas fechadas. Pacotes e clube estão em Total por forma de
+        pagamento. Devoluções e lançamentos estão em Entradas e saídas.
+      </p>
 
       <Card className="overflow-hidden">
         <CardHeader className="border-b bg-muted/20">

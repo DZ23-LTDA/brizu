@@ -155,7 +155,7 @@ describe("query_payments (resumoDosPagamentos)", () => {
       period_days: 30,
       comandas_closed: 6,
       total_brl: 48,
-      avg_ticket_brl: 8,
+      avg_ticket_per_comanda_brl: 8,
       top_payment_method: "cash",
       methods_breakdown: { pix: 2, indefinido: 1, cash: 3, online: 2 },
     });
@@ -178,8 +178,38 @@ describe("query_payments (resumoDosPagamentos)", () => {
     expect(await resumoDosPagamentos(cliente, LOJA, 30, AGORA)).toMatchObject({
       comandas_closed: 1,
       total_brl: 50,
-      avg_ticket_brl: 50,
+      avg_ticket_per_comanda_brl: 50,
       methods_breakdown: { cash: 1, online: 1 },
+    });
+  });
+
+  it("pacote e clube entram no total, e o ticket continua só das comandas", async () => {
+    const { cliente } = banco({
+      brizu_financeiro_pagamentos: {
+        data: {
+          linhas: [
+            { metodo: "pix", quantidade: 3, liquido_cents: 40000 },
+            { metodo: "debit", quantidade: 1, liquido_cents: 8000 },
+          ],
+          comandas: 2,
+          pacotes: 1,
+          pacotes_cents: 30000,
+          clube: 1,
+          clube_cents: 8000,
+          devolvido_cents: 0,
+          fechada_sem_data: null,
+        },
+        error: null,
+      },
+    });
+    expect(await resumoDosPagamentos(cliente, LOJA, 30, AGORA)).toMatchObject({
+      total_brl: 480,
+      comandas_closed: 2,
+      avg_ticket_per_comanda_brl: 50,
+      packages_sold: 1,
+      packages_brl: 300,
+      club_payments: 1,
+      club_brl: 80,
     });
   });
 
@@ -194,7 +224,7 @@ describe("query_payments (resumoDosPagamentos)", () => {
       period_days: 1,
       comandas_closed: 0,
       total_brl: 0,
-      avg_ticket_brl: 0,
+      avg_ticket_per_comanda_brl: 0,
       top_payment_method: null,
       methods_breakdown: {},
     });
@@ -290,7 +320,7 @@ describe("o devolvido ao lado do faturamento (brizu_sofia_devolvido)", () => {
     ).toMatchObject({ revenue_brl: 100, avg_ticket_brl: 50, refunded_brl: 30.5 });
     expect(
       await resumoDosPagamentos(banco({ ...PAGAMENTOS, ...devolvido }).cliente, LOJA, 30, AGORA),
-    ).toMatchObject({ total_brl: 100, avg_ticket_brl: 50, refunded_brl: 30.5 });
+    ).toMatchObject({ total_brl: 100, avg_ticket_per_comanda_brl: 50, refunded_brl: 30.5 });
   });
 
   it("não lido, não vira faturamento sem aviso: tudo indisponível", async () => {
