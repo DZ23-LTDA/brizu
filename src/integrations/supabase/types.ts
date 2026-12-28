@@ -17405,6 +17405,14 @@ export type Database = {
         Args: { _convite_id: string; _enviado: boolean }
         Returns: boolean
       }
+      brizu_conferir_contestacoes_perdidas: {
+        Args: { _assinaturas: Json; _perdidas: Json; _revertidas: string[] }
+        Returns: {
+          assinatura: string
+          dado: string
+          estabelecimento: string
+        }[]
+      }
       brizu_confirmar_agendamento_pago: {
         Args: { p_appointment_id: string }
         Returns: string

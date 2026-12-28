@@ -276,6 +276,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_concluir_saida_do_segundo_fator(uuid,uuid
 GRANT EXECUTE ON ROUTINE public.brizu_concluir_saida_do_segundo_fator(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_conferir_codigo_do_segundo_fator(uuid,uuid,text,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_conferir_codigo_do_segundo_fator(uuid,uuid,text,boolean) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_conferir_contestacoes_perdidas(jsonb,text[],jsonb) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_conferir_contestacoes_perdidas(jsonb,text[],jsonb) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_conferir_email_da_conta(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_conferir_email_da_conta(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_confirmacao_recente() FROM PUBLIC, anon, authenticated, service_role;

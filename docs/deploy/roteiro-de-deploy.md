@@ -3488,6 +3488,31 @@ plano. Não muda o que a dona decidiu: na carência e depois dela, a página fic
   cada estabelecimento até a rotina de 15 minutos regravar: com 10 mil, 18 s em vez de 1,5 s.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003410-desfaz-vitrine-segue-a-regra-do-plano.sql`.
 
+### 1.186 Documento informado depois do teste e contestação perdida (migração 003446, R64)
+
+O CNPJ ou CPF só contava como teste usado se fosse informado com o teste correndo. Agora conta em qualquer momento: em outro
+estabelecimento, o mesmo documento deixa o teste em 3 dias. E a assinatura nova com o documento ou o cartão de uma contestação
+perdida avisa a plataforma, uma vez por assinatura, por e-mail e em Cobrança. Ninguém é bloqueado.
+
+- **Ordem:** depois da 003340; banco primeiro, app em seguida. Com o app novo e sem a migração, a conferência diária conta uma
+  falha por rodada e o resto dela segue.
+- **Depois:** passo 186 do `pos-voo-migracoes.sql` tem de terminar em `ok`.
+- **Prazo do aviso:** sai na conferência diária, não na hora da assinatura.
+- **O que não pega:** quem paga por Pix só é reconhecido pelo documento. Sem documento informado e com outro cartão, não há
+  ligação. Contestação aberta há mais de 400 dias não é relida na Stripe. O documento é o informado
+  quando a conferência lê ou, para quem apagou ou passou adiante o estabelecimento, o daquele momento: trocado antes disso, vale o
+  novo.
+- **Se a conferência acusar "não combina com o que está registrado":** a mesma contestação voltou com outra assinatura, data ou
+  cartão. Nada foi gravado na rodada; confira a contestação no painel da Stripe.
+- **Dados:** só o resumo, com o segredo da 003340, apagado 24 meses depois do registro da perda. O registro sai na
+  conferência do dia seguinte; na primeira rodada, entram de uma vez as perdas dos últimos 400 dias. De quem apaga ou passa
+  adiante o estabelecimento ficam o código da assinatura e o resumo do documento, por 400 dias. Os dois ficam mesmo que a pessoa
+  apague a conta: sem isso, bastaria apagar e voltar. A política de privacidade precisa dizer isso: é da responsável pela
+  plataforma e do advogado.
+- **HIPÓTESE:** a assinatura criada pela página de pagamento traz o cartão em `default_payment_method`. Confira na conta de
+  teste; se vier vazio, só o documento liga.
+- **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003446-desfaz-documento-e-contestacao-no-teste.sql`.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

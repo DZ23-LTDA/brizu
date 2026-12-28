@@ -6,7 +6,8 @@
  *  - processed: assinatura cancelada, confirmada pela Stripe, ou Pix estornado;
  *  - skipped: a contestação foi ganha e o plano voltou.
  * A contestação perdida de um período anterior, o Pix que a Woovi devolve com outro código ou valor e a contestação que o
- * banco reverteu depois do cancelamento também ficam aqui, e quem é avisada é a plataforma.
+ * banco reverteu depois do cancelamento também ficam aqui, e quem é avisada é a plataforma. O mesmo vale para a
+ * assinatura nova com o documento ou o cartão de uma contestação perdida.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { origemDoSite } from "@/lib/config/publico";
@@ -26,12 +27,14 @@ export type MotivoDoRegistro = MotivoDoDesfazimento | "pix_estornado";
 export const PERDA_ANTERIOR = "perda_de_periodo_anterior";
 const PIX_DIVERGENTE = "pix_divergente";
 const CONTESTACAO_REVERTIDA = "contestacao_revertida";
+const CONTESTACAO_ANTERIOR = "contestacao_anterior";
 type Detalhe = {
   motivo:
     | MotivoDoRegistro
     | typeof PERDA_ANTERIOR
     | typeof PIX_DIVERGENTE
-    | typeof CONTESTACAO_REVERTIDA;
+    | typeof CONTESTACAO_REVERTIDA
+    | typeof CONTESTACAO_ANTERIOR;
   acessoCaiu: boolean;
   aviso?: string;
   /** só na perda de período anterior; valor em centavos */
@@ -40,6 +43,8 @@ type Detalhe = {
   divergencia?: { esperado: number; recebido: number | null };
   /** só na contestação revertida: a assinatura já tinha sido cancelada */
   revertida?: true;
+  /** só na assinatura nova: o que ela tem em comum com uma contestação perdida */
+  emComum?: "documento" | "cartao";
 };
 
 const SEM_CAIXA = "@dz23.local";
@@ -128,7 +133,17 @@ export function textoDaDivergencia(d: NonNullable<Detalhe["divergencia"]>): stri
   return `esperado ${formatBRLCents(d.esperado)}, recebido ${recebido}`;
 }
 
-function textoParaPlataforma({ perda, divergencia, revertida }: Detalhe, loja: string) {
+/** O que a assinatura nova tem em comum com a contestação perdida, para o painel e o e-mail da plataforma. */
+export function textoDoEmComum(emComum: NonNullable<Detalhe["emComum"]>): string {
+  return emComum === "documento" ? "mesmo CNPJ ou CPF" : "mesmo cartão";
+}
+
+function textoParaPlataforma({ perda, divergencia, revertida, emComum }: Detalhe, loja: string) {
+  if (emComum)
+    return {
+      assunto: "Assinatura nova ligada a uma contestação perdida",
+      mensagem: `A assinatura nova de ${loja} tem o ${textoDoEmComum(emComum)} de outra, cujo pagamento foi contestado e perdido. Nada foi bloqueado. Confira o estabelecimento em Plataforma > Cobrança antes de decidir: pode ser a mesma pessoa voltando a pagar.`,
+    };
   if (revertida)
     return {
       assunto: "Contestação revertida depois do cancelamento",
@@ -183,7 +198,12 @@ type Registro = { id: string; shop_id: string | null; raw_payload: unknown };
 /** Um envio por registro, mesmo com duas rodadas juntas: quem marca primeiro envia; se falhar, a marca sai. */
 async function avisarUmaVez(r: Registro): Promise<void> {
   const detalhe = r.raw_payload as Detalhe;
-  const paraPlataforma = !!(detalhe.perda || detalhe.divergencia || detalhe.revertida);
+  const paraPlataforma = !!(
+    detalhe.perda ||
+    detalhe.divergencia ||
+    detalhe.revertida ||
+    detalhe.emComum
+  );
   if (!r.shop_id || !(detalhe.acessoCaiu || paraPlataforma)) return;
   const parado =
     !!detalhe.aviso &&
@@ -287,6 +307,47 @@ export async function alertarContestacoesRevertidas(ganhas: ReadonlySet<string>)
       );
     }
     if (data.length < 500) return;
+  }
+}
+
+export type ContestacaoPerdida = {
+  contestacao: string;
+  assinatura: string;
+  cartao: string | null;
+  aberta_em: string;
+};
+export type AssinaturaNova = {
+  assinatura: string;
+  cartao: string | null;
+  criada_em: string;
+};
+
+/**
+ * O banco guarda só o resumo do documento e do cartão das contestações perdidas, e daqui sai o aviso à plataforma, um por
+ * assinatura nascida depois com um dos dois. Ninguém é bloqueado.
+ */
+export async function alertarContestacoesAnteriores(de: {
+  perdidas: ContestacaoPerdida[];
+  revertidas: ReadonlySet<string>;
+  assinaturas: AssinaturaNova[];
+}): Promise<void> {
+  const { data, error } = await supabaseAdmin.rpc("brizu_conferir_contestacoes_perdidas", {
+    _perdidas: de.perdidas,
+    _revertidas: [...de.revertidas],
+    _assinaturas: de.assinaturas,
+  });
+  if (error) throw new Error("contestacoes_perdidas_indisponiveis");
+  for (const { assinatura, estabelecimento, dado } of data) {
+    await registrar(
+      estabelecimento,
+      chave("contestacao-anterior", assinatura),
+      {
+        motivo: CONTESTACAO_ANTERIOR,
+        acessoCaiu: false,
+        emComum: dado === "documento" ? "documento" : "cartao",
+      },
+      "processed",
+    );
   }
 }
 

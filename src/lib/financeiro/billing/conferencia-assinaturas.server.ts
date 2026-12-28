@@ -6,8 +6,11 @@ import type Stripe from "stripe";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
+  alertarContestacoesAnteriores,
   alertarContestacoesRevertidas,
   retomarAvisos,
+  type AssinaturaNova,
+  type ContestacaoPerdida,
 } from "@/lib/financeiro/billing/aviso-pagamento-desfeito.server";
 import { assinaturasDaCobranca } from "@/lib/financeiro/billing/pagamento-desfeito.server";
 import { sincronizarAssinatura } from "@/lib/financeiro/billing/sincronizar-assinatura.server";
@@ -73,11 +76,29 @@ export async function conferirAssinaturas(): Promise<ConferenciaDasAssinaturas> 
     return true;
   };
 
-  for await (const s of stripe.subscriptions.list({ status: "all", limit: 100 })) {
+  const agora = Math.floor(Date.now() / 1000);
+  const novas: AssinaturaNova[] = [];
+  for await (const s of stripe.subscriptions.list({
+    status: "all",
+    expand: ["data.default_payment_method"],
+    limit: 100,
+  })) {
     if (acabouOTempo()) break;
     r.conferidas++;
     const nosso = espelho.get(s.id);
     const acabou = s.status === "canceled" || s.status === "incomplete_expired";
+    if (
+      // a cancelada antes desta conferência também avisa; a que nunca foi paga, não
+      !["incomplete", "incomplete_expired"].includes(s.status) &&
+      s.created >= agora - JANELA_DIAS * DIA_S
+    ) {
+      const meio = s.default_payment_method;
+      novas.push({
+        assinatura: s.id,
+        cartao: (typeof meio === "object" && meio?.card?.fingerprint) || null,
+        criada_em: new Date(s.created * 1000).toISOString(),
+      });
+    }
     if (!nosso) {
       if (!acabou && (s.metadata?.shop_id || s.metadata?.shopId)) divergentes.add(s.id);
       continue;
@@ -92,18 +113,22 @@ export async function conferirAssinaturas(): Promise<ConferenciaDasAssinaturas> 
     }
   }
 
-  const agora = Math.floor(Date.now() / 1000);
   const cobrancas = new Map<string, Stripe.Charge | string>();
   const ganhas = new Set<string>();
+  const perdidas = new Map<string, Stripe.Dispute[]>();
+  const contestacoesPerdidas: ContestacaoPerdida[] = [];
   const idDe = (x: string | { id: string } | null) => (typeof x === "string" ? x : x?.id);
   for await (const d of stripe.disputes.list({
     created: { gte: agora - JANELA_DIAS * DIA_S },
+    expand: ["data.charge"],
     limit: 100,
   })) {
     if (acabouOTempo()) break;
     if (d.status === "won") ganhas.add(d.id);
     const id = idDe(d.charge);
-    if (id) cobrancas.set(id, d.charge);
+    if (!id) continue;
+    cobrancas.set(id, d.charge);
+    if (d.status === "lost") perdidas.set(id, [...(perdidas.get(id) ?? []), d]);
   }
   for await (const e of stripe.refunds.list({
     created: { gte: agora - JANELA_DIAS * DIA_S },
@@ -115,10 +140,23 @@ export async function conferirAssinaturas(): Promise<ConferenciaDasAssinaturas> 
     if (!e.charge || typeof e.charge === "string" || !e.charge.refunded) continue;
     if (!e.metadata?.brizu_estorno) cobrancas.set(e.charge.id, e.charge);
   }
-  for (const c of cobrancas.values()) {
+  for (const [cobrancaId, c] of cobrancas) {
     if (acabouOTempo()) continue;
     try {
-      for (const id of await assinaturasDaCobranca(stripe, c)) {
+      const assinaturas = await assinaturasDaCobranca(stripe, c);
+      // sem assinatura, a cobrança é de um cliente final: a contestação não é do plano
+      const paga = assinaturas[0];
+      if (paga) {
+        for (const d of perdidas.get(cobrancaId) ?? []) {
+          contestacoesPerdidas.push({
+            contestacao: d.id,
+            assinatura: paga,
+            cartao: (typeof c === "object" && c.payment_method_details?.card?.fingerprint) || null,
+            aberta_em: new Date(d.created * 1000).toISOString(),
+          });
+        }
+      }
+      for (const id of assinaturas) {
         // encerrada aqui e lá: a lista acima já a compara, e não há mais o que cortar
         if (espelho.get(id)?.status !== "canceled") divergentes.add(id);
       }
@@ -144,6 +182,16 @@ export async function conferirAssinaturas(): Promise<ConferenciaDasAssinaturas> 
   } catch {
     r.falhas++;
     logger.error("[conferencia-assinaturas] contestações revertidas não conferidas");
+  }
+  try {
+    await alertarContestacoesAnteriores({
+      perdidas: contestacoesPerdidas,
+      revertidas: ganhas,
+      assinaturas: novas,
+    });
+  } catch {
+    r.falhas++;
+    logger.error("[conferencia-assinaturas] contestações perdidas não conferidas");
   }
   return r;
 }

@@ -249,7 +249,7 @@ export function comRegistroDoTeste(
     ...arquivo,
     teste_gratis: {
       o_que_e:
-        "O teste grátis vale uma vez por responsável. Para conferir isso, o Brizu guarda por 24 meses um código que não permite recuperar o dado original. Aqui aparece só o que esta conta registrou; sobre outro registro ligado ao seu e-mail, telefone ou documento, fale com a equipe do Brizu.",
+        "O teste grátis vale uma vez por responsável. Para conferir isso, o Brizu guarda por 24 meses um código que não permite recuperar o dado original. Aqui aparece só o que esta conta registrou; sobre outro registro ligado ao seu e-mail, telefone ou documento, fale com a equipe do Brizu. Se a contestação de um pagamento do plano for perdida, guarda também, por 24 meses, um código do documento e do cartão, do mesmo tipo.",
       registros: registros.map((r) => ({
         feito_com: O_QUE_FOI_USADO[r.dado] ?? r.dado,
         usado_em: r.usado_em,

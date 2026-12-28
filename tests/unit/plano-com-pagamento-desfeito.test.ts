@@ -42,6 +42,7 @@ const estado = vi.hoisted(() => ({
   emailFalha: false,
   pushFalha: false,
   estornadaEm: {} as Record<string, number>,
+  conferirPerdidas: (() => []) as (a: Record<string, unknown>) => Record<string, unknown>[],
 }));
 
 const pagina = <T>(itens: T[]) => ({
@@ -131,13 +132,17 @@ vi.mock("@/lib/financeiro/stripe.server", async (orig) => ({
     paymentIntents: { retrieve: async (id: string) => ({ id, metadata: {} }) },
     disputes: {
       retrieve: async (id: string) => ({ ...estado.contestacoes.find((d) => d.id === id) }),
-      list: (p: { charge?: string; created?: { gte: number } }) =>
+      list: (p: { charge?: string; created?: { gte: number }; expand?: string[] }) =>
         pagina(
-          estado.contestacoes.filter(
-            (d) =>
-              (!p.charge || d.charge === p.charge) &&
-              (d.created as number) >= (p.created?.gte ?? 0),
-          ),
+          estado.contestacoes
+            .filter(
+              (d) =>
+                (!p.charge || d.charge === p.charge) &&
+                (d.created as number) >= (p.created?.gte ?? 0),
+            )
+            .map((d) =>
+              p.expand?.includes("data.charge") ? { ...d, charge: cobranca(d.charge) } : d,
+            ),
         ),
     },
     refunds: {
@@ -285,6 +290,7 @@ function banco(extra: TableFixtures = {}) {
         // o banco não acha a cobrança do plano entre as do cliente final
         brizu_registrar_contestacao: () => [],
         brizu_registrar_estorno_do_painel: () => [],
+        brizu_conferir_contestacoes_perdidas: (a: unknown) => estado.conferirPerdidas(a as Linha),
         brizu_reabrir_cobranca_a_encerrar: (a: unknown) =>
           (a as { _anterior: string })._anterior === "antiga",
       },
@@ -356,6 +362,7 @@ beforeEach(() => {
     emailFalha: false,
     pushFalha: false,
     estornadaEm: {},
+    conferirPerdidas: () => [],
   });
   banco();
 });
@@ -657,6 +664,101 @@ describe("cartão: contestação", () => {
     }) as typeof from;
     expect((await conferir()).falhas).toBe(1);
     expect(estado.emails.map((e) => e.to)).toContain("ana@exemplo.test");
+  });
+
+  describe("assinatura nova depois de uma contestação perdida", () => {
+    let pedidos: Linha[];
+    beforeEach(async () => {
+      banco({ shops: [novaLoja("loja-1", "ana"), novaLoja("loja-2", "outra")] });
+      pedidos = [];
+      estado.conferirPerdidas = (a) => (pedidos.push(a), []);
+      assinar("sub_1", { loja: "loja-1", dona: "ana" });
+      Object.assign(cobranca("ch_sub_1_0"), {
+        payment_method_details: { card: { fingerprint: "impressao-1" } },
+      });
+      contestar("ch_sub_1_0", "lost");
+      await avisarContestacao("ch_sub_1_0", "closed");
+      assinar("sub_2", { loja: "loja-2", dona: "outra", criada: AGORA });
+      estado.assinaturas[1]!.default_payment_method = { card: { fingerprint: "impressao-1" } };
+      await avisar("customer.subscription.created", { id: "sub_2" });
+      estado.emails = [];
+    });
+
+    it("leva ao banco a perda, com a assinatura que a pagou, e as novas, menos a que nunca foi paga", async () => {
+      estado.assinaturas.push({
+        ...estado.assinaturas[1]!,
+        id: "sub_3",
+        status: "incomplete_expired",
+      });
+      await conferir();
+      expect(pedidos).toMatchObject([
+        {
+          _perdidas: [
+            {
+              contestacao: "dp_ch_sub_1_0",
+              assinatura: "sub_1",
+              cartao: "impressao-1",
+              aberta_em: new Date((AGORA - DIA) * 1000).toISOString(),
+            },
+          ],
+          _revertidas: [],
+        },
+      ]);
+      const novas = pedidos[0]!._assinaturas as Linha[];
+      expect(novas.map((a) => a.assinatura).sort()).toEqual(["sub_1", "sub_2"]);
+      expect(novas.find((a) => a.assinatura === "sub_2")).toEqual({
+        assinatura: "sub_2",
+        cartao: "impressao-1",
+        criada_em: new Date(AGORA * 1000).toISOString(),
+      });
+    });
+
+    it("cancelada antes da conferência também vai", async () => {
+      estado.assinaturas[1]!.status = "canceled";
+      await conferir();
+      expect(pedidos[0]!._assinaturas).toContainEqual(
+        expect.objectContaining({ assinatura: "sub_2" }),
+      );
+    });
+
+    it("a contestada revertida vai como revertida, e a do cliente final não entra", async () => {
+      contestar("ch_sub_1_0", "won");
+      estado.cobrancas.push({
+        ...cobranca("ch_sub_1_0"),
+        id: "ch_cliente",
+        payment_intent: "pi_do_cliente_final",
+      });
+      contestar("ch_cliente", "lost");
+      await conferir();
+      expect(pedidos).toMatchObject([{ _perdidas: [], _revertidas: ["dp_ch_sub_1_0"] }]);
+    });
+
+    it.each([
+      ["documento", "mesmo CNPJ ou CPF"],
+      ["cartao", "mesmo cartão"],
+    ])("ligada pelo %s: um aviso só à plataforma, e o plano novo segue", async (dado, texto) => {
+      estado.conferirPerdidas = () => [{ assinatura: "sub_2", estabelecimento: "loja-2", dado }];
+      await conferir();
+      await conferir();
+      expect(estado.emails).toMatchObject([
+        {
+          to: "equipe@exemplo.test",
+          subject: "Assinatura nova ligada a uma contestação perdida",
+          text: expect.stringContaining(texto),
+        },
+      ]);
+      expect(loja("loja-2").plan_status).toBe("active");
+      expect(estado.canceladas).toEqual(["sub_1"]);
+    });
+
+    it("a conferência das perdidas falha: a rodada acusa, e o resto dela segue", async () => {
+      estado.conferirPerdidas = () => {
+        throw new Error("fora do ar");
+      };
+      const r = await conferir();
+      expect(r.falhas).toBe(1);
+      expect(espelho("sub_2")!.status).toBe("active");
+    });
   });
 
   it("contestação ganha sem ter cancelado nada não gera alerta", async () => {

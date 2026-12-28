@@ -2012,3 +2012,33 @@ select case when faltam = 0 then 'ok: prontidão regravada'
       from public.shops s left join private.brizu_prontidao_loja pr on pr.shop_id = s.id
      where pr.shop_id is null or pr.reavaliar_em <= now()
   ) passo149b;
+
+-- 186) TRAVA: documento informado a qualquer momento conta, e a contestação perdida fica registrada (20261124003446). Dá ERRO
+--      e mostra o que falta. Tudo certo = uma linha "ok".
+select case when abertas is null then 'ok: documento e contestação perdida contam'
+            else ('BLOQUEADOR documento e contestação: ' || abertas)::int::text end as resultado
+  from (
+    select string_agg(o.que, ', ') as abertas
+      from (
+        select f.nome || ' sem a regra nova' as que
+          from (values ('private.brizu_documento_de_outro_teste(uuid,text)', 'brizu_contestacoes_perdidas'),
+                       ('private.brizu_apagar_testes_gratis_antigos()', 'brizu_contestacoes_perdidas'),
+                       ('private.brizu_apagar_testes_gratis_antigos()', 'brizu_assinaturas_de_quem_saiu'),
+                       ('private.brizu_teste_gratis_ao_reivindicar()', 'v_documento_usado')) as f(nome, trecho)
+         where not exists (select 1 from pg_proc p where p.oid = to_regprocedure(f.nome) and position(f.trecho in p.prosrc) > 0)
+        union all
+        select 'falta o gatilho em ' || g.tabela
+          from (values ('public.shops', 'saiu'), ('public.shops', 'passou'), ('public.stripe_subscriptions', 'saiu')) as g(tabela, fim)
+         where not exists (select 1 from pg_trigger t where t.tgrelid = to_regclass(g.tabela)
+                              and t.tgname = 'zz_guardar_assinatura_de_quem_' || g.fim and t.tgenabled = 'O')
+        union all
+        select 'conferência aberta para ' || r.papel
+          from unnest(array['anon', 'authenticated']) as r(papel)
+         where has_function_privilege(r.papel, 'public.brizu_conferir_contestacoes_perdidas(jsonb,text[],jsonb)', 'EXECUTE')
+        union all
+        select t.nome || ' aberta para ' || r.papel
+          from unnest(array['private.brizu_contestacoes_perdidas', 'private.brizu_assinaturas_de_quem_saiu']) as t(nome),
+               unnest(array['anon', 'authenticated', 'service_role']) as r(papel)
+         where has_table_privilege(r.papel, t.nome, 'SELECT, INSERT, UPDATE, DELETE')
+      ) o
+  ) passo186;

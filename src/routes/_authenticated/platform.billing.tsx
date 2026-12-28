@@ -53,6 +53,7 @@ const MOTIVO_DO_DESFEITO: Record<string, string> = {
   perda_de_periodo_anterior: "Contestação perdida de um período anterior",
   pix_divergente: "Pix que não confere com a Woovi",
   contestacao_revertida: "Contestação revertida depois do cancelamento",
+  contestacao_anterior: "Assinatura nova ligada a uma contestação perdida",
 };
 
 function fmtCents(c: number) {
