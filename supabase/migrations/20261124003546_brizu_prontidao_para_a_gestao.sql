@@ -7,22 +7,27 @@
 -- em todo estabelecimento, de qualquer ramo.
 -- Troca de trecho: se o corpo em vigor não for o esperado, a migração para. CREATE OR REPLACE
 -- mantém o dono e os grants.
+BEGIN;
 
-DO $troca$
+CREATE OR REPLACE FUNCTION pg_temp.trocar(_funcao regprocedure, _de text, _para text) RETURNS void
+LANGUAGE plpgsql AS $$
 DECLARE
-  v_def text := pg_get_functiondef('public.barber_onboarding_readiness(uuid)'::regprocedure);
-  v_de text := E'     AND s.owner_id = _uid\n     AND s.business_type = ''barbearia'';';
-  v_para text := E'     AND public.is_shop_manager(s.id, _uid)\n     AND s.business_type = ''barbearia'';';
+  v_def text := pg_get_functiondef(_funcao);
 BEGIN
-  IF strpos(v_def, v_para) > 0 AND strpos(v_def, v_de) = 0 THEN
-    RETURN; -- já aplicado
+  IF (length(v_def) - length(replace(v_def, _de, ''))) / length(_de) <> 1 THEN
+    RAISE EXCEPTION '3546: trecho não encontrado uma única vez em %', _funcao;
   END IF;
-  IF strpos(v_def, v_de) = 0 OR strpos(substr(v_def, strpos(v_def, v_de) + 1), v_de) > 0 THEN
-    RAISE EXCEPTION '3546: o corpo de barber_onboarding_readiness não é o esperado';
-  END IF;
-  EXECUTE replace(v_def, v_de, v_para);
-END
-$troca$;
+  EXECUTE replace(v_def, _de, _para);
+END $$;
+
+SELECT pg_temp.trocar(
+  'public.barber_onboarding_readiness(uuid)',
+  'AND s.owner_id = _uid',
+  'AND public.is_shop_manager(s.id, _uid)');
+
+DROP FUNCTION pg_temp.trocar(regprocedure, text, text);
 
 COMMENT ON FUNCTION public.barber_onboarding_readiness(uuid) IS
   'O que falta para o estabelecimento receber agendamento online. Responde à gestão dele (dona, sócia, administração e gerência).';
+
+COMMIT;

@@ -52,14 +52,25 @@ export function funcao(nomeQualificado: string): string {
 
 /** Os blocos vigentes de uma função, um por sobrecarga. */
 export function blocosDaFuncao(nomeQualificado: string): string[] {
+  return [...vigentesDaFuncao(nomeQualificado, POSTERIORES.length, 0).values()];
+}
+
+const POSTERIORES = MIGRACOES.filter((m) => m !== "20261124000000_brizu_schema_inicial.sql").map(
+  migracao,
+);
+
+/** Assinatura -> bloco em vigor logo antes da posição `pos` da migração `ate` (índice em POSTERIORES). */
+function vigentesDaFuncao(nomeQualificado: string, ate: number, pos: number): Map<string, string> {
   // Vale a definição VIGENTE: se uma migração posterior recriou a função
   // (`create or replace function`), a última recriação ganha. Antes os testes
   // conferiam a versão MORTA do schema inicial de funções já substituídas.
   // `DROP FUNCTION` também conta: a sobrecarga apagada sai (e só volta se uma
   // migração seguinte a recriar). Eventos na ordem das migrações e do texto.
-  const eventos = MIGRACOES.filter((m) => m !== "20261124000000_brizu_schema_inicial.sql")
-    .map(migracao)
-    .flatMap((texto) => eventosDaMigracao(texto, nomeQualificado));
+  const eventos = POSTERIORES.slice(0, ate + 1).flatMap((texto, i) =>
+    eventosDaMigracao(texto, nomeQualificado)
+      .filter((e) => i < ate || e.pos < pos)
+      .map((e) => (e.chega ? { pos: e.pos, bloco: blocoQueChega(nomeQualificado, e, i) } : e)),
+  );
   const posteriores = eventos.flatMap((e) => (e.bloco ? [e.bloco] : []));
   const blocos: string[] = [];
   const marca = `CREATE FUNCTION ${nomeQualificado}(`;
@@ -85,7 +96,14 @@ export function blocosDaFuncao(nomeQualificado: string): string[] {
   if (!porAssinatura.size) {
     throw new Error(`função ${nomeQualificado} foi apagada por uma migração`);
   }
-  return [...porAssinatura.values()];
+  return porAssinatura;
+}
+
+/** O bloco que `ALTER FUNCTION ... SET SCHEMA` traz de outro esquema, já com o nome novo. */
+function blocoQueChega(nome: string, { chega, pos }: Evento, i: number): string {
+  const bloco = vigentesDaFuncao(chega!.de, i, pos).get(chega!.assinatura);
+  if (!bloco) throw new Error(`${chega!.de}(${chega!.assinatura}) não existia para virar ${nome}`);
+  return bloco.replace(/(\bfunction\s+)[\w.]+/i, `$1${nome}`);
 }
 
 /** Aplica os eventos em `vigentes` (assinatura -> bloco), na ordem, e o devolve. */
@@ -218,7 +236,11 @@ type Evento = {
   bloco?: string;
   apaga?: string | null;
   troca?: { assinatura: string; de: string; para: string; vezes: number };
+  chega?: { de: string; assinatura: string };
 };
+
+const emComentarioDeBloco = (texto: string, pos: number) =>
+  texto.lastIndexOf("/*", pos) > texto.lastIndexOf("*/", pos);
 
 const trocasLidas = new Map<string, (Evento & { nome: string })[]>();
 
@@ -232,7 +254,7 @@ function trocasDaMigracao(texto: string, semComentario: string): (Evento & { nom
   for (const m of texto.matchAll(TROCA)) {
     if (semComentario[m.index] === " ") continue;
     // dentro de /* */ ela não roda no banco: cai no erro abaixo, em vez de ser aplicada
-    if (texto.lastIndexOf("/*", m.index) > texto.lastIndexOf("*/", m.index)) continue;
+    if (emComentarioDeBloco(texto, m.index)) continue;
     // marca que o trecho novo não traz: a guarda dependeria do banco, e cai no erro abaixo
     const marca = m.groups?.marca;
     if (marca && !valorDoTexto(m.groups?.para ?? "").includes(valorDoTexto(marca))) continue;
@@ -289,6 +311,7 @@ function valorDoTexto(literal: string): string {
  * E `SELECT pg_temp.trocar('<nome>(tipos)', <trecho>, <novo>[, <vezes>]);`, que muda a
  * função a partir da definição em vigor (20261124003311). Chamada em outra forma é erro; troca feita
  * sem pg_temp.trocar não é lida aqui, e a paridade do test-db-local.mjs acusa.
+ * E `ALTER FUNCTION <esquema>.<nome>(tipos) SET SCHEMA <outro>;`: sai de um nome e chega ao outro.
  */
 export function eventosDaMigracao(texto: string, nomeQualificado: string): Evento[] {
   // Para achar DROP, os comentários de linha viram espaços (mesmo tamanho, as
@@ -330,6 +353,17 @@ export function eventosDaMigracao(texto: string, nomeQualificado: string): Event
     });
   }
   const alvo = nomeQualificado.replace(/^public\./, "").toLowerCase();
+  const alvoInteiro = alvo.includes(".") ? alvo : `public.${alvo}`;
+  for (const m of semComentario.matchAll(
+    /\balter\s+function\s+(public|private)\.(\w+)\s*(\([^()]*\))\s*set\s+schema\s+(public|private)\s*;/gi,
+  )) {
+    if (emComentarioDeBloco(semComentario, m.index)) continue;
+    const [, daqui, funcaoMovida, tipos, para] = m.map((x) => x.toLowerCase());
+    const de = `${daqui}.${funcaoMovida}`;
+    if (de === alvoInteiro) eventos.push({ pos: m.index, apaga: assinatura(`x${tipos}`) });
+    if (`${para}.${funcaoMovida}` === alvoInteiro)
+      eventos.push({ pos: m.index, chega: { de, assinatura: assinatura(`x${tipos}`) } });
+  }
   for (const { nome, ...evento } of trocasDaMigracao(texto, semComentario)) {
     if (nome === alvo) eventos.push(evento);
   }

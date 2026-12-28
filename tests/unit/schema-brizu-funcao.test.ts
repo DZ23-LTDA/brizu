@@ -39,6 +39,24 @@ END $m$;`;
     expect(evento?.bloco).toContain("STRICT");
   });
 
+  it("SET SCHEMA: a função sai de um nome e chega ao outro com o corpo que tinha (003538)", () => {
+    const sql = `alter function public.x_teste(uuid, timestamptz) set schema private;`;
+    const tipos = "uuid,timestamptz";
+    expect(eventosDaMigracao(sql, "public.x_teste")).toEqual([{ pos: 0, apaga: tipos }]);
+    expect(eventosDaMigracao(sql, "private.x_teste")).toEqual([
+      { pos: 0, chega: { de: "public.x_teste", assinatura: tipos } },
+    ]);
+    expect(eventosDaMigracao(`-- ${sql}`, "private.x_teste")).toEqual([]);
+    expect(eventosDaMigracao(`/* ${sql} */`, "private.x_teste")).toEqual([]);
+
+    const miolo = funcao("private.lgpd_pedir_exclusao_na_loja");
+    expect(miolo).toMatch(/function\s+private\.lgpd_pedir_exclusao_na_loja\(/i);
+    expect(miolo).toContain("lgpd_pedidos_titular");
+    const porta = funcao("public.lgpd_pedir_exclusao_na_loja");
+    expect(porta.match(/create\s+(?:or\s+replace\s+)?function/gi)).toHaveLength(1);
+    expect(porta).toContain("_sessao text");
+  });
+
   it("DROP FUNCTION tira a sobrecarga apagada (com apelido de tipo: timestamptz)", () => {
     const sql = `drop function if exists public.x_teste(uuid, timestamptz);
 create function public.x_teste(_a uuid, _b timestamp with time zone) returns int as $$ select 1 $$ language sql;`;
