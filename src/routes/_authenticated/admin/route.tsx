@@ -47,7 +47,7 @@ import {
 // o head (que fica no JS de entrada) só lê o nome da tela: dos dados, sem ícones
 import { rotuloDaTela } from "@/components/admin-nav-dados";
 import { AnuncioDeTela } from "@/components/anuncio-de-tela";
-import { ID_DO_CONTEUDO, PularParaConteudo } from "@/components/pular-para-conteudo";
+import { ID_DO_CONTEUDO } from "@/components/pular-para-conteudo";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 import { ContextSwitcher } from "@/components/context-switcher";
 import { AvisoForaDoAr } from "@/components/aviso-fora-do-ar";
@@ -242,7 +242,6 @@ function AdminLayout() {
   return (
     <TooltipProvider delayDuration={200}>
       <div className="min-h-screen bg-background flex">
-        <PularParaConteudo />
         <aside
           className={[
             "hidden md:flex md:flex-col md:sticky md:top-0 md:h-screen border-r border-border bg-sidebar transition-[color,background-color,border-color,box-shadow,opacity,transform]",

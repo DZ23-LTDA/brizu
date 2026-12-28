@@ -127,12 +127,13 @@ const CONTEXTO_ATIVO = "dz23.active_context_key";
 
 /**
  * Pede a sessão pela API e a grava no localStorage do app, sem contexto ativo.
- * A página vai antes à origem do app, ainda sem sessão (/login não redireciona
- * quem não entrou). Sem a proteção da senha nos erros: quem chama protege.
+ * A página vai antes à origem do app, num arquivo em que o app não roda: em /login,
+ * ele acharia a sessão recém-gravada e abriria a tela do segundo fator por cima do
+ * próximo goto. Sem a proteção da senha nos erros: quem chama protege.
  */
 async function gravarSessao(page: Page, email: string, senha: string) {
   const sessao = await sessaoPelaApi(email, senha);
-  await page.goto("/login", { timeout: 120_000 });
+  await page.goto("/robots.txt", { timeout: 120_000 });
   // sai também um contexto ativo antigo, para a conferência do entrar() valer
   await page.evaluate(
     ([chave, valor, contextoAtivo]) => {
@@ -145,7 +146,7 @@ async function gravarSessao(page: Page, email: string, senha: string) {
 }
 
 /**
- * Só a sessão, sem escolher contexto (a página fica em /login, com a sessão
+ * Só a sessão, sem escolher contexto (a página fica fora do app, com a sessão
  * gravada): para quem ainda tem um passo antes do painel, como o segundo fator
  * da plataforma. Erro sai sem a senha.
  */

@@ -9,6 +9,7 @@ import { FaixaDeResgate } from "@/components/conta/faixa-de-resgate";
 import { FaixaDoAparelho } from "@/components/conta/faixa-do-aparelho";
 import { FaixaDaSaida } from "@/components/conta/faixa-da-saida";
 import { FaixaDoNumero } from "@/components/conta/faixa-do-numero";
+import { ID_DA_TELA, PularParaConteudo } from "@/components/pular-para-conteudo";
 import { useAparelhoApresentado } from "@/hooks/use-aparelho-apresentado";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { useRequireAuth } from "@/hooks/use-require-auth";
@@ -60,6 +61,7 @@ function AuthenticatedLayout() {
 
   return (
     <>
+      <PularParaConteudo />
       {/* conta desarmada pelo pré-sequestro: aviso até a pessoa fechá-lo */}
       <AvisoSenhaRedefinida userId={user.id} />
       <FaixaDeResgate userId={user.id} />
@@ -89,7 +91,9 @@ function AuthenticatedLayout() {
         />
       ) : null}
       <ConfirmeQueEVoce />
-      <Outlet />
+      <div id={ID_DA_TELA} tabIndex={-1} className="outline-none">
+        <Outlet />
+      </div>
     </>
   );
 }

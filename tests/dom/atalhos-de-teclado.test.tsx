@@ -4,18 +4,30 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { TimelineDay } from "@/components/agenda/timeline-day";
 import { ID_DO_CONTEUDO, PularParaConteudo } from "@/components/pular-para-conteudo";
-import { RoleGuardLayout } from "@/components/rbac/role-guard-layout";
+import { Route } from "@/routes/_authenticated";
 
+const m = vi.hoisted(() => ({ tela: null as React.ReactNode }));
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children }: { children: React.ReactNode }) => <a href="/x">{children}</a>,
-  Outlet: () => "tela",
+  createFileRoute: () => (opcoes: object) => ({ options: opcoes }),
+  Outlet: () => m.tela,
   useNavigate: () => () => {},
 }));
-vi.mock("@/hooks/use-role", () => ({
-  rolePath: () => "/app",
-  useRoles: () => ({ primary: "owner", roles: ["owner"], loading: false, error: null }),
+vi.mock("@/hooks/use-require-auth", () => ({
+  useRequireAuth: () => ({ user: { id: "u1" }, loading: false }),
 }));
-vi.mock("@/components/context-switcher", () => ({ ContextSwitcher: () => null }));
+vi.mock("@/hooks/use-aparelho-apresentado", () => ({ useAparelhoApresentado: () => true }));
+vi.mock("@/hooks/use-contexts", () => ({
+  useUserContexts: () => ({ contexts: [], active: null, loading: false, erro: false }),
+}));
+vi.mock("@/components/aviso-senha-redefinida", () => ({ AvisoSenhaRedefinida: () => null }));
+vi.mock("@/components/conta/faixa-de-resgate", () => ({ FaixaDeResgate: () => null }));
+vi.mock("@/components/conta/faixa-do-numero", () => ({ FaixaDoNumero: () => null }));
+vi.mock("@/components/conta/faixa-do-aparelho", () => ({ FaixaDoAparelho: () => null }));
+vi.mock("@/components/conta/faixa-da-saida", () => ({ FaixaDaSaida: () => null }));
+vi.mock("@/components/conta/confirme-que-e-voce", () => ({ ConfirmeQueEVoce: () => null }));
+vi.mock("@/components/conta/aceite-dos-termos", () => ({
+  AceiteDosTermos: () => <a href="/termos">Ler os Termos de Uso</a>,
+}));
 
 afterEach(cleanup);
 
@@ -37,15 +49,30 @@ describe("pular para o conteúdo", () => {
   });
 });
 
-describe("áreas do profissional e da plataforma", () => {
-  it("o primeiro item focável pula o menu e leva ao conteúdo", () => {
-    const { container } = render(
-      <RoleGuardLayout allow={["owner"]} title="Brizu" nav={[{ to: "/x", label: "Item" }]} />,
-    );
+describe("área logada, com um aviso da conta no alto", () => {
+  const Area = Route.options.component as React.ComponentType;
+  const pularDeCara = () => {
+    const { container } = render(<Area />);
     const pular = screen.getByRole("link", { name: "Pular para o conteúdo" });
     expect(container.querySelector("a, button, input, [tabindex]")).toBe(pular);
     fireEvent.click(pular);
+  };
+
+  it("o primeiro item focável pula o aviso e o menu e leva ao conteúdo", () => {
+    m.tela = (
+      <>
+        <a href="/x">Item do menu</a>
+        <main id={ID_DO_CONTEUDO} tabIndex={-1} />
+      </>
+    );
+    pularDeCara();
     expect(document.activeElement).toBe(screen.getByRole("main"));
+  });
+
+  it("na tela sem menu, pula o aviso e leva ao começo da tela", () => {
+    m.tela = <h1>Excluir minha conta</h1>;
+    pularDeCara();
+    expect(document.activeElement?.firstChild).toBe(screen.getByRole("heading"));
   });
 });
 

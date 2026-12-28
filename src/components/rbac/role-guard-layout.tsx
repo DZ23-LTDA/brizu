@@ -4,7 +4,7 @@ import { Loader2, Shield } from "lucide-react";
 import { useRoles, rolePath, type AppRole } from "@/hooks/use-role";
 import { ContextSwitcher } from "@/components/context-switcher";
 import { RolesLoadError } from "@/components/rbac/roles-load-error";
-import { ID_DO_CONTEUDO, PularParaConteudo } from "@/components/pular-para-conteudo";
+import { ID_DO_CONTEUDO } from "@/components/pular-para-conteudo";
 
 type GuardProps = { allow: AppRole[]; title: string; nav: { to: string; label: string }[] };
 
@@ -30,7 +30,6 @@ export function RoleGuardLayout({ allow, title, nav }: GuardProps) {
 
   return (
     <div className="min-h-screen bg-background">
-      <PularParaConteudo />
       <header className="border-b border-border bg-card">
         {/* Ordem no DOM = ordem de leitura no desktop: título, abas, seletor de
             loja (o teclado segue a tela). No celular, uma grade põe título e

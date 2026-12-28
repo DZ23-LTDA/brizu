@@ -112,7 +112,7 @@ export function AceiteDosTermos({ userId, lojas }: { userId: string; lojas: stri
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <div className="flex min-h-11 min-w-0 flex-1 basis-60 items-center gap-3">
+        <div className="flex min-w-0 flex-1 basis-60 items-center gap-3">
           <Checkbox
             id="aceito-os-termos"
             checked={marcado}
@@ -120,7 +120,7 @@ export function AceiteDosTermos({ userId, lojas }: { userId: string; lojas: stri
           />
           <Label
             htmlFor="aceito-os-termos"
-            className="min-w-0 font-normal leading-snug break-words"
+            className="flex min-h-11 min-w-0 items-center font-normal leading-snug break-words"
           >
             {emNomeDeQuem(termos)}
           </Label>

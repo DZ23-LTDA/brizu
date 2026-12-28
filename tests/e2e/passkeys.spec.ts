@@ -13,6 +13,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 import { conferirAxe } from "./support/axe";
+import { vigiarScriptsBloqueados } from "./support/csp";
 import { entrar, injetarSessao } from "./support/equipe-de-teste";
 import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
 import { codigoTotp, msAteTrocar } from "./support/totp";
@@ -100,6 +101,7 @@ test("chave de acesso e segundo fator: criar, entrar, recuperar e remover (390 p
   const email = requireE2EEnv("E2E_PASSKEYS_EMAIL");
   const senha = requireE2EEnv("E2E_PASSKEYS_SENHA");
 
+  await vigiarScriptsBloqueados(page.context());
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("WebAuthn.enable");
   await cdp.send("WebAuthn.addVirtualAuthenticator", {
