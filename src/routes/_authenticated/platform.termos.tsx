@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { QuemFaltaAceitar } from "@/components/plataforma/termos/quem-falta-aceitar";
 import { PublicarTermos } from "@/components/plataforma/termos/publicar-termos";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -84,6 +85,7 @@ function Termos() {
               ))}
             </ul>
           </section>
+          <QuemFaltaAceitar key={termos.emVigor} />
           <PublicarTermos
             key={termos.versao.numero}
             proxima={termos.versao.numero + 1}

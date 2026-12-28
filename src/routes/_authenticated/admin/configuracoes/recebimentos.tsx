@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { paymentsClient } from "@/lib/financeiro/payments-api";
 import type { StripeAccountStatus } from "@/lib/contracts/payments-core.contract";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { AvisoDoPrazoDosTermos } from "@/components/pagamentos/aviso-do-prazo-dos-termos";
 import { SinalViaPix } from "@/components/pagamentos/sinal-via-pix";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
@@ -137,6 +138,8 @@ function RecebimentosPage() {
           valor, o destino e a comissão são sempre definidos pelo servidor, nunca pelo navegador.
         </p>
       </div>
+
+      {shop?.id && !semLoja ? <AvisoDoPrazoDosTermos shopId={shop.id} /> : null}
 
       <Card className="border-gold/10">
         <CardHeader>

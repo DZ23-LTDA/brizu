@@ -9,6 +9,8 @@ import { makeSupabaseMock } from "../setup/supabase-mock";
 
 const estado = vi.hoisted(() => ({
   sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
+  // 20261124003533: o prazo dos termos venceu? "falha" = a pergunta ao banco não respondeu
+  venda: "liberada" as "liberada" | "parada" | "falha",
 }));
 vi.mock("@/lib/infra/logger", () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -51,6 +53,12 @@ function montar(conta: Record<string, unknown> | null, pagamentos: Record<string
     },
     {
       gravar: true,
+      rpc: {
+        brizu_venda_online_liberada: () =>
+          estado.venda === "falha"
+            ? { data: null, error: { message: "sem resposta" } }
+            : { data: estado.venda === "liberada", error: null },
+      },
       unicas: { customer_payments: ["idempotency_key"] },
       padroes: { customer_payments: { id: "pag-novo", created_at: new Date(AGORA).toISOString() } },
     },
@@ -105,6 +113,7 @@ function stripeFalso(
 }
 
 beforeEach(() => {
+  estado.venda = "liberada";
   vi.unstubAllEnvs();
   vi.stubEnv("PLATFORM_FEE_MODE", "NONE");
   vi.stubEnv("STRIPE_SECRET_KEY", "sk_test_brizu");
@@ -237,6 +246,23 @@ describe("cobrança do agendamento pela subconta", () => {
     expect(estado.sb!.tabelas.customer_payments).toEqual([]);
   });
 
+  it("termos vencidos: não abre cobrança nova, nem grava; sem saber, pede para tentar de novo", async () => {
+    const { stripe, create } = stripeFalso();
+    for (const [venda, motivo] of [
+      ["parada", "termos_pendentes"],
+      ["falha", "tentar_de_novo"],
+    ] as const) {
+      estado.venda = venda;
+      montar(CONTA_OK);
+      expect(await cobrancaDoAgendamento(AG, QUEM, { stripe, agora: () => AGORA })).toEqual({
+        tipo: "indisponivel",
+        motivo,
+      });
+      expect(estado.sb!.tabelas.customer_payments).toEqual([]);
+    }
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it("já pago: não abre outra cobrança", async () => {
     montar(CONTA_OK, [
       {
@@ -256,33 +282,37 @@ describe("cobrança do agendamento pela subconta", () => {
     expect(create).not.toHaveBeenCalled();
   });
 
-  it("sessão aberta no prazo: devolve a mesma (não cria outra)", async () => {
-    montar(CONTA_OK, [
-      {
-        id: "p1",
-        shop_id: LOJA,
-        appointment_id: AG,
-        status: "PENDING",
-        provider: "STRIPE",
-        idempotency_key: "agendamento:ag-1:1",
-        provider_checkout_url: "https://checkout.stripe.test/aberta",
-        provider_checkout_session_id: "cs_aberta",
-        amount_cents: 10000,
-        platform_fee_cents: 0,
-        stripe_destination_account: "acct_loja",
-        stripe_checkout_params: { expires_at: Math.floor((AGORA + PRAZO_PARA_PAGAR_MS) / 1000) },
-        created_at: new Date(AGORA - 60_000).toISOString(),
-      },
-    ]);
-    const { stripe, create } = stripeFalso();
-    const r = await cobrancaDoAgendamento(AG, QUEM, { stripe, agora: () => AGORA });
-    expect(r).toMatchObject({
-      tipo: "checkout",
-      url: "https://checkout.stripe.test/aberta",
-      pagamentoId: "p1",
-    });
-    expect(create).not.toHaveBeenCalled();
-  });
+  it.each(["liberada", "parada"] as const)(
+    "sessão aberta no prazo: devolve a mesma (não cria outra), com a venda %s",
+    async (venda) => {
+      estado.venda = venda;
+      montar(CONTA_OK, [
+        {
+          id: "p1",
+          shop_id: LOJA,
+          appointment_id: AG,
+          status: "PENDING",
+          provider: "STRIPE",
+          idempotency_key: "agendamento:ag-1:1",
+          provider_checkout_url: "https://checkout.stripe.test/aberta",
+          provider_checkout_session_id: "cs_aberta",
+          amount_cents: 10000,
+          platform_fee_cents: 0,
+          stripe_destination_account: "acct_loja",
+          stripe_checkout_params: { expires_at: Math.floor((AGORA + PRAZO_PARA_PAGAR_MS) / 1000) },
+          created_at: new Date(AGORA - 60_000).toISOString(),
+        },
+      ]);
+      const { stripe, create } = stripeFalso();
+      const r = await cobrancaDoAgendamento(AG, QUEM, { stripe, agora: () => AGORA });
+      expect(r).toMatchObject({
+        tipo: "checkout",
+        url: "https://checkout.stripe.test/aberta",
+        pagamentoId: "p1",
+      });
+      expect(create).not.toHaveBeenCalled();
+    },
+  );
 
   for (const [caso, mudanca] of [
     ["preço mudou", { amount_cents: 8000 }],

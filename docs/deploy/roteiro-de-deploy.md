@@ -2935,6 +2935,25 @@ publica versão nova em `/platform/termos`.
 - **Versão 2:** só a dona publica, com o texto aprovado pelo advogado. Depois de publicada, não dá para apagar nem corrigir.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003477-desfaz-telas-dos-termos.sql`. Os aceites gravados ficam.
 
+### 1.190 Prazo para aceitar os termos (migração 003533)
+
+Trinta dias sem o aceite da dona, numa versão com a cláusula da contestação de cartão, param só a venda online do estabelecimento. O cliente
+continua marcando e paga no local. Estorno, contestação, cobrança de falta, comanda, exportação e exclusão da conta não mudam. Com a versão 1,
+que não tem a cláusula, ninguém tem prazo e nada para.
+
+- **Número aposentado:** a migração 20261124003450 estava reservada para este item e NÃO deve ser criada. A 003477, de número maior, recria
+  `brizu_meus_termos` e apagaria o prazo sem nenhum aviso.
+- **Ordem:** depois das 003449, 003477 e 003433. A migração ANTES do app: sem ela, o servidor não abre cobrança nova (responde "tente de novo").
+- **Antes de lançar:** o passo 0d do `pre-voo-migracoes.sql` acusa BLOQUEADOR até a dona aprovar, com o advogado, o texto da versão 1 e a
+  cláusula da contestação.
+- **Depois da migração:** o passo 190 do `pos-voo-migracoes.sql` responde `ok`.
+- **Quem conta os 30 dias:** da versão entrar em vigor, do estabelecimento novo ou da dona nova, o que vier por último. Outra versão com a
+  cláusula, antes do aceite, não recomeça o prazo.
+- **E-mails:** um 7 dias antes e um no dia, só para quem vende online. Saem pela mesma rotina dos avisos de conta (`outbox-process`).
+- **Se uma dona reclamar que a venda parou:** ela entra, aceita os termos na faixa do alto da tela, e a venda volta na hora. A plataforma vê
+  quem falta em `/platform/termos`. Ninguém aceita no lugar dela.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003533-desfaz-prazo-dos-termos.sql`. Os aceites ficam.
+
 ### 1.220 Aparelho a confirmar (migração 003479)
 
 Quem herda o número de uma conta só de WhatsApp entra nela, marca horário e não vê nada do que existia antes. A pessoa certa, no aparelho dela,

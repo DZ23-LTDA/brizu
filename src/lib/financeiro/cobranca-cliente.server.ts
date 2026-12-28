@@ -29,6 +29,7 @@ import type { Json } from "@/integrations/supabase/types";
 import { logger } from "@/lib/infra/logger";
 import { recusaDoPix } from "@/lib/financeiro/billing/pix-automatico";
 import { ambienteStripe, origemDoCheckout } from "@/lib/financeiro/stripe.server";
+import { vendaOnlineLiberada } from "@/lib/financeiro/venda-online-liberada.server";
 import { computePlatformFeeCents, type PlatformFeeConfig } from "@/lib/financeiro/payments.server";
 
 /** Menor valor que a Stripe cobra em BRL (R$ 0,50). */
@@ -200,6 +201,7 @@ export type ResultadoCobranca =
         | "agendamento_encerrado"
         | "subconta_inativa"
         | "sem_meio"
+        | "termos_pendentes"
         | "taxa_invalida"
         | "stripe_producao_bloqueada"
         | "tentar_de_novo";
@@ -775,6 +777,16 @@ export async function cobrancaDoAgendamento(
     }
     if (!(await cancelarRodada(l.id, agora()))) return TENTAR_DE_NOVO;
     l.status = "CANCELLED";
+  }
+
+  // só aqui, antes de abrir cobrança NOVA: a que já estava aberta foi devolvida acima e vai até o fim
+  try {
+    if (!(await vendaOnlineLiberada(ag.shop_id))) {
+      return { tipo: "indisponivel", motivo: "termos_pendentes" };
+    }
+  } catch (e) {
+    logger.error("[cobranca-cliente] venda online não conferida", e, { loja: ag.shop_id });
+    return TENTAR_DE_NOVO;
   }
 
   const { data: servico } = await supabaseAdmin

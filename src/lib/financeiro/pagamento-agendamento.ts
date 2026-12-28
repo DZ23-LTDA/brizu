@@ -12,6 +12,7 @@ export type MotivoIndisponivel =
   | "agendamento_encerrado"
   | "subconta_inativa"
   | "sem_meio"
+  | "termos_pendentes"
   | "taxa_invalida"
   | "stripe_producao_bloqueada"
   | "tentar_de_novo";
@@ -306,6 +307,7 @@ export function mensagemDoMotivo(motivo: MotivoIndisponivel): string {
       return "O pagamento online está desativado neste ambiente de testes. Nenhuma cobrança foi feita.";
     case "subconta_inativa":
     case "sem_meio":
+    case "termos_pendentes":
     case "taxa_invalida":
       return "Esta loja não está recebendo pagamentos online agora. Fale com a loja para combinar o pagamento.";
     case "agendamento_encerrado":

@@ -71,7 +71,13 @@ describe("pagarAgendamento: quando a reserva do horário é solta", () => {
     expect(sb.rpcs).toEqual([]);
   });
 
-  it.each(["subconta_inativa", "sem_meio", "taxa_invalida", "stripe_producao_bloqueada"])(
+  it.each([
+    "subconta_inativa",
+    "sem_meio",
+    "termos_pendentes",
+    "taxa_invalida",
+    "stripe_producao_bloqueada",
+  ])(
     "recusa definitiva (%s): solta a reserva (pagamento no local, sem sessão da Stripe)",
     async (motivo) => {
       cobranca.resultado = { tipo: "indisponivel", motivo };

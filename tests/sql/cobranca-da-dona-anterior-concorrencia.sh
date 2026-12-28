@@ -32,6 +32,7 @@ delete from private.brizu_cobranca_a_encerrar where shop_id = '$LOJA';
 delete from public.brizu_checkout_intencoes where shop_id = '$LOJA';
 delete from public.shop_members where shop_id = '$LOJA';
 delete from private.brizu_prontidao_loja where shop_id = '$LOJA';
+delete from private.brizu_termos_dona_desde where shop_id = '$LOJA';
 delete from public.user_roles where user_id in ('$ANA', '$BIA');
 delete from public.shops where id = '$LOJA';
 delete from auth.users where id in ('$ANA', '$BIA');

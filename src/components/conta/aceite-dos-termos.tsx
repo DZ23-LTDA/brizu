@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import { useRouterState } from "@tanstack/react-router";
 import { FileText, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -13,6 +14,7 @@ import {
   telaDoAceite,
   type MeusTermos,
 } from "@/lib/conta/aceite-dos-termos";
+import { CHAVE_DO_PRAZO, diaDoPrazo } from "@/lib/conta/prazo-dos-termos";
 import { logger } from "@/lib/infra/logger";
 
 const lista = new Intl.ListFormat("pt-BR", { type: "conjunction" });
@@ -29,6 +31,7 @@ function emNomeDeQuem(t: MeusTermos): string {
  * `lojas` muda quando a pessoa ganha um estabelecimento, e aí se pergunta de novo; null = a lista está sendo lida.
  */
 export function AceiteDosTermos({ userId, lojas }: { userId: string; lojas: string | null }) {
+  const consultas = useContext(QueryClientContext);
   const [termos, setTermos] = useState<MeusTermos | null>(null);
   const [marcado, setMarcado] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -71,6 +74,8 @@ export function AceiteDosTermos({ userId, lojas }: { userId: string; lojas: stri
       );
       if (donoDaTela.current !== userId) return;
       setTermos(null);
+      // a tela de recebimentos, se estiver aberta, deixa de dizer que a venda parou
+      void consultas?.invalidateQueries({ queryKey: [CHAVE_DO_PRAZO] });
       toast.success("Aceite registrado.");
     } catch (falha) {
       logger.warn("[termos] aceite recusado", falha);
@@ -101,6 +106,16 @@ export function AceiteDosTermos({ userId, lojas }: { userId: string; lojas: stri
             {mudou ? "Os Termos de Uso mudaram" : "Falta o seu aceite dos Termos de Uso"}
           </h2>
           {mudou && <p className="text-muted-foreground">{termos.resumo}</p>}
+          {termos.faltam_lojas.map(
+            (l) =>
+              l.venda_para_em && (
+                <p key={l.id} className="break-words">
+                  {Date.parse(l.venda_para_em) <= Date.now()
+                    ? `A venda online de ${l.nome} parou em ${diaDoPrazo(l.venda_para_em, l.fuso)}. Ela volta na hora do aceite.`
+                    : `Sem o aceite, a venda online de ${l.nome} para em ${diaDoPrazo(l.venda_para_em, l.fuso)}.`}
+                </p>
+              ),
+          )}
           <a
             href={`/termos?versao=${termos.versao}`}
             target="_blank"

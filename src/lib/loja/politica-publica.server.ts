@@ -83,7 +83,7 @@ export async function fontesReais(): Promise<FontesDaPolitica> {
   };
 }
 
-/** O estabelecimento pede sinal: conta de recebimento ativa, com meio ligado e valor. */
+/** O estabelecimento pede sinal: conta de recebimento ativa, com meio ligado e valor, e a venda online não parou pelos termos. */
 export async function lerSeHaSinal(lojaId: string): Promise<boolean> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const { data, error } = await supabaseAdmin
@@ -94,10 +94,12 @@ export async function lerSeHaSinal(lojaId: string): Promise<boolean> {
   if (error) throw new Error("politica_publica_sinal_falhou");
   if (!data) return false;
   const meio = data.card_enabled === true || data.pix_enabled === true;
-  return (
+  const pede =
     data.stripe_status === "ACTIVE" &&
     meio &&
     data.policy_type === "DEPOSIT" &&
-    Number(data.deposit_value) > 0
-  );
+    Number(data.deposit_value) > 0;
+  if (!pede) return false;
+  const { vendaOnlineLiberada } = await import("@/lib/financeiro/venda-online-liberada.server");
+  return vendaOnlineLiberada(lojaId);
 }

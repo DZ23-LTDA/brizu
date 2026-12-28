@@ -6,7 +6,8 @@ export type MeusTermos = {
   resumo: string;
   ja_aceitou: boolean;
   falta_eu: boolean;
-  faltam_lojas: { id: string; nome: string }[];
+  /** venda_para_em: quando a venda online para sem o aceite, ou parou (20261124003533). null para quem não vende online. */
+  faltam_lojas: { id: string; nome: string; fuso: string; venda_para_em: string | null }[];
 };
 type Tela = "primeira_entrada" | "loja_nova" | "posse" | "versao_nova";
 

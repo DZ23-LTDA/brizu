@@ -128,9 +128,44 @@ function avisoDaSaidaDoFator(dados: unknown): TextoDeAviso | null {
   );
 }
 
+const PrazoDosTermos = z.object({
+  estabelecimento: z.string(),
+  fuso: z.string(),
+  prazo: z.string(),
+});
+
+/** 20261124003533: 7 dias antes e no dia em que a venda online para por falta do aceite. */
+function avisoDoPrazoDosTermos(parou: boolean, dados: unknown): TextoDeAviso | null {
+  const lido = PrazoDosTermos.safeParse(dados);
+  if (!lido.success) return null;
+  const { estabelecimento, fuso, prazo } = lido.data;
+  const nome = limpo(estabelecimento);
+  const dia = dataCurta(diaNaLoja(prazo, fuso), fuso);
+  const segue =
+    "Seus clientes continuam marcando horário e pagam no local. Agenda, comandas, devoluções e os seus dados não mudam.";
+  return montarTexto(
+    parou ? "A venda online parou" : `A venda online para em ${dia}`,
+    parou
+      ? [
+          `A venda online de ${nome} parou em ${dia}, porque falta o seu aceite dos Termos de Uso do Brizu.`,
+          segue,
+          "Para voltar a vender, entre na sua conta, leia os termos e aceite no aviso do alto da tela. A venda volta na hora.",
+        ]
+      : [
+          `Os Termos de Uso do Brizu mudaram, e falta o seu aceite. Sem ele, a venda online de ${nome} para em ${dia}.`,
+          "Para não parar, entre na sua conta, leia os termos e aceite no aviso do alto da tela. Só você pode aceitar pelo estabelecimento.",
+          `Se a venda parar: ${segue.charAt(0).toLowerCase()}${segue.slice(1)}`,
+        ],
+    `${PUBLIC_APP_URL}/login`,
+    "Entrar e ler os termos",
+  );
+}
+
 /** Um texto por tipo de aviso. Tipo desconhecido ou dado incompleto: null, e o aviso é encerrado com o motivo. */
 export function montarAviso(tipo: string, dados: unknown): TextoDeAviso | null {
   if (tipo === "conta.entrada_nova") return avisoDeEntradaNova(dados);
+  if (tipo === "termos.venda_vai_parar") return avisoDoPrazoDosTermos(false, dados);
+  if (tipo === "termos.venda_parou") return avisoDoPrazoDosTermos(true, dados);
   if (tipo === "conta.guardada_devolvida") {
     return montarTexto(
       "Sua conta do Brizu voltou",
@@ -241,6 +276,10 @@ async function enviarUm(item: z.infer<typeof Item>): Promise<"enviado" | "desist
 }
 
 export async function enviarAvisosPendentes() {
+  // põe na fila os do prazo dos termos e tira os que perderam o sentido. Se falhar, só os dos termos esperam a próxima rodada
+  const termos = await supabaseAdmin.rpc("brizu_avisar_prazo_dos_termos");
+  if (termos.error)
+    logger.error("[avisos] prazo dos termos não conferido", { codigo: termos.error.code });
   const { data, error } = await supabaseAdmin.rpc("brizu_avisos_a_enviar", { _limite: POR_VEZ });
   if (error || !Array.isArray(data)) throw new Error("security_notice_queue_read_failed");
   const resumo = { enviados: 0, desistidos: 0, depois: 0 };
@@ -251,7 +290,9 @@ export async function enviarAvisosPendentes() {
       continue;
     }
     try {
-      const r = await enviarUm(Item.parse(bruto));
+      const item = Item.parse(bruto);
+      const semConferir = termos.error && item.tipo.startsWith("termos.");
+      const r = semConferir ? "depois" : await enviarUm(item);
       if (r === "enviado") resumo.enviados++;
       else if (r === "desistido") resumo.desistidos++;
       else resumo.depois++;

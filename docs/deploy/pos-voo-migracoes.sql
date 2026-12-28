@@ -2728,3 +2728,20 @@ select case when ligado and not exposto and indice
              or has_function_privilege('anon', to_regprocedure('private.brizu_podar_filas(integer)'), 'EXECUTE'), false) as exposto,
            to_regclass('public.brizu_conciliacoes_outbox_idx') is not null as indice
   ) passo274;
+
+-- 190) TRAVA: prazo dos termos (20261124003533). Dá ERRO se a reserva do horário não olha a regra, se falta o gatilho da troca de dona, se a
+--      pergunta do servidor ficou aberta à API, ou se alguma venda já parou: sem a cláusula publicada, nenhuma pode ter parado.
+select case when reserva and faixa and gatilho and servidor and not aberta and paradas = 0 then 'ok: o prazo dos termos está armado, e nenhuma venda parou'
+            else ('BLOQUEADOR prazo dos termos: reserva=' || reserva || ' faixa=' || faixa || ' gatilho=' || gatilho || ' servidor=' || servidor || ' aberta=' || aberta || ' paradas=' || paradas)::int::text
+       end as resultado
+  from (
+    select (select coalesce(bool_and(pg_get_functiondef(p.oid) like '%brizu_venda_online_liberada(%'), false) from pg_proc p
+             where p.pronamespace = 'public'::regnamespace and p.proname = 'book_appointment_guest_com_reserva') as reserva,
+           coalesce(pg_get_functiondef(to_regprocedure('public.brizu_meus_termos()')) like '%venda_para_em%', false) as faixa,
+           exists (select 1 from pg_trigger where tgrelid = 'public.shops'::regclass and tgname = 'zz_brizu_termos_dona_mudou' and tgenabled in ('O', 'A')) as gatilho,
+           has_function_privilege('service_role', 'public.brizu_venda_online_liberada(uuid)', 'EXECUTE')
+           and has_function_privilege('service_role', 'public.brizu_avisar_prazo_dos_termos()', 'EXECUTE') as servidor,
+           has_function_privilege('authenticated', 'public.brizu_venda_online_liberada(uuid)', 'EXECUTE')
+           or has_function_privilege('authenticated', 'public.brizu_avisar_prazo_dos_termos()', 'EXECUTE') as aberta,
+           (select count(*) from public.shops s where private.brizu_termos_prazo(s.id) <= now()) as paradas
+  ) passo190;

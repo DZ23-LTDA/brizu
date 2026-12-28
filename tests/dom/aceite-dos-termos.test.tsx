@@ -33,6 +33,10 @@ vi.mock("@/lib/conteudo/termos", async (original) => ({
   ...(await original<typeof import("@/lib/conteudo/termos")>()),
   lerTermos: m.leitura,
 }));
+// a lista de quem falta tem o próprio teste: prazo-dos-termos.test.tsx
+vi.mock("@/components/plataforma/termos/quem-falta-aceitar", () => ({
+  QuemFaltaAceitar: () => null,
+}));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.stubGlobal(
   "ResizeObserver",
@@ -52,11 +56,11 @@ const pendente = {
   resumo: "Primeira versão dos termos de uso.",
   ja_aceitou: false,
   falta_eu: true,
-  faltam_lojas: [] as { id: string; nome: string }[],
+  faltam_lojas: [] as { id: string; nome: string; fuso: string; venda_para_em: string | null }[],
 };
 const LOJAS = [
-  { id: "l1", nome: "Salão Lua" },
-  { id: "l2", nome: "Barbearia Sol" },
+  { id: "l1", nome: "Salão Lua", fuso: "America/Sao_Paulo", venda_para_em: null },
+  { id: "l2", nome: "Barbearia Sol", fuso: "America/Sao_Paulo", venda_para_em: null },
 ];
 const aceites = () =>
   m.rpc.mock.calls.filter(([nome]) => nome === "brizu_aceitar_termos").map(([, args]) => args);
@@ -161,6 +165,27 @@ describe("pedido de aceite", () => {
     m.termos = { ...pendente, faltam_lojas: [LOJAS[0]!] };
     rerender(tela("l1"));
     expect(await screen.findByRole("checkbox", { name: /Salão Lua/ })).toBeTruthy();
+  });
+
+  it("diz quando a venda online para, só do estabelecimento que vende, e quando já parou", async () => {
+    m.termos = {
+      ...pendente,
+      faltam_lojas: [{ ...LOJAS[0]!, venda_para_em: "2099-01-10T12:00:00Z" }, LOJAS[1]!],
+    };
+    const { unmount } = render(tela("l1,l2"));
+    expect(
+      await screen.findByText("Sem o aceite, a venda online de Salão Lua para em 10/01/2099."),
+    ).toBeTruthy();
+    expect(screen.queryByText(/venda online de Barbearia Sol/)).toBeNull();
+    unmount();
+    m.termos = {
+      ...pendente,
+      faltam_lojas: [{ ...LOJAS[0]!, venda_para_em: "2026-01-10T12:00:00Z" }],
+    };
+    render(tela("l1"));
+    expect(
+      await screen.findByText(/Salão Lua parou em 10\/01\/2026\. Ela volta na hora do aceite/),
+    ).toBeTruthy();
   });
 
   it("a versão mudou enquanto lia: avisa, desmarca e mostra a nova", async () => {

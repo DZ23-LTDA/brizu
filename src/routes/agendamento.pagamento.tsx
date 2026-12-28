@@ -49,6 +49,7 @@ const MOTIVOS: MotivoIndisponivel[] = [
   "agendamento_encerrado",
   "subconta_inativa",
   "sem_meio",
+  "termos_pendentes",
   "taxa_invalida",
   "stripe_producao_bloqueada",
   "tentar_de_novo",

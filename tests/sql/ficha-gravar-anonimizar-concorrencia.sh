@@ -53,6 +53,7 @@ apagar_sobras() {
     delete from public.clients where shop_id='$LOJA' and exists (select 1 from public.shops s where s.id='$LOJA' and s.slug='$SLUG');
     delete from public.shop_members where shop_id='$LOJA' and exists (select 1 from public.shops s where s.id='$LOJA' and s.slug='$SLUG');
     delete from private.brizu_prontidao_loja where shop_id='$LOJA';
+    delete from private.brizu_termos_dona_desde where shop_id='$LOJA';
     delete from public.shops where id='$LOJA' and slug='$SLUG';
     delete from auth.users where id in ('$DONA','$PROFU') and email in ($EMAILS);
     SET session_replication_role = origin;" \

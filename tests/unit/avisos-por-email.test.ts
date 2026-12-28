@@ -8,10 +8,14 @@ const estado = vi.hoisted(() => ({
   fila: [] as unknown[],
   registros: [] as Array<Record<string, unknown>>,
   email: vi.fn(),
+  termos: { data: 0, error: null } as { data: number | null; error: { message: string } | null },
+  chamadas: [] as string[],
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     rpc: async (nome: string, args: Record<string, unknown>) => {
+      estado.chamadas.push(nome);
+      if (nome === "brizu_avisar_prazo_dos_termos") return estado.termos;
       if (nome === "brizu_avisos_a_enviar") return { data: estado.fila, error: null };
       estado.registros.push(args);
       return { data: true, error: null };
@@ -44,6 +48,8 @@ const resultados = () => estado.registros.map((r) => r._resultado);
 beforeEach(() => {
   estado.fila = [item()];
   estado.registros = [];
+  estado.chamadas = [];
+  estado.termos = { data: 0, error: null };
   estado.email.mockReset().mockResolvedValue({ ok: true, id: "e1" });
 });
 
@@ -78,6 +84,44 @@ describe("aviso de lista de clientes exportada", () => {
   it("tipo desconhecido ou dado incompleto não vira texto", () => {
     expect(montarAviso("outro", DADOS)).toBeNull();
     expect(montarAviso("clientes.exportados", { quantidade: 1 })).toBeNull();
+  });
+});
+
+describe("prazo dos termos (20261124003533)", () => {
+  const dados = {
+    loja: "l1",
+    estabelecimento: "Salão <Lua>",
+    fuso: "America/Manaus",
+    // já é dia 11 em Brasília, e ainda dia 10 em Manaus
+    prazo: "2027-01-11T03:30:00+00:00",
+  };
+
+  it("sete dias antes: diz o que para, quando, no relógio do estabelecimento, e o que continua", () => {
+    const { subject, text, html } = montarAviso("termos.venda_vai_parar", dados)!;
+    expect(subject).toBe("A venda online para em 10/01/2027");
+    expect(text).toContain("para em 10/01/2027");
+    expect(text).toContain("Só você pode aceitar pelo estabelecimento");
+    expect(text).toContain("Se a venda parar: seus clientes continuam marcando horário");
+    expect(html).not.toContain("<Lua>");
+  });
+
+  it("no dia: diz que parou e como volta", () => {
+    const { subject, text } = montarAviso("termos.venda_parou", dados)!;
+    expect(subject).toBe("A venda online parou");
+    expect(text).toContain("parou em 10/01/2027");
+    expect(text).toContain("A venda volta na hora");
+    expect(montarAviso("termos.venda_parou", { loja: "l1" })).toBeNull();
+  });
+
+  it("a fila dos termos é conferida antes do envio; se falhar, só os avisos dos termos esperam", async () => {
+    estado.termos = { data: null, error: { message: "fora do ar" } };
+    estado.fila = [item({ id: "t1", tipo: "termos.venda_parou" }), item()];
+    expect(await enviarAvisosPendentes()).toEqual({ enviados: 1, desistidos: 0, depois: 1 });
+    expect(estado.registros.map((r) => r._id)).toEqual(["a1", "a1"]);
+    expect(estado.chamadas.slice(0, 2)).toEqual([
+      "brizu_avisar_prazo_dos_termos",
+      "brizu_avisos_a_enviar",
+    ]);
   });
 });
 

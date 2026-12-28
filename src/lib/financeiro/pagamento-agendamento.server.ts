@@ -17,6 +17,7 @@ import {
   type ResultadoCobranca,
 } from "@/lib/financeiro/cobranca-cliente.server";
 import type { PosseDoAgendamento } from "@/lib/quest/token-agendamento.server";
+import { vendaOnlineLiberada } from "@/lib/financeiro/venda-online-liberada.server";
 import { escolherPagamento } from "@/lib/financeiro/pagamento-agendamento";
 
 export type SituacaoDoPagamento =
@@ -95,7 +96,8 @@ export async function previsaoDaCobranca(
   const valor = valorACobrar(preco, politicaDaLoja(c));
   // a mesma recusa da cobrança: com a taxa da plataforma inválida, não promete online
   if (valor > 0 && taxaDaPlataforma(valor) === null) return nada;
-  return valor > 0 ? { cobraOnline: true, valorCentavos: valor, meios } : nada;
+  if (valor <= 0 || !(await vendaOnlineLiberada(lojaId))) return nada;
+  return { cobraOnline: true, valorCentavos: valor, meios };
 }
 
 /* ------------------------------- situação -------------------------------- */
@@ -206,6 +208,7 @@ export async function reservaDoHorario(posse: PosseDoAgendamento): Promise<strin
 const RECUSA_DEFINITIVA = new Set<string>([
   "subconta_inativa",
   "sem_meio",
+  "termos_pendentes",
   "taxa_invalida",
   "stripe_producao_bloqueada",
 ]);

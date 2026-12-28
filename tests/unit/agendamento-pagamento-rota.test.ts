@@ -17,6 +17,7 @@ const estado = vi.hoisted(() => ({
   cobranca: vi.fn(),
   fabrica: vi.fn(),
   limite: vi.fn(),
+  vendaLiberada: true,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -77,7 +78,13 @@ function montar(extra: Record<string, Array<Record<string, unknown>>> = {}) {
       ],
       ...extra,
     },
-    { gravar: true, rpc: { brizu_soltar_reserva_sem_cobranca: soltarNoBanco } },
+    {
+      gravar: true,
+      rpc: {
+        brizu_soltar_reserva_sem_cobranca: soltarNoBanco,
+        brizu_venda_online_liberada: () => ({ data: estado.vendaLiberada, error: null }),
+      },
+    },
   );
 }
 
@@ -147,6 +154,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  estado.vendaLiberada = true;
   process.env.SUPABASE_SERVICE_ROLE_KEY = "chave-de-servico-de-teste";
   estado.limite.mockResolvedValue({ allowed: true });
   estado.fabrica.mockReturnValue({ checkout: {} });
@@ -511,6 +519,12 @@ describe("B11.4 — previsão pública e cobrança após agendar", () => {
       ok: true,
       data: { cobraOnline: true, valorCentavos: 4000, meios: ["card", "pix"] },
     });
+    // termos vencidos (20261124003533): não promete pagamento online
+    estado.vendaLiberada = false;
+    expect((await (await get(`loja=${LOJA}&servico=${SERVICO}`)).json()).data.cobraOnline).toBe(
+      false,
+    );
+    estado.vendaLiberada = true;
     // serviço de outra loja não revela nada
     const r2 = await get(`loja=${OUTRA_LOJA}&servico=${SERVICO}`);
     expect((await r2.json()).data.cobraOnline).toBe(false);

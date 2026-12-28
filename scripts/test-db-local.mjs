@@ -416,6 +416,8 @@ const USUARIO = new Map([
   ["tests/sql/comecar-conta-nova.sql", "supabase_admin"],
   // aceite-dos-termos: versões, quem aceita e pelo quê (20261124003449); troca de sessão e desliga gatilhos para o preparo
   ["tests/sql/aceite-dos-termos.sql", "supabase_admin"],
+  // prazo-dos-termos: 30 dias sem o aceite param só a venda online; estorno, contestação, falta e comanda seguem (20261124003533)
+  ["tests/sql/prazo-dos-termos.sql", "supabase_admin"],
   // prontidao-para-a-gestao: o que falta só para a gestão do estabelecimento (20261124003546)
   ["tests/sql/prontidao-para-a-gestao.sql", "supabase_admin"],
   // vitrine-segue-a-regra-do-plano: atraso no período pago atende online; carência e vencido, só a página (20261124003410, R64)

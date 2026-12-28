@@ -1612,6 +1612,20 @@
       "arquivo": "src/components/plataforma/termos/publicar-termos.tsx"
     }
   },
+  "brizu_termos_da_loja": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/conta/prazo-dos-termos.ts"
+    }
+  },
+  "brizu_termos_situacao": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/conta/prazo-dos-termos.ts"
+    }
+  },
   "brizu_sessao_ve_desde": {
     "papeis": ["authenticated"],
     "chamador": {

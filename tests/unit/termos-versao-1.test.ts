@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { expect, it } from "vitest";
 
 import { blocosDosTermos, versaoEmVigor } from "@/lib/conteudo/termos";
@@ -44,5 +45,40 @@ it("texto com marcação de página sai como texto, e não some", () => {
     { titulo: true, texto: "Um" },
     { titulo: false, texto: "<script>x</script>" },
     { titulo: false, texto: "##Sem espaço" },
+  ]);
+});
+
+/** Texto legal só vai ao ar com a aprovação da dona: nenhuma migração publica versão nova, e o pré-voo acusa o que falta aprovar. */
+it("nenhuma migração cria outra versão dos termos, e a trava de lançamento cobre a versão 1 e a cláusula", () => {
+  const pasta = "supabase/migrations";
+  const criam = readdirSync(pasta).filter((f) =>
+    /INSERT INTO public\.brizu_termos_versoes|SELECT public\.brizu_publicar_termos/.test(
+      readFileSync(`${pasta}/${f}`, "utf8"),
+    ),
+  );
+  expect(criam).toEqual(["20261124003449_brizu_aceite_dos_termos.sql"]);
+  // o número aposentado: a 20261124003477 recria brizu_meus_termos e apagaria o prazo
+  expect(readdirSync(pasta).filter((f) => f.startsWith("20261124003450"))).toEqual([]);
+
+  const trava = readFileSync("docs/deploy/pre-voo-migracoes.sql", "utf8")
+    .split("-- 0d)")[1]!
+    .split(/\n-- 1\)/)[0]!;
+  expect(trava).toContain("versão 1 dos termos de uso");
+  expect(trava).toContain("cláusula da contestação de cartão");
+  expect(trava.match(/(null|'\d{4}-\d{2}-\d{2}')::date/g)).toHaveLength(2);
+  expect(trava).toContain("BLOQUEADOR");
+});
+
+/** Prazo vencido para só a venda nova: devolver dinheiro, tratar contestação e receber falta combinada não podem perguntar. */
+it("no servidor, só três arquivos perguntam se a venda online está liberada", () => {
+  const usam = readdirSync("src", { recursive: true, encoding: "utf8" })
+    .filter((f) => /\.tsx?$/.test(f))
+    .filter((f) => readFileSync(join("src", f), "utf8").includes("venda-online-liberada.server"))
+    .map((f) => f.replaceAll("\\", "/"))
+    .sort();
+  expect(usam).toEqual([
+    "lib/financeiro/cobranca-cliente.server.ts",
+    "lib/financeiro/pagamento-agendamento.server.ts",
+    "lib/loja/politica-publica.server.ts",
   ]);
 });
