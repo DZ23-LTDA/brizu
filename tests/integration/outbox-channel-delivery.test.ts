@@ -76,7 +76,10 @@ const event: Event = {
   aggregate_id: "appointment-a",
   payload: { appointment_id: "appointment-a", shop_id: "shop-a", client_id: "client-a" },
 };
-const deliver = (channel: string, value = event) => state.handlers.get(channel)!(value);
+/** o push de um agendamento novo: o tipo que o gatilho do banco grava */
+const criado: Event = { ...event, event_type: "APPOINTMENT_CREATED" };
+const deliver = (channel: string, value = channel === "push" ? criado : event) =>
+  state.handlers.get(channel)!(value);
 
 type Extra = Parameters<typeof makeSupabaseMock>[1];
 /** Duas lojas; os mesmos nomes de pessoas nas duas, para provar o escopo por loja. */
@@ -137,6 +140,26 @@ function montar(
       { id: "shop-b", name: "Loja B", timezone: "America/Sao_Paulo" },
     ],
     marketplace_shops: [{ id: "shop-a", slug: "loja-a" }],
+    shop_members: [{ shop_id: "shop-a", user_id: "user-b", role: "professional" }],
+    services: [],
+    profiles: [],
+    domain_events: [
+      {
+        id: "event-a",
+        tenant_id: "shop-a",
+        aggregate_id: "appointment-a",
+        event_type: "APPOINTMENT_CREATED",
+        version: 1,
+        created_at: "2026-12-01T12:00:00Z",
+        payload: {
+          professional_id: "pro-a",
+          client_id: "client-a",
+          starts_at: "2099-01-10T12:00:00Z",
+          ends_at: "2099-01-10T13:00:00Z",
+          status: "confirmed",
+        },
+      },
+    ],
   };
   ajuste(tabelas);
   const sb = makeSupabaseMock(tabelas, { gravar: true, ...extra });
@@ -427,7 +450,7 @@ describe("outbox channel delivery acknowledgements", () => {
     // só o profissional no payload: o cliente vem do agendamento
     state.push.mockClear();
     await deliver("push", {
-      ...event,
+      ...criado,
       payload: { appointment_id: "appointment-a", professional_id: "pro-a" },
     });
     expect(destinatarios()).toEqual(["user-a", "user-b"]);
@@ -460,12 +483,12 @@ describe("outbox channel delivery acknowledgements", () => {
     },
   );
 
-  it("push com cliente e profissional de outra loja no payload: ninguém é avisado", async () => {
+  it("push com cliente e profissional de outra loja no payload: só a equipe DESTA loja é avisada", async () => {
     await deliver("push", {
-      ...event,
+      ...criado,
       payload: { appointment_id: "appointment-a", client_id: "client-b", professional_id: "pro-b" },
     });
-    expect(state.push).not.toHaveBeenCalled();
+    expect(destinatarios()).toEqual(["user-b"]);
   });
 
   it("does not retry all recipients after partial push delivery", async () => {
@@ -479,11 +502,13 @@ describe("outbox channel delivery acknowledgements", () => {
     montar({}, (t) => {
       t.clients[0].auth_user_id = "user-c";
     });
-    state.push
-      .mockResolvedValueOnce({ configured: true, subscriptions: 1, sent: 1, failed: 0 })
-      .mockRejectedValueOnce(new Error("push_subscriptions_read_failed"));
+    state.push.mockImplementation(async (conta: string) => {
+      if (conta === "user-c") throw new Error("push_subscriptions_read_failed");
+      return { configured: true, subscriptions: 1, sent: 1, failed: 0 };
+    });
     await expect(deliver("push")).rejects.toBeInstanceOf(OutboxDeliveryUncertainError);
-    expect(state.push).toHaveBeenCalledTimes(2);
+    // a falha de uma conta não tira o aviso da profissional, e só ela é tentada de novo
+    expect(destinatarios()).toEqual(["user-a", "user-b", "user-c", "user-c"]);
     expect(state.metric).not.toHaveBeenCalled();
   });
 
@@ -565,8 +590,8 @@ describe("outbox channel delivery acknowledgements", () => {
     async (table) => {
       montar({ erros: { [`${table}.select`]: { message: "unavailable" } } });
       await expect(
-        deliver("push", { ...event, payload: { ...event.payload, professional_id: "pro-a" } }),
-      ).rejects.toThrow(/push_.*_read_failed/);
+        deliver("push", { ...criado, payload: { ...event.payload, professional_id: "pro-a" } }),
+      ).rejects.toThrow(/^push_.*_read_failed$/);
       expect(state.push).not.toHaveBeenCalled();
       expect(state.metric).not.toHaveBeenCalled();
     },

@@ -45,6 +45,8 @@ vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: async () => ({ allowed: true }),
   getClientIp: () => "1.1.1.1",
 }));
+const chegada = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/infra/push-da-equipe.server", () => ({ avisarChegadaDoCliente: chegada }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: {},
   requireSupabaseAuthOuSuporte: {},
@@ -127,6 +129,7 @@ type Fn = (a: { data: unknown; context?: unknown }) => Promise<Record<string, un
 const contexto = { userId: "u1", supabase: cliente("sessao") };
 
 beforeEach(() => {
+  chegada.mockReset().mockResolvedValue(undefined);
   estado.doLoja = true;
   estado.rpcs = [];
   estado.resposta = null;
@@ -252,6 +255,28 @@ describe("checkInPelaEquipe (Hoje)", () => {
     expect(estado.rpcs).toHaveLength(0);
   });
 
+  it("avisa a profissional uma vez, dizendo quem registrou; repetida ou recusada não avisa", async () => {
+    estado.resposta = { ok: true, ja_feito: false };
+    await checkin();
+    await vi.waitFor(() =>
+      expect(chegada.mock.calls).toEqual([[{ lojaId: LOJA, agendamentoId: AG, autor: "u1" }]]),
+    );
+    estado.resposta = { ok: true, ja_feito: true };
+    await checkin();
+    estado.resposta = { ok: false, code: "EM_FALTA" };
+    await checkin();
+    expect(chegada).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["falha", () => Promise.reject(new Error("push fora do ar"))],
+    ["não responde", () => new Promise(() => {})],
+  ])("a chegada vale mesmo se o push %s", async (_, push) => {
+    chegada.mockImplementation(push);
+    estado.resposta = { ok: true, ja_feito: false };
+    expect(await checkin()).toEqual({ ok: true, ja_feito: false });
+  });
+
   it("devolve a recusa do banco (em falta)", async () => {
     estado.resposta = { ok: false, code: "EM_FALTA" };
     expect(await checkin()).toEqual({ ok: false, code: "EM_FALTA" });
@@ -269,7 +294,12 @@ describe("checkInByToken (QR do cliente)", () => {
       shop_id: LOJA,
       starts_at: INICIO,
     };
+    chegada.mockRejectedValue(new Error("push fora do ar"));
     expect(await qr()).toMatchObject({ ok: true, already: false });
+    // ninguém da equipe registrou: não há autor a deixar de fora
+    await vi.waitFor(() =>
+      expect(chegada).toHaveBeenCalledWith({ lojaId: LOJA, agendamentoId: AG, autor: null }),
+    );
     expect(estado.rpcs).toEqual([
       { quem: "admin", nome: "brizu_checkin_por_token", args: { _token: "tokendoqr12345" } },
     ]);

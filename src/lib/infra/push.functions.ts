@@ -1,13 +1,10 @@
 /**
  * Server functions para gerenciar inscrições de Web Push e disparar notificações.
  */
-import { linkParaATelaDaLoja, telaDoHorario } from "@/lib/loja/link-para-a-tela";
-import { corpoDoPush, TITULO_DO_PUSH_DA_EQUIPE } from "@/lib/infra/titulos-de-push";
 import { enderecoDePushAceito } from "@/lib/infra/push-endereco";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { formatDateTimeLocal } from "@/lib/comum/datetime";
 
 const SubscribeSchema = z.object({
   endpoint: z.string().max(1024).refine(enderecoDePushAceito, "endereço de push não aceito"),
@@ -76,96 +73,10 @@ export const unsubscribePushFn = createServerFn({ method: "POST" })
     return removerInscricaoDoAparelho(context.userId, data);
   });
 
-const NotifyAppointmentSchema = z.object({
-  shopId: z.string().uuid(),
-  appointmentId: z.string().uuid(),
-  kind: z.enum(["created", "cancelled", "rescheduled"]),
-});
-
 /**
- * Dispara push para os membros da loja após criar/remarcar/cancelar agendamento.
- *
- * Segurança: só quem é da equipe da loja, incluído o profissional. O tipo do aviso vem de
- * quem chama: o cliente dono do agendamento avisava à equipe um "cancelado" que não
- * aconteceu (R64, V23), e nenhum fluxo do cliente chama esta função. Da equipe também só
- * sai "cancelado" se o agendamento está cancelado.
- * O conteúdo é montado a partir do registro real no banco (nunca de texto enviado por
- * quem chama).
+ * Só para quem está com a versão anterior aberta: o agendamento rápido dela ainda chama esta função
+ * depois de marcar. Quem avisa a equipe é a fila (push-da-equipe.server.ts); aqui nada é enviado.
  */
 export const notifyAppointmentFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: unknown) => NotifyAppointmentSchema.parse(d))
-  .handler(async ({ data, context }) => {
-    const { supabase, userId } = context;
-
-    // 1) Agendamento precisa existir na loja informada e ser visível ao caller (RLS).
-    const { data: appointment, error: erroLeitura } = await supabase
-      .from("appointments")
-      .select("id, shop_id, status, starts_at, client:clients(name), service:services(name)")
-      .eq("id", data.appointmentId)
-      .eq("shop_id", data.shopId)
-      .maybeSingle();
-
-    // falha de leitura (banco fora, coluna ausente) não é "sem permissão": o
-    // chamador pode tentar de novo
-    if (erroLeitura) return { ok: false as const, error: "read_failed", repetivel: true };
-    if (!appointment) return { ok: false as const, error: "forbidden" };
-
-    // 2) Autorização: só a equipe da loja.
-    const { data: isMember } = await supabase.rpc("is_shop_member", {
-      _shop_id: data.shopId,
-      _user_id: userId,
-    });
-
-    if (isMember !== true) return { ok: false as const, error: "forbidden" };
-    if ((data.kind === "cancelled") !== (appointment.status === "canceled"))
-      return { ok: false as const, error: "situacao_diferente" };
-
-    const client = (appointment as { client?: { name?: string | null } | null }).client ?? null;
-    const service = (appointment as { service?: { name?: string | null } | null }).service ?? null;
-    const startsAt = (appointment as { starts_at?: string | null }).starts_at ?? null;
-
-    // teto de avisos por pessoa (a função é chamável direto da web); sem trava
-    // por evento, para uma falha passageira poder ser tentada de novo
-    const { checkRateLimit } = await import("@/lib/infra/rate-limit.server");
-    const porPessoa = await checkRateLimit(`push-notificar:${userId}`, 30, 60);
-    if (!porPessoa.allowed)
-      return { ok: false as const, error: "limite", sent: 0, failed: 0, repetivel: true };
-
-    // a equipe lê a hora da loja
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: loja, error: erroLoja } = await supabaseAdmin
-      .from("shops")
-      .select("timezone")
-      .eq("id", data.shopId)
-      .maybeSingle();
-    if (erroLoja || !loja) return { ok: false as const, error: "read_failed", repetivel: true };
-
-    const { sendPushToShop } = await import("./push.server");
-    const corpo = corpoDoPush([
-      client?.name,
-      service?.name,
-      startsAt ? formatDateTimeLocal(startsAt, loja.timezone) : null,
-    ]);
-
-    const envio = await sendPushToShop(data.shopId, {
-      title: TITULO_DO_PUSH_DA_EQUIPE[data.kind],
-      body: corpo,
-      tag: `appt-${data.appointmentId}`,
-      url: linkParaATelaDaLoja(
-        data.shopId,
-        startsAt ? telaDoHorario(data.appointmentId, startsAt) : "agenda",
-      ),
-      data: { appointmentId: data.appointmentId, kind: data.kind },
-    });
-    if (!envio.ok) {
-      return {
-        ok: false as const,
-        error: envio.motivo,
-        sent: envio.sent,
-        failed: envio.failed,
-        repetivel: envio.repetivel,
-      };
-    }
-    return { ok: true as const, sent: envio.sent, failed: envio.failed };
-  });
+  .handler(async () => ({ ok: true as const, sent: 0, failed: 0 }));

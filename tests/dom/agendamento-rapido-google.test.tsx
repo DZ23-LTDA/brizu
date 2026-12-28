@@ -165,7 +165,6 @@ vi.mock("@/lib/google/google-calendar.functions", () => ({
 vi.mock("@/lib/sofia/sofia-sales-conversion.functions", () => ({
   notifyBookingForConversion: () => Promise.resolve(),
 }));
-vi.mock("@/lib/infra/push.functions", () => ({ notifyAppointmentFn: () => Promise.resolve() }));
 
 const { QuickBookingDialog } = await import("@/components/agenda/quick-booking-dialog");
 

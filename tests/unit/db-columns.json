@@ -90,6 +90,19 @@
 "template",
 "updated_at"
 ],
+"appointment_status_history": [
+"appointment_id",
+"criado_em",
+"de",
+"detalhes",
+"evento",
+"feito_por",
+"id",
+"motivo",
+"origem",
+"para",
+"shop_id"
+],
 "appointments": [
 "agendado_por",
 "atendido_declaracao_em",

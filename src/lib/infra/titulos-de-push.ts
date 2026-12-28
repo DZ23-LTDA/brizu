@@ -5,11 +5,14 @@
  * Contrato: tests/unit/titulos-de-push.test.ts.
  */
 
-/** Título para a equipe da loja quando um agendamento muda pelo app. */
+/** Título para a equipe do estabelecimento, pelo que mudou no agendamento. */
 export const TITULO_DO_PUSH_DA_EQUIPE = {
   created: "Novo agendamento",
   cancelled: "Agendamento cancelado",
   rescheduled: "Agendamento remarcado",
+  transferred: "Horário passou para outro profissional",
+  series: "Novos agendamentos em série",
+  arrived: "Cliente chegou",
 } as const;
 
 /**

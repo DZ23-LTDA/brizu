@@ -20,8 +20,9 @@ describe("notificações push lidas em voz alta", () => {
     expect(titulo.length).toBeLessThanOrEqual(40);
   });
 
-  it("os três avisos da equipe dizem coisas diferentes", () => {
-    expect(new Set(Object.values(TITULO_DO_PUSH_DA_EQUIPE)).size).toBe(3);
+  it("os avisos da equipe dizem coisas diferentes", () => {
+    const daEquipe = Object.values(TITULO_DO_PUSH_DA_EQUIPE);
+    expect(new Set(daEquipe).size).toBe(daEquipe.length);
   });
 
   it("o corpo separa por vírgula e pula o que falta", () => {

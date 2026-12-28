@@ -517,19 +517,6 @@ export function QuickBookingDialog({
       } catch {
         /* ignore */
       }
-      try {
-        // O conteúdo da notificação é montado no servidor a partir do registro real.
-        const { notifyAppointmentFn } = await import("@/lib/infra/push.functions");
-        void notifyAppointmentFn({
-          data: {
-            shopId: p.loja,
-            appointmentId: createdId,
-            kind: "created",
-          },
-        }).catch(() => {});
-      } catch {
-        /* ignore */
-      }
     }
     onOpenChange(false);
     onCreated();

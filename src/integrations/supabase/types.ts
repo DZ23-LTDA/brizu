@@ -716,6 +716,57 @@ export type Database = {
           },
         ]
       }
+      appointment_status_history: {
+        Row: {
+          appointment_id: string
+          criado_em: string
+          de: Database["public"]["Enums"]["appointment_status"] | null
+          detalhes: Json | null
+          evento: string
+          feito_por: string | null
+          id: string
+          motivo: string | null
+          origem: string
+          para: Database["public"]["Enums"]["appointment_status"]
+          shop_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          appointment_id: string
+          criado_em?: string
+          de?: Database["public"]["Enums"]["appointment_status"] | null
+          detalhes?: Json | null
+          evento: string
+          feito_por?: string | null
+          id?: string
+          motivo?: string | null
+          origem: string
+          para: Database["public"]["Enums"]["appointment_status"]
+          shop_id: string
+        }
+        Update: {
+          appointment_id?: string
+          criado_em?: string
+          de?: Database["public"]["Enums"]["appointment_status"] | null
+          detalhes?: Json | null
+          evento?: string
+          feito_por?: string | null
+          id?: string
+          motivo?: string | null
+          origem?: string
+          para?: Database["public"]["Enums"]["appointment_status"]
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "appointment_status_history_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: false
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       appointments: {
         Row: {
           agendado_por: string | null

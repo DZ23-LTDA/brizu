@@ -401,6 +401,13 @@ export const createRecurringAppointments = createServerFn({ method: "POST" })
     return { ok: true, created, criadas, skipped };
   });
 
+/** Conta a chegada ao profissional do horário. A resposta não espera o push nem depende dele. */
+function avisarChegada(lojaId: string, agendamentoId: string, autor: string | null): void {
+  void import("@/lib/infra/push-da-equipe.server")
+    .then((m) => m.avisarChegadaDoCliente({ lojaId, agendamentoId, autor }))
+    .catch(() => logger.warn("[checkin] chegada gravada, mas o aviso ao profissional falhou"));
+}
+
 // ---------------- QR Check-in ----------------
 
 export const checkInByToken = createServerFn({ method: "POST" })
@@ -505,6 +512,8 @@ export const checkInByToken = createServerFn({ method: "POST" })
       return { ok: true as const, already: true, appointment: dadosDoAtendimento };
     }
 
+    avisarChegada(r.shop_id, r.appointment_id, null);
+
     // Fire-and-forget: notifica n8n. Nunca quebra o check-in do cliente.
     const n8nUrl = lerAmbiente("N8N_CHECKIN_WEBHOOK_URL");
     if (n8nUrl) {
@@ -557,12 +566,14 @@ export const checkInPelaEquipe = createServerFn({ method: "POST" })
       _appointment_id: data.appointmentId,
     });
     if (ciErr) throw new Error("Não foi possível registrar a chegada.");
-    return raw as
+    const r = raw as
       | { ok: true; ja_feito: boolean }
       | {
           ok: false;
           code: "NAO_ENCONTRADO" | "EM_FALTA" | "ENCERRADO" | "SEM_SESSAO" | "LOJA_SOMENTE_LEITURA";
         };
+    if (r.ok && !r.ja_feito) avisarChegada(data.shopId, data.appointmentId, context.userId);
+    return r;
   });
 
 /**

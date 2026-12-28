@@ -26,6 +26,7 @@ import { avisarCancelamentoPorEmail } from "@/lib/avisos/email-de-cancelamento.s
 import { origemDoSite } from "@/lib/config/publico";
 import { comCodigoEscondido } from "@/lib/link-do-horario.server";
 import { linhaDeNovoParaMensagem } from "@/lib/link-de-agendamento.server";
+import { avisosDaEquipe, type AgendamentoDoAviso } from "@/lib/infra/push-da-equipe.server";
 import { TITULO_DO_PUSH_DO_CLIENTE, TITULO_DO_PUSH_PADRAO } from "@/lib/infra/titulos-de-push";
 import { cancelamentoDeHorario, confirmacaoDeHorario } from "@/lib/atendimento/mensagens-whatsapp";
 
@@ -254,41 +255,37 @@ registerChannelHandler("push", async (event) => {
     throw new Error("push_not_configured: VAPID ausente — evento não entregue");
   }
 
-  // client_id/professional_id → id de usuário de auth. A entrada gravada pelo
+  // client_id → id de usuário de auth. A entrada gravada pelo
   // trigger do banco (emissor único de APPOINTMENT_CREATED) só traz o id do
   // agendamento: os demais vêm do próprio agendamento, da mesma loja
   let clienteId = payload.client_id;
-  let profissionalId = payload.professional_id;
   // Conta que fez o agendamento logada (appointments.agendado_por, migração
   // 20261124002330): quando existe, o aviso ao CLIENTE vai para ela e NUNCA
   // para a conta ligada à ficha (a ficha antiga pode ser de outra pessoa que
   // não fez este agendamento). Lida sempre que houver o id do agendamento.
   let agendadoPor: string | null = null;
+  let agendamento: AgendamentoDoAviso | null = null;
   if (payload.appointment_id) {
     const { data: ag, error: erroAg } = await supabaseAdmin
       .from("appointments")
-      .select("client_id, professional_id, agendado_por")
+      .select(
+        "id, client_id, professional_id, service_id, starts_at, ends_at, status, agendado_por, created_at, payment_hold_until, cancellation_reason",
+      )
       .eq("id", payload.appointment_id)
       .eq("shop_id", event.tenant_id)
       .maybeSingle();
     if (erroAg) throw new Error("push_appointment_read_failed");
-    const a = ag as {
-      client_id: string | null;
-      professional_id: string | null;
-      agendado_por: string | null;
-    } | null;
-    if (!a) {
+    if (!ag) {
       // agendamento removido ou de outra loja: não há a quem avisar, nem pelos
       // ids do payload (sem agendamento conferido, eles não valem)
       logEvent("push_appointment_missing", { appointment_id: payload.appointment_id });
       clienteId = undefined;
-      profissionalId = undefined;
     } else {
       // cada id ausente no payload vem do agendamento (já conferido por id e loja)
-      clienteId = clienteId ?? a.client_id ?? undefined;
-      profissionalId = profissionalId ?? a.professional_id ?? undefined;
+      clienteId = clienteId ?? ag.client_id ?? undefined;
+      agendamento = ag;
     }
-    agendadoPor = a?.agendado_por ?? null;
+    agendadoPor = ag?.agendado_por ?? null;
   }
   const userIds = new Set<string>();
 
@@ -309,19 +306,21 @@ registerChannelHandler("push", async (event) => {
     if (c?.auth_user_id) userIds.add(c.auth_user_id);
   }
 
-  if (profissionalId) {
-    const { data: pro, error } = await supabaseAdmin
-      .from("professionals")
-      .select("user_id")
-      .eq("id", profissionalId)
-      .eq("shop_id", event.tenant_id)
-      .maybeSingle();
-    if (error) throw new Error("push_professional_read_failed");
-    const p = pro as { user_id: string | null } | null;
-    if (p?.user_id) userIds.add(p.user_id);
-  }
+  // a equipe tem texto próprio; quem é cliente e equipe neste horário recebe só o da equipe
+  const daEquipe = agendamento
+    ? await avisosDaEquipe(
+        {
+          id: event.event_id,
+          tipo: event.event_type,
+          lojaId: event.tenant_id,
+          agendamentoId: agendamento.id,
+        },
+        agendamento,
+      )
+    : [];
+  for (const { userId } of daEquipe) userIds.delete(userId);
 
-  if (userIds.size === 0) {
+  if (userIds.size + daEquipe.length === 0) {
     // Ninguém com conta para notificar. Não é falha: não há destinatário.
     logEvent("push_no_recipient", {
       event_type: event.event_type,
@@ -331,32 +330,47 @@ registerChannelHandler("push", async (event) => {
   }
 
   const title = TITULO_DO_PUSH_DO_CLIENTE[event.event_type] ?? TITULO_DO_PUSH_PADRAO;
+  const doCliente = {
+    title,
+    url: "/app" as const,
+    tag: payload.appointment_id ?? event.event_id,
+    data: { event_type: event.event_type, appointment_id: payload.appointment_id ?? null },
+  };
+  // todos ao mesmo tempo: a falha de uma pessoa não tira o aviso das outras
+  const envios = await Promise.allSettled(
+    [
+      ...[...userIds].map((userId) => () => sendPushToUser(userId, doCliente)),
+      ...daEquipe.map((a) => () => sendPushToUser(a.userId, a.payload, event.tenant_id)),
+    ].map((enviar) =>
+      enviar().catch((erro: unknown) => {
+        // com certeza nada saiu para esta pessoa: tenta mais uma vez, só para ela
+        if (erro instanceof OutboxDeliveryUncertainError) throw erro;
+        return enviar();
+      }),
+    ),
+  );
   let subscriptions = 0;
   let sent = 0;
-  let failed = 0;
-
-  for (const userId of userIds) {
-    try {
-      const r = await sendPushToUser(userId, {
-        title,
-        url: "/app",
-        tag: payload.appointment_id ?? event.event_id,
-        data: { event_type: event.event_type, appointment_id: payload.appointment_id ?? null },
-      });
-      if (!r.configured) throw new Error("push_not_configured");
-      if (r.failed > 0) throw new OutboxDeliveryUncertainError("push_delivery_partial_or_unknown");
-      subscriptions += r.subscriptions;
-      sent += r.sent;
-      failed += r.failed;
-    } catch (error) {
-      if (error instanceof OutboxDeliveryUncertainError) throw error;
-      if (subscriptions > 0) throw new OutboxDeliveryUncertainError("push_later_recipient_failed");
-      throw error;
+  let incerto = false;
+  let naoSaiu: unknown;
+  for (const envio of envios) {
+    if (envio.status === "rejected") {
+      if (envio.reason instanceof OutboxDeliveryUncertainError) incerto = true;
+      else naoSaiu ??= envio.reason;
+      continue;
     }
+    if (!envio.value.configured) naoSaiu ??= new Error("push_not_configured");
+    if (envio.value.failed > 0) incerto = true;
+    subscriptions += envio.value.subscriptions;
+    sent += envio.value.sent;
   }
+  // alguém recebeu, ou pode ter recebido: o evento fica para conferência e não é reenviado.
+  // Só volta para a fila quando nada saiu para ninguém.
+  if (incerto || (naoSaiu && sent > 0))
+    throw new OutboxDeliveryUncertainError("push_delivery_partial_or_unknown");
+  if (naoSaiu) throw naoSaiu;
 
   metricCounter(METRICS.PUSH_DISPATCHED, sent);
-  if (failed > 0) metricCounter(METRICS.PUSH_FAILED, failed);
 
   // Invalid subscriptions removed by the helper have no active recipient.
   // Partial/unknown delivery has already failed above, before success metrics.
@@ -364,10 +378,9 @@ registerChannelHandler("push", async (event) => {
   logEvent("push_dispatched", {
     event_type: event.event_type,
     appointment_id: payload.appointment_id,
-    recipients: userIds.size,
+    recipients: userIds.size + daEquipe.length,
     subscriptions,
     sent,
-    failed,
   });
 });
 

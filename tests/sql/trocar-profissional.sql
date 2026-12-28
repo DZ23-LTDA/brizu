@@ -217,6 +217,34 @@ BEGIN
     'T7: só o horário mudou, sem nomes de profissional, veio ' || coalesce(row_to_json(r)::text, 'nada'));
 END $$;
 
+-- ===== o que o aviso à equipe lê (src/lib/infra/push-da-equipe.server.ts): cada mudança grava um evento com o
+-- estado inteiro e uma versão maior, a linha da fila aponta para ele, e o histórico diz quem fez logo depois
+DO $$
+DECLARE r jsonb; e record; antes record; h record;
+BEGIN
+  PERFORM pg_temp.como(pg_temp.id('recep'));
+  r := public.brizu_mover_atendimento(pg_temp.id('T6'), pg_temp.id('colega'), pg_temp.inicio('T6'), true, true);
+  RESET ROLE;
+  PERFORM pg_temp.confere((r ->> 'ok')::boolean, 'segunda troca de T6, veio ' || r::text);
+  RESET SESSION AUTHORIZATION;
+  SELECT * INTO e FROM public.domain_events WHERE aggregate_id = pg_temp.id('T6') ORDER BY version DESC LIMIT 1;
+  SELECT * INTO antes FROM public.domain_events WHERE aggregate_id = pg_temp.id('T6') AND version < e.version ORDER BY version DESC LIMIT 1;
+  PERFORM pg_temp.confere(e.event_type = 'APPOINTMENT_UPDATED' AND e.payload ->> 'professional_id' = pg_temp.id('colega')::text,
+    'o evento traz o profissional novo');
+  PERFORM pg_temp.confere(antes.payload ->> 'professional_id' = pg_temp.id('cris')::text, 'o evento anterior traz quem perdeu o horário');
+  PERFORM pg_temp.confere(e.payload ?& ARRAY['service_id', 'client_id', 'starts_at', 'ends_at', 'status'], 'o evento traz o estado inteiro');
+  PERFORM pg_temp.confere((SELECT count(*) FROM public.outbox_events o
+    WHERE o.event_id = e.id AND o.channel = 'push' AND o.payload ->> 'appointment_id' = pg_temp.id('T6')::text) = 1,
+    'um push na fila, ligado ao evento');
+  SELECT * INTO h FROM public.appointment_status_history s
+   WHERE s.appointment_id = pg_temp.id('T6') AND s.evento = 'horario' ORDER BY s.criado_em DESC LIMIT 1;
+  PERFORM pg_temp.confere(h.feito_por = pg_temp.id('recep') AND h.criado_em >= e.created_at
+    AND h.detalhes #>> '{para,professional_id}' = e.payload ->> 'professional_id'
+    AND (h.detalhes #>> '{para,starts_at}')::timestamptz = (e.payload ->> 'starts_at')::timestamptz
+    AND (h.detalhes #>> '{para,ends_at}')::timestamptz = (e.payload ->> 'ends_at')::timestamptz,
+    'o histórico diz quem fez esta mudança, depois do evento');
+END $$;
+
 -- detalhes corrompido (id com 36 caracteres de hex e hífen fora do formato de uuid): o histórico segue sem erro e sem nomes
 RESET SESSION AUTHORIZATION;
 DO $$

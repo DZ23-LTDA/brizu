@@ -37,7 +37,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     return m.admin;
   },
 }));
-vi.mock("@/lib/infra/push.server", () => ({ sendPushToShop: m.push }));
+vi.mock("@/lib/infra/push.server", () => ({ sendPushToUser: m.push }));
 vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: async () => ({ allowed: true, count: 1, retryAfter: 0 }),
 }));
@@ -221,16 +221,12 @@ describe("V19: recomendação da loja", () => {
   });
 });
 
-describe("V23: aviso à equipe", () => {
-  const avisar = (papel: Papel) =>
-    como(papel, notifyAppointmentFn, { shopId: LOJA, appointmentId: DA_ANA, kind: "cancelled" });
-
-  it("o cliente dono do horário não manda 'cancelado' à equipe; quem é da equipe, só se cancelou", async () => {
-    expect(await avisar("cliente")).toEqual({ ok: false, error: "forbidden" });
-    expect(await avisar("profissional")).toEqual({ ok: false, error: "situacao_diferente" });
-    expect(m.push).not.toHaveBeenCalled();
-    admin.tabelas.appointments![0]!.status = "canceled";
-    expect(await avisar("recepcao")).toMatchObject({ ok: true });
-    expect(m.push).toHaveBeenCalledTimes(1);
-  });
+it("V23: ninguém manda aviso à equipe pelo navegador, nem 'cancelado' que não aconteceu", async () => {
+  for (const papel of ["cliente", "profissional", "recepcao"] as const)
+    await como(papel, notifyAppointmentFn, {
+      shopId: LOJA,
+      appointmentId: DA_ANA,
+      kind: "cancelled",
+    });
+  expect(m.push).not.toHaveBeenCalled();
 });

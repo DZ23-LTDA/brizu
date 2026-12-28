@@ -100,7 +100,7 @@ function ensureConfigured(): boolean {
   }
 }
 
-interface PushPayload {
+export interface PushPayload {
   title: string;
   body?: string;
   /** Só endereço do próprio app: a área da pessoa, os planos, a segurança da conta ou uma tela do painel já com o estabelecimento. */
@@ -208,19 +208,24 @@ interface PushDeliveryResult {
  * situações que antes eram indistinguíveis: push desligado no ambiente, usuário
  * sem nenhuma inscrição, e envio que falhou. O consumidor do outbox usa isso
  * para não marcar como entregue o que não saiu.
+ *
+ * `lojaId`: aviso da equipe daquele estabelecimento. O aparelho pessoal (sem loja, o padrão do
+ * "Ativar") recebe de todos; o que foi ligado a OUTRO estabelecimento não recebe.
  */
 export async function sendPushToUser(
   userId: string,
   payload: PushPayload,
+  lojaId?: string,
 ): Promise<PushDeliveryResult> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   if (!ensureConfigured()) return { configured: false, subscriptions: 0, sent: 0, failed: 0 };
 
-  const { data, error } = await supabaseAdmin
+  const { data: aparelhos, error } = await supabaseAdmin
     .from("push_subscriptions")
-    .select("id, endpoint, p256dh, auth")
+    .select("id, endpoint, p256dh, auth, shop_id")
     .eq("user_id", userId);
-  if (error || !data) throw new NadaSaiuError("push_subscriptions_read_failed");
+  if (error || !aparelhos) throw new NadaSaiuError("push_subscriptions_read_failed");
+  const data = aparelhos.filter((a) => !lojaId || !a.shop_id || a.shop_id === lojaId);
   if (data.length === 0) {
     return { configured: true, subscriptions: 0, sent: 0, failed: 0 };
   }
@@ -243,150 +248,6 @@ export async function sendPushToUser(
     sent: result.sent,
     failed: result.failed,
   };
-}
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-type ResultadoEnvioLoja =
-  | { ok: true; sent: number; failed: 0 }
-  | {
-      ok: false;
-      motivo:
-        | "nao_configurado"
-        | "loja_invalida"
-        | "falha_leitura"
-        | "sem_destinatarios"
-        | "falha_envio"
-        | "entrega_parcial";
-      sent: number;
-      failed: number;
-      /**
-       * Pode repetir o envio inteiro? Só quando NINGUÉM recebeu por falha
-       * passageira (leitura ou envio). Entrega parcial nunca: duplicaria o aviso
-       * em quem já recebeu.
-       */
-      repetivel: boolean;
-    };
-
-/**
- * Envia push para todos os membros de uma loja (owner + shop_members).
- * Nunca diz "ok" sem ter conseguido: push desligado, falha ao ler destinatários
- * ninguém com notificações ativas, envio que não chegou a ninguém e limpeza
- * das inscrições vencidas que falhou voltam como `ok: false` (e ficam no log).
- */
-export async function sendPushToShop(
-  shopId: string,
-  payload: PushPayload,
-): Promise<ResultadoEnvioLoja> {
-  if (!ensureConfigured())
-    return { ok: false, motivo: "nao_configurado", sent: 0, failed: 0, repetivel: false };
-  // o id da loja entra num filtro do PostgREST: só UUID passa
-  if (!UUID.test(shopId))
-    return { ok: false, motivo: "loja_invalida", sent: 0, failed: 0, repetivel: false };
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const [lojaLida, membrosLidos] = await Promise.all([
-    supabaseAdmin.from("shops").select("owner_id").eq("id", shopId).maybeSingle(),
-    supabaseAdmin.from("shop_members").select("user_id").eq("shop_id", shopId),
-  ]);
-  if (lojaLida.error || membrosLidos.error) {
-    logger.error("[push] falha ao ler destinatários da loja", {
-      motivo: "push_shop_read_failed",
-      erro: lojaLida.error?.message ?? membrosLidos.error?.message,
-    });
-    return { ok: false, motivo: "falha_leitura", sent: 0, failed: 0, repetivel: true };
-  }
-  const shop = lojaLida.data;
-  const members = membrosLidos.data;
-  const userIds = new Set<string>();
-  if (shop && (shop as { owner_id?: string }).owner_id) {
-    userIds.add((shop as { owner_id: string }).owner_id);
-  }
-  for (const m of (members ?? []) as Array<{ user_id: string }>) {
-    userIds.add(m.user_id);
-  }
-  // ninguém para avisar não é sucesso: o aviso não chegou a ninguém
-  if (userIds.size === 0) {
-    logger.warn("[push] loja sem dono nem membros para avisar");
-    return { ok: false, motivo: "sem_destinatarios", sent: 0, failed: 0, repetivel: false };
-  }
-  // aparelhos pessoais (sem loja, o padrão do "Ativar") recebem de todas as
-  // lojas da pessoa; uma linha ligada explicitamente a OUTRA loja não recebe
-  const { data: subs, error: erroInscricoes } = await supabaseAdmin
-    .from("push_subscriptions")
-    .select("id, endpoint, p256dh, auth")
-    .in("user_id", Array.from(userIds))
-    .or(`shop_id.is.null,shop_id.eq.${shopId}`);
-  if (erroInscricoes) {
-    logger.error("[push] falha ao ler inscrições da loja", {
-      motivo: "push_shop_subs_read_failed",
-      erro: erroInscricoes.message,
-    });
-    return { ok: false, motivo: "falha_leitura", sent: 0, failed: 0, repetivel: true };
-  }
-  if (!subs || subs.length === 0) {
-    logger.warn("[push] ninguém da loja tem notificações ativas");
-    return { ok: false, motivo: "sem_destinatarios", sent: 0, failed: 0, repetivel: false };
-  }
-  let result: Awaited<ReturnType<typeof sendPushBatch>>;
-  try {
-    result = await sendPushBatch(subs as PushSubscriptionRow[], payload);
-  } catch (err) {
-    // erro no meio do lote: não dá para saber quem recebeu, então não repete
-    logger.error("[push] envio para a loja interrompido", err);
-    return { ok: false, motivo: "falha_envio", sent: 0, failed: subs.length, repetivel: false };
-  }
-  let limpou = true;
-  if (result.removed.length > 0) {
-    try {
-      const limpeza = await supabaseAdmin
-        .from("push_subscriptions")
-        .delete()
-        .in("id", result.removed);
-      limpou = !limpeza.error;
-    } catch {
-      limpou = false;
-    }
-    if (!limpou) {
-      // a vencida que ficou no banco é tentada (e removida) no próximo envio
-      logger.error(
-        "[push] falha ao limpar inscrições vencidas da loja",
-        new Error("push_shop_cleanup_failed"),
-      );
-    }
-  }
-  // aparelho com inscrição vencida (404/410) também ficou sem o aviso: conta
-  // como não entregue (a linha já foi limpa acima)
-  const naoEntregues = result.failed + result.removed.length;
-  // ninguém recebeu: não é sucesso. Só vale repetir se houve falha passageira
-  // (as vencidas já saíram; repetir não as alcançaria)
-  if (result.sent === 0) {
-    logger.error("[push] nenhum aparelho da loja recebeu", new Error("push_shop_send_failed"));
-    return {
-      ok: false,
-      motivo: "falha_envio",
-      sent: 0,
-      failed: naoEntregues,
-      repetivel: result.failed > 0,
-    };
-  }
-  // parte recebeu e parte não: não é sucesso completo. Fica explícito, com as
-  // contagens; quem chamar NÃO deve repetir o envio inteiro (duplicaria o aviso
-  // em quem já recebeu)
-  if (naoEntregues > 0) {
-    logger.error(
-      `[push] envio para a loja não chegou a ${naoEntregues} de ${result.sent + naoEntregues} aparelho(s)`,
-      new Error("push_shop_partial_delivery"),
-    );
-    return {
-      ok: false,
-      motivo: "entrega_parcial",
-      sent: result.sent,
-      failed: naoEntregues,
-      repetivel: false,
-    };
-  }
-  // todos os aparelhos receberam
-  return { ok: true, sent: result.sent, failed: 0 };
 }
 
 type DadosDaInscricao = {
