@@ -90,7 +90,11 @@ function AtendimentoPage() {
   const [filter, setFilter] = useState<{
     kind: "all" | "unassigned" | "mine" | "dept";
     deptId?: string;
-  }>({ kind: "all" });
+  }>({ kind: searchParams.aba === "fila" ? "unassigned" : "all" });
+  // o aviso do sino também é clicado com a tela já aberta
+  useEffect(() => {
+    if (searchParams.aba === "fila") setFilter({ kind: "unassigned" });
+  }, [searchParams.aba]);
   // Um rascunho por conversa (ver rascunhos.ts): trocar de conversa mostra o
   // rascunho DAQUELA conversa, e nada do que se digitou para A vai para B.
   const [rascunhos, setRascunhos] = useState<Rascunhos>({});
@@ -443,7 +447,12 @@ function AtendimentoPage() {
             search={search}
             onSearchChange={setSearch}
             filter={filter}
-            onFilterChange={setFilter}
+            onFilterChange={(f) => {
+              setFilter(f);
+              // sem isto, voltar ao aviso do sino não reabriria a fila
+              if (searchParams.aba)
+                void navigate({ search: (prev) => ({ ...prev, aba: undefined }), replace: true });
+            }}
             counts={fila.contagem}
             temMais={fila.mais}
             carregando={fila.carregando}

@@ -6,7 +6,11 @@
  * profissional, agendamento ainda aberto, no mesmo horário e deste telefone). Se
  * algo mudou, nada é feito e a Sofia propõe de novo.
  */
-import { MENSAGEM_LOJA_SEM_AGENDAMENTO } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
+import {
+  MENSAGEM_ENCAMINHADO_PARA_EQUIPE,
+  MENSAGEM_LOJA_SEM_AGENDAMENTO,
+} from "@/lib/atendimento/ficha-pelo-whatsapp.server";
+import { NUMERO_BLOQUEADO } from "@/lib/atendimento/mensagens-whatsapp";
 import { liberaHorario } from "@/lib/estados-agendamento";
 import { logger } from "@/lib/infra/logger";
 import { diaNaLoja } from "@/lib/shop-clock";
@@ -311,6 +315,10 @@ async function marcar(
   }
   if (reserva.situacao === "falhou") {
     const motivo = reserva.outcome.rawError;
+    // o banco já passou a conversa para a equipe (3436)
+    if (motivo === "limite_do_numero")
+      return { ok: false, texto: MENSAGEM_ENCAMINHADO_PARA_EQUIPE };
+    if (motivo === "numero_bloqueado") return { ok: false, texto: NUMERO_BLOQUEADO };
     if (motivo === "mensagem_superada" || motivo === "com_a_equipe" || motivo === "mudou")
       return recusaDaAgenda({ ok: false, error: motivo }, `marcar ${oQue}`);
     if (motivo === CODIGO_SHOP_READ_ONLY) {

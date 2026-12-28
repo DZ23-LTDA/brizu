@@ -111,6 +111,58 @@ describe("último passo do agendamento", () => {
     expect(screen.getByTestId("convite-para-entrar").outerHTML).toBe(antes);
   });
 
+  it("passou do limite do número: diz como seguir junto do telefone e não volta à etapa de horário", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => resposta(409, { ok: false, code: "ENTRE_PARA_MARCAR" })),
+    );
+    tela();
+    await enviar();
+    expect(
+      await screen.findByText(
+        "Não deu para marcar agora com este telefone. Entre na sua conta, fale com o estabelecimento ou tente de novo amanhã.",
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Entre para ver o horário no app/ })).toBeTruthy();
+  });
+
+  it("limite da rede: quem não entrou lê que a conta resolve; quem entrou, quando voltar", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => resposta(429, { error: "rate_limit_exceeded" })),
+    );
+    tela();
+    await enviar();
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Muitas tentativas nesta rede. Entre na sua conta para marcar agora ou tente de novo em uma hora.",
+      ),
+    );
+    expect(retornos.onHorarioOcupado).not.toHaveBeenCalled();
+    cleanup();
+    toast.error.mockClear();
+    tela({ id: "u1", email: "ana@exemplo.com.br" });
+    await enviar();
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Você fez muitas tentativas. Tente de novo em uma hora.",
+      ),
+    );
+  });
+
+  it("número bloqueado: manda falar com o estabelecimento, sem dizer que é bloqueio", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => resposta(409, { ok: false, code: "FALE_COM_O_ESTABELECIMENTO" })),
+    );
+    tela();
+    await enviar();
+    expect(
+      await screen.findByText("Não foi possível marcar por aqui. Fale com o estabelecimento."),
+    ).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/bloque/i);
+  });
+
   it("logado: sem convite", () => {
     tela({ id: "u1", email: "ana@exemplo.com.br" });
     expect(screen.queryByTestId("convite-para-entrar")).toBeNull();

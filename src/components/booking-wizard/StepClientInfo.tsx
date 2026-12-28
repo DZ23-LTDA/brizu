@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ID_DO_RESUMO, TOQUE, ENTRADA_DA_ETAPA, rotuloDoEnvio } from "./passos";
+import { NUMERO_BLOQUEADO } from "@/lib/atendimento/mensagens-whatsapp";
 import { formatPhone, normalizePhone } from "@/lib/comum/format";
 import { normalizarApelido } from "@/lib/comum/apelido";
 import {
@@ -414,6 +415,31 @@ export function StepClientInfo({
           toast.error(
             "Este serviço ou profissional mudou enquanto você agendava. Atualize a página e escolha de novo.",
           );
+          return;
+        }
+        // o limite do convidado é da rede, dividida com outras pessoas; o de quem entrou é só dela
+        if (resp.status === 429) {
+          toast.error(
+            authedUser
+              ? "Você fez muitas tentativas. Tente de novo em uma hora."
+              : "Muitas tentativas nesta rede. Entre na sua conta para marcar agora ou tente de novo em uma hora.",
+          );
+          return;
+        }
+        // o convite para entrar na conta já está na tela; aqui fica dito o porquê, junto do telefone
+        if (booked?.code === "ENTRE_PARA_MARCAR") {
+          setError(
+            "phone",
+            {
+              message:
+                "Não deu para marcar agora com este telefone. Entre na sua conta, fale com o estabelecimento ou tente de novo amanhã.",
+            },
+            { shouldFocus: true },
+          );
+          return;
+        }
+        if (booked?.code === "FALE_COM_O_ESTABELECIMENTO") {
+          setError("phone", { message: NUMERO_BLOQUEADO }, { shouldFocus: true });
           return;
         }
         // Conflito de horário volta à etapa de horário: BOOKING_CONFLICT e qualquer

@@ -1,12 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { linhas, filtros } = vi.hoisted(() => ({
+const { linhas, filtros, bloqueio } = vi.hoisted(() => ({
   linhas: {} as Record<string, { data: unknown; error: unknown }>,
   filtros: [] as string[],
+  bloqueio: { data: false as unknown, error: null as unknown },
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
+    rpc: async (nome: string) => (nome === "brizu_numero_bloqueado" ? bloqueio : {}),
     from: (tabela: string) => {
       const q = {
         select: () => q,
@@ -29,11 +31,19 @@ const guardado = { event: "messages.upsert", instance: "inst-a", data: { key: { 
 describe("evento remontado para a central da Sofia", () => {
   beforeEach(() => {
     filtros.length = 0;
+    Object.assign(bloqueio, { data: false, error: null });
     linhas.whatsapp_messages = { data: { body: "oi", external_id: "ext-a" }, error: null };
     linhas.whatsapp_conversations = {
       data: { phone: "5511999999999", contact_name: "Ana" },
       error: null,
     };
+  });
+
+  it("número bloqueado não vai à central; sem saber, a fila tenta de novo", async () => {
+    bloqueio.data = true;
+    await expect(eventoDaCentral(item, guardado)).resolves.toBe("numero_bloqueado");
+    Object.assign(bloqueio, { data: null, error: { message: "fora do ar" } });
+    await expect(eventoDaCentral(item, guardado)).resolves.toBeNull();
   });
 
   it("remonta o evento com o texto do banco, sempre filtrando pela loja", async () => {

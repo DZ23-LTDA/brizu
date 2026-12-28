@@ -101,7 +101,8 @@ BEGIN
   VALUES (v_loja, v_prof, v_serv), (v_loja, v_prof2, v_serv);
   INSERT INTO public.business_hours (shop_id, weekday, opens_at, closes_at, closed)
   SELECT v_loja, d, '00:00', '23:59', false FROM generate_series(0, 6) d;
-  INSERT INTO public.clients (shop_id, name, phone) VALUES (v_loja, 'Cliente Prova', '11955554444')
+  -- com conta, a cliente não passa pelo teto por número (20261124003436), provado em freios-da-reserva.sql
+  INSERT INTO public.clients (shop_id, name, phone, auth_user_id) VALUES (v_loja, 'Cliente Prova', '11955554444', v_dona2)
     RETURNING id INTO v_cli;
   INSERT INTO public.whatsapp_conversations (shop_id, phone) VALUES (v_loja, '11955554444')
     RETURNING id INTO v_conv;

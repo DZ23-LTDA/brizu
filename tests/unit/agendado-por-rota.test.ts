@@ -169,3 +169,109 @@ describe("agendado_por: a conta vem só do token validado (rota pública)", () =
     );
   });
 });
+
+describe("limite de reservas por hora: por conta para quem entrou, por endereço para os outros", () => {
+  const LOTADO = "public_booking:192.0.2.1";
+  const reservou = () =>
+    mocks.rpc.mock.calls.some(([nome]) => nome === "book_appointment_guest_com_reserva");
+  // a telemetria da reserva tem chave própria, por atendimento, e só existe com o ambiente do banco presente
+  const chaves = () =>
+    mocks.checkRateLimit.mock.calls
+      .map(([chave]) => chave)
+      .filter((chave) => !String(chave).startsWith("marketplace-booking:"));
+  let cheias: string[] = [];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv("TURNSTILE_DESLIGADO", "1");
+    cheias = [];
+    mocks.checkRateLimit.mockImplementation(async (chave: string) => ({
+      allowed: !cheias.includes(chave),
+    }));
+    mocks.from.mockImplementation(() => {
+      const chain = {
+        select: vi.fn(() => chain),
+        eq: vi.fn(() => chain),
+        maybeSingle: vi.fn(async () => ({ data: { business_type: "barbearia" }, error: null })),
+      };
+      return chain;
+    });
+    mocks.getUser.mockImplementation(async (token: string) =>
+      token === "token-da-a"
+        ? { data: { user: { id: CONTA_A } }, error: null }
+        : { data: { user: null }, error: { status: 401, message: "invalid" } },
+    );
+    mocks.rpc.mockResolvedValue({
+      data: [{ ok: true, appointment_id: "qa-ag", client_id: "qa-ficha", error: null }],
+      error: null,
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("endereço lotado: quem entrou na conta marca, o convidado espera", async () => {
+    cheias = [LOTADO];
+    expect((await mocks.post({ request: pedido("token-da-a") })).status).toBe(201);
+    expect(chaves()).not.toContain(LOTADO);
+    mocks.rpc.mockClear();
+    expect((await mocks.post({ request: pedido(null) })).status).toBe(429);
+    expect(mocks.checkRateLimit).toHaveBeenCalledWith(LOTADO, 10, 3600);
+    expect(reservou()).toBe(false);
+  });
+
+  it("tentativas do endereço esgotadas: valem para o convidado e para o token inventado", async () => {
+    const TENTATIVAS = "public_booking_captcha:192.0.2.1";
+    cheias = [TENTATIVAS];
+    expect((await mocks.post({ request: pedido("token-da-a") })).status).toBe(201);
+    mocks.rpc.mockClear();
+    for (const quem of [null, "token-adulterado"]) {
+      expect((await mocks.post({ request: pedido(quem) })).status).toBe(429);
+    }
+    expect(mocks.checkRateLimit).toHaveBeenCalledWith(TENTATIVAS, 30, 3600);
+    expect(reservou()).toBe(false);
+  });
+
+  it("as tentativas de quem entrou também têm fim: 30 por conta", async () => {
+    cheias = [`public_booking_tentativas:${CONTA_A}`];
+    expect((await mocks.post({ request: pedido("token-da-a") })).status).toBe(429);
+    expect(mocks.checkRateLimit).toHaveBeenCalledWith(cheias[0], 30, 3600);
+    expect(reservou()).toBe(false);
+  });
+
+  it("quem entrou na conta também passa pelo não sou robô", async () => {
+    vi.stubEnv("TURNSTILE_DESLIGADO", "");
+    vi.stubEnv("TURNSTILE_SECRET", "segredo-de-teste");
+    vi.stubEnv("TURNSTILE_SITE_KEY", "chave-de-teste");
+    const r = await mocks.post({ request: pedido("token-da-a") });
+    expect(r.status).toBe(403);
+    expect(await r.json()).toEqual({ ok: false, code: "CAPTCHA_REQUIRED" });
+    expect(reservou()).toBe(false);
+  });
+
+  it("serviço de login no limite dele: tentar de novo, sem virar convidado", async () => {
+    mocks.getUser.mockResolvedValue({ data: { user: null }, error: { status: 429 } });
+    expect((await mocks.post({ request: pedido("token-da-a") })).status).toBe(503);
+    expect(chaves()).toEqual(["public_booking_login:192.0.2.1"]);
+  });
+
+  it("a conta também tem limite: 10 por hora, onde estiver", async () => {
+    cheias = [`public_booking_conta:${CONTA_A}`];
+    expect((await mocks.post({ request: pedido("token-da-a") })).status).toBe(429);
+    expect(mocks.checkRateLimit).toHaveBeenCalledWith(cheias[0], 10, 3600);
+    expect(reservou()).toBe(false);
+  });
+
+  it("token inventado não foge do limite do endereço", async () => {
+    cheias = [LOTADO];
+    expect((await mocks.post({ request: pedido("token-adulterado") })).status).toBe(429);
+    expect(reservou()).toBe(false);
+  });
+
+  it("tokens inventados em série param antes de consultar o login", async () => {
+    cheias = ["public_booking_login:192.0.2.1"];
+    expect((await mocks.post({ request: pedido("token-adulterado") })).status).toBe(429);
+    expect(mocks.checkRateLimit).toHaveBeenCalledWith(cheias[0], 300, 3600);
+    expect(mocks.getUser).not.toHaveBeenCalled();
+  });
+});

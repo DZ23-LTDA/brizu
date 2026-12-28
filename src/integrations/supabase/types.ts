@@ -17872,6 +17872,19 @@ export type Database = {
         }[]
       }
       brizu_numero_da_ficha: { Args: { _client: string }; Returns: Json }
+      brizu_bloqueio_da_ficha: { Args: { _client: string }; Returns: Json }
+      brizu_avisos_do_sino: {
+        Args: { _shop_id: string }
+        Returns: { criado_em: string; tipo: string }[]
+      }
+      brizu_bloquear_ficha: {
+        Args: { _client: string; _motivo: string | null }
+        Returns: Json
+      }
+      brizu_numero_bloqueado: {
+        Args: { _shop_id: string; _telefone: string }
+        Returns: boolean
+      }
       brizu_resposta_a_conferir: {
         Args: { _conversation_id: string; _shop_id: string; _telefone: string }
         Returns: boolean

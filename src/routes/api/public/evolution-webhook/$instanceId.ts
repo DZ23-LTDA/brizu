@@ -1,5 +1,6 @@
 import { CHAMANDO_ATENDENTE } from "@/lib/atendimento/mensagens-whatsapp";
 import { RESPOSTA } from "@/lib/atendimento/finalidade-do-envio";
+import { numeroBloqueado } from "@/lib/atendimento/numero-bloqueado.server";
 import { ehPedidoDeSair } from "@/lib/atendimento/pedido-de-sair";
 import type { Saida } from "@/lib/atendimento/sair-das-ofertas.server";
 import { citadasDoEvento } from "@/lib/atendimento/citadas-do-evento";
@@ -336,9 +337,20 @@ async function processMessagesUpsert(
       throw convErr ?? new Error("whatsapp_conversation_upsert_returned_no_row");
     }
 
+    // número bloqueado (3436): a mensagem é guardada para a equipe, sem IA e sem chamado. Sem resposta do banco (null),
+    // só o áudio espera: a Sofia confere de novo antes de responder
+    const conferido = direction === "inbound" ? await numeroBloqueado(admin, shopId, phone) : false;
+    const bloqueado = conferido === true;
+
     // STT: transcreve o áudio para a Sofia e a equipe lerem como texto. É pago, então
     // só depois de conferir repetição, IA ligada e teto (a conversa já existe aqui).
-    if (direction === "inbound" && media_type === "audio" && msg.key && externalId) {
+    if (
+      direction === "inbound" &&
+      conferido === false &&
+      media_type === "audio" &&
+      msg.key &&
+      externalId
+    ) {
       try {
         const { podeTranscreverNaEntrada } = await import("@/lib/sofia/teto-da-ia.server");
         if (await podeTranscreverNaEntrada(shopId, conv.id, externalId)) {
@@ -380,7 +392,7 @@ async function processMessagesUpsert(
         if (semRastro) logger.warn("[evolution-webhook] falha do SAIR não anotada", { shopId });
       }
     }
-    const handoffRequested = direction === "inbound" && isHumanHandoffRequest(body);
+    const handoffRequested = direction === "inbound" && !bloqueado && isHumanHandoffRequest(body);
     const aConferir =
       direction === "inbound" &&
       lastInboundByPhone.get(phone) === msg &&
@@ -394,6 +406,7 @@ async function processMessagesUpsert(
     const presenca = respondeuAoLembrete ? await confirmarPresenca(admin, shopId, phone) : null;
     const shouldEnqueueSofia =
       direction === "inbound" &&
+      !bloqueado &&
       !handoffRequested &&
       !aConferir &&
       !presenca &&

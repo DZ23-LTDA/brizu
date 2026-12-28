@@ -1,13 +1,21 @@
 import { EM_ABERTO } from "@/lib/estados-agendamento";
 import { hojeNaLoja, instanteNaLoja, somarDias } from "@/lib/shop-clock";
 import { useEffect, useState } from "react";
-import { AlertTriangle, Bell, Bot, MessageCircle, CalendarDays, Star } from "lucide-react";
+import {
+  AlertTriangle,
+  Bell,
+  Bot,
+  MessageCircle,
+  CalendarDays,
+  ShieldAlert,
+  Star,
+} from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useActiveShop } from "@/hooks/use-active-shop";
-import { AVISO_TETO_DO_MES, inicioDoMesDoTeto } from "@/lib/sofia/teto-da-ia";
+import { avisosDoSino } from "@/lib/loja/avisos-do-sino";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 type Prefs = {
@@ -102,21 +110,12 @@ export function NotificationCenter() {
     },
   });
 
-  // sem preferência para desligar: a partir daqui quem responde é a equipe
-  const tetoDaSofia = useQuery({
-    queryKey: ["notif-teto-sofia", shop?.id],
+  // sem preferência para desligar: são avisos de que algo mudou para a equipe
+  const avisos = useQuery({
+    queryKey: ["notif-avisos", shop?.id, user?.id],
     enabled: !!shop?.id,
     refetchInterval: 60_000,
-    queryFn: async () => {
-      const { count, error } = await supabase
-        .from("platform_notifications")
-        .select("id", { count: "exact", head: true })
-        .eq("source_shop_id", shop!.id)
-        .eq("kind", AVISO_TETO_DO_MES)
-        .gte("created_at", inicioDoMesDoTeto(new Date()));
-      if (error) throw error;
-      return (count ?? 0) > 0;
-    },
+    queryFn: () => avisosDoSino(shop!.id),
   });
 
   // Pedido de atendente humano NÃO passa por aqui: a central única é a
@@ -128,14 +127,23 @@ export function NotificationCenter() {
   const unread = prefs.notifyNewMessage && !unreadMsgs.isError ? (unreadMsgs.data ?? 0) : 0;
   const appts = prefs.notifyAppointment && !todayAppts.isError ? (todayAppts.data ?? 0) : 0;
   const reviews = prefs.notifyReview && !recentReviews.isError ? (recentReviews.data ?? 0) : 0;
-  const sofiaNoTeto = tetoDaSofia.data === true;
+  const sofiaNoTeto = avisos.data?.sofiaNoTeto === true;
+  const sofiaSemContatosNovos = avisos.data?.sofiaSemContatosNovos === true;
+  const sofiaSemAudios = avisos.data?.sofiaSemAudios === true;
+  const muitaReserva = avisos.data?.muitaReserva === true;
   const count =
-    (sofiaNoTeto ? 1 : 0) + (unread > 0 ? 1 : 0) + (appts > 0 ? 1 : 0) + (reviews > 0 ? 1 : 0);
+    (muitaReserva ? 1 : 0) +
+    (sofiaNoTeto ? 1 : 0) +
+    (sofiaSemContatosNovos ? 1 : 0) +
+    (sofiaSemAudios ? 1 : 0) +
+    (unread > 0 ? 1 : 0) +
+    (appts > 0 ? 1 : 0) +
+    (reviews > 0 ? 1 : 0);
   const comFalha = [
     prefs.notifyNewMessage && unreadMsgs,
     prefs.notifyAppointment && todayAppts,
     prefs.notifyReview && recentReviews,
-    tetoDaSofia,
+    avisos,
   ].filter((c) => c && c.isError) as Array<{ refetch: () => unknown }>;
   const falhou = comFalha.length > 0;
   const tentarDeNovo = () => comFalha.forEach((c) => void c.refetch());
@@ -196,12 +204,42 @@ export function NotificationCenter() {
               </button>
             </div>
           )}
+          {muitaReserva && (
+            <SummaryRow
+              to="/admin/configuracoes/recebimentos"
+              icon={<ShieldAlert className="h-4 w-4 text-status-aviso-fg" />}
+              title="Muitas reservas em pouco tempo"
+              hint="Se forem falsas, passe a cobrar sinal"
+              onClick={() => setOpen(false)}
+            />
+          )}
           {sofiaNoTeto && (
             <SummaryRow
               to="/admin/atendimento"
+              aba="fila"
               icon={<Bot className="h-4 w-4 text-status-aviso-fg" />}
               title="A Sofia atingiu o limite do mês"
               hint="As conversas vão para a equipe responder"
+              onClick={() => setOpen(false)}
+            />
+          )}
+          {sofiaSemContatosNovos && (
+            <SummaryRow
+              to="/admin/atendimento"
+              aba="fila"
+              icon={<Bot className="h-4 w-4 text-status-aviso-fg" />}
+              title="A Sofia parou de responder contatos novos até o fim do mês"
+              hint="Quem já é cliente continua sendo atendido por ela. As conversas novas estão chegando para a equipe."
+              onClick={() => setOpen(false)}
+            />
+          )}
+          {sofiaSemAudios && (
+            <SummaryRow
+              to="/admin/atendimento"
+              aba="fila"
+              icon={<Bot className="h-4 w-4 text-status-aviso-fg" />}
+              title="A Sofia parou de ouvir áudios até o fim do mês"
+              hint="Por texto ela continua respondendo. Quem manda áudio está chegando para a equipe."
               onClick={() => setOpen(false)}
             />
           )}
@@ -254,12 +292,19 @@ export function NotificationCenter() {
 
 function SummaryRow({
   to,
+  aba,
   icon,
   title,
   hint,
   onClick,
 }: {
-  to: "/admin/atendimento" | "/admin/agenda" | "/admin/satisfacao";
+  to:
+    | "/admin/atendimento"
+    | "/admin/agenda"
+    | "/admin/satisfacao"
+    | "/admin/configuracoes/recebimentos";
+  /** Atendimento aberto nas conversas que ninguém assumiu */
+  aba?: "fila";
   icon: React.ReactNode;
   title: string;
   hint: string;
@@ -268,13 +313,14 @@ function SummaryRow({
   return (
     <Link
       to={to}
+      search={aba ? { aba } : undefined}
       onClick={onClick}
       className="flex items-center gap-3 px-3 py-2.5 border-b border-border hover:bg-accent transition"
     >
       <div className="shrink-0">{icon}</div>
       <div className="min-w-0 flex-1">
-        <div className="text-sm font-medium truncate">{title}</div>
-        <div className="text-xs text-muted-foreground truncate">{hint}</div>
+        <div className="text-sm font-medium">{title}</div>
+        <div className="text-xs text-muted-foreground">{hint}</div>
       </div>
     </Link>
   );

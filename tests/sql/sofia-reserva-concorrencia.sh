@@ -190,7 +190,9 @@ VALUES ('$SERV', '$LOJA', 'Corte', 50, 30, true, true);
 INSERT INTO public.professional_services (shop_id, professional_id, service_id) VALUES ('$LOJA', '$PROF', '$SERV'), ('$LOJA', '$PROF2', '$SERV');
 INSERT INTO public.business_hours (shop_id, weekday, opens_at, closes_at, closed)
 SELECT '$LOJA', d, '00:00', '23:59', false FROM generate_series(0, 6) d;
-INSERT INTO public.clients (id, shop_id, name, phone) VALUES ('$CLI', '$LOJA', 'Cliente', '11955550000'), ('$CLI3', '$LOJA', 'Cliente 3', '11955550002');
+-- com conta, a cliente não passa pelo teto por número (20261124003436): a espera provada aqui é a do pacote
+INSERT INTO public.clients (id, shop_id, name, phone, auth_user_id)
+VALUES ('$CLI', '$LOJA', 'Cliente', '11955550000', '$DONO'), ('$CLI3', '$LOJA', 'Cliente 3', '11955550002', NULL);
 INSERT INTO public.whatsapp_conversations (id, shop_id, phone)
 VALUES ('$CONV', '$LOJA', '11955550000'), ('$CONV2', '$LOJA', '11955550001'), ('$CONV3', '$LOJA', '11955550002');
 INSERT INTO public.whatsapp_messages (id, conversation_id, shop_id, direction, body, created_at)

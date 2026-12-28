@@ -4903,3 +4903,27 @@ duplicadas", confirma quem é e passa o horário com "É a mesma pessoa".
 - **Depois:** o passo 150 do pós-voo tem de dar "ok".
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003411-desfaz-reserva-nao-revela-conta.sql`, que
   REABRE a diferença. As fichas a conferir e os horários já passados ficam como estão.
+
+### 1.176 Freios da reserva pública (migração 003436)
+
+Depende da 003411. Fecha o caso de quem enche a agenda sem intenção de ir.
+
+- **Teto por número, sem entrar na conta:** 3 horários à espera por estabelecimento. PIX que venceu segura o mesmo horário
+  por 30 minutos para aquele número, e dois vencidos no dia recusam o terceiro. Quem entra na conta não tem teto.
+- **Número bloqueado:** dona, sócia, administração e gerência bloqueiam pela ficha, por 6 meses. A pessoa não marca pela
+  página, pela conta nem pela Sofia; a mensagem dela chega à equipe sem tocar. A recepção só vê que está bloqueado.
+- **Aviso no sino:** 10 reservas sem conta em uma hora, ou o dobro do dia mais cheio do mês, o que for maior. Leva para a
+  cobrança de sinal, que é o freio mais forte. Conserta também o aviso do limite mensal da Sofia, que o sino não lia.
+- **Limite por hora na página:** quem entrou na conta tem 10 reservas por hora na própria conta, em qualquer rede. Sem conta,
+  O login é conferido até 300 vezes por hora por endereço. Se clientes que entraram na conta lerem "Você fez muitas tentativas" na rede
+  de uma operadora de celular, aumente esse número em `src/routes/api/public/booking.ts`.
+- **Sofia:** 60 respostas e 30 áudios por número no dia, e 70% do mês para quem ainda não teve atendimento concluído. Passou, a
+  conversa vai para a equipe. Um estabelecimento novo tem 4.200 respostas no mês até ter os primeiros clientes. Quando as
+  respostas dessa parte acabam, o sino da equipe avisa uma vez no mês e leva às conversas que esperam. Se acabam só os áudios
+  dela, não há aviso: por texto a Sofia ainda responde. O aviso
+  "A Sofia está gastando rápido demais" chega em `/platform/notifications`. Os números ficam em `src/lib/sofia/teto-da-ia.ts`.
+- **Rever os números** com um mês de uso: estão em `private.brizu_freios()`, com o que olhar em cada um.
+- **Ordem:** a migração ANTES do app. Sem ela, a Sofia não responde, porque não consegue conferir o bloqueio.
+- **Depois:** o passo 176 do pós-voo tem de dar "ok".
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003436-desfaz-freios-da-reserva.sql`, que APAGA os
+  bloqueios e reabre a brecha. Guarde antes uma cópia: `\copy private.brizu_bloqueio_da_ficha to 'bloqueios-3436.csv' csv header`.

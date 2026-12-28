@@ -156,6 +156,9 @@ export function conviteParaAvaliar(entrada: {
   return entrada.link ? `${texto}\n\nDeixe sua avaliação: ${entrada.link}` : texto;
 }
 
+/** O estabelecimento bloqueou o número (3436). Não diz que é bloqueio nem o motivo. */
+export const NUMERO_BLOQUEADO = "Não foi possível marcar por aqui. Fale com o estabelecimento.";
+
 /** Resposta quando o cliente pede uma pessoa. */
 export const CHAMANDO_ATENDENTE = "Claro, já estou chamando alguém aqui para te atender.";
 

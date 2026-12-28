@@ -204,8 +204,14 @@ REVOKE EXECUTE ON ROUTINE public.brizu_aviso_do_perfil(uuid) FROM PUBLIC, anon, 
 GRANT EXECUTE ON ROUTINE public.brizu_aviso_do_perfil(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_avisos_a_enviar(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_avisos_a_enviar(integer) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_avisos_do_sino(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_avisos_do_sino(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_barrar_sessao_revogada() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_barrar_sessao_revogada() TO anon, authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_bloquear_ficha(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_bloquear_ficha(uuid,text) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_bloqueio_da_ficha(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_bloqueio_da_ficha(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_buscar_conta_guardada(text,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_buscar_conta_guardada(text,text,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_cadastro_da_stripe_nao_gravado(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -646,6 +652,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_nao_chamar_mais(uuid,uuid) FROM PUBLIC, a
 GRANT EXECUTE ON ROUTINE public.brizu_nao_chamar_mais(uuid,uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_nome_neste_horario(uuid,uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_nome_neste_horario(uuid,uuid,text,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_numero_bloqueado(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_numero_bloqueado(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_numero_da_ficha(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_numero_da_ficha(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_numero_recebe(uuid,text) FROM PUBLIC, anon, authenticated, service_role;

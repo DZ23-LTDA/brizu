@@ -11,6 +11,8 @@ export const TETOS_DA_IA = {
   resposta: {
     /** Marcar um horário leva de 6 a 10 respostas: 30 são três marcações inteiras em uma hora. */
     porConversaNaHora: 30,
+    /** Duas horas cheias no mesmo dia. A conversa é uma por número em cada estabelecimento. */
+    porConversaNoDia: 60,
     /**
      * 10 profissionais x 10 atendimentos x 26 dias = 2.600 no mês. Se 1 em cada 4
      * for marcado com a Sofia, a 8 respostas cada, são 5.200; arredondado para cima.
@@ -20,15 +22,36 @@ export const TETOS_DA_IA = {
   audio: {
     /** Quem só fala por áudio manda um ou dois por resposta: metade das 30 já é uso intenso. */
     porConversaNaHora: 15,
+    porConversaNoDia: 30,
     /** Metade das respostas do mês, pela mesma conta. */
     porEstabelecimentoNoMes: 3000,
   },
 } as const;
 
+/**
+ * Parte do mês que quem ainda não é cliente pode usar: números falsos não tiram a Sofia
+ * de quem já é atendido ali. São 4.200 respostas, ou 525 conversas novas de 8 respostas.
+ */
+export const PARTE_DE_QUEM_NAO_E_CLIENTE = 0.7;
+
 export type UsoDaIa = keyof typeof TETOS_DA_IA;
 
-/** kind do aviso em platform_notifications, lido pelo sino do painel. */
+/** kinds dos avisos em platform_notifications, lidos pelo sino do painel (brizu_avisos_do_sino). */
 export const AVISO_TETO_DO_MES = "sofia.teto_do_mes";
+export const AVISO_SEM_CONTATOS_NOVOS = "sofia.sem_contatos_novos";
+export const AVISO_SEM_AUDIOS = "sofia.sem_audios";
+
+/** kind do aviso à plataforma: o estabelecimento gasta a IA rápido demais. */
+export const AVISO_GASTO_ACELERADO = "sofia.gasto_acelerado";
+
+/** Já usou 20% do mês e passou do dobro do que o dia do mês pediria. */
+export function gastoAcelerado(usado: number, limite: number, agora: Date): boolean {
+  const inicio = Date.parse(inicioDoMesDoTeto(agora));
+  const [ano, mes] = mesDoTeto(agora).split("-").map(Number) as [number, number];
+  // Brasília não tem horário de verão: o mês seguinte começa às 3h de Greenwich
+  const decorrido = (agora.getTime() - inicio) / (Date.UTC(ano, mes, 1, 3) - inicio);
+  return usado >= limite * 0.2 && usado > 2 * limite * decorrido;
+}
 
 /** Mês de calendário no relógio da plataforma (AAAA-MM): vira igual para todos. */
 export const mesDoTeto = (agora: Date): string => diaNaLoja(agora, FUSO_PLATAFORMA).slice(0, 7);

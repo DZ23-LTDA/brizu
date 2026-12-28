@@ -3,7 +3,7 @@
  *
  * Segurança:
  * - PII NUNCA em URL ou log (só corpo JSON; logger recebe apenas códigos).
- * - Rate limit por IP via rate_limit_check (fail-closed).
+ * - Rate limit por IP, ou por conta para quem entrou, via rate_limit_check (fail-closed).
  * - Idempotency-Key obrigatório (replay devolve a mesma resposta, 24h).
  * - Preço/duração com autoridade do servidor (RPC lê de services).
  * - Erro tipado BOOKING_CONFLICT para concorrência de slot.
@@ -67,6 +67,11 @@ function mapError(error: string): { status: number; code: string } {
       return { status: 400, code: "OFFER_CHANGED" };
     case "idempotency_key_reused":
       return { status: 409, code: "IDEMPOTENCY_CONFLICT" };
+    // freios da reserva sem login (3436): o código não diz se é teto ou pagamento que venceu
+    case "limite_do_numero":
+      return { status: 409, code: "ENTRE_PARA_MARCAR" };
+    case "numero_bloqueado":
+      return { status: 409, code: "FALE_COM_O_ESTABELECIMENTO" };
     // duas fichas novas com o mesmo telefone ao mesmo tempo: tentar de novo
     case "client_conflict":
       return { status: 409, code: "TRY_AGAIN" };
@@ -90,12 +95,39 @@ export const Route = createFileRoute("/api/public/booking")({
           ...Object.fromEntries(headers),
         });
 
-        // Rate limit por IP (fail-closed). Primeiro um orçamento folgado só para
-        // TENTATIVAS (30/hora); a cota de AGENDAMENTO (10/hora) só conta depois
-        // do "não sou robô" — robô sem token não esgota a cota de um IP
-        // compartilhado (NAT, escritório).
+        // Fail-closed. Primeiro um orçamento folgado só para TENTATIVAS; a cota de
+        // AGENDAMENTO (10/hora) só conta depois do "não sou robô" — robô sem token não
+        // esgota a cota de um IP compartilhado (NAT, escritório). Quem entrou na conta
+        // tem as próprias 30, porque a operadora de celular põe muita gente no mesmo IP.
+        // Só o login conferido vale: token inválido cai nas 30 do convidado.
         const ip = getClientIp(request);
-        const tentativas = await checkRateLimit(`public_booking_captcha:${ip}`, 30, 3600);
+        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+        // Conta logada (opcional): só com token VÁLIDO a RPC pode usar a ficha com
+        // conta do mesmo telefone. Token ausente ou inválido = cliente sem login;
+        // nunca vem do corpo da requisição.
+        let contaLogada: string | undefined;
+        const bearer = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
+        if (bearer) {
+          const consultas = await checkRateLimit(`public_booking_login:${ip}`, 300, 3600);
+          if (!consultas.allowed) return tooManyRequests(consultas.retryAfter);
+          const { data: quem, error: erroQuem } = await supabaseAdmin.auth.getUser(bearer.trim());
+          contaLogada = quem?.user?.id ?? undefined;
+          // serviço de login fora ou no limite dele (não é token inválido): tentar de novo,
+          // em vez de tratar quem está logado como sem conta ("entre na sua conta")
+          const situacao = erroQuem?.status ?? 0;
+          if (!contaLogada && erroQuem && (!situacao || situacao === 429 || situacao >= 500)) {
+            logger.error("public_booking_auth_indisponivel", { status: situacao });
+            return new Response(JSON.stringify({ ok: false, code: "TRY_AGAIN" }), {
+              status: 503,
+              headers: json(new Headers()),
+            });
+          }
+        }
+        const tentativas = await checkRateLimit(
+          contaLogada ? `public_booking_tentativas:${contaLogada}` : `public_booking_captcha:${ip}`,
+          30,
+          3600,
+        );
         if (!tentativas.allowed) return tooManyRequests(tentativas.retryAfter);
 
         // "não sou robô": token no cabeçalho (fora do corpo, que gera a chave de
@@ -120,7 +152,13 @@ export const Route = createFileRoute("/api/public/booking")({
             },
           );
         }
-        const rl = await checkRateLimit(`public_booking:${ip}`, 10, 3600);
+
+        // 3436: quem entrou na conta tem a própria cota, em qualquer rede. Token inválido conta no IP
+        const rl = await checkRateLimit(
+          contaLogada ? `public_booking_conta:${contaLogada}` : `public_booking:${ip}`,
+          10,
+          3600,
+        );
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
 
         let body: z.infer<typeof Body>;
@@ -140,8 +178,6 @@ export const Route = createFileRoute("/api/public/booking")({
             headers: json(new Headers()),
           });
         }
-
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
         // A rota Barber jamais pode gravar em um tenant de outro produto.
         const { data: shop, error: shopError } = await supabaseAdmin
@@ -163,27 +199,6 @@ export const Route = createFileRoute("/api/public/booking")({
          * 20261124001580). O WhatsApp segue na book_appointment_guest, sem reserva.
          * A RPC ainda não está nos tipos gerados.
          */
-        // Conta logada (opcional): só com token VÁLIDO a RPC pode usar a ficha com
-        // conta do mesmo telefone. Token ausente ou inválido = cliente sem login;
-        // nunca vem do corpo da requisição.
-        let contaLogada: string | undefined;
-        const bearer = request.headers.get("authorization")?.match(/^Bearer\s+(.+)$/i)?.[1];
-        if (bearer) {
-          const { data: quem, error: erroQuem } = await supabaseAdmin.auth.getUser(bearer.trim());
-          contaLogada = quem?.user?.id ?? undefined;
-          // serviço de login fora (não é token inválido): tentar de novo, em vez
-          // de tratar quem está logado como sem conta ("entre na sua conta")
-          const indisponivel =
-            !contaLogada && !!erroQuem && (!erroQuem.status || erroQuem.status >= 500);
-          if (indisponivel) {
-            logger.error("public_booking_auth_indisponivel", { status: erroQuem.status ?? 0 });
-            return new Response(JSON.stringify({ ok: false, code: "TRY_AGAIN" }), {
-              status: 503,
-              headers: json(new Headers()),
-            });
-          }
-        }
-
         const argumentos = {
           _shop_id: body.shop_id,
           _professional_id: body.professional_id,

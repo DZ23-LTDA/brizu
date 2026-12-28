@@ -2430,3 +2430,26 @@ select case
       from pg_proc p
      where p.pronamespace = 'public'::regnamespace and p.proname = 'book_appointment_guest'
   ) passo150;
+
+-- 176) TRAVA: os freios da reserva pública valem (20261124003436, roteiro item 1.176).
+--      Dá ERRO se a reserva não passa pelo teto do número ou pelo bloqueio, ou se a API alcança o que é só do servidor.
+select case
+         when teto and bloqueio and sofia and not api then 'ok: a reserva passa pelo teto e pelo bloqueio'
+         else ('BLOQUEADOR freios: teto=' || teto || ' bloqueio=' || bloqueio || ' sofia=' || sofia || ' api=' || api)::int::text
+       end as resultado
+  from (
+    select coalesce(bool_or(p.prosrc like '%brizu_freio_do_numero%') filter (where p.proname = 'book_appointment_guest'), false) as teto,
+           coalesce(bool_or(p.prosrc like '%brizu_numero_bloqueado%') filter (where p.proname = 'book_appointment_guest'), false)
+             and coalesce(bool_or(p.prosrc like '%brizu_numero_bloqueado%') filter (where p.proname = 'book_appointment_customer'), false) as bloqueio,
+           coalesce(bool_and(p.prosrc like '%brizu_freio_do_numero%' and p.prosrc like '%brizu_numero_bloqueado%')
+                      filter (where p.proname = 'sofia_reservar_por_mensagem'), false) as sofia,
+           coalesce(has_function_privilege('authenticated',
+                      to_regprocedure('public.brizu_numero_bloqueado(uuid, text)'), 'EXECUTE'), true)
+             or coalesce(has_function_privilege('anon',
+                      to_regprocedure('public.brizu_numero_bloqueado(uuid, text)'), 'EXECUTE'), true)
+             or coalesce(has_function_privilege('anon',
+                      to_regprocedure('public.brizu_avisos_do_sino(uuid)'), 'EXECUTE'), true) as api
+      from pg_proc p
+     where p.pronamespace = 'public'::regnamespace
+       and p.proname in ('book_appointment_guest', 'book_appointment_customer', 'sofia_reservar_por_mensagem')
+  ) passo176;

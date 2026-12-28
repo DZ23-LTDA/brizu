@@ -9,6 +9,7 @@ import { makeSupabaseMock } from "../setup/supabase-mock";
 const estado = vi.hoisted(() => ({
   sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
   pedidos: 0,
+  bloqueio: { data: false as boolean | null, error: null as null | { message: string } },
   enviados: [] as string[],
   // o cliente respondeu "sim" a uma proposta de cancelar um ou mais horários
   cancelarAntes: false,
@@ -175,6 +176,7 @@ function montar(
     {
       rpc: {
         rate_limit_check: () => [{ allowed: true, current_count: 1, retry_after: 0 }],
+        brizu_numero_bloqueado: () => estado.bloqueio,
         brizu_recurso_liberado: () => ({ data: true, error: null }),
         brizu_sofia_proposta_consumir: () => [
           {
@@ -200,6 +202,7 @@ const respostasDaSofia = () =>
 
 beforeEach(() => {
   estado.pedidos = 0;
+  estado.bloqueio = { data: false, error: null };
   estado.enviados.length = 0;
   estado.cancelarAntes = false;
   estado.vezesQueCancela = 1;
@@ -250,6 +253,19 @@ describe("R50 lote 4a: texto incerto e áudio que não sai", () => {
       vi.fn(async () => true),
     );
     expect(r).toMatchObject({ ok: false, skipped: "envio_recusado:Evolution 400" });
+  });
+});
+
+describe("número bloqueado conferido de novo na hora de responder (3436)", () => {
+  it.each([
+    [{ data: null, error: { message: "fora do ar" } }, "teto_da_ia_indisponivel"],
+    [{ data: true, error: null }, "numero_bloqueado"],
+  ])("%o: nada vai ao modelo nem sai (%s)", async (resposta, pulo) => {
+    estado.bloqueio = resposta;
+    const r = await sofiaBarberReply("loja-1", "conv-1", "m-1");
+    expect(r).toMatchObject({ ok: false, skipped: pulo });
+    expect(estado.pedidos).toBe(0);
+    expect(estado.enviados).toHaveLength(0);
   });
 });
 

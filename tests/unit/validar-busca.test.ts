@@ -56,7 +56,10 @@ const ZOD = {
       .optional()
       .catch(undefined),
   }),
-  atendimento: z.object({ conversation: z.string().uuid().optional() }),
+  atendimento: z.object({
+    conversation: z.string().uuid().optional(),
+    aba: z.enum(["fila"]).optional(),
+  }),
   suporte: z.object({
     usuario: z.string().uuid().optional().catch(undefined),
     loja: z.string().uuid().optional().catch(undefined),
@@ -128,6 +131,7 @@ const HOSTIS: unknown[] = [
   "monthly",
   "yearly",
   "weekly",
+  "fila",
   UUID_OK,
   UUID_OK.toUpperCase(),
   "00000000-0000-0000-0000-000000000000",
@@ -142,7 +146,7 @@ const CAMPOS: Record<keyof typeof ZOD, string[]> = {
   blog: ["category"],
   checkout: ["plan", "cycle", "shop_id"],
   contato: ["assunto", "loja"],
-  atendimento: ["conversation"],
+  atendimento: ["conversation", "aba"],
   suporte: ["usuario", "loja"],
 };
 

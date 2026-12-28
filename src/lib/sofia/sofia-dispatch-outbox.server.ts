@@ -184,6 +184,7 @@ const terminalLocalSkips = new Set([
   "human_assigned",
   "conv_closed",
   "last_not_inbound",
+  "numero_bloqueado",
   // o item é de uma mensagem que já tem outra mais nova: o item dela responde
   "mensagem_superada",
   // loja sem agendamento: a frase neutra já saiu (ou outro item a envia), ou a
@@ -341,6 +342,7 @@ export const dispatchBarberSofiaOutboxItem: SofiaDispatch = async (
     // a fila guarda só ids: o evento é remontado antes da reserva (se falhar, nada fica preso)
     const evento = await eventoDaCentral(item, payload);
     if (!evento) return { mode: "failed", code: "SOFIA_CENTRAL_SEM_MENSAGEM" };
+    if (evento === "numero_bloqueado") return { mode: "accepted", statusCode: 204 };
     eventoParaACentral = evento;
     if (!fila?.reservarEnvio) return { mode: "failed", code: FALHA_SEM_RESERVA };
     const reserva = await fila.reservarEnvio();

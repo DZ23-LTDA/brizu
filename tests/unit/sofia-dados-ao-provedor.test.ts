@@ -71,8 +71,9 @@ vi.mock("@/lib/atendimento/ficha-pelo-whatsapp.server", async (original) => ({
   })),
 }));
 
+import { fichaPeloWhatsApp } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
 import { sofiaBarberReply } from "@/lib/sofia/sofia-barber.server";
-import { TETOS_DA_IA, mesDoTeto } from "@/lib/sofia/teto-da-ia";
+import { gastoAcelerado, TETOS_DA_IA, mesDoTeto } from "@/lib/sofia/teto-da-ia";
 import { contarUsoDaIa, podeTranscreverNaEntrada } from "@/lib/sofia/teto-da-ia.server";
 
 const TELEFONE = "5511988887777";
@@ -167,6 +168,7 @@ function montar(
     },
     {
       rpc: {
+        brizu_numero_bloqueado: () => ({ data: false, error: null }),
         brizu_recurso_liberado: () => ({ data: true, error: null }),
         brizu_fichas_a_conferir: () => {
           estado.depoisDeLerAConversa?.();
@@ -513,6 +515,168 @@ describe("teto da IA no WhatsApp", () => {
     const avisos = estado.sb!.tabelas.platform_notifications!;
     expect(avisos).toHaveLength(1);
     expect(avisos[0]).toMatchObject({ kind: "sofia.teto_do_mes", source_shop_id: "loja-1" });
+    expect(JSON.stringify(avisos)).not.toMatch(/8888|Maria/);
+  });
+
+  it("60 respostas no dia: a próxima vai para a equipe, mesmo com a hora livre", async () => {
+    montar(conversa);
+    estado.baldes.set("sofia-wa:resposta:conversa-dia:conv-1", 60);
+    await sofiaBarberReply("loja-1", "conv-1");
+    expect(estado.pedidos).toHaveLength(0);
+    expect(conversaNoBanco().human_requested).toBe(true);
+    expect(estado.enviados).toEqual([expect.stringContaining("equipe")]);
+  });
+
+  it("acabaram os áudios do mês: o aviso é o dos áudios, não o de que ela parou de vez", async () => {
+    montar(conversa);
+    estado.baldes.set(doMes.replace(":resposta:", ":audio:"), 3000);
+    expect(await contarUsoDaIa("audio", "loja-1", "conv-1")).toBe("estabelecimento");
+    expect(await contarUsoDaIa("resposta", "loja-1", "conv-1")).toBe("liberado");
+    expect(estado.sb!.tabelas.platform_notifications!.map((x) => x.kind)).toEqual([
+      "sofia.sem_audios",
+    ]);
+  });
+
+  it("30 áudios no dia: o próximo não é transcrito", async () => {
+    montar(conversa);
+    estado.baldes.set("sofia-wa:audio:conversa-dia:conv-1", 29);
+    expect(await contarUsoDaIa("audio", "loja-1", "conv-1")).toBe("liberado");
+    expect(await contarUsoDaIa("audio", "loja-1", "conv-1")).toBe("conversa");
+  });
+
+  describe("70% do mês para quem ainda não é cliente", () => {
+    const deNovos = `sofia-wa:resposta:mes-nao-clientes:loja-1:${mesDoTeto(new Date())}`;
+    /** Só tem reserva, nenhuma concluída: é o que uma reserva falsa consegue criar. */
+    const semAtendimentoDeNovo = () => {
+      const { appointments } = estado.sb!.tabelas;
+      estado.sb!.tabelas.appointments = appointments!.filter((x) => x.status !== "completed");
+    };
+    const semAtendimento = () => {
+      montar(conversa);
+      semAtendimentoDeNovo();
+    };
+
+    it("acabou a parte de quem é novo: recebe a resposta curta e a equipe assume", async () => {
+      semAtendimento();
+      estado.baldes.set(deNovos, 4200);
+      await sofiaBarberReply("loja-1", "conv-1");
+      expect(estado.pedidos).toHaveLength(0);
+      expect(conversaNoBanco().human_requested).toBe(true);
+      expect(estado.enviados).toEqual([expect.stringContaining("equipe")]);
+      // não gastou o mês do estabelecimento, nem avisou que o mês acabou
+      expect(estado.baldes.has(doMes)).toBe(false);
+      const avisos = estado.sb!.tabelas.platform_notifications!;
+      expect(avisos.map((x) => x.kind)).toEqual(["sofia.sem_contatos_novos"]);
+      expect(avisos[0]!.source_shop_id).toBe("loja-1");
+      expect(JSON.stringify(avisos)).not.toMatch(/8888|Maria/);
+    });
+
+    it("um aviso de cada por mês: muitos contatos novos juntos, depois o limite inteiro", async () => {
+      semAtendimento();
+      const kinds = () => estado.sb!.tabelas.platform_notifications!.map((x) => x.kind);
+      estado.baldes.set(deNovos, 4200);
+      await Promise.all(["a", "b", "c"].map((c) => contarUsoDaIa("resposta", "loja-1", c)));
+      expect(kinds()).toEqual(["sofia.sem_contatos_novos"]);
+
+      // quem já é cliente gasta o que sobrou do mês; depois chega mais um contato novo
+      const concluido = { shop_id: "loja-1", client_id: "ficha-1", status: "completed" };
+      estado.sb!.tabelas.appointments!.push({ id: "pago", ...concluido });
+      estado.baldes.set(doMes, 6000);
+      expect(await contarUsoDaIa("resposta", "loja-1", "conv-1")).toBe("estabelecimento");
+      semAtendimentoDeNovo();
+      expect(await contarUsoDaIa("resposta", "loja-1", "d")).toBe("nao_clientes");
+      expect(kinds()).toEqual(["sofia.sem_contatos_novos", "sofia.teto_do_mes"]);
+    });
+
+    it("limite só dos áudios não vira aviso: por texto ela ainda responde contato novo", async () => {
+      semAtendimento();
+      estado.baldes.set(deNovos.replace(":resposta:", ":audio:"), 2100);
+      expect(await contarUsoDaIa("audio", "loja-1", "conv-1")).toBe("nao_clientes");
+      expect(estado.sb!.tabelas.platform_notifications).toHaveLength(0);
+    });
+
+    it("na mesma hora, quem já foi atendido segue com a Sofia", async () => {
+      montar(conversa);
+      estado.baldes.set(deNovos, 4200);
+      await sofiaBarberReply("loja-1", "conv-1");
+      expect(estado.pedidos).toHaveLength(1);
+      expect(estado.baldes.get(deNovos)).toBe(4200);
+    });
+
+    it("estabelecimento novo, sem nenhum cliente: a Sofia atende até a 4.200ª resposta", async () => {
+      semAtendimento();
+      estado.baldes.set(deNovos, 4199);
+      estado.baldes.set(doMes, 4199);
+      await sofiaBarberReply("loja-1", "conv-1");
+      expect(estado.pedidos).toHaveLength(1);
+      expect(await contarUsoDaIa("resposta", "loja-1", "outra")).toBe("nao_clientes");
+    });
+
+    it("áudio de quem é novo: acabou a parte dele, não é transcrito na entrada", async () => {
+      semAtendimento();
+      const audios = deNovos.replace(":resposta:", ":audio:");
+      estado.baldes.set(audios, 2099);
+      expect(await podeTranscreverNaEntrada("loja-1", "conv-1", "ext-1")).toBe(true);
+      expect(await podeTranscreverNaEntrada("loja-1", "conv-1", "ext-2")).toBe(false);
+    });
+
+    it.each(["whatsapp_conversations.select", "ficha", "appointments.select"])(
+      "falha ao ler (%s): cliente antigo não é barrado, e o mês do estabelecimento ainda conta",
+      async (leitura) => {
+        montar(conversa, {}, leitura === "ficha" ? {} : { [leitura]: { message: "fora do ar" } });
+        if (leitura === "ficha")
+          vi.mocked(fichaPeloWhatsApp).mockResolvedValueOnce({
+            ficha: null,
+            nacional: null,
+            podeCriar: false,
+            ambiguo: false,
+            erro: "fora do ar",
+          });
+        estado.baldes.set(deNovos, 4200);
+        expect(await contarUsoDaIa("resposta", "loja-1", "conv-1")).toBe("liberado");
+        expect(estado.baldes.get(deNovos)).toBe(4200);
+        expect(estado.baldes.get(doMes)).toBe(1);
+      },
+    );
+
+    it("atendimento concluído em outro estabelecimento não conta aqui", async () => {
+      semAtendimento();
+      estado.sb!.tabelas.appointments!.push({
+        id: "alheio",
+        shop_id: "loja-2",
+        client_id: "ficha-1",
+        status: "completed",
+      });
+      estado.baldes.set(deNovos, 4200);
+      expect(await contarUsoDaIa("resposta", "loja-1", "conv-1")).toBe("nao_clientes");
+    });
+  });
+
+  it("gasto acelerado: 20% do mês e mais que o dobro do ritmo", () => {
+    const dia = (d: string) => new Date(`2026-06-${d}T00:00:00-03:00`);
+    // junho tem 30 dias: no começo do dia 4 passou 10% do mês, o dobro do ritmo é 1.200
+    expect(gastoAcelerado(1200, 6000, dia("04"))).toBe(false);
+    expect(gastoAcelerado(1250, 6000, dia("04"))).toBe(true);
+    // primeiro dia: abaixo de 20% não avisa
+    expect(gastoAcelerado(1199, 6000, dia("01"))).toBe(false);
+    expect(gastoAcelerado(1200, 6000, dia("01"))).toBe(true);
+    expect(gastoAcelerado(6000, 6000, dia("16"))).toBe(false);
+    // a virada do ano não quebra a conta do mês
+    expect(gastoAcelerado(3000, 6000, new Date("2026-12-31T23:00:00-03:00"))).toBe(false);
+  });
+
+  it("gasto acelerado avisa a plataforma uma vez no mês, sem dado do cliente nem parar a Sofia", async () => {
+    montar(conversa);
+    const dia2 = new Date("2026-06-02T12:00:00-03:00");
+    const mes = "sofia-wa:resposta:mes:loja-1:2026-06";
+    for (const antes of [1249, 1250, 1299]) {
+      estado.baldes.set(mes, antes);
+      expect(await contarUsoDaIa("resposta", "loja-1", `c${antes}`, dia2)).toBe("liberado");
+    }
+    const avisos = estado.sb!.tabelas.platform_notifications!;
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]).toMatchObject({ kind: "sofia.gasto_acelerado", source_shop_id: "loja-1" });
+    expect(avisos[0]!.message).toContain("21% das respostas");
     expect(JSON.stringify(avisos)).not.toMatch(/8888|Maria/);
   });
 

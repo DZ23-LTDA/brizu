@@ -111,11 +111,32 @@
       "arquivo": "src/hooks/use-excesso-de-profissionais.ts"
     }
   },
+  "brizu_avisos_do_sino": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/avisos-do-sino.ts"
+    }
+  },
   "brizu_barrar_sessao_revogada": {
     "papeis": ["anon", "authenticated"],
     "chamador": {
       "tipo": "config-do-papel",
       "arquivo": "supabase/migrations/20261124002830_brizu_barrar_sessao_revogada.sql"
+    }
+  },
+  "brizu_bloquear_ficha": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/bloqueio-da-ficha.ts"
+    }
+  },
+  "brizu_bloqueio_da_ficha": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/bloqueio-da-ficha.ts"
     }
   },
   "brizu_cancelar_e_devolver": {

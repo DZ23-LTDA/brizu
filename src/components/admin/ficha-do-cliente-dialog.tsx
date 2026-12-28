@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-quer
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { BloqueioDoNumero } from "@/components/admin/bloqueio-do-numero";
 import { ConfirmacaoDoNumero } from "@/components/admin/confirmacao-do-numero";
 import { ConfirmacaoPeloCodigo } from "@/components/admin/confirmacao-pelo-codigo";
 import { emSuporte, OBSERVACAO_OCULTA } from "@/lib/conta/aba-do-suporte";
@@ -443,6 +444,7 @@ export function FichaDoClienteDialog({
               <ConfirmacaoDoTitular fichaId={dados.id} fuso={fuso} />
               <ConfirmacaoPeloCodigo fichaId={dados.id} />
               <ConfirmacaoDoNumero fichaId={dados.id} />
+              <BloqueioDoNumero fichaId={dados.id} fuso={fuso} />
             </TabsContent>
 
             {temSaude && (

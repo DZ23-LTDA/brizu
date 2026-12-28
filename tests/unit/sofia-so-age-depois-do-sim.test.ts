@@ -253,6 +253,7 @@ function montar(
       ...falhas,
       rpc: {
         rate_limit_check: () => [{ allowed: true, current_count: 1, retry_after: 0 }],
+        brizu_numero_bloqueado: () => ({ data: false, error: null }),
         brizu_recurso_liberado: () => ({ data: true, error: null }),
         sofia_log_action: () => null,
         sofia_log_appointment_action: () => null,
@@ -717,7 +718,10 @@ describe("depois do 'sim'", () => {
     montar([{ body: "sim" }]);
     estado.sb = makeSupabaseMock(estado.sb!.tabelas, {
       gravar: true,
-      rpc: { brizu_recurso_liberado: () => ({ data: true, error: null }) },
+      rpc: {
+        brizu_numero_bloqueado: () => ({ data: false, error: null }),
+        brizu_recurso_liberado: () => ({ data: true, error: null }),
+      },
     });
     expect(await responder()).toEqual({ ok: false, skipped: "confirmacao_indisponivel" });
     expect(estado.enviados).toEqual([]);

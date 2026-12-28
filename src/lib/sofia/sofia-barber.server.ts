@@ -3,6 +3,7 @@ import { horariosAConferir } from "@/lib/horario/horario-a-conferir.server";
 import { textoDoPreco, valorEfetivo, type ValorDoServico } from "@/lib/agenda/valor-do-servico";
 import { INSTABILIDADE_DA_SOFIA } from "@/lib/atendimento/mensagens-whatsapp";
 import { RESPOSTA } from "@/lib/atendimento/finalidade-do-envio";
+import { numeroBloqueado } from "@/lib/atendimento/numero-bloqueado.server";
 import { FILTRO_LIBERA_HORARIO } from "@/lib/estados-agendamento";
 import { formatDateLocal, formatDateTimeLocal, formatTimeLocal } from "@/lib/comum/datetime";
 import { avisoDoFuso } from "@/lib/loja/fuso-da-loja";
@@ -308,6 +309,10 @@ export async function sofiaBarberReply(
   if (c.assigned_to) return { ok: false, skipped: PULO_COM_A_EQUIPE };
   if (c.status === "closed" || c.status === "archived")
     return { ok: false, skipped: "conv_closed" };
+  // número bloqueado (3436): quem responde é a equipe. A fila pode ter guardado a mensagem antes do bloqueio
+  const bloqueado = await numeroBloqueado(supabaseAdmin, shopId, c.phone);
+  if (bloqueado === null) return { ok: false, skipped: PULO_TETO_INDISPONIVEL };
+  if (bloqueado) return { ok: false, skipped: "numero_bloqueado" };
   // F23 (20261124002390): vínculo antigo com a ficha só vale se o número não
   // for ambíguo com uma ficha estrangeira de mesmos dígitos (conversa antiga
   // com 55 posto por tamanho); ambíguo, sai e a Sofia segue sem ficha. Todo

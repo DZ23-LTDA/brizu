@@ -12,6 +12,7 @@
  * 5. Idempotency key per conversation/operation
  */
 
+import { NUMERO_BLOQUEADO } from "@/lib/atendimento/mensagens-whatsapp";
 import { liberaHorario } from "@/lib/estados-agendamento";
 import { comoUuid, createBooking, type BookingResult } from "./booking-core.server";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
@@ -494,14 +495,20 @@ async function executarPedido(
     // dígitos. O banco não agendou nem criou ficha e já passou a conversa para o
     // atendimento humano; o cliente recebe uma resposta neutra, sem saber que
     // existe outra ficha
-    if (result.error === "book_failed" && result.rawError === "telefone_ambiguo") {
-      logEvent("whatsapp_booking_handoff", { reason: "telefone_ambiguo" });
+    // o teto de horários do número (3436) também já passou a conversa para a equipe
+    if (
+      result.error === "book_failed" &&
+      (result.rawError === "telefone_ambiguo" || result.rawError === "limite_do_numero")
+    ) {
+      logEvent("whatsapp_booking_handoff", { reason: result.rawError });
       return {
         ok: false,
         error: "handoff_to_team",
         message: MENSAGEM_ENCAMINHADO_PARA_EQUIPE,
       };
     }
+    if (result.error === "book_failed" && result.rawError === "numero_bloqueado")
+      return { ok: false, error: "validation_error", message: NUMERO_BLOQUEADO };
     // ambíguo, mas a conversa não ficou marcada no Atendimento (apagada, de
     // outra loja): não promete a equipe
     if (result.error === "book_failed" && result.rawError === "telefone_ambiguo_sem_conversa") {
@@ -844,6 +851,8 @@ const RECUSA_DA_LOJA = new Set([
   // todo profissional (nenhum agenda)
   "telefone_ambiguo",
   "telefone_ambiguo_sem_conversa",
+  "limite_do_numero",
+  "numero_bloqueado",
 ]);
 
 function ocupadoOuSemConferir(r: BookingResult): boolean {

@@ -13,11 +13,12 @@ const m = vi.hoisted(() => ({
   consultas: [] as Array<{ tabela: string; filtros: string[] }>,
   pedidos: [] as unknown[],
   naoLidas: 0,
-  avisosDoTeto: 0,
+  avisos: [] as Array<{ tipo: string; criado_em: string }>,
   falhar: false,
   loja: "s1",
   faixas: [] as Array<[string, string]>,
   falharSino: false,
+  falharAvisos: false,
 }));
 
 vi.mock("sonner", () => ({ toast: m.toast }));
@@ -34,7 +35,9 @@ vi.mock("@/lib/atendimento/conversation-handoff.functions", () => ({
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
 vi.mock("@tanstack/react-router", () => ({
-  Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
+  Link: ({ children, to, search }: { children: React.ReactNode; to: string; search?: object }) => (
+    <a href={search ? `${to}?${new URLSearchParams({ ...search })}` : to}>{children}</a>
+  ),
 }));
 vi.mock("@/integrations/supabase/client", () => {
   function from(tabela: string) {
@@ -81,11 +84,7 @@ vi.mock("@/integrations/supabase/client", () => {
           : m.falharSino && registro.filtros.includes("unread_count")
             ? { count: null, data: null, error: { message: "rede fora" } }
             : {
-                count: registro.filtros.includes("unread_count")
-                  ? m.naoLidas
-                  : tabela === "platform_notifications"
-                    ? m.avisosDoTeto
-                    : 0,
+                count: registro.filtros.includes("unread_count") ? m.naoLidas : 0,
                 data: [],
                 error: null,
               },
@@ -96,6 +95,10 @@ vi.mock("@/integrations/supabase/client", () => {
   return {
     supabase: {
       from,
+      rpc: async (nome: string) =>
+        nome === "brizu_avisos_do_sino" && !m.falharAvisos
+          ? { data: m.avisos, error: null }
+          : { data: null, error: { message: "rede fora" } },
       channel: () => canal,
       removeChannel: () => undefined,
       auth: { getUser: async () => ({ data: { user: null } }) },
@@ -105,6 +108,11 @@ vi.mock("@/integrations/supabase/client", () => {
 
 import { HumanAlertCenter } from "@/components/human-alert-center";
 import { NotificationCenter } from "@/components/notification-center";
+
+const aviso = (tipo: string, criado = new Date()) => ({
+  tipo,
+  criado_em: criado.toISOString(),
+});
 
 function montarPainel(qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   const tela = render(
@@ -121,7 +129,8 @@ describe("central única de atendimento humano", () => {
     m.consultas.length = 0;
     localStorage.clear();
     m.naoLidas = 0;
-    m.avisosDoTeto = 0;
+    m.avisos = [];
+    m.falharAvisos = false;
     m.falhar = false;
     m.loja = "s1";
     m.falharSino = false;
@@ -190,11 +199,80 @@ describe("central única de atendimento humano", () => {
   });
 
   it("teto do mês da Sofia aparece no sino, com o caminho para a equipe responder", async () => {
-    m.avisosDoTeto = 1;
+    m.avisos = [aviso("sofia.teto_do_mes")];
     montarPainel();
     fireEvent.click(await screen.findByRole("button", { name: "Notificações 1" }));
     expect(await screen.findByText("A Sofia atingiu o limite do mês")).toBeTruthy();
     expect(screen.getByText("As conversas vão para a equipe responder")).toBeTruthy();
+  });
+
+  it("Sofia sem contatos novos: diz quem continua atendido e leva às conversas que esperam", async () => {
+    m.avisos = [aviso("sofia.sem_contatos_novos")];
+    montarPainel();
+    fireEvent.click(await screen.findByRole("button", { name: "Notificações 1" }));
+    const linha = (
+      await screen.findByText("A Sofia parou de responder contatos novos até o fim do mês")
+    ).closest("a");
+    expect(linha?.textContent).toContain(
+      "Quem já é cliente continua sendo atendido por ela. As conversas novas estão chegando para a equipe.",
+    );
+    expect(linha?.getAttribute("href")).toBe("/admin/atendimento?aba=fila");
+  });
+
+  it("acabaram só os áudios: diz que por texto a Sofia continua", async () => {
+    m.avisos = [aviso("sofia.sem_audios")];
+    montarPainel();
+    fireEvent.click(await screen.findByRole("button", { name: "Notificações 1" }));
+    expect(await screen.findByText("A Sofia parou de ouvir áudios até o fim do mês")).toBeTruthy();
+    expect(screen.getByText(/^Por texto ela continua respondendo\./)).toBeTruthy();
+    expect(screen.queryByText("A Sofia atingiu o limite do mês")).toBeNull();
+  });
+
+  it("acabou o limite inteiro: fica só esse aviso, porque os parciais deixaram de ser verdade", async () => {
+    m.avisos = [
+      aviso("sofia.sem_contatos_novos"),
+      aviso("sofia.sem_audios"),
+      aviso("sofia.teto_do_mes"),
+    ];
+    montarPainel();
+    fireEvent.click(await screen.findByRole("button", { name: "Notificações 1" }));
+    expect(await screen.findByText("A Sofia atingiu o limite do mês")).toBeTruthy();
+    expect(screen.queryByText(/contatos novos|ouvir áudios/)).toBeNull();
+  });
+
+  it("muitas reservas sem conta: aparece no sino e leva para a cobrança de sinal", async () => {
+    m.avisos = [aviso("reserva.muitas_sem_conta")];
+    montarPainel();
+    fireEvent.click(await screen.findByRole("button", { name: "Notificações 1" }));
+    const linha = (await screen.findByText("Muitas reservas em pouco tempo")).closest("a");
+    expect(linha?.getAttribute("href")).toBe("/admin/configuracoes/recebimentos");
+  });
+
+  it("limite da Sofia sai do sino na virada do mês", async () => {
+    const mesPassado = new Date(Date.now() - 32 * 24 * 60 * 60_000);
+    m.avisos = [
+      aviso("sofia.teto_do_mes", mesPassado),
+      aviso("sofia.sem_contatos_novos", mesPassado),
+      aviso("sofia.sem_audios", mesPassado),
+    ];
+    const { qc } = montarPainel();
+    await waitFor(() =>
+      expect(qc.getQueryData(["notif-avisos", "s1", "u1"])).toEqual({
+        sofiaNoTeto: false,
+        sofiaSemContatosNovos: false,
+        sofiaSemAudios: false,
+        muitaReserva: false,
+      }),
+    );
+    expect(screen.getByRole("button", { name: "Notificações" })).toBeTruthy();
+  });
+
+  it("não deu para ler os avisos: o sino diz, em vez de parecer vazio", async () => {
+    m.falharAvisos = true;
+    montarPainel();
+    expect(
+      await screen.findByText("Não foi possível verificar todas as notificações agora."),
+    ).toBeTruthy();
   });
 
   it("conversa arquivada com pedido humano não vira alerta", async () => {

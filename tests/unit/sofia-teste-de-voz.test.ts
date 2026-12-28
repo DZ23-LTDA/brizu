@@ -146,6 +146,7 @@ function montar(voz: Record<string, unknown> = {}, erros?: Record<string, { mess
       erros,
       rpc: {
         rate_limit_check: () => [{ allowed: true, current_count: 1, retry_after: 0 }],
+        brizu_numero_bloqueado: () => ({ data: false, error: null }),
         brizu_recurso_liberado: (a) => ({
           data: (a as { _feature: string })._feature === "whatsapp" || e.comAgenda,
           error: null,

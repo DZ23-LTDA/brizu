@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { CalendarCheck, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { NUMERO_BLOQUEADO } from "@/lib/atendimento/mensagens-whatsapp";
 import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { cancelarAcaoSofiaFn, confirmarAcaoSofia } from "@/lib/sofia/sofia-acao-agenda.functions";
 import { TEXTOS_DO_PAGO } from "@/lib/financeiro/pago-no-cancelamento";
@@ -31,6 +32,7 @@ const MOTIVOS: Record<string, string> = {
   pedido_alterado: "O pedido da prévia não confere. Nada foi feito.",
   confirmacao_indisponivel: "Não foi possível confirmar agora. Nada foi feito.",
   plano_sem_agenda: "A agenda pela Sofia é do plano pago.",
+  numero_bloqueado: NUMERO_BLOQUEADO,
   slot_taken: "Esse horário acabou de ficar indisponível. Peça à Sofia outro horário.",
   blocked: "Esse horário está bloqueado. Peça à Sofia outro horário.",
   // reserva viva do pagamento online (20261124002310); a prévia não traz a validade

@@ -71,6 +71,17 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("SinalViaPix", () => {
+  it("em Recebimentos, a ajuda com reservas falsas aparece até para quem não muda o sinal", async () => {
+    estado.falhaLeitura = "forbidden";
+    renderizar("recebimentos");
+    expect(await screen.findByText("Só o dono da empresa vê e altera o sinal.")).toBeTruthy();
+    expect(screen.getByText("Estou recebendo reservas falsas. O que fazer?")).toBeTruthy();
+    cleanup();
+    renderizar("configurar");
+    await screen.findByText("Só o dono da empresa vê e altera o sinal.");
+    expect(screen.queryByText(/reservas falsas/)).toBeNull();
+  });
+
   it("desligado: 1 clique liga o sinal de 30% via Pix", async () => {
     renderizar();
     const botao = await screen.findByRole("button", { name: "Cobrar sinal de 30% via Pix" });

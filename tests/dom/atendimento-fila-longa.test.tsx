@@ -11,14 +11,16 @@ import { bancoDeConversas, type ConversaFalsa } from "../support/conversas-falsa
 
 const mocks = vi.hoisted(() => ({
   loja: { id: "loja-a", timezone: "America/Sao_Paulo" },
+  busca: {} as { aba?: "fila" },
+  navegar: vi.fn(),
   banco: null as null | ReturnType<typeof import("../support/conversas-falsas").bancoDeConversas>,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: Record<string, unknown>) => ({
     options: opcoes,
-    useSearch: () => ({}),
-    useNavigate: () => vi.fn(),
+    useSearch: () => mocks.busca,
+    useNavigate: () => mocks.navegar,
   }),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: () => vi.fn() }));
@@ -110,12 +112,44 @@ beforeEach(() => {
   vi.setSystemTime(AGORA);
   Element.prototype.scrollIntoView = () => {};
   mocks.loja = { id: "loja-a", timezone: "America/Sao_Paulo" };
+  mocks.busca = {};
+  mocks.navegar.mockClear();
   mocks.banco = bancoDeConversas();
   mocks.banco.linhas = Array.from({ length: 450 }, (_, i) => conversa(i + 1));
 });
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+});
+
+describe("Atendimento aberto pelo aviso do sino", () => {
+  const selecionada = () => screen.getByRole("tab", { selected: true }).textContent;
+
+  it("abre nas conversas que ninguém assumiu; trocar de aba limpa o endereço", async () => {
+    mocks.banco!.linhas = [conversa(1), { ...conversa(2), assigned_to: "user-1" }];
+    mocks.busca = { aba: "fila" };
+    montar();
+    await assentar();
+    expect(selecionada()).toBe("Fila (1)");
+    expect(screen.getByText("Contato 001")).toBeTruthy();
+    expect(screen.queryByText("Contato 002")).toBeNull();
+
+    aba("Todos (2)");
+    await assentar();
+    expect(selecionada()).toBe("Todos (2)");
+    const { search } = mocks.navegar.mock.calls[0]![0];
+    expect(search({ aba: "fila", conversation: "c" })).toEqual({ conversation: "c" });
+  });
+
+  it("com a tela já aberta em Todos, o aviso leva para a fila", async () => {
+    const { rerender } = montar();
+    await assentar();
+    expect(selecionada()).toContain("Todos");
+    mocks.busca = { aba: "fila" };
+    rerender();
+    await assentar();
+    expect(selecionada()).toContain("Fila");
+  });
 });
 
 describe("Atendimento: fila com mais de 200 conversas", () => {

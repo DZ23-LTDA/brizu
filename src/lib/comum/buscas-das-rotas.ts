@@ -51,9 +51,15 @@ export const buscaDoContato = esquemaDeBusca((b) =>
   ),
 );
 
-/** /admin/atendimento: conversa aberta, como UUID. */
+/** /admin/atendimento: conversa aberta, como UUID; `aba=fila` abre nas que ninguém assumiu. */
 export const buscaDoAtendimento = esquemaDeBusca((b) =>
-  semAusentes({ conversation: uuidOpcional("conversation", b.conversation) }, b),
+  semAusentes(
+    {
+      conversation: uuidOpcional("conversation", b.conversation),
+      aba: opcaoOpcional("aba", b.aba, ["fila"]),
+    },
+    b,
+  ),
 );
 
 /** /platform/entrar-na-conta: a pessoa ou o estabelecimento, como UUID; fora disso vira ausente. */

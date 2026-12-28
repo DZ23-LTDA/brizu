@@ -1,3 +1,5 @@
+import { numeroBloqueado } from "@/lib/atendimento/numero-bloqueado.server";
+
 /**
  * A fila da Sofia guarda só identificadores (R64-C). A central externa (desligada por padrão) espera o evento da Evolution:
  * ele é remontado do banco na hora do envio, só com o texto, o telefone e o nome. Mídia não vai (áudio vai como a transcrição
@@ -6,7 +8,7 @@
 export async function eventoDaCentral(
   item: { shop_id: string; conversation_id: string; message_id: string },
   payload: Record<string, unknown>,
-): Promise<Record<string, unknown> | null> {
+): Promise<Record<string, unknown> | "numero_bloqueado" | null> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const [mensagem, conversa] = await Promise.all([
     supabaseAdmin
@@ -27,6 +29,9 @@ export async function eventoDaCentral(
   if (mensagem.error || conversa.error || !mensagem.data || !conversa.data) return null;
   // sem o id do provedor ou o telefone o evento sairia inválido, depois de gastar a reserva
   if (!mensagem.data.external_id || !conversa.data.phone) return null;
+  // número bloqueado (3436) também não gasta a IA da central; sem resposta do banco, a fila tenta de novo
+  const bloqueado = await numeroBloqueado(supabaseAdmin, item.shop_id, conversa.data.phone);
+  if (bloqueado !== false) return bloqueado ? "numero_bloqueado" : null;
   return {
     event: "messages.upsert",
     instance: payload.instance,

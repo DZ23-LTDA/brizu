@@ -38,6 +38,7 @@ vi.mock("@/lib/atendimento/evolution.server", async (original) => ({
 let saida: { data: unknown; error: unknown } = { data: null, error: null };
 let aConferir = false;
 let erroAoConferir = false;
+let bloqueado: boolean | null = false;
 const enviarPeloHub = vi.fn(async (_entrada: unknown) => ({ id: "prov-1", status: "sent" }));
 vi.mock("@/lib/atendimento/whatsapp-hub.server", () => ({
   sendText: (entrada: unknown) => enviarPeloHub(entrada),
@@ -111,6 +112,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
           return erroAoConferir
             ? { data: null, error: { message: "caiu" } }
             : { data: aConferir, error: null };
+        if (name === "brizu_numero_bloqueado") return { data: bloqueado, error: null };
         if (name === "brizu_sair_das_ofertas") return saida;
         if (name === "brizu_recurso_liberado") return { data: planoComWhatsApp, error: null };
         if (name === "persist_whatsapp_message_with_sofia_outbox") {
@@ -477,11 +479,53 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
   const aviso =
     "Pronto. Barbearia Azul não vai mais te mandar ofertas. Os avisos dos seus horários continuam.";
 
+  describe("número bloqueado pelo estabelecimento", () => {
+    beforeEach(() => {
+      bloqueado = true;
+    });
+    afterEach(() => {
+      bloqueado = false;
+    });
+
+    it.each(["quero marcar um corte", "quero falar com um atendente"])(
+      "%s: a mensagem é guardada, sem Sofia, sem chamado e sem resposta automática",
+      async (texto) => {
+        await receber(texto);
+        const gravada = rpcCalls.find(
+          (c) => c.name === "persist_whatsapp_message_with_sofia_outbox",
+        );
+        expect(gravada!.params.p_body).toBe(texto);
+        expect(chaveDaSofia()).toBeNull();
+        expect(updateCalls.filter((u) => "human_requested" in u.patch)).toEqual([]);
+        expect(writeCalls.filter((c) => c.table === "platform_notifications")).toEqual([]);
+        expect(enviar).not.toHaveBeenCalled();
+      },
+    );
+
+    it("SAIR continua valendo, e a presença do horário já marcado também", async () => {
+      saida = saiu;
+      await receber("Sair");
+      expect(rpcCalls.map((c) => c.name)).toContain("brizu_sair_das_ofertas");
+      presenca = confirmado;
+      await receber("1");
+      expect(rpcCalls.map((c) => c.name)).toContain("brizu_confirmar_presenca");
+    });
+
+    it.each([true, null])("áudio não é transcrito (bloqueado = %s)", async (valor) => {
+      bloqueado = valor;
+      mockShop = { id: "shop-1", ai_auto_reply_enabled: true };
+      mensagemGravada = null;
+      await receber("", { message: { audioMessage: { mimetype: "audio/ogg" } } });
+      expect(transcrever).not.toHaveBeenCalled();
+      expect(chaveDaSofia()).toBe(valor ? null : "evolution:dz23_shop1:ext-9");
+    });
+  });
+
   it("SAIR: registra a recusa, confirma uma vez e não chama a Sofia", async () => {
     saida = saiu;
     enviarPeloHub.mockClear();
     await receber("Sair!");
-    expect(rpcCalls[0]).toEqual({
+    expect(rpcCalls.find((c) => c.name === "brizu_sair_das_ofertas")).toEqual({
       name: "brizu_sair_das_ofertas",
       params: { _shop_id: "shop-1", _telefone: "5561999990000" },
     });
