@@ -41,12 +41,16 @@ INSERT INTO auth.users (id, email) VALUES (pg_temp.id(1), 'dona-3535@teste.inval
 INSERT INTO public.shops (ramos, id, owner_id, name, slug)
 VALUES (ARRAY['barbearia'], pg_temp.id(10), pg_temp.id(1), 'Prova 3535', 'prova-3535');
 INSERT INTO public.clients (id, shop_id, name, phone) VALUES (pg_temp.id(20), pg_temp.id(10), 'Prova 3535', '61981113535');
+INSERT INTO public.professionals (id, shop_id, name) VALUES (pg_temp.id(31), pg_temp.id(10), 'Prova');
+INSERT INTO public.services (id, shop_id, name) VALUES (pg_temp.id(32), pg_temp.id(10), 'Prova');
 INSERT INTO public.appointments (id, shop_id, professional_id, service_id, client_id, starts_at, ends_at, status) VALUES
   (pg_temp.id(30), pg_temp.id(10), pg_temp.id(31), pg_temp.id(32), pg_temp.id(20),
    now() + interval '5 days', now() + interval '5 days 1 hour', 'confirmed');
-INSERT INTO public.whatsapp_campaign_recipients (id, shop_id, campaign_id, client_id, status, outbox_event_id)
-VALUES (pg_temp.id(41), pg_temp.id(10), pg_temp.id(40), pg_temp.id(20), 'processing', pg_temp.id(5107)),
-       (pg_temp.id(42), pg_temp.id(10), pg_temp.id(40), pg_temp.id(20), 'sent', pg_temp.id(5108));
+INSERT INTO public.whatsapp_campaigns (id, shop_id, name, message)
+VALUES (pg_temp.id(40), pg_temp.id(10), 'Prova', 'Prova'), (pg_temp.id(43), pg_temp.id(10), 'Prova 2', 'Prova');
+INSERT INTO public.whatsapp_campaign_recipients (id, shop_id, campaign_id, client_id, phone, status, outbox_event_id)
+VALUES (pg_temp.id(41), pg_temp.id(10), pg_temp.id(40), pg_temp.id(20), '5561981113535', 'processing', pg_temp.id(5107)),
+       (pg_temp.id(42), pg_temp.id(10), pg_temp.id(43), pg_temp.id(20), '5561981113535', 'sent', pg_temp.id(5108));
 SET LOCAL session_replication_role = origin;
 
 SELECT pg_temp.envio(101, 91, 'DELIVERED');
@@ -76,11 +80,11 @@ VALUES (pg_temp.id(10), pg_temp.id(5105), 'WHATSAPP_REPLY_REQUESTED', '{"to": "5
 SET LOCAL session_replication_role = replica;
 INSERT INTO public.whatsapp_campaign_delivery_reconciliations
   (shop_id, campaign_id, recipient_id, outbox_event_id, resolution, evidence, resolved_by, created_at)
-VALUES (pg_temp.id(10), pg_temp.id(40), pg_temp.id(42), pg_temp.id(5108), 'sent', 'conferido no aparelho', pg_temp.id(1),
+VALUES (pg_temp.id(10), pg_temp.id(43), pg_temp.id(42), pg_temp.id(5108), 'sent', 'conferido no aparelho', pg_temp.id(1),
   now() - interval '12 months' + interval '1 day');
 INSERT INTO public.whatsapp_campaign_delivery_reconciliations
   (shop_id, campaign_id, recipient_id, outbox_event_id, resolution, provider_reference, evidence, resolved_by, created_at)
-VALUES (pg_temp.id(10), pg_temp.id(40), pg_temp.id(42), pg_temp.id(5108), 'sent', 'wamid.HBgNNTU2MTk4',
+VALUES (pg_temp.id(10), pg_temp.id(43), pg_temp.id(42), pg_temp.id(5108), 'sent', 'wamid.HBgNNTU2MTk4',
   'Falei com Maria no 61981113535', pg_temp.id(1), now() - interval '13 months');
 SET LOCAL session_replication_role = origin;
 
@@ -131,9 +135,9 @@ END $$;
 DO $$
 DECLARE v_pedido uuid;
 BEGIN
-  INSERT INTO public.lgpd_pedidos_titular (shop_id, client_id, loja_nome, prazo_em)
-  VALUES (pg_temp.id(10), pg_temp.id(20), 'Prova 3535', now() + interval '15 days') RETURNING id INTO v_pedido;
-  UPDATE public.appointments SET status = 'cancelled' WHERE id = pg_temp.id(30);
+  INSERT INTO public.lgpd_pedidos_titular (user_id, shop_id, client_id, loja_nome, prazo_em)
+  VALUES (pg_temp.id(1), pg_temp.id(10), pg_temp.id(20), 'Prova 3535', now() + interval '15 days') RETURNING id INTO v_pedido;
+  UPDATE public.appointments SET status = 'canceled' WHERE id = pg_temp.id(30);
   PERFORM pg_temp.confere(public.lgpd_anonimizar_ficha(pg_temp.id(1), v_pedido)->>'situacao' = 'anonimizado',
     'a ficha é anonimizada mesmo sem os eventos');
 END $$;
