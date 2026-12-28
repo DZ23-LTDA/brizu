@@ -43,7 +43,13 @@ export const aceitarConviteDeEquipe = createServerFn({ method: "POST" })
       _token_hash: await sha256Hex(data.token),
       _user_id: context.userId,
     });
-    if (error) throw new Error("Não foi possível aceitar o convite.");
+    if (error)
+      throw new Error(
+        // sem código, a resposta não chegou, e a pessoa pode já ter entrado
+        error.code
+          ? "Não foi possível aceitar o convite. Nada mudou. Tente de novo."
+          : "Não foi possível aceitar o convite.",
+      );
     const r = resposta as { ok: boolean; erro?: string };
     return r.ok ? { ok: true as const } : { ok: false as const, erro: r.erro ?? "" };
   });

@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   cancelar: vi.fn(),
   exclusoes: [] as Array<Record<string, unknown>>,
   linhasApagadas: [{ id: "m1" }] as unknown[],
+  erroAoApagar: null as unknown,
   toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() },
   // a mesma loja em todo render (objeto novo a cada render refaria o carregamento sem parar)
   shop: { id: "shop-a", timezone: "America/Sao_Paulo" },
@@ -64,7 +65,10 @@ vi.mock("@/integrations/supabase/client", () => ({
           select: () => exclusao,
           then: (ok: (v: unknown) => unknown) => {
             mocks.exclusoes.push({ apagou: true });
-            return Promise.resolve({ data: mocks.linhasApagadas, error: null }).then(ok);
+            return Promise.resolve({
+              data: mocks.linhasApagadas,
+              error: mocks.erroAoApagar,
+            }).then(ok);
           },
         };
         return exclusao;
@@ -82,6 +86,7 @@ const dialogo = () => screen.findByRole("alertdialog");
 beforeEach(() => {
   mocks.exclusoes = [];
   mocks.linhasApagadas = [{ id: "m1" }];
+  mocks.erroAoApagar = null;
   mocks.toast.success.mockReset();
   mocks.toast.error.mockReset();
   mocks.convidar.mockReset().mockResolvedValue({ status: "invited" });
@@ -178,6 +183,17 @@ describe("Acessos: nome, contato e papel", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Remover o acesso de Ana Souza" }));
     fireEvent.click(within(await dialogo()).getByRole("button", { name: "Remover acesso" }));
     expect(await within(await dialogo()).findByText(/Nada foi removido/)).toBeInTheDocument();
+    expect(mocks.toast.success).not.toHaveBeenCalled();
+  });
+
+  it("sem o registro na auditoria, ninguém sai, e a dona lê que nada mudou", async () => {
+    const message = "Não foi possível registrar a mudança na equipe. Nada mudou. Tente de novo.";
+    mocks.erroAoApagar = { code: "P0001", details: "23514", message };
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    fireEvent.click(await screen.findByRole("button", { name: "Remover o acesso de Ana Souza" }));
+    fireEvent.click(within(await dialogo()).getByRole("button", { name: "Remover acesso" }));
+    expect(await within(await dialogo()).findByText(message)).toBeInTheDocument();
     expect(mocks.toast.success).not.toHaveBeenCalled();
   });
 

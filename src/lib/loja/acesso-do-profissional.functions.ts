@@ -202,7 +202,9 @@ export const revogarAcessoDoProfissional = createServerFn({ method: "POST" })
       throw new Error(
         error.code === "40001"
           ? "O acesso desta ficha mudou enquanto você revogava. Atualize e confira."
-          : "Não foi possível revogar o acesso.",
+          : error.code
+            ? "Não foi possível revogar o acesso. Nada mudou. Tente de novo."
+            : "Não foi possível revogar o acesso.",
       );
     }
     const removeuDaEmpresa =

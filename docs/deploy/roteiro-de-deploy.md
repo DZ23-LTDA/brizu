@@ -4080,6 +4080,23 @@ dados ou recusar o pedido em Pedidos LGPD das lojas. Com uma pessoa da gestão c
   Ele PARA se a plataforma já respondeu algum pedido. As datas em que a gestão mudou se perdem; ao refazer, valem as da nova
   migração.
 
+### 1.253 A equipe não muda sem registro (migração 003515)
+
+Entrar, sair e mudar de papel na equipe, e trocar a dona, gravam a auditoria na mesma transação. Se o registro falha, a mudança não
+acontece, e a pessoa lê que nada mudou e que pode tentar de novo.
+
+- **Ordem:** antes do app. O app novo troca a dona pela rotina desta migração.
+- **Depois da migração:** o passo 253 do `pos-voo-migracoes.sql` responde "ok".
+- **Antes de abrir ao público**, o resultado esperado é zero. Se der outro número, PARE e avise: "Recriar owner" gravava o e-mail do
+  novo dono, e auditoria não se reescreve sem decisão.
+
+  ```sql
+  select count(*) from public.platform_audit_log where action = 'recovery.recreate_owner' and metadata ? 'email';
+  ```
+
+- **ACL do corte:** muda (uma função nova); o `reconciliar-acl-funcoes.sql` deste commit já a traz.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003515-desfaz-auditoria-da-equipe.sql`. Os registros ficam.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

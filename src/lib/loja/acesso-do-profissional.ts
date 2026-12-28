@@ -30,6 +30,7 @@ export const MENSAGENS_DO_ACESSO: readonly string[] = [
   "Este profissional não tem convite para reenviar.",
   "Este convite já foi aceito.",
   "Não foi possível revogar o acesso.",
+  "Não foi possível revogar o acesso. Nada mudou. Tente de novo.",
   "Não foi possível cancelar o convite.",
   "Muitos convites em pouco tempo. Tente de novo mais tarde.",
 ];

@@ -233,6 +233,8 @@ BEGIN
   UPDATE public.clients SET user_id = NULL
    WHERE user_id = ANY (v_contas) AND shop_id IN (v_loja, v_loja_15a);
   DELETE FROM auth.users WHERE id = ANY (v_contas);
+  -- a entrada destas contas de teste na equipe também foi registrada (20261124003515)
+  DELETE FROM public.platform_audit_log WHERE target_user_id = ANY (v_contas) AND action LIKE 'equipe.%';
 
   -- nada da loja vazia nem dos acréscimos em nenhuma dessas tabelas, nem a conta
   FOR t IN

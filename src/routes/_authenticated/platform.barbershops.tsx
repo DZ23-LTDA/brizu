@@ -51,7 +51,6 @@ import {
 import { PLANOS_ANTIGOS, TIERS } from "@/lib/financeiro/billing/catalog";
 import { rotulo, PLANO, SITUACAO_DO_PLANO } from "@/lib/comum/rotulos";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
-import { avisarFeito } from "@/lib/plataforma/avisar-feito";
 
 export const Route = createFileRoute("/_authenticated/platform/barbershops")({
   component: BarbershopsPage,
@@ -158,8 +157,8 @@ function BarbershopsPage() {
   const mOwner = useMutation({
     mutationFn: (p: { shop_id: string; new_owner_id: string; reason: string }) =>
       changeOwnerFn({ data: p }),
-    onSuccess: (r) => {
-      avisarFeito("Dono do estabelecimento trocado", r.registrado);
+    onSuccess: () => {
+      toast.success("Dono do estabelecimento trocado");
       setOwnerDlg(null);
       setOwnerForm({ new_owner_id: "", reason: "" });
       invalidate();

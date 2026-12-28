@@ -33,6 +33,11 @@ export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: bool
   "recovery.recreate_owner": { rotulo: "Dono recuperado", sensivel: true },
   "recovery.fix_roles": { rotulo: "Funções corrigidas", sensivel: true },
   "recovery.reset_flags": { rotulo: "Opções restauradas ao padrão", sensivel: true },
+  "equipe.entrou": { rotulo: "Entrou na equipe", sensivel: false },
+  "equipe.saiu": { rotulo: "Saiu da equipe", sensivel: false },
+  "equipe.papel_mudou": { rotulo: "Mudou de papel na equipe", sensivel: false },
+  "equipe.posse_passou": { rotulo: "A posse passou para outra pessoa", sensivel: true },
+  "equipe.historico_comecou": { rotulo: "O histórico da equipe começou", sensivel: false },
   "shop.change_owner": { rotulo: "Dono do estabelecimento trocado", sensivel: true },
   // só em registros antigos: a exclusão pela plataforma saiu, e o que já aconteceu continua aparecendo
   "shop.delete": { rotulo: "Exclusão de estabelecimento", sensivel: true },
@@ -137,6 +142,8 @@ export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: bool
 export const ACOES_SENSIVEIS = Object.keys(ACOES_DA_AUDITORIA).filter(
   (a) => ACOES_DA_AUDITORIA[a].sensivel,
 );
+
+export const SEM_AUTOR = "Sem autor identificado";
 
 /** Nome para a tela; ação antiga, fora da lista, aparece como foi gravada. */
 export const rotuloDaAcao = (acao: string) => ACOES_DA_AUDITORIA[acao]?.rotulo ?? acao;

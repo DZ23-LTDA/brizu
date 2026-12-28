@@ -208,6 +208,7 @@ BEGIN
   PERFORM pg_temp.confere(pg_temp.conta(format('SELECT count(*) FROM public.no_show_rules WHERE shop_id = %L', v_loja)) = 1, 'regra de falta');
   PERFORM pg_temp.confere(pg_temp.conta(format('SELECT count(*) FROM public.feature_flags WHERE shop_id = %L', v_loja)) = 2, 'módulos');
   PERFORM pg_temp.confere(pg_temp.conta(format('SELECT count(*) FROM public.platform_audit_log WHERE target_shop_id = %L AND action = ''shop.create_wizard''', v_loja)) = 1, 'auditoria');
+  PERFORM pg_temp.confere(pg_temp.conta(format('SELECT count(*) FROM public.platform_audit_log WHERE target_shop_id = %L AND action = ''equipe.entrou'' AND actor_id = %L AND target_user_id = %L', v_loja, pg_temp.id('admin'), pg_temp.id('dono'))) = 1, 'entrada na equipe com quem criou');
   PERFORM pg_temp.confere(pg_temp.conta(format('SELECT count(*) FROM public.user_roles WHERE user_id = %L AND role = ''owner''', pg_temp.id('dono'))) = 1, 'papel owner');
   PERFORM pg_temp.confere(pg_temp.conta(format('SELECT count(*) FROM public.shops WHERE id = %L AND plan_status = ''trialing'' AND trial_ends_at > now() AND marketplace_visible', v_loja)) = 1, 'plano em teste');
   -- nasce com os ramos do pedido, esperando a dona confirmar (20261124003451)

@@ -105,4 +105,13 @@ describe("sair da equipe", () => {
     expect(await screen.findByText(/Transfira para outra pessoa antes de sair/)).toBeTruthy();
     expect(m.rpc).toHaveBeenCalledWith("brizu_sair_da_equipe", { _shop_id: "loja-1" });
   });
+
+  it("sem o registro, a saída não acontece, e a pessoa lê que nada mudou", async () => {
+    const message = "Não foi possível registrar a mudança na equipe. Nada mudou. Tente de novo.";
+    m.rpc.mockResolvedValue({ data: null, error: { code: "P0001", details: "23514", message } });
+    mostrar(<CartaoSairDaEquipe tela="professional" />);
+    await userEvent.click(screen.getByRole("button", { name: "Sair da equipe" }));
+    await userEvent.click(screen.getByRole("button", { name: "Sair da equipe" }));
+    expect(await screen.findByText(message)).toBeTruthy();
+  });
 });

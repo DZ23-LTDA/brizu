@@ -169,6 +169,8 @@ DO $$ DECLARE c record; BEGIN
   END LOOP;
 END $$;
 RESET SESSION AUTHORIZATION;
+SELECT pg_temp.confere('quem reivindica é quem entra', string_agg(a.action || ':' || (a.actor_id = a.target_user_id), ' '), 'equipe.entrou:true equipe.entrou:true')
+  FROM public.platform_audit_log a JOIN public.shops s ON s.id = a.target_shop_id WHERE s.slug IN ('prova-3340-reiv1', 'prova-3340-reiv2');
 SELECT pg_temp.confere('reivindicação de quem já usou', pg_temp.teste('reiv1'), 'sem teste');
 SELECT pg_temp.confere('reivindicação de quem não usou', pg_temp.teste('reiv2'), 'com teste');
 SELECT pg_temp.confere('equipe do cadastro', string_agg(s.slug || '=' || p.name || ':' || p.active, ' ' ORDER BY s.slug, p.name),

@@ -413,7 +413,12 @@ describe("revogarAcessoDoProfissional", () => {
     banco.rpcErro = true;
     await expect(
       chamar(revogarAcessoDoProfissional, { shopId: LOJA, professionalId: PRO }),
-    ).rejects.toThrow(/Não foi possível revogar/);
+    ).rejects.toThrow(/^Não foi possível revogar o acesso\.$/);
+    // com código, o banco respondeu e desfez tudo: aí se pode dizer que nada mudou
+    banco.rpcCodigo = "P0001";
+    await expect(
+      chamar(revogarAcessoDoProfissional, { shopId: LOJA, professionalId: PRO }),
+    ).rejects.toThrow("Não foi possível revogar o acesso. Nada mudou. Tente de novo.");
   });
 
   it("convite ainda não aceito: cancela o convite, e só ele", async () => {

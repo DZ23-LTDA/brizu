@@ -3126,3 +3126,25 @@ select case
       from (select to_regprocedure(n)::oid as f
               from unnest(array['public.lgpd_plataforma_abrir_pedido(uuid,uuid)', 'public.lgpd_plataforma_atender(uuid,uuid,text,text,text,text)']) n) x
   ) passo252;
+
+-- 253) TRAVA: a mudança na equipe e a troca de dona gravam a auditoria juntas (20261124003515, roteiro item 1.253). Dá ERRO se
+--      falta um dos dois gatilhos ou a marca de quando o histórico começou, se a API executa a rotina da troca, ou se um dos cinco caminhos pelo servidor não
+--      informa quem fez. Tudo certo = uma linha "ok".
+select case
+         when gatilhos = 2 and comecou > 0 and rotina = 1 and abertas = 0 and informam = 5 then 'ok: a equipe não muda sem registro'
+         else ('BLOQUEADOR auditoria da equipe: gatilhos=' || gatilhos || ' comecou=' || comecou || ' rotina=' || rotina || ' abertas=' || abertas || ' informam=' || informam)::int::text
+       end as resultado
+  from (
+    select (select count(*) from pg_trigger t where t.tgenabled = 'O' and t.tgfoid = to_regprocedure('private.brizu_auditar_equipe()')
+               and (t.tgname, t.tgrelid) in (('zz_auditar_equipe', 'public.shop_members'::regclass), ('zz_auditar_posse', 'public.shops'::regclass))) as gatilhos,
+           (select count(*) from public.platform_audit_log a where a.action = 'equipe.historico_comecou' and a.target_shop_id is null) as comecou,
+           count(f) as rotina,
+           count(f) filter (where has_function_privilege('anon', f, 'EXECUTE') or has_function_privilege('authenticated', f, 'EXECUTE')
+                               or not has_function_privilege('service_role', f, 'EXECUTE')) as abertas,
+           (select count(*) from pg_proc p
+             where p.oid in (to_regprocedure('public.brizu_aceitar_convite_de_equipe(text,uuid)'), to_regprocedure('public.redeem_shop_claim_invite(text,uuid,text[])'),
+                             to_regprocedure('public.revogar_acesso_do_profissional(uuid,uuid,uuid,uuid)'), to_regprocedure('public.redeem_pre_registration_claim(text,uuid,text[])'),
+                             to_regprocedure('public.brizu_plataforma_concluir_loja(uuid,uuid,uuid)'))
+               and p.prosrc like '%brizu.ator_da_equipe%') as informam
+      from (select to_regprocedure('public.brizu_plataforma_trocar_dona(uuid,uuid,uuid,uuid,text,text,text,text,text)')::oid as f) x
+  ) passo253;

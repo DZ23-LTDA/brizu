@@ -255,31 +255,15 @@ export const platformRecoveryRecreateOwner = createServerFn({ method: "POST" })
       );
     }
     const { trocarDonaDaLoja } = await import("@/lib/plataforma/trocar-dona.server");
-    const { anterior } = await trocarDonaDaLoja(supabaseAdmin, data.shop_id, ownerId);
-
-    // o papel só depois da troca confirmada: se a troca falhar, ninguém fica com papel de dono sem loja
-    const papel = await supabaseAdmin
-      .from("user_roles")
-      .upsert(
-        { user_id: ownerId, role: "owner" },
-        { onConflict: "user_id,role", ignoreDuplicates: true },
-      );
-
-    const registrado = await logPlatformAudit({
-      action: "recovery.recreate_owner",
-      actor_id: context.userId,
-      target_shop_id: data.shop_id,
-      target_user_id: ownerId,
-      metadata: { email: data.email, from: anterior, papel_gravado: !papel.error },
+    // a função Dono entra na conta pelo gatilho de shops, na mesma transação da troca
+    await trocarDonaDaLoja(supabaseAdmin, {
+      ator: context.userId,
+      atorEmail: (context.claims as { email?: string } | null)?.email ?? null,
+      shopId: data.shop_id,
+      novaDonaId: ownerId,
+      caminho: "recuperar",
     });
-    return {
-      ok: true,
-      registrado,
-      owner_id: ownerId,
-      aviso: papel.error
-        ? "O estabelecimento já está com o novo dono, mas a função Dono não foi gravada na conta. Abra a pessoa em Usuários e conceda a função Dono."
-        : null,
-    };
+    return { ok: true, owner_id: ownerId };
   });
 
 export const platformRecoveryResetFlags = createServerFn({ method: "POST" })

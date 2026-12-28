@@ -77,12 +77,13 @@ apagar_sobras() {
           (coalesce(motivo, '') = 'corrida' and coalesce(email, '') ~ '^exc-[1-3]@teste\\.invalid\$')
        or (status = 'concluida' and coalesce(email, '') = '' and coalesce(motivo, '') = '')))")
   [ "$PEDIDOS_ALHEIOS" = "0" ] || { echo "AVISO: há pedido com id desta prova que não é dela; nada apagado"; return 1; }
-  apagar_e_conferir "delete from public.platform_audit_log where target_user_id in ($USUARIOS)
-       or metadata ->> 'pedido_id' in ($PEDIDOS);
-    delete from public.account_deletion_requests where id in ($PEDIDOS);
+  # a auditoria por último: tirar alguém da equipe também a grava (20261124003515)
+  apagar_e_conferir "delete from public.account_deletion_requests where id in ($PEDIDOS);
     delete from public.shop_members where user_id in ($USUARIOS);
     delete from public.shops where slug='$SLUG' and owner_id='$DONO';
-    delete from auth.users where id in ($USUARIOS);" \
+    delete from auth.users where id in ($USUARIOS);
+    delete from public.platform_audit_log where target_user_id in ($USUARIOS)
+       or metadata ->> 'pedido_id' in ($PEDIDOS);" \
     "$CONTAR_MARCADOR + (select count(*) from pg_stat_activity where $SESSOES_DA_PROVA
         and not $(registrada_desta) and pid <> pg_backend_pid())"
 }

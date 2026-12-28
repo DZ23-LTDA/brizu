@@ -5,7 +5,7 @@ import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
-import { rotuloDaAcao } from "@/lib/plataforma/acoes-da-auditoria";
+import { rotuloDaAcao, SEM_AUTOR } from "@/lib/plataforma/acoes-da-auditoria";
 import { platformSecurityOverview } from "@/lib/plataforma/platform-ops.functions";
 
 export const Route = createFileRoute("/_authenticated/platform/security")({
@@ -111,7 +111,9 @@ function SecurityPage() {
               <span className="text-muted-foreground">
                 {new Date(e.created_at).toLocaleString()}
               </span>
-              <span className="ml-auto font-mono">{e.actor_email ?? e.actor_id?.slice(0, 8)}</span>
+              <span className="ml-auto font-mono">
+                {e.actor_email ?? e.actor_id?.slice(0, 8) ?? SEM_AUTOR}
+              </span>
               {e.ip_address && <span className="text-muted-foreground">· {e.ip_address}</span>}
             </div>
           ))}

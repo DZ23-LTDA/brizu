@@ -34,6 +34,9 @@ vi.mock("@tanstack/react-start", () => ({
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
 vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
+vi.mock("@/lib/plataforma/origem-do-pedido.server", () => ({
+  origemDoPedido: () => ({ ip: null, navegador: null }),
+}));
 vi.mock("@/lib/plataforma/platform-audit.server", () => ({ logPlatformAudit: vi.fn() }));
 vi.mock("@/lib/plataforma/platform-auth.server", () => ({
   assertSuperAdmin: async () => {
@@ -66,6 +69,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
         const c = banco.contas.find((x) => x.email === e);
         return Promise.resolve({ data: c?.id ?? null, error: null });
       }
+      if (nome === "brizu_plataforma_trocar_dona")
+        return Promise.resolve({ data: "trocada", error: null });
       return Promise.resolve({ data: null, error: null });
     },
     auth: {
@@ -138,7 +143,7 @@ describe("recuperação do dono pela plataforma (platformRecoveryRecreateOwner)"
 
   it("conta existente (a 1.200): vira a dona, sem convite novo", async () => {
     const r = await recuperar("pessoa1200@exemplo.com");
-    expect(r).toEqual({ ok: true, owner_id: "conta-1200", aviso: null });
+    expect(r).toEqual({ ok: true, owner_id: "conta-1200" });
     expect(banco.convites).toEqual([]);
   });
 

@@ -144,16 +144,15 @@ export const platformChangeShopOwner = createServerFn({ method: "POST" })
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { trocarDonaDaLoja } = await import("@/lib/plataforma/trocar-dona.server");
-    const { anterior } = await trocarDonaDaLoja(supabaseAdmin, data.shop_id, data.new_owner_id);
-    const registrado = await logPlatformAudit({
-      action: "shop.change_owner",
-      actor_id: context.userId,
-      target_shop_id: data.shop_id,
-      target_user_id: data.new_owner_id,
-      reason: data.reason,
-      metadata: { from: anterior },
+    await trocarDonaDaLoja(supabaseAdmin, {
+      ator: context.userId,
+      atorEmail: (context.claims as { email?: string } | null)?.email ?? null,
+      shopId: data.shop_id,
+      novaDonaId: data.new_owner_id,
+      caminho: "trocar",
+      motivo: data.reason,
     });
-    return { ok: true, registrado };
+    return { ok: true };
   });
 
 /* ============================================================

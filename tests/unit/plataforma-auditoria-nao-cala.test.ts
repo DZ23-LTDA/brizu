@@ -48,7 +48,6 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 vi.mock("sonner", () => ({ toast: { success: estado.sucesso, warning: estado.aviso } }));
 
 const ops = await import("@/lib/plataforma/platform-ops.functions");
-const centers = await import("@/lib/plataforma/platform-centers.functions");
 const users = await import("@/lib/plataforma/platform-users.functions");
 const { avisarFeito } = await import("@/lib/plataforma/avisar-feito");
 
@@ -116,11 +115,6 @@ describe("o que já foi feito não é desfeito, mas a falta do registro aparece"
     ["pausar a Sofia", ops.platformSofiaSetPause, { shop_id: LOJA, minutes: 60 }],
     ["instruções da Sofia", ops.platformSofiaUpdatePrompt, { shop_id: LOJA, prompt: "oi" }],
     ["restaurar opções", ops.platformRecoveryResetFlags, { shop_id: LOJA }],
-    [
-      "trocar o dono",
-      centers.platformChangeShopOwner,
-      { shop_id: LOJA, new_owner_id: ALVO, reason: "venda" },
-    ],
     ["bloquear", users.platformBanUser, { user_id: ALVO }],
     ["reativar", users.platformUnbanUser, { user_id: ALVO }],
   ];

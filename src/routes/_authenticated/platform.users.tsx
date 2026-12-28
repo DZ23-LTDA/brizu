@@ -63,7 +63,7 @@ import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { ROLE_LABEL } from "@/hooks/use-contexts";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { avisarFeito } from "@/lib/plataforma/avisar-feito";
-import { rotuloDaAcao } from "@/lib/plataforma/acoes-da-auditoria";
+import { rotuloDaAcao, SEM_AUTOR } from "@/lib/plataforma/acoes-da-auditoria";
 import { PAPEIS, type Papel } from "@/lib/plataforma/papeis";
 
 export const Route = createFileRoute("/_authenticated/platform/users")({
@@ -340,7 +340,7 @@ function PlatformUsersPage() {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-xs">
-                          {row.actor_email ?? row.actor_id ?? "—"}
+                          {row.actor_email ?? row.actor_id ?? SEM_AUTOR}
                         </TableCell>
                         <TableCell className="text-xs font-mono">
                           {row.target_user_id?.slice(0, 8) ??

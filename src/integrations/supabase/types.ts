@@ -19181,6 +19181,20 @@ export type Database = {
         }
         Returns: Json
       }
+      brizu_plataforma_trocar_dona: {
+        Args: {
+          _ator: string
+          _ator_email?: string
+          _caminho: string
+          _dona_esperada: string
+          _ip?: string
+          _motivo?: string
+          _navegador?: string
+          _nova_dona: string
+          _shop_id: string
+        }
+        Returns: string
+      }
       brizu_emitir_convite_de_posse: {
         Args: {
           _ator: string
