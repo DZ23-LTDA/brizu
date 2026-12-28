@@ -19,7 +19,9 @@ DECLARE
     'public.brizu_ficar_com_o_valor(uuid) authenticated',
     -- 003157: a venda de pacote, só pela gestão, uma receita por venda. O valor pode ser informado por quem vende, como no
     -- balcão, e fica gravado também no pacote; negativo é recusado
-    'public.brizu_vender_pacote(uuid,uuid,uuid,text,uuid,integer) authenticated',
+    'public.brizu_vender_pacote(uuid,uuid,uuid,text,uuid,integer,jsonb) authenticated',
+    -- 003494: troca só a FORMA da receita de um pacote vendido, e a liga ao caixa da venda quando entra dinheiro; o valor não muda
+    'public.brizu_corrigir_formas_do_pacote(uuid,jsonb) authenticated',
     -- sangria, reforço e despesa do caixa: só o servidor chama, depois de conferir quem pede
     'public.dz23_record_cash_entry(uuid,uuid,text,integer,text,text) service_role',
     -- gatilho da conclusão do atendimento: preço e sinal lidos do banco

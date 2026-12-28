@@ -87,7 +87,8 @@ export const purchaseClientPackage = createServerFn({ method: "POST" })
       shopId: string;
       clientId: string;
       packageId: string;
-      paymentMethod: FormaDePagamentoDoPacote;
+      paymentMethod?: FormaDePagamentoDoPacote;
+      formas?: Partial<Record<FormaDePagamentoDoPacote, number>>;
       pedidoId: string;
       pricePaidCents?: number;
     }) =>
@@ -96,9 +97,16 @@ export const purchaseClientPackage = createServerFn({ method: "POST" })
           shopId: z.string().uuid(),
           clientId: z.string().uuid(),
           packageId: z.string().uuid(),
-          paymentMethod: z.enum(FORMAS_DE_PAGAMENTO_DO_PACOTE),
+          // uma forma, ou várias com o valor de cada uma; a soma quem confere é o banco (20261124003494)
+          paymentMethod: z.enum(FORMAS_DE_PAGAMENTO_DO_PACOTE).optional(),
+          formas: z
+            .partialRecord(z.enum(FORMAS_DE_PAGAMENTO_DO_PACOTE), z.number().int().positive())
+            .optional(),
           pedidoId: z.string().uuid(),
           pricePaidCents: z.number().int().min(0).optional(),
+        })
+        .refine((v) => (v.paymentMethod === undefined) !== (v.formas === undefined), {
+          message: "Informe uma forma de pagamento, ou o valor de cada uma.",
         })
         .parse(d),
   )
@@ -112,7 +120,9 @@ export const purchaseClientPackage = createServerFn({ method: "POST" })
       _shop_id: data.shopId,
       _client_id: data.clientId,
       _package_id: data.packageId,
-      _payment_method: data.paymentMethod,
+      // o tipo gerado não admite nulo, e o banco pede nulo quando a venda vem dividida
+      _payment_method: (data.paymentMethod ?? null) as string,
+      ...(data.formas ? { _formas: data.formas } : {}),
       _pedido_id: data.pedidoId,
       _price_paid_cents: data.pricePaidCents,
     });
@@ -151,6 +161,8 @@ export function mensagemDaVendaDePacote(code: string): string {
       return "Cliente não encontrado nesta loja.";
     case "forma_de_pagamento_invalida":
       return "Escolha a forma de pagamento.";
+    case "formas_nao_somam":
+      return "As formas de pagamento não somam o valor da venda. Confira os valores.";
     case "preco_invalido":
       return "O valor da venda não pode ser negativo.";
     case "pedido_obrigatorio":

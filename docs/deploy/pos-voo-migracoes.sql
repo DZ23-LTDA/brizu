@@ -1227,6 +1227,7 @@ select case when funcoes = 3 and assinaturas = 3 and tabelas_fechadas and nao_so
                    unnest(array['private.brizu_formas_da_comanda', 'private.brizu_correcoes_de_forma']) as q(tabela)) as tabelas_fechadas,
            (select count(*) from public.finance_entries f
              where f.kind = 'income' and f.payment_method = 'varias'
+               and not exists (select 1 from private.brizu_formas_do_pacote p where p.receita_id = f.id) -- pacote: passo 236
                and f.amount_cents - f.pago_online_cents is distinct from
                    (select sum(p.valor_cents) from private.brizu_formas_da_comanda p where p.comanda_id = f.comanda_id)) as nao_somam
   ) passo205;
@@ -1260,6 +1261,31 @@ select case when gestao and fechada then 'ok: a gestão lê o que falta'
   from (select p.prosrc ~ 'is_shop_manager\(s\.id, _uid\)' as gestao,
                not has_function_privilege('anon', p.oid, 'EXECUTE') as fechada
           from pg_proc p where p.oid = 'public.barber_onboarding_readiness(uuid)'::regprocedure) passo285;
+
+-- 236) TRAVA: pacote com mais de uma forma (20261124003494, roteiro item 1.236). Dá ERRO se a função da tela falta ou tem duas
+--      versões, se anon ou o servidor a chama, se a API lê a tabela, se a gaveta não conta os pacotes, ou se as partes de alguma
+--      venda não somam a receita. Tudo certo = uma linha "ok".
+select case when funcao and versoes = 1 and tabela_fechada and na_gaveta and nao_somam = 0 then 'ok: cada forma do pacote conta no lugar certo'
+            else ('BLOQUEADOR 003494: funcao=' || funcao || ', versoes=' || versoes || ' (esperado 1), tabela_fechada=' || tabela_fechada
+                  || ', na_gaveta=' || na_gaveta || ', nao_somam=' || nao_somam)::int::text end as resultado
+  from (
+    select coalesce(has_function_privilege('authenticated', to_regprocedure('public.brizu_vender_pacote(uuid,uuid,uuid,text,uuid,integer,jsonb)'), 'EXECUTE')
+                    and not has_function_privilege('anon', to_regprocedure('public.brizu_vender_pacote(uuid,uuid,uuid,text,uuid,integer,jsonb)'), 'EXECUTE')
+                    and not has_function_privilege('service_role', to_regprocedure('public.brizu_vender_pacote(uuid,uuid,uuid,text,uuid,integer,jsonb)'), 'EXECUTE'),
+                    false) as funcao,
+           (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+             where n.nspname = 'public' and p.proname = 'brizu_vender_pacote') as versoes,
+           (select bool_and(coalesce(not has_table_privilege(r.papel, to_regclass(q.tabela), 'SELECT, INSERT, UPDATE, DELETE'), false))
+              from unnest(array['anon', 'authenticated', 'service_role']) as r(papel),
+                   unnest(array['private.brizu_formas_do_pacote', 'private.brizu_correcoes_do_pacote']) as q(tabela)) as tabela_fechada,
+           coalesce((select p.prosrc ~ 'brizu_pacotes_na_gaveta' from pg_proc p
+                      where p.oid = to_regprocedure('private.brizu_esperado_do_caixa(uuid)')), false) as na_gaveta,
+           (select count(*) from public.finance_entries f
+             where f.kind = 'income' and f.payment_method = 'varias'
+               and (f.client_package_id is not null or exists (select 1 from private.brizu_formas_do_pacote p where p.receita_id = f.id))
+               and f.amount_cents is distinct from
+                   (select sum(p.valor_cents) from private.brizu_formas_do_pacote p where p.receita_id = f.id)) as nao_somam
+  ) passo236;
 
 -- 109) TRAVA: o teste grátis é um só por responsável (20261124003340). Dá ERRO e mostra o que falta: gatilho, segredo que
 --      sumiu ou mudou (o resumo de controle não bate), rotina de 24 meses parada ou lista da plataforma aberta à API.

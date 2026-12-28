@@ -291,6 +291,92 @@ describe("Pacotes vendidos: preço pago", () => {
     expect(mocks.purchase.mock.calls[0]![0].data.pedidoId).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  // 20261124003494: a mesma venda em mais de uma forma
+  async function dividir(preco: string, partes: Array<[string, string]>) {
+    await venderCom(preco, "");
+    mocks.erro.mockClear();
+    const dialogo = await screen.findByRole("dialog");
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Dividir em mais de uma forma" }));
+    const selects = () =>
+      within(dialogo)
+        .getAllByRole("combobox")
+        .filter((c) => c.tagName === "SELECT") as HTMLSelectElement[];
+    partes.forEach(([forma, valor], i) => {
+      fireEvent.change(selects()[i + 1]!, { target: { value: forma } });
+      fireEvent.change(within(dialogo).getByLabelText(`Valor da forma ${i + 1} (R$)`), {
+        target: { value: valor },
+      });
+    });
+    return dialogo;
+  }
+  const confirmar = (dialogo: HTMLElement) =>
+    act(async () => {
+      fireEvent.click(within(dialogo).getByRole("button", { name: /confirmar venda/i }));
+    });
+
+  it("dividida: manda cada forma com o valor, o preço que a tela mostrou e nenhuma forma única", async () => {
+    const dialogo = await dividir("100,00", [
+      ["cash", "40,00"],
+      ["pix", "60,00"],
+    ]);
+    expect(within(dialogo).getByText("As formas somam o valor a receber.")).toBeTruthy();
+    expect(within(dialogo).getByText(/entra no caixa aberto/)).toBeTruthy();
+    await confirmar(dialogo);
+    await waitFor(() => expect(mocks.purchase).toHaveBeenCalledTimes(1));
+    const { data } = mocks.purchase.mock.calls[0]![0];
+    expect(data).toMatchObject({ formas: { cash: 4000, pix: 6000 }, pricePaidCents: 10000 });
+    expect(data.paymentMethod).toBeUndefined();
+  });
+
+  it("em dinheiro: mostra o troco, e com menos do que falta não vende", async () => {
+    await venderCom("", "");
+    const dialogo = await screen.findByRole("dialog");
+    fireEvent.change(within(dialogo).getByLabelText(/preço pago/i), { target: { value: "90,00" } });
+    const forma = within(dialogo)
+      .getAllByRole("combobox")
+      .filter((c) => c.tagName === "SELECT")[1] as HTMLSelectElement;
+    fireEvent.change(forma, { target: { value: "cash" } });
+    const recebido = within(dialogo).getByLabelText("Recebido em dinheiro (R$)");
+    fireEvent.change(recebido, { target: { value: "50,00" } });
+    await confirmar(dialogo);
+    expect(String(mocks.erro.mock.calls.at(-1)?.[0])).toMatch(/Faltam R\$\s40,00 em dinheiro/);
+    expect(mocks.purchase).not.toHaveBeenCalled();
+    fireEvent.change(recebido, { target: { value: "100,00" } });
+    expect(within(dialogo).getByText(/Troco: R\$\s10,00/)).toBeTruthy();
+    await confirmar(dialogo);
+    await waitFor(() => expect(mocks.purchase).toHaveBeenCalledTimes(1));
+  });
+
+  it("dividida e sem preço digitado: vale o preço do pacote que está na tela", async () => {
+    const dialogo = await dividir("", [
+      ["credit", "1,00"],
+      ["pix", "1,00"],
+    ]);
+    await confirmar(dialogo);
+    expect(mocks.purchase).not.toHaveBeenCalled();
+    expect(String(mocks.erro.mock.calls.at(-1)?.[0])).toMatch(/Falta distribuir/);
+  });
+
+  it("dividida que não soma não sai da tela; voltar para uma forma só manda a forma única", async () => {
+    const dialogo = await dividir("100,00", [
+      ["cash", "40,00"],
+      ["pix", "50,00"],
+    ]);
+    await confirmar(dialogo);
+    expect(mocks.purchase).not.toHaveBeenCalled();
+    expect(String(mocks.erro.mock.calls.at(-1)?.[0])).toMatch(/Falta distribuir R\$\s10,00/);
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Usar uma forma só" }));
+    const forma = within(dialogo)
+      .getAllByRole("combobox")
+      .filter((c) => c.tagName === "SELECT")[1] as HTMLSelectElement;
+    fireEvent.change(forma, { target: { value: "debit" } });
+    await confirmar(dialogo);
+    await waitFor(() => expect(mocks.purchase).toHaveBeenCalledTimes(1));
+    const { data } = mocks.purchase.mock.calls[0]![0];
+    expect(data.paymentMethod).toBe("debit");
+    expect(data.formas).toBeUndefined();
+  });
+
   it("sem a forma de pagamento não vende e pede a forma", async () => {
     await venderCom("10,00", "");
     await waitFor(() => expect(mocks.erro).toHaveBeenCalled());

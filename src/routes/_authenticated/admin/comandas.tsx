@@ -14,6 +14,7 @@ import { previstoAoFechar, valorDaComanda } from "@/lib/financeiro/comanda-valor
 import {
   contaDaRecusa,
   FORMAS_DO_BALCAO,
+  faltaEmDinheiro,
   formasDasPartes,
   somaDaForma,
   trocoDe,
@@ -45,6 +46,7 @@ import { DevolucoesDaComanda } from "@/components/comandas/devolucoes-da-comanda
 import { ReciboDaComanda } from "@/components/comandas/recibo-da-comanda";
 import { comandaDoRecibo } from "@/lib/financeiro/recibo-da-comanda";
 import { EditorDeFormas } from "@/components/comandas/editor-de-formas";
+import { RecebidoEmDinheiro } from "@/components/comandas/recebido-em-dinheiro";
 import { EditorDeGorjeta } from "@/components/gorjetas/editor-de-gorjeta";
 import { FormasDaComanda } from "@/components/comandas/formas-da-comanda";
 import { PrecosDiferentes } from "@/components/comandas/precos-diferentes";
@@ -120,7 +122,6 @@ const CUPOM_RECUSADO: Record<string, string> = {
   ja_resgatado_nesta_comanda: "esse cupom já tinha sido aplicado nesta comanda",
   forbidden: "você não tem permissão para aplicar cupom nesta comanda",
 };
-const TEXTO_FALTA_DINHEIRO = (centavos: number) => `Faltam ${fmt(centavos)} em dinheiro.`;
 
 const fmt = (cents: number) =>
   (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -595,7 +596,7 @@ function ComandaDetail({
     if (!items.length) return toast.error("Adicione ao menos um item");
     const comGorjeta = gorjetasDasPartes(gorjetas);
     if ("erro" in comGorjeta) return toast.error(comGorjeta.erro);
-    if (troco && "falta" in troco) return toast.error(TEXTO_FALTA_DINHEIRO(troco.falta));
+    if (troco && "falta" in troco) return toast.error(faltaEmDinheiro(troco.falta));
     setClosing(true);
 
     /*
@@ -992,28 +993,13 @@ function ComandaDetail({
             venda={venda}
             disabled={closing}
           />
-          {emDinheiro > 0 ? (
-            <div className="grid grid-cols-1 items-end gap-3 md:grid-cols-2">
-              <div>
-                <label htmlFor="comanda-recebido" className="text-xs text-muted-foreground">
-                  Recebido em dinheiro (R$)
-                </label>
-                <CampoDeReais
-                  id="comanda-recebido"
-                  value={recebido}
-                  onValueChange={setRecebido}
-                  disabled={closing}
-                />
-              </div>
-              {troco ? (
-                <p role="status" className="text-sm font-semibold tabular-nums">
-                  {"falta" in troco
-                    ? TEXTO_FALTA_DINHEIRO(troco.falta)
-                    : `Troco: ${fmt(troco.troco)}`}
-                </p>
-              ) : null}
-            </div>
-          ) : null}
+          <RecebidoEmDinheiro
+            id="comanda-recebido"
+            emDinheiro={emDinheiro}
+            recebido={recebido}
+            onRecebido={setRecebido}
+            disabled={closing}
+          />
 
           {temAtendimento && online.isError ? (
             <div

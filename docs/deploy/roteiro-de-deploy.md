@@ -2464,6 +2464,19 @@ dona. Agora responde à dona, à sócia e à gerente do estabelecimento. A recep
 - **ACL do corte:** não muda (mesma função, mesmos grants).
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003546-desfaz-prontidao-para-a-gestao.sql`.
 
+### 1.236 Pacote com mais de uma forma de pagamento (migração 003494)
+
+A venda do pacote aceita duas formas ou mais, somando exatamente o valor da venda. A receita continua uma só, e a gaveta conta
+só a parte em dinheiro, que exige caixa aberto. A gestão corrige só a forma enquanto o caixa da venda está aberto, com registro
+para a dona e a sócia. Venda antiga não muda.
+
+- **Ordem:** depois da 003483, e a migração ANTES do app novo. A tela aberta desde antes continua vendendo com uma forma.
+- **Antes:** o passo 236 do pré-voo tem de dizer "APROVADO".
+- **Depois:** o passo 236 do pós-voo tem de dar "ok".
+- **ACL do corte:** muda (duas rotinas novas e uma assinatura). Regere na Etapa 4.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003494-desfaz-formas-do-pacote.sql`, ANTES do da 003483
+  e do da 003157. Se já houver pacote vendido com mais de uma forma, as partes e a conta da gaveta ficam, e o arquivo avisa.
+
 ### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)
 
 Falha alta fechada: todo estabelecimento novo ganhava 7 dias, sem limite por pessoa. Agora a mesma conta ou o mesmo e-mail

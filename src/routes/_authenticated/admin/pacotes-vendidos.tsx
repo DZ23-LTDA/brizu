@@ -4,6 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { Loader2, Package, Plus, CheckCircle2, XCircle } from "lucide-react";
+import { EditorDeFormas } from "@/components/comandas/editor-de-formas";
+import { RecebidoEmDinheiro } from "@/components/comandas/recebido-em-dinheiro";
+import { PagamentoDoPacote } from "@/components/pacotes/pagamento-do-pacote";
 import { UsarSessao } from "@/components/pacotes/usar-sessao";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
@@ -16,6 +19,13 @@ import {
   rotuloMetodoPagamento,
   type FormaDePagamentoDoPacote,
 } from "@/lib/financeiro/metodo-pagamento";
+import {
+  faltaEmDinheiro,
+  formasDasPartes,
+  somaDaForma,
+  trocoDe,
+  type Parte,
+} from "@/lib/financeiro/formas-de-pagamento";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -60,12 +70,17 @@ function formVazio(): {
   packageId: string;
   priceReais: string;
   paymentMethod: FormaDePagamentoDoPacote | "";
+  /** a venda dividida em mais de uma forma; nula quando é uma só */
+  partes: Parte[] | null;
+  recebido: string;
 } {
   return {
     clientId: "",
     packageId: "",
     priceReais: "",
     paymentMethod: "",
+    partes: null,
+    recebido: "",
   };
 }
 
@@ -124,6 +139,7 @@ function PacotesVendidosPage() {
   const [saving, setSaving] = useState(false);
   const [falhou, setFalhou] = useState(false);
   const [paraUsar, setParaUsar] = useState<Sold | null>(null);
+  const [paraVerPagamento, setParaVerPagamento] = useState<Sold | null>(null);
   const [paraCancelar, setParaCancelar] = useState<Sold | null>(null);
 
   // troca de loja: fecha a venda em andamento (cliente e pacote eram da anterior)
@@ -135,6 +151,7 @@ function PacotesVendidosPage() {
       setForm(formVazio());
       setClienteEscolhido(null);
       setParaUsar(null);
+      setParaVerPagamento(null);
     }
     setLojaDoForm(shop.id);
   }
@@ -164,12 +181,23 @@ function PacotesVendidosPage() {
     [packages, form.packageId],
   );
 
+  // o valor da venda que esta tela mostra; nulo enquanto não dá para saber
+  const digitado = centavosDoCampo(form.priceReais);
+  const valorDaVenda = Number.isNaN(digitado)
+    ? null
+    : (digitado ?? selectedPkg?.price_cents ?? null);
+  const emDinheiro = form.partes
+    ? somaDaForma(form.partes, "cash")
+    : form.paymentMethod === "cash"
+      ? (valorDaVenda ?? 0)
+      : 0;
+
   async function handlePurchase() {
     if (!shop || !form.clientId || !form.packageId) {
       toast.error("Selecione cliente e pacote");
       return;
     }
-    if (!form.paymentMethod) {
+    if (!form.paymentMethod && !form.partes) {
       toast.error("Escolha a forma de pagamento");
       return;
     }
@@ -179,17 +207,30 @@ function PacotesVendidosPage() {
       toast.error(`Preço pago: ${AVISO_FORMATO_REAIS}`);
       return;
     }
+    const dividida = form.partes ? formasDasPartes(form.partes, valorDaVenda) : null;
+    if (dividida && "erro" in dividida) {
+      toast.error(dividida.erro);
+      return;
+    }
+    const troco = emDinheiro > 0 ? trocoDe(form.recebido, emDinheiro) : null;
+    if (troco && "falta" in troco) {
+      toast.error(faltaEmDinheiro(troco.falta));
+      return;
+    }
     // a venda é da loja onde foi pedida; o que vier depois só mexe na tela se ela continuar a mesma
     const lojaDaVenda = shop.id;
     setSaving(true);
     try {
-      const priceCents = lido ?? undefined;
+      // dividida, vai o preço que a tela mostrou: foi sobre ele que as formas somaram
+      const priceCents = lido ?? (dividida ? (valorDaVenda ?? undefined) : undefined);
       const r = await purchase({
         data: {
           shopId: lojaDaVenda,
           clientId: form.clientId,
           packageId: form.packageId,
-          paymentMethod: form.paymentMethod,
+          ...(dividida
+            ? { formas: dividida.formas }
+            : { paymentMethod: form.paymentMethod || undefined }),
           pedidoId: chaveDoEnvioGuardada(envioDaVenda(lojaDaVenda), ""),
           pricePaidCents: priceCents,
         },
@@ -303,34 +344,71 @@ function PacotesVendidosPage() {
                   placeholder="Ex: 200,00"
                 />
               </div>
-              <div>
-                <Label>Forma de pagamento</Label>
-                <Select
-                  value={form.paymentMethod}
-                  onValueChange={(v) =>
-                    setForm((f) => ({
-                      ...f,
-                      paymentMethod: v as FormaDePagamentoDoPacote,
-                    }))
-                  }
-                >
-                  <SelectTrigger aria-label="Forma de pagamento">
-                    <SelectValue placeholder="Selecione" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {FORMAS_DE_PAGAMENTO_DO_PACOTE.map((m) => (
-                      <SelectItem key={m} value={m}>
-                        {m === "other" ? "Outro" : rotuloMetodoPagamento(m)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {form.paymentMethod === "cash" ? (
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Em dinheiro, a venda entra no caixa aberto.
-                  </p>
-                ) : null}
-              </div>
+              {form.partes ? (
+                <EditorDeFormas
+                  id="pacote-partes"
+                  partes={form.partes}
+                  onPartes={(partes) => setForm((f) => ({ ...f, partes }))}
+                  falta={valorDaVenda}
+                  minimo={2}
+                  disabled={saving}
+                />
+              ) : (
+                <div>
+                  <Label>Forma de pagamento</Label>
+                  <Select
+                    value={form.paymentMethod}
+                    onValueChange={(v) =>
+                      setForm((f) => ({
+                        ...f,
+                        paymentMethod: v as FormaDePagamentoDoPacote,
+                      }))
+                    }
+                  >
+                    <SelectTrigger aria-label="Forma de pagamento">
+                      <SelectValue placeholder="Selecione" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {FORMAS_DE_PAGAMENTO_DO_PACOTE.map((m) => (
+                        <SelectItem key={m} value={m}>
+                          {m === "other" ? "Outro" : rotuloMetodoPagamento(m)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={saving}
+                onClick={() =>
+                  setForm((f) => ({
+                    ...f,
+                    partes: f.partes
+                      ? null
+                      : [
+                          { forma: f.paymentMethod, valor: "" },
+                          { forma: "", valor: "" },
+                        ],
+                  }))
+                }
+              >
+                {form.partes ? "Usar uma forma só" : "Dividir em mais de uma forma"}
+              </Button>
+              {emDinheiro > 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  Em dinheiro, a venda entra no caixa aberto.
+                </p>
+              ) : null}
+              <RecebidoEmDinheiro
+                id="pacote-recebido"
+                emDinheiro={emDinheiro}
+                recebido={form.recebido}
+                onRecebido={(recebido) => setForm((f) => ({ ...f, recebido }))}
+                disabled={saving}
+              />
             </div>
             <DialogFooter>
               <Button onClick={handlePurchase} disabled={saving}>
@@ -385,6 +463,11 @@ function PacotesVendidosPage() {
                       <CheckCircle2 className="h-4 w-4 mr-1" /> Usar sessão
                     </Button>
                   )}
+                  {s.price_paid_cents > 0 && (
+                    <Button size="sm" variant="ghost" onClick={() => setParaVerPagamento(s)}>
+                      Pagamento
+                    </Button>
+                  )}
                   {active && (
                     <Button size="sm" variant="ghost" onClick={() => setParaCancelar(s)}>
                       <XCircle className="h-4 w-4 mr-1" /> Cancelar
@@ -409,6 +492,18 @@ function PacotesVendidosPage() {
           }}
           onFechar={() => setParaUsar(null)}
           onUsada={() => void reload()}
+        />
+      )}
+      {shop && paraVerPagamento && (
+        <PagamentoDoPacote
+          key={paraVerPagamento.id}
+          pacote={{
+            id: paraVerPagamento.id,
+            nome: paraVerPagamento.service_packages?.name ?? "Pacote",
+            cliente: paraVerPagamento.clients?.name ?? "cliente",
+          }}
+          fuso={relogioDaLoja(shop)}
+          onFechar={() => setParaVerPagamento(null)}
         />
       )}
       <ConfirmarAcao

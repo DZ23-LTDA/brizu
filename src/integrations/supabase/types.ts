@@ -17398,6 +17398,10 @@ export type Database = {
         Args: { _comanda_id: string; _formas: Json }
         Returns: Json
       }
+      brizu_corrigir_formas_do_pacote: {
+        Args: { _client_package_id: string; _formas: Json }
+        Returns: Json
+      }
       brizu_criar_bloqueio_semanal: {
         Args: {
           _detalhe?: string
@@ -17487,6 +17491,10 @@ export type Database = {
       brizu_limpar_baldes_vencidos: {
         Args: Record<PropertyKey, never>
         Returns: number
+      }
+      brizu_pagamento_do_pacote: {
+        Args: { _client_package_id: string }
+        Returns: Json
       }
       brizu_whatsapp_de_quem_administra: { Args: { _fone: string }; Returns: boolean }
       brizu_avisos_a_enviar: { Args: { _limite: number }; Returns: Json }
@@ -18022,6 +18030,7 @@ export type Database = {
       brizu_vender_pacote: {
         Args: {
           _client_id: string
+          _formas?: Json
           _package_id: string
           _payment_method: string
           _pedido_id: string

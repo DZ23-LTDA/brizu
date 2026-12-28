@@ -223,7 +223,7 @@ BEGIN
       AND has_table_privilege('authenticated', 'public.service_packages', 'SELECT')
       AND has_column_privilege('authenticated', 'public.client_packages', 'status', 'UPDATE')
       AND has_table_privilege('authenticated', 'public.service_packages', 'UPDATE')
-      AND has_function_privilege('authenticated', 'public.brizu_vender_pacote(uuid, uuid, uuid, text, uuid, integer)', 'EXECUTE')
+      AND has_function_privilege('authenticated', 'public.brizu_vender_pacote(uuid, uuid, uuid, text, uuid, integer, jsonb)', 'EXECUTE')
       AND has_function_privilege('authenticated', 'public.dz23_close_cash_session(uuid, integer, text)', 'EXECUTE')
       AND has_function_privilege('authenticated', 'public.brizu_previa_do_caixa(uuid)', 'EXECUTE')
       AND has_table_privilege('authenticated', 'public.brizu_observacoes_da_ficha', 'SELECT')

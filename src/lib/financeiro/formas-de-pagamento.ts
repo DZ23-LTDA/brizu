@@ -52,6 +52,9 @@ export function formasDasPartes(
   return resta === 0 ? { formas } : { erro: fraseDoResto(resta) };
 }
 
+export const faltaEmDinheiro = (centavos: number) =>
+  `Faltam ${formatarReais(centavos)} em dinheiro.`;
+
 /** O troco do que foi recebido em dinheiro. Só aparece na tela: não vai ao banco. */
 export function trocoDe(
   recebido: string,
@@ -101,15 +104,21 @@ export const POR_QUE_NAO_CORRIGE: Record<NaoCorrige, string> = {
   OUTRO_DIA: "Só é possível corrigir a forma no dia da venda.",
 };
 
+export type CorrecaoFeita = { ok: true } | { ok: false; mensagem: string };
+
 /** Troca só a forma. Repetir o mesmo pedido não muda nada nem grava outro registro. */
-export async function corrigirFormas(
-  comandaId: string,
-  formas: Formas,
-): Promise<{ ok: true } | { ok: false; mensagem: string }> {
-  const { data, error } = await supabase.rpc("brizu_corrigir_formas", {
-    _comanda_id: comandaId,
-    _formas: formas,
-  });
+export async function corrigirFormas(comandaId: string, formas: Formas): Promise<CorrecaoFeita> {
+  return lerCorrecao(
+    await supabase.rpc("brizu_corrigir_formas", { _comanda_id: comandaId, _formas: formas }),
+    POR_QUE_NAO_CORRIGE,
+  );
+}
+
+/** A resposta do banco, na comanda e no pacote. */
+export function lerCorrecao(
+  { data, error }: { data: unknown; error: { code?: string; message: string } | null },
+  porQue: Record<string, string>,
+): CorrecaoFeita {
   if (error) {
     if (/shop_is_read_only/.test(error.message)) {
       return { ok: false, mensagem: mensagemDeErroParaTela(error) };
@@ -117,7 +126,7 @@ export async function corrigirFormas(
     if (error.code === "42501") {
       return { ok: false, mensagem: "Você não tem permissão para corrigir a forma aqui." };
     }
-    console.error("[comandas] corrigir a forma falhou", { motivo: error.message });
+    console.error("[formas] corrigir a forma falhou", { motivo: error.message });
     return { ok: false, mensagem: "Não foi possível corrigir a forma. Tente de novo." };
   }
   const r = data as { ok?: boolean; code?: string; falta_cents?: number } | null;
@@ -127,8 +136,6 @@ export async function corrigirFormas(
   }
   return {
     ok: false,
-    mensagem:
-      POR_QUE_NAO_CORRIGE[r?.code as NaoCorrige] ??
-      "Não foi possível corrigir a forma. Tente de novo.",
+    mensagem: porQue[r?.code ?? ""] ?? "Não foi possível corrigir a forma. Tente de novo.",
   };
 }

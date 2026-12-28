@@ -106,6 +106,25 @@ function blocoQueChega(nome: string, { chega, pos }: Evento, i: number): string 
   return bloco.replace(/(\bfunction\s+)[\w.]+/i, `$1${nome}`);
 }
 
+/**
+ * O bloco partido no trecho. O fim de uma lista de colunas ou de parâmetros vale também como o
+ * pg_get_functiondef o escreve (`x integer DEFAULT NULL::integer)`), que é o que a migração cita, e a
+ * função escrita à mão traz `x integer DEFAULT NULL` e o parêntese na linha seguinte.
+ */
+function partesDaTroca(bloco: string | undefined, de: string): string[] {
+  if (bloco === undefined) return [];
+  const partes = bloco.split(de);
+  if (partes.length > 1 || !de.endsWith(")")) return partes;
+  const escapado = de
+    .slice(0, -1)
+    .replace(/\bNULL::[\w ]+$/, "NULL")
+    .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  // só no cabeçalho: no corpo, o banco compara com o texto exato
+  const corpo = bloco.search(/\$[A-Za-z0-9_]*\$/);
+  const cabeca = bloco.slice(0, corpo).split(new RegExp(`${escapado}\\s*\\)`));
+  return [...cabeca.slice(0, -1), cabeca.at(-1) + bloco.slice(corpo)];
+}
+
 /** Aplica os eventos em `vigentes` (assinatura -> bloco), na ordem, e o devolve. */
 export function aplicarEventos(
   nome: string,
@@ -116,7 +135,7 @@ export function aplicarEventos(
     if (e.bloco) vigentes.set(assinatura(e.bloco), e.bloco);
     else if (e.troca) {
       // a regra da migração: a contagem do trecho na definição em vigor tem de ser exata
-      const partes = vigentes.get(e.troca.assinatura)?.split(e.troca.de) ?? [];
+      const partes = partesDaTroca(vigentes.get(e.troca.assinatura), e.troca.de);
       if (partes.length !== e.troca.vezes + 1) {
         throw new Error(
           `trecho não encontrado ${e.troca.vezes} vez(es) em ${nome}(${e.troca.assinatura}): ${e.troca.de}`,
@@ -124,6 +143,8 @@ export function aplicarEventos(
       }
       // troca que muda os parâmetros cria outra sobrecarga, como no banco; a antiga só sai com o DROP
       const nova = partes.join(e.troca.para);
+      // trocar_retorno: DROP antes do CREATE
+      if (e.troca.comDrop) vigentes.delete(e.troca.assinatura);
       const mesma = vigentes.get(assinatura(nova));
       if (mesma !== undefined && saida(mesma) !== saida(nova)) {
         throw new Error(`o Postgres não troca o retorno de ${nome}(${assinatura(nova)}) sem DROP`);
@@ -235,7 +256,7 @@ type Evento = {
   pos: number;
   bloco?: string;
   apaga?: string | null;
-  troca?: { assinatura: string; de: string; para: string; vezes: number };
+  troca?: { assinatura: string; de: string; para: string; vezes: number; comDrop: boolean };
   chega?: { de: string; assinatura: string };
 };
 
@@ -267,11 +288,12 @@ function trocasDaMigracao(texto: string, semComentario: string): (Evento & { nom
         de: valorDoTexto(m.groups?.de ?? ""),
         para: valorDoTexto(m.groups?.para ?? ""),
         vezes: Number(m.groups?.vezes ?? 1),
+        comDrop: m.groups?.comDrop !== undefined,
       },
     });
   }
   for (const m of semComentario.matchAll(
-    /(?<!\bfunction\s+)"?\bpg_temp"?\s*\.\s*"?trocar"?\s*\(/gi,
+    /(?<!\bfunction\s+)"?\bpg_temp"?\s*\.\s*"?trocar(?:_retorno)?"?\s*\(/gi,
   )) {
     if (entendidas.has(m.index)) continue;
     const linha = texto.slice(0, m.index).split("\n").length;
@@ -288,7 +310,7 @@ const TEXTO_SQL = (marcador: string) =>
   `'(?:[^']|'')*'|(?<${marcador}>\\$[A-Za-z0-9_]*\\$)[\\s\\S]*?\\k<${marcador}>`;
 
 const TROCA = new RegExp(
-  `\\bselect\\s+pg_temp\\.trocar\\(\\s*'(?<alvo>(?:public\\.)?(?<nome>[\\w.]+)(?<tipos>\\([^']*\\)))'\\s*,` +
+  `\\bselect\\s+pg_temp\\.trocar(?<comDrop>_retorno)?\\(\\s*'(?<alvo>(?:public\\.)?(?<nome>[\\w.]+)(?<tipos>\\([^']*\\)))'\\s*,` +
     `\\s*(?<de>${TEXTO_SQL("a")})\\s*,\\s*(?<para>${TEXTO_SQL("b")})\\s*(?:,\\s*(?<vezes>\\d+)\\s*)?\\)` +
     // a guarda de reaplicar: só troca se a marca, que o trecho novo traz, ainda não estiver na função
     `(?:\\s*where\\s+strpos\\(pg_get_functiondef\\('\\k<alvo>'::regprocedure\\),\\s*(?<marca>${TEXTO_SQL("c")})\\)\\s*=\\s*0)?\\s*;`,
@@ -309,7 +331,8 @@ function valorDoTexto(literal: string): string {
  * do corpo: atributos escritos depois dele (`$$ LANGUAGE sql SECURITY DEFINER
  * SET search_path = ...;`) fazem parte da definição.
  * E `SELECT pg_temp.trocar('<nome>(tipos)', <trecho>, <novo>[, <vezes>]);`, que muda a
- * função a partir da definição em vigor (20261124003311). Chamada em outra forma é erro; troca feita
+ * função a partir da definição em vigor (20261124003311), e `pg_temp.trocar_retorno`, igual, que apaga a função
+ * antes de criar, para mudar o que ela devolve (20261124003519). Chamada em outra forma é erro; troca feita
  * sem pg_temp.trocar não é lida aqui, e a paridade do test-db-local.mjs acusa.
  * E `ALTER FUNCTION <esquema>.<nome>(tipos) SET SCHEMA <outro>;`: sai de um nome e chega ao outro.
  */

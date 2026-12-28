@@ -232,6 +232,13 @@
       "arquivo": "src/lib/cliente/contatos-das-lojas.ts"
     }
   },
+  "brizu_corrigir_formas_do_pacote": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/formas-do-pacote.ts"
+    }
+  },
   "brizu_desfazer_entrega_da_gorjeta": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -772,6 +779,13 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/clientes/titular-da-ficha.ts"
+    }
+  },
+  "brizu_pagamento_do_pacote": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/formas-do-pacote.ts"
     }
   },
   "brizu_pago_online_da_comanda": {

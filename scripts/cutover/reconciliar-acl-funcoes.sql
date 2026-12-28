@@ -324,6 +324,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_contestacoes_a_conferir(integer) FROM PUB
 GRANT EXECUTE ON ROUTINE public.brizu_contestacoes_a_conferir(integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_contestacoes_da_loja(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_contestacoes_da_loja(uuid) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_corrigir_formas_do_pacote(uuid,jsonb) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_corrigir_formas_do_pacote(uuid,jsonb) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_corrigir_formas(uuid,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_corrigir_formas(uuid,jsonb) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_criar_bloqueio_semanal(uuid,integer,text,date,uuid,time without time zone,time without time zone,text,date) FROM PUBLIC, anon, authenticated, service_role;
@@ -621,6 +623,8 @@ GRANT EXECUTE ON ROUTINE public.brizu_numero_serve_para_troca(uuid,text,text) TO
 REVOKE EXECUTE ON ROUTINE public.brizu_operador_da_agenda(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_operador_da_agenda(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_pacote_devolvido_nao_reativa() FROM PUBLIC, anon, authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_pagamento_do_pacote(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_pagamento_do_pacote(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_pago_online_da_comanda(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_pago_online_da_comanda(uuid,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_passkey_conta_por_email(text) FROM PUBLIC, anon, authenticated, service_role;
@@ -905,8 +909,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_uso_das_licencas(timestamp with time zone
 GRANT EXECUTE ON ROUTINE public.brizu_uso_das_licencas(timestamp with time zone) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_valor_da_falta(numeric,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_valor_da_falta(numeric,integer) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_vender_pacote(uuid,uuid,uuid,text,uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_vender_pacote(uuid,uuid,uuid,text,uuid,integer) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_vender_pacote(uuid,uuid,uuid,text,uuid,integer,jsonb) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_vender_pacote(uuid,uuid,uuid,text,uuid,integer,jsonb) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_vitrine_da_loja(text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_vitrine_da_loja(text,uuid) TO anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_whatsapp_cancelar(uuid,text,uuid,text) FROM PUBLIC, anon, authenticated, service_role;

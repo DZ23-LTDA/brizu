@@ -162,6 +162,46 @@ SELECT pg_temp.trocar('public.y()', $t$5$t$, $t$7
       expect(() => com(", 0")).toThrow("trecho não encontrado 0 vez(es) em public.y()");
     });
 
+    it("o fim dos parâmetros vale como o pg_get_functiondef escreve: NULL::tipo e numa linha só", () => {
+      const sql = (de: string) => `create function public.y(
+  _a uuid,
+  _b integer DEFAULT NULL
+) returns int as $$ select 1 $$ language sql;
+SELECT pg_temp.trocar('public.y(uuid, integer)', '${de}', '_b integer DEFAULT NULL::integer, _c jsonb DEFAULT NULL::jsonb)');`;
+      const com = (de: string) =>
+        aplicarEventos("public.y", new Map(), eventosDaMigracao(sql(de), "public.y"));
+      expect([...com("_b integer DEFAULT NULL::integer)").keys()]).toEqual([
+        "uuid,integer",
+        "uuid,integer,jsonb",
+      ]);
+      expect(() => com("_z integer DEFAULT NULL::integer)")).toThrow("trecho não encontrado");
+      // no corpo não vale: o banco compara com o texto exato
+      const noCorpo = `create function public.y() returns int as $$ select f(1 ) $$ language sql;
+SELECT pg_temp.trocar('public.y()', 'f(1)', 'f(2)');`;
+      expect(() =>
+        aplicarEventos("public.y", new Map(), eventosDaMigracao(noCorpo, "public.y")),
+      ).toThrow("trecho não encontrado");
+    });
+
+    it("trocar_retorno apaga e cria com o retorno novo; o trocar comum segue recusando", () => {
+      const sql = (como: string) => `create function public.y() returns table (
+  a int
+) as $$ select 1 $$ language sql;
+SELECT pg_temp.${como}('public.y()', 'a int)', 'a int, b int)');
+SELECT pg_temp.trocar('public.y()', 'select 1', 'select 1, 2');`;
+      const com = (como: string) =>
+        aplicarEventos("public.y", new Map(), eventosDaMigracao(sql(como), "public.y"));
+      expect(com("trocar_retorno").get("")).toContain("a int, b int) as $$ select 1, 2 $$");
+      expect(() => com("trocar")).toThrow("sem DROP");
+    });
+
+    it.each([
+      ["public.brizu_vender_pacote", "_formas jsonb"],
+    ])("remonta %s, que mudou de assinatura ou de retorno por trecho", (nome, novo) => {
+      expect(funcao(nome).match(/create\s+(?:or\s+replace\s+)?function/gi)).toHaveLength(1);
+      expect(funcao(nome)).toContain(novo);
+    });
+
     it("trecho que muda os parâmetros cria outra sobrecarga; a antiga só sai com o DROP", () => {
       const sql = `${cria}
 SELECT pg_temp.trocar('public.x_teste(uuid)', '(_a uuid)', '(_a uuid, _c boolean DEFAULT false)');
