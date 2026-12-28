@@ -105,6 +105,15 @@ export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: bool
   "whatsapp.reset_status": { rotulo: "WhatsApp conferido no provedor", sensivel: false },
   catalogo_remocao_manter: { rotulo: "Remoção do catálogo mantida", sensivel: false },
   catalogo_remocao_restaurar: { rotulo: "Item do catálogo restaurado", sensivel: false },
+  "denuncia.pedir_correcao": { rotulo: "Correção pedida a um perfil denunciado", sensivel: false },
+  "denuncia.encerrar_procedente": { rotulo: "Denúncia encerrada como procedente", sensivel: false },
+  "denuncia.encerrar_improcedente": {
+    rotulo: "Denúncia encerrada sem providência",
+    sensivel: false,
+  },
+  "perfil.escondido": { rotulo: "Perfil escondido do site", sensivel: true },
+  "perfil.mostrado": { rotulo: "Perfil de volta ao site", sensivel: true },
+  "lgpd.denuncia.apagada": { rotulo: "Contato de quem denunciou apagado", sensivel: false },
 };
 
 export const ACOES_SENSIVEIS = Object.keys(ACOES_DA_AUDITORIA).filter(

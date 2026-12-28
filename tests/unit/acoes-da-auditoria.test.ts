@@ -56,6 +56,12 @@ function gravadas(): Set<string> {
     const sql = readFileSync(f, "utf8");
     for (const [insert] of sql.matchAll(/INSERT INTO public\.platform_audit_log\b[^;]*;/g)) {
       nomes(insert).forEach((n) => achadas.add(n));
+      // 'denuncia.' || _ato, com os três atos de brizu_denuncia_agir
+      if (insert.includes("'denuncia.' || _ato")) {
+        for (const ato of ["pedir_correcao", "encerrar_procedente", "encerrar_improcedente"]) {
+          achadas.add(`denuncia.${ato}`);
+        }
+      }
       // 'catalogo_remocao_' || _decisao, com _decisao em ('manter', 'restaurar') na mesma função
       if (insert.includes("'catalogo_remocao_' || _decisao")) {
         achadas.add("catalogo_remocao_manter").add("catalogo_remocao_restaurar");
