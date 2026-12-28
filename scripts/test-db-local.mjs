@@ -289,6 +289,8 @@ const USUARIO = new Map([
   ["tests/sql/limpeza-dos-baldes-vencidos.sql", "supabase_admin"],
   // descarte-do-que-venceu: dado pessoal vencido sai sozinho, e a conta excluída leva o resto (20261124003382)
   ["tests/sql/descarte-do-que-venceu.sql", "supabase_admin"],
+  // filas-prazo-de-guarda: eventos e envios saem depois do prazo, e a trilha de campanha fica (20261124003535)
+  ["tests/sql/filas-prazo-de-guarda.sql", "supabase_admin"],
   // contestacao-de-pagamento: uma linha por contestação, o status do pagamento acompanha, o livro não
   // muda, e Estornar e "Ficar com o valor" travam enquanto o banco decide (20261124003310)
   ["tests/sql/contestacao-de-pagamento.sql", "supabase_admin"],

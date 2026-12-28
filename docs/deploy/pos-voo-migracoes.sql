@@ -2679,3 +2679,16 @@ select case
          else ('BLOQUEADOR retenção das conversas: falta a 20261124003554 em ' || oid::regprocedure)::int::text
        end as resultado
   from pg_proc where oid = 'public.brizu_apagar_conversas_vencidas(integer)'::regprocedure;
+
+-- 274) TRAVA: o prazo das filas de eventos está na rotina de descarte e fora da API (20261124003535, item 1.274).
+select case when ligado and not exposto and indice
+            then 'ok: filas de eventos com prazo de guarda'
+            else ('BLOQUEADOR filas de eventos: ligado=' || ligado || ' exposto=' || exposto || ' indice=' || indice)::int::text
+       end as resultado
+  from (
+    select coalesce(position('brizu_podar_filas' in pg_get_functiondef(
+             to_regprocedure('private.brizu_descartar_vencidos(integer)'))) > 0, false) as ligado,
+           coalesce(has_function_privilege('authenticated', to_regprocedure('private.brizu_podar_filas(integer)'), 'EXECUTE')
+             or has_function_privilege('anon', to_regprocedure('private.brizu_podar_filas(integer)'), 'EXECUTE'), false) as exposto,
+           to_regclass('public.brizu_conciliacoes_outbox_idx') is not null as indice
+  ) passo274;

@@ -98,6 +98,10 @@ export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: bool
   },
   "conta.guardada_devolvida": { rotulo: "Conta guardada devolvida", sensivel: true },
   "lgpd.descarte.falhou": { rotulo: "Descarte de dados vencidos falhou", sensivel: true },
+  "lgpd.descarte.fila_parada": {
+    rotulo: "Envio parado na fila há mais de 90 dias",
+    sensivel: false,
+  },
   "lgpd.newsletter.apagada": { rotulo: "E-mail apagado da newsletter", sensivel: false },
   "comunicado.rascunho": { rotulo: "Rascunho de comunicado salvo", sensivel: false },
   "comunicado.rascunho_apagado": { rotulo: "Rascunho de comunicado apagado", sensivel: false },

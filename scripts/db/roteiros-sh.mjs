@@ -105,6 +105,7 @@ export const SH_PERMITIDOS = new Map([
   ["tests/sql/avisos-uma-vez-concorrencia.sh", "ok: avisos uma vez concorrência"],
   // concluir a exclusão de quem atendia junto com a agenda (20261124003521)
   ["tests/sql/dados-de-quem-saiu-concorrencia.sh", "ok: dados de quem saiu concorrência"],
+  ["tests/sql/filas-prazo-concorrencia.sh", "ok: a fila anda durante o descarte"],
   // duas ativações com uma vaga só no plano (20261124003335)
   ["tests/sql/teto-de-profissionais-concorrencia.sh", "ok: teto de profissionais concorrência"],
   ["tests/sql/teste-gratis-concorrencia.sh", "ok: teste grátis concorrência"],

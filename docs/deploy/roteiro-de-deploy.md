@@ -2611,6 +2611,19 @@ total do serviço.
 - **Depois:** o passo 290 do pós-voo tem de dar "ok". Não muda o app nem o ACL do corte.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003554-desfaz-retencao-reparte-entre-estabelecimentos.sql`.
 
+### 1.274 Prazo de guarda das filas de eventos (migração 003535)
+
+`domain_events`, `outbox_events` e `dead_letter_events` passam a ter prazo, pela rotina de hora em hora da 003382: o evento
+sai 90 dias depois do fim do assunto; o envio morto perde o conteúdo aos 30. O que foi citado numa conciliação de campanha
+fica, sem conteúdo.
+
+- **Ordem:** depois da 003382. Não depende da 003536. Não muda o app.
+- **Depois:** o passo 274 do pós-voo tem de dar "ok".
+- **Acompanhar:** `platform_audit_log` com `lgpd.descarte.fila_parada` quer dizer envio pendente há mais de 90 dias.
+- **ACL do corte:** não muda (funções privadas, sem grant).
+- **Voltar atrás:** `docs/deploy/rollback/20261124003535-desfaz-prazo-das-filas-de-eventos.sql`, antes do da 003382. O que
+  já foi apagado não volta.
+
 ### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)
 
 Falha alta fechada: todo estabelecimento novo ganhava 7 dias, sem limite por pessoa. Agora a mesma conta ou o mesmo e-mail
