@@ -15,6 +15,7 @@ import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { confirmarEmailDaConta, pedirEmailDaConta } from "@/lib/conta/email-da-conta.functions";
 import { temEmailVerdadeiro } from "@/lib/conta/email-verdadeiro";
 import { segredoSePuder } from "@/lib/conta/reconhecer-aparelho";
+import { SENHA_NOVA_MINIMA } from "@/lib/conta/senha-nova";
 import { MENSAGEM_SENHA_VAZADA, senhaVazada } from "@/lib/conta/senha-vazada";
 
 /**
@@ -115,7 +116,7 @@ export function CartaoEmailDaConta() {
             <PasswordInput
               id="email-da-conta-senha"
               autoComplete="new-password"
-              minLength={6}
+              minLength={SENHA_NOVA_MINIMA}
               maxLength={72}
               required
               showStrength

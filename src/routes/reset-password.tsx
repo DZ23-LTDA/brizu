@@ -15,6 +15,7 @@ import { LinkParaCriarSenha } from "@/components/conta/link-para-criar-senha";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { conteudoDoToken, entrouPorLinkOuCodigo, loginRecente } from "@/lib/conta/login-recente";
+import { SENHA_CURTA, SENHA_NOVA_MINIMA } from "@/lib/conta/senha-nova";
 import { MENSAGEM_SENHA_VAZADA, senhaVazada } from "@/lib/conta/senha-vazada";
 
 export const Route = createFileRoute("/reset-password")({
@@ -99,7 +100,7 @@ function ResetPasswordPage() {
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (pw1.length < 8) return toast.error("Use pelo menos 8 caracteres.");
+    if (pw1.length < SENHA_NOVA_MINIMA) return toast.error(SENHA_CURTA);
     if (pw1 !== pw2) return toast.error("As senhas não coincidem.");
     setBusy(true);
     try {

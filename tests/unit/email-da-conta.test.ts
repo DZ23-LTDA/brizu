@@ -12,6 +12,11 @@ const m = vi.hoisted(() => ({
   push: vi.fn(async () => ({})),
   atualizar: vi.fn(),
   enviar: vi.fn(),
+  vazada: vi.fn(),
+}));
+vi.mock("@/lib/conta/senha-vazada", () => ({
+  MENSAGEM_SENHA_VAZADA: "vazada",
+  senhaVazada: m.vazada,
 }));
 vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => {
@@ -53,7 +58,8 @@ const { pedirEmailDaConta, confirmarEmailDaConta } =
   await import("@/lib/conta/email-da-conta.functions");
 const agora = () => ({ amr: [{ method: "otp", timestamp: Math.floor(Date.now() / 1000) }] });
 const pedir = () => pedirEmailDaConta({ data: { email: " Ana@Exemplo.test " } });
-const confirmar = () => confirmarEmailDaConta({ data: { codigo: "123456", senha: "uma-senha-1" } });
+const confirmar = (senha = "uma-senha-1") =>
+  confirmarEmailDaConta({ data: { codigo: "123456", senha } });
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -65,6 +71,7 @@ beforeEach(() => {
   m.rpc.mockResolvedValue({ data: "enviar", error: null });
   m.enviar.mockResolvedValue({ ok: true });
   m.atualizar.mockResolvedValue({ error: null });
+  m.vazada.mockResolvedValue(false);
 });
 
 describe("pedir o código", () => {
@@ -123,6 +130,19 @@ describe("confirmar", () => {
     preparar();
     await expect(confirmar()).resolves.toMatchObject({ ok: false });
     expect(m.atualizar).not.toHaveBeenCalled();
+  });
+
+  it("ataque: senha vazada direto na função é recusada, e o código continua valendo", async () => {
+    m.vazada.mockResolvedValue(true);
+    await expect(confirmar()).resolves.toEqual({ ok: false, mensagem: "vazada" });
+    expect(m.vazada).toHaveBeenCalledWith("uma-senha-1");
+    expect(m.rpc).not.toHaveBeenCalled();
+    expect(m.atualizar).not.toHaveBeenCalled();
+  });
+
+  it("ataque: senha de 7 direto na função nem chega ao banco", () => {
+    expect(() => confirmar("1234567")).toThrow("Use pelo menos 8 caracteres.");
+    expect(m.rpc).not.toHaveBeenCalled();
   });
 
   it("o Auth recusou: não diz que guardou", async () => {

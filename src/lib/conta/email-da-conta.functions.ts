@@ -5,6 +5,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logger } from "@/lib/infra/logger";
 import { loginRecente } from "@/lib/conta/login-recente";
 import { COMO_CONFIRMAR, explicarEspera, SEM_APARELHO } from "@/lib/conta/pedido-do-numero";
+import { senhaNova } from "@/lib/conta/senha-nova";
+import { MENSAGEM_SENHA_VAZADA, senhaVazada } from "@/lib/conta/senha-vazada";
 
 /**
  * Quem entra só pelo código do WhatsApp põe e-mail e senha na MESMA conta (migração 20261124003378). O código vai para o
@@ -112,9 +114,7 @@ export const pedirEmailDaConta = createServerFn({ method: "POST" })
 export const confirmarEmailDaConta = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) =>
-    z
-      .object({ codigo: z.string().regex(/^\d{6}$/), senha: z.string().min(6).max(72), aparelho })
-      .parse(d),
+    z.object({ codigo: z.string().regex(/^\d{6}$/), senha: senhaNova, aparelho }).parse(d),
   )
   .handler(async ({ data, context }): Promise<Resposta> => {
     if (!(await podeMexer(context.userId, context.claims))) return ENTRE_DE_NOVO;
@@ -124,6 +124,8 @@ export const confirmarEmailDaConta = createServerFn({ method: "POST" })
     // de novo, antes de gastar o código: a liberação da troca vale 5 minutos
     const espera = await esperaDoNumero(context.userId, data.aparelho);
     if (espera) return espera;
+    // também antes: com o código inteiro, a pessoa escolhe outra senha e tenta de novo
+    if (await senhaVazada(data.senha)) return { ok: false, mensagem: MENSAGEM_SENHA_VAZADA };
     const { resumoDoCodigo } = await import("@/lib/conta/codigo-com-segredo.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: email, error } = await supabaseAdmin.rpc("brizu_conferir_email_da_conta", {

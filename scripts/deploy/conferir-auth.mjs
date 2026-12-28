@@ -70,6 +70,7 @@ const SO_NO_PAINEL = [
   "proteção de senha vazada (Leaked password protection, plano Pro ou maior)",
   "troca de senha segura (Secure password change ligado; Require current password desligado)",
   "vínculo manual de identidades (Allow manual linking) desligado",
+  "tamanho mínimo da senha 8 (Minimum password length)",
   "SMTP próprio, com o remetente do domínio do Brizu",
 ];
 

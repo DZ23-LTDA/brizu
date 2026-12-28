@@ -1,5 +1,9 @@
 project_id = "vyitetfjdyipcnwvikvo"
 
+# Senha nova: o mesmo mínimo do app (src/lib/conta/senha-nova.ts)
+[auth]
+minimum_password_length = 8
+
 # Segundo fator (TOTP) no Supabase LOCAL e no banco descartável do CI: o e2e da
 # plataforma (tests/e2e/axe-plataforma.spec.ts) entra pelo código de 6 dígitos. Sem estas
 # duas chaves a CLI sobe o Auth com o TOTP desligado e a verificação é recusada.

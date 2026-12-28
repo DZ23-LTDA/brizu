@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
 
 import { supabase } from "@/integrations/supabase/client";
-import { loginSchema, type LoginInput } from "@/lib/comum/validation";
+import { cadastroNoLoginSchema, loginSchema, type LoginInput } from "@/lib/comum/validation";
 import { buildAuthCallbackUrl, getAuthRedirectBase } from "@/lib/infra/public-url";
 import {
   comecarContaVazia,
@@ -281,7 +281,9 @@ function LoginPage() {
     getValues,
     setValue,
     formState: { errors },
-  } = useForm<LoginInput>({ resolver: zodResolver(loginSchema) });
+  } = useForm<LoginInput>({
+    resolver: zodResolver(isSignup ? cadastroNoLoginSchema : loginSchema),
+  });
 
   useEffect(() => {
     if (typeof window === "undefined") return;

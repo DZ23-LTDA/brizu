@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { MENSAGEM_TELEFONE_INVALIDO, telefoneNacional } from "@/lib/comum/phone";
 import { apelidoValido, normalizarApelido } from "@/lib/comum/apelido";
+import { senhaNova } from "@/lib/conta/senha-nova";
 import {
   DECLARACAO_DO_RESPONSAVEL,
   type DeclaracaoDoResponsavel,
@@ -11,7 +12,7 @@ export const signupSchema = z.object({
   contactName: z.string().trim().min(2, "Informe seu nome").max(80),
   phone: z.string().trim().min(10, "Telefone inválido").max(20),
   email: z.string().trim().email("E-mail inválido").max(160),
-  password: z.string().min(6, "Senha deve ter ao menos 6 caracteres").max(72),
+  password: senhaNova,
 });
 
 export const loginSchema = z.object({
@@ -19,6 +20,8 @@ export const loginSchema = z.object({
   password: z.string().min(6, "Senha inválida"),
 });
 export type LoginInput = z.infer<typeof loginSchema>;
+/** A tela de login no modo "criar conta". */
+export const cadastroNoLoginSchema = loginSchema.extend({ password: senhaNova });
 
 export const MENSAGEM_ATENDIDO_VAZIO = "Informe o nome de quem será atendido.";
 export const MENSAGEM_ATENDIDO_INVALIDO =
@@ -44,14 +47,14 @@ export function criarBookingClientSchema(opcoes: { exigeDeclaracao: boolean }) {
         .refine((v) => telefoneNacional(v) !== null, MENSAGEM_TELEFONE_INVALIDO),
       createAccount: z.boolean().optional(),
       email: z.string().trim().email("E-mail inválido").max(160).optional().or(z.literal("")),
-      password: z.string().min(6, "Mínimo 6 caracteres").max(72).optional().or(z.literal("")),
+      password: senhaNova.optional().or(z.literal("")),
       paymentMethod: z.enum(["CARD", "PIX", "LOCAL"]),
       paraOutraPessoa: z.boolean().optional(),
       atendidoNome: z.string().max(120).optional(),
       declaracaoAceita: z.boolean().optional(),
     })
-    .refine((v) => !v.createAccount || (!!v.email && !!v.password && v.password.length >= 6), {
-      message: "Preencha e-mail e senha (6+ chars)",
+    .refine((v) => !v.createAccount || (!!v.email && !!v.password), {
+      message: "Preencha e-mail e senha.",
       path: ["password"],
     })
     .superRefine((v, ctx) => {

@@ -355,6 +355,8 @@ descartável do ensaio.
      vai para o endereço ANTIGO), com o assunto e o
      corpo de `modelos-de-email-do-auth.md`: sem colar, saem em inglês. É como o dono da conta fica sabendo de uma troca
      feita direto no Auth.
+  5. **"Minimum password length" = 8** (Sign In / Providers > Email). As telas pedem 8 na senha nova; no Auth, o
+     número vale também para quem chama a API direto. Quem já tem senha de 6 ou 7 continua entrando.
 - **Comando:** nenhum. O `/auth/v1/settings` público não mostra estes campos: **NÃO PROVADO por script**,
   conferir no painel e guardar a captura.
 - **Medido no GoTrue v2.197.0, com 1 e 2 ligados:** sessão de senha ou do Google, sem a atual ou com a atual errada:
@@ -362,7 +364,7 @@ descartável do ensaio.
   depois do login. Conta com segundo fator: só troca com o código conferido. A troca encerra as outras sessões.
   Com o 4 ligado, o aviso de senha sai em qualquer dessas trocas, menos nas feitas pela administração; o de telefone sai
   quando a conta já tinha um número, e **não sai** quando ela ganha o primeiro.
-- **Esperado:** os quatro como acima. **BLOQUEADOR** antes de abrir ao público, com uma conta de teste que entra com senha: em
+- **Esperado:** os cinco como acima. **BLOQUEADOR** antes de abrir ao público, com uma conta de teste que entra com senha: em
   `/reset-password`, senha atual errada responde "A senha atual não confere". Se trocar mesmo assim, o item 2 está
   desligado. Depois, trocar pelo link "Esqueci minha senha", que não pede a atual: o aviso em português chega ao e-mail.
 - **O que sobra:** quem roubar uma sessão aberta por link ou código ainda troca a senha direto no Auth por até 24 h. A tela

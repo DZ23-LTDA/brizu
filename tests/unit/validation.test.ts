@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   signupSchema,
   loginSchema,
+  cadastroNoLoginSchema,
   bookingClientSchema,
   criarBookingClientSchema,
   atendidoDoEnvio,
@@ -25,7 +26,7 @@ describe("validation schemas (Zod)", () => {
         contactName: "Ana",
         phone: "11999999999",
         email: "ana@dz.com",
-        password: "secret1",
+        password: "secret12",
       }).success,
     ).toBe(true);
 
@@ -36,7 +37,7 @@ describe("validation schemas (Zod)", () => {
         contactName: "Ana",
         phone: "119",
         email: "ana@dz.com",
-        password: "secret1",
+        password: "secret12",
       }).success,
     ).toBe(false);
   });
@@ -86,9 +87,17 @@ describe("validation schemas (Zod)", () => {
         paymentMethod: "LOCAL",
         createAccount: true,
         email: "c@x.com",
-        password: "abcdef",
+        password: "abcdefgh",
       }).success,
     ).toBe(true);
+  });
+
+  it("senha nova pede 8; quem já tem de 6 ou 7 continua entrando", () => {
+    const entrada = (password: string) => ({ email: "x@y.com", password });
+    expect(cadastroNoLoginSchema.safeParse(entrada("1234567")).success).toBe(false);
+    expect(cadastroNoLoginSchema.safeParse(entrada("12345678")).success).toBe(true);
+    expect(loginSchema.safeParse(entrada("123456")).success).toBe(true);
+    expect(loginSchema.safeParse(entrada("1234567")).success).toBe(true);
   });
 
   it("bookingClientSchema rejeita ausência e valor inválido de paymentMethod", () => {

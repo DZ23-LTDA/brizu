@@ -8,6 +8,7 @@ import {
 } from "react";
 import { Eye, EyeOff, AlertTriangle, Check, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { SENHA_NOVA_MINIMA } from "@/lib/conta/senha-nova";
 import { cn } from "@/lib/utils";
 
 type Strength = "weak" | "medium" | "strong";
@@ -17,7 +18,7 @@ function scorePassword(pw: string): {
   checks: { len: boolean; upper: boolean; num: boolean; sym: boolean };
 } {
   const checks = {
-    len: pw.length >= 8,
+    len: pw.length >= SENHA_NOVA_MINIMA,
     upper: /[A-Z]/.test(pw) && /[a-z]/.test(pw),
     num: /\d/.test(pw),
     sym: /[^A-Za-z0-9]/.test(pw),
@@ -158,7 +159,7 @@ export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(
             </div>
             <ul className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
               {[
-                ["len", "8+ caracteres"],
+                ["len", `${SENHA_NOVA_MINIMA}+ caracteres`],
                 ["upper", "Maiúscula e minúscula"],
                 ["num", "Número"],
                 ["sym", "Símbolo"],

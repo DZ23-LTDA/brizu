@@ -10,6 +10,7 @@ import { Label } from "@/components/ui/label";
 import { useTokenDoEndereco } from "@/hooks/use-token-do-endereco";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { concluirResgate } from "@/lib/conta/resgate.functions";
+import { SENHA_CURTA, SENHA_NOVA_MINIMA } from "@/lib/conta/senha-nova";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 
 export const Route = createFileRoute("/auth/concluir-resgate")({
@@ -31,7 +32,7 @@ function ConcluirResgate() {
   async function criar(e: FormEvent) {
     e.preventDefault();
     if (ocupado) return;
-    if (senha.length < 8) return setErro("Use pelo menos 8 caracteres.");
+    if (senha.length < SENHA_NOVA_MINIMA) return setErro(SENHA_CURTA);
     if (senha !== repetida) return setErro("As senhas não são iguais.");
     setOcupado(true);
     setErro(null);

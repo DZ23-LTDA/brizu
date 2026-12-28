@@ -163,3 +163,43 @@ describe("a tela não conta se o e-mail tem conta", () => {
     40_000,
   );
 });
+
+describe("o mínimo de senha vale para a conta nova, não para quem já tem", () => {
+  async function enviar(caminho: "signUp" | "signInWithPassword", senha: string) {
+    auth[caminho].mockResolvedValueOnce(erro("invalid_credentials"));
+    const pessoa = userEvent.setup();
+    render(<Pagina />);
+    if (caminho === "signUp") {
+      await pessoa.click(screen.getByRole("button", { name: "Cadastre sua empresa" }));
+    }
+    await pessoa.type(screen.getByLabelText("E-mail"), "ana@exemplo.test");
+    await pessoa.type(screen.getByLabelText("Senha"), senha);
+    await pessoa.click(screen.getByRole("button", { name: BOTAO[caminho] }));
+  }
+
+  it("cadastro com 7 é recusado na tela", async () => {
+    await enviar("signUp", "1234567");
+    expect(await screen.findByText("Use pelo menos 8 caracteres.")).toBeTruthy();
+    expect(auth.signUp).not.toHaveBeenCalled();
+  });
+
+  it("voltar do cadastro para a entrada tira o mínimo de 8", async () => {
+    auth.signInWithPassword.mockResolvedValueOnce(erro("invalid_credentials"));
+    const pessoa = userEvent.setup();
+    render(<Pagina />);
+    await pessoa.click(screen.getByRole("button", { name: "Cadastre sua empresa" }));
+    await pessoa.click(screen.getByRole("button", { name: "Acesse agora" }));
+    await pessoa.type(screen.getByLabelText("E-mail"), "ana@exemplo.test");
+    await pessoa.type(screen.getByLabelText("Senha"), "123456");
+    await pessoa.click(screen.getByRole("button", { name: "Entrar" }));
+    await waitFor(() => expect(auth.signInWithPassword).toHaveBeenCalledOnce());
+  });
+
+  it.each(["123456", "1234567"])(
+    "entrada com a senha antiga %s segue para o Auth",
+    async (senha) => {
+      await enviar("signInWithPassword", senha);
+      await waitFor(() => expect(auth.signInWithPassword).toHaveBeenCalledOnce());
+    },
+  );
+});

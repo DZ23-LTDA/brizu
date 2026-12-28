@@ -3,6 +3,7 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 import { telefoneLoginBR } from "@/lib/comum/phone";
+import { senhaNova } from "@/lib/conta/senha-nova";
 import { MENSAGEM_SENHA_VAZADA, senhaVazada } from "@/lib/conta/senha-vazada";
 import { logger } from "@/lib/infra/logger";
 
@@ -127,9 +128,7 @@ export const cancelarResgatePeloAviso = createServerFn({ method: "POST" })
 
 export const concluirResgate = createServerFn({ method: "POST" })
   .validator((d: unknown) =>
-    z
-      .object({ token: z.string().regex(/^[0-9a-f]{64}$/), senha: z.string().min(8).max(72) })
-      .parse(d),
+    z.object({ token: z.string().regex(/^[0-9a-f]{64}$/), senha: senhaNova }).parse(d),
   )
   .handler(async ({ data }): Promise<{ ok: true } | (Falha & { linkMorto?: true })> => {
     if (!(await dentroDoLimitePorEndereco("concluir", 20))) return MUITAS;

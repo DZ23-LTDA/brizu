@@ -9,6 +9,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { SENHA_NOVA_MINIMA } from "../../src/lib/conta/senha-nova";
 import { problemaDoCaptcha, problemasDoAuth } from "../../scripts/deploy/conferir-auth.mjs";
 
 const raiz = join(__dirname, "..", "..");
@@ -88,6 +89,13 @@ describe("pré-checagem da confirmação automática do Auth", () => {
   it("o vínculo manual de identidades é conferido no painel: o settings não o mostra", () => {
     expect(roteiro).toMatch(/Allow manual linking[^\n]*DESLIGADO/);
     expect(script).toContain("Allow manual linking");
+  });
+
+  it("o mínimo da senha do Auth é o do app, no local e no roteiro", () => {
+    const config = readFileSync(join(raiz, "supabase", "config.toml"), "utf8");
+    expect(config).toMatch(new RegExp(`^minimum_password_length = ${SENHA_NOVA_MINIMA}\r?$`, "m"));
+    expect(roteiro).toContain(`"Minimum password length" = ${SENHA_NOVA_MINIMA}`);
+    expect(script).toContain(`tamanho mínimo da senha ${SENHA_NOVA_MINIMA}`);
   });
 
   it("as variáveis documentam o JWT de 600 s e o autoconfirm desligado", () => {
