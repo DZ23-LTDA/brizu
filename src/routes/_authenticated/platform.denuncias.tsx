@@ -11,9 +11,11 @@ import { AtoComTexto, type PedidoDeAto } from "@/components/platform/ato-com-tex
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
+import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
 import { MOTIVOS_DA_DENUNCIA } from "@/lib/marketplace/denuncia";
 import {
   bloqueiaPorPadrao,
@@ -51,6 +53,8 @@ const RECUSA: Record<string, string> = {
   denuncia_encerrada: "Denúncia encerrada não esconde o perfil: parta de uma aberta.",
   ja_visivel: "Este perfil já está visível.",
 };
+
+const quantas = (n: number) => (n === 1 ? "1 denúncia" : `${n} denúncias`);
 
 const avisoDoSinal = (n: number) =>
   n === 0
@@ -296,9 +300,7 @@ function PlatformDenunciasPage() {
                   <h2 className="font-semibold [overflow-wrap:anywhere]">
                     {p.estabelecimento ?? p.slug}
                   </h2>
-                  <Badge variant="secondary">
-                    {p.total === 1 ? "1 denúncia" : `${p.total} denúncias`}
-                  </Badge>
+                  <Badge variant="secondary">{quantas(p.total)}</Badge>
                   {p.escondido ? <Badge variant="destructive">Escondido</Badge> : null}
                 </div>
                 <ul className="space-y-3">
@@ -416,6 +418,7 @@ function PedidoDeQuemDenunciou() {
   const consulta = useRef(0);
   const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
+  const [confirmarApagar, setConfirmarApagar] = useState(false);
 
   async function chamar(apagar: boolean, procurado: string) {
     const n = normalizarContato(procurado);
@@ -430,10 +433,14 @@ function PedidoDeQuemDenunciou() {
     setOcupado(false);
     // o campo mudou enquanto a resposta vinha: ela não vale mais
     if (minha !== consulta.current) return;
-    if (r.error) return setAviso("Não foi possível consultar. Tente de novo.");
+    if (r.error) {
+      // o erro de apagar aparece na própria confirmação, que continua aberta
+      if (apagar) throw new ErroComMensagemPronta("Não foi possível apagar. Tente de novo.");
+      return setAviso("Não foi possível consultar. Tente de novo.");
+    }
     const linhas = r.data as unknown as Array<{ perfil: string; criada_em: string }>;
     setAchadas(apagar ? null : { contato: n.contato, linhas });
-    if (apagar) setAviso(`Contato e texto apagados de ${linhas.length} denúncia(s).`);
+    if (apagar) setAviso(`Contato e texto apagados de ${quantas(linhas.length)}.`);
   }
 
   function aoBuscar(e: FormEvent) {
@@ -485,21 +492,22 @@ function PedidoDeQuemDenunciou() {
               variant="destructive"
               size="sm"
               disabled={ocupado}
-              onClick={() => {
-                // apagar não tem volta: diz de quem e quantas antes
-                const n = achadas.linhas.length;
-                if (
-                  window.confirm(
-                    `Apagar o contato e o texto de ${n} denúncia(s) de ${achadas.contato}? Não há como desfazer.`,
-                  )
-                )
-                  void chamar(true, achadas.contato);
-              }}
+              onClick={() => setConfirmarApagar(true)}
             >
               Apagar o contato e o texto
             </Button>
           </div>
         )
+      ) : null}
+      {achadas ? (
+        <ConfirmarAcao
+          aberto={confirmarApagar}
+          onFechar={() => setConfirmarApagar(false)}
+          titulo="Apagar o contato e o texto?"
+          descricao={`Apaga o contato e o texto de ${quantas(achadas.linhas.length)} de ${achadas.contato}. Não há como desfazer.`}
+          rotuloConfirmar="Apagar"
+          onConfirmar={() => chamar(true, achadas.contato)}
+        />
       ) : null}
     </Card>
   );

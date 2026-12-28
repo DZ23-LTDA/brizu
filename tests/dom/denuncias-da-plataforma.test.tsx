@@ -100,13 +100,13 @@ describe("fila de denúncias", () => {
 });
 
 describe("pedido LGPD de quem denunciou", () => {
-  it("só apaga depois da confirmação, pelo contato consultado", async () => {
-    rpc.mockImplementation(async (nome: string) =>
-      nome === "lgpd_denuncias_do_contato"
-        ? { data: [{ perfil: "loja", criada_em: "2026-12-20T12:00:00Z" }], error: null }
-        : { data: fila, error: null },
-    );
-    const confirmar = vi.spyOn(window, "confirm").mockReturnValue(false);
+  it("só apaga depois da confirmação, pelo contato consultado; se falhar, diz ali e deixa tentar de novo", async () => {
+    let falha: { code: string } | null = { code: "08006" };
+    rpc.mockImplementation(async (nome: string, a?: { _apagar?: boolean }) => {
+      if (nome !== "lgpd_denuncias_do_contato") return { data: fila, error: null };
+      if (a?._apagar && falha) return { data: null, error: falha };
+      return { data: [{ perfil: "loja", criada_em: "2026-12-20T12:00:00Z" }], error: null };
+    });
     render(<Pagina />);
     fireEvent.change(await screen.findByLabelText("E-mail ou WhatsApp que a pessoa deixou"), {
       target: { value: "Ana@Exemplo.com" },
@@ -119,17 +119,25 @@ describe("pedido LGPD de quem denunciou", () => {
       );
 
     fireEvent.click(apagar);
-    expect(confirmar.mock.calls[0]![0]).toContain("1 denúncia(s) de ana@exemplo.com");
+    let janela = await screen.findByRole("alertdialog");
+    expect(janela.textContent).toContain("1 denúncia de ana@exemplo.com");
+    fireEvent.click(within(janela).getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(pedidos()).toEqual([]);
 
-    confirmar.mockReturnValue(true);
     fireEvent.click(apagar);
-    await waitFor(() =>
-      expect(pedidos()).toEqual([
-        ["lgpd_denuncias_do_contato", { _contato: "ana@exemplo.com", _apagar: true }],
-      ]),
+    janela = await screen.findByRole("alertdialog");
+    fireEvent.click(within(janela).getByRole("button", { name: "Apagar" }));
+    expect((await within(janela).findByRole("alert")).textContent).toBe(
+      "Não foi possível apagar. Tente de novo.",
     );
-    confirmar.mockRestore();
+
+    falha = null;
+    fireEvent.click(within(janela).getByRole("button", { name: "Apagar" }));
+    await screen.findByText("Contato e texto apagados de 1 denúncia.");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    const pedido = ["lgpd_denuncias_do_contato", { _contato: "ana@exemplo.com", _apagar: true }];
+    expect(pedidos()).toEqual([pedido, pedido]);
   });
 });
 
