@@ -4,14 +4,15 @@ import { describe, expect, it } from "vitest";
 import { Toaster } from "@/components/ui/sonner";
 
 const AVISO = "🚨 CRÍTICO — Cliente há 20 min sem atendimento";
-const DESLOCAMENTO = "calc(var(--altura-cabecalho, 16px) + 16px)";
+const DESLOCAMENTO =
+  "calc(min(var(--fim-do-cabecalho, var(--altura-cabecalho, 16px)), 50vh) + 16px)";
 
 function secaoDoAviso(container: HTMLElement): HTMLElement | null {
   return container.ownerDocument.querySelector<HTMLElement>("[data-sonner-toaster]");
 }
 
 describe("Toaster abaixo do cabeçalho do painel", () => {
-  it("no celular (até 600 px) desce o aviso pela altura real do cabeçalho", async () => {
+  it("no celular (até 600 px) desce o aviso até onde o cabeçalho termina", async () => {
     const { container } = render(<Toaster />);
     toast.error(AVISO, { duration: Infinity });
 
@@ -22,7 +23,7 @@ describe("Toaster abaixo do cabeçalho do painel", () => {
     });
   });
 
-  it("no desktop também desce o aviso pela altura real do cabeçalho", async () => {
+  it("no desktop também desce o aviso até onde o cabeçalho termina", async () => {
     const { container } = render(<Toaster />);
     toast.error(AVISO, { duration: Infinity });
 

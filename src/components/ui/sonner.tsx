@@ -6,13 +6,13 @@ import { ThemeProviderContext } from "@/components/theme-context";
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
 /**
- * No painel, o aviso desce abaixo do cabeçalho fixo: a altura vem da variável
- * --altura-cabecalho (medida pelo useAlturaDoCabecalho, que acompanha a quebra em duas
- * linhas no celular). Fora do painel a variável não existe, e o aviso fica no padrão do
- * sonner (16 px + 16 px de respiro = 32 px do topo).
+ * No painel, o aviso desce abaixo do cabeçalho fixo: o lugar vem da variável
+ * --fim-do-cabecalho (useAlturaDoCabecalho). Com muitos avisos da conta numa tela baixa, para
+ * no meio dela, para não sair da vista. Nas páginas públicas vale --altura-cabecalho; onde
+ * nenhuma existe, o padrão do sonner (16 px + 16 px de respiro = 32 px do topo).
  */
 const DESLOCAMENTO_ABAIXO_DO_CABECALHO = {
-  top: "calc(var(--altura-cabecalho, 16px) + 16px)",
+  top: "calc(min(var(--fim-do-cabecalho, var(--altura-cabecalho, 16px)), 50vh) + 16px)",
   right: 16,
   bottom: 16,
   left: 16,

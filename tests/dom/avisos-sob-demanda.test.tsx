@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * pode se perder nem aparecer duas vezes, e o aviso abaixo do cabeçalho continua.
  */
 
-const DESLOCAMENTO = "calc(var(--altura-cabecalho, 16px) + 16px)";
+const DESLOCAMENTO =
+  "calc(min(var(--fim-do-cabecalho, var(--altura-cabecalho, 16px)), 50vh) + 16px)";
 
 // módulos novos a cada teste: a fila de @/lib/aviso e o estado do sonner são globais
 async function carregar() {
@@ -240,7 +241,7 @@ describe("avisos com o sonner sob demanda", () => {
     await waitFor(() => expect(textos()).toEqual(["depois", "acorda o Toaster"]));
   });
 
-  it("o aviso continua abaixo do cabeçalho do painel (--altura-cabecalho)", async () => {
+  it("o aviso continua abaixo do cabeçalho do painel (--fim-do-cabecalho)", async () => {
     const { AvisosSobDemanda, aviso } = await carregar();
     render(<AvisosSobDemanda richColors position="top-right" containerAriaLabel="Avisos" />);
     aviso.toast.error("abaixo do cabeçalho", { duration: Infinity });
