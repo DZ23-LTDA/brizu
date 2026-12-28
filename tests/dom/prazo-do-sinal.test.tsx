@@ -32,14 +32,13 @@ vi.mock("@tanstack/react-router", async (orig) => ({
   ),
 }));
 
-const api = vi.hoisted(() => ({ ate: null as string | null, nadaCobrado: true }));
+const api = vi.hoisted(() => ({ ate: null as string | null, nadaCobrado: true, consultas: 0 }));
 vi.mock("@/lib/financeiro/reserva-do-pagamento", async (orig) => ({
   ...(await orig<typeof import("@/lib/financeiro/reserva-do-pagamento")>()),
-  consultarPagamentoEReserva: async () => ({
-    situacao: "pendente",
-    reservadoAte: api.ate,
-    nadaCobrado: api.nadaCobrado,
-  }),
+  consultarPagamentoEReserva: async () => {
+    api.consultas += 1;
+    return { situacao: "pendente", reservadoAte: api.ate, nadaCobrado: api.nadaCobrado };
+  },
 }));
 
 const CHAVE = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -65,6 +64,7 @@ async function montar(min: number) {
 
 beforeEach(() => {
   api.nadaCobrado = true;
+  api.consultas = 0;
   sessionStorage.clear();
   guardarToken("token-a", CHAVE);
   guardarLojaDoPagamento({ slug: "loja", nome: "Loja Um" }, "token-a", CHAVE);
@@ -109,5 +109,15 @@ describe("prazo do sinal", () => {
     expect(screen.queryByText(/Nada foi cobrado/)).toBeNull();
     expect(screen.queryByRole("link", { name: "Escolher outro horário" })).toBeNull();
     expect(screen.getByRole("button", { name: "Atualizar" })).toBeTruthy();
+  });
+
+  it("vencido, o servidor para de mandar o prazo: a tela não volta a oferecer pagamento", async () => {
+    api.nadaCobrado = false;
+    await montar(-1);
+    api.ate = null;
+    fireEvent.click(await screen.findByRole("button", { name: "Atualizar" }));
+    await waitFor(() => expect(api.consultas).toBeGreaterThan(2));
+    expect(screen.getByRole("heading", { name: "O prazo deste horário acabou" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Pagar agora/ })).toBeNull();
   });
 });

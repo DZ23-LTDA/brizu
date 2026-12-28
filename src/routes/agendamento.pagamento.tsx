@@ -129,12 +129,19 @@ function PagamentoDoAgendamentoPage() {
       // G6, item 8: com a situação vem o prazo real da reserva deste agendamento
       const r = await consultarPagamentoEReserva(token);
       if (!vale()) return;
-      setTela({
+      setTela((antes) => ({
         fase: "situacao",
         situacao: r.situacao,
-        reservadoAte: r.reservadoAte,
+        // um prazo que já venceu não some se o servidor parar de mandá-lo: o "Pagar" não volta
+        reservadoAte:
+          r.reservadoAte ??
+          (antes.fase === "situacao" &&
+          antes.reservadoAte &&
+          Date.parse(antes.reservadoAte) <= Date.now()
+            ? antes.reservadoAte
+            : null),
         nadaCobrado: r.nadaCobrado,
-      });
+      }));
     } catch (e) {
       if (!vale()) return;
       const codigo = e instanceof Error ? e.message : "";
