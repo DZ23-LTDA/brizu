@@ -654,6 +654,13 @@
       "arquivo": "src/lib/financeiro/sessao-de-pacote.ts"
     }
   },
+  "brizu_horarios_da_ficha_a_conferir": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/horarios-a-conferir.ts"
+    }
+  },
   "brizu_horario_mostra": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -791,6 +798,13 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/routes/_authenticated/admin/profissionais.tsx"
+    }
+  },
+  "brizu_mover_horario_para_a_ficha": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/horarios-a-conferir.ts"
     }
   },
   "brizu_mudar_status_atendimento": {

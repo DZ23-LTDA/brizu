@@ -46,6 +46,10 @@ function oQueAconteceu(l: LinhaDoHistorico): string {
       return "Sessão do pacote devolvida";
     case "preco":
       return "Valor final definido";
+    case "aviso_segurado":
+      return "Mensagem não enviada";
+    case "ficha":
+      return "Passado para a ficha certa";
     case "recorrencia":
       return "Repetição criada";
     case "status":

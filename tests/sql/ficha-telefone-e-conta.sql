@@ -146,6 +146,9 @@ BEGIN
   --   - brizu_confirmar_pelo_codigo (20261124003497): só a gestão, com escrita, com o código
   --     que o aparelho da pessoa mostra e a segunda confirmação; muda a conta da ficha e
   --     só põe o telefone que essa conta já provou.
+  --   - brizu_mover_horario_para_a_ficha (20261124003411): gestão e recepção passam o
+  --     horário para a ficha do mesmo número; em clients só refaz as contagens de
+  --     faltas e atendimentos, nunca conta nem telefone.
   -- Qualquer outra nessa lista precisa de revisão (pode contornar o gatilho do
   -- R4 ou ligar conta sem prova).
   PERFORM pg_temp.confere(
@@ -168,28 +171,32 @@ BEGIN
                        FILTER (WHERE f.oid NOT IN ('public.brizu_ficha_corrigir_telefone(uuid,text)'::regprocedure,
                                                    'public.brizu_conciliacao_da_loja(uuid)'::regprocedure,
                                                    'public.brizu_devolver_conta_pela_plataforma(uuid,text[],text)'::regprocedure,
-                                                   'public.brizu_confirmar_pelo_codigo(uuid,text,boolean)'::regprocedure)), '{}')
+                                                   'public.brizu_confirmar_pelo_codigo(uuid,text,boolean)'::regprocedure,
+                                                   'public.brizu_mover_horario_para_a_ficha(uuid,uuid)'::regprocedure)), '{}')
        FROM w JOIN f ON f.oid = w.oid
       WHERE f.prosecdef
         AND (has_function_privilege('anon', f.oid, 'EXECUTE')
              OR has_function_privilege('authenticated', f.oid, 'EXECUTE')))
     = '{}'::text[],
     'função SECURITY DEFINER exposta ao cliente grava em public.clients (direto ou por outra): revisar');
-  -- as duas do R40 na lista acima valem só para quem está logado: anon nunca
+  -- as da lista acima valem só para quem está logado: anon nunca
   -- executa (a exceção da lista não pode esconder uma exposição a anon)
   PERFORM pg_temp.confere(
     NOT has_function_privilege('anon', 'public.brizu_ficha_corrigir_telefone(uuid,text)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.brizu_conciliacao_da_loja(uuid)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.brizu_devolver_conta_pela_plataforma(uuid,text[],text)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.brizu_confirmar_pelo_codigo(uuid,text,boolean)', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'public.brizu_mover_horario_para_a_ficha(uuid,uuid)', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.brizu_ficha_corrigir_telefone(uuid,text)', 'EXECUTE')
-    AND has_function_privilege('authenticated', 'public.brizu_conciliacao_da_loja(uuid)', 'EXECUTE'),
+    AND has_function_privilege('authenticated', 'public.brizu_conciliacao_da_loja(uuid)', 'EXECUTE')
+    AND has_function_privilege('authenticated', 'public.brizu_mover_horario_para_a_ficha(uuid,uuid)', 'EXECUTE'),
     'as funções da lista devem ser só de authenticated, nunca de anon');
   -- o inventário acima lê o texto das funções: SQL dinâmico (EXECUTE de texto
   -- montado) escapa dele. Por isso toda SECURITY DEFINER exposta a anon ou
   -- authenticated com SQL dinâmico precisa estar nesta lista, revisada à mão
-  -- (rodada r4-3, achado do Codex): hoje só beauty_team_has_dependencies, que
-  -- monta um SELECT EXISTS (não grava). Chamadas resolvidas pelo nome cobrem
+  -- (rodada r4-3, achado do Codex): beauty_team_has_dependencies, que monta um
+  -- SELECT EXISTS (não grava), e brizu_mover_horario_para_a_ficha, que troca só a
+  -- ficha do horário em nove tabelas de nome fixo (clients não está entre elas). Chamadas resolvidas pelo nome cobrem
   -- todas as sobrecargas (sobra para o lado seguro); a exceção acima é por
   -- assinatura exata.
   PERFORM pg_temp.confere(
@@ -201,7 +208,8 @@ BEGIN
         AND p.prosrc !~* '\yexecute\s+function\y'
         AND (has_function_privilege('anon', p.oid, 'EXECUTE')
              OR has_function_privilege('authenticated', p.oid, 'EXECUTE'))
-        AND p.oid <> 'public.beauty_team_has_dependencies(uuid,uuid[])'::regprocedure)
+        AND p.oid NOT IN ('public.beauty_team_has_dependencies(uuid,uuid[])'::regprocedure,
+                          'public.brizu_mover_horario_para_a_ficha(uuid,uuid)'::regprocedure))
     = '{}'::text[],
     'função SECURITY DEFINER exposta ao cliente com SQL dinâmico fora da lista revisada: revisar');
 END $$;

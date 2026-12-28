@@ -156,10 +156,8 @@ describe("rota pública: a conta vem do token validado, nunca do corpo", () => {
     expect(rota).toContain("_auth_user_id: contaLogada,");
     expect(rota).not.toMatch(/_auth_user_id:\s*body/);
   });
-  it("mapeia os erros novos", () => {
-    expect(rota).toMatch(
-      /case "phone_linked_to_account":\s+return \{ status: 409, code: "PHONE_HAS_ACCOUNT" \};/,
-    );
+  it("a rota não tem resposta própria para telefone com conta (3411)", () => {
+    expect(rota).not.toMatch(/phone_linked_to_account|PHONE_HAS_ACCOUNT/);
     expect(rota).toMatch(/case "client_conflict":\s+return \{ status: 409, code: "TRY_AGAIN" \};/);
   });
 });

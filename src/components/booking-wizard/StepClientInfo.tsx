@@ -115,7 +115,6 @@ export function StepClientInfo({
   );
   // "não sou robô": um token por tentativa (o servidor confere e ele só vale uma vez)
   // avisos que ficam na tela (um toast some e a pessoa não sabe o que fazer)
-  const [telefoneComConta, setTelefoneComConta] = useState(false);
   // R61, fatia 2: o texto da confirmação desta página; se o servidor disser que
   // mudou, passa a ser o que ele mandou (e a caixa volta desmarcada)
   const [declaracao, setDeclaracao] = useState<DeclaracaoDoResponsavel>(DECLARACAO_DO_RESPONSAVEL);
@@ -126,15 +125,14 @@ export function StepClientInfo({
     if (focarDeclaracao) document.getElementById("declaracao-aceita")?.focus();
   }, [focarDeclaracao]);
   const [semResposta, setSemResposta] = useState(false);
-  const [erroAoSair, setErroAoSair] = useState(false);
   // o pedido que ficou sem resposta: "Tentar de novo" reenvia ESTE, mesmo se a pessoa editou os
   // campos depois (outro nome = outra chave, e o servidor diria "horário ocupado" sobre a
   // própria reserva que talvez já exista)
   const pedidoSemResposta = useRef<BookingClientInput | null>(null);
   const avisoRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (telefoneComConta || semResposta) avisoRef.current?.focus();
-  }, [telefoneComConta, semResposta]);
+    if (semResposta) avisoRef.current?.focus();
+  }, [semResposta]);
   const [captcha, setCaptcha] = useState<string | null>(null);
   const [captchaAtivo, setCaptchaAtivo] = useState(false);
   const captchaRef = useRef<TurnstileHandle>(null);
@@ -296,7 +294,6 @@ export function StepClientInfo({
     // só falha DEPOIS de a requisição sair é "sem resposta"; erro de código antes disso não é
     let requisicaoEnviada = false;
     pedidoSemResposta.current = null;
-    setTelefoneComConta(false);
     setSemResposta(false);
     try {
       controle = onEnvio?.() ?? null;
@@ -332,7 +329,7 @@ export function StepClientInfo({
       if (resumo) guardarTentativa(shop.id, bookingAttempt.current);
       const chaveDesteEnvio = bookingAttempt.current.key;
       // logada: o servidor confere o token e só então usa a ficha com conta do
-      // mesmo telefone (sem isso, a ficha com conta não aceita o agendamento)
+      // mesmo telefone (sem isso, a reserva entra numa ficha a conferir)
       const sessao = authedUser ? (await supabase.auth.getSession()).data.session : null;
       requisicaoEnviada = true;
       limite = window.setTimeout(() => abortar.abort(), LIMITE_DO_ENVIO_MS);
@@ -381,14 +378,6 @@ export function StepClientInfo({
           toast.error("A verificação “não sou robô” está indisponível agora. Tente em instantes.");
           return;
         }
-        if (booked?.code === "PHONE_HAS_ACCOUNT") {
-          // aviso fixo, com a saída ao lado (entrar e voltar a este passo, ou trocar o número).
-          // Recusa definitiva: nada foi criado, a chave não precisa voltar depois do login.
-          esquecerTentativa(shop.id, chaveDesteEnvio);
-          if (bookingAttempt.current?.key === chaveDesteEnvio) bookingAttempt.current = null;
-          setTelefoneComConta(true);
-          return;
-        }
         if (
           booked?.code === "DECLARACAO_DESATUALIZADA" ||
           booked?.code === "DECLARACAO_OBRIGATORIA"
@@ -429,8 +418,8 @@ export function StepClientInfo({
         }
         // Conflito de horário volta à etapa de horário: BOOKING_CONFLICT e qualquer
         // outro 409, inclusive sem corpo legível ou com código novo. Só fica de
-        // fora o 409 que sabidamente NÃO é horário (telefone com conta e tentar de
-        // novo já saíram acima; a chave de idempotência reaproveitada cai no erro
+        // fora o 409 que sabidamente NÃO é horário (tentar de novo já saiu
+        // acima; a chave de idempotência reaproveitada cai no erro
         // geral, porque voltar ao horário não resolveria).
         if (
           booked?.code === "BOOKING_CONFLICT" ||
@@ -599,6 +588,18 @@ export function StepClientInfo({
         <p role="status" className="text-sm text-muted-foreground empty:hidden">
           {isSubmitting ? "Confirmando agendamento…" : ""}
         </p>
+        {/* para todos, sem depender do número: um aviso só para quem tem conta diria isso a qualquer um (3411) */}
+        {authedUser ? null : (
+          <p className="text-sm text-muted-foreground" data-testid="convite-para-entrar">
+            Já tem conta?{" "}
+            <a
+              href={enderecoDoLogin(shop.slug)}
+              className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-2"
+            >
+              Entre para ver o horário no app e usar seus pontos
+            </a>
+          </p>
+        )}
         <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4" aria-busy={isSubmitting}>
           <ParaQuemEOHorario
             paraOutraPessoa={paraOutraPessoa}
@@ -631,8 +632,6 @@ export function StepClientInfo({
               {...register("phone", {
                 onChange: (e) => {
                   e.target.value = formatPhone(e.target.value);
-                  // outro número: o aviso do número anterior não vale mais
-                  setTelefoneComConta(false);
                 },
               })}
               type="tel"
@@ -762,55 +761,6 @@ export function StepClientInfo({
             </a>
           </p>
 
-          {telefoneComConta ? (
-            <div
-              ref={avisoRef}
-              role="alert"
-              tabIndex={-1}
-              data-testid="aviso-telefone-com-conta"
-              className="grid gap-3 rounded-md border border-status-aviso/30 bg-status-aviso-bg p-3 text-status-aviso-fg outline-none focus:ring-2 focus:ring-ring"
-            >
-              <p className="text-sm font-medium">
-                {authedUser
-                  ? "Não deu para agendar com este telefone na conta em que você está. Entre na conta certa ou use outro telefone."
-                  : "Para agendar com este telefone, entre na sua conta. Se o número não é seu, use outro."}
-              </p>
-              <p className="text-xs">
-                Seu serviço, profissional, dia e horário ficam guardados: depois de entrar, você
-                volta aqui.
-              </p>
-              {authedUser ? (
-                // quem já está logado cai de volta aqui se for ao /login (ele segue para o
-                // destino): precisa SAIR da conta errada antes
-                <Button
-                  type="button"
-                  className={TOQUE}
-                  onClick={() => {
-                    setErroAoSair(false);
-                    // só navega com a sessão encerrada: senão o /login devolve a mesma conta
-                    void supabase.auth
-                      .signOut()
-                      .then(({ error }) => {
-                        if (error) throw error;
-                        window.location.assign(enderecoDoLogin(shop.slug));
-                      })
-                      .catch(() => setErroAoSair(true));
-                  }}
-                >
-                  Sair e entrar em outra conta
-                </Button>
-              ) : (
-                <Button asChild className={TOQUE}>
-                  <a href={enderecoDoLogin(shop.slug)}>Entrar e continuar</a>
-                </Button>
-              )}
-              {erroAoSair ? (
-                <p data-testid="erro-ao-sair" className="text-xs font-medium">
-                  Não deu para sair da conta agora. Tente de novo.
-                </p>
-              ) : null}
-            </div>
-          ) : null}
           {semResposta ? (
             <div
               ref={avisoRef}

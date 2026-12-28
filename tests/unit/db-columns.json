@@ -868,6 +868,7 @@
 "reliability_score",
 "shop_id",
 "stripe_customer_id",
+"telefone_em_conciliacao",
 "total_canceled",
 "total_completed",
 "total_no_shows",

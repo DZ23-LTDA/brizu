@@ -96,6 +96,9 @@ apagar_sobras() {
     -- clients, mas os clientes saem em modo replica (sem cascade); sai antes
     delete from private.brizu_ficha_criada where client_id in
       (select id from public.clients where shop_id in $DA_LOJA);
+    -- a marca da reserva sem conta (20261124003411): também sairia só por cascade
+    delete from private.brizu_reserva_sem_login where appointment_id in
+      (select id from public.appointments where shop_id in $DA_LOJA);
     set session_replication_role = replica;
     delete from public.appointment_status_history where appointment_id in
       (select id from public.appointments where shop_id in $DA_LOJA);

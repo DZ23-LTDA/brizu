@@ -645,8 +645,34 @@ describe("B11.4 — a rota de agendamento devolve a prova de posse", () => {
     ]);
   });
 
+  it("conflito de ficha (só acontece com número sem conta): tenta de novo uma vez e a resposta é a de sempre", async () => {
+    const reservar = async (respostas: { ok: boolean; error: string | null }[]) => {
+      let n = 0;
+      estado.sb = makeSupabaseMock(
+        { shops: [{ id: LOJA, business_type: "barbearia" }], tenant_payment_accounts: [] },
+        {
+          rpc: {
+            book_appointment_guest_com_reserva: () => {
+              const r = respostas[Math.min(n++, respostas.length - 1)]!;
+              return [{ ...r, appointment_id: r.ok ? AG : null, client_id: r.ok ? CLIENTE : null }];
+            },
+          },
+        },
+      );
+      const r = await agendar();
+      return { status: r.status, chamadas: n };
+    };
+    const conflito = { ok: false, error: "client_conflict" };
+    const criou = { ok: true, error: null };
+    const direto = await reservar([criou]);
+    expect(direto.chamadas).toBe(1);
+    expect(await reservar([conflito, criou])).toEqual({ status: direto.status, chamadas: 2 });
+    // só uma repetição: conflito de novo vira recusa, sem laço
+    expect(await reservar([conflito])).toEqual({ status: 409, chamadas: 2 });
+  });
+
   it("o link do horário só volta na criação (e no replay da mesma chave); recusa nunca o devolve", async () => {
-    for (const erro of ["slot_taken", "idempotency_key_reused", "phone_linked_to_account"]) {
+    for (const erro of ["slot_taken", "idempotency_key_reused"]) {
       estado.sb = makeSupabaseMock(
         { shops: [{ id: LOJA, business_type: "barbearia" }], tenant_payment_accounts: [] },
         {

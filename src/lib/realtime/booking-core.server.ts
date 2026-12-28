@@ -176,6 +176,8 @@ export async function createBooking(req: BookingRequest): Promise<BookingResult>
 
   // Reserva pelo WhatsApp: mesma RPC de convidado + marcador de origem na
   // mesma transação (migração 20261124001450). Ausente nos tipos gerados.
+  // A resposta é declarada aqui: ReturnType de supabaseAdmin.rpc resolve todas
+  // as rotinas de uma vez e passa do limite do TypeScript (TS2589).
   const { data: rpcData, error: rpcError } = viaWhatsApp
     ? await comSinal(
         (

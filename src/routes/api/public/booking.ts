@@ -67,9 +67,6 @@ function mapError(error: string): { status: number; code: string } {
       return { status: 400, code: "OFFER_CHANGED" };
     case "idempotency_key_reused":
       return { status: 409, code: "IDEMPOTENCY_CONFLICT" };
-    // o telefone é de uma ficha com conta e quem agenda não está logado nela
-    case "phone_linked_to_account":
-      return { status: 409, code: "PHONE_HAS_ACCOUNT" };
     // duas fichas novas com o mesmo telefone ao mesmo tempo: tentar de novo
     case "client_conflict":
       return { status: 409, code: "TRY_AGAIN" };
@@ -203,12 +200,18 @@ export const Route = createFileRoute("/api/public/booking")({
           _declaracao_versao: body.declaracao_versao ?? undefined,
         };
         // chamada direta (não guardar o método numa variável: perde o this do cliente)
-        const { data, error } = await (
-          supabaseAdmin.rpc as unknown as (
-            nome: string,
-            args: Record<string, unknown>,
-          ) => Promise<{ data: unknown; error: { code?: string } | null }>
-        )("book_appointment_guest_com_reserva", argumentos);
+        const reservar = () =>
+          (
+            supabaseAdmin.rpc as unknown as (
+              nome: string,
+              args: Record<string, unknown>,
+            ) => Promise<{ data: unknown; error: { code?: string } | null }>
+          )("book_appointment_guest_com_reserva", argumentos);
+        let { data, error } = await reservar();
+        // duas primeiras reservas ao mesmo tempo com o mesmo número: só acontece com número sem conta, então a
+        // recusa diria isso. A segunda chamada já encontra a ficha criada pela outra
+        const primeira = (Array.isArray(data) ? data[0] : data) as { error?: string } | null;
+        if (!error && primeira?.error === "client_conflict") ({ data, error } = await reservar());
         // Sem fallback para a book_appointment_guest: ela não grava a reserva, e um
         // pendente sem reserva nunca é liberado pela varredura. A migração
         // 20261124001580 vem antes do código no pré-voo; se faltar, a rota falha

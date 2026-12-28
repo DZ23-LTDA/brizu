@@ -18,6 +18,7 @@ const state = vi.hoisted(() => ({
   rate: vi.fn(),
   // portão do envio (F27-10): o banco decide; aqui cada teste escolhe a resposta
   portao: vi.fn(),
+  cabe: true,
 }));
 /** liga a falha de banco em "tabela.operação" (vazio = nenhuma) */
 const falhar = (alvo = "") => {
@@ -43,6 +44,8 @@ function montar(rows: Row[], reminders: Row[] = []) {
       rpc: {
         // horário da própria pessoa (3278): nenhum fica "a conferir"
         brizu_horarios_a_conferir: () => ({ data: [], error: null }),
+        // limite de mensagens da reserva sem login (3411): cabe, salvo no teste próprio
+        brizu_aviso_da_reserva_liberado: () => ({ data: state.cabe, error: null }),
         brizu_aviso_do_atendimento: () => ({
           data: {
             usuario_id: null,
@@ -162,6 +165,20 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
       .map((c) => String(c[2]))
       .find((t) => t.includes("Lembrete: você tem horário"))!;
     expect(lembrete.includes("Responda 1 para confirmar que vai.")).toBe(pede);
+  });
+  it("fora do limite do dia do número: não envia, não reserva a entrega e segue sem erro", async () => {
+    montar([
+      {
+        ...appointment("reminder"),
+        starts_at: new Date(Date.now() + 24 * 3600000).toISOString(),
+      },
+    ]);
+    state.cabe = false;
+    const r = await routes.reminder(request());
+    state.cabe = true;
+    expect(r.status).toBe(200);
+    expect(state.send).not.toHaveBeenCalled();
+    expect(state.sb!.tabelas.idempotency_keys).toEqual([]);
   });
   it("o lembrete leva o link para ver ou cancelar; o banco recebe só o hash", async () => {
     vi.stubEnv("PUBLIC_SITE_URL", "https://brizu.example.com");

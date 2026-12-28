@@ -1,6 +1,6 @@
 -- Prova da 20261124002930 (pendências da F23, fatia 2 do G0):
 --   B1 a irmã marcada sem conta não recusa o número no agendamento pelo link;
---      a marcada COM conta continua recusando;
+--      a marcada COM conta não entrega a ficha dela (3411: a reserva cai numa ficha a conferir);
 --   B2 a repetição de uma reserva já gravada com a mesma chave vem antes da
 --      recusa por telefone ambíguo no WhatsApp; pedido novo segue recusado;
 --   B3 o cadastro por telefone montado por SQL de administrador não prova nem
@@ -71,7 +71,7 @@ BEGIN
   CREATE TEMP TABLE horario ON COMMIT DROP AS SELECT v_ini AS ini, v_ini + make_interval(mins => v_dur) AS fim;
 END $$;
 
--- B1. a irmã marcada sem conta não recusa; a marcada com conta recusa
+-- B1. a irmã marcada sem conta não recusa; a marcada com conta não recebe a reserva
 DO $$
 DECLARE v_m uuid; v_x uuid := gen_random_uuid(); v_r record; h record;
 BEGIN
@@ -92,8 +92,10 @@ BEGIN
   SELECT * INTO v_r FROM public.book_appointment_guest_com_reserva(
     pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('serv'), h.ini, h.fim,
     'Intruso', '11922223002', NULL, NULL, NULL, NULL);
-  PERFORM pg_temp.confere(v_r.error IS NOT DISTINCT FROM 'phone_linked_to_account',
-    'B1: a marcada COM conta deixou agendar sem login: ' || coalesce(v_r.error, 'ok'));
+  PERFORM pg_temp.confere(v_r.ok AND (SELECT telefone_em_conciliacao AND auth_user_id IS NULL
+                                        FROM public.clients WHERE id = v_r.client_id),
+    'B1: a reserva sem login caiu na marcada COM conta: ' || coalesce(v_r.error, 'ok'));
+  DELETE FROM public.appointments WHERE id = v_r.appointment_id;
 END $$;
 
 -- B2. WhatsApp: telefone ambíguo (ficha estrangeira marcada de mesmos dígitos)

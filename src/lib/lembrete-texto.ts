@@ -51,13 +51,15 @@ export function textoDoLembrete(entrada: {
   const linhas = [
     `${cliente ? `Olá ${cliente}!` : "Olá!"} Lembrete: você tem horário ${noLugar(entrada.loja?.name)} ${entrada.quando} (${entrada.dataHora}).`,
   ];
-  if (entrada.pedirConfirmacao) linhas.push("Responda 1 para confirmar que vai.");
+  // a conferir, o "1" não diz quem respondeu: a resposta vai para a equipe
+  if (entrada.pedirConfirmacao && !entrada.aConferir)
+    linhas.push("Responda 1 para confirmar que vai.");
   const rota = entrada.loja ? contatosDaLoja(entrada.loja).rota : null;
   if (rota) linhas.push(`Como chegar: ${rota}`);
   // perto do horário a política da loja pode não deixar remarcar (a tela manda
   // falar com a loja): por isso responder a mensagem vale sempre
   if (entrada.aConferir) {
-    linhas.push("Para remarcar ou cancelar, responda esta mensagem.");
+    linhas.push("Para confirmar, remarcar ou cancelar, responda esta mensagem.");
   } else if (entrada.linkDoHorario) {
     linhas.push(`Ver, remarcar ou cancelar seu horário: ${entrada.linkDoHorario}`);
     linhas.push(

@@ -4888,3 +4888,18 @@ tabela nova nasce recusada. A pessoa recebe e-mail, vê em `/conta/suporte` e en
 - **Depois:** passo 165 do `pos-voo-migracoes.sql` em `ok`; abra um suporte numa conta de teste, encerre pela conta e
   confira que a aba do suporte para na hora.
 - **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003453-desfaz-sessao-de-suporte.sql`.
+
+### 1.150 A reserva sem login não diz quem é cliente (migração 003411)
+
+Quem marca sem entrar na conta com o número de quem já tem conta não é mais recusado. O horário entra numa ficha à parte,
+sem mostrar nada da outra, e a página responde igual para qualquer número. A equipe vê as duas em Clientes, "Possíveis
+duplicadas", confirma quem é e passa o horário com "É a mesma pessoa".
+
+- **Mensagens:** quem marca sem entrar na conta recebe no máximo 2 por dia por número e estabelecimento. A confirmação e o
+  lembrete da ficha a conferir saem sem nome e sem link, e a resposta vai para a equipe.
+- **"1" com dois horários à espera:** não confirma nenhum; a equipe pergunta qual é.
+- **Ordem:** a migração ANTES do app. Sem ela, o app novo não envia confirmação nem lembrete, porque não consegue conferir
+  o limite.
+- **Depois:** o passo 150 do pós-voo tem de dar "ok".
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003411-desfaz-reserva-nao-revela-conta.sql`, que
+  REABRE a diferença. As fichas a conferir e os horários já passados ficam como estão.

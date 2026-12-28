@@ -17822,6 +17822,21 @@ export type Database = {
         Args: { _hash: string }
         Returns: Json
       }
+      brizu_horarios_da_ficha_a_conferir: {
+        Args: { _ficha: string }
+        Returns: {
+          horario: string
+          inicio: string
+          libera_em: string | null
+          motivo: string | null
+          servico: string | null
+          situacao: string
+        }[]
+      }
+      brizu_mover_horario_para_a_ficha: {
+        Args: { _appointment_id: string; _para: string }
+        Returns: undefined
+      }
       brizu_horarios_a_conferir: {
         Args: { _appointment_ids: string[] }
         Returns: string[]
@@ -18210,6 +18225,10 @@ export type Database = {
       brizu_comprovante_do_sinal: {
         Args: { _appointment_id: string }
         Returns: Json
+      }
+      brizu_aviso_da_reserva_liberado: {
+        Args: { _appointment_id: string; _tipo: string }
+        Returns: boolean
       }
       brizu_aviso_de_excesso: {
         Args: { _shop_id: string }

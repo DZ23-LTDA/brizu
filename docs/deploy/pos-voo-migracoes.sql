@@ -2414,3 +2414,19 @@ select case when f is not null
   from (select to_regprocedure('public.brizu_denunciar_perfil(text,text,text,text,text)') as f,
                to_regclass('private.denuncias_de_perfil') as t,
                to_regclass('private.denuncias_de_perfil_contatos') as c) passo256;
+
+-- 150) TRAVA: a reserva sem login não diz que o telefone é de cliente (20261124003411, roteiro item 1.150).
+--      Dá ERRO se a recusa antiga voltou, se falta a ficha a conferir ou se o limite de mensagens está aberto à API.
+select case
+         when nova and not recusa and not api then 'ok: a reserva sem login não revela a conta'
+         else ('BLOQUEADOR reserva: nova=' || nova || ' recusa=' || recusa || ' api=' || api)::int::text
+       end as resultado
+  from (
+    select coalesce(bool_or(p.prosrc like '%brizu_ficha_pendente_da_reserva%'), false) as nova,
+           -- entre aspas: num comentário da função o código continua citado
+           coalesce(bool_or(p.prosrc like '%''phone_linked_to_account''%'), false) as recusa,
+           coalesce(has_function_privilege('authenticated',
+             to_regprocedure('public.brizu_aviso_da_reserva_liberado(uuid, text)'), 'EXECUTE'), true) as api
+      from pg_proc p
+     where p.pronamespace = 'public'::regnamespace and p.proname = 'book_appointment_guest'
+  ) passo150;

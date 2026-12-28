@@ -39,7 +39,12 @@ export function confirmacaoDeHorario(entrada: {
   deNovo?: string | null;
   /** link para ver, remarcar ou cancelar sem conta (criarLinkDoHorario), como nos lembretes */
   linkDoHorario?: string | null;
+  /** o número é de outra pessoa cadastrada (3411): quem lê pode não ter marcado. Sem nome e sem link */
+  aConferir?: boolean;
 }): string {
+  if (entrada.aConferir) {
+    return `${saudacao(null)} Um horário ${noLugar(entrada.loja)} foi marcado com este número para ${entrada.quando}. Se não foi você, ou para remarcar ou cancelar, responda esta mensagem.`;
+  }
   const texto = `${saudacao(entrada.nome)} Seu horário ${noLugar(entrada.loja)} está confirmado para ${entrada.quando}. Até lá!`;
   const linhas = [texto];
   if (entrada.linkDoHorario) {

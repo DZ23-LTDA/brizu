@@ -599,7 +599,9 @@ BEGIN
        'private.lgpd_aplicar_descarte', 'private.lgpd_decisao_por_tabela', 'private.lgpd_descarte_pode_apagar',
        'private.lgpd_tabelas_do_descarte', 'public.brizu_ficha_gravar', 'public.brizu_ficha_ler',
        'public.brizu_ficha_sinais', 'public.brizu_registro_gravar', 'public.brizu_registro_ler',
-       'public.dz23_beauty_record_procedure', 'public.exportar_dados_do_titular', 'public.lgpd_anonimizar_ficha']);
+       'public.dz23_beauty_record_procedure', 'public.exportar_dados_do_titular', 'public.lgpd_anonimizar_ficha',
+       -- 3411: passar o horário para a ficha certa leva junto o que é dele; não lê nem devolve o conteúdo
+       'private.brizu_horario_nao_move', 'public.brizu_mover_horario_para_a_ficha']);
   PERFORM pg_temp.confere(v_achado IS NULL, 'rotina não declarada toca dado de saúde: ' || v_achado);
   SELECT string_agg(schemaname || '.' || viewname, ', ') INTO v_achado
     FROM (SELECT schemaname, viewname, definition FROM pg_views

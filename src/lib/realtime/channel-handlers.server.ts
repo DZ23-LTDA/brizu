@@ -630,7 +630,7 @@ registerChannelHandler("whatsapp", async (event) => {
 
   const { data: client, error: clientError } = await supabaseAdmin
     .from("clients")
-    .select("phone, name")
+    .select("phone, name, telefone_em_conciliacao")
     .eq("id", payload.client_id)
     .eq("shop_id", event.tenant_id)
     .maybeSingle();
@@ -686,11 +686,28 @@ registerChannelHandler("whatsapp", async (event) => {
   let text = WHATSAPP_MESSAGES[event.event_type]?.(quando, payload.status);
   if (event.event_type === "APPOINTMENT_STATUS_CHANGED") {
     const nomeLoja = loja.name ?? "empresa";
-    const nome = (client as { name?: string | null } | null)?.name ?? "";
+    // a conferir (3411): o nome foi digitado por quem marcou, e o número pode ser de outra pessoa
+    const aConferir = client?.telefone_em_conciliacao === true;
+    const nome = aConferir ? "" : (client?.name ?? "");
     if (payload.status === "confirmed") {
       const deNovo = await linhaDeNovoDoAgendamento(event.tenant_id, payload.appointment_id);
-      text = confirmacaoDeHorario({ nome, loja: nomeLoja, quando, deNovo });
+      text = confirmacaoDeHorario({ nome, aConferir, loja: nomeLoja, quando, deNovo });
     } else if (payload.status === "canceled") {
+      // cancelado pelo sistema, sem pagamento: conta no limite do número, senão marcar e não pagar mandaria
+      // mensagem à vontade para outra pessoa (3411). O cancelamento feito pela equipe sempre sai
+      if (payload.appointment_id) {
+        const { data: horario, error: erroDoHorario } = await supabaseAdmin
+          .from("appointments")
+          .select("cancellation_reason")
+          .eq("id", payload.appointment_id)
+          .eq("shop_id", event.tenant_id)
+          .maybeSingle();
+        if (erroDoHorario) throw new Error("whatsapp_appointment_read_failed");
+        if (horario?.cancellation_reason === "pagamento_online_nao_concluido") {
+          const { avisoDaReservaLiberado } = await import("@/lib/appointment-delivery.server");
+          if (!(await avisoDaReservaLiberado(payload.appointment_id, "sem_pagamento"))) return;
+        }
+      }
       text = cancelamentoDeHorario({ nome, loja: nomeLoja, quando, devolucao });
     }
     // outro status mantém o modelo curto (que devolve null quando não se avisa)

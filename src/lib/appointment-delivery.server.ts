@@ -197,6 +197,19 @@ export async function marcarLembreteEnviado(
   if (marked.error) throw new Error("appointment_delivery_marker_failed");
 }
 
+/** A mensagem ainda cabe no limite do dia do número? Sem resposta do banco, não envia: a fila tenta de novo. */
+export async function avisoDaReservaLiberado(
+  appointmentId: string,
+  tipo: string,
+): Promise<boolean> {
+  const { data, error } = await supabaseAdmin.rpc("brizu_aviso_da_reserva_liberado", {
+    _appointment_id: appointmentId,
+    _tipo: tipo,
+  });
+  if (error || typeof data !== "boolean") throw new Error("appointment_delivery_limit_failed");
+  return data;
+}
+
 /** Call only with appointment/shop IDs read by the authenticated server job.
  * A durable unique INSERT owns this delivery. Never expire or auto-reclaim an
  * uncertain POST: the provider has no proven idempotency contract here. */
@@ -216,6 +229,13 @@ export async function deliverAppointmentMessage(input: {
   }
   const discriminator =
     input.kind === "custom_reminder" ? `${input.kind}:${input.reminderId}` : input.kind;
+  // reserva feita sem entrar na conta: no máximo 2 mensagens por dia para o número (3411). O pedido de avaliação
+  // vem depois do atendimento e não conta
+  if (
+    input.kind !== "review" &&
+    !(await avisoDaReservaLiberado(input.appointmentId, discriminator))
+  )
+    return "skipped";
   const key = chaveDaEntrega(input.shopId, input.appointmentId, discriminator);
   const claim = await supabaseAdmin.from("idempotency_keys").insert({
     key,

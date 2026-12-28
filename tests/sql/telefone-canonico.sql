@@ -14,8 +14,8 @@
 --     marca de conciliação só o servidor grava, o mesmo número em outro formato
 --     não é "troca de telefone";
 --   agendamento (book_appointment_guest e book_appointment_whatsapp): acha a
---     ficha em qualquer formato, "phone_linked_to_account" não se contorna
---     trocando o formato, ficha nova de conta logada sem prova do telefone
+--     ficha em qualquer formato; sem login, a de quem tem conta não recebe a reserva (3411)
+--     em nenhum formato; ficha nova de conta logada sem prova do telefone
 --     nasce sem e-mail.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
 --   npm run test:db-local
@@ -442,11 +442,13 @@ BEGIN
   PERFORM pg_temp.confere(v_r.ok AND v_r.client_id = pg_temp.id('g2'), 'G2: ficha nacional não reconhecida pelo pedido "+55": ' || coalesce(v_r.error, ''));
   DELETE FROM public.appointments WHERE id = v_r.appointment_id;
 
-  -- G3: ficha com conta gravada "55…"; pedido nacional sem login -> recusa
+  -- G3: ficha com conta gravada "55…"; pedido nacional sem login -> ficha a conferir
   SELECT * INTO v_r FROM public.book_appointment_guest_com_reserva(
     v_loja, v_prof, v_serv, v_ini, v_fim, 'Intruso', '11911119003', NULL, NULL, NULL, NULL);
-  PERFORM pg_temp.confere(v_r.error IS NOT DISTINCT FROM 'phone_linked_to_account',
-    'G3: trocar o formato contornou phone_linked_to_account: ' || coalesce(v_r.error, 'ok'));
+  PERFORM pg_temp.confere(v_r.ok AND (SELECT telefone_em_conciliacao AND auth_user_id IS NULL
+                                        FROM public.clients WHERE id = v_r.client_id),
+    'G3: trocar o formato entregou a ficha com conta: ' || coalesce(v_r.error, 'ok'));
+  DELETE FROM public.appointments WHERE id = v_r.appointment_id;
   -- G3b: o inverso, pedido "+55" com a conta certa logada -> a ficha da conta
   SELECT * INTO v_r FROM public.book_appointment_guest_com_reserva(
     v_loja, v_prof, v_serv, v_ini, v_fim, 'Titular X', '+55 11 91111-9003', NULL, NULL, NULL, v_x);
@@ -485,11 +487,13 @@ BEGIN
   PERFORM pg_temp.confere(v_r.ok AND v_r.client_id = pg_temp.id('g7'),
     'G7: a conversa do remetente não achou a ficha em outro formato: ' || coalesce(v_r.error, ''));
   DELETE FROM public.appointments WHERE id = v_r.appointment_id;
-  -- G7b: conversa de OUTRO número -> recusa
+  -- G7b: conversa de OUTRO número -> ficha a conferir
   SELECT * INTO v_r FROM public.book_appointment_whatsapp(
     v_loja, v_prof, v_serv, v_ini, v_fim, 'Zap', '11911119003', v_conv::text);
-  PERFORM pg_temp.confere(v_r.error IS NOT DISTINCT FROM 'phone_linked_to_account',
+  PERFORM pg_temp.confere(v_r.ok AND (SELECT telefone_em_conciliacao AND auth_user_id IS NULL
+                                        FROM public.clients WHERE id = v_r.client_id),
     'G7b: conversa de outro número agendou na ficha com conta: ' || coalesce(v_r.error, 'ok'));
+  DELETE FROM public.appointments WHERE id = v_r.appointment_id;
   -- G8: remetente ESTRANGEIRO de 11 dígitos com DDI (+7 991 111 9008) não prova a
   -- ficha brasileira DDD 79 de mesmos dígitos (achado ALTO do DeepSeek, rodada 1)
   SET LOCAL session_replication_role = replica;
@@ -504,8 +508,10 @@ BEGIN
   VALUES (v_conv, v_loja, 'inbound', 'prova-fone-' || md5(random()::text));
   SELECT * INTO v_r FROM public.book_appointment_whatsapp(
     v_loja, v_prof, v_serv, v_ini, v_fim, 'Estrangeiro', '79911119008', v_conv::text);
-  PERFORM pg_temp.confere(v_r.error IS NOT DISTINCT FROM 'phone_linked_to_account',
+  PERFORM pg_temp.confere(v_r.ok AND (SELECT telefone_em_conciliacao AND auth_user_id IS NULL
+                                        FROM public.clients WHERE id = v_r.client_id),
     'G8: remetente estrangeiro provou a ficha brasileira de mesmos dígitos: ' || coalesce(v_r.error, 'ok'));
+  DELETE FROM public.appointments WHERE id = v_r.appointment_id;
   -- G9: ficha ANTIGA estrangeira "+7 991 111 9009" com conta (como a migração a
   -- deixa: marcada) não bloqueia o brasileiro "79911119009" de mesmos dígitos
   SET LOCAL session_replication_role = replica;

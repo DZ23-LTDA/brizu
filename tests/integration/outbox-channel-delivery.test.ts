@@ -386,6 +386,44 @@ describe("outbox channel delivery acknowledgements", () => {
     });
   });
 
+  it("cancelado por falta de pagamento conta no limite do número; cancelado pela equipe sempre sai", async () => {
+    const cancelar = async (motivo: string | null, cabe: boolean) => {
+      state.sendText.mockClear();
+      montar({ rpc: { brizu_aviso_da_reserva_liberado: () => cabe } }, (t) => {
+        t.appointments![0]!.cancellation_reason = motivo;
+      });
+      await deliver("whatsapp", {
+        ...event,
+        event_type: "APPOINTMENT_STATUS_CHANGED",
+        payload: { ...event.payload, starts_at: "2026-12-30T15:00:00Z", status: "canceled" },
+      });
+      return state.sendText.mock.calls.length;
+    };
+    expect(await cancelar("pagamento_online_nao_concluido", false)).toBe(0);
+    expect(await cancelar("pagamento_online_nao_concluido", true)).toBe(1);
+    expect(await cancelar("Profissional doente", false)).toBe(1);
+    expect(await cancelar(null, false)).toBe(1);
+  });
+
+  it.each(["confirmed", "canceled"])(
+    "%s de ficha a conferir: a mensagem não leva o nome que um estranho digitou",
+    async (status) => {
+      montar({}, (t) => {
+        t.clients![0]!.name = "Texto De Estranho";
+        t.clients![0]!.telefone_em_conciliacao = true;
+      });
+      state.sendText.mockClear();
+      await deliver("whatsapp", {
+        ...event,
+        event_type: "APPOINTMENT_STATUS_CHANGED",
+        payload: { ...event.payload, starts_at: "2099-01-10T12:00:00Z", status },
+      });
+      const texto = String(state.sendText.mock.calls[0]?.[0]?.text);
+      expect(texto).toContain("Loja A");
+      expect(texto).not.toContain("Estranho");
+    },
+  );
+
   it("sem ler o fuso da loja: nada é enviado e a fila tenta de novo", async () => {
     montar({ erros: { "shops.select": { message: "unavailable" } } });
     await expect(

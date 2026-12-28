@@ -107,7 +107,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
           created_at?: string;
           service_id?: string | null;
           professional_id?: string | null;
-          clients: { name: string; phone: string } | null;
+          clients: { name: string; phone: string; telefone_em_conciliacao: boolean } | null;
           shops: { name: string; timezone: string | null } | null;
         };
 
@@ -126,7 +126,11 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
 
         const renderTemplate = (template: string, row: Row, fuso: string) =>
           template
-            .replaceAll("{cliente}", row.clients?.name?.trim() || "cliente")
+            .replaceAll(
+              "{cliente}",
+              // o nome foi digitado por quem marcou, e o número pode ser de outra pessoa (3411)
+              (!row.clients?.telefone_em_conciliacao && row.clients?.name?.trim()) || "cliente",
+            )
             .replaceAll(
               "{hora}",
               `${fmtTime(row.starts_at, fuso)}${avisoDoFuso(row.starts_at, fuso)}`,
@@ -302,7 +306,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
               supabaseAdmin
                 .from("appointments")
                 .select(
-                  "id, shop_id, starts_at, created_at, recurrence_parent_id, recurrence_rule, service_id, professional_id, clients(name, phone), shops(name, timezone)",
+                  "id, shop_id, starts_at, created_at, recurrence_parent_id, recurrence_rule, service_id, professional_id, clients(name, phone, telefone_em_conciliacao), shops(name, timezone)",
                 )
                 .gt("starts_at", new Date(now).toISOString())
                 .in("status", [...EM_ABERTO])
@@ -348,6 +352,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
               // o mesmo link seguro do lembrete: ver, remarcar ou cancelar sem conta
               const text = confirmacaoDeHorario({
                 nome: raw.clients?.name,
+                aConferir: raw.clients?.telefone_em_conciliacao,
                 loja: raw.shops?.name,
                 quando: `${fmt(raw.starts_at, fuso)}${avisoDoFuso(raw.starts_at, fuso)}`,
                 deNovo,
@@ -399,7 +404,9 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
               () =>
                 supabaseAdmin
                   .from("appointments")
-                  .select("id, shop_id, starts_at, clients(name, phone), shops(name, timezone)")
+                  .select(
+                    "id, shop_id, starts_at, clients(name, phone, telefone_em_conciliacao), shops(name, timezone)",
+                  )
                   .eq("shop_id", reminder.shop_id)
                   .gte("starts_at", start)
                   .lt("starts_at", end)

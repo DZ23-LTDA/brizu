@@ -13,6 +13,18 @@
 -- e tenta agendar no primeiro horário livre de daqui a 30 dias.
 BEGIN;
 
+-- 20261124003411: quem não provou ser a pessoa não é recusado (a recusa dizia que o número é de cliente). A reserva cai numa
+-- ficha a conferir, sem conta, e a ficha com conta não é tocada
+CREATE FUNCTION pg_temp.a_conferir(_caso text, _ok boolean, _horario uuid, _erro text) RETURNS void LANGUAGE plpgsql AS $f$
+BEGIN
+  IF _ok IS NOT TRUE THEN RAISE EXCEPTION '%: recusou: %', _caso, _erro; END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.appointments a JOIN public.clients c ON c.id = a.client_id
+                  WHERE a.id = _horario AND c.telefone_em_conciliacao AND c.auth_user_id IS NULL AND c.name <> 'Ficha Com Conta') THEN
+    RAISE EXCEPTION '%: a reserva não ficou numa ficha a conferir', _caso;
+  END IF;
+  DELETE FROM public.appointments WHERE id = _horario;
+END $f$;
+
 DO $$
 DECLARE
   v_loja uuid; v_prof uuid; v_serv uuid; v_dur int;
@@ -84,20 +96,20 @@ BEGIN
 
   SELECT * INTO v_r FROM public.book_appointment_guest_com_reserva(
     v_loja, v_prof, v_serv, v_ini, v_fim, 'Intruso', v_tel, NULL, NULL, 'verif-conta-2-' || md5(random()::text), NULL);
-  IF v_r.error IS DISTINCT FROM 'phone_linked_to_account' THEN RAISE EXCEPTION '2 (sem login): %', v_r.error; END IF;
+  PERFORM pg_temp.a_conferir('2 (sem login)', v_r.ok, v_r.appointment_id, v_r.error);
 
   SELECT * INTO v_r FROM public.book_appointment_guest_com_reserva(
     v_loja, v_prof, v_serv, v_ini, v_fim, 'Intruso', v_tel, NULL, NULL, 'verif-conta-3-' || md5(random()::text), v_outra);
-  IF v_r.error IS DISTINCT FROM 'phone_linked_to_account' THEN RAISE EXCEPTION '3 (outra conta): %', v_r.error; END IF;
+  PERFORM pg_temp.a_conferir('3 (outra conta)', v_r.ok, v_r.appointment_id, v_r.error);
 
   SELECT * INTO v_r FROM public.book_appointment_guest(
     v_loja, v_prof, v_serv, v_ini, v_fim, 'Fulano', v_tel);
-  IF v_r.error IS DISTINCT FROM 'phone_linked_to_account' THEN RAISE EXCEPTION '4 (interna sem marca): %', v_r.error; END IF;
+  PERFORM pg_temp.a_conferir('4 (interna sem marca)', v_r.ok, v_r.appointment_id, v_r.error);
 
   -- WhatsApp sem conversa conhecida: o telefone não tem prova; recusa
   SELECT * INTO v_r FROM public.book_appointment_whatsapp(
     v_loja, v_prof, v_serv, v_ini, v_fim, 'Zap', v_tel, 'verif-conv-' || md5(random()::text));
-  IF v_r.error IS DISTINCT FROM 'phone_linked_to_account' THEN RAISE EXCEPTION '5a (WhatsApp sem conversa): %', v_r.error; END IF;
+  PERFORM pg_temp.a_conferir('5a (WhatsApp sem conversa)', v_r.ok, v_r.appointment_id, v_r.error);
 
   -- WhatsApp com conversa desta loja de OUTRO telefone (com mensagem real): recusa
   DELETE FROM whatsapp_conversations WHERE phone IN ('55' || v_tel, '5511977776666');
@@ -106,7 +118,7 @@ BEGIN
   VALUES (v_conv, v_loja, 'inbound', 'verif-' || md5(random()::text));
   SELECT * INTO v_r FROM public.book_appointment_whatsapp(
     v_loja, v_prof, v_serv, v_ini, v_fim, 'Zap', v_tel, v_conv::text);
-  IF v_r.error IS DISTINCT FROM 'phone_linked_to_account' THEN RAISE EXCEPTION '5b (conversa de outro telefone): %', v_r.error; END IF;
+  PERFORM pg_temp.a_conferir('5b (conversa de outro telefone)', v_r.ok, v_r.appointment_id, v_r.error);
 
   -- conversa do MESMO telefone (com 55, como o webhook grava) e mensagem real,
   -- mas de OUTRA loja: recusa
@@ -117,7 +129,7 @@ BEGIN
   VALUES (v_conv, v_outra_loja, 'inbound', 'verif-' || md5(random()::text));
   SELECT * INTO v_r FROM public.book_appointment_whatsapp(
     v_loja, v_prof, v_serv, v_ini, v_fim, 'Zap', v_tel, v_conv::text);
-  IF v_r.error IS DISTINCT FROM 'phone_linked_to_account' THEN RAISE EXCEPTION '5c (conversa de outra loja): %', v_r.error; END IF;
+  PERFORM pg_temp.a_conferir('5c (conversa de outra loja)', v_r.ok, v_r.appointment_id, v_r.error);
 
   -- conversa desta loja e do mesmo telefone, mas SEM mensagem do provedor (como
   -- as telas internas gravam, sem external_id): recusa
@@ -125,7 +137,7 @@ BEGIN
   INSERT INTO whatsapp_messages (conversation_id, shop_id, direction) VALUES (v_conv, v_loja, 'inbound');
   SELECT * INTO v_r FROM public.book_appointment_whatsapp(
     v_loja, v_prof, v_serv, v_ini, v_fim, 'Zap', v_tel, v_conv::text);
-  IF v_r.error IS DISTINCT FROM 'phone_linked_to_account' THEN RAISE EXCEPTION '5e (sem mensagem do provedor): %', v_r.error; END IF;
+  PERFORM pg_temp.a_conferir('5e (sem mensagem do provedor)', v_r.ok, v_r.appointment_id, v_r.error);
 
   -- com mensagem do provedor e o pedido formatado (+55 (11) …), a ficha local
   -- (sem 55) é achada pela mesma forma canônica: usa a ficha com conta
@@ -327,7 +339,7 @@ BEGIN
     END IF;
   END LOOP;
 
-  RAISE NOTICE 'ok: ficha com conta — logada ok; sem login, outra conta, interna e WhatsApp sem prova recusam; WhatsApp do remetente ok; marcas limpas; ficha existente não recebe nome nem e-mail; logado com telefone sem prova (alheio, sem prova gravada ou com o e-mail provado da conta) a ficha nasce sem conta e a dona agenda; com o telefone provado da conta nasce ligada e o agendamento aparece; segunda ficha da conta e visitante sem conta; logado em ficha sem conta, agendado_por = conta logada (sem login, NULL); permissões só service_role (% horários pulados)', v_n;
+  RAISE NOTICE 'ok: ficha com conta — logada ok; sem login, outra conta, interna e WhatsApp sem prova caem na ficha a conferir; WhatsApp do remetente ok; marcas limpas; ficha existente não recebe nome nem e-mail; logado com telefone sem prova (alheio, sem prova gravada ou com o e-mail provado da conta) a ficha nasce sem conta e a dona agenda; com o telefone provado da conta nasce ligada e o agendamento aparece; segunda ficha da conta e visitante sem conta; logado em ficha sem conta, agendado_por = conta logada (sem login, NULL); permissões só service_role (% horários pulados)', v_n;
 END $$;
 
 ROLLBACK;

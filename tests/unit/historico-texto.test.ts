@@ -75,6 +75,14 @@ describe("textoDoHistorico", () => {
     expect(t({ para: "pending" })).toMatch(/^Marcado como pendente por Ana/);
     expect(t({ evento: "horario" })).toMatch(/^Horário alterado/);
     expect(t({ evento: "pacote" })).toMatch(/^Sessão do pacote usada/);
+    expect(t({ evento: "ficha" })).toMatch(/^Passado para a ficha certa por Ana/);
+    expect(
+      t({
+        evento: "aviso_segurado",
+        quem: null,
+        motivo: "limite de 2 mensagens por dia para este número",
+      }),
+    ).toMatch(/^Mensagem não enviada pelo sistema, .* — limite de 2 mensagens/);
     expect(t({ evento: "pacote_estorno" })).toMatch(/^Sessão do pacote devolvida/);
     expect(t({ evento: "recorrencia" })).toMatch(/^Repetição criada/);
     expect(t({ evento: "novo_tipo", para: null })).toMatch(/^Atendimento alterado/);

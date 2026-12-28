@@ -78,7 +78,7 @@ SELECT pg_temp.mensagem(1004, 'Temos promoção, quer saber? 1 sim 2 não', 1);
 -- 5: a outra mensagem veio ANTES do lembrete, e o cliente escreveu depois: vale
 SELECT pg_temp.horario(3005, 1005, 20, 4, 'pending');
 SELECT pg_temp.mensagem(1005, 'Menu antigo', 6), pg_temp.mensagem(1005, 'oi', 1, 'inbound');
--- 6: dois horários lembrados: o mais próximo primeiro
+-- 6: dois horários lembrados: "1" não diz qual (20261124003411)
 SELECT pg_temp.horario(3006, 1006, 30, 4), pg_temp.horario(3007, 1006, 3, 2);
 -- 7: cancelado e já passado não se confirmam
 SELECT pg_temp.horario(3008, 1007, 20, 4, 'canceled'), pg_temp.horario(3009, 1007, -1, 4);
@@ -115,11 +115,13 @@ BEGIN
       RAISE EXCEPTION 'FALHOU: % deveria ser nada = %', alvo, r;
     END IF;
   END LOOP;
-  -- dois horários: confirma o mais próximo, e repetir não alcança o outro
-  PERFORM public.brizu_confirmar_presenca(pg_temp.id(100), pg_temp.fone(6));
-  IF public.brizu_confirmar_presenca(pg_temp.id(100), pg_temp.fone(6))->>'resultado' <> 'ja_confirmado' THEN
-    RAISE EXCEPTION 'FALHOU: segunda resposta confirmou outro horário';
-  END IF;
+  -- dois horários: não confirma nenhum, e repetir não muda isso (20261124003411)
+  FOR i IN 1..2 LOOP
+    r := public.brizu_confirmar_presenca(pg_temp.id(100), pg_temp.fone(6));
+    IF r->>'resultado' <> 'duvida' THEN
+      RAISE EXCEPTION 'FALHOU: "1" com dois horários lembrados = %', r;
+    END IF;
+  END LOOP;
 END $confirma$;
 RESET ROLE;
 
@@ -129,7 +131,7 @@ BEGIN
   SELECT array_agg(right(id::text, 4)::int ORDER BY right(id::text, 4)::int) INTO obtido
     FROM public.appointments
    WHERE shop_id IN (pg_temp.id(100), pg_temp.id(200)) AND client_confirmed_at IS NOT NULL;
-  IF obtido IS DISTINCT FROM ARRAY[3001, 3005, 3007] THEN
+  IF obtido IS DISTINCT FROM ARRAY[3001, 3005] THEN
     RAISE EXCEPTION 'FALHOU: confirmados = %', obtido;
   END IF;
   IF (SELECT status FROM public.appointments WHERE id = pg_temp.id(3005)) <> 'pending' THEN

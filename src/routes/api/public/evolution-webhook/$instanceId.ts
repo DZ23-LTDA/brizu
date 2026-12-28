@@ -190,7 +190,12 @@ async function notifyHumanHandoff(
     );
 }
 
-type Presenca = { resultado: "confirmado" | "ja_confirmado"; inicio?: string; fuso?: string };
+/** "duvida": mais de um horário à espera da resposta; o banco já chamou a equipe (3411) */
+type Presenca = {
+  resultado: "confirmado" | "ja_confirmado" | "duvida";
+  inicio?: string;
+  fuso?: string;
+};
 
 /**
  * Resposta ao lembrete ("1", "sim"…). Null = não é confirmação: segue para a
@@ -210,7 +215,7 @@ async function confirmarPresenca(
     logger.error("[evolution-webhook] falha ao confirmar presença", error);
     return null;
   }
-  return data?.resultado === "confirmado" || data?.resultado === "ja_confirmado"
+  return data && ["confirmado", "ja_confirmado", "duvida"].includes(data.resultado)
     ? (data as Presenca)
     : null;
 }

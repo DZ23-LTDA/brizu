@@ -5,6 +5,7 @@ import { Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { CorrigirTelefoneDialog } from "@/components/admin/corrigir-telefone-dialog";
+import { HorariosAConferir } from "@/components/admin/horarios-a-conferir";
 import {
   chaveDosGrupos,
   lerGruposAbertos,
@@ -90,46 +91,52 @@ export function ClientesPossiveisDuplicadas({
         Juntar fichas da mesma pessoa ainda não está disponível.
       </p>
       <ul className="space-y-4">
-        {grupos.data.map((g) => (
-          <li
-            key={g.id}
-            className="rounded-xl border border-border bg-card p-4"
-            data-testid="grupo-duplicado"
-          >
-            <h2 className="text-sm font-semibold">{TITULO[g.motivo]}</h2>
-            <ul className="mt-3 grid gap-3 md:grid-cols-2">
-              {g.fichas.map((f) => (
-                <li key={f.id} className="rounded-lg border border-border/70 p-3">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium break-words">{f.nome}</span>
-                    {f.titular && <Badge variant="secondary">Titular</Badge>}
-                    {f.marcada && <Badge variant="outline">Sem número próprio</Badge>}
-                    {f.arquivada && <Badge variant="outline">Arquivada</Badge>}
-                  </div>
-                  <div className="mt-1 text-sm tabular-nums">
-                    {f.telefone ? formatPhone(f.telefone) : "Sem telefone"}
-                  </div>
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    {f.atendimentos} {f.atendimentos === 1 ? "atendimento" : "atendimentos"}
-                    {" · "}última visita: {dataCurta(f.ultimaVisita, fuso)}
-                  </div>
-                  {podeCorrigir && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      className="mt-3"
-                      aria-label={`Corrigir telefone de ${f.nome}`}
-                      onClick={() => setCorrigir({ id: f.id, name: f.nome, phone: f.telefone })}
-                    >
-                      Corrigir telefone
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
+        {grupos.data.map((g) => {
+          const dona = g.fichas.find((f) => f.titular && !f.marcada);
+          return (
+            <li
+              key={g.id}
+              className="rounded-xl border border-border bg-card p-4"
+              data-testid="grupo-duplicado"
+            >
+              <h2 className="text-sm font-semibold">{TITULO[g.motivo]}</h2>
+              <ul className="mt-3 grid gap-3 md:grid-cols-2">
+                {g.fichas.map((f) => (
+                  <li key={f.id} className="rounded-lg border border-border/70 p-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-medium break-words">{f.nome}</span>
+                      {f.titular && <Badge variant="secondary">Titular</Badge>}
+                      {f.marcada && <Badge variant="outline">Sem número próprio</Badge>}
+                      {f.arquivada && <Badge variant="outline">Arquivada</Badge>}
+                    </div>
+                    <div className="mt-1 text-sm tabular-nums">
+                      {f.telefone ? formatPhone(f.telefone) : "Sem telefone"}
+                    </div>
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      {f.atendimentos} {f.atendimentos === 1 ? "atendimento" : "atendimentos"}
+                      {" · "}última visita: {dataCurta(f.ultimaVisita, fuso)}
+                    </div>
+                    {podeCorrigir && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="mt-3"
+                        aria-label={`Corrigir telefone de ${f.nome}`}
+                        onClick={() => setCorrigir({ id: f.id, name: f.nome, phone: f.telefone })}
+                      >
+                        Corrigir telefone
+                      </Button>
+                    )}
+                    {f.marcada && dona ? (
+                      <HorariosAConferir shopId={shopId} fuso={fuso} de={f} para={dona} />
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </li>
+          );
+        })}
       </ul>
 
       {podeCorrigir && (

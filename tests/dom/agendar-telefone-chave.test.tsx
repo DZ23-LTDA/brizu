@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Jornada de quem agenda, último passo:
- * - telefone de uma ficha com conta: aviso FIXO, com foco e a saída "Entrar e continuar";
+ * - o convite para entrar na conta aparece para todos, sem depender do número digitado (3411);
  * - rede que cai: a chave de repetição sobrevive à página recarregada (sem dado pessoal) e a
  *   repetição com a mesma chave é o que devolve a reserva já criada;
  * - rede pendurada: aviso com "Tentar de novo" em vez de botão preso.
@@ -13,14 +13,12 @@ const esperaReal = globalThis.setTimeout.bind(globalThis);
 const toast = { error: vi.fn(), success: vi.fn(), message: vi.fn() };
 const mocks = vi.hoisted(() => ({
   getSession: vi.fn(() => Promise.resolve({ data: { session: null } })),
-  signOut: vi.fn(() => Promise.resolve({ error: null })),
 }));
 vi.mock("@/lib/aviso", () => ({ toast }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: {
       getSession: mocks.getSession,
-      signOut: mocks.signOut,
     },
   },
 }));
@@ -99,62 +97,23 @@ describe("último passo do agendamento", () => {
     vi.useRealTimers();
   });
 
-  it("telefone com conta: aviso fixo, com foco, e o caminho para entrar e voltar", async () => {
+  it("sem login, o convite para entrar já está na tela antes de digitar o número e não muda com a resposta", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(() => resposta(409, { ok: false, code: "PHONE_HAS_ACCOUNT" })),
+      vi.fn(() => resposta(409, { ok: false, code: "TRY_AGAIN" })),
     );
     tela();
-    await enviar();
-    const aviso = await screen.findByTestId("aviso-telefone-com-conta");
-    expect(aviso.getAttribute("role")).toBe("alert");
-    // o foco é posto por um efeito, depois de o aviso entrar no DOM: espera o fato, não o elemento
-    await vi.waitFor(() => expect(document.activeElement).toBe(aviso), { timeout: 10_000 });
-    const entrar = screen.getByRole("link", { name: "Entrar e continuar" });
+    const antes = screen.getByTestId("convite-para-entrar").outerHTML;
+    const entrar = screen.getByRole("link", { name: /Entre para ver o horário no app/ });
     expect(entrar.getAttribute("href")).toBe("/login?redirect=%2Fagendar%2Floja");
-    // aviso fixo: nada de toast passageiro
-    expect(toast.error).not.toHaveBeenCalled();
-    // o texto não confirma a existência de uma conta para quem não provou ser o dono do número
-    expect(aviso.textContent).not.toMatch(/já tem cadastro|cliente d/i);
-    // a regra do produto não deixa agendar como visitante com este telefone
-    expect(screen.queryByText(/visitante|sem conta/i)).toBeNull();
-  });
-
-  it("trocar o telefone limpa o aviso do número anterior", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(() => resposta(409, { ok: false, code: "PHONE_HAS_ACCOUNT" })),
-    );
-    tela();
     await enviar();
-    await screen.findByTestId("aviso-telefone-com-conta");
-    fireEvent.change(screen.getByLabelText("Telefone"), { target: { value: "61977776666" } });
-    expect(screen.queryByTestId("aviso-telefone-com-conta")).toBeNull();
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("convite-para-entrar").outerHTML).toBe(antes);
   });
 
-  it("recusa definitiva por telefone com conta: a chave guardada é descartada", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(() => resposta(409, { ok: false, code: "PHONE_HAS_ACCOUNT" })),
-    );
-    tela();
-    await enviar();
-    await screen.findByTestId("aviso-telefone-com-conta");
-    expect(window.sessionStorage.getItem("brizu:tentativa-de-agendamento:loja-1")).toBeNull();
-  });
-
-  it("logado na conta errada: o aviso manda entrar na conta certa", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(() => resposta(409, { ok: false, code: "PHONE_HAS_ACCOUNT" })),
-    );
+  it("logado: sem convite", () => {
     tela({ id: "u1", email: "ana@exemplo.com.br" });
-    await enviar();
-    const aviso = await screen.findByTestId("aviso-telefone-com-conta");
-    expect(aviso.textContent).toMatch(/conta certa/);
-    // quem já está logado precisa sair antes: o /login o mandaria de volta com a mesma conta
-    expect(screen.queryByRole("link", { name: "Entrar e continuar" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Sair e entrar em outra conta" })).toBeTruthy();
+    expect(screen.queryByTestId("convite-para-entrar")).toBeNull();
   });
 
   it("a chave de repetição sobrevive a recarregar a página e não guarda dado pessoal", async () => {
@@ -214,56 +173,6 @@ describe("último passo do agendamento", () => {
     } finally {
       crypto.randomUUID = original;
     }
-  });
-
-  it("logado na conta errada: o botão sai da conta antes de ir ao login", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(() => resposta(409, { ok: false, code: "PHONE_HAS_ACCOUNT" })),
-    );
-    tela({ id: "u1", email: "ana@exemplo.com.br" });
-    await enviar();
-    await screen.findByTestId("aviso-telefone-com-conta");
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Sair e entrar em outra conta" }));
-    });
-    expect(mocks.signOut).toHaveBeenCalled();
-  });
-
-  it("sair da conta que falhou: mostra o erro e não navega para o login", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(() => resposta(409, { ok: false, code: "PHONE_HAS_ACCOUNT" })),
-    );
-    mocks.signOut.mockResolvedValueOnce({ error: { message: "sem rede" } } as never);
-    const assign = vi.fn();
-    vi.stubGlobal("location", { ...window.location, assign });
-    tela({ id: "u1", email: "ana@exemplo.com.br" });
-    await enviar();
-    await screen.findByTestId("aviso-telefone-com-conta");
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Sair e entrar em outra conta" }));
-    });
-    expect(await screen.findByTestId("erro-ao-sair")).toBeTruthy();
-    expect(assign).not.toHaveBeenCalled();
-  });
-
-  it("sair da conta que deu certo: vai ao login com a volta ao agendamento", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(() => resposta(409, { ok: false, code: "PHONE_HAS_ACCOUNT" })),
-    );
-    const assign = vi.fn();
-    vi.stubGlobal("location", { ...window.location, assign });
-    tela({ id: "u1", email: "ana@exemplo.com.br" });
-    await enviar();
-    await screen.findByTestId("aviso-telefone-com-conta");
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Sair e entrar em outra conta" }));
-    });
-    await vi.waitFor(() =>
-      expect(assign).toHaveBeenCalledWith("/login?redirect=%2Fagendar%2Floja"),
-    );
   });
 
   it("o sucesso tardio de um envio abandonado não apaga a chave do envio mais novo", async () => {
