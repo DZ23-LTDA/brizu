@@ -85,3 +85,19 @@ export function diaJaPassou(data: Date, hojeDaLoja: string): boolean {
   ).padStart(2, "0")}`;
   return ymd < hojeDaLoja;
 }
+
+const DIA_MS = 24 * 3600 * 1000;
+/** Dias de calendário de `de` até `ate`, no fuso dado. */
+export function diasCivis(de: Date, ate: Date, fuso: string): number {
+  const formato = new Intl.DateTimeFormat("en-US", {
+    timeZone: fuso,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+  const dia = (d: Date) => {
+    const p = Object.fromEntries(formato.formatToParts(d).map((x) => [x.type, x.value]));
+    return Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day));
+  };
+  return Math.round((dia(ate) - dia(de)) / DIA_MS);
+}

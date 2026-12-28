@@ -1973,3 +1973,10 @@ select case when gatilhos = 3 and fatores = 0 and guarda and email and nao_fui_e
                and not has_function_privilege('authenticated', to_regprocedure(f.nome), 'EXECUTE')
                and not has_function_privilege('anon', to_regprocedure(f.nome), 'EXECUTE')) as portas
   ) passo278;
+
+-- 137) TRAVA: a tabela de lembretes aceita os avisos de fim do teste (20261124003399). Tudo certo = uma linha "ok".
+select case when count(*) = 1 then 'ok: avisos de fim do teste'
+            else ('BLOQUEADOR lembretes do teste, tabelas certas: ' || count(*))::int::text end as resultado
+  from pg_constraint
+ where conrelid = 'public.brizu_lembretes_cobranca'::regclass and conname = 'brizu_lembretes_cobranca_tipo_check'
+   and pg_get_constraintdef(oid) ~ 'teste_em_3_dias.*teste_em_1_dia.*teste_terminou';

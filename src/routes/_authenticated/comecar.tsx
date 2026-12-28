@@ -23,6 +23,7 @@ import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 import { logger } from "@/lib/infra/logger";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { AVISO_CONTA_SEM_EMAIL, temEmailVerdadeiro } from "@/lib/conta/email-verdadeiro";
+import { telaDoPlano } from "@/lib/infra/app-nativo";
 
 /**
  * Criar a propria empresa (qualquer ramo do Brizu). Gravacao principal:
@@ -300,7 +301,7 @@ function ComecarPage() {
        * Sem período de teste o assistente não grava: primeiro vem o plano.
        */
       if (comecouSemTeste) {
-        window.location.href = "/planos";
+        window.location.href = telaDoPlano();
         return;
       }
       toast.success("Empresa criada! Agora vamos deixar tudo pronto em poucos passos.");
@@ -329,7 +330,7 @@ function ComecarPage() {
           </p>
           <Button
             className="w-full"
-            onClick={() => (window.location.href = semTeste ? "/planos" : "/configurar")}
+            onClick={() => (window.location.href = semTeste ? telaDoPlano() : "/configurar")}
           >
             {semTeste ? "Escolher um plano" : "Continuar a configuração"}
           </Button>

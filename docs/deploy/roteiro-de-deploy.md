@@ -3464,6 +3464,16 @@ importações. Agora o ramo é obrigatório em todos os caminhos, e a busca não
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003451-desfaz-ramo-sem-chute.sql`. Volta o padrão
   "barbearia"; os ramos que as donas escolheram ficam.
 
+### 1.137 Avisos de fim do teste grátis (migração 003399, R64)
+
+A responsável recebe um e-mail 3 dias antes, um na véspera e um no dia em que o teste termina, entre 8h e 20h no relógio do
+estabelecimento. Saem na rotina de cobrança, que já existe: não há agendamento novo a criar.
+
+- **Ordem:** banco primeiro, app em seguida. Com o app novo e sem a migração, a rotina de cobrança responde 503.
+- **Depois:** passo 137 do `pos-voo-migracoes.sql` tem de terminar em `ok`. Na etapa 6.5, leia `lembretesDoTeste`: `falhas`
+  tem de ser 0. Quem já está nos últimos 3 dias do teste recebe o aviso na primeira rodada.
+- **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003399-desfaz-lembretes-do-fim-do-teste.sql`.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo
@@ -4530,6 +4540,7 @@ O recibo da comanda vira cupom em A4 e em bobina de 80 e 58 mm, com razão socia
 - **Não provado:** impressora térmica física, largura útil das bobinas e impressão dentro do aplicativo. Passo a passo para conferir: `docs/deploy/teste-de-impressao-do-cupom.md`.
 
 ### 1.170 Recibo na conta do cliente (migração 003430)
+
 - Inclui a sessão de pacote: linha de R$ 0,00 no recibo e o comprovante da sessão, sem valores, para quem não tem o recibo
   (balcão na Agenda; cliente no Histórico, pela mesma leitura do histórico). Prova:
   `tests/sql/comprovante-de-sessao.sql`.

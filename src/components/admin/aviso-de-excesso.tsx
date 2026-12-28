@@ -32,7 +32,8 @@ export function AvisoDeExcesso({ shopId, fuso }: { shopId: string; fuso: string 
             {excesso.vencido
               ? `O prazo para ajustar terminou em ${data}.`
               : `Você tem até ${data} para ajustar.`}{" "}
-            Escolha quem fica ativo ou mude de plano. Ninguém é desativado sozinho.
+            Escolha quem fica ativo<span className="so-web"> ou mude de plano</span>. Ninguém é
+            desativado sozinho.
           </p>
         </div>
       </div>

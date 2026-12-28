@@ -18,6 +18,28 @@ describe("Paridade e segurança do aplicativo", () => {
     expect(deepLinkToPath("brizu://login", HOSTS)).toBe("/login");
   });
 
+  it("ANDROID_APP_LINKS — abre os mesmos caminhos do iPhone, e nunca os de contratar plano", () => {
+    const manifesto = read("android/app/src/main/AndroidManifest.xml");
+    const filtro = /<intent-filter android:autoVerify="true">([\s\S]*?)<\/intent-filter>/.exec(
+      manifesto,
+    )![1]!;
+    const android = [...filtro.matchAll(/android:(path|pathPrefix)="([^"]+)"/g)].map((m) =>
+      m[1] === "path" ? m[2]! : `${m[2]}*`,
+    );
+    const { applinks } = JSON.parse(read("public/.well-known/apple-app-site-association")) as {
+      applinks: { details: Array<{ paths: string[] }> };
+    };
+    expect(android.sort()).toEqual([...applinks.details[0]!.paths].sort());
+    const abre = (caminho: string) =>
+      android.some((p) => (p.endsWith("*") ? caminho.startsWith(p.slice(0, -1)) : caminho === p));
+    for (const c of ["/planos", "/checkout", "/checkout/pro", "/", "/precos"]) {
+      expect(abre(c), c).toBe(false);
+    }
+    for (const c of ["/login", "/admin/assinaturas", "/app/agenda", "/b/salao-da-ana"]) {
+      expect(abre(c), c).toBe(true);
+    }
+  });
+
   it("AUTH_CALLBACK_SAFETY — deep link não leva para fora da origem", () => {
     // Host de terceiro não abre nada dentro do app.
     expect(deepLinkToPath("https://evil.tld/admin", HOSTS)).toBeNull();

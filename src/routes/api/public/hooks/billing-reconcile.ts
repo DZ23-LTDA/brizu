@@ -130,6 +130,18 @@ export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
           logger.error("[billing-reconcile] lembretes de cobranca indisponiveis");
         }
 
+        // 7. Fim do teste grátis: 3 dias antes, na véspera e no dia
+        let teste = { verificadas: 0, enviados: 0, falhas: 0, semCanal: 0 };
+        let testeIndisponivel = false;
+        try {
+          const { enviarLembretesDoTeste } =
+            await import("@/lib/financeiro/billing/lembretes-do-teste.server");
+          teste = await enviarLembretesDoTeste();
+        } catch {
+          testeIndisponivel = true;
+          logger.error("[billing-reconcile] lembretes do teste indisponiveis");
+        }
+
         const success =
           !pixUnavailable &&
           pix.failed === 0 &&
@@ -146,7 +158,9 @@ export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
           !shopsError &&
           dunning.failed === 0 &&
           !lembretesIndisponiveis &&
-          lembretes.falhas === 0;
+          lembretes.falhas === 0 &&
+          !testeIndisponivel &&
+          teste.falhas === 0;
         return Response.json(
           {
             success,
@@ -156,12 +170,14 @@ export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
             estornosPix,
             dunning,
             lembretes,
+            lembretesDoTeste: teste,
             pixUnavailable,
             concessoesIndisponiveis,
             assinaturasIndisponiveis,
             estornosPixIndisponiveis,
             dunningUnavailable: Boolean(shopsError),
             lembretesIndisponiveis,
+            lembretesDoTesteIndisponiveis: testeIndisponivel,
           },
           { status: success ? 200 : 503 },
         );

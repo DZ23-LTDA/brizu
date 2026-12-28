@@ -86,10 +86,16 @@ export function accessMessage(e: Entitlements): { title: string; detail: string 
           title: "Este estabelecimento começou sem período de teste",
           detail: `O teste grátis vale uma vez por responsável. Para usar agenda, clientes e caixa, escolha um plano. ${FALE_COM_A_EQUIPE}`,
         };
+      if (e.state.tier === "free" && e.state.status === "active" && e.state.trialEndsAt)
+        return {
+          title: "Seu teste terminou",
+          detail:
+            "Seus dados continuam guardados. Escolha um plano para voltar a criar horários, clientes e vendas.",
+        };
       return {
         title: "Sua conta está em modo de leitura",
         detail:
-          "O período de teste terminou (ou a assinatura está inativa). Seus dados continuam aqui e podem ser consultados — para voltar a lançar agendamentos, clientes e caixa, escolha um plano.",
+          "A assinatura está inativa. Seus dados continuam guardados. Escolha um plano para voltar a criar horários, clientes e vendas.",
       };
     case "GRACE":
       return {

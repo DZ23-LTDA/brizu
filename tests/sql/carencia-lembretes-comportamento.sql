@@ -94,6 +94,15 @@ BEGIN
     END IF;
   END;
 
+  -- fim do teste grátis (20261124003399): os três avisos entram, cada um uma vez por fim do teste
+  INSERT INTO public.brizu_lembretes_cobranca (shop_id, tipo, vencimento)
+  VALUES (v_loja, 'teste_em_3_dias', v_venc), (v_loja, 'teste_em_1_dia', v_venc), (v_loja, 'teste_terminou', v_venc);
+  BEGIN
+    INSERT INTO public.brizu_lembretes_cobranca (shop_id, tipo, vencimento) VALUES (v_loja, 'teste_terminou', v_venc);
+    RAISE EXCEPTION 'aviso de fim do teste repetido foi aceito';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+
   -- tipo fora da lista decidida é recusado
   BEGIN
     INSERT INTO public.brizu_lembretes_cobranca (shop_id, tipo, vencimento)

@@ -206,6 +206,18 @@ describe("lembretes de cobrança: reserva e entrega", () => {
     expect(lembretes()).toEqual([]);
   });
 
+  it("o push não pede pagamento nem abre os planos", async () => {
+    for (const vence of [VENCE, "2026-12-12T12:00:00.000Z", "2026-12-08T12:00:00.000Z"]) {
+      montar([], { plan_expires_at: vence });
+      await enviarLembretesCobranca(AGORA);
+    }
+    expect(estado.push).toHaveBeenCalledTimes(3);
+    for (const [, aviso] of estado.push.mock.calls) {
+      expect(aviso.url).toBe("/admin/assinaturas");
+      expect(`${aviso.title} ${aviso.body}`).not.toMatch(/garanta|regularize|pague|planos/i);
+    }
+  });
+
   it("push conta como canal quando o e-mail falha", async () => {
     estado.email.mockResolvedValue({ ok: false });
     estado.push.mockResolvedValue({ sent: 1 });

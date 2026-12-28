@@ -33,6 +33,8 @@
               O arquivo assetlinks.json precisa ser publicado com o SHA-256 do
               certificado de assinatura (passo ainda não documentado: o docs/MOBILE_FINAL.md que
               este comentário citava nunca existiu).
+              Só os caminhos que o iPhone também abre (apple-app-site-association): /planos e /checkout ficam no
+              navegador, porque o aplicativo não vende plano e o link do e-mail acabaria num beco.
             -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
@@ -40,6 +42,17 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="brizu.com.br" />
                 <data android:scheme="https" android:host="www.brizu.com.br" />
+                <data android:path="/sou-cliente" />
+                <data android:pathPrefix="/sou-cliente/" />
+                <data android:path="/buscar" />
+                <data android:pathPrefix="/buscar/" />
+                <data android:pathPrefix="/b/" />
+                <data android:pathPrefix="/agendar/" />
+                <data android:pathPrefix="/checkin/" />
+                <data android:pathPrefix="/app/" />
+                <data android:pathPrefix="/admin/" />
+                <data android:path="/login" />
+                <data android:path="/reset-password" />
             </intent-filter>
 
             <!--

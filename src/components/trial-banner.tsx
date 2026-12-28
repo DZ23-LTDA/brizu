@@ -1,7 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, CreditCard } from "lucide-react";
+import { AlertTriangle, CreditCard, MessageCircle } from "lucide-react";
+import { FraseDoPlanoNoApp } from "@/components/app-nativo/aviso-planos-no-app";
 import { Button } from "@/components/ui/button";
+import { diasCivis, fusoValido } from "@/lib/comum/datetime";
+import { linkWhatsappHumano } from "@/lib/atendimento/whatsapp-humano";
 import {
   accessMessage,
   DETALHE_DO_TESTE_ENCURTADO,
@@ -28,10 +31,13 @@ const DIAS_DE_URGENCIA = 3;
  */
 export function TrialBanner({
   shopId,
+  fuso,
   podeEscolherPlano = false,
 }: {
   shopId?: string | null;
-  /** só a dona e a gerência escolhem plano; a recepção lê o aviso e pede à dona */
+  /** o do estabelecimento */
+  fuso: string;
+  /** só a dona e a gerência escolhem plano; a recepção lê o aviso e fala com a pessoa responsável */
   podeEscolherPlano?: boolean;
 }) {
   // O estado é da LOJA ativa (antes era a primeira loja de que a pessoa é dona,
@@ -57,16 +63,16 @@ export function TrialBanner({
 
   const msg = accessMessage(ent);
   const endsAt = ent.state.trialEndsAt ? new Date(ent.state.trialEndsAt) : null;
-  const daysLeft = endsAt
-    ? Math.ceil((endsAt.getTime() - Date.now()) / (1000 * 60 * 60 * 24))
-    : null;
+  // dias do calendário do estabelecimento, a mesma conta do e-mail (lembretes-do-teste.server.ts)
+  const daysLeft = endsAt ? diasCivis(new Date(), endsAt, fusoValido(fuso)) : null;
 
   // Sem aviso a dar: plano pago em dia, ou trial com folga.
   if (!msg && (ent.state.access !== "TRIAL" || daysLeft === null || daysLeft > 7)) return null;
 
   const severe = ent.state.access === "RESTRICTED";
   const title =
-    msg?.title ?? `Seu período de teste termina em ${daysLeft} dia${daysLeft === 1 ? "" : "s"}.`;
+    msg?.title ??
+    `Seu teste termina ${daysLeft === 0 ? "hoje" : daysLeft === 1 ? "amanhã" : `em ${daysLeft} dias`}`;
   const detail =
     msg?.detail ??
     (ent.teste === "encurtado"
@@ -103,31 +109,59 @@ export function TrialBanner({
             <p className="text-sm font-semibold">
               <span className="sr-only md:not-sr-only">{title}</span>
               <span aria-hidden="true" className="md:hidden">
-                Teste grátis: {daysLeft} dia{daysLeft === 1 ? "" : "s"}
+                Teste grátis: {daysLeft} dias
               </span>
             </p>
           ) : (
             <p className="text-sm font-semibold">{title}</p>
           )}
-          <p className={`text-sm text-muted-foreground ${lembrete ? "hidden md:block" : ""}`}>
-            {detail}
-          </p>
+          <div className={`text-sm text-muted-foreground ${lembrete ? "hidden md:block" : ""}`}>
+            <p className="so-web">{detail}</p>
+            <p className="so-app">
+              {ent.state.access === "GRACE"
+                ? "A agenda continua no painel, mas o agendamento online está pausado."
+                : `${ent.teste === "encurtado" ? "Revisamos o período de teste deste estabelecimento. " : ""}Seus dados continuam guardados.`}{" "}
+              {podeEscolherPlano && <FraseDoPlanoNoApp />}
+            </p>
+          </div>
         </div>
       </div>
       {!podeEscolherPlano ? (
-        // quem não escolhe plano (recepção) lê o aviso e pede à dona; sem botão de planos
+        // quem não escolhe plano (recepção) lê o aviso; sem botão de planos
         <p className="text-sm font-medium">
-          {severe
-            ? "Peça à dona da loja para escolher um plano."
-            : "Peça à dona da loja para ver os planos."}
+          Fale com a pessoa responsável pelo estabelecimento sobre o plano.
         </p>
       ) : (
-        <Button asChild size="sm" variant={lembrete ? "outline" : "default"} className="shrink-0">
-          <Link to="/planos">
-            <CreditCard className="mr-2 h-4 w-4" aria-hidden="true" />
-            {severe ? "Escolher um plano" : "Ver planos"}
-          </Link>
-        </Button>
+        <>
+          {/* o CSS esconde este atalho no aplicativo (src/styles.css) */}
+          <Button asChild size="sm" variant={lembrete ? "outline" : "default"} className="shrink-0">
+            <Link to="/planos">
+              <CreditCard className="mr-2 h-4 w-4" aria-hidden="true" />
+              {severe ? "Escolher um plano" : "Ver planos"}
+            </Link>
+          </Button>
+          {!lembrete && (
+            <div className="so-app shrink-0">
+              <div className="flex flex-wrap gap-2">
+                <Button asChild size="sm">
+                  <Link to="/admin/assinaturas" hash="o-que-continua">
+                    Ver o que continua funcionando
+                  </Link>
+                </Button>
+                <Button asChild size="sm" variant="outline">
+                  <a
+                    href={linkWhatsappHumano("assinatura")}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <MessageCircle className="mr-2 h-4 w-4" aria-hidden="true" />
+                    Falar com o suporte
+                  </a>
+                </Button>
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

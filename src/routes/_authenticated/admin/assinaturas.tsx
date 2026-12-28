@@ -4,6 +4,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { diaNaLoja, relogioDaLoja } from "@/lib/shop-clock";
 import { useVencimentoDoPlano } from "@/hooks/use-vencimento-do-plano";
+import { OQueContinua } from "@/components/admin/o-que-continua";
 import { useEstadoDoPlano } from "@/hooks/use-estado-do-plano";
 import { CartaoEFaturas } from "@/components/assinatura/cartao-e-faturas";
 import {
@@ -287,6 +288,9 @@ function AssinaturasPage() {
               )}
             </CardFooter>
           </Card>
+          {shop && acesso && acesso !== "FULL" && (
+            <OQueContinua shopId={shop.id} emTeste={acesso === "TRIAL"} />
+          )}
           {shop && (
             <CartaoEFaturas
               cobranca={cobranca.data}

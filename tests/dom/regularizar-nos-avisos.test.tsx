@@ -36,6 +36,20 @@ describe("recusa por plano vencido", () => {
     expect(screen.getAllByText(recusa)).toHaveLength(1);
   });
 
+  it("no aplicativo não oferece planos: abre a tela da assinatura", async () => {
+    document.documentElement.setAttribute("data-app-nativo", "ios");
+    render(
+      <>
+        <Toaster />
+        <RegularizarNosAvisos />
+      </>,
+    );
+    act(() => void toast.error(recusa));
+    (await screen.findByRole("button", { name: "Ver assinatura" })).click();
+    document.documentElement.removeAttribute("data-app-nativo");
+    expect(navegar).toHaveBeenCalledWith({ to: "/admin/assinaturas" });
+  });
+
   it("outro erro não ganha botão", async () => {
     render(
       <>

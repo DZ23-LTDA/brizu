@@ -365,7 +365,13 @@ function AdminLayout() {
           <main id={ID_DO_CONTEUDO} tabIndex={-1} className="flex-1 min-w-0 outline-none">
             <div className="p-4 pb-24 md:p-6 max-w-7xl mx-auto w-full">
               <AvisoForaDoAr shopId={shop?.id} falaComOSuporte={donaOuSocia}>
-                <TrialBanner shopId={shop?.id} podeEscolherPlano={podeEscolherPlano} />
+                {shop && (
+                  <TrialBanner
+                    shopId={shop.id}
+                    fuso={shop.timezone}
+                    podeEscolherPlano={podeEscolherPlano}
+                  />
+                )}
                 {donaOuSocia && shop && <AvisoDeExcesso shopId={shop.id} fuso={shop.timezone} />}
                 {podeEscolherPlano && estadoDoPlano?.access === "RESTRICTED" && (
                   <Suspense fallback={null}>

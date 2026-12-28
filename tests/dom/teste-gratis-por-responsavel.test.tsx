@@ -95,7 +95,7 @@ afterEach(() => {
 describe("aviso no painel", () => {
   it("criado sem teste: diz o motivo geral e leva aos planos", async () => {
     painel("RESTRICTED", "sem_teste");
-    render(<TrialBanner shopId="loja-1" podeEscolherPlano />);
+    render(<TrialBanner shopId="loja-1" fuso="America/Sao_Paulo" podeEscolherPlano />);
     expect(
       await screen.findByText("Este estabelecimento começou sem período de teste"),
     ).toBeTruthy();
@@ -107,16 +107,16 @@ describe("aviso no painel", () => {
 
   it("teste encurtado: diz quantos dias faltam sem revelar que o documento já tem conta", async () => {
     painel("TRIAL", "encurtado", 3);
-    render(<TrialBanner shopId="loja-2" podeEscolherPlano />);
+    render(<TrialBanner shopId="loja-2" fuso="America/Sao_Paulo" podeEscolherPlano />);
     const caixa = await screen.findByRole("status");
-    expect(caixa.textContent).toContain("Seu período de teste termina em 3 dias.");
+    expect(caixa.textContent).toContain("Seu teste termina em 3 dias");
     expect(caixa.textContent).toContain("Revisamos o período de teste deste estabelecimento.");
     expect(caixa.textContent).not.toMatch(REVELA);
   });
 
   it("teste vencido comum continua com o aviso de sempre", async () => {
     painel("RESTRICTED", null);
-    render(<TrialBanner shopId="loja-3" podeEscolherPlano />);
+    render(<TrialBanner shopId="loja-3" fuso="America/Sao_Paulo" podeEscolherPlano />);
     expect(await screen.findByText("Sua conta está em modo de leitura")).toBeTruthy();
   });
 });

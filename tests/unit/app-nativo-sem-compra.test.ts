@@ -15,7 +15,7 @@ const UA_APP = `Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Mobile/15E148 ${MARCA_
 const UA_SITE = "Mozilla/5.0 (iPhone) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1";
 
 /** Roda o script inline num documento simulado e diz se ele marcou o <html>. */
-function marcou(ua: string, capacitor?: unknown): boolean {
+function marcou(ua: string, capacitor?: unknown): string | undefined {
   const atributos: Record<string, string> = {};
   const janela = { Capacitor: capacitor };
   const documento = {
@@ -26,7 +26,7 @@ function marcou(ua: string, capacitor?: unknown): boolean {
     { userAgent: ua },
     documento,
   );
-  return atributos["data-app-nativo"] === "1";
+  return atributos["data-app-nativo"];
 }
 
 describe("app nativo: sem compra de plano", () => {
@@ -65,10 +65,11 @@ describe("app nativo: sem compra de plano", () => {
   });
 
   it("o script inline marca o documento no app (user agent ou Capacitor) e não no site", () => {
-    expect(marcou(UA_APP)).toBe(true);
-    expect(marcou(UA_SITE, { isNativePlatform: () => true })).toBe(true);
-    expect(marcou(UA_SITE, { isNativePlatform: () => false })).toBe(false);
-    expect(marcou(UA_SITE)).toBe(false);
+    expect(marcou(UA_APP)).toBe("ios");
+    expect(marcou(`Mozilla/5.0 (Linux; Android 15) ${MARCA_APP_NATIVO}`)).toBe("android");
+    expect(marcou(UA_SITE, { isNativePlatform: () => true })).toBe("ios");
+    expect(marcou(UA_SITE, { isNativePlatform: () => false })).toBeUndefined();
+    expect(marcou(UA_SITE)).toBeUndefined();
   });
 
   it("o script entra no <head> e o CSS esconde planos e checkout no app", () => {
@@ -80,6 +81,8 @@ describe("app nativo: sem compra de plano", () => {
       'html[data-app-nativo] a[href="/planos"]',
       'html[data-app-nativo] a[href^="/checkout"]',
       "html[data-app-nativo] .so-web",
+      'html[data-app-nativo="ios"] .so-iphone',
+      'html[data-app-nativo="android"] .so-android',
     ]) {
       expect(css).toContain(seletor);
     }

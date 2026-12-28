@@ -48,6 +48,7 @@ export type TemplateName =
   | "invite"
   | "booking-confirmation"
   | "billing-notice"
+  | "trial-notice"
   | "review-reply"
   | "notification";
 
@@ -170,6 +171,23 @@ export function renderTemplate(name: TemplateName, data: TemplateData = {}): Ema
           valor ? `Valor: ${valor}` : "",
           link ? linhaDeLinkEmTexto(link, "Ver a fatura e o plano") : "",
         ]
+          .filter(Boolean)
+          .join("\n\n"),
+      };
+    }
+    case "trial-notice": {
+      const titulo = data.title?.trim() || "Seu teste do Brizu";
+      const paragrafos = (mensagem || "Há uma atualização no seu teste grátis.")
+        .split("\n\n")
+        .filter(Boolean);
+      return {
+        subject: titulo,
+        html: layoutDoEmail({
+          titulo,
+          corpo: `${paragrafos.map((p) => `<p>${escapeHtml(p)}</p>`).join("\n    ")}
+    ${link ? blocoDeLink(link, "Escolher um plano") : ""}`,
+        }),
+        text: [titulo, ...paragrafos, link ? linhaDeLinkEmTexto(link, "Escolher um plano") : ""]
           .filter(Boolean)
           .join("\n\n"),
       };

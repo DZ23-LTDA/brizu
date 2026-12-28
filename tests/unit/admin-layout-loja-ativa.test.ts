@@ -39,7 +39,7 @@ describe("AdminLayout e a loja ativa", () => {
     // tests/dom/central-humana-do-cabecalho.test.tsx; aqui só o layout a usa com a loja
     expect(layout).toContain("<CentralHumanaDoCabecalho shopId={shop?.id} />");
     expect(layout).not.toContain("<HumanAlertCenter");
-    // o banner só recebe a loja; o botão de plano depende do papel (dona e gerência)
-    expect(layout).toMatch(/<TrialBanner\s+shopId=\{shop\?\.id\}/);
+    // o banner só monta com a loja; o botão de plano depende do papel (dona e gerência)
+    expect(layout).toMatch(/\{shop && \(\s*<TrialBanner\s+shopId=\{shop\.id\}/);
   });
 });

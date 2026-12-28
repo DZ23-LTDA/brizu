@@ -29,6 +29,7 @@ const NOMES_DE_EMAIL: TemplateName[] = [
   "invite",
   "booking-confirmation",
   "billing-notice",
+  "trial-notice",
   "review-reply",
   "notification",
 ];

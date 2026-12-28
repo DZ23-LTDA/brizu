@@ -53,6 +53,11 @@ vi.mock("@/lib/financeiro/billing/lembretes-cobranca.server", () => ({
     .fn()
     .mockResolvedValue({ verificadas: 0, enviados: 0, falhas: 0, semCanal: 0 }),
 }));
+// os avisos de fim do teste têm teste próprio (tests/unit/lembretes-do-teste.test.ts)
+const lembretesDoTeste = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/financeiro/billing/lembretes-do-teste.server", () => ({
+  enviarLembretesDoTeste: lembretesDoTeste,
+}));
 // a conferência com a Stripe tem teste próprio (tests/unit/plano-com-pagamento-desfeito.test.ts)
 const conferirAssinaturas = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/financeiro/billing/conferencia-assinaturas.server", () => ({ conferirAssinaturas }));
@@ -88,6 +93,9 @@ beforeEach(() => {
   state.shops = [];
   state.update.mockReset().mockResolvedValue({ success: true });
   state.fetch.mockReset();
+  lembretesDoTeste
+    .mockReset()
+    .mockResolvedValue({ verificadas: 0, enviados: 0, falhas: 0, semCanal: 0 });
   conferirAssinaturas
     .mockReset()
     .mockResolvedValue({ conferidas: 0, sincronizadas: 0, falhas: 0, pendentes: 0 });
@@ -262,6 +270,17 @@ describe("reconciliação autenticada sem falso sucesso", () => {
     const r = await run();
     expect(r.status).toBe(503);
     expect(await r.json()).toMatchObject({ lembretesIndisponiveis: true });
+  });
+  it("falha nos avisos de fim do teste não passa como sucesso", async () => {
+    lembretesDoTeste.mockResolvedValueOnce({ verificadas: 1, enviados: 0, falhas: 1, semCanal: 0 });
+    expect((await run()).status).toBe(503);
+    lembretesDoTeste.mockRejectedValueOnce(new Error("fora"));
+    const r = await run();
+    expect(r.status).toBe(503);
+    expect(await r.json()).toMatchObject({
+      lembretesDoTesteIndisponiveis: true,
+      lembretesIndisponiveis: false,
+    });
   });
   it("aceita status ACTIVE confirmado sem criar cobrança nem mudar o plano", async () => {
     state.pending = [pendente()];

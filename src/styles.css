@@ -956,6 +956,14 @@ html[data-app-nativo] .so-web {
 html[data-app-nativo] .so-app {
   display: block;
 }
+.so-iphone,
+.so-android {
+  display: none;
+}
+html[data-app-nativo="ios"] .so-iphone,
+html[data-app-nativo="android"] .so-android {
+  display: inline;
+}
 
 /* Avisos (sonner com richColors): as cores de cada tipo vêm dos tokens de situação,
    que já trocam com a classe .dark e têm razão >= 4,5:1 (tests/unit/contraste-tokens).
