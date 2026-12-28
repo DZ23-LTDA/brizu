@@ -17,7 +17,10 @@ const auth = vi.hoisted(() => ({
   signOut: vi.fn<(o: { scope: string }) => Promise<{ error: unknown }>>(),
 }));
 
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth } }));
+const apresentar = vi.hoisted(() =>
+  vi.fn<(nome: string, args: { _segredo: string }) => Promise<{ error: unknown }>>(),
+);
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { auth, rpc: apresentar } }));
 const liberar = vi.hoisted(() =>
   vi.fn<(tipo: string, valor?: string) => Promise<{ situacao: string; segredo?: string }>>(
     async () => ({ situacao: "pode" }),
@@ -91,6 +94,7 @@ beforeEach(() => {
   liberar.mockReset().mockResolvedValue({ situacao: "pode" });
   numeroServe.mockReset().mockResolvedValue("serve");
   auth.verifyOtp.mockReset();
+  apresentar.mockReset().mockResolvedValue({ error: null });
   auth.signOut.mockReset().mockResolvedValue({ error: null });
   aviso.mockClear();
 });
@@ -262,11 +266,11 @@ describe("Trocar telefone: código", () => {
       error: null,
     });
     let apresentou = (_: { error: null }) => {};
-    liberar.mockReturnValue(new Promise((ok) => (apresentou = ok)));
+    apresentar.mockReturnValue(new Promise((ok) => (apresentou = ok)));
     fireEvent.change(campo, { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
     await waitFor(() =>
-      expect(liberar).toHaveBeenCalledWith("brizu_reconhecer_aparelho", {
+      expect(apresentar).toHaveBeenCalledWith("brizu_reconhecer_aparelho", {
         _segredo: expect.stringMatching(/^[0-9a-f]{64}$/),
       }),
     );
