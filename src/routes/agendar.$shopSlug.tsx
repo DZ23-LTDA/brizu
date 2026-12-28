@@ -1,3 +1,4 @@
+import { AvisoAoCliente } from "@/components/comunicados/aviso-ao-cliente";
 import { buscarEstadoDiasFechados } from "@/lib/agenda/expediente/dias-fechados.functions";
 import {
   dataEfetivaDoRascunho,
@@ -1346,6 +1347,7 @@ function BookingWizard() {
         ref={areaDaEtapa}
         className="mx-auto max-w-2xl px-4 py-6 flex-1 w-full [&_:is(a,button,input,select,textarea)]:scroll-mt-48"
       >
+        <AvisoAoCliente slug={shopSlug} />
         {/* o "Voltar" vem antes do resumo: assim o resumo fica junto do título da etapa, em vez
             de um botão solto entre os dois */}
         {step > 1 && (

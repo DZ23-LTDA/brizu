@@ -1,14 +1,20 @@
 import { Outlet, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Loader2, Shield } from "lucide-react";
 import { useRoles, rolePath, type AppRole } from "@/hooks/use-role";
 import { ContextSwitcher } from "@/components/context-switcher";
 import { RolesLoadError } from "@/components/rbac/roles-load-error";
 import { ID_DO_CONTEUDO } from "@/components/pular-para-conteudo";
 
-type GuardProps = { allow: AppRole[]; title: string; nav: { to: string; label: string }[] };
+type GuardProps = {
+  allow: AppRole[];
+  title: string;
+  nav: { to: string; label: string }[];
+  /** acima de toda tela, dentro do conteúdo */
+  aviso?: ReactNode;
+};
 
-export function RoleGuardLayout({ allow, title, nav }: GuardProps) {
+export function RoleGuardLayout({ allow, title, nav, aviso }: GuardProps) {
   const { primary, roles, loading, error, retry } = useRoles();
   const navigate = useNavigate();
 
@@ -68,6 +74,7 @@ export function RoleGuardLayout({ allow, title, nav }: GuardProps) {
         </div>
       </header>
       <main id={ID_DO_CONTEUDO} tabIndex={-1} className="container mx-auto px-4 py-6 outline-none">
+        {aviso}
         <Outlet />
       </main>
     </div>

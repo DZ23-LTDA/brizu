@@ -2454,6 +2454,28 @@ select case
        and p.proname in ('book_appointment_guest', 'book_appointment_customer', 'sofia_reservar_por_mensagem')
   ) passo176;
 
+-- 209) TRAVA: o comunicado da plataforma está fechado (20261124003469, roteiro item 1.209).
+--      Dá ERRO se falta função, se escrever dispensa o segundo fator, se "Li" vale para quem não é dona ou se algo está aberto.
+select case
+         when quantas = 13 and fator and dona and not aberto then 'ok: só a super administração escreve, com segundo fator'
+         else ('BLOQUEADOR comunicado: funcoes=' || quantas || ' fator=' || fator || ' dona=' || dona || ' aberto=' || aberto)::int::text
+       end as resultado
+  from (
+    select count(*) filter (where n.nspname = 'public' and p.proname in (
+             'brizu_comunicado_guardar', 'brizu_comunicado_apagar_rascunho', 'brizu_comunicado_publicar',
+             'brizu_comunicado_mudar_fim', 'brizu_comunicado_encerrar', 'brizu_comunicados_da_plataforma',
+             'brizu_comunicado_alcance', 'brizu_comunicado_quem_leu', 'brizu_comunicados_do_painel', 'brizu_comunicado_li',
+             'brizu_comunicados_ao_cliente', 'brizu_comunicados_a_enviar', 'brizu_registrar_envio_do_comunicado')) as quantas,
+           coalesce(bool_or(p.prosrc like '%aal2%') filter (where p.proname = 'brizu_comunicado_exigir_plataforma'), false)
+             and count(*) filter (where n.nspname = 'public' and p.prosrc like '%brizu_comunicado_exigir_plataforma%') = 8 as fator,
+           coalesce(bool_or(p.prosrc like '%brizu_dona_da_loja%') filter (where p.proname = 'brizu_comunicado_li'), false) as dona,
+           coalesce(bool_or(has_function_privilege('anon', p.oid, 'EXECUTE')), true)
+             or coalesce(bool_or(has_function_privilege('authenticated', p.oid, 'EXECUTE')) filter (where p.proname in
+                  ('brizu_comunicados_a_enviar', 'brizu_registrar_envio_do_comunicado', 'brizu_comunicados_ao_cliente')), true) as aberto
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname in ('public', 'private') and p.proname ~ '^brizu_(comunicado|registrar_envio_do_comunicado)'
+  ) passo209;
+
 -- 188) TRAVA: a confirmação do número está dentro da reserva e fechada à API (20261124003448, roteiro item 1.188).
 --      Dá ERRO se falta função, se uma migração posterior recriou a reserva sem a exigência, ou se algo está aberto.
 select case

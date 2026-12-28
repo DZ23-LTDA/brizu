@@ -18223,6 +18223,36 @@ export type Database = {
         Args: never;
         Returns: Json;
       };
+      brizu_comunicado_alcance: { Args: { _alvo: string | null; _publico: string }; Returns: Json };
+      brizu_comunicado_apagar_rascunho: { Args: { _id: string }; Returns: undefined };
+      brizu_comunicado_encerrar: { Args: { _id: string }; Returns: undefined };
+      brizu_comunicado_guardar: {
+        Args: {
+          _alvo: string | null;
+          _aparece_em: string | null;
+          _comeca_em: string;
+          _id: string | null;
+          _mostrar_ao_cliente: boolean;
+          _por_email: boolean;
+          _publico: string;
+          _termina_em: string | null;
+          _texto: string;
+          _tipo: string;
+          _titulo: string;
+        };
+        Returns: string;
+      };
+      brizu_comunicado_li: { Args: { _id: string; _shop_id: string }; Returns: undefined };
+      brizu_comunicado_mudar_fim: { Args: { _id: string; _termina_em: string }; Returns: undefined };
+      brizu_comunicado_publicar: { Args: { _id: string; _sem_oferta?: boolean }; Returns: undefined };
+      brizu_comunicado_quem_leu: {
+        Args: { _id: string };
+        Returns: { email: string; estabelecimentos: string[]; lido_em: string }[];
+      };
+      brizu_comunicados_a_enviar: { Args: { _limite: number }; Returns: Json };
+      brizu_comunicados_ao_cliente: { Args: { _shop_id?: string }; Returns: Json };
+      brizu_comunicados_da_plataforma: { Args: Record<PropertyKey, never>; Returns: Json };
+      brizu_comunicados_do_painel: { Args: { _shop_id: string }; Returns: Json };
       brizu_conexao_da_prova: { Args: { _shop_id: string }; Returns: string | null };
       brizu_confirmacao_do_numero: { Args: { _shop_id: string }; Returns: Json };
       brizu_gravar_conexao_da_prova: {
@@ -18244,6 +18274,10 @@ export type Database = {
       brizu_situacao_da_prova: {
         Args: { _pedido: string; _segredo: string; _shop_id?: string };
         Returns: string;
+      };
+      brizu_registrar_envio_do_comunicado: {
+        Args: { _id: string; _mensagem?: Json; _motivo?: string; _resultado: string };
+        Returns: boolean;
       };
       brizu_comprovantes_a_enviar: {
         Args: { _limite: number };

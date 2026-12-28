@@ -124,6 +124,7 @@ import { Route as AuthenticatedPlatformBarbershopsRouteImport } from './routes/_
 import { Route as AuthenticatedPlatformBillingRouteImport } from './routes/_authenticated/platform.billing'
 import { Route as AuthenticatedPlatformContestacoesRouteImport } from './routes/_authenticated/platform.contestacoes'
 import { Route as AuthenticatedPlatformCreateShopRouteImport } from './routes/_authenticated/platform.create-shop'
+import { Route as AuthenticatedPlatformComunicadosRouteImport } from './routes/_authenticated/platform.comunicados'
 import { Route as AuthenticatedPlatformCustomerSuccessRouteImport } from './routes/_authenticated/platform.customer-success'
 import { Route as AuthenticatedPlatformDenunciasRouteImport } from './routes/_authenticated/platform.denuncias'
 import { Route as AuthenticatedPlatformEntrarNaContaRouteImport } from './routes/_authenticated/platform.entrar-na-conta'
@@ -874,6 +875,12 @@ const AuthenticatedPlatformCreateShopRoute =
   AuthenticatedPlatformCreateShopRouteImport.update({
     id: '/create-shop',
     path: '/create-shop',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformComunicadosRoute =
+  AuthenticatedPlatformComunicadosRouteImport.update({
+    id: '/comunicados',
+    path: '/comunicados',
     getParentRoute: () => AuthenticatedPlatformRoute,
   } as any)
 const AuthenticatedPlatformCustomerSuccessRoute =
@@ -1718,6 +1725,7 @@ export interface FileRoutesByFullPath {
   '/platform/analytics': typeof AuthenticatedPlatformAnalyticsRoute
   '/platform/barbershops': typeof AuthenticatedPlatformBarbershopsRoute
   '/platform/billing': typeof AuthenticatedPlatformBillingRoute
+  '/platform/comunicados': typeof AuthenticatedPlatformComunicadosRoute
   '/platform/contestacoes': typeof AuthenticatedPlatformContestacoesRoute
   '/platform/create-shop': typeof AuthenticatedPlatformCreateShopRoute
   '/platform/customer-success': typeof AuthenticatedPlatformCustomerSuccessRoute
@@ -1955,6 +1963,7 @@ export interface FileRoutesByTo {
   '/platform/analytics': typeof AuthenticatedPlatformAnalyticsRoute
   '/platform/barbershops': typeof AuthenticatedPlatformBarbershopsRoute
   '/platform/billing': typeof AuthenticatedPlatformBillingRoute
+  '/platform/comunicados': typeof AuthenticatedPlatformComunicadosRoute
   '/platform/contestacoes': typeof AuthenticatedPlatformContestacoesRoute
   '/platform/create-shop': typeof AuthenticatedPlatformCreateShopRoute
   '/platform/customer-success': typeof AuthenticatedPlatformCustomerSuccessRoute
@@ -2200,6 +2209,7 @@ export interface FileRoutesById {
   '/_authenticated/platform/analytics': typeof AuthenticatedPlatformAnalyticsRoute
   '/_authenticated/platform/barbershops': typeof AuthenticatedPlatformBarbershopsRoute
   '/_authenticated/platform/billing': typeof AuthenticatedPlatformBillingRoute
+  '/_authenticated/platform/comunicados': typeof AuthenticatedPlatformComunicadosRoute
   '/_authenticated/platform/contestacoes': typeof AuthenticatedPlatformContestacoesRoute
   '/_authenticated/platform/create-shop': typeof AuthenticatedPlatformCreateShopRoute
   '/_authenticated/platform/customer-success': typeof AuthenticatedPlatformCustomerSuccessRoute
@@ -2445,6 +2455,7 @@ export interface FileRouteTypes {
     | '/platform/analytics'
     | '/platform/barbershops'
     | '/platform/billing'
+    | '/platform/comunicados'
     | '/platform/contestacoes'
     | '/platform/create-shop'
     | '/platform/customer-success'
@@ -2682,6 +2693,7 @@ export interface FileRouteTypes {
     | '/platform/analytics'
     | '/platform/barbershops'
     | '/platform/billing'
+    | '/platform/comunicados'
     | '/platform/contestacoes'
     | '/platform/create-shop'
     | '/platform/customer-success'
@@ -2926,6 +2938,7 @@ export interface FileRouteTypes {
     | '/_authenticated/platform/analytics'
     | '/_authenticated/platform/barbershops'
     | '/_authenticated/platform/billing'
+    | '/_authenticated/platform/comunicados'
     | '/_authenticated/platform/contestacoes'
     | '/_authenticated/platform/create-shop'
     | '/_authenticated/platform/customer-success'
@@ -4001,6 +4014,13 @@ declare module '@tanstack/react-router' {
       path: '/create-shop'
       fullPath: '/platform/create-shop'
       preLoaderRoute: typeof AuthenticatedPlatformCreateShopRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/comunicados': {
+      id: '/_authenticated/platform/comunicados'
+      path: '/comunicados'
+      fullPath: '/platform/comunicados'
+      preLoaderRoute: typeof AuthenticatedPlatformComunicadosRouteImport
       parentRoute: typeof AuthenticatedPlatformRoute
     }
     '/_authenticated/platform/customer-success': {
@@ -5089,6 +5109,7 @@ interface AuthenticatedPlatformRouteChildren {
   AuthenticatedPlatformAnalyticsRoute: typeof AuthenticatedPlatformAnalyticsRoute
   AuthenticatedPlatformBarbershopsRoute: typeof AuthenticatedPlatformBarbershopsRoute
   AuthenticatedPlatformBillingRoute: typeof AuthenticatedPlatformBillingRoute
+  AuthenticatedPlatformComunicadosRoute: typeof AuthenticatedPlatformComunicadosRoute
   AuthenticatedPlatformContestacoesRoute: typeof AuthenticatedPlatformContestacoesRoute
   AuthenticatedPlatformCreateShopRoute: typeof AuthenticatedPlatformCreateShopRoute
   AuthenticatedPlatformCustomerSuccessRoute: typeof AuthenticatedPlatformCustomerSuccessRoute
@@ -5119,6 +5140,7 @@ const AuthenticatedPlatformRouteChildren: AuthenticatedPlatformRouteChildren = {
   AuthenticatedPlatformAnalyticsRoute: AuthenticatedPlatformAnalyticsRoute,
   AuthenticatedPlatformBarbershopsRoute: AuthenticatedPlatformBarbershopsRoute,
   AuthenticatedPlatformBillingRoute: AuthenticatedPlatformBillingRoute,
+  AuthenticatedPlatformComunicadosRoute: AuthenticatedPlatformComunicadosRoute,
   AuthenticatedPlatformContestacoesRoute:
     AuthenticatedPlatformContestacoesRoute,
   AuthenticatedPlatformCreateShopRoute: AuthenticatedPlatformCreateShopRoute,

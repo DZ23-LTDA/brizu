@@ -204,6 +204,76 @@
       "arquivo": "src/lib/cliente/comprovante.ts"
     }
   },
+  "brizu_comunicado_alcance": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/plataforma/comunicados.functions.ts"
+    }
+  },
+  "brizu_comunicado_apagar_rascunho": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/plataforma/comunicados.functions.ts"
+    }
+  },
+  "brizu_comunicado_encerrar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/plataforma/comunicados.functions.ts"
+    }
+  },
+  "brizu_comunicado_guardar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/plataforma/comunicados.functions.ts"
+    }
+  },
+  "brizu_comunicado_li": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/comunicados.ts"
+    }
+  },
+  "brizu_comunicado_mudar_fim": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/plataforma/comunicados.functions.ts"
+    }
+  },
+  "brizu_comunicado_publicar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/plataforma/comunicados.functions.ts"
+    }
+  },
+  "brizu_comunicado_quem_leu": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/plataforma/comunicados.functions.ts"
+    }
+  },
+  "brizu_comunicados_da_plataforma": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/plataforma/comunicados.functions.ts"
+    }
+  },
+  "brizu_comunicados_do_painel": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/comunicados.ts"
+    }
+  },
   "brizu_conciliacao_da_loja": {
     "papeis": ["authenticated"],
     "chamador": {

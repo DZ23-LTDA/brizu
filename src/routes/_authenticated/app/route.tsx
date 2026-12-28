@@ -8,6 +8,7 @@ import { Calendar, Clock, Gift, History, LogOut, Package, Scissors, User } from 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { ContextSwitcher } from "@/components/context-switcher";
+import { AvisoAoCliente } from "@/components/comunicados/aviso-ao-cliente";
 import { CadastroAConferir } from "@/components/app/cadastro-a-conferir";
 import { useAuth } from "@/hooks/use-auth";
 
@@ -93,6 +94,7 @@ function ClientAppLayout() {
         tabIndex={-1}
         className="flex-1 mx-auto w-full max-w-3xl px-4 py-6 pb-[calc(11rem+env(safe-area-inset-bottom))] outline-none"
       >
+        <AvisoAoCliente />
         <CadastroAConferir userId={user?.id} />
         <Outlet />
       </main>

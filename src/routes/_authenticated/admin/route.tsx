@@ -54,6 +54,7 @@ import { ContextSwitcher } from "@/components/context-switcher";
 import { AvisoForaDoAr } from "@/components/aviso-fora-do-ar";
 import { AvisoDeExcesso } from "@/components/admin/aviso-de-excesso";
 import { AvisoDoPerfil } from "@/components/admin/aviso-do-perfil";
+import { ComunicadosDoPainel } from "@/components/comunicados/comunicados-do-painel";
 import { TrialBanner } from "@/components/trial-banner";
 import { RolesLoadError } from "@/components/rbac/roles-load-error";
 
@@ -68,6 +69,7 @@ import {
   papeisDoContextoAtivoAdmin,
 } from "@/lib/conta/papeis-do-contexto-admin";
 import { logoutWithLocalCleanup } from "@/lib/conta/logout";
+import { relogioDaLoja } from "@/lib/shop-clock";
 
 // traz o sonner: só baixa com o plano vencido
 const RegularizarNosAvisos = lazy(() => import("@/components/admin/regularizar-nos-avisos"));
@@ -369,6 +371,7 @@ function AdminLayout() {
 
           <main id={ID_DO_CONTEUDO} tabIndex={-1} className="flex-1 min-w-0 outline-none">
             <div className="p-4 pb-24 md:p-6 max-w-7xl mx-auto w-full">
+              <ComunicadosDoPainel shopId={shop?.id} fuso={relogioDaLoja(shop)} />
               <AvisoForaDoAr shopId={shop?.id} falaComOSuporte={donaOuSocia}>
                 {shop && (
                   <TrialBanner

@@ -42,6 +42,7 @@ const TELAS = [
   "/platform/pedidos-lgpd",
   "/platform/denuncias",
   "/platform/remocoes-do-catalogo",
+  "/platform/comunicados",
   "/platform/billing",
   "/platform/contestacoes",
   "/platform/licenses",

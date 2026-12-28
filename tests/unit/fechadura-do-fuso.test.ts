@@ -60,6 +60,10 @@ const EXCECOES: Record<Regra, Record<string, string>> = {
     "routes/_authenticated/platform.denuncias.tsx": "painel da plataforma",
     "routes/_authenticated/platform.exclusoes.tsx": "painel da plataforma",
     "routes/_authenticated/platform.remocoes-do-catalogo.tsx": "painel da plataforma",
+    "routes/_authenticated/platform.comunicados.tsx": "painel da plataforma",
+    "components/comunicados/formulario-do-comunicado.tsx": "painel da plataforma",
+    "lib/plataforma/comunicado-formulario.ts":
+      "comunicado escrito na hora de Brasília pela plataforma",
     "routes/api/sofia/chat.ts": "conversa da plataforma, sem loja",
   },
   // data formatada sem timeZone: sai no relógio de quem olha

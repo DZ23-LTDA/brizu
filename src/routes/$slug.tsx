@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useState } from "react";
 import { createFileRoute, notFound } from "@tanstack/react-router";
+import { AvisoAoCliente } from "@/components/comunicados/aviso-ao-cliente";
 import { slugReservado } from "@/lib/loja/slugs-reservados";
 import { nomesDosRamos, capaPadraoDaEmpresa } from "@/lib/loja/ramos";
 import {
@@ -273,6 +274,7 @@ function BarberCatalogProfilePage({ profile }: { profile: PerfilComVitrine }) {
         }}
       />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-14 pt-8 sm:pt-10">
+        <AvisoAoCliente slug={profile.slug} />
         <section className="grid gap-8 sm:grid-cols-[280px_minmax(0,1fr)] lg:grid-cols-[280px_minmax(0,1fr)_360px]">
           {/* A caixa tem proporção fixa antes de a foto chegar: com width/height de
               560x560 e altura automática, o navegador reservava um quadrado e, quando

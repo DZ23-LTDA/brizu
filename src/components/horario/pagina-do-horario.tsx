@@ -23,6 +23,7 @@ import { Card } from "@/components/ui/card";
 import { AvisarAtraso } from "@/components/horario/avisar-atraso";
 import { ComoChegarECalendario } from "@/components/horario/como-chegar-e-calendario";
 import { NoSeuAparelho } from "@/components/horario/outro-relogio";
+import { AvisoAoCliente } from "@/components/comunicados/aviso-ao-cliente";
 import { outroRelogio } from "@/lib/cliente/fuso-da-loja";
 import { telefoneBrasileiro, numeroDoWhatsApp } from "@/lib/loja/contato-loja";
 import {
@@ -173,29 +174,32 @@ export function PaginaDoHorario() {
           </Button>
         </Card>
       ) : (
-        <Horario
-          h={tela.horario}
-          ocupado={ocupado}
-          remarcado={remarcado}
-          onConfirmar={() => {
-            focarTitulo.current = true;
-            if (token) void pedir("confirmar", token);
-          }}
-          onCancelar={() => setConfirmarCancelamento(true)}
-          onRemarcar={() => {
-            setRemarcado(false);
-            setRemarcando(true);
-          }}
-        >
-          {remarcando && token && (
-            <Remarcar
-              token={token}
-              horario={tela.horario}
-              onPronto={aoRemarcar}
-              onFechar={() => setRemarcando(false)}
-            />
-          )}
-        </Horario>
+        <>
+          <AvisoAoCliente slug={tela.horario.slug} />
+          <Horario
+            h={tela.horario}
+            ocupado={ocupado}
+            remarcado={remarcado}
+            onConfirmar={() => {
+              focarTitulo.current = true;
+              if (token) void pedir("confirmar", token);
+            }}
+            onCancelar={() => setConfirmarCancelamento(true)}
+            onRemarcar={() => {
+              setRemarcado(false);
+              setRemarcando(true);
+            }}
+          >
+            {remarcando && token && (
+              <Remarcar
+                token={token}
+                horario={tela.horario}
+                onPronto={aoRemarcar}
+                onFechar={() => setRemarcando(false)}
+              />
+            )}
+          </Horario>
+        </>
       )}
 
       <AlertDialog open={confirmarCancelamento} onOpenChange={setConfirmarCancelamento}>

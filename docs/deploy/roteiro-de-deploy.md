@@ -4929,6 +4929,44 @@ Depende da 003411. Fecha o caso de quem enche a agenda sem intenção de ir.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003436-desfaz-freios-da-reserva.sql`, que APAGA os
   bloqueios e reabre a brecha. Guarde antes uma cópia: `\copy private.brizu_bloqueio_da_ficha to 'bloqueios-3436.csv' csv header`.
 
+### 1.209 Comunicado da plataforma (migração 003469)
+
+A super administração, com segundo fator, avisa os estabelecimentos em `/platform/comunicados`.
+
+- **Quatro tipos, nesta ordem na tela:** parada, manutenção, mudança no plano ou no contrato, novidade. Só a novidade pode ser
+  fechada. A mudança no plano ou no contrato fica até a dona ou a sócia tocar em "Li", e só elas veem. "Li" não é aceite.
+- **Hora:** a parada acontece no mesmo instante para todos. Você escreve no horário de Brasília e cada um lê no próprio relógio.
+- **Publicado não muda de texto.** Encerre e publique outro. Só o fim muda, porque parada atrasa.
+- **E-mail:** uma vez por pessoa, à dona e à sócia com e-mail confirmado. Novidade nunca vai por e-mail.
+- **Ritmo do e-mail:** 30 por minuto. Parada vai a cerca de 200 por minuto: 10 mil pessoas levam uns 50 minutos. Antes de
+  publicar, a tela diz até que horas todos saem e avisa quando isso passa do começo. O Resend aceita 10 pedidos por segundo na
+  conta inteira. O comunicado usa no máximo 5, e o resto fica para lembrete, comprovante, convite e código.
+- **Cota do Resend, antes de publicar parada para muitos:** a conta precisa estar no plano pago. O gratuito tem cota por dia, que
+  volta às 21h de Brasília, e também por mês. O pago tem só a do mês: confira no painel do Resend se ela aguenta. Fonte:
+  resend.com/docs/api-reference/rate-limit, lida em 27/12/2026.
+- **Se a cota acabar no meio:** o Resend recusa com 429 (`daily_quota_exceeded` ou `monthly_quota_exceeded`) e a rodada para. A
+  cada minuto a rotina tenta só os primeiros da fila, e volta ao ritmo quando a cota voltar. Cada e-mail desiste 23 horas
+  depois da primeira tentativa dele, ou 7 dias depois de entrar na fila sem nenhuma tentativa. Quando o comunicado termina ou é
+  encerrado, tudo o que falta desiste na hora.
+- **Quem não recebeu:** em `/platform/comunicados`, cada comunicado mostra quantos e-mails saíram, quantos estão na fila e quantos
+  não foram enviados, sem dizer o motivo. O aviso dentro do painel do estabelecimento aparece mesmo com a cota esgotada.
+- **A mesma cota serve a todos:** acabou, param também os lembretes e, se o Supabase usar a mesma conta, os códigos de login.
+- **Cliente final:** só vê parada, e só se você marcar.
+- **As três horas:** escritas no horário de Brasília e lidas no relógio de cada um. "Avisar a partir de" vem antes ou junto
+  de "começa", e "começa" vem antes de "termina". Só a mudança no plano ou no contrato fica sem fim. Parada que já começou:
+  deixe "Avisar a partir de" em branco, e o aviso aparece ao publicar.
+- **Banco ou servidor fora do ar: o comunicado NÃO aparece e o e-mail não sai.** Ele serve para avisar antes e para falha
+  parcial. Com tudo parado, avise pelo WhatsApp e pelas redes da plataforma, de fora do Brizu.
+- **Ordem:** a migração ANTES do app.
+- **Depois:** o passo 209 do pós-voo tem de dar "ok".
+- **Dados pessoais:** quem leu e a lista de envio saem com a conta. A leitura sai 5 anos depois de o comunicado ser encerrado; o
+  envio, 180 dias depois. Os dois vão na cópia que a pessoa pede.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003469-desfaz-comunicado-da-plataforma.sql`, que APAGA os
+  comunicados, quem leu e a lista de envio; o e-mail que ainda não saiu não sai mais. Guarde antes:
+  `\copy private.brizu_comunicados to 'comunicados-3469.csv' csv header`,
+  `\copy private.brizu_comunicado_leituras to 'leituras-3469.csv' csv header` e
+  `\copy private.brizu_comunicado_envios to 'envios-3469.csv' csv header`. Os dois últimos têm dado pessoal.
+
 ### 1.188 Confirmar o telefone de quem marca sem conta (migração 003448)
 
 Depende da 003411 e da 003436. Cada estabelecimento liga em Configurações. Nasce desligado, e desligado nada muda.

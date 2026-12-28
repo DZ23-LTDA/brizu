@@ -47,6 +47,7 @@ export const Route = createFileRoute("/_authenticated/platform")({
           { to: "/platform/customer-success", label: "Sucesso do cliente" },
           { to: "/platform/security", label: "Segurança" },
           { to: "/platform/notifications", label: "Notificações" },
+          { to: "/platform/comunicados", label: "Comunicados" },
           { to: "/platform/health", label: "Saúde" },
           { to: "/platform/errors", label: "Erros" },
         ]}
