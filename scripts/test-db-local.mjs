@@ -284,6 +284,10 @@ const USUARIO = new Map([
   ["tests/sql/concluir-sem-cobranca.sql", "supabase_admin"],
   // passar-o-turno: conta, passa e confere o caixa como cada papel, com session_user authenticator (20261124003539)
   ["tests/sql/passar-o-turno.sql", "supabase_admin"],
+  // lancar-com-data-e-caixa: lançar, corrigir e cancelar à mão, por papel (20261124003556), via authenticator
+  ["tests/sql/lancar-com-data-e-caixa.sql", "supabase_admin"],
+  // livro-so-pelas-rotinas: nenhum papel grava direto em finance_entries (20261124003562), via authenticator
+  ["tests/sql/livro-so-pelas-rotinas.sql", "supabase_admin"],
   // excluir-cadastro-usado-em-comanda: serviço e produto vendidos saem do cadastro sem mudar a venda
   // (20261124003374)
   ["tests/sql/excluir-cadastro-usado-em-comanda.sql", "supabase_admin"],

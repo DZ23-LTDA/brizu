@@ -22,6 +22,11 @@ DECLARE
     'public.brizu_vender_pacote(uuid,uuid,uuid,text,uuid,integer,jsonb) authenticated',
     -- 003494: troca só a FORMA da receita de um pacote vendido, e a liga ao caixa da venda quando entra dinheiro; o valor não muda
     'public.brizu_corrigir_formas_do_pacote(uuid,jsonb) authenticated',
+    -- 003556: o lançamento manual. Só de dentro do banco: quem confere o papel é brizu_lancar (dona e sócia) ou
+    -- brizu_despesa_do_caixa (equipe do caixa, só despesa em dinheiro e hoje). O valor é digitado, como no balcão
+    'private.brizu_gravar_lancamento(uuid,text,integer,date,text,uuid,text,uuid,uuid) ninguém',
+    -- 003556: corrige ou cancela só o que nasceu na de cima; confere dona ou sócia e guarda o que havia
+    'private.brizu_mudar_lancamento(uuid,integer,date,text,uuid,text,text) ninguém',
     -- sangria, reforço e despesa do caixa: só o servidor chama, depois de conferir quem pede
     'public.dz23_record_cash_entry(uuid,uuid,text,integer,text,text) service_role',
     -- gatilho da conclusão do atendimento: preço e sinal lidos do banco

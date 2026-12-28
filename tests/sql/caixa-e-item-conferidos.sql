@@ -137,7 +137,8 @@ BEGIN
   PERFORM pg_temp.igual('nada entrou depois', (SELECT count(*)::text FROM public.cash_movements WHERE session_id = v), '2');
 END $$;
 
--- 2b) o ataque de 26/12: a dona e a sócia lançavam direto no livro com a sessão de um caixa já fechado
+-- 2b) o ataque de 26/12: a dona e a sócia lançavam direto no livro com a sessão de um caixa já fechado. Desde a 20261124003562
+--     a API não grava no livro de jeito nenhum; o lançamento manual é de brizu_lancar (lancar-com-data-e-caixa.sql)
 CREATE FUNCTION pg_temp.lanca(_quem text, _colunas text, _valores text) RETURNS text LANGUAGE sql AS $f$
   SELECT pg_temp.tenta(_quem, format('INSERT INTO public.finance_entries (shop_id, created_by, amount_cents, payment_method, %s)
     VALUES (%L, %L, 1554, ''cash'', %s) RETURNING ''passou''', _colunas, pg_temp.id('loja'), pg_temp.id(_quem), _valores))
@@ -151,7 +152,7 @@ BEGIN
       '''income'', ' || v_caixa || ', now() - interval ''3 days'''), '42501');
     PERFORM pg_temp.igual(q || ' escolhe a hora do registro', pg_temp.lanca(q, 'kind, created_at', '''expense'', now() - interval ''3 days'''), '42501');
     PERFORM pg_temp.igual(q || ' põe a hora no futuro', pg_temp.lanca(q, 'kind, created_at', '''expense'', now() + interval ''1 hour'''), '42501');
-    PERFORM pg_temp.igual(q || ' lança a despesa de ontem', pg_temp.lanca(q, 'kind, entry_date', '''expense'', current_date - 1'), 'passou');
+    PERFORM pg_temp.igual(q || ' lança direto na tabela', pg_temp.lanca(q, 'kind, entry_date', '''expense'', current_date - 1'), '42501');
   END LOOP;
   PERFORM pg_temp.igual('o esperado do caixa fechado não muda', private.brizu_esperado_do_caixa(pg_temp.id('caixa'))::text, v_antes::text);
   -- nem no aberto: quem liga ao caixa é a função dele, que continua funcionando

@@ -3,6 +3,7 @@
  * lançamentos: a API corta qualquer lista em 1.000, e o total saía menor sem aviso.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { inicioDoMesSeguinte, somarDias } from "@/lib/shop-clock";
 
 export type MesFinanceiro = {
   receitas_centavos: number;
@@ -32,15 +33,34 @@ export type PaginaDeLancamentos = {
     categoria: string | null;
     /** AAAA-MM-DD */
     dia: string;
+    /** manual = dá para corrigir; antigo = lançado à mão antes da 20261124003556; nulo = nasceu de venda, devolução ou cobrança */
+    origem?: "manual" | "antigo" | null;
+    categoria_id?: string | null;
+    /** só no manual: a forma, quem lançou e a situação do caixa por onde passou */
+    forma?: string | null;
+    quem?: string | null;
+    caixa?: "open" | "closed" | null;
   }[];
   proximo: CursorDeLancamentos | null;
 };
 
-/** Receitas, despesas, devoluções e total por categoria do mês corrente no relógio da loja. */
-export async function lerMesFinanceiro(loja: string): Promise<MesFinanceiro> {
-  const { data, error } = await supabase.rpc("brizu_financeiro_do_mes", { _shop_id: loja });
+/** Receitas, despesas, devoluções e total por categoria. `mes` = AAAA-MM-01; nulo = o corrente no relógio da loja. */
+export async function lerMesFinanceiro(loja: string, mes: string | null): Promise<MesFinanceiro> {
+  const { data, error } = await supabase.rpc("brizu_financeiro_do_mes", {
+    _shop_id: loja,
+    ...(mes ? { _mes: mes } : {}),
+  });
   if (error) throw error;
   return data as unknown as MesFinanceiro;
+}
+
+/** A primeira página de um mês que não é o corrente: a que vem "depois" do último instante dele. */
+export function inicioDaListaDoMes(mes: string): CursorDeLancamentos {
+  return {
+    antes_do_dia: somarDias(inicioDoMesSeguinte(mes), -1),
+    antes_de: "infinity",
+    antes_id: "ffffffff-ffff-ffff-ffff-ffffffffffff",
+  };
 }
 
 /** Uma página dos lançamentos do mês, do mais novo para o mais antigo. */

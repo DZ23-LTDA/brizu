@@ -1452,6 +1452,25 @@ select case when interna and usam = 2 and fora_do_quadro and com_dinheiro = 0
                and (c.total_cents <> 0 or exists (select 1 from public.finance_entries f where f.comanda_id = c.id))) as com_dinheiro
   ) passo297;
 
+-- 292) TRAVA: lançar, corrigir e cancelar (20261124003556, roteiro item 1.292). Dá ERRO se falta uma rotina, se alguém fora da conta
+--      logada a chama, se a API alcança as de dentro do banco, ou se um lançamento e a retirada ligada a ele têm valores ou
+--      estabelecimentos diferentes. Tudo certo = uma linha "ok".
+select case when abertas = 5 and internas = 0 and soltas = 0
+            then 'ok: lançar, corrigir e cancelar'
+            else ('BLOQUEADOR 003556: abertas=' || abertas || ' (esperado 5), internas=' || internas || ', soltas=' || soltas)::int::text end as resultado
+  from (
+    select (select count(*) from unnest(array['public.brizu_lancar(uuid,text,integer,date,text,uuid,text,boolean,uuid)', 'public.brizu_despesa_do_caixa(uuid,integer,text,uuid)',
+                    'public.brizu_corrigir_lancamento(uuid,integer,date,text,uuid,text,text)', 'public.brizu_cancelar_lancamento(uuid,text)',
+                    'public.brizu_lancamentos_mudados(uuid,timestamptz,uuid)']) as r(rotina)
+             where has_function_privilege('authenticated', to_regprocedure(r.rotina), 'EXECUTE')
+               and not has_function_privilege('anon', to_regprocedure(r.rotina), 'EXECUTE')) as abertas,
+           (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace cross join unnest(array['anon', 'authenticated', 'service_role']) as q(papel)
+             where n.nspname = 'private' and p.proname in ('brizu_gravar_lancamento', 'brizu_mudar_lancamento', 'brizu_lancamento_recusado')
+               and has_function_privilege(q.papel, p.oid, 'EXECUTE')) as internas,
+           (select count(*) from public.cash_movements m join public.finance_entries f on f.id = m.lancamento_id
+             where (m.amount_cents, m.shop_id, m.kind) is distinct from (f.amount_cents, f.shop_id, case f.kind when 'expense' then 'sangria' else 'suprimento' end)) as soltas
+  ) passo292;
+
 -- 109) TRAVA: o teste grátis é um só por responsável (20261124003340). Dá ERRO e mostra o que falta: gatilho, segredo que
 --      sumiu ou mudou (o resumo de controle não bate), rotina de 24 meses parada ou lista da plataforma aberta à API.
 --      Rode também depois de restaurar uma cópia. Tudo certo = uma linha "ok".

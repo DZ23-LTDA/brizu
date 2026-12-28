@@ -54,7 +54,7 @@ BEGIN
       ('lista', format('SELECT public.brizu_comissoes_lista(%L, %L, ''pending'', NULL, NULL, 50)', v_loja, pg_temp.id('ficha_' || _loja))),
       ('pagar_todas', format('SELECT public.brizu_comissoes_pagar_todas(%L, %L, now(), 0, 0)', v_loja, gen_random_uuid())),
       ('pagar', format('SELECT public.dz23_pay_commissions(ARRAY[%L]::uuid[])', pg_temp.id('comissao_' || _loja))),
-      ('lancar', format('INSERT INTO public.finance_entries (shop_id, kind, amount_cents, created_by) VALUES (%L, ''income'', 1, auth.uid()) RETURNING 1', v_loja)),
+      ('lancar', format('SELECT public.brizu_lancar(%L, ''income'', 1, current_date - 1, ''pix'', NULL, NULL, false, gen_random_uuid())', v_loja)),
       ('pagamentos', format('SELECT public.brizu_financeiro_pagamentos(%L, now() - interval ''1 day'', now())', v_loja)),
       ('kpis', format('SELECT 1 FROM public.brizu_financeiro_recebimentos_kpis(%L, now() - interval ''1 day'', now() - interval ''7 days'', now() - interval ''30 days'', now())', v_loja)),
       ('recebimentos', format('SELECT count(*) FROM public.brizu_financeiro_recebimentos_lista(%L, now() - interval ''1 day'', NULL, NULL, 10)', v_loja)),

@@ -60,6 +60,9 @@ import {
   tipoDaFalhaDaPrevia,
   type FalhaDaPrevia,
 } from "@/lib/financeiro/previa-do-caixa";
+import { useChaveDoPedido } from "@/lib/financeiro/chave-do-pedido";
+import { lancarDespesaDoCaixa } from "@/lib/financeiro/lancamentos";
+import { SimOuNao } from "@/components/financeiro/sim-ou-nao";
 import { relogioDaLoja } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/caixa")({
@@ -502,7 +505,9 @@ function MovementDialog({
   const [kind, setKind] = useState<"sangria" | "suprimento">("sangria");
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
+  const [despesa, setDespesa] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
+  const { chaveDe } = useChaveDoPedido();
 
   const movimentoCents = centavosDoCampo(amount);
   const movimentoValido =
@@ -518,6 +523,30 @@ function MovementDialog({
       return;
     }
     const cents = movimentoCents;
+    if (kind === "sangria" && despesa === null) {
+      toast.error("Diga se este dinheiro pagou uma despesa.");
+      return;
+    }
+    if (kind === "sangria" && despesa) {
+      const pago = reason.trim();
+      if (!pago) {
+        toast.error("Escreva o que foi pago.");
+        return;
+      }
+      setSaving(true);
+      const d = await lancarDespesaDoCaixa(sessionId, cents, pago, chaveDe([cents, pago]));
+      setSaving(false);
+      if (!d.ok) {
+        // sem resposta, a janela fica: repetir com a mesma chave não tira duas vezes
+        toast.error(d.mensagem);
+        if (d.incerto) onSaved();
+        return;
+      }
+      toast.success("Retirada registrada e lançada como despesa");
+      onClose();
+      onSaved();
+      return;
+    }
     setSaving(true);
     const r = await movimentarCaixa(sessionId, kind, cents, reason);
     setSaving(false);
@@ -574,6 +603,14 @@ function MovementDialog({
               placeholder="Ex: troco, pagamento fornecedor..."
             />
           </div>
+          {kind === "sangria" && (
+            <SimOuNao
+              pergunta="Este dinheiro pagou uma despesa?"
+              dica="Se sim, ela já entra em Entradas e saídas. Não lance de novo."
+              valor={despesa}
+              onEscolher={setDespesa}
+            />
+          )}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={saving}>

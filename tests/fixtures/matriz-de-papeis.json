@@ -212,6 +212,20 @@
       "permitido": ["dona", "dona_socia"]
     },
     {
+      "acao": "lancar_corrigir_e_cancelar",
+      "item": 15,
+      "rota": "/admin/financeiro",
+      "regra": "Decisão do orquestrador (28/12, item 1.292): lançar, corrigir e cancelar no livro é da dona, principal ou sócia (brizu_lancar, brizu_corrigir_lancamento, brizu_cancelar_lancamento e brizu_lancamentos_mudados), migração 20261124003556. O navegador não grava em finance_entries (20261124003562).",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "lancar_a_sangria_como_despesa",
+      "item": 14,
+      "rota": "/admin/caixa",
+      "regra": "Decisão do orquestrador (28/12, item 1.292): quem opera o caixa responde se a sangria pagou uma despesa (brizu_despesa_do_caixa), sem ganhar leitura do livro nem do total, migração 20261124003556.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
       "acao": "ler_relatorio",
       "item": 15,
       "rota": "/admin/relatorios",

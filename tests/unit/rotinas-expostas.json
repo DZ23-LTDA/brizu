@@ -153,6 +153,13 @@
       "arquivo": "src/lib/financeiro/consumption.functions.ts"
     }
   },
+  "brizu_cancelar_lancamento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/lancamentos.ts"
+    }
+  },
   "brizu_catalogo_atende_no_dia": {
     "papeis": ["anon", "authenticated"],
     "chamador": {
@@ -358,11 +365,25 @@
       "arquivo": "src/lib/financeiro/formas-do-pacote.ts"
     }
   },
+  "brizu_corrigir_lancamento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/lancamentos.ts"
+    }
+  },
   "brizu_desfazer_entrega_da_gorjeta": {
     "papeis": ["authenticated"],
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/financeiro/gorjetas.ts"
+    }
+  },
+  "brizu_despesa_do_caixa": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/lancamentos.ts"
     }
   },
   "brizu_devolver_gorjeta": {
@@ -391,6 +412,20 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/financeiro/gorjetas.ts"
+    }
+  },
+  "brizu_lancamentos_mudados": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/lancamentos.ts"
+    }
+  },
+  "brizu_lancar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/lancamentos.ts"
     }
   },
   "brizu_minhas_gorjetas": {
@@ -620,9 +655,7 @@
     }
   },
   "brizu_feriados_nacionais": {
-    "papeis": [
-      "PUBLIC"
-    ],
+    "papeis": ["PUBLIC"],
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/agenda/expediente/feriados.functions.ts"
@@ -803,9 +836,7 @@
     }
   },
   "brizu_limpar_reserva_ao_sair_de_pendente": {
-    "papeis": [
-      "PUBLIC"
-    ],
+    "papeis": ["PUBLIC"],
     "chamador": {
       "tipo": "sql",
       "arquivo": "supabase/migrations/20261124001560_brizu_reserva_aguardando_pagamento.sql",
@@ -982,9 +1013,7 @@
     }
   },
   "brizu_profissional_espera_feriados": {
-    "papeis": [
-      "PUBLIC"
-    ],
+    "papeis": ["PUBLIC"],
     "chamador": {
       "tipo": "sql",
       "arquivo": "supabase/migrations/20261124000800_brizu_feriados.sql",

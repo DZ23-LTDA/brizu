@@ -46,6 +46,7 @@ vi.mock("@/components/ui/tabs", () => {
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (nome: string, args: Record<string, unknown>) => {
+      if (nome === "brizu_lancamentos_mudados") return Promise.resolve({ data: [], error: null });
       mocks.chamadas.push({ nome, args });
       const lista = nome === "brizu_financeiro_lancamentos";
       if (lista ? mocks.falharLista : mocks.falharMes)

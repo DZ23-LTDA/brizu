@@ -2657,20 +2657,25 @@ export type Database = {
         Row: {
           appointment_id: string | null
           categoria_antes_id: string | null
+          categoria_depois_id: string | null
           comanda_id: string | null
           cupom: string | null
           desconto_cents: number
           descricao_antes: string | null
+          descricao_depois: string | null
           dia_antes: string
           dia_depois: string | null
+          explicacao: string | null
           feito_em: string
           feito_por: string | null
           forma_antes: string | null
+          forma_depois: string | null
           id: string
           lancamento_id: string
           motivo: string
           sessao_antes_id: string | null
           shop_id: string
+          tipo: string | null
           valor_antes_cents: number
           valor_depois_cents: number
         }
@@ -2678,40 +2683,50 @@ export type Database = {
         Insert: {
           appointment_id?: string | null
           categoria_antes_id?: string | null
+          categoria_depois_id?: string | null
           comanda_id?: string | null
           cupom?: string | null
           desconto_cents?: number
           descricao_antes?: string | null
+          descricao_depois?: string | null
           dia_antes: string
           dia_depois?: string | null
+          explicacao?: string | null
           feito_em?: string
           feito_por?: string | null
           forma_antes?: string | null
+          forma_depois?: string | null
           id?: string
           lancamento_id: string
           motivo: string
           sessao_antes_id?: string | null
           shop_id: string
+          tipo?: string | null
           valor_antes_cents: number
           valor_depois_cents: number
         }
         Update: {
           appointment_id?: string | null
           categoria_antes_id?: string | null
+          categoria_depois_id?: string | null
           comanda_id?: string | null
           cupom?: string | null
           desconto_cents?: number
           descricao_antes?: string | null
+          descricao_depois?: string | null
           dia_antes?: string
           dia_depois?: string | null
+          explicacao?: string | null
           feito_em?: string
           feito_por?: string | null
           forma_antes?: string | null
+          forma_depois?: string | null
           id?: string
           lancamento_id?: string
           motivo?: string
           sessao_antes_id?: string | null
           shop_id?: string
+          tipo?: string | null
           valor_antes_cents?: number
           valor_depois_cents?: number
         }
@@ -3448,6 +3463,7 @@ export type Database = {
           created_by: string | null
           id: string
           kind: string
+          lancamento_id: string | null
           reason: string | null
           session_id: string
           shop_id: string
@@ -3460,6 +3476,7 @@ export type Database = {
           created_by?: string | null
           id?: string
           kind: string
+          lancamento_id?: string | null
           reason?: string | null
           session_id: string
           shop_id: string
@@ -3471,12 +3488,20 @@ export type Database = {
           created_by?: string | null
           id?: string
           kind?: string
+          lancamento_id?: string | null
           reason?: string | null
           session_id?: string
           shop_id?: string
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "cash_movements_lancamento_id_fkey"
+            columns: ["lancamento_id"]
+            isOneToOne: false
+            referencedRelation: "finance_entries"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "cash_movements_session_id_fkey"
             columns: ["session_id"]
@@ -17475,6 +17500,13 @@ export type Database = {
         }
         Returns: Json
       }
+      brizu_cancelar_lancamento: {
+        Args: {
+          _lancamento_id: string
+          _motivo: string
+        }
+        Returns: Json
+      }
       brizu_cancelar_pelo_checkin: {
         Args: { _token: string }
         Returns: string
@@ -17620,8 +17652,29 @@ export type Database = {
         Args: { _ausencia_id: string }
         Returns: Json
       }
+      brizu_corrigir_lancamento: {
+        Args: {
+          _categoria: string
+          _descricao: string
+          _dia: string
+          _forma: string
+          _lancamento_id: string
+          _motivo: string
+          _valor_cents: number
+        }
+        Returns: Json
+      }
       brizu_desfazer_entrega_da_gorjeta: {
         Args: { _gorjeta_id: string }
+        Returns: Json
+      }
+      brizu_despesa_do_caixa: {
+        Args: {
+          _chave: string
+          _descricao: string
+          _session_id: string
+          _valor_cents: number
+        }
         Returns: Json
       }
       brizu_devolver_gorjeta: {
@@ -17646,6 +17699,28 @@ export type Database = {
           _ends_at: string
           _professional_id: string
           _starts_at: string
+        }
+        Returns: Json
+      }
+      brizu_lancamentos_mudados: {
+        Args: {
+          _antes_de?: string
+          _antes_id?: string
+          _shop_id: string
+        }
+        Returns: Json
+      }
+      brizu_lancar: {
+        Args: {
+          _categoria: string
+          _chave: string
+          _descricao: string
+          _dia: string
+          _forma: string
+          _pelo_caixa: boolean
+          _shop_id: string
+          _tipo: string
+          _valor_cents: number
         }
         Returns: Json
       }
@@ -19160,7 +19235,10 @@ export type Database = {
         }
         Returns: Json
       }
-      brizu_financeiro_do_mes: { Args: { _shop_id: string }; Returns: Json }
+      brizu_financeiro_do_mes: {
+        Args: { _mes?: string; _shop_id: string }
+        Returns: Json
+      }
       brizu_financeiro_lancamentos: {
         Args: {
           _antes_de?: string

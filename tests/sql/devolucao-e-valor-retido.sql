@@ -474,9 +474,11 @@ BEGIN
     RESET ROLE;
     PERFORM pg_temp.igual((v_n > 0)::text, (v_quem IN ('dona', 'socia'))::text, v_quem || ' lê as devoluções');
   END LOOP;
-  -- a despesa comum da dona continua entrando, e a referência externa segue fechada
+  -- a despesa comum da dona continua entrando, pela rotina, e a referência externa segue fechada
   PERFORM pg_temp.como(pg_temp.id('dona'));
-  INSERT INTO public.finance_entries (shop_id, kind, amount_cents, created_by) VALUES (pg_temp.id('loja'), 'expense', 100, pg_temp.id('dona'));
+  IF (public.brizu_lancar(pg_temp.id('loja'), 'expense', 100, current_date - 1, 'pix', NULL, NULL, false, gen_random_uuid()) ->> 'ok') IS DISTINCT FROM 'true' THEN
+    RAISE EXCEPTION 'FALHOU: a dona não lançou a despesa comum';
+  END IF;
   BEGIN
     INSERT INTO public.finance_entries (shop_id, kind, amount_cents, created_by, external_ref)
     VALUES (pg_temp.id('loja'), 'income', 100, pg_temp.id('dona'), 'estorno:forjado');

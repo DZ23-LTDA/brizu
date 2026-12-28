@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { Children, isValidElement } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Caixa: abertura, movimentação e fechamento leem o valor só com inteiros. Antes os campos
@@ -29,6 +30,64 @@ vi.mock("@/hooks/use-active-shop", () => ({
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: mocks.erro } }));
 vi.mock("@/components/gorjetas/gorjetas-no-caixa", () => ({ GorjetasNoCaixa: () => null }));
+// Select do Radix vira <select> nativo (o jsdom não abre o popover)
+vi.mock("@/components/ui/select", () => {
+  const opcoesDe = (filhos: ReactNode): ReactElement[] => {
+    const saida: ReactElement[] = [];
+    Children.forEach(filhos, (f) => {
+      if (!isValidElement(f)) return;
+      const props = f.props as { value?: string; children?: ReactNode };
+      if (props.value !== undefined && (f.type as { __item?: boolean }).__item) saida.push(f);
+      else saida.push(...opcoesDe(props.children));
+    });
+    return saida;
+  };
+  // o rótulo aponta para o gatilho
+  const idDe = (filhos: ReactNode) => {
+    let id: string | undefined;
+    Children.forEach(filhos, (f) => {
+      if (isValidElement(f)) id ??= (f.props as { id?: string }).id;
+    });
+    return id;
+  };
+  const Select = ({
+    value,
+    onValueChange,
+    disabled,
+    children,
+  }: {
+    value?: string;
+    disabled?: boolean;
+    onValueChange?: (v: string) => void;
+    children: ReactNode;
+  }) => (
+    <select
+      id={idDe(children)}
+      disabled={disabled}
+      value={value ?? ""}
+      onChange={(e) => onValueChange?.(e.target.value)}
+    >
+      <option value="">--</option>
+      {opcoesDe(children).map((o) => {
+        const p = o.props as { value: string; children: ReactNode };
+        return (
+          <option key={p.value} value={p.value}>
+            {p.children}
+          </option>
+        );
+      })}
+    </select>
+  );
+  const SelectItem = Object.assign(() => null, { __item: true });
+  const Passa = ({ children }: { children?: ReactNode }) => <>{children}</>;
+  return {
+    Select,
+    SelectItem,
+    SelectContent: Passa,
+    SelectTrigger: Passa,
+    SelectValue: () => null,
+  };
+});
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (nome: string, args: Record<string, unknown>) => {
@@ -169,6 +228,10 @@ describe("Caixa: dinheiro digitado", () => {
     expect(registrar.disabled).toBe(true);
     fireEvent.change(valor, { target: { value: "1.234,56" } });
     expect(registrar.disabled).toBe(false);
+    fireEvent.click(registrar);
+    expect(mocks.erro).toHaveBeenCalledWith("Diga se este dinheiro pagou uma despesa.");
+    expect(mocks.rpcs).toHaveLength(0);
+    fireEvent.click(screen.getByRole("radio", { name: "Não" }));
     await act(async () => {
       fireEvent.click(registrar);
     });
@@ -187,12 +250,52 @@ describe("Caixa: dinheiro digitado", () => {
     );
   });
 
+  it("sangria que pagou uma despesa: pede o que foi pago e grava a dupla, com chave", async () => {
+    mocks.sessoes = [ABERTA];
+    render(<Tela />);
+    fireEvent.click(await screen.findByRole("button", { name: /movimentação/i }));
+    fireEvent.change(await screen.findByLabelText("Valor (R$)"), { target: { value: "50,00" } });
+    expect(
+      screen.getByText("Se sim, ela já entra em Entradas e saídas. Não lance de novo."),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: "Sim" }));
+    const registrar = screen.getByRole("button", { name: "Registrar" });
+    fireEvent.click(registrar);
+    expect(mocks.erro).toHaveBeenCalledWith("Escreva o que foi pago.");
+    expect(mocks.rpcs).toHaveLength(0);
+    fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: "Café" } });
+    await act(async () => {
+      fireEvent.click(registrar);
+    });
+    expect(mocks.rpcs).toEqual([
+      {
+        nome: "brizu_despesa_do_caixa",
+        args: {
+          _session_id: "sessao-1",
+          _valor_cents: 5000,
+          _descricao: "Café",
+          _chave: expect.any(String),
+        },
+      },
+    ]);
+  });
+
+  it("suprimento não pergunta de despesa", async () => {
+    mocks.sessoes = [ABERTA];
+    render(<Tela />);
+    fireEvent.click(await screen.findByRole("button", { name: /movimentação/i }));
+    expect(await screen.findByText("Este dinheiro pagou uma despesa?")).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Tipo"), { target: { value: "suprimento" } });
+    expect(screen.queryByText("Este dinheiro pagou uma despesa?")).toBeNull();
+  });
+
   it("caixa fechado por outra pessoa no meio do lançamento: avisa, fecha a janela e relê a lista", async () => {
     mocks.sessoes = [ABERTA];
     mocks.recusa = { data: { ok: false, code: "CAIXA_FECHADO" }, error: null };
     render(<Tela />);
     fireEvent.click(await screen.findByRole("button", { name: /movimentação/i }));
     fireEvent.change(await screen.findByLabelText("Valor (R$)"), { target: { value: "10,00" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Não" }));
     mocks.sessoes = [];
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Registrar" }));

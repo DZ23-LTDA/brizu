@@ -41,7 +41,6 @@ INSERT INTO permitida VALUES
   ('cash_movements', 'I', 'Caixa: sangria e suprimento'),
   ('comanda_items', 'I', 'Comandas: incluir item'),
   ('finance_categories', 'I', 'Financeiro: nova categoria'),
-  ('finance_entries', 'I', 'Financeiro: novo lançamento'),
   ('products', 'IU', 'Estoque; só as colunas liberadas'),
   ('suppliers', 'IUD', 'cadastro genérico: fornecedores'),
   -- mensagens

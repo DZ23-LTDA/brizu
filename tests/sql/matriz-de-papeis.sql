@@ -59,6 +59,8 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('ler_recebimentos', 15, ARRAY['dona', 'dona_socia']),
     ('ler_receita_pela_sofia', 15, ARRAY['dona', 'dona_socia']),
     ('ler_financeiro_do_mes', 15, ARRAY['dona', 'dona_socia']),
+    ('lancar_corrigir_e_cancelar', 15, ARRAY['dona', 'dona_socia']),
+    ('lancar_a_sangria_como_despesa', 14, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
     ('ler_relatorio', 15, ARRAY['dona', 'dona_socia']),
     ('ler_observacao_da_ficha', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
     ('salvar_ficha_com_observacao', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
@@ -204,6 +206,8 @@ BEGIN
   INSERT INTO public.aesthetic_anamnesis (shop_id, client_id, answers)
   VALUES (v_loja, v_cli, '{"versao_formulario":1,"blocos":{"saude":{"diabetes":true}}}'::jsonb);
 
+  -- a venda no pix acima: para a matriz basta que a rotina responda, e não que mude
+  INSERT INTO ids SELECT 'lancamento', f.id FROM public.finance_entries AS f WHERE f.shop_id = v_loja AND f.amount_cents = 900;
   INSERT INTO ids VALUES
     ('bloqueio', v_bloqueio), ('serie', v_serie), ('dona', v_dona), ('dona_socia', v_socia), ('admin', v_admin), ('gerente', v_gerente), ('recepcao', v_recep),
     ('profissional', v_prof), ('profissional_outra_loja', v_prof_b), ('ex_dona', v_ex), ('sem_papel', v_solto),
@@ -674,6 +678,15 @@ BEGIN
     n := pg_temp.aceitas(ARRAY[
       format('SELECT public.brizu_financeiro_do_mes(%L)', pg_temp.id('loja')),
       format('SELECT public.brizu_financeiro_lancamentos(%L)', pg_temp.id('loja'))]);
+  WHEN 'lancar_corrigir_e_cancelar' THEN
+    n := pg_temp.aceitas(ARRAY[
+      format('SELECT public.brizu_lancar(%L, ''income'', 1, current_date - 1, ''pix'', NULL, NULL, false, gen_random_uuid())', pg_temp.id('loja')),
+      format('SELECT public.brizu_corrigir_lancamento(%L, 1, current_date - 1, ''pix'', NULL, NULL, ''prova'')', pg_temp.id('lancamento')),
+      format('SELECT public.brizu_cancelar_lancamento(%L, ''prova'')', pg_temp.id('lancamento')),
+      format('SELECT public.brizu_lancamentos_mudados(%L)', pg_temp.id('loja'))]);
+  WHEN 'lancar_a_sangria_como_despesa' THEN
+    n := pg_temp.aceitas(ARRAY[
+      format('SELECT public.brizu_despesa_do_caixa(%L, 1, ''Prova'', gen_random_uuid())', pg_temp.id('caixa'))]);
   WHEN 'ler_relatorio' THEN
     n := pg_temp.aceitas(ARRAY[
       format('SELECT public.brizu_relatorio_da_loja(%L, current_date - 30, current_date)', pg_temp.id('loja'))]);

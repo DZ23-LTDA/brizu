@@ -220,16 +220,16 @@ SELECT pg_temp.igual('lista vazia', public.brizu_financeiro_lancamentos(pg_temp.
 RESET ROLE;
 RESET SESSION AUTHORIZATION;
 
--- 6) a sócia lança como a tela (INSERT direto) e o mês dela já mostra; a gerente não lança
+-- 6) a sócia lança como a tela (brizu_lancar) e o mês dela já mostra; a gerente não lança
 SET SESSION AUTHORIZATION authenticator;
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.sou('socia');
-INSERT INTO public.finance_entries (shop_id, kind, amount_cents, entry_date, created_by)
-VALUES (pg_temp.id('loja'), 'income', 1500, (now() AT TIME ZONE 'America/Sao_Paulo')::date, pg_temp.id('socia'));
+SELECT pg_temp.igual('a sócia lança', public.brizu_lancar(pg_temp.id('loja'), 'income', 1500, (now() AT TIME ZONE 'America/Sao_Paulo')::date, 'pix', NULL, NULL, false,
+  gen_random_uuid())->>'ok', 'true');
 SELECT pg_temp.igual('lançamento da sócia', (public.brizu_financeiro_do_mes(pg_temp.id('loja'))->>'receitas_centavos')::bigint, 1500::bigint);
 SELECT pg_temp.sou('gerente');
-SELECT pg_temp.recusa(format('INSERT INTO public.finance_entries (shop_id, kind, amount_cents) VALUES (%L, %L, 1)', pg_temp.id('loja'), 'income'),
-  '42501', '%row-level security%');
+SELECT pg_temp.recusa(format('SELECT public.brizu_lancar(%L, %L, 1, current_date - 1, ''pix'', NULL, NULL, false, gen_random_uuid())', pg_temp.id('loja'), 'income'),
+  '42501', 'forbidden');
 RESET ROLE;
 RESET SESSION AUTHORIZATION;
 

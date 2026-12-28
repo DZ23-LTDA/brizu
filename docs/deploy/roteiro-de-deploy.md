@@ -2644,6 +2644,24 @@ entrou na conferência do caixa." (item 1.293).
   003486, do da 003483 e do da 003465. As comandas já concluídas continuam fechadas com zero, sem dizer quem cobriu; o uso do clube e a sessão do
   pacote seguem registrados.
 
+### 1.292 Lançar com data, forma e caixa; corrigir e cancelar (migrações 003556 e 003562)
+
+Em "Entradas e saídas", a dona e a sócia lançam com o dia e a forma, e dizem se o dinheiro passou pelo caixa. Se passou, a gaveta e o
+livro mudam juntos. O que nasceu por essa rotina pode ser corrigido ou cancelado, com motivo, e o antes fica guardado. A sangria pergunta
+se pagou uma despesa. A tela passa a mostrar também os meses anteriores.
+
+- **Ordem:** depois da 003539 e da 003162. App e as duas migrações na mesma janela, com o app parado. Fora dela: com o app novo e sem a
+  003556, lançar, corrigir e ver outro mês mostram erro; com a 003562 e o app antigo, "Lançar" falha.
+- **Quem perde a gravação direta (003562):** a dona e a sócia, que passam a lançar pela rotina, e o super_admin: a plataforma não
+  lança no financeiro de ninguém.
+- **Tela antiga aberta depois da 003562:** "Lançar" falha até a pessoa recarregar a página. Nada é gravado pela metade.
+- **Trava curta:** as duas mudam tabelas do livro e do caixa. Se passar de 10 segundos, desistem sem mudar nada: rode de novo.
+- **Depois da 003556:** o passo 292 do pós-voo tem de dar "ok". **Depois da 003562:** esta consulta tem de dar `f`:
+  `select has_any_column_privilege('authenticated', 'public.finance_entries', 'INSERT, UPDATE');`
+- **ACL do corte:** muda (cinco rotinas da conta logada, três só do banco e uma assinatura nova). Regere na Etapa 4.
+- **Voltar atrás:** na janela, com o app parado: o desfazer da 003562, o da 003556 e o app anterior, ANTES do da 003539 e do da 003162. Os lançamentos
+  ficam. Se alguém já corrigiu, cancelou ou lançou pelo caixa, as colunas do histórico e a ligação com a sangria também ficam.
+
 ### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)
 
 Falha alta fechada: todo estabelecimento novo ganhava 7 dias, sem limite por pessoa. Agora a mesma conta ou o mesmo e-mail
