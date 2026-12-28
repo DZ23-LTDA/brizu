@@ -8,7 +8,8 @@ const ALLOW: AppRoleStr[] = ["super_admin"];
 
 export const Route = createFileRoute("/_authenticated/platform")({
   ssr: false,
-  beforeLoad: () => guardaDePapel({ permitidos: ALLOW, semPermissao: "/admin" }),
+  beforeLoad: ({ location }) =>
+    guardaDePapel({ permitidos: ALLOW, semPermissao: "/admin", aqui: location.href }),
   /*
    * MfaGate envolve o layout inteiro: enquanto a sessão não estiver em `aal2`
    * (segundo fator conferido), NENHUMA tela do control plane renderiza — nem o

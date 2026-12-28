@@ -62,8 +62,11 @@ export function irParaSegundoFator(): void {
   window.location.assign(enderecoDoSegundoFator(window.location));
 }
 
-/** Para onde ir com o código certo. Sem destino, o login escolhe: ele sabe a área de cada papel. A própria tela não vale. */
+/** Não servem a quem acabou de confirmar o código: a própria tela, e a que diz que a pessoa não tem acesso. */
+const NAO_VOLTAR = /^\/(?:auth\/segundo-fator|sem-acesso)(?:[/?#]|$)/;
+
+/** Para onde ir com o código certo. Sem destino, o login escolhe: ele sabe a área de cada papel. */
 export function destinoDepoisDoSegundoFator(redirect: string | undefined): string {
   const volta = sanitizeInternalRedirect(redirect);
-  return volta && !volta.startsWith(TELA_DO_SEGUNDO_FATOR) ? volta : "/login";
+  return volta && !NAO_VOLTAR.test(volta) ? volta : "/login";
 }

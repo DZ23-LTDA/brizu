@@ -1,5 +1,9 @@
 import { redirect } from "@tanstack/react-router";
+import { FALTA_SEGUNDO_FATOR } from "@/lib/conta/erro-de-sessao";
+import { TELA_DO_SEGUNDO_FATOR } from "@/lib/conta/segundo-fator-na-entrada";
 import { getMyRoles, type AppRoleStr } from "@/lib/plataforma/rbac.functions";
+
+const ESPERA_DA_SAIDA_MS = 10_000;
 
 /**
  * Guarda de papel para `beforeLoad`, com a regra que o F5 exige.
@@ -27,6 +31,8 @@ export async function guardaDePapel(opts: {
   permitidos: AppRoleStr[];
   /** Para onde mandar quem está logado mas não tem o papel. */
   semPermissao: string;
+  /** A tela pedida, do `location` do beforeLoad. */
+  aqui: string;
 }): Promise<void> {
   // No servidor não há como autenticar: deixa passar e o gate do cliente decide.
   if (typeof window === "undefined") return;
@@ -48,6 +54,14 @@ export async function guardaDePapel(opts: {
     }
   } catch (e) {
     if (e && typeof e === "object" && "to" in e) throw e;
+
+    // Falta o segundo fator: attachSupabaseAuth já mandou a página para a tela do código, com a volta para cá, e a rota espera essa saída sem
+    // abrir. Ir para /sem-acesso no meio trocaria a volta, e a pessoa confirmaria o código para ler que não tem acesso. Se a saída não
+    // aconteceu (cancelada, ou a pessoa voltou pelo navegador), a guarda leva.
+    if (e instanceof Error && e.message === FALTA_SEGUNDO_FATOR) {
+      await new Promise((ok) => setTimeout(ok, ESPERA_DA_SAIDA_MS));
+      throw redirect({ to: TELA_DO_SEGUNDO_FATOR, search: { redirect: opts.aqui } });
+    }
 
     /*
      * FALHA AO DESCOBRIR O PAPEL = NÃO DEIXA PASSAR.

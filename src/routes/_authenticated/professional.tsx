@@ -7,7 +7,8 @@ const ALLOW: AppRoleStr[] = ["professional", "owner", "admin", "manager", "super
 
 export const Route = createFileRoute("/_authenticated/professional")({
   ssr: false,
-  beforeLoad: () => guardaDePapel({ permitidos: ALLOW, semPermissao: "/app" }),
+  beforeLoad: ({ location }) =>
+    guardaDePapel({ permitidos: ALLOW, semPermissao: "/app", aqui: location.href }),
   component: () => (
     <RoleGuardLayout
       allow={ALLOW}

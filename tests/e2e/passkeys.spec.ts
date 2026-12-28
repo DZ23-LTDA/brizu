@@ -238,7 +238,10 @@ test("chave de acesso e segundo fator: criar, entrar, recuperar e remover (390 p
   await tabAte(page, botaoRemover);
   await page.keyboard.press("Enter");
   await expect(confirmar).toBeHidden({ timeout: 30_000 });
-  await expect(page.getByText("Você ainda não tem nenhuma chave de acesso.")).toBeVisible();
+  // a janela fecha antes de a lista voltar do servidor
+  await expect(page.getByText("Você ainda não tem nenhuma chave de acesso.")).toBeVisible({
+    timeout: 30_000,
+  });
 
   // a chave removida não entra mais
   await sair(page);

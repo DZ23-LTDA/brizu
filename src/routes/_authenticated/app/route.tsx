@@ -29,7 +29,8 @@ const APP_ALLOW: AppRoleStr[] = [
 
 export const Route = createFileRoute("/_authenticated/app")({
   ssr: false,
-  beforeLoad: () => guardaDePapel({ permitidos: APP_ALLOW, semPermissao: "/login" }),
+  beforeLoad: ({ location }) =>
+    guardaDePapel({ permitidos: APP_ALLOW, semPermissao: "/login", aqui: location.href }),
   component: ClientAppLayout,
 });
 

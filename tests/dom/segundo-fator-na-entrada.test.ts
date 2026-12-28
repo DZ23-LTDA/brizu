@@ -57,6 +57,9 @@ it.each([
   // apontar para a própria tela recarregaria para sempre quem já conferiu
   ["/auth/segundo-fator", "/login"],
   ["/auth/segundo-fator?redirect=%2Fapp", "/login"],
+  // quem confirmou o código tem acesso: o login escolhe a área
+  ["/sem-acesso", "/login"],
+  ["/sem-acesso-ao-carro", "/sem-acesso-ao-carro"],
 ])("com o código certo, %s leva a %s", (redirect, destino) => {
   expect(destinoDepoisDoSegundoFator(redirect)).toBe(destino);
 });
