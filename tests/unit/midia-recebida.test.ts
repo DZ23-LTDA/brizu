@@ -164,6 +164,29 @@ describe("ouvir o áudio recebido", () => {
     });
   });
 
+  it("a etiqueta do MP3 sai, e não serve de capa para um MP4", async () => {
+    const etiqueta = Buffer.from([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 2, 0x41, 0x42]);
+    const mp3 = Buffer.from([0xff, 0xfb, 0x90, 0x00]);
+    responde({ base64: Buffer.concat([etiqueta, mp3]).toString("base64"), mimetype: "audio/mpeg" });
+    await expect(pedir({ messageId: AUDIO })).resolves.toMatchObject({
+      base64: mp3.toString("base64"),
+    });
+    const mp4 = Buffer.from([0, 0, 0, 12, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20]);
+    responde({ base64: Buffer.concat([etiqueta, mp4]).toString("base64"), mimetype: "audio/mpeg" });
+    await expect(pedir({ messageId: AUDIO })).resolves.toEqual({ situacao: "nao_mostramos" });
+  });
+
+  it("áudio em MP4 que não dá para limpar com certeza não chega à tela", async () => {
+    // uma caixa "ftyp" solta: sem filme dentro, o limpador recusa
+    const mp4 = Buffer.from([0, 0, 0, 12, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20]);
+    responde({ base64: mp4.toString("base64"), mimetype: "audio/mp4" });
+    await expect(pedir({ messageId: AUDIO })).resolves.toEqual({ situacao: "nao_mostramos" });
+    // nem com outra caixa na frente do "ftyp"
+    const comSobra = Buffer.concat([Buffer.from([0, 0, 0, 8, 0x66, 0x72, 0x65, 0x65]), mp4]);
+    responde({ base64: comSobra.toString("base64"), mimetype: "audio/mp4" });
+    await expect(pedir({ messageId: AUDIO })).resolves.toEqual({ situacao: "nao_mostramos" });
+  });
+
   it("com o nome da conexão de outro estabelecimento gravado no seu, não ouve", async () => {
     estado.sb!.tabelas.shops![0]!.whatsapp_instance_name = instanceNameForShop(OUTRA);
     await expect(pedir()).rejects.toThrow(MIDIA_INDISPONIVEL);
@@ -389,10 +412,12 @@ describe("foto, figurinha, vídeo e documento", () => {
     let soltar = () => {};
     const espera = new Promise<void>((r) => (soltar = r));
     const base64 = Buffer.from(jpeg(6)).toString("base64");
-    estado.provedor.mockImplementation(async () => {
+    const resposta = (corpo: string) => async () => {
       await espera;
-      return Response.json({ base64, mimetype: "audio/ogg" });
-    });
+      return Response.json({ base64: corpo, mimetype: "audio/ogg" });
+    };
+    estado.provedor.mockImplementation(resposta(base64));
+    estado.provedor.mockImplementationOnce(resposta("T2dnUw=="));
     // um de cada vez até o WhatsApp: juntos, o vitest perde os módulos simulados
     const audio = pedir({ messageId: AUDIO });
     await vi.waitFor(() => expect(estado.provedor).toHaveBeenCalledTimes(1));

@@ -141,7 +141,8 @@ export const buscarMidiaRecebida = createServerFn({ method: "POST" })
     if (!limite.allowed) throw muitasVezes("por minuto", conversa.shop_id);
 
     const { baixarMidiaDoWhatsApp } = await import("@/lib/atendimento/stt.server");
-    const { abrirArquivoRecebido } = await import("@/lib/atendimento/tipo-do-arquivo-recebido");
+    const { abrirArquivoRecebido, limparAudioRecebido } =
+      await import("@/lib/atendimento/tipo-do-arquivo-recebido");
     const { vagaParaAbrirArquivo } = await import("@/lib/infra/vagas.server");
     const resultado = await vagaParaAbrirArquivo(userId, async (): Promise<MidiaRecebida> => {
       if (guardado) return abrirGuardado(guardado);
@@ -158,8 +159,16 @@ export const buscarMidiaRecebida = createServerFn({ method: "POST" })
       }
       if (ehAudio) {
         // o tipo vem do provedor: só áudio volta para a tela
-        return /^audio\//i.test(midia.mimetype)
-          ? { situacao: "aberta", tipo: "audio", base64: midia.base64, mimeType: midia.mimetype }
+        const limpo = /^audio\//i.test(midia.mimetype)
+          ? limparAudioRecebido(Buffer.from(midia.base64, "base64"))
+          : null;
+        return limpo
+          ? {
+              situacao: "aberta",
+              tipo: "audio",
+              base64: Buffer.from(limpo).toString("base64"),
+              mimeType: midia.mimetype,
+            }
           : { situacao: "nao_mostramos" };
       }
       const aberto = abrirArquivoRecebido(Buffer.from(midia.base64, "base64"));

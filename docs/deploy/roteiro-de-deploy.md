@@ -3445,6 +3445,7 @@ Se precisar restaurar, **nesta ordem**:
 
 **Sem o banco atual** (perda total) não há como saber o que foi apagado depois do ponto de volta: avise a dona, porque a
 obrigação com o titular continua. O prazo de 12 meses se reaplica sozinho.
+
 ### 1.178 Fotos sem localização nem aparelho (migração 003438)
 
 Foto pequena era guardada como saiu do celular, com o lugar onde foi tirada dentro do arquivo. Na galeria, no logotipo e na
@@ -3463,7 +3464,8 @@ foto antes de guardar, e a migração impede o envio direto ao Storage, que pass
   `0 com metadados`. Cópias em cache somem quando o prazo delas vence.
 - **Vídeo e áudio MP4 do WhatsApp:** o servidor também tira a localização e a trilha de GPS, sem recodificar.
 - **Limites conhecidos no WhatsApp:** PDF sai como está e pode revelar o autor e o programa que o criou. Vídeo WebM e áudio
-  OGG, MP3 e WebM também. MOV só é aceito quando o aparelho o entrega como MP4, e aí é limpo.
+  OGG, MP3 e WebM também (um comentário que a pessoa escreva à mão
+  dentro de um OGG passaria; a nota de voz do celular não leva localização: limite aceito). MOV só é aceito quando o aparelho o entrega como MP4, e aí é limpo.
   MP4 em pedaços (gravador de tela, transmissão) é recusado, com pedido de outro arquivo. Num arquivo adulterado de
   propósito, a localização pode ficar escondida em partes do vídeo onde celular nenhum a grava.
 - **Link de foto acabou:** foto do profissional, capa do blog e galeria só entram por envio de arquivo. O link de outro site
@@ -4040,6 +4042,7 @@ plano, inclui o cliente e marca "Recebi". O benefício é descontado no atendime
 - **Depois da migração:** o passo 157 do `pos-voo-migracoes.sql` responde "ok".
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003417-desfaz-fila-de-espera-continua.sql`; regere
   a ACL do corte. Quem já foi avisado volta para "Oferecida".
+
 ### 1.122 Pedido para apagar os dados de quem não tem conta (migração 003392, R64-G)
 
 Só quem entrava no app conseguia pedir. Agora a gestão registra pela ficha do cliente, e a pessoa pede em `/lgpd` com um código no
