@@ -39,7 +39,7 @@ export function nomeDeCampoSensivel(nome: string): boolean {
   while (partes.length > 1 && QUALIFICADOR.test(partes[partes.length - 1])) partes.pop();
   const ultima = partes[partes.length - 1] ?? "";
   if (PARTE_PESSOAL.test(ultima)) return true;
-  if (partes.length < 2) return false;
+  if (partes.length < 2) return /^nomes?$/.test(ultima);
   // `name` sozinho é o nome do erro; composto é nome de alguém até prova em contrário
   if (/^(name|nome)s?$/.test(ultima)) {
     const antes = partes[partes.length - 2];

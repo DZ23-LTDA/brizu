@@ -328,6 +328,7 @@ it("o campo sensível é reconhecido também com prefixo ou sufixo, sem esconder
     "billing_email",
     "email_address",
     "address",
+    "nome",
     "user_cpf",
     "cpf_titular",
     "client_whatsapp",
