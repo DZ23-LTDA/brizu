@@ -3,7 +3,7 @@
  * banco, e continua útil: código, tabela, nome da regra, ids e horários ficam.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { limparTexto } from "@/lib/infra/limpar-dado-pessoal";
+import { limparTexto, nomeDeCampoSensivel } from "@/lib/infra/limpar-dado-pessoal";
 import { reportError } from "@/lib/infra/observability.server";
 import { logger } from "@/lib/infra/logger";
 import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
@@ -313,7 +313,33 @@ it("reportError não lança com contexto cíclico, e variações de nome e e-mai
       billing_email: "pessoa@exemplo.invalid",
     },
   });
+  expect(JSON.stringify(gravados.at(-1))).toContain("qa-nomes");
   expect(JSON.stringify(gravados.at(-1))).not.toMatch(
     /opaca|5511999999999|4111111111111111|pessoa@/,
   );
+});
+
+it("o campo sensível é reconhecido também com prefixo ou sufixo, sem esconder campo técnico", () => {
+  for (const nome of [
+    "given_name",
+    "surname",
+    "customer_phone",
+    "clientPhone",
+    "billing_email",
+    "email_address",
+    "user_cpf",
+    "cpf_titular",
+    "client_whatsapp",
+    "recipientPhoneNumber",
+  ])
+    expect(nomeDeCampoSensivel(nome), nome).toBe(true);
+  for (const nome of [
+    "userId",
+    "email_sent",
+    "template_name",
+    "whatsapp_message_id",
+    "phone_number_id",
+    "errorName",
+  ])
+    expect(nomeDeCampoSensivel(nome), nome).toBe(false);
 });

@@ -95,7 +95,7 @@ export async function reportError(
       ...(ctx.payload !== undefined ? { payload: maskValue(ctx.payload) } : {}),
     };
   } catch {
-    // o registro sai assim mesmo, com o que já foi lido
+    // o registro sai assim mesmo, com a mensagem e a pilha e o contexto marcado
   }
 
   // Always emit structured console log (picked up by worker logs).
