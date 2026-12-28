@@ -6,6 +6,7 @@
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { logger } from "@/lib/infra/logger";
+import { linkParaATelaDaLoja } from "@/lib/loja/link-para-a-tela";
 
 /** Reserva não entregue há mais que isso é retomada. */
 export const RESERVA_EXPIRA_MS = 15 * 60 * 1000;
@@ -120,7 +121,7 @@ export async function enviarUmaVez(
  * seguinte. Sem isso, o push sozinho marcaria como entregue um aviso cujo e-mail nunca sairia.
  */
 export async function avisarDona(
-  donaId: string,
+  { shopId, donaId }: { shopId: string; donaId: string },
   tipo: string,
   email: { assunto: string; html: string; text: string },
   push: { titulo: string; texto: string },
@@ -156,7 +157,7 @@ export async function avisarDona(
     const r = await sendPushToUser(donaId, {
       title: push.titulo,
       body: push.texto,
-      url: "/admin/assinaturas",
+      url: linkParaATelaDaLoja(shopId, "assinaturas"),
     });
     if (r.sent > 0) canais.push("push");
   } catch {

@@ -213,7 +213,7 @@ describe("lembretes de cobrança: reserva e entrega", () => {
     }
     expect(estado.push).toHaveBeenCalledTimes(3);
     for (const [, aviso] of estado.push.mock.calls) {
-      expect(aviso.url).toBe("/admin/assinaturas");
+      expect(aviso.url).toBe("/escolher-contexto?loja=loja-1&tela=assinaturas");
       expect(`${aviso.title} ${aviso.body}`).not.toMatch(/garanta|regularize|pague|planos/i);
     }
   });

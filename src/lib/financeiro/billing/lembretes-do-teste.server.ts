@@ -150,7 +150,7 @@ export async function enviarLembretesDoTeste(agora = new Date()): Promise<Result
           link: `${origemDoSite()}/planos`,
         });
         return avisarDona(
-          loja.owner_id!,
+          { shopId: loja.id, donaId: loja.owner_id! },
           tipo,
           { assunto, html, text },
           { titulo: assunto, texto: "Veja o que muda e o que continua funcionando." },

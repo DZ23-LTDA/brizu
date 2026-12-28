@@ -41,12 +41,15 @@ BEGIN
   IF NOT pg_temp.ramo_acha(ARRAY['nails'], 'manicure') OR NOT pg_temp.ramo_acha(ARRAY['holistico'], 'reiki') THEN
     RAISE EXCEPTION 'os demais ramos perderam palavras de busca';
   END IF;
-  -- as duas buscas da vitrine, como estão no banco, ainda passam pelo texto do ramo
+  -- o texto gravado leva as palavras do ramo (20261124003512), e as duas buscas da vitrine, como estão no banco, leem dele
+  IF pg_get_functiondef('private.brizu_refazer_texto_da_busca(uuid[],uuid[])'::regprocedure) NOT LIKE '%public.brizu_ramos_texto(p.ramos)%' THEN
+    RAISE EXCEPTION 'o texto gravado da busca perdeu as palavras do ramo';
+  END IF;
   FOREACH f IN ARRAY ARRAY['search_barber_catalog', 'search_barber_catalog_nearby'] LOOP
     IF NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
                     WHERE n.nspname = 'public' AND p.proname = f
-                      AND pg_get_functiondef(p.oid) LIKE '%public.brizu_ramos_texto(profile.ramos)%') THEN
-      RAISE EXCEPTION '% não usa mais o texto do ramo', f;
+                      AND pg_get_functiondef(p.oid) LIKE '%private.brizu_buscar_no_texto(%') THEN
+      RAISE EXCEPTION '% não lê o texto gravado', f;
     END IF;
   END LOOP;
 END

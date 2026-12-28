@@ -142,7 +142,7 @@ export async function enviarLembretesCobranca(agora = new Date()): Promise<Resul
           link: `${origem}/planos`,
         });
         return avisarDona(
-          loja.owner_id!,
+          { shopId: loja.id, donaId: loja.owner_id! },
           tipo,
           { assunto, html, text },
           {

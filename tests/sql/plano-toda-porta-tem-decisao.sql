@@ -57,6 +57,8 @@ INSERT INTO livre(porta, motivo) VALUES
    'dado do estabelecimento, livre como nome e endereço'),
   ('função brizu_confirmar_titular_da_ficha(uuid)',
    'LGPD: pedido do titular não depende do plano'),
+  ('função brizu_contar_caixa(uuid,integer)',
+   'contar faz parte de fechar o caixa, livre com plano vencido'),
   ('função brizu_criar_empresa(text,text,text[],text)',
    'o estabelecimento nasce aqui, com o teste grátis'),
   ('função brizu_criar_recorrencia(uuid,text,integer,timestamp with time zone[],timestamp with time zone[])',

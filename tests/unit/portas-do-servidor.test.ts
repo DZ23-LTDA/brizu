@@ -246,6 +246,10 @@ const CHAVE_SEM_LOJA_NEM_PAPEL: Record<string, string> = {
     "sofia/sofia-envio-whatsapp.functions.ts#cancelarEnvioWhatsappSofia":
       "o banco exige que a prévia seja da pessoa, da loja e da conversa",
 
+    // lê e grava com a sessão da pessoa; a chave de serviço só manda o aviso, depois de o banco aceitar
+    "agenda-v2.functions.ts#checkInPelaEquipe":
+      "o banco confere quem registra a chegada; o aviso só sai com ela aceita, para o profissional daquele horário",
+
     // o convite ou o código é a credencial
     "agenda-v2.functions.ts#checkInByToken": "o token do atendimento é a credencial",
     "agenda-v2.functions.ts#cancelByToken": "o token do atendimento é a credencial",

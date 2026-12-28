@@ -2552,8 +2552,7 @@ recepção vê só os próprios turnos. O número 003476, reservado antes para e
   a do clube (003486), se entrar depois, precisa usar `private.brizu_travar_caixa_aberto`.
 - **Limite conhecido:** quem é da recepção consegue ler no banco a abertura do caixa que um colega ainda vai conferir; a tela não a mostra.
 - **ACL do corte:** muda (quatro rotinas novas, uma a menos). Regere na Etapa 4.
-- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003539-desfaz-passar-o-turno.sql`, ANTES do da 003519 e do da
-  003483. Os turnos já passados ficam como caixas comuns, e as contagens ficam guardadas. Recusa enquanto estiver aberto um caixa
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003539-desfaz-passar-o-turno.sql`, ANTES do da 003519 e do da 003483. Os turnos já passados ficam como caixas comuns, e as contagens ficam guardadas. Recusa enquanto estiver aberto um caixa
   que teve diferença na passagem.
 
 ### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)

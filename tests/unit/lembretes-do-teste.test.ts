@@ -197,7 +197,7 @@ describe("fim do teste: um aviso de cada", () => {
     expect(estado.push).toHaveBeenCalledWith("dona-1", {
       title: "Seu teste do Brizu termina em 3 dias",
       body: "Veja o que muda e o que continua funcionando.",
-      url: "/admin/assinaturas",
+      url: "/escolher-contexto?loja=loja-1&tela=assinaturas",
     });
   });
 });
