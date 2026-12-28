@@ -181,6 +181,8 @@ describe("a observação do caixa", () => {
   });
 });
 
+const AVISO_SEM_TEXTOS = "Não foi possível carregar os motivos e as observações. Tente de novo.";
+
 describe("o motivo da sangria", () => {
   afterEach(() => window.sessionStorage.clear());
   const sangria = { kind: "sangria", amount_cents: 300, created_at: "2026-12-28T13:00:00Z" };
@@ -202,10 +204,25 @@ describe("o motivo da sangria", () => {
     expect(document.body.textContent).not.toContain("Motivo oculto");
   });
 
-  it("com os turnos fora do ar, o valor continua na tela", async () => {
+  it("com os turnos fora do ar, o valor fica, a tela avisa e tenta de novo", async () => {
+    mocks.turnos = lista([turno({ motivos: { m2: "pagou o motoboy" } })]);
     mocks.erroDosTurnos = { message: "fora do ar" };
     await abrirTela();
     expect(textoDe(document.body)).toContain("R$ 7,00");
+    expect(textoDe(screen.getByRole("alert"))).toContain(AVISO_SEM_TEXTOS);
+
+    mocks.erroDosTurnos = null;
+    await clicar("Tentar de novo");
+    expect(await screen.findByText("pagou o motoboy")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("na aba do suporte, os turnos fora do ar não prometem um texto que ele não lê", async () => {
+    window.sessionStorage.setItem("brizu-suporte", "1");
+    mocks.erroDosTurnos = { message: "fora do ar" };
+    await abrirTela();
+    expect(textoDe(document.body)).toContain("R$ 7,00");
+    expect(document.body.textContent).not.toContain(AVISO_SEM_TEXTOS);
   });
 
   it("na aba do suporte, diz que está oculto", async () => {

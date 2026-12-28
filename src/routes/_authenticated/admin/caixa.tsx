@@ -94,7 +94,8 @@ const SEM_TURNOS: TurnosDoCaixa = { gestao: false, turnos: [], dias: [] };
 type DadosDoCaixa = {
   sessions: Session[];
   movements: Record<string, Movement[]>;
-  turnos: TurnosDoCaixa;
+  /** nulo: a leitura dos turnos falhou */
+  turnos: TurnosDoCaixa | null;
 };
 const SEM_CAIXA: DadosDoCaixa = { sessions: [], movements: {}, turnos: SEM_TURNOS };
 
@@ -104,7 +105,7 @@ function CaixaPage() {
   // sessões e movimentos presos à loja que os carregou (troca de loja não mostra
   // nem deixa mexer no caixa da anterior)
   const {
-    dados: { sessions, movements, turnos },
+    dados: { sessions, movements, turnos: turnosLidos },
     iniciar,
     emVigor,
   } = useDadosDaLoja<DadosDoCaixa>(shop?.id ?? null, SEM_CAIXA);
@@ -181,7 +182,7 @@ function CaixaPage() {
       if (!carga.vale()) return;
       // o caixa recebido e não conferido só aparece nos turnos: sem eles e sem caixa aberto na lista, não dá para saber
       if (!lidos && !list.some((s) => s.status === "open")) return falhou();
-      carga.gravar({ sessions: list, movements: grouped, turnos: lidos ?? SEM_TURNOS });
+      carga.gravar({ sessions: list, movements: grouped, turnos: lidos });
       setErroLeitura(null);
       setLoading(false);
     } catch {
@@ -194,6 +195,7 @@ function CaixaPage() {
     void reload();
   }, [reload]);
 
+  const turnos = turnosLidos ?? SEM_TURNOS;
   const openSession = sessions.find((s) => s.status === "open");
   const turnoDe = new Map(turnos.turnos.map((turno) => [turno.id, turno]));
   // recebi e ainda não contei: o cartão desse caixa traria o valor de quem passou
@@ -240,6 +242,12 @@ function CaixaPage() {
         </Card>
       ) : (
         <div className="space-y-4">
+          {!turnosLidos && !emSuporte() && (
+            <AvisoDeErro
+              mensagem="Não foi possível carregar os motivos e as observações. Tente de novo."
+              onTentar={() => void reload()}
+            />
+          )}
           {aConferir && (
             <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
               <p className="text-sm">
