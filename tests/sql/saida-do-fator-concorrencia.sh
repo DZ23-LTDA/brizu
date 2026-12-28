@@ -29,6 +29,7 @@ delete from private.brizu_cadastro_ligacao_pendente where user_id = '$CONTA';
 delete from auth.mfa_factors where user_id = '$CONTA';
 delete from private.brizu_sessoes_do_email where session_id = '$SESSAO';
 delete from auth.sessions where user_id = '$CONTA';
+delete from public.user_roles where user_id = '$CONTA';
 delete from public.profiles where id = '$CONTA';
 delete from auth.users where id = '$CONTA';
 commit;
@@ -105,5 +106,10 @@ primeiro "$CANCELA"
 R=$($DB -c "$CONCLUI") || { echo "FALHOU: a conclusão deu erro: $R"; exit 1; }
 terminou cancelada
 [ "$R $(situacao)" = "r=false 1 0" ] || { echo "FALHOU: concluiu o que já estava cancelado: '$R $(situacao)'"; exit 1; }
+
+# a limpeza roda sem o ON DELETE CASCADE: o que ela esquece derruba outras provas
+limpar >/dev/null
+SOBRA=$($DB -c "select (select count(*) from public.user_roles where user_id = '$CONTA') + (select count(*) from public.profiles where id = '$CONTA')")
+[ "$SOBRA" = "0" ] || { echo "FALHOU: a limpeza deixou $SOBRA linhas sem conta"; exit 1; }
 
 echo "ok: nada muda na conta no instante do pedido, e concluir e cancelar juntos valem um só"
