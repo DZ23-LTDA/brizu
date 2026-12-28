@@ -218,9 +218,9 @@ BEGIN
 END $$;
 
 -- ===== o que o aviso à equipe lê (src/lib/infra/push-da-equipe.server.ts): cada mudança grava um evento com o
--- estado inteiro e uma versão maior, a linha da fila aponta para ele, e o histórico diz quem fez logo depois
+-- estado inteiro, quem fez e uma versão maior, e a linha da fila aponta para ele
 DO $$
-DECLARE r jsonb; e record; antes record; h record;
+DECLARE r jsonb; e record; antes record;
 BEGIN
   PERFORM pg_temp.como(pg_temp.id('recep'));
   r := public.brizu_mover_atendimento(pg_temp.id('T6'), pg_temp.id('colega'), pg_temp.inicio('T6'), true, true);
@@ -236,13 +236,7 @@ BEGIN
   PERFORM pg_temp.confere((SELECT count(*) FROM public.outbox_events o
     WHERE o.event_id = e.id AND o.channel = 'push' AND o.payload ->> 'appointment_id' = pg_temp.id('T6')::text) = 1,
     'um push na fila, ligado ao evento');
-  SELECT * INTO h FROM public.appointment_status_history s
-   WHERE s.appointment_id = pg_temp.id('T6') AND s.evento = 'horario' ORDER BY s.criado_em DESC LIMIT 1;
-  PERFORM pg_temp.confere(h.feito_por = pg_temp.id('recep') AND h.criado_em >= e.created_at
-    AND h.detalhes #>> '{para,professional_id}' = e.payload ->> 'professional_id'
-    AND (h.detalhes #>> '{para,starts_at}')::timestamptz = (e.payload ->> 'starts_at')::timestamptz
-    AND (h.detalhes #>> '{para,ends_at}')::timestamptz = (e.payload ->> 'ends_at')::timestamptz,
-    'o histórico diz quem fez esta mudança, depois do evento');
+  PERFORM pg_temp.confere(e.autor = pg_temp.id('recep'), 'o evento diz quem fez');
 END $$;
 
 -- detalhes corrompido (id com 36 caracteres de hex e hífen fora do formato de uuid): o histórico segue sem erro e sem nomes

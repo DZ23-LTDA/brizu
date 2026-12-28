@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { OutboxEstacionarError } from "@/lib/realtime/adiar-entrega.server";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
@@ -57,7 +57,10 @@ const noHorario = (inicio: string, extra: Linha = {}) => ({
 /** a hora em que cada versão foi gravada: dez minutos entre uma e outra */
 const gravadoEm = (versao: number) => new Date(Date.UTC(2027, 0, 5, 12, versao * 10)).toISOString();
 let eventos: Linha[];
-let historico: Linha[];
+/** o que o banco responde sobre o anúncio de cada evento (tests/sql/avisos-uma-vez.sql prova a regra) */
+let anuncio: Record<string, string>;
+/** private.brizu_avisos_enviados: a situação de cada conta em cada evento */
+let avisados: Map<string, string>;
 let tabelas: Record<string, Linha[]>;
 
 function acontece(tipo: string, payload: Linha): string {
@@ -69,30 +72,39 @@ function acontece(tipo: string, payload: Linha): string {
     event_type: tipo,
     version,
     created_at: gravadoEm(version),
+    autor: null,
     payload: { ...payload, version },
   });
   return `ev-${version}`;
 }
-/** a linha que as funções do banco gravam logo depois, na mesma transação */
-function feitoPor(quem: string | null, evento: string, extra: Linha = {}) {
-  historico.push({
-    appointment_id: HORARIO,
-    shop_id: LOJA,
-    evento,
-    para: "confirmed",
-    feito_por: quem,
-    detalhes: {},
-    criado_em: new Date(Date.parse(gravadoEm(eventos.length)) + 40).toISOString(),
-    ...extra,
-  });
-}
+/** o banco anota no evento a conta de quem fez */
+const feitoPor = (quem: string) => {
+  eventos.at(-1)!.autor = quem;
+};
+const banco = {
+  brizu_anunciar_horario: (a: unknown) => {
+    const { _evento } = a as { _evento: string };
+    const e = eventos.find((x) => x.id === _evento)!;
+    return anuncio[_evento] ?? (e.event_type === "APPOINTMENT_CREATED" ? "agora" : "ja");
+  },
+  brizu_reservar_avisos: (a: unknown) => {
+    const { _evento, _contas } = a as { _evento: string; _contas: string[] };
+    const livres = _contas.filter((c) =>
+      [undefined, "falhou"].includes(avisados.get(`${_evento} ${c}`)),
+    );
+    for (const c of livres) avisados.set(`${_evento} ${c}`, "enviando");
+    return livres;
+  },
+  brizu_anotar_avisos: (a: unknown) => {
+    const { _evento, _situacoes } = a as { _evento: string; _situacoes: Record<string, string> };
+    for (const [c, s] of Object.entries(_situacoes)) avisados.set(`${_evento} ${c}`, s);
+    return null;
+  },
+};
 async function processa(id: string) {
   m.push.mockClear();
   const e = eventos.find((x) => x.id === id)!;
-  m.sb = makeSupabaseMock(
-    { ...tabelas, domain_events: eventos, appointment_status_history: historico },
-    { gravar: true },
-  );
+  m.sb = makeSupabaseMock({ ...tabelas, domain_events: eventos }, { gravar: true, rpc: banco });
   await m.canais.get("push")!({
     id: `fila-${id}`,
     tenant_id: LOJA,
@@ -109,7 +121,8 @@ const todos = (titulo: string, quem: string[]) => Object.fromEntries(quem.map((q
 
 beforeEach(() => {
   eventos = [];
-  historico = [];
+  anuncio = {};
+  avisados = new Map();
   m.push.mockReset().mockResolvedValue({ configured: true, subscriptions: 1, sent: 1, failed: 0 });
   tabelas = {
     shops: [{ id: LOJA, owner_id: "dona", timezone: "America/Manaus" }],
@@ -138,7 +151,6 @@ beforeEach(() => {
     ],
     services: [{ id: "corte", shop_id: LOJA, name: "Corte" }],
     profiles: [],
-    customer_payments: [],
     appointments: [
       {
         id: HORARIO,
@@ -148,10 +160,7 @@ beforeEach(() => {
         service_id: "corte",
         starts_at: AS_10,
         agendado_por: null,
-        payment_hold_until: null,
         status: "confirmed",
-        cancellation_reason: null,
-        created_at: gravadoEm(1),
       },
     ],
   };
@@ -250,108 +259,77 @@ describe("o que não vira aviso para a equipe", () => {
   });
 });
 
-describe("reserva do site que espera o pagamento", () => {
+describe("o que o banco responde sobre o anúncio do horário", () => {
   const pendente = noHorario(AS_10, { status: "pending" });
-  const RESERVADO_ATE = "2099-01-01T00:00:00Z";
-  /** a rodada de cobrança: a da reserva nasce junto com o agendamento */
-  const cobrado = (created_at: string) => {
-    tabelas.customer_payments = [
-      {
-        id: "pg-1",
-        appointment_id: HORARIO,
-        shop_id: LOJA,
-        idempotency_key: `agendamento:${HORARIO}:1`,
-        created_at,
-      },
-    ];
-  };
-  const JUNTO = new Date(Date.parse(gravadoEm(1)) + 2_000).toISOString();
+  const soOCliente = ["conta-do-cliente"];
 
-  it("não avisa ao reservar; avisa como novo quando o pagamento confirma", async () => {
-    tabelas.appointments![0]!.payment_hold_until = RESERVADO_ATE;
-    cobrado(JUNTO);
-    await processa(acontece("APPOINTMENT_CREATED", pendente));
-    expect(Object.keys(recebidos())).toEqual(["conta-do-cliente"]);
-    // confirmou: o banco limpa a reserva, e a rodada de cobrança fica
-    tabelas.appointments![0]!.payment_hold_until = null;
-    await processa(acontece("APPOINTMENT_STATUS_CHANGED", noHorario(AS_10)));
+  it("reserva à espera do pagamento: só o cliente; confirmada, a equipe lê 'novo'", async () => {
+    const criado = acontece("APPOINTMENT_CREATED", pendente);
+    anuncio[criado] = "calado";
+    await processa(criado);
+    expect(Object.keys(recebidos())).toEqual(soOCliente);
+    const pago = acontece("APPOINTMENT_STATUS_CHANGED", noHorario(AS_10));
+    anuncio[pago] = "agora";
+    await processa(pago);
     expect(recebidos()).toMatchObject(todos("Novo agendamento", ["ana", ...GESTAO_E_RECEPCAO]));
-    // a fila atrasada: o "criado" processado depois da confirmação não avisa em dobro
-    await processa("ev-1");
-    expect(Object.keys(recebidos())).toEqual(["conta-do-cliente"]);
   });
 
-  it("caiu sem pagar: a equipe, que não foi avisada da reserva, não recebe cancelamento", async () => {
-    cobrado(JUNTO);
+  it("caiu sem pagar, ou foi remarcada sem pagar: a equipe não sabe de nada", async () => {
     acontece("APPOINTMENT_CREATED", pendente);
-    await processa(
-      acontece("APPOINTMENT_STATUS_CHANGED", noHorario(AS_10, { status: "canceled" })),
-    );
-    expect(Object.keys(recebidos())).toEqual(["conta-do-cliente"]);
+    const mudou = acontece("APPOINTMENT_UPDATED", { ...pendente, starts_at: AS_15 });
+    const caiu = acontece("APPOINTMENT_STATUS_CHANGED", noHorario(AS_15, { status: "canceled" }));
+    for (const id of [mudou, caiu]) {
+      anuncio[id] = "calado";
+      await processa(id);
+      expect(Object.keys(recebidos())).toEqual(soOCliente);
+    }
   });
 
-  it("a cobrança ainda está sendo criada: espera um pouco, sem gastar tentativa nem avisar", async () => {
-    Object.assign(tabelas.appointments![0]!, {
-      status: "pending",
-      payment_hold_until: RESERVADO_ATE,
-    });
-    const id = acontece("APPOINTMENT_CREATED", pendente);
+  it("solta depois de trocar de profissional: 'novo' para quem atende; o antigo, que não soube, não recebe", async () => {
+    acontece("APPOINTMENT_CREATED", pendente);
+    const id = acontece("APPOINTMENT_UPDATED", { ...pendente, professional_id: "ficha-bia" });
+    anuncio[id] = "calado";
+    await processa(id);
+    // a reserva é solta: o mesmo evento volta para a fila, e o cliente não recebe de novo
+    anuncio[id] = "agora";
+    await processa(id);
+    expect(recebidos()).toEqual(todos("Novo agendamento", ["bia", ...GESTAO_E_RECEPCAO]));
+  });
+
+  it("o 'criado' que chega depois de outro evento já ter anunciado não avisa em dobro", async () => {
+    const criado = acontece("APPOINTMENT_CREATED", noHorario(AS_10));
+    anuncio[criado] = "ja";
+    await processa(criado);
+    expect(Object.keys(recebidos())).toEqual(soOCliente);
+  });
+
+  it("a confirmação de um horário já anunciado não avisa de novo; a volta de um cancelado, sim", async () => {
+    await processa(acontece("APPOINTMENT_CREATED", pendente));
+    await processa(acontece("APPOINTMENT_STATUS_CHANGED", noHorario(AS_10)));
+    expect(Object.keys(recebidos())).toEqual(soOCliente);
+    await processa(acontece("APPOINTMENT_STATUS_CHANGED", { ...pendente, status: "canceled" }));
+    await processa(acontece("APPOINTMENT_STATUS_CHANGED", noHorario(AS_10)));
+    expect(recebidos().dona).toBe("Novo agendamento");
+  });
+
+  it("a versão anterior ainda está na fila: o cliente recebe na hora, e só a equipe espera", async () => {
+    acontece("APPOINTMENT_CREATED", noHorario(AS_10));
+    const id = acontece("APPOINTMENT_UPDATED", noHorario(AS_15));
+    anuncio[id] = "espera";
+    await expect(processa(id)).rejects.toBeInstanceOf(OutboxEstacionarError);
+    expect(Object.keys(recebidos())).toEqual(soOCliente);
+    anuncio[id] = "ja";
+    await processa(id);
+    expect(recebidos()).toEqual(todos("Agendamento remarcado", ["ana", ...GESTAO_E_RECEPCAO]));
+  });
+
+  it("enquanto espera, quem é cliente e equipe não recebe o texto de cliente", async () => {
+    tabelas.clients![0]!.user_id = "recepcao";
+    acontece("APPOINTMENT_CREATED", noHorario(AS_10));
+    const id = acontece("APPOINTMENT_UPDATED", noHorario(AS_15));
+    anuncio[id] = "espera";
     await expect(processa(id)).rejects.toBeInstanceOf(OutboxEstacionarError);
     expect(m.push).not.toHaveBeenCalled();
-    // não deu para cobrar: a reserva foi solta e o horário vale como qualquer outro
-    tabelas.appointments![0]!.payment_hold_until = null;
-    await processa(id);
-    expect(recebidos().dona).toBe("Novo agendamento");
-  });
-
-  it("venceu e a varredura ainda não passou: espera; caiu sem cobrança: nem 'novo' nem 'cancelado'", async () => {
-    const criado = acontece("APPOINTMENT_CREATED", pendente);
-    const venceuAgora = new Date(Date.now() - 30_000).toISOString();
-    Object.assign(tabelas.appointments![0]!, {
-      status: "pending",
-      created_at: new Date(Date.now() - 34 * 60_000).toISOString(),
-      payment_hold_until: venceuAgora,
-    });
-    await expect(processa(criado)).rejects.toBeInstanceOf(OutboxEstacionarError);
-    // o banco libera a reserva vencida com este motivo
-    Object.assign(tabelas.appointments![0]!, {
-      status: "canceled",
-      payment_hold_until: null,
-      cancellation_reason: "pagamento_online_nao_concluido",
-    });
-    await processa(criado);
-    expect(Object.keys(recebidos())).toEqual(["conta-do-cliente"]);
-    await processa(
-      acontece("APPOINTMENT_STATUS_CHANGED", noHorario(AS_10, { status: "canceled" })),
-    );
-    expect(Object.keys(recebidos())).toEqual(["conta-do-cliente"]);
-  });
-
-  it("a varredura parou: uma hora depois do prazo o horário ocupado é anunciado", async () => {
-    const id = acontece("APPOINTMENT_CREATED", pendente);
-    Object.assign(tabelas.appointments![0]!, {
-      status: "pending",
-      payment_hold_until: "2020-01-01T00:33:00Z",
-    });
-    await processa(id);
-    expect(recebidos().dona).toBe("Novo agendamento");
-  });
-
-  it("link de pagamento mandado depois: a equipe já sabia do horário, e fica sabendo que caiu", async () => {
-    cobrado(gravadoEm(4));
-    await processa(acontece("APPOINTMENT_CREATED", pendente));
-    expect(recebidos().dona).toBe("Novo agendamento");
-    await processa(
-      acontece("APPOINTMENT_STATUS_CHANGED", noHorario(AS_10, { status: "canceled" })),
-    );
-    expect(recebidos().dona).toBe("Agendamento cancelado");
-  });
-
-  it("pendente sem pagamento online avisa ao criar, e a confirmação não avisa de novo", async () => {
-    await processa(acontece("APPOINTMENT_CREATED", pendente));
-    expect(recebidos()).toMatchObject(todos("Novo agendamento", ["ana", ...GESTAO_E_RECEPCAO]));
-    await processa(acontece("APPOINTMENT_STATUS_CHANGED", noHorario(AS_10)));
-    expect(Object.keys(recebidos())).toEqual(["conta-do-cliente"]);
   });
 });
 
@@ -362,58 +340,44 @@ describe("quem fez não recebe o próprio aviso", () => {
   it("a recepção remarca: a dona recebe, ela não", async () => {
     acontece("APPOINTMENT_CREATED", de);
     const id = acontece("APPOINTMENT_UPDATED", para);
-    feitoPor("recepcao", "horario", { detalhes: { de, para } });
+    feitoPor("recepcao");
     await processa(id);
     expect(Object.keys(recebidos())).not.toContain("recepcao");
     expect(recebidos().dona).toBe("Agendamento remarcado");
   });
 
+  it("a recepção agenda pelo painel: a dona recebe 'novo', ela não", async () => {
+    const id = acontece("APPOINTMENT_CREATED", de);
+    feitoPor("recepcao");
+    await processa(id);
+    expect(Object.keys(recebidos())).not.toContain("recepcao");
+    expect(recebidos().dona).toBe("Novo agendamento");
+  });
+
+  it("o suporte da plataforma muda o horário: a equipe inteira é avisada", async () => {
+    acontece("APPOINTMENT_CREATED", de);
+    const id = acontece("APPOINTMENT_UPDATED", para);
+    feitoPor("suporte");
+    await processa(id);
+    expect(recebidos()).toMatchObject(
+      todos("Agendamento remarcado", ["ana", ...GESTAO_E_RECEPCAO]),
+    );
+    expect(Object.keys(recebidos())).not.toContain("suporte");
+  });
+
   it("a gerente cancela: só ela fica de fora", async () => {
     acontece("APPOINTMENT_CREATED", de);
     const id = acontece("APPOINTMENT_STATUS_CHANGED", { ...de, status: "canceled" });
-    feitoPor("gerente", "status", { para: "canceled" });
+    feitoPor("gerente");
     await processa(id);
     expect(Object.keys(recebidos()).sort()).toEqual(
       ["ana", "conta-do-cliente", "dona", "recepcao", "socia"].sort(),
     );
   });
 
-  it("a mudança de outra hora, feita por outra pessoa, não conta como autoria", async () => {
-    acontece("APPOINTMENT_CREATED", de);
-    const semAutor = acontece("APPOINTMENT_UPDATED", para);
-    acontece("APPOINTMENT_UPDATED", de);
-    acontece("APPOINTMENT_UPDATED", para);
-    feitoPor("recepcao", "horario", { detalhes: { de, para } });
-    await processa(semAutor);
-    expect(Object.keys(recebidos())).toContain("recepcao");
-  });
-
-  it("a mesma remarcação feita duas vezes no mesmo minuto: vale quem fez a que está sendo tratada", async () => {
-    const as = (s: number) => new Date(Date.UTC(2027, 0, 5, 12, 0, s)).toISOString();
-    const vezes = [
-      ["gerente", de, para],
-      ["dona", para, de],
-      ["recepcao", de, para],
-    ] as const;
-    acontece("APPOINTMENT_CREATED", de);
-    let ultima = "";
-    vezes.forEach(([quem, antes, depois], i) => {
-      ultima = acontece("APPOINTMENT_UPDATED", depois);
-      eventos.at(-1)!.created_at = as(10 * i + 10);
-      feitoPor(quem, "horario", {
-        detalhes: { de: antes, para: depois },
-        criado_em: as(10 * i + 11),
-      });
-    });
-    await processa(ultima);
-    expect(Object.keys(recebidos())).not.toContain("recepcao");
-    expect(Object.keys(recebidos())).toEqual(expect.arrayContaining(["gerente", "dona"]));
-  });
-
   it("autor desconhecido: todos recebem", async () => {
     acontece("APPOINTMENT_CREATED", de);
     const id = acontece("APPOINTMENT_UPDATED", para);
-    feitoPor(null, "horario", { detalhes: { de, para } });
     await processa(id);
     expect(Object.keys(recebidos())).toEqual(expect.arrayContaining(GESTAO_E_RECEPCAO));
   });
@@ -490,7 +454,7 @@ describe("troca de profissional", () => {
 it("série da tela Repetir: um aviso só, e não a quem repetiu", async () => {
   acontece("APPOINTMENT_CREATED", noHorario(AS_10));
   const id = acontece("APPOINTMENT_SERIES_CREATED", { criadas: 4 });
-  feitoPor("recepcao", "recorrencia");
+  feitoPor("recepcao");
   await processa(id);
   expect(recebidos()).toEqual({
     ...todos("Novos agendamentos em série", ["ana", "dona", "gerente", "socia"]),
@@ -505,39 +469,89 @@ describe("repetição da fila", () => {
       return { configured: true, subscriptions: 1, sent: 1, failed: 0 };
     });
 
-  it("falhou só para uma pessoa: as outras recebem, e o evento não volta para a fila", async () => {
+  const vezes = (quem: string) => m.push.mock.calls.filter(([q]) => q === quem).length;
+  const TODOS = ["ana", "conta-do-cliente", ...GESTAO_E_RECEPCAO];
+
+  it("não se sabe se saiu para uma pessoa: as outras recebem, e ninguém recebe de novo", async () => {
     falhaPara("dona", new OutboxDeliveryUncertainError("push_delivery_partial_or_unknown"));
     const id = acontece("APPOINTMENT_CREATED", noHorario(AS_10));
-    // incerto = o consumidor não reenvia: ninguém recebe duas vezes
-    await expect(processa(id)).rejects.toBeInstanceOf(OutboxDeliveryUncertainError);
-    expect(m.push.mock.calls.map(([q]) => q).sort()).toEqual(
-      ["ana", "conta-do-cliente", ...GESTAO_E_RECEPCAO].sort(),
-    );
+    await processa(id);
+    expect(TODOS.map(vezes)).toEqual(TODOS.map(() => 1));
+    expect(avisados.get(`${id} dona`)).toBe("incerto");
+    await processa(id);
+    expect(m.push).not.toHaveBeenCalled();
   });
 
-  it("falhou antes de sair só para uma pessoa: tenta de novo só para ela", async () => {
-    let falhas = 0;
-    m.push.mockImplementation(async (q: string) => {
-      if (q === "ana" && falhas++ === 0) throw new Error("push_subscriptions_read_failed");
-      return { configured: true, subscriptions: 1, sent: 1, failed: 0 };
-    });
-    await processa(acontece("APPOINTMENT_CREATED", noHorario(AS_10)));
-    const vezes = (quem: string) => m.push.mock.calls.filter(([q]) => q === quem).length;
-    expect(vezes("ana")).toBe(2);
-    expect(["conta-do-cliente", ...GESTAO_E_RECEPCAO].map(vezes)).toEqual([1, 1, 1, 1, 1]);
-  });
-
-  it("falhou antes de sair e de novo, com alguém já avisado: não volta para a fila", async () => {
+  it("falhou antes de sair para uma pessoa: a fila repete, e só ela recebe", async () => {
     falhaPara("ana", new Error("push_subscriptions_read_failed"));
     const id = acontece("APPOINTMENT_CREATED", noHorario(AS_10));
-    await expect(processa(id)).rejects.toBeInstanceOf(OutboxDeliveryUncertainError);
+    await expect(processa(id)).rejects.toThrow("push_subscriptions_read_failed");
+    expect(TODOS.map(vezes)).toEqual(TODOS.map(() => 1));
+    m.push.mockResolvedValue({ configured: true, subscriptions: 1, sent: 1, failed: 0 });
+    await processa(id);
+    expect(recebidos()).toEqual({ ana: "Novo agendamento" });
   });
 
-  it("nada saiu para ninguém: pode tentar de novo", async () => {
-    m.push.mockRejectedValue(new Error("push_subscriptions_read_failed"));
-    const id = acontece("APPOINTMENT_CREATED", noHorario(AS_10));
-    await expect(processa(id)).rejects.toThrow("push_subscriptions_read_failed");
+  it("a equipe espera e o cliente falhou: a espera não gasta as tentativas dele", async () => {
+    falhaPara("conta-do-cliente", new Error("push_subscriptions_read_failed"));
+    acontece("APPOINTMENT_CREATED", noHorario(AS_10));
+    const id = acontece("APPOINTMENT_UPDATED", noHorario(AS_15));
+    anuncio[id] = "espera";
+    await expect(processa(id)).rejects.toBeInstanceOf(OutboxEstacionarError);
+    expect(avisados.get(`${id} conta-do-cliente`)).toBe("falhou");
   });
+
+  describe("o banco cai enquanto os avisos saem", () => {
+    const certo = banco.brizu_anotar_avisos;
+    let foraDoAr = 0;
+    beforeEach(() => {
+      vi.useFakeTimers();
+      banco.brizu_anotar_avisos = ((a: unknown) =>
+        foraDoAr-- > 0 ? { data: null, error: { message: "fora do ar" } } : certo(a)) as never;
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+      banco.brizu_anotar_avisos = certo;
+    });
+
+    it("volta em segundos: a falha é anotada, e a fila repete só para ela", async () => {
+      foraDoAr = 2;
+      falhaPara("ana", new Error("push_subscriptions_read_failed"));
+      const id = acontece("APPOINTMENT_CREATED", noHorario(AS_10));
+      const fim = expect(processa(id)).rejects.toThrow("push_subscriptions_read_failed");
+      await vi.advanceTimersByTimeAsync(30_000);
+      await fim;
+      expect(avisados.get(`${id} ana`)).toBe("falhou");
+      expect(avisados.get(`${id} dona`)).toBe("enviado");
+    });
+
+    it("não volta: com alguém sem aviso, o evento não é dado como entregue", async () => {
+      foraDoAr = 99;
+      falhaPara("ana", new Error("push_subscriptions_read_failed"));
+      const id = acontece("APPOINTMENT_CREATED", noHorario(AS_10));
+      const fim = expect(processa(id)).rejects.toBeInstanceOf(OutboxDeliveryUncertainError);
+      await vi.advanceTimersByTimeAsync(30_000);
+      await fim;
+      expect(TODOS.map(vezes)).toEqual(TODOS.map(() => 1));
+    });
+  });
+
+  it.each(["brizu_anunciar_horario", "brizu_reservar_avisos"] as const)(
+    "o banco não respondeu (%s): nada sai, e a fila tenta de novo",
+    async (funcao) => {
+      const id = acontece("APPOINTMENT_CREATED", noHorario(AS_10));
+      const certo = banco[funcao];
+      banco[funcao] = (() => ({ data: null, error: { message: "fora do ar" } })) as never;
+      try {
+        await expect(processa(id)).rejects.toThrow();
+        expect(m.push).not.toHaveBeenCalled();
+      } finally {
+        banco[funcao] = certo as never;
+      }
+      await processa(id);
+      expect(TODOS.map(vezes)).toEqual(TODOS.map(() => 1));
+    },
+  );
 });
 
 describe("chegada do cliente", () => {

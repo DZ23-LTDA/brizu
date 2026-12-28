@@ -17,6 +17,7 @@ import { logEvent, logError, metricCounter, METRICS } from "./observability.serv
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { avisoDoFuso } from "@/lib/loja/fuso-da-loja";
+import { OutboxEstacionarError } from "./adiar-entrega.server";
 import { OutboxDeliveryUncertainError } from "./delivery-uncertain.server";
 import { entregarCampanha } from "./campanha-whatsapp.server";
 import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/comum/phone";
@@ -26,7 +27,9 @@ import { avisarCancelamentoPorEmail } from "@/lib/avisos/email-de-cancelamento.s
 import { origemDoSite } from "@/lib/config/publico";
 import { comCodigoEscondido } from "@/lib/link-do-horario.server";
 import { linhaDeNovoParaMensagem } from "@/lib/link-de-agendamento.server";
+import type { PushPayload } from "@/lib/infra/push.server";
 import { avisosDaEquipe, type AgendamentoDoAviso } from "@/lib/infra/push-da-equipe.server";
+import { enviarUmaVez } from "@/lib/infra/push-uma-vez.server";
 import { TITULO_DO_PUSH_DO_CLIENTE, TITULO_DO_PUSH_PADRAO } from "@/lib/infra/titulos-de-push";
 import { cancelamentoDeHorario, confirmacaoDeHorario } from "@/lib/atendimento/mensagens-whatsapp";
 
@@ -269,7 +272,7 @@ registerChannelHandler("push", async (event) => {
     const { data: ag, error: erroAg } = await supabaseAdmin
       .from("appointments")
       .select(
-        "id, client_id, professional_id, service_id, starts_at, ends_at, status, agendado_por, created_at, payment_hold_until, cancellation_reason",
+        "id, client_id, professional_id, service_id, starts_at, ends_at, status, agendado_por",
       )
       .eq("id", payload.appointment_id)
       .eq("shop_id", event.tenant_id)
@@ -307,7 +310,7 @@ registerChannelHandler("push", async (event) => {
   }
 
   // a equipe tem texto próprio; quem é cliente e equipe neste horário recebe só o da equipe
-  const daEquipe = agendamento
+  const { avisos: daEquipe, aguardam } = agendamento
     ? await avisosDaEquipe(
         {
           id: event.event_id,
@@ -317,10 +320,10 @@ registerChannelHandler("push", async (event) => {
         },
         agendamento,
       )
-    : [];
-  for (const { userId } of daEquipe) userIds.delete(userId);
+    : { avisos: new Map<string, PushPayload>(), aguardam: undefined };
+  for (const conta of [...daEquipe.keys(), ...(aguardam ?? [])]) userIds.delete(conta);
 
-  if (userIds.size + daEquipe.length === 0) {
+  if (userIds.size + daEquipe.size === 0 && !aguardam) {
     // Ninguém com conta para notificar. Não é falha: não há destinatário.
     logEvent("push_no_recipient", {
       event_type: event.event_type,
@@ -336,52 +339,26 @@ registerChannelHandler("push", async (event) => {
     tag: payload.appointment_id ?? event.event_id,
     data: { event_type: event.event_type, appointment_id: payload.appointment_id ?? null },
   };
-  // todos ao mesmo tempo: a falha de uma pessoa não tira o aviso das outras
-  const envios = await Promise.allSettled(
-    [
-      ...[...userIds].map((userId) => () => sendPushToUser(userId, doCliente)),
-      ...daEquipe.map((a) => () => sendPushToUser(a.userId, a.payload, event.tenant_id)),
-    ].map((enviar) =>
-      enviar().catch((erro: unknown) => {
-        // com certeza nada saiu para esta pessoa: tenta mais uma vez, só para ela
-        if (erro instanceof OutboxDeliveryUncertainError) throw erro;
-        return enviar();
-      }),
-    ),
+  const { falha, ...entrega } = await enviarUmaVez(
+    event.event_id,
+    new Map([
+      ...[...userIds].map((conta) => [conta, () => sendPushToUser(conta, doCliente)] as const),
+      ...[...daEquipe].map(
+        ([conta, aviso]) => [conta, () => sendPushToUser(conta, aviso, event.tenant_id)] as const,
+      ),
+    ]),
   );
-  let subscriptions = 0;
-  let sent = 0;
-  let incerto = false;
-  let naoSaiu: unknown;
-  for (const envio of envios) {
-    if (envio.status === "rejected") {
-      if (envio.reason instanceof OutboxDeliveryUncertainError) incerto = true;
-      else naoSaiu ??= envio.reason;
-      continue;
-    }
-    if (!envio.value.configured) naoSaiu ??= new Error("push_not_configured");
-    if (envio.value.failed > 0) incerto = true;
-    subscriptions += envio.value.subscriptions;
-    sent += envio.value.sent;
-  }
-  // alguém recebeu, ou pode ter recebido: o evento fica para conferência e não é reenviado.
-  // Só volta para a fila quando nada saiu para ninguém.
-  if (incerto || (naoSaiu && sent > 0))
-    throw new OutboxDeliveryUncertainError("push_delivery_partial_or_unknown");
-  if (naoSaiu) throw naoSaiu;
-
-  metricCounter(METRICS.PUSH_DISPATCHED, sent);
-
-  // Invalid subscriptions removed by the helper have no active recipient.
-  // Partial/unknown delivery has already failed above, before success metrics.
-
+  if (entrega.sent > 0) metricCounter(METRICS.PUSH_DISPATCHED, entrega.sent);
   logEvent("push_dispatched", {
     event_type: event.event_type,
     appointment_id: payload.appointment_id,
-    recipients: userIds.size + daEquipe.length,
-    subscriptions,
-    sent,
+    ...entrega,
   });
+
+  // a vez da equipe não chegou: o evento volta sem gastar tentativa, e quem já recebeu não recebe de novo
+  if (aguardam) throw new OutboxEstacionarError("push_equipe_espera_a_vez", 30_000);
+  // com certeza nada saiu para alguém: a fila repete, só para essa pessoa
+  if (falha) throw falha;
 });
 
 // ─── WhatsApp Channel Handler ──────────────────────────────────────────────

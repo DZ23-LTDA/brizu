@@ -1065,6 +1065,7 @@
 "aggregate_id",
 "aggregate_type",
 "attempt_count",
+"autor",
 "correlation_id",
 "created_at",
 "event_type",

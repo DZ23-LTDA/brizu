@@ -148,8 +148,12 @@ REVOKE EXECUTE ON ROUTINE public.brizu_agendar_rotinas_da_sofia() FROM PUBLIC, a
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_rotinas_da_sofia() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_agendar_varredura_cobranca_cliente() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_varredura_cobranca_cliente() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_anotar_avisos(uuid,jsonb) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_anotar_avisos(uuid,jsonb) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_anotar_contestacao(text,integer,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_anotar_contestacao(text,integer,boolean) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_anunciar_horario(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_anunciar_horario(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_apagar_conversas_vencidas(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_apagar_conversas_vencidas(integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_apagar_deste_aparelho() FROM PUBLIC, anon, authenticated, service_role;
@@ -745,6 +749,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_repetir_metas(uuid,date) FROM PUBLIC, ano
 GRANT EXECUTE ON ROUTINE public.brizu_repetir_metas(uuid,date) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_reservar_apagar_fora(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_reservar_apagar_fora(integer) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_reservar_avisos(uuid,uuid[]) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_reservar_avisos(uuid,uuid[]) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_reservar_cobrancas_a_encerrar(uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_reservar_cobrancas_a_encerrar(uuid,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_reservar_contato_google(uuid,uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;

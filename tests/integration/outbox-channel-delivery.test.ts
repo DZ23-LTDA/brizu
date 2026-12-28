@@ -162,7 +162,17 @@ function montar(
     ],
   };
   ajuste(tabelas);
-  const sb = makeSupabaseMock(tabelas, { gravar: true, ...extra });
+  const sb = makeSupabaseMock(tabelas, {
+    gravar: true,
+    ...extra,
+    // quem já foi avisado e o anúncio à equipe: push-da-equipe.test.ts e tests/sql/avisos-uma-vez.sql
+    rpc: {
+      brizu_anunciar_horario: () => "agora",
+      brizu_reservar_avisos: (a) => (a as { _contas: string[] })._contas,
+      brizu_anotar_avisos: () => null,
+      ...extra?.rpc,
+    },
+  });
   state.sb = Object.assign(sb, { channel: state.channel, removeChannel: state.removeChannel });
   return sb;
 }
@@ -491,25 +501,36 @@ describe("outbox channel delivery acknowledgements", () => {
     expect(destinatarios()).toEqual(["user-b"]);
   });
 
-  it("does not retry all recipients after partial push delivery", async () => {
-    state.push.mockResolvedValue({ configured: true, subscriptions: 2, sent: 1, failed: 1 });
-    await expect(deliver("push")).rejects.toBeInstanceOf(OutboxDeliveryUncertainError);
+  it("um aparelho recebeu e outro não se sabe: ninguém recebe de novo, e nada é contado como entregue", async () => {
+    const anotar = vi.fn(() => null);
+    montar({ rpc: { brizu_anotar_avisos: anotar } });
+    state.push.mockRejectedValue(new OutboxDeliveryUncertainError("push_delivery_partial"));
+    await deliver("push");
+    expect(destinatarios()).toEqual(["user-a", "user-b"]);
+    expect(anotar).toHaveBeenCalledWith({
+      _evento: "event-a",
+      _situacoes: { "user-a": "incerto", "user-b": "incerto" },
+    });
     expect(state.metric).not.toHaveBeenCalled();
   });
 
-  it("keeps push uncertain if the second recipient fails after the first received it", async () => {
-    // o cliente tem duas contas: a 2ª falha depois de a 1ª receber
-    montar({}, (t) => {
+  it("a falha de uma conta não tira o aviso das outras, e só ela volta para a fila", async () => {
+    // o cliente tem duas contas: a 2ª falha antes de sair
+    const anotar = vi.fn(() => null);
+    montar({ rpc: { brizu_anotar_avisos: anotar } }, (t) => {
       t.clients[0].auth_user_id = "user-c";
     });
     state.push.mockImplementation(async (conta: string) => {
       if (conta === "user-c") throw new Error("push_subscriptions_read_failed");
       return { configured: true, subscriptions: 1, sent: 1, failed: 0 };
     });
-    await expect(deliver("push")).rejects.toBeInstanceOf(OutboxDeliveryUncertainError);
-    // a falha de uma conta não tira o aviso da profissional, e só ela é tentada de novo
-    expect(destinatarios()).toEqual(["user-a", "user-b", "user-c", "user-c"]);
-    expect(state.metric).not.toHaveBeenCalled();
+    await expect(deliver("push")).rejects.toThrow("push_subscriptions_read_failed");
+    expect(destinatarios()).toEqual(["user-a", "user-b", "user-c"]);
+    expect(anotar).toHaveBeenCalledWith({
+      _evento: "event-a",
+      _situacoes: { "user-a": "enviado", "user-b": "enviado", "user-c": "falhou" },
+    });
+    expect(state.metric).toHaveBeenCalledWith("push", 2);
   });
 
   it.each(["error", "timed out"])(

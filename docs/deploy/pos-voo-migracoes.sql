@@ -1334,6 +1334,29 @@ select case when gatilhos = 3 and abertas = 0 and apaga
            (select g.ligada from private.brizu_guarda_do_nome g) as ligada
   ) t;
 
+-- 273) TRAVA: quem fez e quem já foi avisado (20261124003534 e 20261124003536, roteiro item 1.273). Dá ERRO se um dos três que criam
+--      evento não anota a pessoa, se a API alcança as tabelas ou as funções, se soltar a reserva não devolve o aviso à fila, ou se o
+--      registro ficou fora do descarte. Tudo certo = uma linha "ok".
+select case when anotam = 3 and fechadas and servidor and solta and descarte then 'ok: avisos uma vez'
+            else ('BLOQUEADOR 003536: anotam=' || anotam || ' (esperado 3), fechadas=' || fechadas || ', servidor=' || servidor
+                  || ', solta=' || solta || ', descarte=' || descarte)::int::text end as resultado
+  from (
+    select (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosrc ~ 'brizu_anotar_autor'
+              and p.proname in ('emit_appointment_event', 'book_appointment_admin_authorized', 'brizu_criar_recorrencia')) as anotam,
+           (select bool_and(coalesce(not has_table_privilege(r.papel, to_regclass(t.nome), 'SELECT, INSERT, UPDATE, DELETE'), false))
+              from unnest(array['anon', 'authenticated', 'service_role']) as r(papel),
+                   unnest(array['private.brizu_avisos_enviados', 'private.brizu_anuncios_a_equipe']) as t(nome)) as fechadas,
+           (select bool_and(coalesce(has_function_privilege('service_role', to_regprocedure(f.nome), 'EXECUTE')
+                             and not has_function_privilege('anon', to_regprocedure(f.nome), 'EXECUTE')
+                             and not has_function_privilege('authenticated', to_regprocedure(f.nome), 'EXECUTE'), false))
+              from unnest(array['public.brizu_anunciar_horario(uuid)', 'public.brizu_reservar_avisos(uuid,uuid[])',
+                                'public.brizu_anotar_avisos(uuid,jsonb)']) as f(nome)) as servidor,
+           coalesce((select p.prosrc ~ 'brizu_anuncios_a_equipe' from pg_proc p
+                      where p.oid = to_regprocedure('public.brizu_soltar_reserva_sem_cobranca(uuid,uuid,uuid)')), false) as solta,
+           coalesce((select p.prosrc ~ 'brizu_avisos_enviados' from pg_proc p
+                      where p.oid = to_regprocedure('private.brizu_descartar_vencidos(integer)')), false) as descarte
+  ) passo273;
+
 -- 109) TRAVA: o teste grátis é um só por responsável (20261124003340). Dá ERRO e mostra o que falta: gatilho, segredo que
 --      sumiu ou mudou (o resumo de controle não bate), rotina de 24 meses parada ou lista da plataforma aberta à API.
 --      Rode também depois de restaurar uma cópia. Tudo certo = uma linha "ok".

@@ -5874,6 +5874,7 @@ export type Database = {
           aggregate_id: string
           aggregate_type: string
           attempt_count: number
+          autor: string | null
           correlation_id: string | null
           created_at: string
           event_type: Database["public"]["Enums"]["domain_event_type"]
@@ -5892,6 +5893,7 @@ export type Database = {
           aggregate_id: string
           aggregate_type: string
           attempt_count?: number
+          autor?: string | null
           correlation_id?: string | null
           created_at?: string
           event_type: Database["public"]["Enums"]["domain_event_type"]
@@ -5909,6 +5911,7 @@ export type Database = {
           aggregate_id?: string
           aggregate_type?: string
           attempt_count?: number
+          autor?: string | null
           correlation_id?: string | null
           created_at?: string
           event_type?: Database["public"]["Enums"]["domain_event_type"]
@@ -17216,6 +17219,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      brizu_anunciar_horario: { Args: { _evento: string }; Returns: string }
       brizu_apagar_fora_em_uso: {
         Args: { _id: string; _reserva: string }
         Returns: boolean
@@ -17952,6 +17956,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      brizu_reservar_avisos: { Args: { _contas: string[]; _evento: string }; Returns: string[] }
       brizu_reservar_cobrancas_a_encerrar: {
         Args: { _limite?: number; _shop_id?: string }
         Returns: {
@@ -18299,6 +18304,7 @@ export type Database = {
         Args: { _limite: number }
         Returns: string[]
       }
+      brizu_anotar_avisos: { Args: { _evento: string; _situacoes: Json }; Returns: undefined }
       brizu_anotar_contestacao: {
         Args: {
           _provas_enviadas: boolean

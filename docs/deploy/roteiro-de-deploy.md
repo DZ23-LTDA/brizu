@@ -2518,6 +2518,27 @@ cliente, o que foi pago pelo app volta, e o que não volta sozinho fica como dev
 - **Voltar atrás:** o app primeiro, depois `docs/deploy/rollback/20261124003521-desfaz-dados-de-quem-saiu.sql`, ANTES do da 003511.
   O que já foi apagado não volta, e o que foi cancelado segue cancelado.
 
+### 1.273 Quem fez e quem já foi avisado (migrações 003534 e 003536)
+
+O evento do agendamento passa a guardar quem fez a mudança, e cada pessoa recebe cada aviso uma vez. A equipe não é avisada da
+reserva do site que ainda espera o pagamento, nem de que ela caiu.
+
+- **Ordem:** depois da 003521 e da 003382; a 003534 antes da 003536, e as duas ANTES do app novo.
+- **Trava curta:** a coluna nova em `domain_events` segura quem está agendando por um instante. Se passar de 10 segundos, a
+  migração desiste sem mudar nada: rode de novo num horário mais calmo.
+- **Depois:** o passo 273 do pós-voo tem de dar "ok".
+- **ACL do corte:** muda (três rotinas novas). Regere na Etapa 4.
+- **Dado pessoal:** só ids. O registro de quem foi avisado sai em 90 dias, pela rotina da 003382, e com a conta excluída.
+- **Voltar atrás**, nesta ordem, para ninguém receber o mesmo aviso duas vezes:
+  1. pare a fila: `SELECT cron.alter_job(jobid, active := false) FROM cron.job WHERE jobname = 'barber-outbox-process';` e espere 2 minutos;
+  2. volte o app;
+  3. rode `docs/deploy/rollback/20261124003536-desfaz-avisos-uma-vez.sql` (recusa se ainda houver aviso saindo) e depois
+     `docs/deploy/rollback/20261124003534-desfaz-autor-do-evento.sql`, ANTES dos da 003521 e da 003382;
+  4. religue a fila com o mesmo comando e `active := true`.
+
+  O aviso que estava na fila só por causa de uma pessoa é encerrado: ela não o recebe, e os outros não o recebem de novo.
+  O que ninguém recebeu (nem tentado, ou falhou para todos) segue na fila.
+
 ### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)
 
 Falha alta fechada: todo estabelecimento novo ganhava 7 dias, sem limite por pessoa. Agora a mesma conta ou o mesmo e-mail

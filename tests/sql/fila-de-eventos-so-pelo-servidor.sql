@@ -30,7 +30,7 @@ END $f$;
 
 CREATE TEMP TABLE ids (nome text PRIMARY KEY, id uuid) ON COMMIT DROP;
 INSERT INTO ids SELECT n, gen_random_uuid()
-  FROM unnest(ARRAY['owner', 'admin', 'manager', 'reception', 'professional', 'loja', 'evento']) AS n;
+  FROM unnest(ARRAY['owner', 'admin', 'manager', 'reception', 'professional', 'cliente', 'loja', 'evento']) AS n;
 DO $$
 BEGIN
   SET LOCAL session_replication_role = replica;
@@ -44,7 +44,7 @@ INSERT INTO public.shops (ramos, id, owner_id, name, slug)
 SELECT ARRAY['barbearia'], l.id, d.id, 'Prova 3332', 'prova-3332-' || replace(l.id::text, '-', '')
   FROM ids l, ids d WHERE l.nome = 'loja' AND d.nome = 'owner';
 INSERT INTO public.shop_members (shop_id, user_id, role)
-SELECT l.id, p.id, p.nome::public.member_role FROM ids l, ids p WHERE l.nome = 'loja' AND p.nome NOT IN ('loja', 'evento')
+SELECT l.id, p.id, p.nome::public.member_role FROM ids l, ids p WHERE l.nome = 'loja' AND p.nome NOT IN ('loja', 'evento', 'cliente')
 ON CONFLICT DO NOTHING;
 
 -- o servidor grava as três, com o telefone e o texto que ninguém pode ler pela API
@@ -89,6 +89,9 @@ BEGIN
           pg_temp.tenta(v_quem.papel, v_quem.id, format(v_sql, v_tabela)), 'erro:42501');
       END LOOP;
     END LOOP;
+    -- quem fez cada mudança (1.273) também não sai, nem pedindo só a coluna
+    PERFORM pg_temp.confere(v_quem.nome || ' lê o autor',
+      pg_temp.tenta(v_quem.papel, v_quem.id, 'SELECT autor FROM public.domain_events'), 'erro:42501');
     -- as funções internas que gravam na fila também não são da API
     PERFORM pg_temp.confere(v_quem.nome || ' chama emit_domain_event', pg_temp.tenta(v_quem.papel, v_quem.id, format(
       $q$SELECT public.emit_domain_event(%L, 'x', gen_random_uuid(), 'WHATSAPP_REPLY_REQUESTED', 'x', NULL, NULL, 'x',
