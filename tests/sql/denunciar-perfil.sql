@@ -337,7 +337,9 @@ BEGIN
   IF v_motivo IS DISTINCT FROM 'shop_not_ready_for_booking' THEN
     RAISE EXCEPTION 'o bloqueio saiu junto com a denúncia: %', v_motivo;
   END IF;
-  IF public.brizu_perfil_mostrar(v_perfil, 'o nome foi corrigido') <> '{"ok": true}'::jsonb
+  -- em duas instruções: a consulta não vê o que a função apagou na mesma instrução
+  v_j := public.brizu_perfil_mostrar(v_perfil, 'o nome foi corrigido');
+  IF v_j <> '{"ok": true}'::jsonb
      OR public.brizu_perfil_indisponivel(v_slug)
      OR NOT EXISTS (SELECT 1 FROM public.barber_catalog_profiles_scoped WHERE slug = v_slug) THEN
     RAISE EXCEPTION 'não voltou pela lista de escondidos';
