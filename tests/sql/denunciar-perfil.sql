@@ -272,8 +272,9 @@ BEGIN
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
   -- outra marca do mesmo estabelecimento sai junto
-  INSERT INTO private.perfis_escondidos (profile_id, shop_id, bloqueia_agendamento, motivo, o_que_corrigir, escondido_por)
-  VALUES (gen_random_uuid(), v_loja, false, 'golpe', 'outro perfil do mesmo lugar', v_super);
+  INSERT INTO private.perfis_escondidos (profile_id, shop_id, slug, bloqueia_agendamento, motivo, o_que_corrigir,
+                                         escondido_por)
+  VALUES (gen_random_uuid(), v_loja, v_slug, false, 'golpe', 'outro perfil do mesmo lugar', v_super);
   PERFORM public.brizu_perfil_mostrar(v_perfil, 'o nome foi corrigido');
   IF public.brizu_perfil_mostrar(v_perfil, 'o nome foi corrigido')->>'erro' IS DISTINCT FROM 'ja_visivel' THEN
     RAISE EXCEPTION 'voltar duas vezes não avisou';
