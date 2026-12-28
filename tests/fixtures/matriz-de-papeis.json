@@ -137,6 +137,31 @@
       "permitido": ["dona", "dona_socia"]
     },
     {
+      "acao": "incluir_e_receber_no_clube",
+      "item": 1227,
+      "rota": "/admin/clubes",
+      "prova": "declarada",
+      "provado_em": ["tests/sql/clube-com-beneficios.sql"],
+      "regra": "Decisão do orquestrador (27/12, item 1.227): a equipe de atendimento inclui no clube, marca recebi e vê quem participa (brizu_incluir_no_clube, brizu_receber_clube, brizu_clubes_do_estabelecimento e brizu_servico_do_clube_na_comanda, is_shop_staff, 20261124003486). Na tela, a recepção não vê os planos.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "encerrar_clube_no_fim",
+      "item": 1227,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/clube-com-beneficios.sql"],
+      "regra": "Encerrar o clube no fim do período pago, sem devolução (brizu_encerrar_clube, is_shop_manager, 20261124003486): a gestão.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "encerrar_clube_e_devolver",
+      "item": 1227,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/clube-com-beneficios.sql"],
+      "regra": "Decisão do orquestrador (27/12, item 1.227): encerrar na hora, com ou sem devolução, é da dona e da sócia (brizu_encerrar_clube, brizu_dona_da_loja, 20261124003486), as mesmas que devolvem no balcão.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
       "acao": "ver_e_definir_metas_da_equipe",
       "item": 1181,
       "rota": "/admin/metas",

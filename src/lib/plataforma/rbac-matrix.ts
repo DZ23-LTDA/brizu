@@ -47,6 +47,8 @@ const RECEPTION_ALLOWED = new Set<string>([
   "/admin/fila",
   "/admin/clientes",
   "/admin/grupos",
+  // inclui no clube e marca "recebi"; os planos e o encerramento são da gestão (20261124003486)
+  "/admin/clubes",
   "/admin/lembretes",
   "/admin/preferencias",
   // Prefixo, não rota: libera /admin/checkin-qr/$appointmentId

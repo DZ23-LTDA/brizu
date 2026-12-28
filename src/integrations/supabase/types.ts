@@ -4947,6 +4947,7 @@ export type Database = {
           sessao_do_pacote: number | null
           shop_id: string
           status: string
+          subscription_id: string | null
           updated_at: string
         }
         ComputedFields: never
@@ -4964,6 +4965,7 @@ export type Database = {
           sessao_do_pacote?: number | null
           shop_id: string
           status?: string
+          subscription_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -4980,9 +4982,17 @@ export type Database = {
           sessao_do_pacote?: number | null
           shop_id?: string
           status?: string
+          subscription_id?: string | null
           updated_at?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "commissions_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "subscriptions"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "commissions_appointment_id_fkey"
             columns: ["appointment_id"]
@@ -6559,6 +6569,7 @@ export type Database = {
           appointment_id: string | null
           cash_session_id: string | null
           client_package_id: string | null
+          clube_periodo_id: string | null
           comanda_id: string | null
           category_id: string | null
           created_at: string
@@ -6580,6 +6591,7 @@ export type Database = {
           appointment_id?: string | null
           cash_session_id?: string | null
           client_package_id?: string | null
+          clube_periodo_id?: string | null
           comanda_id?: string | null
           category_id?: string | null
           created_at?: string
@@ -6600,6 +6612,7 @@ export type Database = {
           appointment_id?: string | null
           cash_session_id?: string | null
           client_package_id?: string | null
+          clube_periodo_id?: string | null
           comanda_id?: string | null
           category_id?: string | null
           created_at?: string
@@ -14137,11 +14150,15 @@ export type Database = {
       }
       subscriptions: {
         Row: {
+          acaba_em: string | null
+          ancora: string | null
           benefits_snapshot: NonNullable<Json>
           canceled_at: string | null
           client_id: string
           created_at: string
           cycle: string
+          encerramento_cents: number | null
+          encerramento_id: string | null
           id: string
           next_billing_at: string | null
           payment_provider: string
@@ -14156,11 +14173,15 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          acaba_em?: string | null
+          ancora?: string | null
           benefits_snapshot?: NonNullable<Json>
           canceled_at?: string | null
           client_id: string
           created_at?: string
           cycle?: string
+          encerramento_cents?: number | null
+          encerramento_id?: string | null
           id?: string
           next_billing_at?: string | null
           payment_provider?: string
@@ -14174,11 +14195,15 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          acaba_em?: string | null
+          ancora?: string | null
           benefits_snapshot?: NonNullable<Json>
           canceled_at?: string | null
           client_id?: string
           created_at?: string
           cycle?: string
+          encerramento_cents?: number | null
+          encerramento_id?: string | null
           id?: string
           next_billing_at?: string | null
           payment_provider?: string
@@ -17418,6 +17443,10 @@ export type Database = {
           conversa_id: string | null
         }[]
       }
+      brizu_clubes_do_estabelecimento: {
+        Args: { _shop_id: string }
+        Returns: Json
+      }
       brizu_cobranca_segue_a_encerrar: {
         Args: { _id: string; _reserva: string }
         Returns: boolean
@@ -17544,6 +17573,17 @@ export type Database = {
         }
         Returns: Json
       }
+      brizu_encerrar_clube: {
+        Args: {
+          _agora: boolean
+          _devolver_cents: number
+          _forma: string
+          _motivo: string
+          _pedido_id: string
+          _subscription_id: string
+        }
+        Returns: Json
+      }
       brizu_eventos_do_encerramento_google: {
         Args: { _feitos?: string[]; _id: string; _reserva: string }
         Returns: string[]
@@ -17589,6 +17629,16 @@ export type Database = {
         }[]
       }
       brizu_fichas_sem_nome_na_mensagem: { Args: { _client_ids: string[] }; Returns: string[] }
+      brizu_incluir_no_clube: {
+        Args: {
+          _client_id: string
+          _forma: string
+          _pedido_id: string
+          _plan_id: string
+          _shop_id: string
+        }
+        Returns: Json
+      }
       brizu_ja_usei_o_teste_gratis: { Args: never; Returns: boolean }
       brizu_google_sem_acesso: {
         Args: { _shop_id: string }
@@ -17632,6 +17682,19 @@ export type Database = {
         Returns: Json
       }
       brizu_turnos_do_caixa: { Args: { _shop_id: string }; Returns: Json }
+      brizu_meus_clubes: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      brizu_receber_clube: {
+        Args: {
+          _forma: string
+          _pago_ate: string
+          _pedido_id: string
+          _subscription_id: string
+        }
+        Returns: Json
+      }
       brizu_whatsapp_de_quem_administra: { Args: { _fone: string }; Returns: boolean }
       brizu_avisos_a_enviar: { Args: { _limite: number }; Returns: Json }
       brizu_reconhecer_aparelho: { Args: { _segredo: string }; Returns: undefined }
@@ -18106,6 +18169,10 @@ export type Database = {
           _observacao?: string
           _versao: string
         }
+        Returns: string
+      }
+      brizu_servico_do_clube_na_comanda: {
+        Args: { _comanda_id: string; _shop_id: string }
         Returns: string
       }
       brizu_sessao_viva: { Args: never; Returns: boolean }

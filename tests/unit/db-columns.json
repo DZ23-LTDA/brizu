@@ -934,6 +934,7 @@
 "sessao_do_pacote",
 "shop_id",
 "status",
+"subscription_id",
 "updated_at"
 ],
 "conversation_tags": [
@@ -1155,6 +1156,7 @@
 "appointment_id",
 "cash_session_id",
 "category_id",
+"clube_periodo_id",
 "created_at",
 "created_by",
 "description",
@@ -2578,9 +2580,13 @@
 "updated_at"
 ],
 "subscriptions": [
+"acaba_em",
+"ancora",
 "client_id",
 "created_at",
 "cycle",
+"encerramento_cents",
+"encerramento_id",
 "id",
 "next_billing_at",
 "payment_provider",

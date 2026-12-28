@@ -2581,8 +2581,8 @@ recepção vê só os próprios turnos. O número 003476, reservado antes para e
 - **Ordem:** depois da 003519 e da 003483, e a migração ANTES do app novo. A tela aberta desde antes continua fechando o caixa, sem
   mostrar o esperado antes ("O banco calcula no fechamento").
 - **Trava curta:** duas colunas novas no caixa. Se passar de 10 segundos, a migração desiste sem mudar nada: rode de novo.
-- **Depois:** o passo 216 do pós-voo tem de dar "ok". Ele acusa também qualquer função que procure o caixa aberto por conta própria:
-  a do clube (003486), se entrar depois, precisa usar `private.brizu_travar_caixa_aberto`.
+- **Depois:** o passo 216 do pós-voo tem de dar "ok". Ele acusa também qualquer função que procure o caixa aberto por conta própria,
+  sem usar `private.brizu_travar_caixa_aberto`.
 - **Limite conhecido:** quem é da recepção consegue ler no banco a abertura do caixa que um colega ainda vai conferir; a tela não a mostra.
 - **ACL do corte:** muda (quatro rotinas novas, uma a menos). Regere na Etapa 4.
 - **Suporte (migração 003574):** depois da 003453 e da 003539, banco e app juntos, o banco primeiro. O suporte lê os números do caixa e
@@ -3748,6 +3748,26 @@ vitrine e a busca seguem o valor gravado até a rotina passar, em vez de fazer a
 - **Limite:** depois de uma mudança nos direitos dos planos, a vitrine pode mostrar por um tempo o botão de reservar de quem
   perdeu o direito. A reserva recusa na hora. Suspenso ou oculto some na hora.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003512-desfaz-busca-por-texto-gravado.sql`.
+
+### 1.227 Clube de assinatura do cliente (migração 003486)
+
+O plano do clube existia, mas ninguém conseguia entrar em um. Agora o estabelecimento escolhe os serviços e a quantidade de cada
+plano, inclui o cliente e marca "Recebi". O benefício é descontado no atendimento. Nada é cobrado on-line.
+
+- **Ordem:** migração primeiro, app depois. O app antigo com ela segue igual. O app novo sem ela mostra erro em Clubes e em
+  Pacotes do cliente.
+- **Antes do push:** o passo 227 do `pre-voo-migracoes.sql` conta planos e assinaturas antigas. Nada delas é mudado: plano com
+  benefício em outro formato pede a escolha dos serviços de novo.
+- **Depois da migração:** o passo 227 do `pos-voo-migracoes.sql` responde "ok".
+- **ACL do corte:** seis rotinas novas, só para quem está logado.
+- **Depende da 003465, da 003479 e da 003483:** sem uma delas, a migração para com "aplique antes a" e o número da que falta.
+- **Se der diferente:** a migração para com "trecho não encontrado uma única vez" se a comanda, as metas, a lista de comissões, a
+  ficha do cliente ou a exportação mudaram desde a escrita dela. Nada fica pela metade.
+- **O que dizer a quem usa:** entrar é pagar o primeiro período. Sem pagar, o benefício vale 7 dias e pausa; com 30 dias o clube
+  acaba. O que sobra não passa para o período seguinte. A comissão segue a chave "Comissão em
+  sessão de pacote": o valor do período é dividido na proporção do preço de cada serviço; o uso que sobra não gera comissão.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003486-desfaz-clube-com-beneficios.sql`. Ele para se
+  algum cliente tem período pago pela frente: encerre e devolva pela tela antes.
 
 ## Etapa 2 — Abrir a janela
 

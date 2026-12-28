@@ -65,7 +65,10 @@ export function ChaveDoPacote({ loja }: { loja: string }) {
         <Label htmlFor="comissao-em-pacote">Comissão em sessão de pacote</Label>
         <p id="comissao-em-pacote-ajuda" className="text-sm text-muted-foreground">
           Cada sessão concluída conta o valor pago no pacote dividido pelas sessões. Um pacote de R$
-          200 com 4 sessões conta R$ 50 em cada. Mudar aqui vale só para os próximos atendimentos.
+          200 com 4 sessões conta R$ 50 em cada. No clube de assinatura, o valor do período é
+          dividido entre os usos incluídos, na proporção do preço de cada serviço; o uso que sobra
+          fica com o estabelecimento, sem comissão. Mudar aqui vale só para os próximos
+          atendimentos.
         </p>
       </div>
       <Switch

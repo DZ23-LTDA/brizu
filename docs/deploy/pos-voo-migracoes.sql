@@ -2616,3 +2616,28 @@ select case when gatilhos = 5 and limpeza and sem_senha and fechadas
              and has_function_privilege('service_role', 'public.brizu_tentativa_do_fator(uuid,uuid,text,text)', 'EXECUTE')
              and has_function_privilege('service_role', 'public.brizu_registrar_link_do_servidor(text)', 'EXECUTE') as fechadas
   ) passo207;
+
+-- 227) TRAVA: clube de assinatura do cliente (20261124003486, roteiro item 1.227). Dá ERRO se falta um dos quatro gatilhos, se
+--      a API lê ou grava os períodos e os usos, se visitante ou servidor executa uma das seis rotinas da tela ou se quem
+--      está logado não executa. Tudo certo = "ok".
+select case
+         when gatilhos = 4 and not tabelas and logada = 6 and outros = 0 then 'ok: clube de assinatura'
+         else ('BLOQUEADOR clube: gatilhos=' || gatilhos || ' tabelas=' || tabelas || ' logada=' || logada || ' outros=' || outros)::int::text
+       end as resultado
+  from (
+    select (select count(*) from pg_trigger
+             where tgenabled = 'O' and (tgrelid, tgname) in (
+               ('public.appointments'::regclass, 'zz_clube_no_atendimento'), ('public.appointments'::regclass, 'zz_comissao_do_clube'),
+               ('public.subscription_plans'::regclass, 'subscription_plans_beneficios'),
+               ('public.finance_entries'::regclass, 'brizu_receita_do_clube_so_servidor'))) as gatilhos,
+           (select bool_or(has_table_privilege(papel, tabela, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE'))
+              from unnest(array['anon', 'authenticated', 'service_role']) papel,
+                   unnest(array['private.periodos_do_clube', 'private.usos_do_clube', 'private.valores_do_uso_do_clube']) tabela) as tabelas,
+           count(*) filter (where has_function_privilege('authenticated', r, 'EXECUTE')) as logada,
+           count(*) filter (where has_function_privilege('anon', r, 'EXECUTE')
+                               or has_function_privilege('service_role', r, 'EXECUTE')) as outros
+      from unnest(array['public.brizu_incluir_no_clube(uuid, uuid, uuid, text, uuid)', 'public.brizu_receber_clube(uuid, text, date, uuid)',
+                        'public.brizu_encerrar_clube(uuid, boolean, integer, text, text, uuid)',
+                        'public.brizu_clubes_do_estabelecimento(uuid)', 'public.brizu_servico_do_clube_na_comanda(uuid, uuid)',
+                        'public.brizu_meus_clubes()']) r
+  ) passo227;

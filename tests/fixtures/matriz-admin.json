@@ -1,83 +1,17 @@
 {
   "origem": {
-    "decisao": "Metas por profissional (3441), decisão do orquestrador em 26/12/2026: tela nova /admin/metas, só da dona e da sócia (OWNER_ONLY_PATHS), como Comissões; administração, gerência e recepção voltam para /admin com o aviso. O banco confere a mesma régua (brizu_dona_da_loja). Nenhuma outra célula muda. Decisão anterior (R59 item 15, 24/12/2026: Comissões e Relatórios só da dona) está no commit 8a7ee8a8; as mais antigas estão nas fotos dele para trás. Mudar só com aval do orquestrador.",
-    "commit_anterior": "8a7ee8a8",
+    "decisao": "Clube de assinatura (003486), decisão do orquestrador em 27/12/2026 (item 1.227): a recepção abre /admin/clubes, porque inclui o cliente e marca \"recebi\"; os planos e o encerramento continuam da gestão, e o banco confere (is_shop_staff, is_shop_manager, brizu_dona_da_loja). Nenhuma outra célula muda. Decisão anterior (26/12/2026: Metas só da dona e da sócia) está no commit 9e9b65375; as mais antigas estão nas fotos dele para trás. Mudar só com aval do orquestrador.",
+    "commit_anterior": "9e9b65375",
     "foto_anterior": "tests/fixtures/matriz-admin.json",
     "como_ler_a_foto_anterior": "git show <commit_anterior>:<foto_anterior> (o conteúdo do arquivo naquele commit, não o atual); é o que tests/unit/menu-admin-matriz.test.ts faz.",
     "arquivo": "src/lib/plataforma/rbac-matrix.ts",
-    "sha256_sem_podeAbrirRotaAdmin": "ce4d8bce472aa9877e9fa03d18a028c608863c2b82fd6574f12b20eec4b5f202",
+    "sha256_sem_podeAbrirRotaAdmin": "39df8bf2ca468defb423a4a2e2eb874cc37c8e9121bf627b71538f6b4428757f",
     "mudancas": [
       {
-        "rota": "/admin/metas",
-        "papel": "sem_papel",
-        "antes": "(sem)",
-        "depois": "->/login"
-      },
-      {
-        "rota": "/admin/metas",
-        "papel": "owner",
-        "antes": "(sem)",
-        "depois": "ok"
-      },
-      {
-        "rota": "/admin/metas",
-        "papel": "admin",
-        "antes": "(sem)",
-        "depois": "->/admin"
-      },
-      {
-        "rota": "/admin/metas",
-        "papel": "manager",
-        "antes": "(sem)",
-        "depois": "->/admin"
-      },
-      {
-        "rota": "/admin/metas",
+        "rota": "/admin/clubes",
         "papel": "reception",
-        "antes": "(sem)",
-        "depois": "->/admin"
-      },
-      {
-        "rota": "/admin/metas",
-        "papel": "super_admin",
-        "antes": "(sem)",
+        "antes": "->/admin",
         "depois": "ok"
-      },
-      {
-        "rota": "/admin/metas",
-        "papel": "super_admin_e_owner",
-        "antes": "(sem)",
-        "depois": "ok"
-      },
-      {
-        "rota": "/admin/metas",
-        "papel": "super_admin_e_admin",
-        "antes": "(sem)",
-        "depois": "ok"
-      },
-      {
-        "rota": "/admin/metas",
-        "papel": "super_admin_e_manager",
-        "antes": "(sem)",
-        "depois": "ok"
-      },
-      {
-        "rota": "/admin/metas",
-        "papel": "super_admin_e_reception",
-        "antes": "(sem)",
-        "depois": "ok"
-      },
-      {
-        "rota": "/admin/metas",
-        "papel": "professional",
-        "antes": "(sem)",
-        "depois": "->/app"
-      },
-      {
-        "rota": "/admin/metas",
-        "papel": "client",
-        "antes": "(sem)",
-        "depois": "->/app"
       }
     ]
   },
@@ -227,7 +161,7 @@
       "owner": "ok",
       "admin": "ok",
       "manager": "ok",
-      "reception": "->/admin",
+      "reception": "ok",
       "super_admin": "ok",
       "super_admin_e_owner": "ok",
       "super_admin_e_admin": "ok",

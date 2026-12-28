@@ -2,7 +2,7 @@
 --
 -- Prova, com o papel do cliente e a sessão no token, como pela API:
 --   * o ATAQUE: quem herdou o número não lê nome, foto, estabelecimentos, serviços, profissionais, comprovante, recibo, política de cancelamento,
---     consentimentos, confirmações, conversas nem avaliações de antes, e não muda o perfil, os avisos nem os consentimentos;
+--     consentimentos, confirmações, conversas, avaliações, clube, pacotes, pontos nem novidades de antes, e não muda o perfil, os avisos nem os consentimentos;
 --   * o que ele cria depois da entrada, ele vê;
 --   * "baixar meus dados" leva só isso, com limite próprio; o aparelho provado leva o arquivo inteiro;
 --   * o aparelho dela, a conta com e-mail e a equipe continuam iguais;
@@ -50,7 +50,12 @@ CREATE FUNCTION pg_temp.leituras(_horario uuid) RETURNS TABLE (nome text, sql te
          ('política de cancelamento', format('SELECT count(*)::text FROM public.politica_de_cancelamento_do_agendamento(%L)', _horario)),
          ('conversas', 'SELECT count(*)::text FROM public.sofia_threads'),
          ('mensagens', 'SELECT count(*)::text FROM public.sofia_messages'),
-         ('avaliações', 'SELECT count(*)::text FROM public.shop_reviews WHERE user_id = auth.uid()')
+         ('avaliações', 'SELECT count(*)::text FROM public.shop_reviews WHERE user_id = auth.uid()'),
+         ('clubes', 'SELECT jsonb_array_length(public.brizu_meus_clubes())::text'),
+         ('pacotes', 'SELECT count(*)::text FROM public.brizu_meus_pacotes()'),
+         ('saldo de pontos', 'SELECT count(*)::text FROM public.loyalty_accounts'),
+         ('movimento dos pontos', 'SELECT count(*)::text FROM public.loyalty_transactions'),
+         ('novidades do estabelecimento', 'SELECT count(*)::text FROM public.shop_news')
 $f$;
 
 DO $$
@@ -90,6 +95,14 @@ BEGIN
   SELECT v_loja, c, a, 'STRIPE', 'CARD', 'PAID', 5000, now() - interval '2 days', now() - interval '2 days' FROM (VALUES (v_ficha, v_hora), (v_ficha_mail, v_hora_mail)) x (c, a);
   INSERT INTO public.comandas (shop_id, appointment_id, client_id, professional_id, status, payment_method, total_cents, closed_at)
   SELECT v_loja, a, c, v_pro, 'closed', 'pix', 8000, now() - interval '1 day' FROM (VALUES (v_ficha, v_hora), (v_ficha_mail, v_hora_mail)) x (c, a);
+  INSERT INTO public.subscriptions (shop_id, client_id, plan_name, price, price_cents, ancora, started_at, created_at)
+  SELECT v_loja, c, 'CLUBE ANTIGO', 90, 9000, current_date - 60, now() - interval '60 days', now() - interval '60 days' FROM unnest(ARRAY[v_ficha, v_ficha_mail]) c;
+  INSERT INTO public.client_packages (shop_id, client_id, package_id, total_sessions, purchased_at, created_at)
+  SELECT v_loja, c, gen_random_uuid(), 5, now() - interval '60 days', now() - interval '60 days' FROM unnest(ARRAY[v_ficha, v_ficha_mail]) c;
+  INSERT INTO public.loyalty_accounts (shop_id, client_id) SELECT v_loja, c FROM unnest(ARRAY[v_ficha, v_ficha_mail]) c;
+  INSERT INTO public.loyalty_transactions (shop_id, client_id, kind, points_delta, created_at)
+  SELECT v_loja, c, 'earn_points', 50, now() - interval '60 days' FROM unnest(ARRAY[v_ficha, v_ficha_mail]) c;
+  INSERT INTO public.shop_news (shop_id, title) VALUES (v_loja, 'NOVIDADE');
   FOREACH v_t IN ARRAY ARRAY[v_wa, v_mail] LOOP
     WITH t AS (INSERT INTO public.sofia_threads (user_id, shop_id, title, created_at) VALUES (v_t, v_loja, 'CONVERSA ANTIGA', now() - interval '2 days') RETURNING id)
     INSERT INTO public.sofia_messages (thread_id, role, parts, created_at) SELECT id, 'user', '[{"type":"text","text":"SEGREDO ANTIGO"}]', now() - interval '2 days' FROM t;
@@ -111,11 +124,11 @@ BEGIN
     PERFORM pg_temp.quer('com e-mail: ' || r.nome, pg_temp.como(v_mail, NULL, r.sql), '1');
   END LOOP;
 
-  -- ── função nova de cliente sem o corte da sessão dá erro aqui. As duas de fora: a posse sozinha, que não devolve nada, e o gatilho da ficha
+  -- ── função nova de cliente sem o corte da sessão dá erro aqui. As três de fora: as duas posses, que não devolvem nada, e o gatilho da ficha
   SELECT string_agg(p.proname, ', ' ORDER BY p.proname) INTO v_x FROM pg_proc p
    WHERE p.pronamespace = 'public'::regnamespace AND p.prosrc ~* '(agendado_por|auth_user_id)\s*=\s*\(?\s*(select\s+)?auth\.uid|auth\.uid\(\)\s*\)?\s*(=|in)\s*\(?[a-z_.]*(agendado_por|auth_user_id)'
-     AND p.prosrc !~ 'brizu_sessao_ve|brizu_ficha_mostra|brizu_horario_mostra|brizu_ficha_desta_sessao'
-     AND p.proname NOT IN ('eh_agendamento_do_usuario', 'clients_self_update_guard');
+     AND p.prosrc !~ 'brizu_sessao_ve|brizu_ficha_mostra|brizu_horario_mostra'
+     AND p.proname NOT IN ('eh_agendamento_do_usuario', 'eh_cliente_do_usuario', 'clients_self_update_guard');
   IF v_x IS NOT NULL THEN RAISE EXCEPTION 'leitura de cliente sem o corte da sessão: %', v_x; END IF;
 
   -- ── e nada muda pela mão dele
@@ -152,6 +165,26 @@ BEGIN
   PERFORM pg_temp.quer('ATAQUE: atendida antes, com horário novo dele', pg_temp.como(v_wa, s_dele::text, format('SELECT public.caller_was_served_by_shop(%L)::text', v_loja)), 'false');
   PERFORM pg_temp.quer('recibo do horário dele', pg_temp.como(v_wa, s_dele::text, format('SELECT cardinality(public.brizu_meus_recibos(ARRAY[%L, %L]::uuid[]))::text', v_hora, v_novo)), '1');
 
+  -- o clube: o horário novo faz dele cliente da ficha outra vez, e mesmo assim o clube de antes não volta
+  PERFORM pg_temp.quer('o horário novo reabre a ficha', pg_temp.como(v_wa, s_dele::text, format('SELECT public.eh_cliente_do_usuario(%L)::text', v_ficha)), 'true');
+  PERFORM pg_temp.quer('ATAQUE: clube pela ficha reaberta', pg_temp.como(v_wa, s_dele::text, 'SELECT public.brizu_meus_clubes()::text'), '[]');
+  FOR r IN SELECT * FROM pg_temp.leituras(v_hora) l WHERE l.nome IN ('pacotes', 'saldo de pontos', 'movimento dos pontos', 'novidades do estabelecimento') LOOP
+    PERFORM pg_temp.quer('ATAQUE pela ficha reaberta: ' || r.nome, pg_temp.como(v_wa, s_dele::text, r.sql), '0');
+    PERFORM pg_temp.quer('ela, com a ficha reaberta por ele: ' || r.nome, pg_temp.como(v_wa, s_dela::text, r.sql), '1');
+  END LOOP;
+  -- a tabela das assinaturas nem é lida pela API (20261124003144): o cliente só chega ao clube pela rotina
+  PERFORM pg_temp.quer('tabela das assinaturas fechada', pg_temp.como(v_wa, s_dela::text, 'SELECT count(*)::text FROM public.subscriptions'), 'ERRO permission denied%');
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO public.subscriptions (shop_id, client_id, plan_name, price, price_cents, ancora, started_at, created_at)
+  VALUES (v_loja, v_ficha, 'CLUBE DELE', 90, 9000, current_date, now() - interval '5 minutes', now() - interval '5 minutes');
+  SET LOCAL session_replication_role = origin;
+  PERFORM pg_temp.quer('o clube que ele assinou', pg_temp.como(v_wa, s_dele::text, 'SELECT string_agg(x ->> ''plano'', '','') FROM jsonb_array_elements(public.brizu_meus_clubes()) x'), 'CLUBE DELE');
+  PERFORM pg_temp.quer('ela vê os clubes da ficha', pg_temp.como(v_wa, s_dela::text, 'SELECT string_agg(x ->> ''plano'', '','' ORDER BY x ->> ''plano'') FROM jsonb_array_elements(public.brizu_meus_clubes()) x'), 'CLUBE ANTIGO,CLUBE DELE');
+  -- a ficha ligada só pelo telefone, sem confirmação, também não mostra o clube de antes
+  UPDATE private.brizu_ficha_ligada SET ligada_em = now() - interval '1 hour', confirmada_em = NULL WHERE client_id = v_ficha_mail;
+  PERFORM pg_temp.quer('ATAQUE: clube pela ficha ligada só pelo telefone', pg_temp.como(v_mail, NULL, 'SELECT public.brizu_meus_clubes()::text'), '[]');
+  UPDATE private.brizu_ficha_ligada SET ligada_em = now() - interval '200 days', confirmada_em = now() - interval '199 days' WHERE client_id = v_ficha_mail;
+
   -- ── baixar meus dados
   IF public.brizu_exportar_deste_aparelho(v_wa, s_dela::text) IS NOT NULL OR public.brizu_exportar_deste_aparelho(v_mail, NULL) IS NOT NULL THEN
     RAISE EXCEPTION 'quem vê tudo recebeu o arquivo parcial';
@@ -177,12 +210,14 @@ END $$;
 
 -- ── INVENTÁRIO ───────────────────────────────────────────────────────────────────────────
 -- Toda função aberta a quem está logado que procura a ficha ou o horário PELA CONTA de quem chama tem de passar pelo corte.
--- Nova aqui: ponha o corte (public.brizu_sessao_ve(ficha, data), ou eh_cliente_do_usuario), ou explique abaixo por que não precisa.
+-- Nova aqui: ponha o corte (public.brizu_ficha_mostra ou public.brizu_sessao_ve, com a data do que ela lê), ou explique abaixo por que não
+-- precisa. eh_cliente_do_usuario e brizu_ficha_desta_sessao sozinhas não são corte: voltam a ser verdadeiras quando quem herdou o número marca um horário na ficha.
 DO $$
 DECLARE
   v_faltam text;
   v_sem_corte constant text[] := ARRAY[
     'eh_agendamento_do_usuario',      -- só diz de quem é; quem lê e quem muda conferem a data
+    'eh_cliente_do_usuario',          -- idem
     'cancel_appointment',             -- muda: o gatilho brizu_horario_de_antes_nao_muda recusa
     'reschedule_appointment_authorized', -- idem
     'brizu_confirmar_presenca_do_cliente', -- idem
@@ -195,17 +230,19 @@ BEGIN
     FROM pg_proc p
    WHERE p.pronamespace = 'public'::regnamespace AND p.prokind = 'f'
      AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
-     AND p.prosrc ~* '(auth_user_id|agendado_por)\s*(=|IN)\s*\(?\s*(\(\s*select\s+)?(auth\.uid\(\)|v_uid|_uid|_user_id)|(auth\.uid\(\)|v_uid|_uid)\s*(=|IN)\s*\(?\s*\w*\.?(auth_user_id|agendado_por)'
-     AND p.prosrc !~ 'brizu_sessao_ve|brizu_ficha_desta_sessao|brizu_ficha_mostra|eh_cliente_do_usuario'
+     AND p.prosrc ~* '(eh_cliente_do_usuario|brizu_ficha_desta_sessao)\s*\(|(auth_user_id|agendado_por)\s*(=|IN)\s*\(?\s*(\(\s*select\s+)?(auth\.uid\(\)|v_uid|_uid|_user_id)|(auth\.uid\(\)|v_uid|_uid)\s*(=|IN)\s*\(?\s*\w*\.?(auth_user_id|agendado_por)'
+     AND p.prosrc !~ 'brizu_sessao_ve|brizu_ficha_mostra'
      AND NOT p.proname = ANY (v_sem_corte);
   IF v_faltam IS NOT NULL THEN RAISE EXCEPTION 'INVENTÁRIO: leitura pela conta sem o corte do aparelho: %', v_faltam; END IF;
 
   SELECT string_agg(tablename || '.' || policyname, ', ') INTO v_faltam
     FROM pg_policies
-   WHERE schemaname = 'public' AND cmd IN ('SELECT', 'ALL') AND permissive = 'PERMISSIVE' AND qual ~ 'auth_user_id|agendado_por'
-     AND qual !~ 'brizu_sessao_ve|brizu_ficha_mostra|eh_cliente_do_usuario'
+   WHERE schemaname = 'public' AND cmd IN ('SELECT', 'ALL') AND permissive = 'PERMISSIVE' AND qual ~ 'auth_user_id|agendado_por|eh_cliente_do_usuario|brizu_ficha_desta_sessao'
+     AND qual !~ 'brizu_sessao_ve|brizu_ficha_mostra'
      -- a subconsulta lê clients com a política de clients, que já tem o corte
-     AND (tablename, policyname) NOT IN (('shop_news', 'customers read own shop news'), ('sofia_threads', 'sofia_threads_own_select'));
+     AND (tablename, policyname) NOT IN (('shop_news', 'customers read own shop news'), ('sofia_threads', 'sofia_threads_own_select'),
+       -- o que o estabelecimento oferece a qualquer cliente dele: não é da pessoa, nem tem a data dela
+       ('loyalty_rewards', 'loyalty_rewards_visible_in_tenant'), ('subscription_plans', 'subscription plans visible in tenant'));
   IF v_faltam IS NOT NULL THEN RAISE EXCEPTION 'INVENTÁRIO: política sem o corte do aparelho: %', v_faltam; END IF;
 END $$;
 

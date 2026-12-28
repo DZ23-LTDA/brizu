@@ -18,6 +18,8 @@ vi.mock("@/lib/financeiro/packages.functions", () => ({
   listMyPackages: () => mocks.listar(),
 }));
 
+vi.mock("@/components/clube/meus-clubes", () => ({ MeusClubes: () => null }));
+
 const modulo = await import("@/routes/_authenticated/app/pacotes");
 const Pagina = (modulo.Route as unknown as { options: { component: ComponentType } }).options
   .component;

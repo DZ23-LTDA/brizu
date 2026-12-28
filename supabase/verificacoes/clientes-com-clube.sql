@@ -43,20 +43,28 @@ INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
   ('00000000-0000-4000-8000-0000000017a1', '00000000-0000-4000-8000-0000000017e2', 'reception'),
   ('00000000-0000-4000-8000-0000000017a2', '00000000-0000-4000-8000-0000000017e4', 'manager');
 
--- c1: clube ativo na A; c2: pausado na A; c3: sem clube; c4: cliente da B com clube ativo na B
+-- c1: clube ativo na A; c2: pausado na A; c3: sem período pago; c4: cliente da B com clube ativo na B
 INSERT INTO public.clients (id, shop_id, name, phone) VALUES
   ('00000000-0000-4000-8000-0000000017c1', '00000000-0000-4000-8000-0000000017a1', 'Ativa', '+5511900001701'),
   ('00000000-0000-4000-8000-0000000017c2', '00000000-0000-4000-8000-0000000017a1', 'Pausada', '+5511900001702'),
-  ('00000000-0000-4000-8000-0000000017c3', '00000000-0000-4000-8000-0000000017a1', 'Sem clube', '+5511900001703'),
+  ('00000000-0000-4000-8000-0000000017c3', '00000000-0000-4000-8000-0000000017a1', 'Sem período', '+5511900001703'),
   ('00000000-0000-4000-8000-0000000017c4', '00000000-0000-4000-8000-0000000017a2', 'Da outra', '+5511900001704'),
   -- c5: hoje é cliente da B, mas tem assinatura ativa antiga na A (cliente movido)
   ('00000000-0000-4000-8000-0000000017c5', '00000000-0000-4000-8000-0000000017a1', 'Movida', '+5511900001705');
 
+-- o clube vale pelo período pago (20261124003486)
+WITH nova AS (
+  INSERT INTO public.subscriptions (shop_id, client_id, plan_name, price_cents, status, ancora) VALUES
+    ('00000000-0000-4000-8000-0000000017a1', '00000000-0000-4000-8000-0000000017c1', 'Clube', 9000, 'active', current_date - 5),
+    ('00000000-0000-4000-8000-0000000017a1', '00000000-0000-4000-8000-0000000017c2', 'Clube', 9000, 'paused', current_date - 5),
+    ('00000000-0000-4000-8000-0000000017a2', '00000000-0000-4000-8000-0000000017c4', 'Clube', 9000, 'active', current_date - 5),
+    ('00000000-0000-4000-8000-0000000017a1', '00000000-0000-4000-8000-0000000017c5', 'Clube', 9000, 'active', current_date - 5)
+  RETURNING id, ancora, price_cents)
+INSERT INTO private.periodos_do_clube (id, subscription_id, numero, inicio, fim, valor_cents, forma)
+SELECT gen_random_uuid(), n.id, 1, n.ancora, n.ancora + 30, n.price_cents, 'pix' FROM nova n;
+-- c3: assinatura antiga, sem período pago, não conta como clube
 INSERT INTO public.subscriptions (shop_id, client_id, plan_name, status) VALUES
-  ('00000000-0000-4000-8000-0000000017a1', '00000000-0000-4000-8000-0000000017c1', 'Clube', 'active'),
-  ('00000000-0000-4000-8000-0000000017a1', '00000000-0000-4000-8000-0000000017c2', 'Clube', 'paused'),
-  ('00000000-0000-4000-8000-0000000017a2', '00000000-0000-4000-8000-0000000017c4', 'Clube', 'active'),
-  ('00000000-0000-4000-8000-0000000017a1', '00000000-0000-4000-8000-0000000017c5', 'Clube', 'active');
+  ('00000000-0000-4000-8000-0000000017a1', '00000000-0000-4000-8000-0000000017c3', 'Clube', 'active');
 -- c5 muda para a loja B depois da assinatura (o caminho que o banco permite)
 UPDATE public.clients SET shop_id = '00000000-0000-4000-8000-0000000017a2'
  WHERE id = '00000000-0000-4000-8000-0000000017c5';
@@ -65,7 +73,7 @@ UPDATE public.clients SET shop_id = '00000000-0000-4000-8000-0000000017a2'
 SET SESSION AUTHORIZATION authenticator;
 SET LOCAL ROLE authenticated;
 
--- 1) recepção da loja A: vê só o c1 (ativo, desta loja); pausado, sem clube e
+-- 1) recepção da loja A: vê só o c1 (ativo, desta loja); pausado, sem período pago e
 --    cliente de outra loja ficam de fora, mesmo pedidos
 SELECT set_config('request.jwt.claims',
   '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000017e2"}', true);

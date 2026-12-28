@@ -43,6 +43,8 @@ export type Comissao = {
     base_centavos: number;
     percentual: number;
   } | null;
+  /** só na comissão de atendimento coberto pelo clube de assinatura */
+  clube: { nome: string; base_centavos: number; percentual: number } | null;
   /** já paga, e o atendimento deixou de estar concluído depois */
   desfeita: boolean;
 };

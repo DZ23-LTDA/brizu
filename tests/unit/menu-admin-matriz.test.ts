@@ -128,22 +128,17 @@ describe("matriz de acesso das rotas do admin", () => {
     }
   });
 
-  // Decisões anteriores: R59 item 15 (24/12/2026, Comissões e Relatórios só da dona) no commit 8a7ee8a8; I1 F2 (17/12/2026, a recepção perde a conversa da Sofia no painel) no
+  // Decisões anteriores: Metas só da dona e da sócia (26/12/2026) no commit 9e9b65375; R59 item 15 (24/12/2026, Comissões e Relatórios só da dona) no commit 8a7ee8a8; I1 F2 (17/12/2026, a recepção perde a conversa da Sofia no painel) no
   // commit 6a28af03; LGPD fase 2 (15/12/2026) no 87b2f1d1; recepção (02/12/2026) no a3b3ae7.
-  it("Metas da equipe (26/12/2026): tela nova, com a mesma régua de Comissões, e mais nada", () => {
-    expect(ARQUIVO.origem.mudancas).toEqual(
-      Object.entries(FOTO["/admin/comissoes"]!).map(([papel, depois]) => ({
-        rota: "/admin/metas",
-        papel,
-        antes: "(sem)",
-        depois,
-      })),
-    );
-    expect(FOTO["/admin/metas"]).toMatchObject({
+  it("Clube de assinatura (27/12/2026): a recepção abre Clubes, e mais nada", () => {
+    expect(ARQUIVO.origem.mudancas).toEqual([
+      { rota: "/admin/clubes", papel: "reception", antes: "->/admin", depois: "ok" },
+    ]);
+    expect(FOTO["/admin/clubes"]).toMatchObject({
       owner: "ok",
-      admin: "->/admin",
-      manager: "->/admin",
-      reception: "->/admin",
+      admin: "ok",
+      manager: "ok",
+      reception: "ok",
       professional: "->/app",
     });
   });

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, Loader2, Package } from "lucide-react";
+import { MeusClubes } from "@/components/clube/meus-clubes";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -57,6 +58,7 @@ function MyPackagesPage() {
 
   return (
     <div className="container mx-auto px-4 py-6 space-y-6">
+      <MeusClubes />
       <div>
         <h1 className="text-2xl font-bold flex items-center gap-2">
           <Package className="h-6 w-6 text-primary" aria-hidden="true" /> Meus Pacotes

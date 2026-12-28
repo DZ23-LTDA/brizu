@@ -160,7 +160,7 @@ export const REAL_FEATURES: FeatureMetadata[] = [
     id: "assinaturas",
     title: "Clubes de Assinatura",
     description:
-      "Cadastre planos recorrentes (clubes de assinatura) com preço e ciclo para vender aos seus clientes.",
+      "Cadastre planos com preço e serviços incluídos, inclua o cliente, marque o pagamento recebido e o benefício é descontado no atendimento.",
     icon: Repeat,
     status: "IMPLEMENTED",
     internalRoute: "/admin/clubes",
