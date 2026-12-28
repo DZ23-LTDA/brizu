@@ -18,4 +18,4 @@ END
 $troca$;
 
 COMMENT ON FUNCTION public.barber_onboarding_readiness(uuid) IS
-  'O que falta para o estabelecimento receber agendamento online. Só a dona.';
+  'Returns booking readiness only to the authenticated primary owner of a Barber shop.';
