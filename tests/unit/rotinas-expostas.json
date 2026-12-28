@@ -1536,5 +1536,68 @@
       "tipo": "app",
       "arquivo": "src/components/conta/apagar-deste-aparelho.tsx"
     }
+  },
+  "brizu_aviso_do_perfil": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/aviso-do-perfil.tsx"
+    }
+  },
+  "brizu_denuncia_agir": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.denuncias.tsx"
+    }
+  },
+  "brizu_denuncias_do_perfil": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.denuncias.tsx"
+    }
+  },
+  "brizu_denuncias_listar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.denuncias.tsx"
+    }
+  },
+  "brizu_perfil_esconder": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.denuncias.tsx"
+    }
+  },
+  "brizu_perfil_indisponivel": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/marketplace/denuncia.functions.ts"
+    }
+  },
+  "brizu_perfil_mostrar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.denuncias.tsx"
+    }
+  },
+  "brizu_perfis_escondidos": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.denuncias.tsx"
+    }
+  },
+  "lgpd_denuncias_do_contato": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.denuncias.tsx"
+    }
   }
 }
