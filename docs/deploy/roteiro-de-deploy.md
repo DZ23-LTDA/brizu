@@ -2486,6 +2486,26 @@ de cliente não sai.
 - **Depois:** o passo 249 do pós-voo tem de dar "ok". **ACL do corte:** não muda.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003511-desfaz-comissoes-na-exportacao.sql`, ANTES do da 003483. Nenhum dado muda.
 
+### 1.260 Dados do profissional que excluiu a conta (migração 003521)
+
+Concluir a exclusão de quem atendia passa a apagar nome, especialidade e foto da ficha, e a tratar os horários futuros. Dentro do
+prazo de 15 dias, horário futuro segura a conclusão. Vencido, a plataforma pode concluir: os horários são cancelados com aviso ao
+cliente, o que foi pago pelo app volta, e o que não volta sozinho fica como devolução pendente do estabelecimento, em Hoje.
+
+- **DECISÃO PENDENTE, da dona do Brizu com o advogado:** por quanto tempo guardar o nome que a dona e a sócia ainda veem em
+  comissões e gorjetas. O valor mora só em `private.brizu_guarda_do_nome` (nasce com 5 anos), e a rotina que apaga nasce DESLIGADA.
+  Nenhuma tela promete prazo. Antes de ligar, grave o prazo decidido e só então `ligada = true`.
+- **Quem saiu antes desta migração não é alcançado:** a ligação entre a conta e a ficha deixada só existe a partir dela.
+- **Cobranças antigas da Woovi:** o Brizu não devolve por ela. ANTES de abrir, rode a consulta abaixo. O resultado tem de ser 0; se
+  não for, trate cada uma com o estabelecimento, porque o botão de estornar não funciona para elas:
+  `SELECT count(*) FROM public.customer_payments WHERE provider = 'WOOVI' AND status IN ('PAID', 'PARTIALLY_REFUNDED') AND amount_cents > refunded_cents;`
+- **Ordem:** depois da 003511. O banco ANTES do app: o app novo chama a conclusão com um parâmetro a mais.
+- **E-mail à dona e à sócia:** sai pela rotina `brizu-apagar-fora`, a cada 10 minutos, mesmo com a chave dela desligada. Precisa de
+  `EMAIL_FROM` e `RESEND_API_KEY`. Falha responde 503 e tenta de novo depois de 15 minutos.
+- **Depois:** o passo 260 do pós-voo tem de dar "ok". **ACL do corte:** quatro funções novas e a assinatura nova da conclusão.
+- **Voltar atrás:** o app primeiro, depois `docs/deploy/rollback/20261124003521-desfaz-dados-de-quem-saiu.sql`, ANTES do da 003511.
+  O que já foi apagado não volta, e o que foi cancelado segue cancelado.
+
 ### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)
 
 Falha alta fechada: todo estabelecimento novo ganhava 7 dias, sem limite por pessoa. Agora a mesma conta ou o mesmo e-mail

@@ -30,7 +30,9 @@ const state = vi.hoisted(() => ({
   log: vi.fn(),
   contatos: vi.fn(),
   campanha: vi.fn(),
+  email: vi.fn(),
 }));
+vi.mock("@/lib/email/send.server", () => ({ sendEmail: state.email }));
 vi.mock("@/lib/realtime/campanha-whatsapp.server", () => ({ entregarCampanha: state.campanha }));
 vi.mock("@/lib/realtime/outbox-consumer.server", () => ({
   registerChannelHandler: (key: string, handler: (event: Event) => Promise<void>) =>
@@ -206,6 +208,150 @@ describe("outbox channel delivery acknowledgements", () => {
       expect(brasilia).not.toContain("(horário");
     },
   );
+
+  describe("horário que caiu porque o profissional saiu, com o valor pendente (003521)", () => {
+    const caiu = {
+      ...event,
+      event_type: "APPOINTMENT_STATUS_CHANGED",
+      payload: {
+        ...event.payload,
+        status: "canceled",
+        starts_at: "2027-01-20T12:00:00Z",
+        saida_da_equipe: true,
+        devolucao_com_a_loja: true,
+      },
+    };
+    const aviso = {
+      usuario_id: "user-a",
+      email_destino: "ana@teste.invalid" as string | null,
+      nome: "Ana Prova",
+      modos: { whatsapp: "padrao", push: "padrao", email: "nunca" },
+    };
+    beforeEach(() => {
+      aviso.email_destino = "ana@teste.invalid";
+    });
+    const comTelefone = (phone: string | null) =>
+      montar(
+        {
+          rpc: {
+            brizu_aviso_do_atendimento: () => aviso,
+          },
+        } as Extra,
+        (t) => {
+          t.shops![0]!.phone = phone;
+        },
+      );
+    const FALTA_DEVOLVER = "O estabelecimento precisa devolver o valor que você pagou.";
+
+    it("WhatsApp ligado: diz quem devolve e o telefone, e nenhum e-mail sai", async () => {
+      comTelefone("61900000000");
+      await deliver("whatsapp", caiu);
+      const texto = String(state.sendText.mock.calls[0]![0].text);
+      expect(texto).toContain(`foi cancelado. ${FALTA_DEVOLVER} Fale com ele: (61) 90000-0000. `);
+      expect(texto).toContain("responda esta mensagem");
+      expect(state.email).not.toHaveBeenCalled();
+    });
+
+    it("estabelecimento sem telefone: a frase do contato sai", async () => {
+      comTelefone(null);
+      await deliver("whatsapp", caiu);
+      const texto = String(state.sendText.mock.calls[0]![0].text);
+      expect(texto).toContain(FALTA_DEVOLVER);
+      expect(texto).not.toContain("Fale com ele");
+    });
+
+    it("cancelamento comum: nada sobre devolver", async () => {
+      comTelefone("61900000000");
+      await deliver("whatsapp", {
+        ...caiu,
+        payload: { ...caiu.payload, saida_da_equipe: undefined, devolucao_com_a_loja: undefined },
+      });
+      expect(String(state.sendText.mock.calls[0]![0].text)).not.toContain("devolver");
+    });
+
+    it("caiu pela saída sem valor pendente, e sem WhatsApp: o e-mail avisa só do cancelamento", async () => {
+      comTelefone("61900000000");
+      state.sendText.mockRejectedValue(
+        new Error("whatsapp_evolution_delivery_failed:sem_instancia"),
+      );
+      state.email.mockResolvedValue({ ok: true });
+      await deliver("whatsapp", {
+        ...caiu,
+        payload: { ...caiu.payload, devolucao_com_a_loja: false },
+      });
+      const carta = state.email.mock.calls[0]![0];
+      expect(carta.text).toContain("foi cancelado.");
+      expect(carta.text).not.toContain("devolver");
+    });
+
+    it("cancelamento comum sem WhatsApp: segue sem e-mail, e a fila tenta de novo", async () => {
+      comTelefone(null);
+      state.sendText.mockRejectedValue(
+        new Error("whatsapp_evolution_delivery_failed:sem_instancia"),
+      );
+      const comum = {
+        ...caiu.payload,
+        saida_da_equipe: undefined,
+        devolucao_com_a_loja: undefined,
+      };
+      await expect(deliver("whatsapp", { ...caiu, payload: comum })).rejects.toThrow(
+        "sem_instancia",
+      );
+      expect(state.email).not.toHaveBeenCalled();
+    });
+
+    it("WhatsApp não ligado: vai por e-mail, sem pedir resposta, e a fila encerra", async () => {
+      comTelefone("61900000000");
+      state.sendText.mockRejectedValue(
+        new Error("whatsapp_evolution_delivery_failed:sem_instancia"),
+      );
+      state.email.mockResolvedValue({ ok: true });
+      await deliver("whatsapp", caiu);
+      const carta = state.email.mock.calls[0]![0];
+      expect(carta.to).toBe("ana@teste.invalid");
+      expect(carta.text).toContain(`${FALTA_DEVOLVER} Fale com ele: (61) 90000-0000.`);
+      expect(carta.text).not.toContain("responda esta mensagem");
+    });
+
+    it("nem WhatsApp nem e-mail: a fila tenta de novo", async () => {
+      comTelefone(null);
+      state.sendText.mockRejectedValue(
+        new Error("whatsapp_evolution_delivery_failed:sem_instancia"),
+      );
+      state.email.mockResolvedValue({ ok: false });
+      await expect(deliver("whatsapp", caiu)).rejects.toThrow("sem_instancia");
+    });
+
+    describe("cliente sem número que sirva", () => {
+      const semNumero = (email_destino: string | null) => {
+        comTelefone(null);
+        state.sb!.tabelas.clients![0]!.phone = null;
+        aviso.email_destino = email_destino;
+      };
+
+      it("recebe por e-mail; se o provedor recusar, a fila tenta de novo", async () => {
+        semNumero("ana@teste.invalid");
+        state.email.mockResolvedValueOnce({ ok: false }).mockResolvedValueOnce({ ok: true });
+        await expect(deliver("whatsapp", caiu)).rejects.toThrow("cancelamento_email");
+        await deliver("whatsapp", caiu);
+        expect(state.email).toHaveBeenCalledTimes(2);
+        expect(state.sendText).not.toHaveBeenCalled();
+      });
+
+      it("nem número nem e-mail: não há a quem avisar, e a fila encerra", async () => {
+        semNumero(null);
+        await deliver("whatsapp", caiu);
+        expect(state.email).not.toHaveBeenCalled();
+      });
+    });
+
+    it("desfecho incerto: pode ter chegado, então não avisa duas vezes", async () => {
+      comTelefone(null);
+      state.sendText.mockRejectedValue(new OutboxDeliveryUncertainError("incerto"));
+      await expect(deliver("whatsapp", caiu)).rejects.toThrow(OutboxDeliveryUncertainError);
+      expect(state.email).not.toHaveBeenCalled();
+    });
+  });
 
   it("sem ler o fuso da loja: nada é enviado e a fila tenta de novo", async () => {
     montar({ erros: { "shops.select": { message: "unavailable" } } });

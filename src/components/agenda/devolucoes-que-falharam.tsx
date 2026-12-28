@@ -94,7 +94,7 @@ export function DevolucoesQueFalharam({
             <li key={f.estorno_id} className="space-y-2">
               <p>
                 {formatarReais(f.valor_cents)} de {quem}. O dinheiro ficou com o estabelecimento.
-                {f.fora_do_livro_cents > 0
+                {f.fora_do_livro_cents > 0 && !f.precisa_voltar
                   ? ` ${formatarReais(f.fora_do_livro_cents)} não estão no Financeiro: se ficar com o valor, entram como receita de hoje.`
                   : ""}
               </p>
@@ -117,15 +117,21 @@ export function DevolucoesQueFalharam({
                       aoEstornar={reler}
                     />
                   )}
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={resolvendo !== null}
-                    aria-label={`Ficar com o valor de ${quem}`}
-                    onClick={() => void ficarComOValor(f.estorno_id)}
-                  >
-                    Ficar com o valor
-                  </Button>
+                  {f.precisa_voltar ? (
+                    <p className="w-full">
+                      O cliente não cancelou este horário: o valor precisa ser devolvido.
+                    </p>
+                  ) : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={resolvendo !== null}
+                      aria-label={`Ficar com o valor de ${quem}`}
+                      onClick={() => void ficarComOValor(f.estorno_id)}
+                    >
+                      Ficar com o valor
+                    </Button>
+                  )}
                 </div>
               ) : (
                 <p className="text-muted-foreground">

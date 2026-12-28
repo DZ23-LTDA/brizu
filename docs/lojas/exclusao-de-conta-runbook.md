@@ -26,10 +26,15 @@ prazo vencido.
    **Nunca apague registros fiscais**: comandas, caixa e estoque ficam, só perdem o vínculo com a pessoa (`SET NULL`).
 3. **Concessões**: se a conta concedeu assinaturas como administradora (`subscription_overrides.granted_by`),
    reatribua antes. O Concluir recusa enquanto houver.
-4. **Concluir**: na tela, botão **Concluir (apaga a conta)**, que pede o e-mail da conta como confirmação. Ele recusa
+4. **Horários futuros de quem atende**: dentro dos 15 dias, a tela mostra quantos são, e o Concluir fica desligado: quem
+   remaneja é o estabelecimento, avisado em Hoje, em Profissionais e por e-mail. Vencido o prazo, o Concluir cancela os
+   horários, avisa os clientes e devolve o que foi pago pelo app. O que não volta sozinho fica como devolução pendente do
+   estabelecimento, nunca como devolvida; a tela lista cada um. Só um acerto em andamento com o estabelecimento ainda
+   segura: espere terminar. A auditoria guarda quantos horários caíram, quantas devoluções ficaram pendentes e quanto.
+5. **Concluir**: na tela, botão **Concluir (apaga a conta)**, que pede o e-mail da conta como confirmação. Ele recusa
    se ainda houver loja, assinatura não encerrada ou concessão; senão apaga a conta (equipe, papéis, perfil e sessões
    saem junto), fecha o pedido sem guardar dado pessoal e grava a auditoria, tudo numa transação.
-5. **Avise** pelo e-mail que aparece na tela, antes de concluir (depois ele é apagado).
+6. **Avise** pelo e-mail que aparece na tela, antes de concluir (depois ele é apagado).
 
 ## 3. Cancelar (a pessoa desistiu, por escrito)
 
@@ -44,7 +49,8 @@ Com acesso `service_role` ao banco, a mesma função da tela:
 SELECT public.concluir_pedido_de_exclusao(
   '<id do pedido>', '<uuid de quem executa>', '<e-mail de quem executa>'
 );
--- 'concluida' | 'loja' | 'assinatura' | 'concessao' | 'nao_encontrado' | status atual
+-- 'concluida' | 'loja' | 'assinatura' | 'concessao' | 'horarios' | 'horarios_vencido' | 'pagamento' | 'nao_encontrado' | status atual
+-- 'horarios_vencido': o prazo passou; para cancelar os horários, chame com _cancelar_horarios => true
 ```
 
 Não apague a conta pelo painel do Supabase: o pedido ficaria aberto e as pré-condições não seriam conferidas.

@@ -6,8 +6,8 @@
  * linha; sem linha alterada (outra pessoa da equipe agiu antes), não há
  * auditoria e a resposta diz o estado atual.
  *  - Concluir: a função do banco concluir_pedido_de_exclusao confere loja,
- *    assinatura que cobra e concessões, apaga a conta e fecha o pedido numa
- *    transação só.
+ *    assinatura que cobra, concessões e horários futuros, tira os dados do
+ *    profissional, apaga a conta e fecha o pedido numa transação só.
  *  - Cancelar (a pessoa desistiu): fecha gravando a desistência na mesma escrita.
  * O pedido pendente não bloqueia a conta (carência): não há o que desbloquear.
  */
@@ -16,6 +16,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
+import type { OQueSegura, PagamentoPreso } from "@/lib/plataforma/o-que-segura-a-saida";
 import { pedidosDeExclusao } from "@/lib/plataforma/exclusao-de-conta.server";
 import {
   cancelarLimpezaDeFotos,
@@ -38,6 +39,7 @@ export type PedidoDeExclusao = {
   requested_at: string;
   idade_dias: number;
   atrasado: boolean;
+  segura: OQueSegura;
 };
 
 export type ResultadoAcao = { ok: true; mudou: boolean; status: string };
@@ -47,7 +49,11 @@ const porId = z.object({ id: z.string().uuid() });
  * Concluir apaga a conta: a confirmação (o e-mail da conta, ou EXCLUIR se o
  * pedido não tem e-mail) é conferida AQUI, no servidor, contra o pedido.
  */
-const conclusao = porId.extend({ confirmacao: z.string().trim().min(1).max(320) });
+const conclusao = porId.extend({
+  confirmacao: z.string().trim().min(1).max(320),
+  /** vencido o prazo: cancelar os horários futuros na mesma ação */
+  cancelarHorarios: z.boolean().default(false),
+});
 /** Cancelar exige a referência da desistência por escrito (fica no pedido). */
 const cancelamento = porId.extend({ referencia: z.string().trim().min(3).max(300) });
 
@@ -111,6 +117,32 @@ async function auditar(
   }
 }
 
+/** Prazo, horários futuros e pagamentos presos de cada pedido (20261124003521). */
+async function lerOQueSegura(ids: string[]): Promise<Record<string, OQueSegura>> {
+  if (ids.length === 0) return {};
+  const { data, error } = await supabaseAdmin.rpc("brizu_o_que_segura_a_saida", { _pedidos: ids });
+  if (error) throw new Error(error.message);
+  const agora = Date.now();
+  return Object.fromEntries(
+    Object.entries(data as Record<string, Linha>).map(([id, s]) => [
+      id,
+      {
+        prazo: String(s.prazo),
+        vencido: new Date(String(s.prazo)).getTime() <= agora,
+        horarios: Number(s.horarios),
+        aDevolverCents: Number(s.a_devolver_cents),
+        presos: (s.presos as Linha[]).map((p) => ({
+          pagamentoId: String(p.pagamento_id),
+          loja: String(p.loja),
+          inicio: String(p.inicio),
+          valorCents: Number(p.valor_cents),
+          motivo: p.motivo as PagamentoPreso["motivo"],
+        })),
+      },
+    ]),
+  );
+}
+
 export const platformListarPedidosDeExclusao = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<PedidoDeExclusao[]> => {
@@ -122,7 +154,10 @@ export const platformListarPedidosDeExclusao = createServerFn({ method: "POST" }
       .limit(500)) as { data: Linha[] | null; error: { message: string } | null };
     if (error) throw new Error(error.message);
     const agora = Date.now();
-    return (data ?? []).map((p) => {
+    const segura = await lerOQueSegura((data ?? []).map((p) => String(p.id)));
+    // fechado entre as duas leituras: já não está pendente
+    const abertos = (data ?? []).filter((p) => segura[String(p.id)]);
+    return abertos.map((p) => {
       const idade = Math.floor((agora - new Date(String(p.requested_at)).getTime()) / DIA_MS);
       return {
         id: String(p.id),
@@ -132,6 +167,7 @@ export const platformListarPedidosDeExclusao = createServerFn({ method: "POST" }
         requested_at: String(p.requested_at),
         idade_dias: idade,
         atrasado: idade >= DIAS_PARA_ALERTA,
+        segura: segura[String(p.id)]!,
       };
     });
   });
@@ -142,6 +178,12 @@ const IMPEDIMENTOS: Record<string, string> = {
   assinatura:
     "Há assinatura Stripe que ainda não está encerrada: cancele-a imediatamente no Stripe e espere a confirmação (canceled).",
   concessao: "A conta concedeu assinaturas como administradora: reatribua as concessões antes.",
+  horarios:
+    "Ainda há horários futuros com esta pessoa, e o prazo do pedido não venceu: o estabelecimento precisa remanejar.",
+  horarios_vencido:
+    "Apareceram horários futuros com esta pessoa. Atualize a página e confirme de novo.",
+  pagamento:
+    "Há pagamento que não volta sozinho ao cliente. Atualize a página para ver qual é e como destravar.",
   nao_encontrado: "Pedido não encontrado.",
 };
 
@@ -169,6 +211,7 @@ export const platformConcluirPedidoDeExclusao = createServerFn({ method: "POST" 
       // a auditoria é gravada pela própria função, na mesma transação
       _ator: context.userId,
       _ator_email: (context.claims as { email?: string } | null)?.email ?? null,
+      _cancelar_horarios: data.cancelarHorarios,
     };
 
     // LGPD (migração 20261124002010, itens 8 e 10): as fotos de perfil ficam no

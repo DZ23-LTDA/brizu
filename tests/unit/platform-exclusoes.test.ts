@@ -250,12 +250,18 @@ describe("platform: pedidos de exclusão", () => {
           _pedido_id: ID,
           _ator: "admin-1",
           _ator_email: "admin@brizu.com.br",
+          _cancelar_horarios: false,
           _so_conferir: true,
         },
       },
       {
         nome: "concluir_pedido_de_exclusao",
-        args: { _pedido_id: ID, _ator: "admin-1", _ator_email: "admin@brizu.com.br" },
+        args: {
+          _pedido_id: ID,
+          _ator: "admin-1",
+          _ator_email: "admin@brizu.com.br",
+          _cancelar_horarios: false,
+        },
       },
     ]);
     // o servidor não grava nada por fora: a função do banco faz tudo na mesma transação

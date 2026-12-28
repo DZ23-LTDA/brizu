@@ -76,9 +76,22 @@ export function cancelamentoDeHorario(entrada: {
   nome?: string | null;
   loja?: string | null;
   quando?: string | null;
+  /** o valor pago ficou para o estabelecimento devolver; telefone já no formato da tela */
+  devolucao?: { telefone: string | null };
+  /** false no e-mail, que não chega ao atendimento do estabelecimento */
+  aceitaResposta?: boolean;
 }): string {
   const quando = entrada.quando ? ` para ${entrada.quando}` : "";
-  return `${saudacao(entrada.nome, ",")} seu agendamento ${noLugar(entrada.loja)}${quando} foi cancelado. Para marcar outro horário, responda esta mensagem.`;
+  const frases = [
+    `${saudacao(entrada.nome, ",")} seu agendamento ${noLugar(entrada.loja)}${quando} foi cancelado.`,
+  ];
+  if (entrada.devolucao) {
+    frases.push("O estabelecimento precisa devolver o valor que você pagou.");
+    if (entrada.devolucao.telefone) frases.push(`Fale com ele: ${entrada.devolucao.telefone}.`);
+  }
+  if (entrada.aceitaResposta !== false)
+    frases.push("Para marcar outro horário, responda esta mensagem.");
+  return frases.join(" ");
 }
 
 export function ofertaDeVaga(entrada: {

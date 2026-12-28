@@ -20,6 +20,9 @@ import { avisoDoFuso } from "@/lib/loja/fuso-da-loja";
 import { OutboxDeliveryUncertainError } from "./delivery-uncertain.server";
 import { entregarCampanha } from "./campanha-whatsapp.server";
 import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/comum/phone";
+import { formatPhone } from "@/lib/comum/format";
+import { telefoneBrasileiro } from "@/lib/loja/contato-loja";
+import { avisarCancelamentoPorEmail } from "@/lib/avisos/email-de-cancelamento.server";
 import { origemDoSite } from "@/lib/config/publico";
 import { comCodigoEscondido } from "@/lib/link-do-horario.server";
 import { linhaDeNovoParaMensagem } from "@/lib/link-de-agendamento.server";
@@ -537,6 +540,9 @@ registerChannelHandler("whatsapp", async (event) => {
     starts_at?: string;
     /** Novo status em APPOINTMENT_STATUS_CHANGED — decide a mensagem. */
     status?: string;
+    /** 20261124003521: o horário caiu porque o profissional saiu, e o valor pago ficou para o estabelecimento devolver */
+    saida_da_equipe?: boolean;
+    devolucao_com_a_loja?: boolean;
     conversation_id?: string;
     message_id?: string;
     text?: string;
@@ -640,11 +646,42 @@ registerChannelHandler("whatsapp", async (event) => {
     .maybeSingle();
   if (clientError) throw new Error("whatsapp_client_read_failed");
 
+  // a hora da mensagem é a da loja. Nada foi enviado ainda: sem o fuso, a fila tenta de novo
+  const { data: loja, error: erroLoja } = await supabaseAdmin
+    .from("shops")
+    .select("name, timezone, phone")
+    .eq("id", event.tenant_id)
+    .maybeSingle();
+  if (erroLoja || !loja?.timezone) throw new Error("whatsapp_shop_read_failed");
+  const quando = payload.starts_at
+    ? formatDateTimeLocal(payload.starts_at, loja.timezone) +
+      avisoDoFuso(payload.starts_at, loja.timezone)
+    : "";
+
+  // o profissional saiu (20261124003521): quem o WhatsApp não alcança recebe a mesma informação por e-mail
+  const numeroDaLoja = payload.devolucao_com_a_loja ? telefoneBrasileiro(loja.phone) : null;
+  const devolucao = payload.devolucao_com_a_loja
+    ? { telefone: numeroDaLoja ? formatPhone(numeroDaLoja.slice(2)) : null }
+    : undefined;
+  const avisarPorEmail = async () =>
+    payload.saida_da_equipe !== true || payload.appointment_id === undefined
+      ? "nao_se_aplica"
+      : avisarCancelamentoPorEmail({
+          appointmentId: payload.appointment_id,
+          loja: loja.name ?? "empresa",
+          quando,
+          devolucao,
+          chave: event.event_id,
+        });
+
   // a ficha guarda a forma nacional (F23, 20261124002390): o 55 é posto no
   // envio; ficha fora do padrão não recebe e o motivo fica registrado
   const telefoneDaFicha = (client as { phone: string | null } | null)?.phone;
   const phone = paraEnvioWhatsApp(telefoneDaFicha);
   if (!phone) {
+    const porEmail = await avisarPorEmail();
+    if (porEmail === "falhou") throw new Error("cancelamento_email_delivery_failed");
+    if (porEmail === "enviado") return;
     if (telefoneDaFicha) {
       logEvent("whatsapp_skipped_phone", {
         event_type: event.event_type,
@@ -653,18 +690,6 @@ registerChannelHandler("whatsapp", async (event) => {
     }
     return;
   }
-
-  // a hora da mensagem é a da loja. Nada foi enviado ainda: sem o fuso, a fila tenta de novo
-  const { data: loja, error: erroLoja } = await supabaseAdmin
-    .from("shops")
-    .select("name, timezone")
-    .eq("id", event.tenant_id)
-    .maybeSingle();
-  if (erroLoja || !loja?.timezone) throw new Error("whatsapp_shop_read_failed");
-  const quando = payload.starts_at
-    ? formatDateTimeLocal(payload.starts_at, loja.timezone) +
-      avisoDoFuso(payload.starts_at, loja.timezone)
-    : "";
 
   // mudança de status pela equipe (enfileirada pelo gatilho, migração 001510):
   // texto completo com o nome do cliente e da loja; os demais eventos usam o modelo curto
@@ -676,7 +701,7 @@ registerChannelHandler("whatsapp", async (event) => {
       const deNovo = await linhaDeNovoDoAgendamento(event.tenant_id, payload.appointment_id);
       text = confirmacaoDeHorario({ nome, loja: nomeLoja, quando, deNovo });
     } else if (payload.status === "canceled") {
-      text = cancelamentoDeHorario({ nome, loja: nomeLoja, quando });
+      text = cancelamentoDeHorario({ nome, loja: nomeLoja, quando, devolucao });
     }
     // outro status mantém o modelo curto (que devolve null quando não se avisa)
   }
@@ -700,14 +725,22 @@ registerChannelHandler("whatsapp", async (event) => {
     return;
   }
   const { sendText } = await import("@/lib/atendimento/whatsapp-hub.server");
-  const result = await sendText({
-    to: phone,
-    text,
-    shopId: payload.shop_id,
-    externalId: event.event_id,
-    deliveryRetries: 0,
-    finalidade: OPERACIONAL,
-  });
+  let result: Awaited<ReturnType<typeof sendText>>;
+  try {
+    result = await sendText({
+      to: phone,
+      text,
+      shopId: payload.shop_id,
+      externalId: event.event_id,
+      deliveryRetries: 0,
+      finalidade: OPERACIONAL,
+    });
+  } catch (erro) {
+    // desfecho incerto pode ter chegado: aí não se avisa duas vezes
+    if (!(erro instanceof OutboxDeliveryUncertainError) && (await avisarPorEmail()) === "enviado")
+      return;
+    throw erro;
+  }
   if (result.status !== "sent")
     throw new OutboxDeliveryUncertainError("whatsapp_delivery_receipt_missing");
   if (

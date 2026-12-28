@@ -61,6 +61,7 @@ const falha = (extra: Record<string, unknown> = {}) => ({
   fora_do_livro_cents: 0,
   pode_devolver: true,
   contestacao: null,
+  precisa_voltar: false,
   ...extra,
 });
 const leituras = () => m.rpcs.filter(([n]) => n === "brizu_devolucoes_que_falharam").length;
@@ -143,6 +144,15 @@ describe("aviso de devolução que falhou", () => {
     render(<DevolucoesQueFalharam shopId="loja-a" fuso="America/Sao_Paulo" />);
     expect(await screen.findByText(/Só a pessoa responsável pelo estabelecimento/)).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("o profissional saiu e o horário caiu: só dá para devolver, e a tela diz por quê", async () => {
+    m.falhas = { data: [falha({ precisa_voltar: true, fora_do_livro_cents: 2000 })], error: null };
+    render(<DevolucoesQueFalharam shopId="loja-a" fuso="America/Sao_Paulo" />);
+    expect(await screen.findByText(/O cliente não cancelou este horário/)).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Estornar" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Ficar com o valor/ })).toBeNull();
+    expect(screen.queryByText(/se ficar com o valor/)).toBeNull();
   });
 
   it("contestação aberta: explica por que não dá para decidir agora, sem botão", async () => {

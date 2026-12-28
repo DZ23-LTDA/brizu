@@ -47,7 +47,7 @@ export function CartaoSairDaEquipe({ tela }: { tela: ContextKind }) {
         aberto={perguntando}
         onFechar={() => setPerguntando(false)}
         titulo={`Sair da equipe de ${shop.name}?`}
-        descricao="Você perde o acesso agora, e o Google Agenda ligado a este trabalho é desligado. Seus horários já marcados continuam na agenda do estabelecimento: combine com a gestão quem vai atender. Para voltar, você precisa de um novo convite."
+        descricao="Você perde o acesso agora, e o Google Agenda ligado a este trabalho é desligado. Seus horários já marcados continuam na agenda do estabelecimento: combine com a gestão quem vai atender. Para voltar, você precisa de um novo convite. Seu nome continua no histórico deste estabelecimento, nos atendimentos e nas comissões. Ele só sai de lá se você excluir a sua conta no Brizu."
         rotuloConfirmar="Sair da equipe"
         onConfirmar={() => sair(shop.id)}
       />

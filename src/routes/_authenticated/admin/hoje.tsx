@@ -52,6 +52,7 @@ import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-
 import { TEXTOS_DO_PAGO } from "@/lib/financeiro/pago-no-cancelamento";
 import { FaltasSemRegistro } from "@/components/agenda/faltas-sem-registro";
 import { ContestacoesDePagamento } from "@/components/agenda/contestacoes-de-pagamento";
+import { SaidasPedidas } from "@/components/admin/saidas-pedidas";
 import { DevolucoesQueFalharam } from "@/components/agenda/devolucoes-que-falharam";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { AVISO_SESSAO_VENCIDA, mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
@@ -291,6 +292,7 @@ function TodayOperationalPage() {
       <FaltasSemRegistro shopId={shop?.id ?? null} fuso={fuso} atualizacao={appts} />
       <DevolucoesQueFalharam shopId={shop?.id ?? null} fuso={fuso} atualizacao={appts} />
       <ContestacoesDePagamento shopId={shop?.id ?? null} fuso={fuso} atualizacao={appts} />
+      {shop && <SaidasPedidas shopId={shop.id} fuso={fuso} />}
 
       {falhou ? (
         <AvisoDeErro

@@ -4,10 +4,12 @@ import { Loader2, Building2, Scissors, User, Shield, ChevronRight } from "lucide
 import { useAuth } from "@/hooks/use-auth";
 import { useUserContexts } from "@/hooks/use-contexts";
 import type { UserContext } from "@/lib/loja/active-context";
+import { lerBuscaDoContexto, linkParaATelaDaLoja } from "@/lib/loja/link-para-a-tela";
 import { Card } from "@/components/ui/card";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 
 export const Route = createFileRoute("/escolher-contexto")({
+  validateSearch: lerBuscaDoContexto,
   head: () => privatePageMeta("Escolher contexto — Brizu"),
   component: ChooseContextPage,
 });
@@ -29,27 +31,37 @@ function ChooseContextPage() {
   const navigate = useNavigate();
   const { user, loading: authLoading } = useAuth();
   const { contexts, setActive, loading } = useUserContexts();
+  const { loja, tela } = Route.useSearch();
+  // veio de um aviso: o estabelecimento já está escolhido. Quem não é mais da equipe dele escolhe como sempre
+  const doAviso = loja ? contexts.find((c) => c.kind === "admin" && c.shopId === loja) : undefined;
 
   useEffect(() => {
-    if (!authLoading && !user) navigate({ to: "/login" });
-  }, [authLoading, user, navigate]);
+    if (authLoading || user) return;
+    navigate({
+      to: "/login",
+      search: loja && tela ? { redirect: linkParaATelaDaLoja(loja, tela) } : {},
+    });
+  }, [authLoading, user, navigate, loja, tela]);
 
   // Single context → skip the chooser entirely.
   useEffect(() => {
     if (loading) return;
-    if (contexts.length === 1) {
+    if (doAviso) {
+      setActive(doAviso.key);
+      navigate({ to: `/admin/${tela}`, replace: true });
+    } else if (contexts.length === 1) {
       const only = contexts[0];
       setActive(only.key);
       navigate({ to: only.path, replace: true });
     }
-  }, [loading, contexts, setActive, navigate]);
+  }, [loading, contexts, doAviso, tela, setActive, navigate]);
 
   function pick(ctx: UserContext) {
     setActive(ctx.key);
     navigate({ to: ctx.path });
   }
 
-  if (loading || authLoading || !user) {
+  if (loading || authLoading || !user || doAviso) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />

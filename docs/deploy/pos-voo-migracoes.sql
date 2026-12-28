@@ -1292,9 +1292,26 @@ select case when funcao and versoes = 1 and tabela_fechada and na_gaveta and nao
 select case when comissoes and gorjetas then 'ok: o profissional leva só as próprias comissões e gorjetas'
             else ('BLOQUEADOR 003511: comissoes=' || comissoes || ', gorjetas=' || gorjetas)::int::text end as resultado
   from (
-    select p.prosrc ~ 'FROM public\.commissions AS k((?!SELECT).)*WHERE pr\.user_id = _user_id' as comissoes,
-           p.prosrc ~ 'FROM private\.brizu_gorjetas AS g((?!SELECT).)*WHERE pr\.user_id = _user_id' as gorjetas
+    select p.prosrc ~ 'FROM public\.commissions AS k((?!SELECT).)*WHERE pr\.(user_id = _user_id|id IN \(SELECT private\.brizu_fichas_da_conta\(_user_id\)\))' as comissoes,
+           p.prosrc ~ 'FROM private\.brizu_gorjetas AS g((?!SELECT).)*WHERE pr\.(user_id = _user_id|id IN \(SELECT private\.brizu_fichas_da_conta\(_user_id\)\))' as gorjetas
       from pg_proc p where p.oid = 'public.exportar_dados_do_titular(uuid, text, text)'::regprocedure
+  ) t;
+
+-- 260) TRAVA: os dados de quem excluiu a conta (20261124003521, roteiro item 1.260). Dá ERRO se um gatilho falta, se alguém além do
+--      banco alcança uma tabela à parte, ou se a conclusão não apaga os dados do profissional. Tudo certo = uma linha "ok".
+select case when gatilhos = 3 and abertas = 0 and apaga
+            then 'ok: guarda do nome ' || case when ligada then 'LIGADA (confira o prazo decidido)' else 'desligada, prazo por decidir' end
+            else ('BLOQUEADOR 003521: gatilhos=' || gatilhos || ', tabelas abertas=' || abertas || ', apaga=' || apaga)::int::text end as resultado
+  from (
+    select (select count(*) from pg_trigger t where not t.tgisinternal and t.tgenabled = 'O'
+              and t.tgname in ('zz_lembrar_de_quem_era', 'brizu_quem_saiu_nao_recebe_horario', 'brizu_quem_saiu_nao_volta_na_ficha')) as gatilhos,
+           (select count(*) from unnest(array['brizu_nomes_de_quem_saiu', 'brizu_guarda_do_nome', 'brizu_saidas_da_ficha',
+                                              'brizu_cancelados_na_saida', 'brizu_avisos_de_saida']) as tabela
+             cross join unnest(array['anon', 'authenticated', 'service_role']) as papel
+             where has_table_privilege(papel, 'private.' || tabela, 'SELECT, INSERT, UPDATE, DELETE')) as abertas,
+           (select p.prosrc ~ 'brizu_tirar_dados_do_profissional' from pg_proc p
+             where p.oid = 'public.concluir_pedido_de_exclusao(uuid, uuid, text, boolean, boolean)'::regprocedure) as apaga,
+           (select g.ligada from private.brizu_guarda_do_nome g) as ligada
   ) t;
 
 -- 109) TRAVA: o teste grátis é um só por responsável (20261124003340). Dá ERRO e mostra o que falta: gatilho, segredo que

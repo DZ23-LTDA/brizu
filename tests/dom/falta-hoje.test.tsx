@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -70,10 +71,11 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     // o histórico do atendimento só é lido quando alguém abre "Ver histórico"
     rpc: (nome: string, args: unknown) => {
-      // o aviso de devolução que falhou e o de contestação têm os testes deles
+      // os avisos de devolução que falhou, de contestação e de quem pediu para sair têm os testes deles
       if (
         nome === "brizu_devolucoes_que_falharam" ||
         nome === "brizu_contestacoes_da_loja" ||
+        nome === "brizu_saidas_da_equipe" ||
         nome === "brizu_saldo_negativo_da_loja"
       )
         return Promise.resolve({ data: [], error: null });
@@ -147,6 +149,11 @@ const liberado = (caixa: HTMLElement) =>
     ).toBe(false),
   );
 
+/** o app tem o provedor na raiz: o aviso de quem pediu para sair o usa */
+function Consultas({ children }: { children: ReactNode }) {
+  return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
+}
+
 beforeEach(() => {
   // sem valor pago online, salvo quando o teste disser
   mocks.pago.mockReset().mockResolvedValue({ ok: true, pago: null });
@@ -179,7 +186,7 @@ afterEach(cleanup);
 
 async function abrirConfirmacao() {
   const Tela = mocks.componente!;
-  render(<Tela />);
+  render(<Tela />, { wrapper: Consultas });
   // falta e cancelar ficam no "⋯" do cartão (tabela única das ações); o menu abre pelo teclado
   fireEvent.keyDown(await screen.findByRole("button", { name: /^mais ações de ana/i }), {
     key: "Enter",
@@ -191,7 +198,7 @@ async function abrirConfirmacao() {
 describe("Hoje: histórico do atendimento sob demanda", () => {
   it("fechado por padrão (nenhuma leitura); ao abrir lê só aquele atendimento e mostra quem fez; fechar esconde", async () => {
     const Tela = mocks.componente!;
-    render(<Tela />);
+    render(<Tela />, { wrapper: Consultas });
     const abrir = await screen.findByRole("button", { name: /Ver histórico de Ana/ });
     expect(abrir.getAttribute("aria-expanded")).toBe("false");
     expect(mocks.rpcs).toEqual([]);
@@ -221,7 +228,7 @@ describe("Hoje: marcar falta", () => {
 
   it("botão de cancelar também tem rótulo (F28)", async () => {
     const Tela = mocks.componente!;
-    render(<Tela />);
+    render(<Tela />, { wrapper: Consultas });
     fireEvent.keyDown(await screen.findByRole("button", { name: /^mais ações de ana/i }), {
       key: "Enter",
     });
@@ -325,7 +332,7 @@ describe("Hoje: marcar falta", () => {
 describe("Hoje: chegada (check-in) pela função do banco", () => {
   it("'Chegou' chama o check-in da equipe com a loja e o id (sem UPDATE pelo navegador)", async () => {
     const Tela = mocks.componente!;
-    render(<Tela />);
+    render(<Tela />, { wrapper: Consultas });
     const chegou = await screen.findByRole("button", { name: /chegou/i }, { timeout: 4000 });
     await act(async () => {
       fireEvent.click(chegou);
@@ -341,7 +348,7 @@ describe("Hoje: chegada (check-in) pela função do banco", () => {
   it("atendimento em falta: explica que a gerência desfaz a falta antes", async () => {
     mocks.checkin.mockResolvedValue({ ok: false, code: "EM_FALTA" });
     const Tela = mocks.componente!;
-    render(<Tela />);
+    render(<Tela />, { wrapper: Consultas });
     const chegou = await screen.findByRole("button", { name: /chegou/i }, { timeout: 4000 });
     await act(async () => {
       fireEvent.click(chegou);
@@ -354,7 +361,7 @@ describe("Hoje: chegada (check-in) pela função do banco", () => {
   it("loja em modo leitura: diz que o plano venceu", async () => {
     mocks.checkin.mockResolvedValue({ ok: false, code: "LOJA_SOMENTE_LEITURA" });
     const Tela = mocks.componente!;
-    render(<Tela />);
+    render(<Tela />, { wrapper: Consultas });
     const chegou = await screen.findByRole("button", { name: /chegou/i }, { timeout: 4000 });
     await act(async () => {
       fireEvent.click(chegou);
@@ -380,7 +387,7 @@ describe("Hoje: o dia é o da loja e vira à meia-noite", () => {
 
   it("lê e mostra o dia da loja, e vira sozinho até 10 s depois da meia-noite", async () => {
     const Tela = mocks.componente!;
-    render(<Tela />);
+    render(<Tela />, { wrapper: Consultas });
     await passar(0);
     expect(screen.getByText(/14 de dezembro/)).toBeTruthy();
     expect(mocks.filtros).toEqual([
@@ -399,7 +406,7 @@ describe("Hoje: o dia é o da loja e vira à meia-noite", () => {
 
   it("se a leitura do dia novo falha, a lista de ontem não fica sob a data nova", async () => {
     const Tela = mocks.componente!;
-    render(<Tela />);
+    render(<Tela />, { wrapper: Consultas });
     await passar(0);
     expect(screen.getByRole("heading", { name: "Ana" })).toBeTruthy();
 
@@ -416,7 +423,7 @@ describe("Hoje: leitura que falha nunca vira agenda livre", () => {
   it("falha na primeira leitura: aviso com Tentar de novo, sem 'Sua agenda está livre'; tentar de novo carrega", async () => {
     mocks.falharLeitura = true;
     const Tela = mocks.componente!;
-    render(<Tela />);
+    render(<Tela />, { wrapper: Consultas });
     const aviso = await screen.findByRole("alert");
     expect(aviso.textContent).toMatch(/Não foi possível carregar os agendamentos de hoje/);
     expect(screen.queryByText(/agenda está livre/)).toBeNull();
@@ -433,13 +440,13 @@ describe("Hoje: leitura que falha nunca vira agenda livre", () => {
     mocks.falharLeitura = true;
     mocks.erroDaLeitura = { message: "JWT expired" };
     const Tela = mocks.componente!;
-    render(<Tela />);
+    render(<Tela />, { wrapper: Consultas });
     expect((await screen.findByRole("alert")).textContent).toMatch(/Entre de novo/);
   });
 
   it("releitura que falha mantém a lista e avisa que pode estar desatualizada", async () => {
     const Tela = mocks.componente!;
-    render(<Tela />);
+    render(<Tela />, { wrapper: Consultas });
     expect(await screen.findByRole("heading", { name: "Ana" })).toBeTruthy();
     mocks.falharLeitura = true;
     await act(async () => {
@@ -453,7 +460,7 @@ describe("Hoje: leitura que falha nunca vira agenda livre", () => {
 describe("Hoje: cancelar pede confirmação", () => {
   async function pedir() {
     const Tela = mocks.componente!;
-    render(<Tela />);
+    render(<Tela />, { wrapper: Consultas });
     fireEvent.keyDown(await screen.findByRole("button", { name: /^mais ações de ana/i }), {
       key: "Enter",
     });
@@ -529,7 +536,7 @@ describe("Hoje: abrir a comanda do atendimento", () => {
     mocks.navegar.mockReset();
     mocks.respostaDaComanda = resposta;
     const Tela = mocks.componente!;
-    render(<Tela />);
+    render(<Tela />, { wrapper: Consultas });
     const botao = await screen.findByRole("button", { name: /^Abrir comanda de Ana às/ });
     await act(async () => {
       fireEvent.click(botao);
@@ -596,7 +603,7 @@ describe("Hoje no fuso da loja", () => {
 
   it("o dia, a hora do cartão e a hora dos botões são os de Manaus", async () => {
     const Tela = mocks.componente!;
-    render(<Tela />);
+    render(<Tela />, { wrapper: Consultas });
     expect(await screen.findByText("23:45")).toBeInTheDocument();
     expect(screen.getByText(/segunda-feira, 30 de novembro/i)).toBeInTheDocument();
     expect(mocks.filtros).toEqual([
@@ -615,7 +622,7 @@ describe("Hoje no fuso da loja", () => {
     ["cancelamento", /cancelar o atendimento de ana às 23:45/i],
   ])("a confirmação de %s diz a hora de Manaus", async (_acao, item) => {
     const Tela = mocks.componente!;
-    render(<Tela />);
+    render(<Tela />, { wrapper: Consultas });
     fireEvent.keyDown(await screen.findByRole("button", { name: /^mais ações de ana/i }), {
       key: "Enter",
     });
@@ -628,14 +635,14 @@ describe("Hoje no fuso da loja", () => {
   it("a falta sem registro mostra o dia e a hora de Manaus", async () => {
     mocks.faltas = [{ id: "f-1", starts_at: "2026-12-01T03:15:00.000Z", cliente: "Caio" }];
     const Tela = mocks.componente!;
-    render(<Tela />);
+    render(<Tela />, { wrapper: Consultas });
     fireEvent.click(await screen.findByRole("button", { name: /ver falta/i }));
     expect(screen.getAllByText(/Caio em 30\/11\/2026 às 23:15/).length).toBeGreaterThan(0);
   });
 
   it("vira o dia à meia-noite de Manaus, não à de Brasília", async () => {
     const Tela = mocks.componente!;
-    render(<Tela />);
+    render(<Tela />, { wrapper: Consultas });
     await screen.findByText("23:45");
     mocks.filtros = [];
     await act(async () => {
@@ -656,7 +663,7 @@ describe("Hoje no fuso da loja", () => {
       error: null,
     };
     const Tela = mocks.componente!;
-    render(<Tela />);
+    render(<Tela />, { wrapper: Consultas });
     fireEvent.click(await screen.findByRole("button", { name: /^Abrir comanda de Ana às/ }));
     const janela = await screen.findByRole("dialog", { name: "Qual foi o valor final?" });
     expect(within(janela).getByText(/Ana às 23:45 \(Corte\)/)).toBeInTheDocument();
@@ -665,7 +672,7 @@ describe("Hoje no fuso da loja", () => {
   it("a loja que chega depois da tela traz o próprio dia, e nada é lido antes dela", async () => {
     mocks.loja = null;
     const Tela = mocks.componente!;
-    const tela = render(<Tela />);
+    const tela = render(<Tela />, { wrapper: Consultas });
     expect(mocks.filtros).toEqual([]);
     mocks.loja = { id: "loja-a", timezone: "America/Manaus" };
     tela.rerender(<Tela />);

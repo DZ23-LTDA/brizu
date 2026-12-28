@@ -18,6 +18,8 @@ import { Badge } from "@/components/ui/badge";
 import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { DescricaoDeDesativar } from "@/components/admin/descricao-de-desativar";
+import { relogioDaLoja } from "@/lib/shop-clock";
+import { SaidasPedidas } from "@/components/admin/saidas-pedidas";
 import { GoogleDeQuemSaiu } from "@/components/admin/google-de-quem-saiu";
 import { AcessoDoProfissional } from "@/components/admin/acesso-do-profissional";
 import { ProfessionalGoogleCalendar } from "@/components/admin/professional-google-calendar";
@@ -292,6 +294,7 @@ function ProfessionalsPage() {
         </Dialog>
       </div>
 
+      {shop && <SaidasPedidas shopId={shop.id} fuso={relogioDaLoja(shop)} />}
       {donaOuSocia && shop && <GoogleDeQuemSaiu shopId={shop.id} />}
 
       {loading || lendoLoja ? (

@@ -197,6 +197,8 @@ SELECT pg_temp.trocar('public.y()', 'select 1', 'select 1, 2');`;
 
     it.each([
       ["public.brizu_vender_pacote", "_formas jsonb"],
+      ["public.concluir_pedido_de_exclusao", "_cancelar_horarios boolean"],
+      ["public.brizu_devolucoes_que_falharam", "precisa_voltar boolean"],
     ])("remonta %s, que mudou de assinatura ou de retorno por trecho", (nome, novo) => {
       expect(funcao(nome).match(/create\s+(?:or\s+replace\s+)?function/gi)).toHaveLength(1);
       expect(funcao(nome)).toContain(novo);

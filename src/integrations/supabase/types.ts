@@ -17488,6 +17488,13 @@ export type Database = {
           professional_id: string
         }[]
       }
+      brizu_o_que_segura_a_saida: { Args: { _pedidos: string[] }; Returns: Json }
+      brizu_saidas_da_equipe: { Args: { _shop_id: string }; Returns: Json }
+      brizu_pegar_avisos_de_saida: { Args: { _limite?: number }; Returns: Json }
+      brizu_aviso_de_saida_enviado: {
+        Args: { _momento: string; _pedido_id: string; _shop_id: string; _user_id: string }
+        Returns: undefined
+      }
       brizu_limpar_baldes_vencidos: {
         Args: Record<PropertyKey, never>
         Returns: number
@@ -18349,6 +18356,7 @@ export type Database = {
           inicio: string | null
           pagamento_id: string
           pode_devolver: boolean
+          precisa_voltar: boolean
           situacao: string | null
           valor_cents: number
         }[]
@@ -19287,6 +19295,7 @@ export type Database = {
         Args: {
           _ator: string
           _ator_email?: string
+          _cancelar_horarios?: boolean
           _pedido_id: string
           _so_conferir?: boolean
         }

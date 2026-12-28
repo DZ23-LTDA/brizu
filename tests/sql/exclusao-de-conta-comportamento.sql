@@ -69,8 +69,8 @@ BEGIN
   -- assinaturas com _so_conferir (migração 20261124002010)
   IF has_function_privilege('anon', 'public.excluir_conta_de_cliente(uuid,uuid,boolean)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.excluir_conta_de_cliente(uuid,uuid,boolean)', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.concluir_pedido_de_exclusao(uuid,uuid,text,boolean)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.concluir_pedido_de_exclusao(uuid,uuid,text,boolean)', 'EXECUTE') THEN
+     OR has_function_privilege('anon', 'public.concluir_pedido_de_exclusao(uuid,uuid,text,boolean,boolean)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.concluir_pedido_de_exclusao(uuid,uuid,text,boolean,boolean)', 'EXECUTE') THEN
     RAISE EXCEPTION 'as funções que apagam conta não podem ser executáveis por anon/authenticated';
   END IF;
 END $$;

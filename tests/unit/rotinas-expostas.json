@@ -600,6 +600,13 @@
       "arquivo": "src/lib/loja/fora-do-ar.ts"
     }
   },
+  "brizu_saidas_da_equipe": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/saidas-pedidas.tsx"
+    }
+  },
   "brizu_google_sem_acesso": {
     "papeis": ["authenticated"],
     "chamador": {

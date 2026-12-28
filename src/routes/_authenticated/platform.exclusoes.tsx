@@ -18,6 +18,15 @@ import {
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { formatDateBR } from "@/lib/comum/format";
+import { formatarReais } from "@/lib/financeiro/pagamento-agendamento";
+import {
+  avisoDeCancelamento,
+  COMO_DESTRAVAR,
+  horariosFuturos,
+  podeConcluir,
+  type OQueSegura,
+} from "@/lib/plataforma/o-que-segura-a-saida";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
 export const Route = createFileRoute("/_authenticated/platform/exclusoes")({
@@ -25,6 +34,36 @@ export const Route = createFileRoute("/_authenticated/platform/exclusoes")({
 });
 
 type Acao = "concluir" | "cancelar";
+
+function OQueFalta({ segura: s }: { segura: OQueSegura }) {
+  if (s.horarios === 0) return null;
+  if (s.presos.length === 0)
+    return (
+      <p className="w-full text-sm text-muted-foreground">
+        {s.vencido
+          ? `${horariosFuturos(s.horarios)} com esta pessoa. Concluir cancela, ${s.horarios === 1 ? "avisa o cliente" : "avisa os clientes"} e devolve o que foi pago pelo app.`
+          : `${horariosFuturos(s.horarios)} com esta pessoa. O estabelecimento tem até ${formatDateBR(s.prazo, "America/Sao_Paulo")} (horário de Brasília) para remanejar.`}
+      </p>
+    );
+  return (
+    <div className="w-full space-y-1 text-sm">
+      <p className="font-medium">Pagamento que não volta sozinho ao cliente:</p>
+      <ul className="list-disc space-y-1 pl-5">
+        {s.presos.map((p) => (
+          <li key={p.pagamentoId}>
+            {p.loja}, {p.inicio}, {formatarReais(p.valorCents)}: {COMO_DESTRAVAR[p.motivo]}
+          </li>
+        ))}
+      </ul>
+      <p className="text-muted-foreground">
+        Para destravar, peça à gestão do estabelecimento para passar o horário a outro profissional,
+        ou cancelá-lo pela agenda e acertar o valor com o cliente. Depois, volte aqui e conclua.
+        {podeConcluir(s) &&
+          " Se o estabelecimento não responder, você pode concluir: o valor fica pendente para ele devolver."}
+      </p>
+    </div>
+  );
+}
 
 function PlatformExclusoesPage() {
   const listar = useServerFn(platformListarPedidosDeExclusao);
@@ -48,7 +87,7 @@ function PlatformExclusoesPage() {
     void carregar();
   }, [carregar]);
 
-  async function agir(acao: Acao, id: string, email: string | null) {
+  async function agir(acao: Acao, { id, email, segura }: PedidoDeExclusao) {
     let referencia = "";
     let confirmacao = "";
     if (acao === "concluir") {
@@ -57,7 +96,7 @@ function PlatformExclusoesPage() {
       confirmacao =
         window
           .prompt(
-            `Concluir APAGA a conta definitivamente (equipe, papéis, perfil e sessões saem junto). Para confirmar, digite ${email ? "o e-mail da conta" : "EXCLUIR"}:`,
+            `Concluir APAGA a conta definitivamente (equipe, papéis, perfil e sessões saem junto). ${avisoDeCancelamento(segura)}Para confirmar, digite ${email ? "o e-mail da conta" : "EXCLUIR"}:`,
           )
           ?.trim()
           .toLowerCase() ?? "";
@@ -84,7 +123,9 @@ function PlatformExclusoesPage() {
       const r: ResultadoAcao =
         acao === "cancelar"
           ? await cancelar({ data: { id, referencia } })
-          : await concluir({ data: { id, confirmacao } });
+          : await concluir({
+              data: { id, confirmacao, cancelarHorarios: segura.horarios > 0 },
+            });
       if (r.mudou) toast.success(acao === "cancelar" ? "Pedido cancelado." : "Pedido concluído.");
       else toast.info(`Nada mudou: o pedido já está "${r.status}".`);
     } catch (e) {
@@ -104,8 +145,8 @@ function PlatformExclusoesPage() {
     <Button
       size="sm"
       variant={variant}
-      disabled={emAndamento !== null}
-      onClick={() => agir(acao, p.id, p.email)}
+      disabled={emAndamento !== null || (acao === "concluir" && !podeConcluir(p.segura))}
+      onClick={() => agir(acao, p)}
     >
       {emAndamento === `${acao}:${p.id}` && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
       {rotulo}
@@ -152,6 +193,7 @@ function PlatformExclusoesPage() {
               )}
               {botao("cancelar", p, "Cancelar pedido", "ghost")}
               {botao("concluir", p, "Concluir (apaga a conta)", "destructive")}
+              <OQueFalta segura={p.segura} />
             </Card>
           ))}
         </div>

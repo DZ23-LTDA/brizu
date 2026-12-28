@@ -1,7 +1,7 @@
 -- As comissões do profissional em "Baixar meus dados" (migração 20261124003511), no banco EM VIGOR:
 --   1) sai cada comissão dele, nos dois estabelecimentos, com valor em centavos, situação e datas;
 --   2) não sai a do colega, nem o cliente, o atendimento ou o pacote;
---   3) quem não é profissional recebe a lista vazia; cadastro desligado da conta não sai para ninguém.
+--   3) quem não é profissional recebe a lista vazia; quem saiu da equipe ainda leva, até a ficha passar a outra conta.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste: npm run test:db-local
 BEGIN;
 DO $$
@@ -59,8 +59,16 @@ BEGIN
   SET LOCAL ROLE service_role;
   v := public.exportar_dados_do_titular(v_ana, '203.0.113.9', 'teste/1.0');
   RESET ROLE;
+  IF jsonb_array_length(jsonb_path_query_first(v, '$.**.comissoes')) <> 3 THEN
+    RAISE EXCEPTION '3) quem saiu da equipe ainda leva as comissões da ficha que era dela (20261124003521)';
+  END IF;
+  INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja2, v_bia, 'professional');
+  UPDATE public.professionals SET user_id = v_bia WHERE id = v_pa2;
+  SET LOCAL ROLE service_role;
+  v := public.exportar_dados_do_titular(v_ana, '203.0.113.9', 'teste/1.0');
+  RESET ROLE;
   IF jsonb_array_length(jsonb_path_query_first(v, '$.**.comissoes')) <> 2 THEN
-    RAISE EXCEPTION '3) o cadastro desligado da conta não deveria sair';
+    RAISE EXCEPTION '3) a ficha que passou a outra conta não sai mais para a Ana';
   END IF;
   RAISE NOTICE 'ok: comissões do profissional em Baixar meus dados';
 END $$;
