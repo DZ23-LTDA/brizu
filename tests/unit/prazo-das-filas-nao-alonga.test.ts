@@ -26,3 +26,16 @@ it("a cópia morta perde o conteúdo no prazo mesmo com outro canal pendente; s�
   )![0];
   expect(doEvento).toContain("'PENDING', 'PROCESSING'");
 });
+
+it("dos identificadores só fica o que tem valor em forma de uuid", () => {
+  const corpo = /FUNCTION private\.brizu_so_ids[\s\S]*?\$\$;/.exec(sql)![0];
+  expect(corpo).toContain("jsonb_typeof(c.value) = 'string'");
+  expect(corpo).toContain("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$");
+});
+
+it("o texto livre da conciliação sai em 12 meses, e ficam quem, quando e a decisão", () => {
+  const trecho = /UPDATE public\.whatsapp_campaign_delivery_reconciliations[^;]*;/.exec(sql)?.[0];
+  expect(trecho).toContain("interval '12 months'");
+  expect(trecho).toContain("provider_reference = NULL");
+  expect(trecho).not.toMatch(/\b(resolved_by|resolution|created_at)\s*=[^=<>]/);
+});

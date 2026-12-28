@@ -2615,7 +2615,8 @@ total do serviço.
 
 `domain_events`, `outbox_events` e `dead_letter_events` passam a ter prazo, pela rotina de hora em hora da 003382: o evento
 sai 90 dias depois do fim do assunto; o envio morto perde o conteúdo aos 30. O que foi citado numa conciliação de campanha
-fica, sem conteúdo.
+fica, sem conteúdo. O texto livre da conciliação sai aos 12 meses; ficam quem, quando e a decisão. Ainda não há tela para
+conciliar: quem chamar a função não escreve nome nem telefone.
 
 - **Ordem:** depois da 003382. Não depende da 003536. Não muda o app.
 - **Depois:** o passo 274 do pós-voo tem de dar "ok".

@@ -63,6 +63,10 @@ SELECT pg_temp.envio(110, 91, 'DEAD_LETTER');
 SELECT pg_temp.envio(112, 31, 'DEAD_LETTER');
 INSERT INTO public.outbox_events (tenant_id, event_id, event_type, aggregate_id, channel, status, payload)
 VALUES (pg_temp.id(10), pg_temp.id(112), 'WHATSAPP_REPLY_REQUESTED', pg_temp.id(112), 'push', 'PENDING', '{}');
+-- identificadores que não são uuid: o número do WhatsApp, texto livre e o id do provedor
+SELECT pg_temp.envio(113, 31, 'DEAD_LETTER');
+UPDATE public.outbox_events SET payload = jsonb_build_object('wa_id', '5561981113535', 'client_id', 'Maria Teste',
+  'message_id', 'wamid.HBgNNTU2MTk4MTExMzUzNQ', 'conversation_id', pg_temp.id(113)) WHERE id = pg_temp.id(5113);
 -- o gatilho da 003369 pode já ter tirado telefone e texto: aqui o que se prova é o descarte
 UPDATE public.outbox_events SET payload = payload || '{"text": "SEGREDO"}', last_error = 'erro com 61981113535'
  WHERE tenant_id = pg_temp.id(10);
@@ -73,6 +77,10 @@ SET LOCAL session_replication_role = replica;
 INSERT INTO public.whatsapp_campaign_delivery_reconciliations
   (shop_id, campaign_id, recipient_id, outbox_event_id, resolution, evidence, resolved_by)
 VALUES (pg_temp.id(10), pg_temp.id(40), pg_temp.id(42), pg_temp.id(5108), 'sent', 'conferido no aparelho', pg_temp.id(1));
+INSERT INTO public.whatsapp_campaign_delivery_reconciliations
+  (shop_id, campaign_id, recipient_id, outbox_event_id, resolution, provider_reference, evidence, resolved_by, created_at)
+VALUES (pg_temp.id(10), pg_temp.id(40), pg_temp.id(42), pg_temp.id(5108), 'sent', 'wamid.HBgNNTU2MTk4',
+  'Falei com Maria no 61981113535', pg_temp.id(1), now() - interval '13 months');
 SET LOCAL session_replication_role = origin;
 
 DO $$
@@ -106,6 +114,14 @@ BEGIN
     AND (SELECT NOT payload ? 'text' AND payload ? 'message_id' FROM public.domain_events WHERE id = pg_temp.id(108))
     AND EXISTS (SELECT 1 FROM public.whatsapp_campaign_delivery_reconciliations WHERE outbox_event_id = pg_temp.id(5108)),
     'o conciliado fica sem conteúdo, com a trilha');
+  PERFORM pg_temp.confere((SELECT payload = jsonb_build_object('conversation_id', pg_temp.id(113))
+    FROM public.outbox_events WHERE id = pg_temp.id(5113)), 'só o que tem forma de uuid sobra');
+  PERFORM pg_temp.confere(EXISTS (SELECT 1 FROM public.whatsapp_campaign_delivery_reconciliations
+     WHERE outbox_event_id = pg_temp.id(5108) AND created_at < now() - interval '12 months' AND provider_reference IS NULL
+       AND evidence = 'texto retirado pelo prazo' AND resolved_by = pg_temp.id(1) AND resolution = 'sent')
+    AND EXISTS (SELECT 1 FROM public.whatsapp_campaign_delivery_reconciliations
+     WHERE outbox_event_id = pg_temp.id(5108) AND evidence = 'conferido no aparelho'),
+    'o texto da conciliação sai em 12 meses; a recente guarda');
   PERFORM pg_temp.confere((SELECT count(*) FROM public.platform_audit_log
     WHERE action = 'lgpd.descarte.fila_parada') = 1, 'o parado vira uma linha só');
 END $$;

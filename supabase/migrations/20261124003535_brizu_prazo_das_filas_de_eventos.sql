@@ -10,6 +10,7 @@
 --   4. evento citado numa conciliação manual de campanha NÃO sai (a chave estrangeira apagaria a trilha junto): perde o
 --      conteúdo no mesmo prazo;
 --   5. envio pendente há mais de 90 dias não some calado: vira linha na trilha da plataforma, só com a contagem.
+--   6. o texto livre da conciliação (evidence e a referência do provedor) sai 12 meses depois dela;
 --
 -- Nada aqui toca private.brizu_anuncios_a_equipe (1.273). Exportação e exclusão da LGPD não leem estas filas.
 -- Desfazer: docs/deploy/rollback/20261124003535-desfaz-prazo-das-filas-de-eventos.sql
@@ -25,14 +26,16 @@ CREATE INDEX IF NOT EXISTS brizu_filas_encerradas_sem_entrega_idx
   ON public.outbox_events ((coalesce(processed_at, claimed_at, created_at)))
   WHERE status IN ('FAILED', 'DEAD_LETTER');
 
--- o conteúdo sai e ficam só os identificadores (chaves terminadas em _id)
+-- o conteúdo sai e ficam só os identificadores: chave terminada em _id E valor em forma de uuid. O wa_id é o próprio
+-- telefone, e o id de mensagem do provedor também carrega o número
 CREATE FUNCTION private.brizu_so_ids(_payload jsonb) RETURNS jsonb
     LANGUAGE sql IMMUTABLE
     SET search_path TO ''
     AS $$
   SELECT coalesce(pg_catalog.jsonb_object_agg(c.key, c.value), '{}'::jsonb)
     FROM pg_catalog.jsonb_each(_payload) AS c
-   WHERE c.key ~ '_id$';
+   WHERE c.key ~ '_id$' AND pg_catalog.jsonb_typeof(c.value) = 'string'
+     AND (c.value #>> '{}') ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$';
 $$;
 
 -- o assunto do evento acabou antes do corte: nada por enviar, atendimento passado, campanha com desfecho
@@ -61,6 +64,9 @@ CREATE FUNCTION private.brizu_evento_encerrado(_evento uuid, _corte timestamptz)
    WHERE d.id = _evento;
 $$;
 
+COMMENT ON COLUMN public.whatsapp_campaign_delivery_reconciliations.evidence IS
+  'Como o envio foi conferido. Não escreva nome nem telefone. Sai em 12 meses (20261124003535).';
+
 CREATE FUNCTION private.brizu_podar_filas(_lote integer) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO ''
@@ -75,6 +81,7 @@ DECLARE
   v_conciliados integer;
   v_apagados integer;
   v_paradas integer;
+  v_textos integer;
 BEGIN
   -- 1. falha que ninguém tenta mais. Só a situação muda: as datas contam o prazo menor das mensagens (003369, 7 dias)
   UPDATE public.outbox_events SET status = 'DEAD_LETTER'
@@ -127,6 +134,15 @@ BEGIN
     FROM public.outbox_events AS o
    WHERE o.event_id = ANY (v_eventos) AND m.outbox_event_id = o.id;
 
+  -- o texto livre da conciliação dura o que duram as conversas. Ficam quem, quando e a decisão
+  UPDATE public.whatsapp_campaign_delivery_reconciliations
+     SET evidence = 'texto retirado pelo prazo', provider_reference = NULL
+   WHERE id IN (SELECT c.id FROM public.whatsapp_campaign_delivery_reconciliations AS c
+                 WHERE c.created_at < pg_catalog.now() - interval '12 months'
+                   AND (c.evidence <> 'texto retirado pelo prazo' OR c.provider_reference IS NOT NULL)
+                 LIMIT _lote FOR UPDATE SKIP LOCKED);
+  GET DIAGNOSTICS v_textos = ROW_COUNT;
+
   -- 3. o que venceu sai (a fila e a cópia morta descem pela chave estrangeira). SKIP LOCKED: ninguém espera
   DELETE FROM public.domain_events
    WHERE id IN (SELECT d.id FROM public.domain_events AS d
@@ -155,7 +171,8 @@ BEGIN
   RETURN (SELECT coalesce(pg_catalog.jsonb_object_agg(c.key, c.value), '{}'::jsonb)
             FROM pg_catalog.jsonb_each(pg_catalog.jsonb_build_object('falhas_encerradas', v_mortas,
               'conteudo_retirado', v_conteudo, 'conciliados_sem_conteudo', v_conciliados,
-              'eventos_apagados', v_apagados, 'envios_parados', v_paradas)) AS c
+              'eventos_apagados', v_apagados, 'envios_parados', v_paradas,
+              'textos_de_conciliacao', v_textos)) AS c
            WHERE c.value <> '0'::jsonb);
 END;
 $fn$;
