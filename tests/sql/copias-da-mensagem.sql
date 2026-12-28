@@ -260,6 +260,8 @@ BEGIN
          'fichas', jsonb_build_array(jsonb_build_object('pedido_id', gen_random_uuid(),
                    'client_id', current_setting('prova.sem_conta'), 'user_id', NULL, 'prazo_em', now()))));
   IF jsonb_array_length(r -> 'falhas') <> 1 OR r -> 'falhas' -> 0 ->> 'external_id' IS DISTINCT FROM 'x'
+     OR (SELECT origem FROM public.lgpd_pedidos_titular WHERE client_id = current_setting('prova.sem_conta')::uuid)
+          IS DISTINCT FROM 'conta_excluida'
      OR (SELECT anonimizada_em FROM public.clients WHERE id = current_setting('prova.sem_conta')::uuid) IS NULL THEN
     RAISE EXCEPTION '8: item estragado ou ficha sem conta (%)', r;
   END IF;

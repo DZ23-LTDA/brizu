@@ -329,6 +329,9 @@ it("o campo sensível é reconhecido também com prefixo ou sufixo, sem esconder
     "email_address",
     "address",
     "nome",
+    "billing_address",
+    "homeAddress",
+    "endereco_entrega",
     "user_cpf",
     "cpf_titular",
     "client_whatsapp",
@@ -337,6 +340,10 @@ it("o campo sensível é reconhecido também com prefixo ou sufixo, sem esconder
     expect(nomeDeCampoSensivel(nome), nome).toBe(true);
   for (const nome of [
     "userId",
+    "ip_address",
+    "client_ip_address",
+    "mac_address",
+    "remote_address",
     "email_sent",
     "template_name",
     "whatsapp_message_id",

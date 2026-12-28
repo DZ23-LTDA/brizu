@@ -19,8 +19,11 @@ const CHAVE_SECRETA =
   /^(authorization|cookie|cpf|cnpj|card|cvv|cvc|nome|(full|first|last|client|customer|user|display)_?name|birth_?date|mobile(_?number)?|(mobile_?)?phone(_?number)?|telephone|cellphone|credentials?|card(_?number)?|pwd|passwd|telefone|whatsapp|birthday|email)$|(secret|token|password|senha|api[_-]?key|service[_-]?role[_-]?key)$/i;
 const QUALIFICADOR = /^(number|numero|address|titular|e164)$/;
 const LIGACAO = /^(d[aeo]s?)$/;
+/** endereço de gente sai oculto; o de máquina (`ip_address`) e o identificador (`endereco_id`) ficam */
+const ENDERECO = /^(address|addresses|endereco|enderecos|logradouro)$/;
+const ENDERECO_TECNICO = /^(ip|mac|remote|server|host|listen|bind|local|wallet|id)$/;
 const PARTE_PESSOAL =
-  /^(email|phone|telefone|telephone|cellphone|celular|whatsapp|cpf|cnpj|surname|sobrenome|birthday|address|endereco|logradouro|passwd|pwd|cvv|cvc|credentials?)$/;
+  /^(email|phone|telefone|telephone|cellphone|celular|whatsapp|cpf|cnpj|surname|sobrenome|birthday|passwd|pwd|cvv|cvc|credentials?)$/;
 /**
  * nomes que não são de gente. Campo composto de nome sai oculto por padrão: esquecer um aqui deixa o
  * registro menos claro, e esquecer um nome de pessoa numa lista de ocultos o deixaria vazar
@@ -36,10 +39,13 @@ export function nomeDeCampoSensivel(nome: string): boolean {
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter((parte) => parte && !LIGACAO.test(parte));
+  if (ENDERECO.test(partes.at(-1) ?? "") && !ENDERECO_TECNICO.test(partes.at(-2) ?? ""))
+    return true;
+  if (/^enderecos?$/.test(partes[0] ?? "") && !ENDERECO_TECNICO.test(partes[1] ?? "")) return true;
   while (partes.length > 1 && QUALIFICADOR.test(partes[partes.length - 1])) partes.pop();
   const ultima = partes[partes.length - 1] ?? "";
   if (PARTE_PESSOAL.test(ultima)) return true;
-  if (partes.length < 2) return /^nomes?$/.test(ultima);
+  if (partes.length < 2) return false;
   // `name` sozinho é o nome do erro; composto é nome de alguém até prova em contrário
   if (/^(name|nome)s?$/.test(ultima)) {
     const antes = partes[partes.length - 2];
