@@ -562,9 +562,9 @@ $para$);
 -- Baixar meus dados: também a ficha de onde a pessoa saiu, enquanto a conta existir
 SELECT pg_temp.trocar('public.exportar_dados_do_titular(uuid, text, text)',
 $de$              WHERE pr.user_id = _user_id),
-           -- as que passaram pelo caixa (20261124003483)$de$,
+           'comunicados_do_brizu', ($de$,
 $para$              WHERE pr.id IN (SELECT private.brizu_fichas_da_conta(_user_id))),
-           -- as que passaram pelo caixa (20261124003483)$para$);
+           'comunicados_do_brizu', ($para$);
 SELECT pg_temp.trocar('public.exportar_dados_do_titular(uuid, text, text)',
 $de$              WHERE pr.user_id = _user_id),
            -- só as próprias (20261124003511)$de$,

@@ -87,9 +87,9 @@ $para$              WHERE pr.user_id = _user_id),
            -- só as próprias (20261124003511)$para$);
 SELECT pg_temp.trocar('public.exportar_dados_do_titular(uuid, text, text)',
 $de$              WHERE pr.id IN (SELECT private.brizu_fichas_da_conta(_user_id))),
-           -- as que passaram pelo caixa (20261124003483)$de$,
+           'comunicados_do_brizu', ($de$,
 $para$              WHERE pr.user_id = _user_id),
-           -- as que passaram pelo caixa (20261124003483)$para$);
+           'comunicados_do_brizu', ($para$);
 SELECT pg_temp.trocar('public.excluir_conta_de_cliente(uuid, uuid, boolean)',
 $de$    PERFORM private.brizu_tirar_dados_do_profissional(_user_id, NULL);
     DELETE FROM auth.users WHERE id = _user_id;
