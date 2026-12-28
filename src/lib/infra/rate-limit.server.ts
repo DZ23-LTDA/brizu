@@ -10,7 +10,8 @@
  * indisponível derruba TODOS os webhooks com 429.
  */
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { lerAmbiente } from "@/lib/config/ambiente.server";
+import { ehProducao, lerAmbiente } from "@/lib/config/ambiente.server";
+import { logger } from "@/lib/infra/logger";
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -39,20 +40,26 @@ export function getClientIp(request: Request): string {
   const headers = request.headers;
 
   const confiavel = lerAmbiente("TRUSTED_IP_HEADER")?.trim().toLowerCase();
-  if (confiavel) {
-    // Configurado mas ausente: a requisição não passou pelo proxy esperado.
-    // NÃO cair para o XFF, que nesse caminho viria do próprio cliente.
-    const v = headers.get(confiavel);
-    return v ? v.split(",")[0]!.trim() : "unknown";
-  }
-
-  const xff = headers.get("x-forwarded-for");
-  if (xff) {
-    const parts = xff.split(",");
-    return parts[parts.length - 1]!.trim();
-  }
-
+  // Configurado mas ausente: a requisição não passou pelo proxy esperado.
+  // NÃO cair para o XFF, que nesse caminho viria do próprio cliente.
+  const ip = confiavel
+    ? headers.get(confiavel)?.split(",")[0]!.trim()
+    : headers.get("x-forwarded-for")?.split(",").at(-1)!.trim();
+  if (ip) return ip;
+  avisarEnderecoAusente();
   return "unknown";
+}
+
+let ultimoAvisoDeEndereco = -Infinity;
+
+/**
+ * Sem endereço, os limites por endereço não valem: um TRUSTED_IP_HEADER errado os
+ * desligaria em silêncio. No máximo um erro por minuto, sem dado de quem pediu.
+ */
+function avisarEnderecoAusente(): void {
+  if (!ehProducao() || Date.now() - ultimoAvisoDeEndereco < 60_000) return;
+  ultimoAvisoDeEndereco = Date.now();
+  logger.error("endereco_do_cliente_ausente", "confira o proxy e TRUSTED_IP_HEADER");
 }
 
 export async function checkRateLimit(

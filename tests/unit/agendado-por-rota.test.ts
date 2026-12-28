@@ -235,15 +235,13 @@ describe("limite de reservas por hora: por conta para quem entrou, por endereço
     const r = await situacoes(61);
     expect(r.slice(0, 60).every((s) => s === 201)).toBe(true);
     expect(r[60]).toBe(429);
-    expect(mocks.warn).not.toHaveBeenCalledWith("public_booking_sem_endereco");
   });
 
-  it("sem endereço vindo do proxy: ninguém divide limite, e o log avisa", async () => {
+  it("sem endereço vindo do proxy: ninguém divide limite", async () => {
     contar();
     mocks.ip = "unknown";
     expect((await situacoes(200)).every((s) => s === 201)).toBe(true);
     expect(chaves()).toEqual([]);
-    expect(mocks.warn).toHaveBeenCalledWith("public_booking_sem_endereco");
   });
 
   it("sem endereço, o não sou robô e o freio por número continuam valendo", async () => {
@@ -271,7 +269,6 @@ describe("limite de reservas por hora: por conta para quem entrou, por endereço
       r.push((await mocks.post({ request: pedido("token-da-a") })).status);
     }
     expect(r).toEqual([...Array(10).fill(201), 429]);
-    expect(mocks.warn).not.toHaveBeenCalledWith("public_booking_sem_endereco");
   });
 
   it("endereço lotado: quem entrou na conta marca, o convidado espera", async () => {

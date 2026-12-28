@@ -859,6 +859,11 @@ vier errado, o limite ou não vale nada ou barra clientes de verdade.
   MESMO balde e nenhuma chave contém `198.51.100.77`.
 - **Se der diferente:** não anunciar o limite como proteção; conferir o proxy.
   Chave `horarios:ip-desconhecido` = o cabeçalho configurado não está chegando.
+- **O endereço chega ao app (BLOQUEADOR antes de abrir ao público, com ou sem `TRUSTED_IP_HEADER`):** depois da prova
+  acima, procurar `endereco_do_cliente_ausente` no log do app. **Esperado:** nenhuma linha. O app, com
+  `NODE_ENV=production`, escreve esse erro quando um pedido chega sem o endereço (no máximo uma vez por minuto em cada
+  processo), e os limites por endereço deixam de valer para esse pedido. Se aparecer, conferir o proxy e o nome em
+  `TRUSTED_IP_HEADER`, e repetir. A verificação de saúde do contêiner não passa por limite e não escreve a linha.
 - **Rotina:** a limpeza destes contadores é a de todos os limites (1.102).
 - **Voltar atrás:** primeiro o app sem o limite, depois
   `docs/deploy/rollback/20261124002820-desfaz-limpeza-dos-baldes-de-horarios.sql`.
@@ -4916,6 +4921,8 @@ Depende da 003411. Fecha o caso de quem enche a agenda sem intenção de ir.
   cobrança de sinal, que é o freio mais forte. Conserta também o aviso do limite mensal da Sofia, que o sino não lia.
 - **Limite por hora na página:** quem entrou na conta tem 10 reservas por hora na própria conta, em qualquer rede. Sem conta,
   são 60 por hora por endereço, porque no 4G e no Wi-Fi do estabelecimento muita gente divide o mesmo; o "não sou robô" e o teto
+  por número seguram o abuso. Se o log trouxer `endereco_do_cliente_ausente`, o proxy não está mandando o endereço e nenhum
+  limite por endereço vale: veja 1.13.
   O login é conferido até 300 vezes por hora por endereço. Se clientes que entraram na conta lerem "Você fez muitas tentativas" na rede
   de uma operadora de celular, aumente esse número em `src/routes/api/public/booking.ts`.
 - **Sofia:** 60 respostas e 30 áudios por número no dia, e 70% do mês para quem ainda não teve atendimento concluído. Passou, a

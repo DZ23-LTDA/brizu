@@ -139,7 +139,6 @@ export const Route = createFileRoute("/api/public/booking")({
             });
           }
         }
-        if (!contaLogada && ip === "unknown") logger.warn("public_booking_sem_endereco");
         const tentativas = await (contaLogada
           ? checkRateLimit(`public_booking_tentativas:${contaLogada}`, 30, 3600)
           : porEndereco("public_booking_captcha", TENTATIVAS_POR_ENDERECO));
