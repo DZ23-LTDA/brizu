@@ -83,6 +83,8 @@ vi.mock("@/components/agenda/comprovante-da-equipe", () => ({ ComprovanteDaEquip
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (nome: string, args: Record<string, unknown>) => {
+      if (nome === "brizu_servico_do_clube_na_comanda")
+        return Promise.resolve({ data: null, error: null });
       if (nome === "brizu_pago_online_da_comanda") {
         mocks.leituras += 1;
         return mocks.segurar.then(() => mocks.online);

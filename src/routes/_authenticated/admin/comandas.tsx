@@ -53,6 +53,7 @@ import { RecebidoEmDinheiro } from "@/components/comandas/recebido-em-dinheiro";
 import { EditorDeGorjeta } from "@/components/gorjetas/editor-de-gorjeta";
 import { FormasDaComanda } from "@/components/comandas/formas-da-comanda";
 import { PrecosDiferentes } from "@/components/comandas/precos-diferentes";
+import { JaCobertoPeloClube } from "@/components/clube/ja-coberto-pelo-clube";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -895,6 +896,15 @@ function ComandaDetail({
               <Plus className="h-4 w-4 mr-1" /> Adicionar
             </Button>
           </div>
+          {comanda.appointment_id ? (
+            <JaCobertoPeloClube
+              shopId={shopId}
+              comandaId={comandaId}
+              servico={services.find((s) => s.id === serviceId)}
+              cliente={comanda.client?.name}
+              acesso={acesso}
+            />
+          ) : null}
 
           <div className="grid grid-cols-1 gap-2 md:grid-cols-[1fr_140px_auto]">
             <Input
