@@ -16,6 +16,7 @@ const estado = vi.hoisted(() => ({
   fichas: null as Array<{ phone: string | null }> | null,
   // quantas leituras da ficha falham antes de dar certo
   falhasNaLeitura: 0,
+  semFicha: false,
   trocarPara: "61911112222",
 }));
 
@@ -36,6 +37,7 @@ vi.mock("@/integrations/supabase/client", () => {
         estado.falhasNaLeitura--;
         return { data: null, error: { message: "falhou" } };
       }
+      if (estado.semFicha) return { data: null, error: null };
       return {
         data: { id: "c1", name: "Ana", phone: estado.telefones.shift() ?? "61999990000" },
         error: null,
@@ -100,6 +102,7 @@ vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: Record<string, unknown>) => opcoes,
 }));
 
+import { avisoDepoisDaTroca } from "@/lib/conta/trocar-telefone";
 import { Route } from "@/routes/_authenticated/app/perfil";
 
 function renderizar() {
@@ -112,6 +115,7 @@ beforeEach(() => {
   estado.telefones = [];
   estado.fichas = [{ phone: "61911112222" }];
   estado.falhasNaLeitura = 0;
+  estado.semFicha = false;
   estado.trocarPara = "61911112222";
 });
 afterEach(cleanup);
@@ -157,6 +161,17 @@ describe("/app/perfil: telefone", () => {
     );
     expect((screen.getByLabelText("Telefone") as HTMLInputElement).value).toBe("61911112222");
     expect(estado.gravacoes).toHaveLength(0);
+  });
+
+  it("a recarga vem vazia (rede lenta, aparelho ainda não reconhecido): o cadastro fica na tela, sem afirmar nada", async () => {
+    renderizar();
+    const botao = await screen.findByRole("button", { name: "Trocar telefone" });
+    estado.semFicha = true;
+    fireEvent.click(botao);
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toBe(avisoDepoisDaTroca(null, "61911112222")),
+    );
+    expect((screen.getByLabelText("Telefone") as HTMLInputElement).value).toBe("61999990000");
   });
 
   it("a recarga depois da troca não apaga o nome que a pessoa está editando", async () => {

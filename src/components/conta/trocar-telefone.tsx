@@ -30,6 +30,7 @@ import {
   TAMANHO_DO_CODIGO,
   type ErroDoAuth,
 } from "@/lib/conta/trocar-telefone";
+import { esperarAparelhoNaSessaoNova } from "@/lib/conta/reconhecer-aparelho";
 import { numeroServeParaTroca } from "@/lib/conta/trocar-telefone.functions";
 import { MENSAGEM_SMS_INDISPONIVEL } from "@/lib/sms/mensagens";
 import { Button } from "@/components/ui/button";
@@ -209,11 +210,16 @@ export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: 
     setErro(null);
     let error: ErroDoAuth | null = null;
     try {
-      ({ error } = await supabase.auth.verifyOtp({
+      const resposta = await supabase.auth.verifyOtp({
         phone: destino.paraOAuth,
         token,
         type: "phone_change",
-      }));
+      });
+      error = resposta.error;
+      // o código certo abre outra sessão: a tela só relê o cadastro depois de o aparelho se apresentar nela
+      if (resposta.data.session) {
+        await esperarAparelhoNaSessaoNova(supabase, resposta.data.session.access_token);
+      }
       // o número ganhou dono entre o SMS e o código: o Auth devolve um erro sem nome, e o banco diz qual é (20261124003513)
       if (error?.status === 500) {
         const numero = await numeroServe({ data: { fone: destino.paraOAuth } });

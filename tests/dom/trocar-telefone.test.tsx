@@ -6,7 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * /app/perfil. O Auth é simulado; nenhum SMS sai. Nada muda antes do código
  * certo: onTrocado só é chamado depois do verifyOtp sem erro.
  */
-type Resposta = { data: { user: Record<string, unknown> | null }; error: unknown };
+type Resposta = {
+  data: { user: Record<string, unknown> | null; session?: { access_token: string } };
+  error: unknown;
+};
 
 const auth = vi.hoisted(() => ({
   updateUser: vi.fn<(attrs: { phone: string }) => Promise<Resposta>>(),
@@ -209,6 +212,27 @@ describe("Trocar telefone: código", () => {
     expect(aviso).not.toHaveBeenCalled();
     // o diálogo fecha
     await waitFor(() => expect(screen.queryByLabelText("Código do SMS")).toBeNull());
+  });
+
+  it("sessão nova: a tela só relê o cadastro depois de o aparelho se apresentar nela (3479)", async () => {
+    const campo = await chegarAoCodigo();
+    const token = `x.${btoa(JSON.stringify({ session_id: "sessao-nova" }))}.x`;
+    auth.verifyOtp.mockResolvedValue({
+      data: { user: { id: "u1" }, session: { access_token: token } },
+      error: null,
+    });
+    let apresentou = (_: { error: null }) => {};
+    liberar.mockReturnValue(new Promise((ok) => (apresentou = ok)));
+    fireEvent.change(campo, { target: { value: "123456" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    await waitFor(() =>
+      expect(liberar).toHaveBeenCalledWith("brizu_reconhecer_aparelho", {
+        _segredo: expect.stringMatching(/^[0-9a-f]{64}$/),
+      }),
+    );
+    expect(onTrocado).not.toHaveBeenCalled();
+    apresentou({ error: null });
+    await waitFor(() => expect(onTrocado).toHaveBeenCalledWith("61987654321"));
   });
 
   it("não conseguiu sair dos outros aparelhos: a troca vale, e a pessoa é avisada", async () => {

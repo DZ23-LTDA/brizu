@@ -1,9 +1,9 @@
 /**
  * O navegador se apresenta uma vez por sessão, com o mesmo segredo, e nunca atrapalha a entrada (20261124003434).
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { reconhecerAparelho } from "@/lib/conta/reconhecer-aparelho";
+import { esperarAparelhoNaSessaoNova, reconhecerAparelho } from "@/lib/conta/reconhecer-aparelho";
 
 const token = (sessao?: string) => `x.${btoa(JSON.stringify({ session_id: sessao }))}.x`;
 const rpc = vi.fn();
@@ -14,7 +14,20 @@ beforeEach(() => {
   rpc.mockReset().mockResolvedValue({ error: null });
 });
 
+afterEach(() => vi.useRealTimers());
+
 describe("reconhecer aparelho", () => {
+  it("na sessão nova, espera o banco, e no máximo 3 segundos", async () => {
+    vi.useFakeTimers();
+    rpc.mockReturnValue(new Promise(() => {}));
+    const fim = vi.fn();
+    void esperarAparelhoNaSessaoNova({ rpc }, token("presa")).then(fim);
+    await vi.advanceTimersByTimeAsync(2999);
+    expect(fim).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(fim).toHaveBeenCalledOnce();
+  });
+
   it("sorteia o segredo uma vez e o repete nas sessões seguintes", async () => {
     await reconhecerAparelho({ rpc }, token("s1"));
     await reconhecerAparelho({ rpc }, token("s2"));

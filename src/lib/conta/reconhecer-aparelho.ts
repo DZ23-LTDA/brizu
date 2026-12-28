@@ -49,6 +49,24 @@ export function reconhecerAparelho(cliente: Cliente, tokenDeAcesso: string): Pro
   return fim;
 }
 
+/**
+ * Para quem acabou de receber do Auth uma sessão nova e vai ler em seguida (a troca de telefone cria uma): sem isso o banco ainda
+ * trata o aparelho como a confirmar e esconde o que é de antes. No máximo 3 segundos: rede ruim não segura a tela.
+ */
+export async function esperarAparelhoNaSessaoNova(
+  cliente: Cliente,
+  tokenDeAcesso: string,
+): Promise<void> {
+  let prazo: ReturnType<typeof setTimeout> | undefined;
+  await Promise.race([
+    reconhecerAparelho(cliente, tokenDeAcesso),
+    new Promise<void>((pronto) => {
+      prazo = setTimeout(pronto, 3000);
+    }),
+  ]);
+  clearTimeout(prazo);
+}
+
 async function apresentar(cliente: Cliente, sessao: string): Promise<void> {
   try {
     if (localStorage.getItem(CHAVE_DA_SESSAO) === sessao) return;

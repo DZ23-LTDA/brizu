@@ -76,7 +76,8 @@ function ProfilePage() {
         if (!silencioso) setName(c.name);
         setPhone(c.phone);
       } else {
-        setClientId(null);
+        // releitura vazia não apaga o que estava na tela: o banco pode ainda não ter reconhecido o aparelho na sessão nova
+        if (!silencioso) setClientId(null);
         const { fichas } = await fichasDeClienteDoUsuario(userId);
         setAConferir(fichas.some((f) => !f.aberta));
       }
