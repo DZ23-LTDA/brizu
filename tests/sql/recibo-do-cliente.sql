@@ -168,7 +168,7 @@ BEGIN
   PERFORM pg_temp.como(v_u1);
   v_j := public.brizu_meu_recibo(v_a);
   RESET ROLE;
-  IF v_j->'gorjetas'->2 <> '{"nome": "Caio", "forma": "cash", "centavos": 300, "devolvida": false}'::jsonb
+  IF v_j->'gorjetas'->2 IS DISTINCT FROM '{"nome": "Caio", "forma": "cash", "centavos": 300, "devolvida": false}'::jsonb
      OR v_j->'comanda'->>'total_cents' <> '7000' THEN
     RAISE EXCEPTION 'gorjeta em dinheiro errada: %', v_j->'gorjetas';
   END IF;

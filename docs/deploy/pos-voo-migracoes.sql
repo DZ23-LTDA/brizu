@@ -2397,9 +2397,12 @@ select case when f is not null
              and not has_function_privilege('anon', f, 'EXECUTE')
              and not has_function_privilege('authenticated', f, 'EXECUTE')
              and has_function_privilege('service_role', f, 'EXECUTE')
-             and t is not null and not has_table_privilege('authenticated', t, 'SELECT')
+             and t is not null and c is not null
+             and not has_table_privilege('authenticated', t, 'SELECT') and not has_table_privilege('anon', t, 'SELECT')
+             and not has_table_privilege('authenticated', c, 'SELECT') and not has_table_privilege('anon', c, 'SELECT')
             then 'ok: denúncia só pelo servidor e tabelas fechadas'
             else ('BLOQUEADOR denúncia de perfil: função=' || coalesce(f::text, 'não existe'))::int::text
        end as resultado
   from (select to_regprocedure('public.brizu_denunciar_perfil(text,text,text,text,text)') as f,
-               to_regclass('private.denuncias_de_perfil') as t) passo256;
+               to_regclass('private.denuncias_de_perfil') as t,
+               to_regclass('private.denuncias_de_perfil_contatos') as c) passo256;
