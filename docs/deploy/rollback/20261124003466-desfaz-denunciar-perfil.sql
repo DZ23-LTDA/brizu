@@ -19,7 +19,7 @@ SELECT pg_temp.trocar(
   'private.brizu_descartar_vencidos(integer)',
   $de$('public.error_logs', 'created_at < pg_catalog.now() - interval ''90 days'''),
       ('private.denuncias_de_perfil_contatos', 'apagar_apos < pg_catalog.now()'),
-      ('private.denuncias_de_perfil', 'encerrada_em < pg_catalog.now() - interval ''12 months'' AND NOT EXISTS (SELECT 1 FROM private.perfis_escondidos e WHERE e.denuncia_id = denuncias_de_perfil.id)'),$de$,
+      ('private.denuncias_de_perfil', 'encerrada_em < pg_catalog.now() - interval ''12 months'''),$de$,
   $para$('public.error_logs', 'created_at < pg_catalog.now() - interval ''90 days'''),$para$);
 
 SELECT pg_temp.trocar(
@@ -108,7 +108,11 @@ CREATE OR REPLACE VIEW dz23_public_projection.marketplace_shops WITH (security_b
 
 DROP FUNCTION IF EXISTS public.brizu_denunciar_perfil(text, text, text, text, text);
 DROP FUNCTION IF EXISTS public.brizu_perfil_indisponivel(text);
-DROP FUNCTION IF EXISTS public.brizu_denuncias_listar(boolean, integer);
+DROP FUNCTION IF EXISTS public.brizu_denuncias_listar(boolean, timestamptz, uuid);
+DROP FUNCTION IF EXISTS public.brizu_denuncias_do_perfil(uuid, boolean, timestamptz, uuid);
+DROP FUNCTION IF EXISTS public.brizu_perfis_escondidos(timestamptz, uuid);
+DROP FUNCTION IF EXISTS private.brizu_denuncias_pagina(uuid, boolean, timestamptz, uuid);
+DROP FUNCTION IF EXISTS private.brizu_horarios_com_sinal(uuid);
 DROP FUNCTION IF EXISTS public.brizu_denuncia_agir(uuid, text, text);
 DROP FUNCTION IF EXISTS public.brizu_perfil_esconder(uuid, boolean, text);
 DROP FUNCTION IF EXISTS public.brizu_perfil_mostrar(uuid, text);

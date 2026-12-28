@@ -9,6 +9,13 @@
 --   npm run test:db-local
 BEGIN;
 
+-- a denúncia dentro da fila agrupada (quem chama já é a super administração)
+CREATE FUNCTION pg_temp.na_fila(_id uuid) RETURNS jsonb LANGUAGE sql AS $f$
+  SELECT d FROM jsonb_array_elements(public.brizu_denuncias_listar(false)->'perfis') p,
+                jsonb_array_elements(p->'denuncias') d
+   WHERE d->>'id' = _id::text
+$f$;
+
 CREATE FUNCTION pg_temp.como(_uid uuid) RETURNS void LANGUAGE plpgsql AS $f$
 BEGIN
   PERFORM set_config('request.jwt.claims',
@@ -29,6 +36,7 @@ DECLARE
   v_fora constant uuid := gen_random_uuid();
   v_super constant uuid := gen_random_uuid();
   v_slug text; v_loja uuid; v_outra uuid; v_id uuid; v_j jsonb; v_quem uuid; v_n int;
+  v_perfil uuid; v_grupo jsonb; v_pagina jsonb; v_fechada uuid; v_vistos uuid[]; v_nova uuid;
   v_pro uuid := gen_random_uuid(); v_servico uuid := gen_random_uuid(); v_motivo text;
   v_h timestamptz := (date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') + interval '3 days 10 hours')
                      AT TIME ZONE 'America/Sao_Paulo';
@@ -62,7 +70,10 @@ BEGIN
   -- só o servidor envia
   IF has_function_privilege('anon', 'public.brizu_denunciar_perfil(text,text,text,text,text)', 'EXECUTE')
      OR has_function_privilege('authenticated', 'public.brizu_denunciar_perfil(text,text,text,text,text)', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.brizu_denuncias_listar(boolean,integer)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.brizu_denuncias_listar(boolean,timestamptz,uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.brizu_denuncias_do_perfil(uuid,boolean,timestamptz,uuid)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.brizu_perfis_escondidos(timestamptz,uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'private.brizu_denuncias_pagina(uuid,boolean,timestamptz,uuid)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.brizu_denuncia_agir(uuid,text,text)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.brizu_perfil_esconder(uuid,boolean,text)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.brizu_perfil_mostrar(uuid,text)', 'EXECUTE')
@@ -87,15 +98,20 @@ BEGIN
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
   PERFORM public.brizu_denunciar_perfil(v_slug, 'golpe', 'TEXTO DE QUEM DENUNCIOU', 'quem@teste.invalid', 'c1');
-  PERFORM public.brizu_denunciar_perfil(v_slug, 'golpe', 'de novo', NULL, 'c1');
+  PERFORM public.brizu_denunciar_perfil(v_slug, 'golpe', 'TEXTO DE QUEM DENUNCIOU', 'quem@teste.invalid', 'c1');
   IF (SELECT count(*) FROM private.denuncias_de_perfil WHERE shop_id = v_loja) <> 1 THEN
     RAISE EXCEPTION 'a repetida foi gravada';
+  END IF;
+  -- mesma rede no dia, outra pessoa: outro texto ou outro contato é outra denúncia
+  PERFORM public.brizu_denunciar_perfil(v_slug, 'golpe', 'de novo', NULL, 'c1');
+  IF (SELECT count(*) FROM private.denuncias_de_perfil WHERE shop_id = v_loja) <> 2 THEN
+    RAISE EXCEPTION 'a segunda pessoa da mesma rede se perdeu';
   END IF;
   FOR v_n IN 1..30 LOOP
     PERFORM public.brizu_denunciar_perfil(v_slug, 'endereco', NULL, NULL, 'volume' || v_n);
   END LOOP;
-  -- 1 de golpe + 30 de endereço: nada é descartado, e acima de 20 a resposta diz que está em análise
-  IF (SELECT count(*) FROM private.denuncias_de_perfil WHERE shop_id = v_loja) <> 31 THEN
+  -- 2 de golpe + 30 de endereço: nada é descartado, e acima de 20 a resposta diz que está em análise
+  IF (SELECT count(*) FROM private.denuncias_de_perfil WHERE shop_id = v_loja) <> 32 THEN
     RAISE EXCEPTION 'o volume descartou denúncia';
   END IF;
   -- em duas instruções: a consulta não vê a linha gravada pela função na mesma instrução
@@ -111,7 +127,10 @@ BEGIN
      OR public.brizu_perfil_indisponivel(v_slug) THEN
     RAISE EXCEPTION 'o volume escondeu o perfil';
   END IF;
-  SELECT id INTO v_id FROM private.denuncias_de_perfil WHERE shop_id = v_loja AND motivo = 'golpe' AND chave = 'c1';
+  SELECT id, profile_id INTO v_id, v_perfil FROM private.denuncias_de_perfil
+   WHERE shop_id = v_loja AND texto = 'TEXTO DE QUEM DENUNCIOU';
+  -- dentro da transação todas nascem no mesmo instante: a de prova passa a ser a mais antiga
+  UPDATE private.denuncias_de_perfil SET criada_em = now() - interval '1 hour' WHERE id = v_id;
 
   -- só a super administração age, e só com o segundo fator
   FOREACH v_quem IN ARRAY ARRAY[v_dona, v_socia, v_adm, v_gerencia, v_recepcao, v_profissional, v_ex, v_estranho] LOOP
@@ -124,6 +143,21 @@ BEGIN
     BEGIN
       PERFORM public.brizu_denuncias_listar(false);
       RAISE EXCEPTION '% leu a fila', v_quem;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+      PERFORM public.brizu_denuncias_do_perfil(v_perfil, false, NULL, NULL);
+      RAISE EXCEPTION '% leu as denúncias do perfil', v_quem;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+      PERFORM public.brizu_perfis_escondidos();
+      RAISE EXCEPTION '% leu os escondidos', v_quem;
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
+      PERFORM public.brizu_perfil_mostrar(v_perfil, 'quero voltar a aparecer');
+      RAISE EXCEPTION '% voltou o perfil', v_quem;
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
     RESET ROLE;
@@ -147,20 +181,32 @@ BEGIN
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
 
-  -- o volume não empurra ninguém para fora: a primeira de outro perfil sai antes da segunda deste
+  -- a fila agrupa por perfil: o volume ocupa um lugar só, com a contagem
   INSERT INTO private.denuncias_de_perfil (profile_id, shop_id, slug, motivo, chave)
-  SELECT gen_random_uuid(), v_outra, 'outro', 'golpe', 'z' || g FROM generate_series(1, 1) g;
-  IF (SELECT count(*) FROM jsonb_array_elements(public.brizu_denuncias_listar(false, 0)) WITH ORDINALITY x(e, n)
-       WHERE e->>'slug' = 'outro' AND n <= 2) <> 1 THEN
-    RAISE EXCEPTION 'a fila deixou o volume de um perfil na frente';
+  VALUES (gen_random_uuid(), v_outra, 'outro', 'golpe', 'z1');
+  v_j := public.brizu_denuncias_listar(false);
+  SELECT p INTO v_grupo FROM jsonb_array_elements(v_j->'perfis') p WHERE p->>'profile_id' = v_perfil::text;
+  IF (SELECT count(*) FROM jsonb_array_elements(v_j->'perfis') p WHERE p->>'slug' IN (v_slug, 'outro')) <> 2
+     OR (v_grupo->>'total')::int <> 33 OR jsonb_array_length(v_grupo->'denuncias') <> 20
+     OR v_grupo->'proxima'->>'id' IS NULL THEN
+    RAISE EXCEPTION 'a fila agrupada veio errada: %', v_grupo - 'denuncias';
   END IF;
-  IF jsonb_array_length(public.brizu_denuncias_listar(false, 100000)) <> 0 THEN
-    RAISE EXCEPTION 'o salto da fila não anda';
+  -- cursor, não salto: encerrar uma já vista no meio da leitura não faz pular nenhuma das seguintes
+  SELECT array_agg((d->>'id')::uuid) INTO v_vistos FROM jsonb_array_elements(v_grupo->'denuncias') d;
+  SELECT x INTO v_fechada FROM unnest(v_vistos) x WHERE x <> v_id LIMIT 1;
+  PERFORM public.brizu_denuncia_agir(v_fechada, 'encerrar_improcedente', NULL);
+  v_pagina := public.brizu_denuncias_do_perfil(v_perfil, false, (v_grupo->'proxima'->>'em')::timestamptz,
+                                                (v_grupo->'proxima'->>'id')::uuid);
+  IF jsonb_array_length(v_pagina->'denuncias') <> 13 OR v_pagina->>'proxima' IS NOT NULL
+     OR EXISTS (SELECT 1 FROM jsonb_array_elements(v_pagina->'denuncias') d WHERE (d->>'id')::uuid = ANY (v_vistos)) THEN
+    RAISE EXCEPTION 'o cursor pulou ou repetiu: %', jsonb_array_length(v_pagina->'denuncias');
+  END IF;
+  -- o cursor dos perfis continua do último
+  IF jsonb_array_length(public.brizu_denuncias_listar(false, now() + interval '1 day', gen_random_uuid())->'perfis') <> 0 THEN
+    RAISE EXCEPTION 'o cursor dos perfis não anda';
   END IF;
 
-  v_j := public.brizu_denuncias_listar(false);
-  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_j) e
-                  WHERE e->>'id' = v_id::text AND e->>'contato' = 'quem@teste.invalid') THEN
+  IF pg_temp.na_fila(v_id)->>'contato' IS DISTINCT FROM 'quem@teste.invalid' THEN
     RAISE EXCEPTION 'a fila não trouxe a denúncia';
   END IF;
 
@@ -169,13 +215,11 @@ BEGIN
                   WHERE denuncia_id = v_id AND apagar_apos = now() + interval '12 months') THEN
     RAISE EXCEPTION 'o contato de denúncia aberta ficou sem prazo';
   END IF;
-  IF (SELECT e->>'contato_apaga_em' FROM jsonb_array_elements(public.brizu_denuncias_listar(false)) e
-       WHERE e->>'id' = v_id::text) IS NOT NULL THEN
+  IF pg_temp.na_fila(v_id)->>'contato_apaga_em' IS NOT NULL THEN
     RAISE EXCEPTION 'avisou cedo demais';
   END IF;
   UPDATE private.denuncias_de_perfil_contatos SET apagar_apos = now() + interval '29 days' WHERE denuncia_id = v_id;
-  IF (SELECT e->>'contato_apaga_em' FROM jsonb_array_elements(public.brizu_denuncias_listar(false)) e
-       WHERE e->>'id' = v_id::text) IS NULL THEN
+  IF pg_temp.na_fila(v_id)->>'contato_apaga_em' IS NULL THEN
     RAISE EXCEPTION 'não avisou que o contato vai sair';
   END IF;
   PERFORM public.brizu_denuncia_agir(v_id, 'pedir_correcao', 'confira o nome e a foto do perfil');
@@ -189,6 +233,11 @@ BEGIN
     FROM public.dz23_validate_public_booking(v_loja, v_pro, v_servico, v_h, v_h + interval '30 minutes');
   IF v_motivo IS DISTINCT FROM 'shop_not_ready_for_booking' THEN
     RAISE EXCEPTION 'o perfil escondido com bloqueio ainda recebe agendamento: %', v_motivo;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(public.brizu_perfis_escondidos()->'perfis') p
+                  WHERE p->>'profile_id' = v_perfil::text AND p->>'slug' = v_slug
+                    AND p->>'o_que_corrigir' = 'use o nome do seu estabelecimento') THEN
+    RAISE EXCEPTION 'o escondido não está na lista';
   END IF;
   -- escondido sem bloqueio: sai da vitrine e continua recebendo por quem tem o link
   PERFORM public.brizu_perfil_esconder(v_id, false, 'use o nome do seu estabelecimento');
@@ -218,14 +267,17 @@ BEGIN
   PERFORM set_config('request.jwt.claims',
     json_build_object('sub', v_super, 'role', 'authenticated', 'aal', 'aal2')::text, true);
   BEGIN
-    PERFORM public.brizu_perfil_mostrar(v_id, '');
+    PERFORM public.brizu_perfil_mostrar(v_perfil, '');
     RAISE EXCEPTION 'voltou sem motivo';
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
   -- outra marca do mesmo estabelecimento sai junto
   INSERT INTO private.perfis_escondidos (profile_id, shop_id, bloqueia_agendamento, motivo, o_que_corrigir, escondido_por)
   VALUES (gen_random_uuid(), v_loja, false, 'golpe', 'outro perfil do mesmo lugar', v_super);
-  PERFORM public.brizu_perfil_mostrar(v_id, 'o nome foi corrigido');
+  PERFORM public.brizu_perfil_mostrar(v_perfil, 'o nome foi corrigido');
+  IF public.brizu_perfil_mostrar(v_perfil, 'o nome foi corrigido')->>'erro' IS DISTINCT FROM 'ja_visivel' THEN
+    RAISE EXCEPTION 'voltar duas vezes não avisou';
+  END IF;
   IF NOT EXISTS (SELECT 1 FROM public.barber_catalog_profiles_scoped WHERE slug = v_slug) THEN
     RAISE EXCEPTION 'não voltou à vitrine';
   END IF;
@@ -265,6 +317,22 @@ BEGIN
   PERFORM private.brizu_descartar_vencidos();
   IF EXISTS (SELECT 1 FROM private.denuncias_de_perfil WHERE id = v_id) THEN
     RAISE EXCEPTION 'a denúncia vencida ficou';
+  END IF;
+
+  -- o prazo vale sempre: a denúncia que escondeu sai aos 12 meses e o perfil volta pela lista de escondidos
+  PERFORM public.brizu_denunciar_perfil(v_slug, 'golpe', 'a que esconde', NULL, 'c10');
+  SELECT id INTO v_nova FROM private.denuncias_de_perfil WHERE texto = 'a que esconde';
+  PERFORM public.brizu_perfil_esconder(v_nova, false, 'use o nome do seu estabelecimento');
+  PERFORM public.brizu_denuncia_agir(v_nova, 'encerrar_procedente', NULL);
+  UPDATE private.denuncias_de_perfil SET encerrada_em = now() - interval '13 months' WHERE id = v_nova;
+  PERFORM private.brizu_descartar_vencidos();
+  IF EXISTS (SELECT 1 FROM private.denuncias_de_perfil WHERE id = v_nova)
+     OR NOT public.brizu_perfil_indisponivel(v_slug) THEN
+    RAISE EXCEPTION 'escondido segurou a denúncia vencida, ou voltou sozinho';
+  END IF;
+  IF public.brizu_perfil_mostrar(v_perfil, 'o nome foi corrigido') <> '{"ok": true}'::jsonb
+     OR public.brizu_perfil_indisponivel(v_slug) THEN
+    RAISE EXCEPTION 'não voltou pela lista de escondidos';
   END IF;
 END $$;
 

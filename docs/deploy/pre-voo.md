@@ -118,6 +118,11 @@ colunas). Basta rodar o passo 2 e o push.
 Pix, a taxa, `NODE_ENV=production` e a conferência da varredura a cada minuto
 estão em `docs/deploy/cobranca-cliente-final.md`.
 
+## Travas de lançamento (abrir ao público só depois)
+
+- **Política de Privacidade, parágrafo da denúncia de perfil** (1.206): é texto legal novo e precisa da
+  aprovação da dona. Pode subir com o app; o lançamento espera o "aprovado".
+
 ## 3. Depois do deploy
 
 - Rodar `docs/deploy/pos-voo-migracoes.sql`: no SQL Editor, um passo por vez;

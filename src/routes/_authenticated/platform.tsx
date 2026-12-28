@@ -33,6 +33,7 @@ export const Route = createFileRoute("/_authenticated/platform")({
           { to: "/platform/users", label: "Usuários" },
           { to: "/platform/exclusoes", label: "Exclusões" },
           { to: "/platform/pedidos-lgpd", label: "Pedidos LGPD" },
+          { to: "/platform/denuncias", label: "Denúncias" },
           { to: "/platform/billing", label: "Cobrança" },
           { to: "/platform/contestacoes", label: "Contestações" },
           { to: "/platform/licenses", label: "Licenças" },

@@ -53,6 +53,7 @@ import { privatePageMeta } from "@/lib/conteudo/seo";
 import { ContextSwitcher } from "@/components/context-switcher";
 import { AvisoForaDoAr } from "@/components/aviso-fora-do-ar";
 import { AvisoDeExcesso } from "@/components/admin/aviso-de-excesso";
+import { AvisoDoPerfil } from "@/components/admin/aviso-do-perfil";
 import { TrialBanner } from "@/components/trial-banner";
 import { RolesLoadError } from "@/components/rbac/roles-load-error";
 
@@ -376,6 +377,7 @@ function AdminLayout() {
                     podeEscolherPlano={podeEscolherPlano}
                   />
                 )}
+                {shop && <AvisoDoPerfil shopId={shop.id} />}
                 {donaOuSocia && shop && <AvisoDeExcesso shopId={shop.id} fuso={shop.timezone} />}
                 {podeEscolherPlano && estadoDoPlano?.access === "RESTRICTED" && (
                   <Suspense fallback={null}>

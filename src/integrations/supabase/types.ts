@@ -18935,7 +18935,42 @@ export type Database = {
         }
         Returns: Json
       }
+      brizu_aviso_do_perfil: { Args: { _shop_id: string }; Returns: Json }
+      brizu_denuncia_agir: {
+        Args: { _ato: string; _denuncia_id: string; _texto: string | null }
+        Returns: Json
+      }
+      brizu_denuncias_do_perfil: {
+        Args: {
+          _depois_em: string | null
+          _depois_id: string | null
+          _encerradas: boolean
+          _profile_id: string
+        }
+        Returns: Json
+      }
+      brizu_denuncias_listar: {
+        Args: {
+          _depois_em?: string | null
+          _depois_perfil?: string | null
+          _encerradas?: boolean
+        }
+        Returns: Json
+      }
+      brizu_perfil_esconder: {
+        Args: { _bloquear_agendamento: boolean; _denuncia_id: string; _o_que_corrigir: string }
+        Returns: Json
+      }
       brizu_perfil_indisponivel: { Args: { _slug: string }; Returns: boolean }
+      brizu_perfil_mostrar: { Args: { _motivo: string; _profile_id: string }; Returns: Json }
+      brizu_perfis_escondidos: {
+        Args: { _depois_em?: string | null; _depois_perfil?: string | null }
+        Returns: Json
+      }
+      lgpd_denuncias_do_contato: {
+        Args: { _apagar: boolean; _contato: string }
+        Returns: Json
+      }
       brizu_pedir_remocao_do_catalogo: {
         Args: {
           _consentimento: boolean

@@ -125,6 +125,7 @@ import { Route as AuthenticatedPlatformBillingRouteImport } from './routes/_auth
 import { Route as AuthenticatedPlatformContestacoesRouteImport } from './routes/_authenticated/platform.contestacoes'
 import { Route as AuthenticatedPlatformCreateShopRouteImport } from './routes/_authenticated/platform.create-shop'
 import { Route as AuthenticatedPlatformCustomerSuccessRouteImport } from './routes/_authenticated/platform.customer-success'
+import { Route as AuthenticatedPlatformDenunciasRouteImport } from './routes/_authenticated/platform.denuncias'
 import { Route as AuthenticatedPlatformEntrarNaContaRouteImport } from './routes/_authenticated/platform.entrar-na-conta'
 import { Route as AuthenticatedPlatformErrorsRouteImport } from './routes/_authenticated/platform.errors'
 import { Route as AuthenticatedPlatformExclusoesRouteImport } from './routes/_authenticated/platform.exclusoes'
@@ -879,6 +880,12 @@ const AuthenticatedPlatformCustomerSuccessRoute =
   AuthenticatedPlatformCustomerSuccessRouteImport.update({
     id: '/customer-success',
     path: '/customer-success',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformDenunciasRoute =
+  AuthenticatedPlatformDenunciasRouteImport.update({
+    id: '/denuncias',
+    path: '/denuncias',
     getParentRoute: () => AuthenticatedPlatformRoute,
   } as any)
 const AuthenticatedPlatformEntrarNaContaRoute =
@@ -1714,6 +1721,7 @@ export interface FileRoutesByFullPath {
   '/platform/contestacoes': typeof AuthenticatedPlatformContestacoesRoute
   '/platform/create-shop': typeof AuthenticatedPlatformCreateShopRoute
   '/platform/customer-success': typeof AuthenticatedPlatformCustomerSuccessRoute
+  '/platform/denuncias': typeof AuthenticatedPlatformDenunciasRoute
   '/platform/entrar-na-conta': typeof AuthenticatedPlatformEntrarNaContaRoute
   '/platform/errors': typeof AuthenticatedPlatformErrorsRoute
   '/platform/exclusoes': typeof AuthenticatedPlatformExclusoesRoute
@@ -1950,6 +1958,7 @@ export interface FileRoutesByTo {
   '/platform/contestacoes': typeof AuthenticatedPlatformContestacoesRoute
   '/platform/create-shop': typeof AuthenticatedPlatformCreateShopRoute
   '/platform/customer-success': typeof AuthenticatedPlatformCustomerSuccessRoute
+  '/platform/denuncias': typeof AuthenticatedPlatformDenunciasRoute
   '/platform/entrar-na-conta': typeof AuthenticatedPlatformEntrarNaContaRoute
   '/platform/errors': typeof AuthenticatedPlatformErrorsRoute
   '/platform/exclusoes': typeof AuthenticatedPlatformExclusoesRoute
@@ -2194,6 +2203,7 @@ export interface FileRoutesById {
   '/_authenticated/platform/contestacoes': typeof AuthenticatedPlatformContestacoesRoute
   '/_authenticated/platform/create-shop': typeof AuthenticatedPlatformCreateShopRoute
   '/_authenticated/platform/customer-success': typeof AuthenticatedPlatformCustomerSuccessRoute
+  '/_authenticated/platform/denuncias': typeof AuthenticatedPlatformDenunciasRoute
   '/_authenticated/platform/entrar-na-conta': typeof AuthenticatedPlatformEntrarNaContaRoute
   '/_authenticated/platform/errors': typeof AuthenticatedPlatformErrorsRoute
   '/_authenticated/platform/exclusoes': typeof AuthenticatedPlatformExclusoesRoute
@@ -2438,6 +2448,7 @@ export interface FileRouteTypes {
     | '/platform/contestacoes'
     | '/platform/create-shop'
     | '/platform/customer-success'
+    | '/platform/denuncias'
     | '/platform/entrar-na-conta'
     | '/platform/errors'
     | '/platform/exclusoes'
@@ -2674,6 +2685,7 @@ export interface FileRouteTypes {
     | '/platform/contestacoes'
     | '/platform/create-shop'
     | '/platform/customer-success'
+    | '/platform/denuncias'
     | '/platform/entrar-na-conta'
     | '/platform/errors'
     | '/platform/exclusoes'
@@ -2917,6 +2929,7 @@ export interface FileRouteTypes {
     | '/_authenticated/platform/contestacoes'
     | '/_authenticated/platform/create-shop'
     | '/_authenticated/platform/customer-success'
+    | '/_authenticated/platform/denuncias'
     | '/_authenticated/platform/entrar-na-conta'
     | '/_authenticated/platform/errors'
     | '/_authenticated/platform/exclusoes'
@@ -3997,6 +4010,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPlatformCustomerSuccessRouteImport
       parentRoute: typeof AuthenticatedPlatformRoute
     }
+    '/_authenticated/platform/denuncias': {
+      id: '/_authenticated/platform/denuncias'
+      path: '/denuncias'
+      fullPath: '/platform/denuncias'
+      preLoaderRoute: typeof AuthenticatedPlatformDenunciasRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
     '/_authenticated/platform/entrar-na-conta': {
       id: '/_authenticated/platform/entrar-na-conta'
       path: '/entrar-na-conta'
@@ -5072,6 +5092,7 @@ interface AuthenticatedPlatformRouteChildren {
   AuthenticatedPlatformContestacoesRoute: typeof AuthenticatedPlatformContestacoesRoute
   AuthenticatedPlatformCreateShopRoute: typeof AuthenticatedPlatformCreateShopRoute
   AuthenticatedPlatformCustomerSuccessRoute: typeof AuthenticatedPlatformCustomerSuccessRoute
+  AuthenticatedPlatformDenunciasRoute: typeof AuthenticatedPlatformDenunciasRoute
   AuthenticatedPlatformEntrarNaContaRoute: typeof AuthenticatedPlatformEntrarNaContaRoute
   AuthenticatedPlatformErrorsRoute: typeof AuthenticatedPlatformErrorsRoute
   AuthenticatedPlatformExclusoesRoute: typeof AuthenticatedPlatformExclusoesRoute
@@ -5103,6 +5124,7 @@ const AuthenticatedPlatformRouteChildren: AuthenticatedPlatformRouteChildren = {
   AuthenticatedPlatformCreateShopRoute: AuthenticatedPlatformCreateShopRoute,
   AuthenticatedPlatformCustomerSuccessRoute:
     AuthenticatedPlatformCustomerSuccessRoute,
+  AuthenticatedPlatformDenunciasRoute: AuthenticatedPlatformDenunciasRoute,
   AuthenticatedPlatformEntrarNaContaRoute:
     AuthenticatedPlatformEntrarNaContaRoute,
   AuthenticatedPlatformErrorsRoute: AuthenticatedPlatformErrorsRoute,
