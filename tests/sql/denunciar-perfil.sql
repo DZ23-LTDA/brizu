@@ -322,18 +322,28 @@ BEGIN
   -- o prazo vale sempre: a denúncia que escondeu sai aos 12 meses e o perfil volta pela lista de escondidos
   PERFORM public.brizu_denunciar_perfil(v_slug, 'golpe', 'a que esconde', NULL, 'c10');
   SELECT id INTO v_nova FROM private.denuncias_de_perfil WHERE texto = 'a que esconde';
-  PERFORM public.brizu_perfil_esconder(v_nova, false, 'use o nome do seu estabelecimento');
+  PERFORM public.brizu_perfil_esconder(v_nova, true, 'use o nome do seu estabelecimento');
   PERFORM public.brizu_denuncia_agir(v_nova, 'encerrar_procedente', NULL);
   UPDATE private.denuncias_de_perfil SET encerrada_em = now() - interval '13 months' WHERE id = v_nova;
   PERFORM private.brizu_descartar_vencidos();
   IF EXISTS (SELECT 1 FROM private.denuncias_de_perfil WHERE id = v_nova)
-     OR NOT public.brizu_perfil_indisponivel(v_slug) THEN
+     OR NOT public.brizu_perfil_indisponivel(v_slug)
+     OR NOT EXISTS (SELECT 1 FROM private.perfis_escondidos WHERE profile_id = v_perfil AND denuncia_id IS NULL) THEN
     RAISE EXCEPTION 'escondido segurou a denúncia vencida, ou voltou sozinho';
   END IF;
+  SELECT reason INTO v_motivo
+    FROM public.dz23_validate_public_booking(v_loja, v_pro, v_servico, v_h, v_h + interval '30 minutes');
+  IF v_motivo IS DISTINCT FROM 'shop_not_ready_for_booking' THEN
+    RAISE EXCEPTION 'o bloqueio saiu junto com a denúncia: %', v_motivo;
+  END IF;
   IF public.brizu_perfil_mostrar(v_perfil, 'o nome foi corrigido') <> '{"ok": true}'::jsonb
-     OR public.brizu_perfil_indisponivel(v_slug) THEN
+     OR public.brizu_perfil_indisponivel(v_slug)
+     OR NOT EXISTS (SELECT 1 FROM public.barber_catalog_profiles_scoped WHERE slug = v_slug) THEN
     RAISE EXCEPTION 'não voltou pela lista de escondidos';
   END IF;
+  SELECT reason INTO v_motivo
+    FROM public.dz23_validate_public_booking(v_loja, v_pro, v_servico, v_h, v_h + interval '30 minutes');
+  IF v_motivo IS NOT NULL THEN RAISE EXCEPTION 'voltou e não aceita agendamento: %', v_motivo; END IF;
 END $$;
 
 ROLLBACK;
