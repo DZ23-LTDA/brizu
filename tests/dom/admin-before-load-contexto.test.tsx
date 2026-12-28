@@ -46,19 +46,19 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 const { Route } = await import("@/routes/_authenticated/admin/route");
-type BeforeLoad = (ctx: { location: { pathname: string } }) => Promise<unknown>;
+type BeforeLoad = (ctx: { location: { pathname: string; searchStr: string } }) => Promise<unknown>;
 const beforeLoad = Route.options.beforeLoad as unknown as BeforeLoad;
 
 /** Para onde o beforeLoad mandou (ou "passa" se não redirecionou). */
-async function destino(pathname: string): Promise<string> {
+async function destino(pathname: string, searchStr = "", comBusca = false): Promise<string> {
   try {
-    await beforeLoad({ location: { pathname } });
+    await beforeLoad({ location: { pathname, searchStr } });
     return "passa";
   } catch (e) {
-    const r = e as { options?: { to?: string }; to?: string; href?: string };
+    const r = e as { options?: { to?: string; search?: object }; to?: string; href?: string };
     const to = r.options?.to ?? r.to ?? r.href;
     if (!to) throw e;
-    return `->${to}`;
+    return `->${to}${comBusca ? JSON.stringify(r.options?.search ?? {}) : ""}`;
   }
 }
 
@@ -117,6 +117,26 @@ describe("beforeLoad de /admin com o contexto ativo", () => {
     mocks.papeisDaConta = ["admin"];
     expect(await destino("/admin/servicos")).toBe("->/escolher-contexto");
     expect(await destino("/admin/configuracoes")).toBe("->/admin");
+  });
+
+  it.each([
+    ["/admin/caixa", "", '{"tela":"caixa"}'],
+    [
+      "/admin/configuracoes/recebimentos",
+      "?stripe=return",
+      '{"tela":"configuracoes/recebimentos?stripe=return"}',
+    ],
+    ["/admin", "", "{}"],
+    // o que não cabe no formato não vai junto, mas a tela vai
+    ["/admin/caixa", "?volta=%2F%2Fevil.invalid", '{"tela":"caixa"}'],
+    [
+      "/admin/agenda",
+      "?dia=2026-12-28&atendimento=11111111-1111-4111-8111-111111111111",
+      '{"tela":"agenda?dia=2026-12-28;atendimento=11111111-1111-4111-8111-111111111111"}',
+    ],
+  ])("equipe sem contexto: %s%s leva o destino para a escolha", async (tela, busca, esperado) => {
+    mocks.papeisDaConta = ["owner"];
+    expect(await destino(tela, busca, true)).toBe(`->/escolher-contexto${esperado}`);
   });
 
   it("erro ao ler o contexto é fechado: admin da conta não passa pelos papéis globais", async () => {

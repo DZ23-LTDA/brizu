@@ -181,7 +181,8 @@ export function montarAviso(tipo: string, dados: unknown): TextoDeAviso | null {
       `${quem} baixou a lista de clientes ${fato}`,
       "Se vocês combinaram, não precisa fazer nada. Se não, confira quem é da equipe e fale com a pessoa.",
     ],
-    `${PUBLIC_APP_URL}/admin/clientes`,
+    // o aviso não guarda o estabelecimento: quem tem mais de um escolhe e segue para a tela
+    `${PUBLIC_APP_URL}/escolher-contexto?tela=clientes`,
     "Ver as últimas exportações",
   );
 }

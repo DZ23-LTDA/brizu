@@ -9,6 +9,7 @@
  * - PIX: correlationID único (idempotência real), charge persistida em
  *   pix_charges, reconciliação via webhook Woovi autenticado.
  */
+import { linkParaATelaDaLoja } from "@/lib/loja/link-para-a-tela";
 import { ErroConfigStripe, ambienteStripe, origemDoCheckout } from "@/lib/financeiro/stripe.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import Stripe from "stripe";
@@ -227,7 +228,7 @@ export async function openStripePortal(
   const siteOrigin = origemDoCheckout();
   const portal = await stripe.billingPortal.sessions.create({
     customer: cadastro.clienteId,
-    return_url: `${siteOrigin}/admin/assinaturas`,
+    return_url: `${siteOrigin}${linkParaATelaDaLoja(shopId, "assinaturas")}`,
   });
   return { portalUrl: portal.url };
 }

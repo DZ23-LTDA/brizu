@@ -10,6 +10,7 @@
  * assinatura nova com o documento ou o cartão de uma contestação perdida, e para a devolução feita pela tela da plataforma
  * que a Stripe recusou depois de aceitar. O Pix devolvido em parte na Woovi só fica registrado: não muda o plano nem avisa.
  */
+import { linkParaATelaDaLoja } from "@/lib/loja/link-para-a-tela";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { origemDoSite } from "@/lib/config/publico";
 import type {
@@ -127,7 +128,7 @@ export async function avisarPessoa(
     const push = await sendPushToUser(userId, {
       title: assunto,
       body: "Veja o que mudou e o que continua funcionando.",
-      url: "/admin/assinaturas",
+      url: linkParaATelaDaLoja(shopId, "assinaturas"),
     });
     return entregou || push.sent > 0;
   } catch {

@@ -23,7 +23,10 @@ const CHAVE = /^ +(success_url|cancel_url|return_url|refresh_url):\s*/gm;
 const voltas = fontes.flatMap(({ f, texto }) =>
   [...texto.matchAll(CHAVE)].map((m) => {
     const resto = texto.slice(m.index + m[0].length);
-    return { f, chave: m[1], caminho: /^`\$\{\w+\}(\/[^?`#]*)/.exec(resto)?.[1] ?? null, resto };
+    // pelo painel, a volta passa por linkParaATelaDaLoja, com o nome da tela
+    const tela = /^\s*`\$\{\w+\}\$\{linkParaATelaDaLoja\(\s*shopId,\s*"([^?"]+)/.exec(resto)?.[1];
+    const direto = /^\s*`\$\{\w+\}(\/[^?`#]*)/.exec(resto)?.[1];
+    return { f, chave: m[1], caminho: tela ? `/admin/${tela}` : (direto ?? null), resto };
   }),
 );
 

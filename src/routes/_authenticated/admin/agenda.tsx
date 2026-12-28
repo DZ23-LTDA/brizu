@@ -133,6 +133,8 @@ import {
 } from "@/lib/agenda/expediente/business-hours";
 
 import { FichaDoClienteDialog } from "@/components/admin/ficha-do-cliente-dialog";
+import { HorarioDoAviso } from "@/components/agenda/horario-do-aviso";
+import { lerHorarioDoAviso } from "@/lib/loja/link-para-a-tela";
 import { AgendaSidePanel } from "@/components/agenda/agenda-side-panel";
 import { LegendaDaAgenda } from "@/components/agenda/legenda-da-agenda";
 import { QuickBookingDialog } from "@/components/agenda/quick-booking-dialog";
@@ -164,7 +166,15 @@ export const Route = createFileRoute("/_authenticated/admin/agenda")({
   // atalhos de outras telas: o telefone do alerta humano, a aba dos bloqueios e um atendimento no dia dele
   validateSearch: (
     s: Record<string, unknown>,
-  ): { phone?: string; aba?: "bloqueios"; dia?: string; atendimento?: string } => ({
+  ): {
+    phone?: string;
+    aba?: "bloqueios";
+    dia?: string;
+    atendimento?: string;
+    aviso?: string;
+  } => ({
+    // o horário de um aviso recebido no aparelho (HorarioDoAviso)
+    ...(lerHorarioDoAviso(s.aviso) ? { aviso: String(s.aviso) } : {}),
     // só o que parece telefone: o resto do endereço não entra no cadastro
     ...(/^\+?\d{8,15}$/.test(String(s.phone ?? "")) ? { phone: String(s.phone) } : {}),
     ...(s.aba === "bloqueios" ? { aba: "bloqueios" as const } : {}),
@@ -1219,6 +1229,15 @@ function AgendaPage() {
 
   return (
     <div ref={raizRef} className="space-y-6">
+      <HorarioDoAviso
+        aviso={atalho.aviso}
+        shopId={shop?.id ?? null}
+        fuso={fuso}
+        aoAchar={(h) =>
+          setLinkPendente({ dia: diaNaLoja(h.starts_at, fuso), atendimento: h.id, loja: shop?.id })
+        }
+        aoFechar={() => void navegar({ to: "/admin/agenda", search: {}, replace: true })}
+      />
       <ConfirmarConflitoGoogle
         aberto={moverAviso !== null}
         acao="mover"

@@ -95,7 +95,7 @@ describe("abrir o portal do cartão e das faturas", () => {
     });
     expect(m.abrirPortal).toHaveBeenCalledWith({
       customer: "cus_dona",
-      return_url: "https://brizu.exemplo/admin/assinaturas",
+      return_url: "https://brizu.exemplo/escolher-contexto?loja=loja&tela=assinaturas",
     });
   });
 

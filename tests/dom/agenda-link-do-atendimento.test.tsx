@@ -98,7 +98,7 @@ vi.mock("@/components/agenda/quick-booking-dialog", () => ({ QuickBookingDialog:
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: (tabela: string) => {
-      const leitura: { loja?: string; colunas: string[] } = { colunas: [] };
+      const leitura: { loja?: string; id?: string; colunas: string[] } = { colunas: [] };
       let de = "";
       let ate = "~";
       const q: Record<string, unknown> = {};
@@ -107,11 +107,19 @@ vi.mock("@/integrations/supabase/client", () => ({
       q.eq = (c: string, v: string) => {
         leitura.colunas.push(c);
         if (c === "shop_id") leitura.loja = v;
+        if (c === "id") leitura.id = v;
         return q;
       };
       q.gte = (_c: string, v: string) => ((de = v), q);
       q.lte = (_c: string, v: string) => ((ate = v), q);
-      q.maybeSingle = () => Promise.resolve({ data: null, error: null });
+      q.maybeSingle = () =>
+        Promise.resolve({
+          data:
+            tabela === "appointments"
+              ? (BANCO.find((a) => a.id === leitura.id && a.shop_id === leitura.loja) ?? null)
+              : null,
+          error: null,
+        });
       q.single = () => Promise.resolve({ data: null, error: null });
       q.then = (ok: (v: unknown) => unknown, erro?: (e: unknown) => unknown) => {
         if (tabela === "appointments") mocks.leituras.push(leitura);
@@ -219,6 +227,20 @@ describe("Agenda aberta pelo link de um atendimento", () => {
     expect(mocks.leituras.every((l) => l.loja === "loja-m" && !l.colunas.includes("id"))).toBe(
       true,
     );
+  });
+
+  it("aviso do aparelho: abre no dia em que o horário está agora e diz que foi remarcado", async () => {
+    abrir({ aviso: `${DA_LOJA}_${Date.parse("2026-12-24T14:00:00Z") / 1000}` });
+    await waitFor(() => expect(destacado()?.dataset.atendimento).toBe(DA_LOJA));
+    expect(campoData().value).toBe("2026-12-25");
+    expect(screen.getByText(/foi remarcado para 25\/12\/2026 às 10:00/)).toBeTruthy();
+  });
+
+  it("ATAQUE: aviso com o horário de outra loja dá na mesma frase de um que não existe", async () => {
+    abrir({ aviso: `${DE_OUTRA}_1798207200` });
+    expect(await screen.findByText("O horário deste aviso não está nesta agenda.")).toBeTruthy();
+    expect(screen.queryByText("Zeca")).toBeNull();
+    expect(destacado()).toBeNull();
   });
 
   it("trocar de loja tira o destaque", async () => {

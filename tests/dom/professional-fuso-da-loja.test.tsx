@@ -31,8 +31,9 @@ vi.mock("@/components/conta/cartao-acessos-do-suporte", () => ({
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: (caminho: string) => (opcoes: { component: () => ReactNode }) => {
     mocks.telas[caminho] = opcoes.component;
-    return opcoes;
+    return { ...opcoes, useSearch: () => ({}) };
   },
+  useNavigate: () => vi.fn(),
   useSearch: () => ({}),
 }));
 vi.mock("@tanstack/react-start", () => ({

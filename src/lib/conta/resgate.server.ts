@@ -24,8 +24,14 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const assinatura = (resgate: string, quem: string) =>
   resumoDoCodigo(`cancelar-resgate:${resgate}`, quem);
 
+const caminhoDeCancelar = async (
+  resgate: string,
+  quem: string,
+): Promise<`/auth/cancelar-resgate#${string}`> =>
+  `/auth/cancelar-resgate#${resgate}.${quem}.${await assinatura(resgate, quem)}`;
+
 export async function linkDeCancelar(resgate: string, quem: string): Promise<string> {
-  return `${PUBLIC_APP_URL}/auth/cancelar-resgate#${resgate}.${quem}.${await assinatura(resgate, quem)}`;
+  return `${PUBLIC_APP_URL}${await caminhoDeCancelar(resgate, quem)}`;
 }
 
 /** Quem é, se a assinatura confere. Compara o resumo do resumo: o tempo da resposta não conta quantas letras bateram. */
@@ -213,20 +219,20 @@ const Tarefas = z.object({
 
 async function enviarMensagem(m: z.infer<typeof Tarefas>["mensagens"][number]): Promise<boolean> {
   if (m.canal === "email_saiu") return m.email ? avisarEmailQueSaiu(m.resgate, m.email) : false;
-  const link = await linkDeCancelar(m.resgate, m.conta);
+  const caminho = await caminhoDeCancelar(m.resgate, m.conta);
   const texto = `Pediram para recuperar a sua conta do Brizu com outro e-mail. O pedido termina em ${dia(m.libera_em)}. Se foi você, não precisa fazer nada. Se não foi, cancele.`;
   if (m.canal === "aparelhos") {
     const r = await sendPushToUser(m.conta, {
       title: "Pediram para recuperar a sua conta",
       body: texto,
-      url: link.slice(PUBLIC_APP_URL.length),
+      url: caminho,
     });
     return r.sent > 0;
   }
   const instancia = lerAmbiente("OTP_WA_INSTANCE");
   // pela instância de uma loja, a equipe leria o link
   if (!m.telefone || !instancia || pareceInstanciaDeLoja(instancia)) return false;
-  await sendText(instancia, m.telefone, `${texto}\n\nNão fui eu: ${link}`);
+  await sendText(instancia, m.telefone, `${texto}\n\nNão fui eu: ${PUBLIC_APP_URL}${caminho}`);
   return true;
 }
 

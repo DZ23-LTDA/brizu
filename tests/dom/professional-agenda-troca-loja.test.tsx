@@ -18,8 +18,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: { component: () => ReactNode }) => {
     mocks.componente = opcoes.component;
-    return opcoes;
+    return { ...opcoes, useSearch: () => ({}) };
   },
+  useNavigate: () => vi.fn(),
 }));
 vi.mock("@/lib/financeiro/pago-no-cancelamento.functions", () => ({
   pagoDoAtendimento: () => Promise.resolve({ ok: true, pago: null }),

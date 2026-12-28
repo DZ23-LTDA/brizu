@@ -1,6 +1,7 @@
 /**
  * Server functions para gerenciar inscrições de Web Push e disparar notificações.
  */
+import { linkParaATelaDaLoja, telaDoHorario } from "@/lib/loja/link-para-a-tela";
 import { corpoDoPush, TITULO_DO_PUSH_DA_EQUIPE } from "@/lib/infra/titulos-de-push";
 import { enderecoDePushAceito } from "@/lib/infra/push-endereco";
 import { createServerFn } from "@tanstack/react-start";
@@ -151,7 +152,10 @@ export const notifyAppointmentFn = createServerFn({ method: "POST" })
       title: TITULO_DO_PUSH_DA_EQUIPE[data.kind],
       body: corpo,
       tag: `appt-${data.appointmentId}`,
-      url: `/admin/agenda`,
+      url: linkParaATelaDaLoja(
+        data.shopId,
+        startsAt ? telaDoHorario(data.appointmentId, startsAt) : "agenda",
+      ),
       data: { appointmentId: data.appointmentId, kind: data.kind },
     });
     if (!envio.ok) {

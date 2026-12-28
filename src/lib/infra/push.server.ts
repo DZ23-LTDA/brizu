@@ -1,3 +1,4 @@
+import type { LinkDoPainel } from "@/lib/loja/link-para-a-tela";
 import { ambienteDoProcesso, lerAmbiente } from "@/lib/config/ambiente.server";
 import { MARCA } from "@/lib/infra/marca";
 import { logger } from "@/lib/infra/logger";
@@ -102,7 +103,8 @@ function ensureConfigured(): boolean {
 interface PushPayload {
   title: string;
   body?: string;
-  url?: string;
+  /** Só endereço do próprio app: a área da pessoa, os planos, a segurança da conta ou uma tela do painel já com o estabelecimento. */
+  url?: "/app" | "/app/perfil" | "/planos" | `/auth/${string}` | LinkDoPainel;
   icon?: string;
   badge?: string;
   tag?: string;

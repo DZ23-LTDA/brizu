@@ -1,6 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { precoDoAtendimento } from "@/lib/agenda/valor-do-servico";
 import { useServerFn } from "@tanstack/react-start";
+import { HorarioDoAviso } from "@/components/agenda/horario-do-aviso";
+import { lerHorarioDoAviso } from "@/lib/loja/link-para-a-tela";
 import { HistoricoSobDemanda } from "@/components/agenda/historico-sob-demanda";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -37,6 +39,8 @@ import {
 } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/professional/agenda")({
+  validateSearch: (s: Record<string, unknown>): { aviso?: string } =>
+    lerHorarioDoAviso(s.aviso) ? { aviso: String(s.aviso) } : {},
   component: ProAgenda,
 });
 
@@ -98,7 +102,18 @@ function mensagemDoStatus(code: string): string {
                   : "Atendimento não encontrado ou sem acesso.";
 }
 
+/** 14 dias do calendário da loja, da meia-noite de lá */
+function listaDoDia(fuso: string) {
+  const hoje = hojeNaLoja(new Date(), fuso);
+  return {
+    de: instanteNaLoja(hoje, "00:00", fuso),
+    ate: instanteNaLoja(somarDias(hoje, 14), "00:00", fuso),
+  };
+}
+
 function ProAgenda() {
+  const { aviso } = Route.useSearch();
+  const navegar = useNavigate();
   // loja do contexto de profissional ativo, ou a única possível (nunca a "primeira")
   const {
     shop,
@@ -168,10 +183,7 @@ function ProAgenda() {
           return;
         }
 
-        // 14 dias do calendário da loja, da meia-noite de lá
-        const hoje = hojeNaLoja(new Date(), fuso);
-        const inicio = instanteNaLoja(hoje, "00:00", fuso);
-        const fim = instanteNaLoja(somarDias(hoje, 14), "00:00", fuso);
+        const { de: inicio, ate: fim } = listaDoDia(fuso);
 
         const { data, error: erroAgenda } = await supabase
           .from("appointments")
@@ -381,6 +393,13 @@ function ProAgenda() {
         <h1 className="text-2xl font-bold">Minha agenda</h1>
         <p className="text-sm text-muted-foreground">Próximos 14 dias</p>
       </div>
+      <HorarioDoAviso
+        aviso={aviso}
+        shopId={shop?.id ?? null}
+        fuso={relogioDaLoja(shop)}
+        lista={listaDoDia(relogioDaLoja(shop))}
+        aoFechar={() => void navegar({ to: "/professional/agenda", search: {}, replace: true })}
+      />
 
       {precisaEscolher || semLoja ? null : falhou ? (
         <Card role="alert" className="flex flex-wrap items-center gap-3 p-6 text-sm">

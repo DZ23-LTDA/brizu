@@ -10,6 +10,7 @@
  * fee, moeda, valor e status NUNCA são decididos pelo browser.
  * Sem credenciais reais: tudo falha fechado com NOT_CONFIGURED.
  */
+import { linkParaATelaDaLoja } from "@/lib/loja/link-para-a-tela";
 import {
   ErroConfigStripe,
   ambienteStripe,
@@ -359,8 +360,8 @@ export async function stripeConnectOnboarding(
   const base = appBase();
   const link = await stripe.accountLinks.create({
     account: accountId,
-    refresh_url: `${base}/admin/configuracoes/recebimentos?stripe=refresh`,
-    return_url: `${base}/admin/configuracoes/recebimentos?stripe=return`,
+    refresh_url: `${base}${linkParaATelaDaLoja(shopId, "configuracoes/recebimentos?stripe=refresh")}`,
+    return_url: `${base}${linkParaATelaDaLoja(shopId, "configuracoes/recebimentos?stripe=return")}`,
     type: "account_onboarding",
   });
   return { url: link.url };

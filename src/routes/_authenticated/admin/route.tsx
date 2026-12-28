@@ -18,6 +18,7 @@ import { useEffect, useMemo, useState, lazy, Suspense } from "react";
 import { useAlturaDoCabecalho } from "@/hooks/use-altura-do-cabecalho";
 
 import { supabase } from "@/integrations/supabase/client";
+import { buscaDoEnderecoDoPainel } from "@/lib/loja/link-para-a-tela";
 import { rotuloDoPlano } from "@/lib/financeiro/billing/rotulo-do-plano";
 import { useEstadoDoPlano } from "@/hooks/use-estado-do-plano";
 import { useAuth } from "@/hooks/use-auth";
@@ -124,7 +125,10 @@ export const Route = createFileRoute("/_authenticated/admin")({
         avisarSeForTelaDaDona(location.pathname);
         throw redirect({ to: daConta.redirect });
       }
-      throw redirect({ to: "/escolher-contexto" });
+      throw redirect({
+        to: "/escolher-contexto",
+        search: buscaDoEnderecoDoPainel(location.pathname, location.searchStr),
+      });
     } catch (e) {
       if (e instanceof Error && e.message.includes("Unauthorized")) {
         // Sessão inválida: o useRequireAuth do layout pai trata o redirect para /login.
