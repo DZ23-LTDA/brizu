@@ -57,6 +57,7 @@ const EXCECOES: Record<Regra, Record<string, string>> = {
     "lib/sofia/teto-da-ia.ts": "teto mensal da IA, da plataforma",
     "lib/sofia/ai/modelo-indisponivel.server.ts": "aviso diário da plataforma, sem loja",
     "routes/_authenticated/platform.contestacoes.tsx": "painel da plataforma",
+    "routes/_authenticated/platform.denuncias.tsx": "painel da plataforma",
     "routes/_authenticated/platform.exclusoes.tsx": "painel da plataforma",
     "routes/_authenticated/platform.remocoes-do-catalogo.tsx": "painel da plataforma",
     "routes/api/sofia/chat.ts": "conversa da plataforma, sem loja",
