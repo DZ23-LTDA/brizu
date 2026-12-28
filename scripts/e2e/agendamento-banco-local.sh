@@ -538,6 +538,9 @@ no_grupo 3 && $PW test tests/e2e/axe-logado-restante.spec.ts --project=desktop-c
 # visitante e da dona, e o login só com o teclado
 # shellcheck disable=SC2086
 no_grupo 3 && $PW test tests/e2e/teclado-paginas.spec.ts --project=desktop-chromium --retries=0
+# 1.217: as telas públicas do cliente com teclado e zoom de 400%, e o prazo do sinal vencendo
+# shellcheck disable=SC2086
+no_grupo 3 && $PW test tests/e2e/publico-teclado-e-zoom.spec.ts --project=desktop-chromium --retries=0
 # shellcheck disable=SC2086
 no_grupo 3 && $PW test tests/e2e/teclado-login.spec.ts --project=desktop-chromium --retries=0
 # CLS da loja semeada e do /agendar dela, a 390 e a 1280 px, com a lista de quem
