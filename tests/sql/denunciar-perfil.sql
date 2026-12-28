@@ -39,7 +39,7 @@ BEGIN
     FROM unnest(ARRAY[v_dona, v_socia, v_adm, v_gerencia, v_recepcao, v_profissional, v_ex, v_estranho, v_fora, v_super]) u;
   v_slug := 'prova-denuncia-' || replace(v_dona::text, '-', '');
   INSERT INTO public.shops (owner_id, name, slug, plan_status, business_type, claim_status, marketplace_visible, ramos)
-  VALUES (v_dona, 'Estúdio Denunciado', v_slug, 'active', 'barbershop', 'claimed', true, ARRAY['barbearia'])
+  VALUES (v_dona, 'Estúdio Denunciado', v_slug, 'active', 'barbearia', 'claimed', true, ARRAY['barbearia'])
   RETURNING id INTO v_loja;
   INSERT INTO public.shops (owner_id, name, slug, plan_status, ramos)
   VALUES (v_fora, 'Outra Loja', 'prova-outra-' || replace(v_fora::text, '-', ''), 'active', ARRAY['barbearia'])

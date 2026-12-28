@@ -100,6 +100,9 @@ INSERT INTO excecao (regra, tabela, colunas, tipo, prova, motivo) VALUES
   ('apagar', 'public.account_deletion_requests', '{email}', 'prova', NULL, 'concluir o pedido apaga o e-mail e o motivo'),
   ('apagar', 'private.brizu_termos_aceites', '{user_id}', 'so_id', NULL, 'prova do aceite dos termos: só ids, versão e data; o prazo de guarda é da dona e do advogado'),
   ('apagar', 'public.platform_audit_log', '{actor_email,target_user_id}', 'prova', NULL, 'auditoria da plataforma: quem fez e sobre qual conta'),
+  -- denúncia de perfil (003466): quem agiu é a conta da plataforma; a linha sai com a denúncia ou ao voltar a mostrar
+  ('apagar', 'private.denuncias_de_perfil_atos', '{ator_id}', 'so_id', NULL, 'quem da plataforma agiu; sai com a denúncia, 12 meses depois de encerrada'),
+  ('apagar', 'private.perfis_escondidos', '{escondido_por}', 'so_id', NULL, 'quem da plataforma escondeu; sai quando o perfil volta a aparecer'),
   -- some no prazo, com a conta ou a pedido (20261124003382)
   ('apagar', 'public.wa_otp_codes', '{phone}', 'funcao', 'private.brizu_descartar_vencidos(integer)', 'código de entrada: sai 1 hora depois de vencer'),
   ('apagar', 'public.passkey_challenges', '{email,user_id}', 'funcao', 'private.brizu_descartar_vencidos(integer)', 'desafio de passkey: sai 1 hora depois de vencer, ou com a conta'),
