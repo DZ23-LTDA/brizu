@@ -2604,6 +2604,13 @@ total do serviço.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003517-desfaz-recibo-formas-e-gorjeta.sql`, ANTES
   dos desfazeres da 003483 e da 003465.
 
+### 1.290 Retenção das conversas reparte a rodada entre os estabelecimentos (migração 003554)
+
+- **O que muda:** cada rodada apaga um pouco de cada estabelecimento, e o aviso de atendimento humano de conversa em
+  contestação fica enquanto ela ficar. A 003408 não existe: esta a substitui.
+- **Depois:** o passo 290 do pós-voo tem de dar "ok". Não muda o app nem o ACL do corte.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003554-desfaz-retencao-reparte-entre-estabelecimentos.sql`.
+
 ### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)
 
 Falha alta fechada: todo estabelecimento novo ganhava 7 dias, sem limite por pessoa. Agora a mesma conta ou o mesmo e-mail

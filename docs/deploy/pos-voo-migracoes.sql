@@ -2670,3 +2670,12 @@ select case
            and not has_function_privilege('authenticated', 'public.brizu_lista_de_apagamentos()', 'execute') as fechada,
            (select count(*) from cron.job where jobname = 'brizu-lista-de-apagamentos' and active) as rotina
   ) passo177;
+
+-- 290) TRAVA: a retenção reparte o lote entre os estabelecimentos e respeita a conversa segurada no aviso (20261124003554)
+select case
+         when prosrc like '%PARTITION BY v.shop_id%' and prosrc like '%c.segurar_ate >= now()%'
+           then 'ok: aviso de conversa segurada fica e o lote é repartido entre os estabelecimentos'
+         -- o texto leva o nome da função para não ser constante: constante o Postgres converteria já na análise
+         else ('BLOQUEADOR retenção das conversas: falta a 20261124003554 em ' || oid::regprocedure)::int::text
+       end as resultado
+  from pg_proc where oid = 'public.brizu_apagar_conversas_vencidas(integer)'::regprocedure;
