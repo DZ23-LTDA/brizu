@@ -11,8 +11,7 @@
 --   comanda fechada: total, desconto, forma de pagamento, status e data não mudam, e
 --     ela não é apagada direto; observação e ficha do cliente continuam editáveis; a
 --     exclusão da loja em cascata continua funcionando;
---   a data do lançamento é a do fechamento no fuso da loja (hoje toda loja é
---     America/Sao_Paulo: brizu_shops_fuso_unico).
+--   a data do lançamento é a do fechamento no fuso da loja.
 -- A comanda ligada a um atendimento (uma receita com a conclusão) está em
 -- tests/sql/receita-do-atendimento.sql.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:

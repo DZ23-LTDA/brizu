@@ -17582,6 +17582,15 @@ export type Database = {
           professional_id: string
         }[]
       }
+      brizu_lembretes_da_troca: {
+        Args: never
+        Returns: {
+          appointment_id: string
+          lembrete_id: string | null
+          shop_id: string
+          tipo: string
+        }[]
+      }
       brizu_o_que_segura_a_saida: { Args: { _pedidos: string[] }; Returns: Json }
       brizu_passar_o_caixa: {
         Args: {
@@ -18002,6 +18011,10 @@ export type Database = {
           quem: string | null
         }[]
       }
+      brizu_previa_da_troca_de_fuso: {
+        Args: { _fuso: string; _shop_id: string }
+        Returns: Json
+      }
       brizu_registro_do_teste_gratis: {
         Args: { _user_id: string }
         Returns: {
@@ -18139,6 +18152,10 @@ export type Database = {
           presas: number
           sem_acesso: number
         }[]
+      }
+      brizu_trocar_fuso_da_loja: {
+        Args: { _fuso: string; _shop_id: string; _versao: string }
+        Returns: Json
       }
       brizu_usar_sessao_do_pacote: {
         Args: {

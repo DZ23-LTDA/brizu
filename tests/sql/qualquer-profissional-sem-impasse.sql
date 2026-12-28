@@ -66,7 +66,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
   BEGIN
     SELECT * INTO v_r FROM public.book_appointment_any_professional_admin(v_loja, v_serv, v_cli, v_h10, v_h10 + interval '30 minutes', 50, NULL);
-    SELECT count(*) INTO v_travas FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid();
+    SELECT count(*) INTO v_travas FROM pg_locks WHERE locktype = 'advisory' AND mode = 'ExclusiveLock' AND pid = pg_backend_pid();
     IF v_r.ok OR v_r.error IS DISTINCT FROM 'slot_taken' THEN
       RAISE EXCEPTION 'painel, os dois ocupados: devia recusar com slot_taken (%, %)', v_r.ok, v_r.error;
     END IF;
@@ -80,7 +80,7 @@ BEGIN
   -- 2. painel, só o P1 ocupado: marca no P2 e fica UMA trava (a do P2)
   BEGIN
     SELECT * INTO v_r FROM public.book_appointment_any_professional_admin(v_loja, v_serv, v_cli, v_h11, v_h11 + interval '30 minutes', 50, NULL);
-    SELECT count(*) INTO v_travas FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid();
+    SELECT count(*) INTO v_travas FROM pg_locks WHERE locktype = 'advisory' AND mode = 'ExclusiveLock' AND pid = pg_backend_pid();
     IF NOT v_r.ok OR v_r.professional_id IS DISTINCT FROM v_p2 THEN
       RAISE EXCEPTION 'painel, só o P1 ocupado: devia marcar no P2 (%, %, %)', v_r.ok, v_r.professional_id, v_r.error;
     END IF;
@@ -119,7 +119,7 @@ BEGIN
   PERFORM set_config('request.jwt.claims', json_build_object('role', 'service_role', 'sub', v_cliu)::text, true);
   BEGIN
     SELECT * INTO v_r FROM public.book_appointment_any_professional(v_loja, v_serv, v_clic, v_h10, v_h10 + interval '30 minutes', 50, NULL);
-    SELECT count(*) INTO v_travas FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid();
+    SELECT count(*) INTO v_travas FROM pg_locks WHERE locktype = 'advisory' AND mode = 'ExclusiveLock' AND pid = pg_backend_pid();
     IF v_r.ok OR v_r.error IS DISTINCT FROM 'no_professional_available' THEN
       RAISE EXCEPTION 'público, os dois ocupados: devia recusar (%, %)', v_r.ok, v_r.error;
     END IF;

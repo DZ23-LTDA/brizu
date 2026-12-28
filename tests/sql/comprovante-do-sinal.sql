@@ -232,9 +232,9 @@ BEGIN
       RAISE EXCEPTION 'nome da loja com CPF errado para %: %', v_caso.nome_in, v_j;
     END IF;
   END LOOP;
-  -- fuso desconhecido vira São Paulo; fuso conhecido passa (hoje o banco só aceita São Paulo para a loja:
-  -- a trava sai SÓ nesta transação, desfeita no ROLLBACK, para provar a regra do comprovante)
-  ALTER TABLE public.shops DROP CONSTRAINT IF EXISTS shops_timezone_unico_chk;
+  -- fuso desconhecido vira São Paulo; fuso conhecido passa (o banco não aceita um desconhecido: a lista
+  -- sai SÓ nesta transação, desfeita no ROLLBACK, para provar a regra do comprovante)
+  ALTER TABLE public.shops DROP CONSTRAINT shops_fuso_chk;
   SET LOCAL session_replication_role = replica;
   UPDATE public.shops SET name = 'Estúdio da Prova', timezone = 'BRT' WHERE id = v_loja;
   SET LOCAL session_replication_role = origin;

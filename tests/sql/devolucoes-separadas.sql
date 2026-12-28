@@ -16,8 +16,6 @@ BEGIN
     RAISE EXCEPTION 'prova so roda no banco local (sem private.ambiente_local); nunca em producao';
   END IF;
 END $guarda$;
--- hoje o banco só aceita o fuso de Brasília; a conta já lê o da loja, e a prova usa outro (o ROLLBACK devolve a regra)
-ALTER TABLE public.shops DROP CONSTRAINT IF EXISTS shops_timezone_unico_chk;
 
 CREATE TEMP TABLE ids (nome text PRIMARY KEY, id uuid NOT NULL) ON COMMIT DROP;
 GRANT SELECT ON ids TO PUBLIC;

@@ -2531,3 +2531,28 @@ select case
              'brizu_reservar_com_prova', 'brizu_situacao_da_prova', 'brizu_freio_do_numero', 'book_appointment_guest',
              'book_appointment_guest_com_reserva')
   ) passo188;
+
+-- 110) TRAVA: o fuso só muda pela troca, que leva junto os horários (20261124003548, roteiro item 1.110).
+--      Dá ERRO se falta função ou gatilho, se a trava de um fuso só voltou (alguém reaplicou a 001480), se há fuso fora da lista ou se
+--      quem não é da conta consegue chamar.
+select case
+         when quantas = 3 and gatilhos = 5 and lista and not antiga and dona and not aberto then 'ok: o fuso só muda pela troca'
+         else ('BLOQUEADOR fuso: funcoes=' || quantas || ' gatilhos=' || gatilhos || ' lista=' || lista || ' antiga=' || antiga
+               || ' dona=' || dona || ' aberto=' || aberto)::int::text
+       end as resultado
+  from (
+    select count(*) filter (where n.nspname = 'public') as quantas,
+           (select count(*) from pg_trigger t where t.tgname in ('brizu_fuso_so_pela_troca', 'a0_fuso_antigo') and t.tgenabled = 'O') as gatilhos,
+           exists (select 1 from pg_constraint c where c.conrelid = 'public.shops'::regclass and c.conname = 'shops_fuso_chk'
+                                                  and c.convalidated) as lista,
+           exists (select 1 from pg_constraint c where c.conrelid = 'public.shops'::regclass and c.conname = 'shops_timezone_unico_chk')
+             or exists (select 1 from pg_trigger t where t.tgname = 'trg_shops_fuso_unico') as antiga,
+           coalesce(bool_or(p.prosrc like '%brizu_dona_da_loja%') filter (where p.proname = 'brizu_fuso_porta'), false) as dona,
+           coalesce(bool_or(has_function_privilege('anon', p.oid, 'EXECUTE')), true)
+             or coalesce(bool_or(has_function_privilege('authenticated', p.oid, 'EXECUTE'))
+                         filter (where p.proname = 'brizu_lembretes_da_troca'), true)
+             or has_table_privilege('service_role', 'private.brizu_troca_de_fuso', 'SELECT') as aberto
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname in ('public', 'private')
+       and p.proname in ('brizu_previa_da_troca_de_fuso', 'brizu_trocar_fuso_da_loja', 'brizu_lembretes_da_troca', 'brizu_fuso_porta')
+  ) passo110;

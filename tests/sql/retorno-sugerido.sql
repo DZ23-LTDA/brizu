@@ -12,6 +12,9 @@
 -- Roda numa transação e DESFAZ tudo (ROLLBACK): npm run test:db-local
 BEGIN;
 
+-- o relógio da prova usa fusos Etc/GMT, fora da lista do Brasil: ela sai só nesta transação, desfeita no ROLLBACK
+ALTER TABLE public.shops DROP CONSTRAINT shops_fuso_chk;
+
 CREATE FUNCTION pg_temp.confere(_ok boolean, _msg text) RETURNS void LANGUAGE plpgsql AS $f$
 BEGIN
   IF _ok IS NOT TRUE THEN RAISE EXCEPTION 'FALHOU: %', _msg; END IF;

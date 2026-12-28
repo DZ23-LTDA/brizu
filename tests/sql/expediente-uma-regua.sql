@@ -124,7 +124,6 @@ BEGIN
   v_seg := (now() AT TIME ZONE 'America/Sao_Paulo')::date + 14;
   v_seg := v_seg + ((8 - extract(dow FROM v_seg)::int) % 7);
 
-  ALTER TABLE public.shops DROP CONSTRAINT IF EXISTS shops_timezone_unico_chk;
   SET LOCAL session_replication_role = replica;
   DELETE FROM public.barber_schedule_blocks WHERE shop_id = v_loja;
   DELETE FROM public.business_hours WHERE shop_id = v_loja;
@@ -173,6 +172,7 @@ BEGIN
     RAISE EXCEPTION 'FALHOU: a janela de sexta deveria abrir às 18:00 de Manaus';
   END IF;
   ALTER TABLE public.shops ALTER COLUMN timezone DROP NOT NULL;
+  ALTER TABLE public.shops DROP CONSTRAINT shops_fuso_chk;
   SET LOCAL session_replication_role = replica;
   UPDATE public.shops SET timezone = NULL WHERE id = v_loja;
   SET LOCAL session_replication_role = origin;

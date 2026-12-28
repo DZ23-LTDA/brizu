@@ -224,7 +224,7 @@ BEGIN
     RAISE EXCEPTION 'FALHOU: loja sem expediente deveria dar outside_business_hours, veio %', coalesce(r.error, 'ok');
   END IF;
 
-  -- (fuso inválido não é testável: a restrição shops_timezone_unico_chk não
+  -- (fuso inválido não é testável: a restrição shops_fuso_chk não
   -- deixa gravar; a função recusa mesmo assim, por defesa)
 
   RAISE NOTICE 'OK: remarcação do cliente só no expediente';

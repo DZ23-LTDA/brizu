@@ -46,6 +46,7 @@ function montar(rows: Row[], reminders: Row[] = []) {
         brizu_horarios_a_conferir: () => ({ data: [], error: null }),
         // limite de mensagens da reserva sem login (3411): cabe, salvo no teste próprio
         brizu_aviso_da_reserva_liberado: () => ({ data: state.cabe, error: null }),
+        brizu_lembretes_da_troca: () => ({ data: [], error: null }),
         brizu_aviso_do_atendimento: () => ({
           data: {
             usuario_id: null,
@@ -665,6 +666,70 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
       expect(linhas()[0]!.confirmation_sent_at).toBeNull();
     });
   });
+  describe("lembrete que a troca de fuso faria pular (20261124003548)", () => {
+    /** já passou da janela de 24 h, da de 2 h e da de 3 h: só a lista do banco o alcança */
+    const perto = (id: string, minutos: number) => ({
+      ...appointment("reminder", id),
+      starts_at: new Date(Date.now() + minutos * 60_000).toISOString(),
+      confirmation_sent_at: new Date().toISOString(),
+    });
+    const listar = (lista: Row[], erro: { code: string } | null = null) => {
+      const antes = state.sb!.rpc;
+      const trocado = (nome: string, args?: unknown) =>
+        nome === "brizu_lembretes_da_troca"
+          ? Promise.resolve({ data: erro ? null : lista, error: erro })
+          : antes(nome, args);
+      state.sb!.rpc = trocado as unknown as typeof antes;
+    };
+    const da = (id: string, tipo: string, lembrete: string | null = null) => ({
+      appointment_id: id,
+      shop_id: "shop-a",
+      tipo,
+      lembrete_id: lembrete,
+    });
+    const textos = () => state.send.mock.calls.map((c) => String(c[2]).split("\n")[0]);
+
+    it("sai uma vez, diz que é em breve, e só para quem está na lista", async () => {
+      montar(
+        [perto("de-2h", 70), perto("de-24h", 22 * 60), perto("de-3h", 150), perto("fora", 75)],
+        [
+          {
+            id: "reminder-3h",
+            shop_id: "shop-a",
+            active: true,
+            channel: "whatsapp",
+            offset_minutes: 180,
+            template: "Faltam poucas horas: {hora}.",
+          },
+        ],
+      );
+      listar([da("de-2h", "2h"), da("de-24h", "24h"), da("de-3h", "configurado", "reminder-3h")]);
+
+      const primeira = await routes.reminder(request());
+      expect(primeira.status).toBe(200);
+      expect((await primeira.json()).daTroca).toMatchObject({ sent: 3, recoveryRequired: 0 });
+      expect(textos()).toHaveLength(3);
+      expect(textos().filter((t) => t.includes("em breve ("))).toHaveLength(2);
+      expect(textos().filter((t) => t.startsWith("Faltam poucas horas: 14:30"))).toHaveLength(1);
+      const linha = (id: string) => linhas().find((l) => l.id === id)!;
+      expect(linha("de-2h").reminder_2h_sent_at).not.toBeNull();
+      expect(linha("de-24h").reminder_24h_sent_at).not.toBeNull();
+      expect(linha("fora").reminder_2h_sent_at).toBeNull();
+
+      // o banco ainda lista (o personalizado não tem marca no horário): a chave impede o segundo
+      expect((await routes.reminder(request())).status).toBe(200);
+      expect(state.send).toHaveBeenCalledTimes(3);
+    });
+
+    it("a lista fora do ar pede nova tentativa e não segura os outros lembretes", async () => {
+      montar([perto("de-2h", 120)]);
+      listar([], { code: "57014" });
+      expect((await routes.reminder(request())).status).toBe(503);
+      expect(textos()).toHaveLength(1);
+      expect(textos()[0]).toContain("em ~2h");
+    });
+  });
+
   it("lembrete de 2h leva o mapa da loja e como remarcar (G6, item 10)", async () => {
     vi.stubEnv("PUBLIC_SITE_URL", "https://brizu.com.br");
     const comConta = appointment("reminder", "appointment-conta");

@@ -1073,17 +1073,6 @@
       "nome": "brizu_estado_da_sessao"
     }
   },
-  "brizu_shops_fuso_unico": {
-    "papeis": [
-      "PUBLIC"
-    ],
-    "chamador": {
-      "tipo": "sql",
-      "arquivo": "supabase/migrations/20261124001480_brizu_fuso_unico.sql",
-      "objeto": "TRIGGER",
-      "nome": "trg_shops_fuso_unico"
-    }
-  },
   "brizu_situacao_do_teste_gratis": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -1765,6 +1754,20 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/agenda/retorno.ts"
+    }
+  },
+  "brizu_previa_da_troca_de_fuso": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "teste-de-paridade",
+      "arquivo": "tests/sql/troca-de-fuso.sql"
+    }
+  },
+  "brizu_trocar_fuso_da_loja": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "teste-de-paridade",
+      "arquivo": "tests/sql/troca-de-fuso.sql"
     }
   }
 }

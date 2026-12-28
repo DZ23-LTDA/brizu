@@ -637,6 +637,10 @@ psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
     o WhatsApp e o motor usam o fuso delas.
   - Confirmar o fuso real com cada loja antes da janela. A conciliação é na
     etapa 6.7.
+  - **Exceção, que bloqueia:** fuso fora da lista dos 16 do Brasil faz a 003548
+    parar (`shops_fuso_chk`). Corrija antes da janela:
+    a lista está em `shops_fuso_escolhido_chk` (003260) e na própria 003548,
+    e a consulta do passo 2 mostra o fuso de cada loja.
 - **Voltar atrás:** não se aplica, porque só lê o banco.
 
 ### 1.4 R7 — Sessões de checkout da Stripe abertas
@@ -4333,25 +4337,14 @@ esta trava de novo (R12).
 ### 6.7 R9 — Conciliar os fusos
 
 - **Fazer:** para cada loja da etapa 1.3, confirmar o fuso real com a loja.
-  - **A loja está de fato no horário de Brasília:** primeiro guarde o valor
-    atual:
-    `select id, name, timezone from public.shops where id = '<id da loja>';`
-    Depois corrija o fuso para `America/Sao_Paulo` (comando de **escrita**):
-    `update public.shops set timezone = 'America/Sao_Paulo' where id = '<id da loja>' returning id, timezone;`
-  - **A loja está mesmo em outro fuso:** **não** mude nada. O gatilho da
-    001480 só aceita `America/Sao_Paulo` numa alteração. A loja fica
-    divergente, com o aviso, até existir o fuso por loja nas telas
-    (correção 5 do desembaraço). Avise a loja e registre a decisão da dona.
-  - Quando não sobrar loja divergente, **reaplicar a 001480**, que é
-    idempotente. Assim o CHECK de fuso único entra.
-- **Comando:**
-  `psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261124001480_brizu_fuso_unico.sql`
-- **Esperado:** sem WARNING de loja divergente.
-- **Se der diferente:** ainda há loja fora do fuso. Se a loja está mesmo em
-  outro fuso, isso é esperado; senão, repita com a próxima.
-- **Voltar atrás:** o gatilho não deixa voltar um fuso diferente de
-  `America/Sao_Paulo`. Anote o valor antigo antes do `update` e, se a
-  correção estiver errada, fale com o responsável técnico.
+  - Está certo: não há o que fazer. Desde a 003548 cada estabelecimento tem o seu fuso.
+  - Está errado: a dona ou uma sócia troca em Configurações, pela prévia
+    (item 1.110). O `update` direto em `shops.timezone` é recusado de
+    propósito: ele mudaria a hora de tudo o que já está marcado.
+  - **Não reaplicar a 001480:** ela traria de volta a trava de um fuso só.
+- **Esperado:** cada loja da etapa 1.3 com o fuso que ela confirmou.
+- **Se der diferente:** a troca diz o motivo e quando tentar de novo.
+- **Voltar atrás:** trocar de novo, para o fuso de antes: os horários voltam aos mesmos instantes.
 
 ### 6.8 Cobrança online do cliente final
 
@@ -5021,3 +5014,47 @@ Depende da 003411 e da 003436. Cada estabelecimento liga em Configurações. Nas
 - **Depois:** o passo 188 do pós-voo tem de dar "ok".
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003448-desfaz-confirmar-numero-pelo-whatsapp.sql`, que APAGA quem
   ligou e quais reservas tiveram o número confirmado. Guarde antes: `\copy private.brizu_prova_ligada to 'ligadas-3448.csv' csv header`.
+
+### 1.110 Trocar o fuso do estabelecimento (migração 003548)
+
+A migração 003265, que os documentos do projeto citavam para isto, foi aposentada sem existir: o número é 003548.
+
+- **A regra:** a hora combinada não muda. Quem marcou às 15:00 continua às 15:00, no relógio novo do estabelecimento.
+- **Quem troca:** a dona e as sócias, e só pela troca, com prévia. O `update` direto do fuso é recusado para todos, inclusive o servidor.
+- **A prévia** diz quantos horários, bloqueios, reservas, pessoas na espera, cupons e novidades acompanham; quem cai em cima de compromisso do
+  Google; e quantos "Marcar de novo" se encerram. Se algo mudou depois dela, a troca não acontece e mostra a prévia nova.
+- **Recusa, dizendo quando tentar:** atendimento em andamento, horário que passaria a começar no passado, mensagem saindo naquele momento.
+- **Ninguém recebe aviso de remarcação.** O evento no Google é atualizado pela fila. A presença já confirmada fica.
+- **O lembrete que ficaria para trás** sai na rotina seguinte, dizendo "em breve".
+- **Trilha:** `private.brizu_troca_de_fuso` guarda quem, quando, de qual e para qual. Se a conta de quem trocou é excluída, fica sem a pessoa.
+- **Reserva no mesmo instante:** espera a troca acabar e pede para tentar de novo. Nos 5 segundos seguintes também.
+- **Tempo:** 5 mil horários futuros levaram de 20 a 34 segundos no computador de desenvolvimento, sob carga. A função tem prazo de 90
+  segundos. Enquanto dura, as reservas daquele estabelecimento esperam.
+
+O que a troca faz com cada data e hora do banco:
+
+| O que é | Coluna | Na troca |
+| --- | --- | --- |
+| Horário aberto e futuro (série, visita com vários serviços e Pix em aberto são horários iguais) | `appointments.starts_at`, `ends_at` | mesma hora no relógio novo |
+| Horário segurado durante a reserva | `appointment_holds.starts_at`, `ends_at` | mesma hora |
+| Folga, feriado, dia fechado, bloqueio | `barber_schedule_blocks.starts_at`, `ends_at` | mesma hora; se já começou, só o fim |
+| Lista de espera aberta | `barber_waiting_list.window_start`, `window_end` | mesma hora |
+| Validade do cupom | `coupons.expires_at` | mesma hora |
+| Novidade | `shop_news.published_at`, `expires_at` | mesma hora no que ainda não chegou |
+| Aviso esperando na fila | `outbox_events.payload` | mesma hora |
+| Horário que a Sofia marcou por mensagem | `sofia_reserva_da_mensagem.starts_at` | mesma hora |
+| Proposta da Sofia e pedido do painel sem resposta | `sofia_propostas_whatsapp`, `sofia_confirmacoes_acao` | cancelados: ela pergunta de novo |
+| "Marcar de novo" (003467, ainda fora do repositório) | `brizu_cancelados_juntos.cancelado_em` | quando entrar, tem de encerrar (T12 de `troca-de-fuso.sql`) |
+| Compromisso do Google | `google_busy_intervals`, `calendar_busy_blocks` e bloqueio `gcal:` | não muda: é um instante de verdade |
+| Prazo que já está correndo | `payment_hold_until`, `appointment_holds.expires_at`, `pix_charges`, prazos de prova, de bloqueio e de pausa da Sofia, `client_packages.expires_at` | não muda |
+| O que já passou | atendimentos encerrados, caixa, comissões, notas, faltas, `domain_events`, `*_at` de registro | não muda |
+| Expediente do estabelecimento e horário próprio do profissional (003419) | `business_hours`, `professional_regular_schedule` | não muda: é hora do relógio, e vale no fuso novo |
+| Data sem hora | `finance_entries`, `recommended_returns.recommended_for`, `brizu_bloqueios_semanais` (guarda a hora do relógio) | não muda |
+| Texto já escrito | `whatsapp_delivery_outbox`, `user_messages` | não muda: já diz a hora combinada |
+| Sem tela que grave | `campaigns.scheduled_at`, `whatsapp_campaigns.scheduled_at`, `nail_service_records.maintenance_due_at` | não muda; rever se ganharem tela |
+
+- **Ordem:** a migração ANTES do app.
+- **Depois:** o passo 110 do pós-voo tem de dar "ok".
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003548-desfaz-troca-de-fuso.sql`. Ele PARA se algum estabelecimento
+  estiver fora de `America/Sao_Paulo`, porque a regra antiga não aceita outro, e APAGA a trilha. Guarde antes:
+  `\copy private.brizu_troca_de_fuso to 'trocas-3548.csv' csv header`.

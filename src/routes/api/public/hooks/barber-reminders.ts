@@ -36,6 +36,11 @@ const FIM_DAS_ETAPAS_MS = {
   confirmacoes: 240_000,
 };
 
+/** Lembretes da troca de fuso por consulta: 100 ids dão 4 KB de endereço. */
+const LOTE_DA_TROCA = 100;
+/** Quem está na lista não depende da janela: só do começo, que é agora. */
+const SEM_FIM = "9999-12-31T00:00:00.000Z";
+
 // Cron: roda a cada 15 min e envia lembretes 24h/2h antes + confirmação.
 // Usa Evolution API por shop (whatsapp_instance_name + status='connected').
 // /api/public/* já bypassa auth na borda; rate-limit por IP previne abuso.
@@ -174,15 +179,19 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
           offsetH: number,
           field: "reminder_24h_sent_at" | "reminder_2h_sent_at",
           label: string,
+          /** só estes horários, e não a janela (ver lembretesDaTroca) */
+          ids?: string[],
         ) {
-          const { start, end } = win(offsetH);
+          const { start, end } = ids
+            ? { start: new Date(now).toISOString(), end: SEM_FIM }
+            : win(offsetH);
           let sent = 0;
           let skipped = 0;
           let replayed = 0;
           let recoveryRequired = 0;
           const pagina = await percorrerAgendamentos<RowLembrete>(
-            () =>
-              supabaseAdmin
+            () => {
+              const consulta = supabaseAdmin
                 .from("appointments")
                 .select(
                   "id, shop_id, starts_at, service_id, professional_id, client_confirmed_at, clients(name, phone, user_id, auth_user_id), services(name), professionals(name), shops(name, address, neighborhood, city, state, latitude, longitude, phone, timezone)",
@@ -190,7 +199,11 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                 .gte("starts_at", start)
                 .lt("starts_at", end)
                 .in("status", [...EM_ABERTO])
-                .is(field, null) as unknown as ConsultaPaginavel<RowLembrete>,
+                .is(field, null);
+              return (ids
+                ? consulta.in("id", ids)
+                : consulta) as unknown as ConsultaPaginavel<RowLembrete>;
+            },
             async (raw) => {
               const fuso = fusoDaLinha(raw);
               if (!fuso) {
@@ -378,7 +391,8 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
           return { sent, skipped, replayed, recoveryRequired };
         }
 
-        async function processConfiguredReminders() {
+        /** `daTroca`: só estes lembretes, para estes horários, e não a janela (ver lembretesDaTroca) */
+        async function processConfiguredReminders(daTroca?: Map<string, string[]>) {
           let sent = 0;
           let skipped = 0;
           let replayed = 0;
@@ -398,11 +412,12 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
             // pequenos atrasos sem duplicar envio: a chave durável por
             // appointment+template absorve qualquer sobreposição.
             const target = now + reminder.offset_minutes * 60_000;
-            const start = new Date(target - 8 * 60_000).toISOString();
-            const end = new Date(target + 8 * 60_000).toISOString();
+            const ids = daTroca?.get(reminder.id);
+            const start = new Date(ids ? now : target - 8 * 60_000).toISOString();
+            const end = ids ? SEM_FIM : new Date(target + 8 * 60_000).toISOString();
             const pagina = await percorrerAgendamentos<Row>(
-              () =>
-                supabaseAdmin
+              () => {
+                const consulta = supabaseAdmin
                   .from("appointments")
                   .select(
                     "id, shop_id, starts_at, clients(name, phone, telefone_em_conciliacao), shops(name, timezone)",
@@ -410,7 +425,11 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                   .eq("shop_id", reminder.shop_id)
                   .gte("starts_at", start)
                   .lt("starts_at", end)
-                  .in("status", [...EM_ABERTO]) as unknown as ConsultaPaginavel<Row>,
+                  .in("status", [...EM_ABERTO]);
+                return (ids
+                  ? consulta.in("id", ids)
+                  : consulta) as unknown as ConsultaPaginavel<Row>;
+              },
               async (raw) => {
                 const phone = raw.clients?.phone ? normalize(raw.clients.phone) : null;
                 if (!phone) {
@@ -458,13 +477,15 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
             if (pagina.truncado) pendentes = true;
             if (pagina.incerto) recoveryRequired++;
           };
-          const configuracoes = () =>
-            supabaseAdmin
+          const configuracoes = () => {
+            const ativas = supabaseAdmin
               .from("appointment_reminders")
               .select("id,shop_id,offset_minutes,template")
               .eq("active", true)
               .eq("channel", "whatsapp")
               .gt("offset_minutes", 0);
+            return daTroca ? ativas.in("id", [...daTroca.keys()]) : ativas;
+          };
           for (const metade of [
             () => configuracoes().gte("id", inicioDoRodizio),
             () => configuracoes().lt("id", inicioDoRodizio),
@@ -479,6 +500,46 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
           }
 
           return { configurations, sent, skipped, replayed, recoveryRequired };
+        }
+
+        /**
+         * Trocar o fuso do estabelecimento pode aproximar os horários em até 3 h, e alguns passam por cima da
+         * janela do lembrete sem entrar nela (20261124003548). O banco diz quais; o envio é o de sempre, com a
+         * mesma marca e a mesma chave, então ninguém recebe dois. Já não falta 24 h nem 2 h: diz "em breve".
+         */
+        async function lembretesDaTroca() {
+          const total = { sent: 0, skipped: 0, replayed: 0, recoveryRequired: 0 };
+          const { data, error } = await supabaseAdmin.rpc("brizu_lembretes_da_troca");
+          if (error) throw new Error(`lembretes da troca de fuso: ${error.code}`);
+          // em lotes: os ids vão no endereço da consulta
+          for (let i = 0; i < data.length; i += LOTE_DA_TROCA) {
+            const lote = data.slice(i, i + LOTE_DA_TROCA);
+            const doTipo = (tipo: string) =>
+              lote.filter((l) => l.tipo === tipo).map((l) => l.appointment_id);
+            const configurados = new Map<string, string[]>();
+            for (const l of lote) {
+              if (!l.lembrete_id) continue;
+              configurados.set(l.lembrete_id, [
+                ...(configurados.get(l.lembrete_id) ?? []),
+                l.appointment_id,
+              ]);
+            }
+            const h2 = doTipo("2h");
+            const h24 = doTipo("24h");
+            const partes = [
+              h2.length && (await processWindow(2, "reminder_2h_sent_at", "em breve", h2)),
+              h24.length && (await processWindow(24, "reminder_24h_sent_at", "em breve", h24)),
+              configurados.size && (await processConfiguredReminders(configurados)),
+            ];
+            for (const p of partes) {
+              if (!p) continue;
+              total.sent += p.sent;
+              total.skipped += p.skipped;
+              total.replayed += p.replayed;
+              total.recoveryRequired += p.recoveryRequired;
+            }
+          }
+          return total;
         }
 
         try {
@@ -519,6 +580,12 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
           const r24 = await etapa("24h", FIM_DAS_ETAPAS_MS.h24, zerado, () =>
             processWindow(24, "reminder_24h_sent_at", "amanhã"),
           );
+          const daTroca = await etapa(
+            "troca de fuso",
+            FIM_DAS_ETAPAS_MS.h24,
+            zerado,
+            lembretesDaTroca,
+          );
           const rConf = await etapa(
             "confirmacoes",
             FIM_DAS_ETAPAS_MS.confirmacoes,
@@ -533,6 +600,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
             rConf.recoveryRequired +
             r24.recoveryRequired +
             r2.recoveryRequired +
+            daTroca.recoveryRequired +
             configured.recoveryRequired;
           return new Response(
             JSON.stringify({
@@ -540,6 +608,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
               confirmation: rConf,
               r24,
               r2,
+              daTroca,
               configured,
               // sobrou trabalho para a próxima execução (não é falha de entrega)
               pendentes,

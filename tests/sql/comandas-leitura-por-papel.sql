@@ -83,8 +83,6 @@ BEGIN
   v_ini := date_trunc('day', statement_timestamp() AT TIME ZONE 'America/Sao_Paulo') AT TIME ZONE 'America/Sao_Paulo';
   PERFORM pg_temp.confere(public.brizu_inicio_do_dia_da_loja(v_loja) = v_ini,
     'início do dia da loja deveria ser ' || v_ini || ', veio ' || public.brizu_inicio_do_dia_da_loja(v_loja));
-  -- (loja em outro fuso não existe: a CHECK shops_timezone_unico_chk só aceita
-  -- America/Sao_Paulo; a função usa shops.timezone mesmo assim)
   -- loja inexistente: o mesmo fuso padrão do app (America/Sao_Paulo)
   PERFORM pg_temp.confere(public.brizu_inicio_do_dia_da_loja(gen_random_uuid()) = v_ini,
     'loja inexistente deveria cair em America/Sao_Paulo');
