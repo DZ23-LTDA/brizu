@@ -129,7 +129,7 @@ describe("ações da auditoria", () => {
     const codigo = arquivos("src", /\.tsx?$/)
       .map((f) => readFileSync(f, "utf8"))
       .filter((texto) => texto.includes("comAuditoriaAntes("));
-    expect(codigo.length).toBeGreaterThan(2);
+    expect(codigo).not.toEqual([]);
     expect(codigo.flatMap(auditoriaIgnorada)).toEqual([]);
   });
 

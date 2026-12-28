@@ -44,9 +44,9 @@ const PADROES = [
   },
 ];
 
-/** Exemplo público ou dado de teste. Vale só para o par arquivo e padrão. */
 const CHAVE_PELO_NOME = /\.(jks|keystore|p8|p12|pfx)$/i;
 
+/** Exemplo público ou dado de teste. Vale só para o par arquivo e padrão. */
 const EXCECOES = [
   {
     // vetor de teste publicado pela especificação Standard Webhooks
