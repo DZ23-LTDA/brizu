@@ -149,6 +149,9 @@ BEGIN
                              'UPDATE private.brizu_termos_aceites SET aceito_em = now()', 'DELETE FROM private.brizu_termos_aceites', 'TRUNCATE private.brizu_termos_aceites'] LOOP
     PERFORM pg_temp.quer('ATAQUE: ' || v_e, pg_temp.recusa(v_e), '%não mudam%');
   END LOOP;
+  -- quem limpa um estabelecimento sem aceite varre todas as tabelas dele: sem linha nenhuma, não há o que recusar
+  PERFORM pg_temp.quer('limpeza sem aceite', pg_temp.recusa(format('DELETE FROM private.brizu_termos_aceites WHERE shop_id = %L', v_outra)), 'passou');
+  PERFORM pg_temp.quer('ATAQUE: apagar o aceite de um só', pg_temp.recusa(format('DELETE FROM private.brizu_termos_aceites WHERE shop_id = %L', v_loja)), '%não mudam%');
   FOREACH v_e IN ARRAY ARRAY['UPDATE public.brizu_termos_versoes SET texto = texto', 'INSERT INTO public.brizu_termos_versoes (numero, vale_desde, resumo, texto, exige_novo_aceite) VALUES (9, now(), ''x'', ''x'', true)',
                              'INSERT INTO private.brizu_termos_aceites (user_id, versao, tela) VALUES (gen_random_uuid(), 1, ''cadastro'')', 'SELECT 1 FROM private.brizu_termos_aceites'] LOOP
     PERFORM pg_temp.quer('ATAQUE pela API: ' || v_e, pg_temp.como(v_plat, s_plat, v_e, 'aal2') ->> 'erro', '%permission denied%');

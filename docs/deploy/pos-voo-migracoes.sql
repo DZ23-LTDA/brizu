@@ -1836,13 +1836,17 @@ select case when motivo and exclusao and prazos and horario and servidor = 6 and
 
 -- 189) TRAVA: aceite dos termos com versão (20261124003449). Dá ERRO se a versão 1 não vale, se termos ou aceites podem ser mudados, se a
 --      função da contestação ainda responde "nenhuma" para todos, ou se uma função daqui ficou aberta a quem não deve.
-select case when versao = 1 and travas = 2 and contestacao and abertas = 0
+select case when versao = 1 and travas = 4 and contestacao and abertas = 0
             then 'ok: os termos têm versão e o aceite não muda'
             else ('BLOQUEADOR aceite dos termos: versao=' || versao || ' travas=' || travas || ' contestacao=' || contestacao || ' abertas=' || abertas)::int::text
        end as resultado
   from (
     select (select count(*) from public.brizu_termos_versoes where numero = 1 and vale_desde < now()) as versao,
-           (select count(*) from pg_trigger where tgname = 'brizu_termos_nao_mudam' and tgenabled in ('O', 'A')
+           (select count(*) from pg_trigger where tgenabled in ('O', 'A') and tgqual is null and tgfoid = to_regprocedure('private.brizu_termos_nao_mudam()')
+             and (select btrim(regexp_replace(prosrc, '\s+', ' ', 'g')) from pg_proc where oid = tgfoid)
+                 = 'BEGIN RAISE EXCEPTION ''termos publicados e aceites não mudam: publique outra versão'' USING ERRCODE = ''42501''; END;'
+             -- 27: antes de UPDATE ou DELETE, por linha; 34: antes de TRUNCATE
+             and (tgname, tgtype) in (('brizu_termos_nao_mudam', 27), ('brizu_termos_nao_esvaziam', 34)) and tgattr = ''
              and tgrelid in ('public.brizu_termos_versoes'::regclass, 'private.brizu_termos_aceites'::regclass)) as travas,
            coalesce(pg_get_functiondef(to_regprocedure('private.brizu_termos_aceitos(uuid,timestamp with time zone)')) like '%brizu_termos_aceites%', false) as contestacao,
            (select count(*) from pg_proc p cross join (values ('anon'), ('service_role')) as r (papel)

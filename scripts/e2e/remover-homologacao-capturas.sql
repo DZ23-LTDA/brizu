@@ -116,6 +116,18 @@ BEGIN
   END IF;
   v_tinha_loja := EXISTS (SELECT 1 FROM public.shops WHERE id = v_loja);
 
+  -- o aceite dos termos é prova e nem o dono do banco o apaga: o gatilho recusa. Aqui, já conferidas as
+  -- marcas de banco local, o ID fixo, o slug e a dona, a trava sai só para as contas da
+  -- fixture e volta na mesma transação (quem mais grava aceite espera; erro devolve tudo). O aceite
+  -- de outra pessoa por esta loja não sai: a remoção recusa logo abaixo
+  IF EXISTS (SELECT 1 FROM private.brizu_termos_aceites
+              WHERE user_id = ANY (ARRAY[v_dona, v_recepcao]) AND (shop_id IS NULL OR shop_id = v_loja)) THEN
+    ALTER TABLE private.brizu_termos_aceites DISABLE TRIGGER brizu_termos_nao_mudam;
+    DELETE FROM private.brizu_termos_aceites
+     WHERE user_id = ANY (ARRAY[v_dona, v_recepcao]) AND (shop_id IS NULL OR shop_id = v_loja);
+    ALTER TABLE private.brizu_termos_aceites ENABLE TRIGGER brizu_termos_nao_mudam;
+  END IF;
+
   -- as linhas desta loja em toda tabela com shop_id/tenant_id, em passadas
   FOR v_passada IN 1 .. 8 LOOP
     v_pendente := false;

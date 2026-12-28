@@ -60,9 +60,14 @@ BEGIN
   RAISE EXCEPTION 'termos publicados e aceites não mudam: publique outra versão' USING ERRCODE = '42501';
 END;
 $$;
-CREATE TRIGGER brizu_termos_nao_mudam BEFORE UPDATE OR DELETE OR TRUNCATE ON public.brizu_termos_versoes
+-- por linha: quem varre todas as tabelas de um estabelecimento sem aceite nenhum não tem o que mudar aqui, e segue
+CREATE TRIGGER brizu_termos_nao_mudam BEFORE UPDATE OR DELETE ON public.brizu_termos_versoes
+  FOR EACH ROW EXECUTE FUNCTION private.brizu_termos_nao_mudam();
+CREATE TRIGGER brizu_termos_nao_esvaziam BEFORE TRUNCATE ON public.brizu_termos_versoes
   FOR EACH STATEMENT EXECUTE FUNCTION private.brizu_termos_nao_mudam();
-CREATE TRIGGER brizu_termos_nao_mudam BEFORE UPDATE OR DELETE OR TRUNCATE ON private.brizu_termos_aceites
+CREATE TRIGGER brizu_termos_nao_mudam BEFORE UPDATE OR DELETE ON private.brizu_termos_aceites
+  FOR EACH ROW EXECUTE FUNCTION private.brizu_termos_nao_mudam();
+CREATE TRIGGER brizu_termos_nao_esvaziam BEFORE TRUNCATE ON private.brizu_termos_aceites
   FOR EACH STATEMENT EXECUTE FUNCTION private.brizu_termos_nao_mudam();
 
 INSERT INTO public.brizu_termos_versoes (numero, publicada_em, vale_desde, resumo, exige_novo_aceite, texto)

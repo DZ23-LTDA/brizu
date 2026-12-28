@@ -48,6 +48,16 @@ CONTAS_PH10="'e5d00000-0000-4000-8000-0000000000d2', 'e5d00000-0000-4000-8000-00
 
 psql_db() { docker exec -i "$CT" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 -qAt "$@"; }
 
+# os aceites da dona das lojas de prova: só aqui, em banco descartável
+apagar_aceites_da_prova() {
+  psql_db <<SQL >/dev/null
+BEGIN;
+ALTER TABLE private.brizu_termos_aceites DISABLE TRIGGER brizu_termos_nao_mudam;
+DELETE FROM private.brizu_termos_aceites WHERE user_id = '$DONO_REAL';
+ALTER TABLE private.brizu_termos_aceites ENABLE TRIGGER brizu_termos_nao_mudam;
+COMMIT;
+SQL
+}
 # as lojas de prova (a real e a de outra execução) e a dona delas; IDs fixos só
 # apagam o que é da prova: loja de outro dono, ou conta de outro e-mail, aborta
 apagar_provas() {
@@ -57,6 +67,7 @@ apagar_provas() {
                     WHERE id = '$DONO_REAL' AND email IS DISTINCT FROM 'prova-remover-d8-real@exemplo.test'")
   [ "$C" = "0" ] && [ "$C2" = "0" ] \
     || { echo "FALHOU: há loja ou conta alheia com os IDs da prova; nada foi apagado"; return 1; }
+  apagar_aceites_da_prova
   psql_db <<SQL >/dev/null
 DELETE FROM public.shop_members WHERE shop_id IN ('$REAL', '$OUTRA');
 DELETE FROM public.clients WHERE shop_id IN ('$REAL', '$OUTRA');
@@ -180,10 +191,25 @@ SQL
 [ "$(contar)" = "1 1 1 1 1 1" ] || falhou "preparo: esperava '1 1 1 1 1 1', veio '$(contar)'"
 echo "ok: preparo (D8, PH-10 e 15a de $T1, loja real e loja vazia de outra execução)"
 
+# quem entrou na homologação já aceitou os termos (pela conta e pela loja), e a loja real também
+psql_db -c "INSERT INTO private.brizu_termos_aceites (user_id, versao, shop_id, tela)
+  VALUES ('$DONA', 1, NULL, 'primeira_entrada'),
+         ('$DONA', 1, '$VAZIA', 'primeira_entrada'),
+         ('$DONO_REAL', 1, '$REAL', 'primeira_entrada')" >/dev/null
+# aceites da homologação e da loja real, e se a trava deles está ligada
+aceites() {
+  psql_db -c "SELECT (SELECT count(*) FROM private.brizu_termos_aceites WHERE user_id = '$DONA') || ' '
+    || (SELECT count(*) FROM private.brizu_termos_aceites WHERE shop_id = '$REAL') || ' '
+    || (SELECT tgenabled::text FROM pg_trigger WHERE tgname = 'brizu_termos_nao_mudam'
+         AND tgrelid = 'private.brizu_termos_aceites'::regclass)"
+}
+[ "$(aceites)" = "2 1 O" ] || falhou "preparo dos aceites: esperava '2 1 O', veio '$(aceites)'"
+
 # 1. token de outra execução: recusa, nada sai
 R=$(remover "$T2" || true)
 echo "$R" | grep -q "são de outra execução" || falhou "token de outra execução não foi recusado" "$R"
 [ "$(contar)" = "1 1 1 1 1 1" ] || falhou "token de outra execução apagou algo: '$(contar)'"
+[ "$(aceites)" = "2 1 O" ] || falhou "token de outra execução mexeu nos aceites: '$(aceites)'"
 echo "ok: token de outra execução recusado, nada apagado"
 
 # 1b. só o slug da loja vazia é de outra execução: recusa, nada sai
@@ -224,14 +250,36 @@ echo "$R" | grep -q "dados da D8 removidos" || falhou "sem a linha de sucesso" "
 [ "$(psql_db -c "SELECT count(*) FROM public.comandas WHERE shop_id = '$LOJA15A' AND id::text LIKE 'e5d00000-%'")" = "0" ] \
   || falhou "a comanda do PH-10 ficou na 15a"
 echo "ok: token desta execução apaga só a loja vazia, as contas (D8 e PH-10) e os acréscimos"
+[ "$(aceites)" = "0 1 O" ] || falhou "aceites: esperava '0 1 O' (só os da homologação saem, trava ligada), veio '$(aceites)'"
+R=$(psql_db -c "DELETE FROM private.brizu_termos_aceites WHERE shop_id = '$REAL'" 2>&1 || true)
+echo "$R" | grep -q "aceites não mudam" || falhou "o aceite da loja real pôde ser apagado" "$R"
+echo "ok: a homologação que já aceitou os termos sai inteira; o aceite da loja real fica e continua travado"
 
 # 4. sem token: só a loja vazia do ID fixo sai
 aplicar_d8 "$T1" 2>/dev/null && falhou "a fixture aceitou rodar com loja vazia de outra execução no banco"
 psql_db -c "DELETE FROM public.shops WHERE id = '$OUTRA'" >/dev/null
 aplicar_d8 "$T1"
+# antes, com a loja no banco: o aceite de quem não é da fixture faz recusar, e nada sai
+aceite_alheio_recusa() {
+  ANTES=$(contar)
+  psql_db -c "INSERT INTO private.brizu_termos_aceites (user_id, versao, shop_id, tela)
+    VALUES ('$DONO_REAL', 1, '$VAZIA', 'primeira_entrada')" >/dev/null
+  R=$(remover "" || true)
+  echo "$R" | grep -q "não saíram em 8 passadas" || falhou "aceite de quem não é da fixture não foi recusado" "$R"
+  [ "$(psql_db -c "SELECT count(*) FROM private.brizu_termos_aceites WHERE shop_id = '$VAZIA'")" = "1" ] \
+    || falhou "o aceite de quem não é da fixture saiu"
+  [ "$(contar)" = "$ANTES" ] || falhou "aceite de quem não é da fixture: algo saiu: '$ANTES' -> '$(contar)'"
+  apagar_aceites_da_prova
+}
+[ "$(contar)" = "1 1 0 1 1 1" ] || falhou "preparo do caso 4: esperava '1 1 0 1 1 1', veio '$(contar)'"
+aceite_alheio_recusa
 R=$(remover "") || falhou "a limpeza sem token falhou" "$R"
 [ "$(contar)" = "0 1 0 0 1 0" ] || falhou "sem token: esperava '0 1 0 0 1 0', veio '$(contar)'"
 echo "ok: sem token, só a loja vazia do ID fixo sai; a fixture recusa loja vazia de outra execução"
+
+# 4b. o mesmo sem a loja no banco
+aceite_alheio_recusa
+echo "ok: aceite de quem não é da fixture faz recusar e fica, com e sem a loja no banco"
 
 # 5. a conta da dona sem a loja: com token recusa; sem token sai
 psql_db -c "INSERT INTO auth.users (id, email, aud, role, instance_id, email_confirmed_at)
