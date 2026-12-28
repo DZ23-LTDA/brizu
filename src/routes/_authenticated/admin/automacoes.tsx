@@ -4,7 +4,6 @@ import {
   Loader2,
   Zap,
   MessageCircle,
-  Calendar,
   Cake,
   Gift,
   UserPlus,
@@ -17,6 +16,7 @@ import {
   CheckCircle2,
   ArrowRight,
 } from "lucide-react";
+import { ConviteDeRetorno } from "@/components/admin/convite-de-retorno";
 import { supabase } from "@/integrations/supabase/client";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -31,25 +31,8 @@ export const Route = createFileRoute("/_authenticated/admin/automacoes")({
 });
 
 /*
- * POR QUE ESTA PÁGINA NÃO TEM MAIS INTERRUPTORES
- * ----------------------------------------------
- * Até aqui a tela exibia 7 switches gravando na tabela `automations`. Auditoria
- * do repositório (2026-08): NENHUM código de servidor lê `automations` — nem os
- * hooks de cron em src/routes/api/public/hooks/, nem nenhuma função .server.ts.
- * A coluna jsonb `shops.automations` também não é lida por ninguém. Ou seja: os
- * interruptores gravavam uma linha no banco e não mudavam comportamento algum,
- * e o cabeçalho ainda anunciava "N de 7 automações ativas".
- *
- * Um interruptor que não liga nada é pior que a ausência dele: o dono da loja
- * acredita que a recuperação de clientes está rodando e não está. Então a tela
- * passou a mostrar a verdade em três blocos:
- *   1) o que de fato roda hoje (cron real, identificado);
- *   2) o que existe mas é disparo manual (campanhas);
- *   3) o que ainda não tem executor — listado, desabilitado e com o motivo dito
- *      em texto visível, não em comentário.
- *
- * Quando um executor de verdade for escrito para algum item do bloco 3, ele
- * volta a ter controle — aí sim ligado ao que o servidor lê.
+ * Só tem interruptor o que o servidor lê. Hoje é o convite de retorno (3484). As outras rotinas são iguais para toda a
+ * plataforma, e o que não tem rotina aparece com o motivo dito na tela: um botão que não liga nada é pior que a falta dele.
  */
 
 type ExecutorItem = {
@@ -95,13 +78,6 @@ const SEM_EXECUTOR: ExecutorItem[] = [
     executor:
       "Não há rotina que envie essas mensagens. O que existe é a sugestão diária da Sofia (acima), que precisa virar campanha manual.",
     icon: AlertTriangle,
-  },
-  {
-    key: "rebooking",
-    title: "Reagendamento automático",
-    desc: "Convidar o cliente a reagendar com base na frequência média de visitas.",
-    executor: "Não há rotina que calcule a frequência e convide o cliente.",
-    icon: Calendar,
   },
   {
     key: "birthday",
@@ -201,8 +177,8 @@ function AutomacoesPage() {
             <Zap className="h-6 w-6 text-primary" /> Central de Automações
           </h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Esta tela não liga nem desliga automações. Ela mostra o que o sistema executa hoje, o
-            que depende de disparo manual e o que ainda não existe.
+            Ligue o convite de retorno e veja o que o sistema executa hoje, o que depende de disparo
+            manual e o que ainda não existe.
           </p>
         </div>
         {indiceFalhou && (
@@ -227,6 +203,8 @@ function AutomacoesPage() {
         )}
       </header>
 
+      <ConviteDeRetorno key={shop.id} shop={shop} />
+
       <section className="space-y-3">
         <div className="flex items-center gap-2">
           <CheckCircle2 className="h-4 w-4 text-status-sucesso-fg" />
@@ -236,8 +214,8 @@ function AutomacoesPage() {
           </Badge>
         </div>
         <p className="text-xs text-muted-foreground">
-          São rotinas agendadas no servidor, iguais para toda a plataforma. Não há liga/desliga por
-          loja: o executor não lê nenhuma configuração desta tela.
+          São rotinas agendadas no servidor, iguais para toda a plataforma. Não há como desligar por
+          estabelecimento.
         </p>
         {!whatsappConectado && (
           <Card className="p-3 text-xs border-status-aviso/40 bg-status-aviso/10">

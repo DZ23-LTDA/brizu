@@ -156,6 +156,17 @@ export function conviteParaAvaliar(entrada: {
   return entrada.link ? `${texto}\n\nDeixe sua avaliação: ${entrada.link}` : texto;
 }
 
+/** Convite de retorno (3484). É divulgação: só com aceite, e nunca diz qual foi o serviço. */
+export function conviteDeRetorno(entrada: {
+  nome?: string | null;
+  loja: string;
+  link: string;
+}): string {
+  const primeiro = entrada.nome?.trim().split(/\s+/)[0];
+  const ola = primeiro ? `Oi, ${primeiro}.` : "Oi!";
+  return `${ola} Está na hora do seu retorno em ${entrada.loja.trim()}. Escolha o melhor horário: ${entrada.link}\n\nPara não receber mais, responda SAIR.`;
+}
+
 /** O estabelecimento bloqueou o número (3436). Não diz que é bloqueio nem o motivo. */
 export const NUMERO_BLOQUEADO = "Não foi possível marcar por aqui. Fale com o estabelecimento.";
 

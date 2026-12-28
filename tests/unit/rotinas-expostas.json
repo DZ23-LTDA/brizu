@@ -1738,5 +1738,33 @@
       "tipo": "app",
       "arquivo": "src/lib/atendimento/prova-do-numero.functions.ts"
     }
+  },
+  "brizu_ajustar_retorno": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda/retorno.ts"
+    }
+  },
+  "brizu_ligar_retorno_automatico": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/retorno-automatico.ts"
+    }
+  },
+  "brizu_retorno_automatico": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/retorno-automatico.ts"
+    }
+  },
+  "brizu_retorno_do_atendimento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda/retorno.ts"
+    }
   }
 }

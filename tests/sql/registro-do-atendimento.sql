@@ -191,7 +191,7 @@ BEGIN
     NULL, NULL, NULL, NULL, NULL, v_orig, 'segunda correção da mesma versão');
   RESET ROLE;
   PERFORM pg_temp.confere(r ->> 'code' = 'CORRECAO_DESATUALIZADA', 'só a versão vigente se corrige: ' || r::text);
-  -- a lista traz a original E a correção, a mais nova primeiro; o retorno antigo ficou ignorado
+  -- a lista traz a original E a correção, a mais nova primeiro; o retorno é um só, com a data nova
   PERFORM pg_temp.como(pg_temp.id('gerente'));
   r := public.brizu_registro_ler(pg_temp.id('cli'), pg_temp.id('ap_a1'));
   RESET ROLE;
@@ -199,9 +199,8 @@ BEGIN
     AND r #>> '{registros,0,corrige_id}' = v_orig::text AND r #>> '{registros,0,motivo_correcao}' = 'lote digitado errado'
     AND r #>> '{registros,1,feito}' = 'Limpeza de pele completa' AND r #>> '{registros,1,produtos,0,lote}' = 'L123',
     'a cadeia da correção deve trazer as duas versões: ' || r::text);
-  PERFORM pg_temp.confere((SELECT count(*) FROM jsonb_array_elements(r -> 'retornos') e WHERE e ->> 'situacao' = 'ignored') = 1
-    AND (SELECT count(*) FROM jsonb_array_elements(r -> 'retornos') e WHERE e ->> 'situacao' = 'recommended') = 1,
-    'o retorno novo vale e o antigo fica ignorado: ' || (r -> 'retornos')::text);
+  PERFORM pg_temp.confere(jsonb_array_length(r -> 'retornos') = 1 AND r #>> '{retornos,0,situacao}' = 'recommended'
+    AND (r #>> '{retornos,0,para}')::date = current_date + 30, 'a data nova substitui a antiga: ' || (r -> 'retornos')::text);
   PERFORM pg_temp.confere((r #>> '{registros,1,registrado_por}') = 'Profissional Prova', 'nome de quem registrou: ' || r::text);
   -- sessão: a2 (ontem) veio depois do a1 na ordem de gravação e é do mesmo serviço: sessão 2
 END $$;

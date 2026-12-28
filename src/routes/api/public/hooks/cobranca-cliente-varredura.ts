@@ -17,20 +17,30 @@ export const Route = createFileRoute("/api/public/hooks/cobranca-cliente-varredu
           return new Response("Unauthorized", { status: 401 });
         }
 
-        // por último: um provedor de e-mail lento não atrasa pagamento nem comprovante
-        const enviarComunicados = () =>
-          import("@/lib/plataforma/comunicado-por-email.server")
-            .then((m) => m.enviarComunicadosPendentes())
-            .catch((e: unknown) => {
-              logger.error("[comunicado-email] rotina falhou", { erro: (e as Error).message });
-              return null;
-            });
+        // por último: um provedor lento não atrasa pagamento nem comprovante. Os dois ao mesmo tempo: um não espera o outro
+        const enviarAvisos = async () => {
+          const [comunicados, retornos] = await Promise.all([
+            import("@/lib/plataforma/comunicado-por-email.server")
+              .then((m) => m.enviarComunicadosPendentes())
+              .catch((e: unknown) => {
+                logger.error("[comunicado-email] rotina falhou", { erro: (e as Error).message });
+                return null;
+              }),
+            import("@/lib/atendimento/convite-de-retorno.server")
+              .then((m) => m.enviarConvitesDeRetorno())
+              .catch((e: unknown) => {
+                logger.error("[convite-de-retorno] rotina falhou", { erro: (e as Error).message });
+                return null;
+              }),
+          ]);
+          return { comunicados, retornos };
+        };
 
         const { stripeDeProducaoBloqueada } =
           await import("@/lib/financeiro/cobranca-cliente.server");
         if (stripeDeProducaoBloqueada()) {
-          // o aviso de parada não depende da cobrança
-          await enviarComunicados();
+          // aviso e convite não dependem da cobrança
+          await enviarAvisos();
           return Response.json({ ok: false, motivo: "stripe_producao_bloqueada" }, { status: 503 });
         }
         // depois da cobrança, para um provedor de e-mail lento não atrasar os pagamentos
@@ -47,17 +57,17 @@ export const Route = createFileRoute("/api/public/hooks/cobranca-cliente-varredu
           const resumo = await varrerCobrancasDoCliente({ stripe: clienteStripeDaCobranca() });
           const comprovantes = await enviarComprovantes();
           // pendência = algo ficou para o próximo minuto (não é sucesso completo)
-          const comunicados = await enviarComunicados();
+          const avisos = await enviarAvisos();
           return Response.json({
             ok: resumo.pendencias === 0,
             ...resumo,
             comprovantes,
-            comunicados,
+            ...avisos,
           });
         } catch (e) {
           logger.error("[cobranca-varredura] falhou", { erro: (e as Error).message });
           await enviarComprovantes();
-          await enviarComunicados();
+          await enviarAvisos();
           return Response.json({ ok: false }, { status: 500 });
         }
       },

@@ -160,6 +160,8 @@ const TEXTO_DA_RECUSA: Record<string, string> = {
   REGISTRO_INVALIDO: "Algum texto do registro ficou grande demais.",
   PRODUTOS_INVALIDOS: "Confira os produtos: cada um precisa de nome, e há limite de 20 produtos.",
   RETORNO_INVALIDO: "O retorno recomendado precisa ser uma data de hoje até 2 anos à frente.",
+  RETORNO_JA_ENVIADO:
+    "O convite de retorno deste atendimento já foi ou está sendo enviado. Salve sem a data de retorno.",
   JA_REGISTRADO:
     "Este atendimento já tem registro. Para mudar algo, faça uma correção com o motivo.",
   CORRECAO_INVALIDA: "A correção precisa ser de um registro deste atendimento.",

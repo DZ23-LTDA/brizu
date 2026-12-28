@@ -601,8 +601,17 @@ BEGIN
        'public.brizu_ficha_sinais', 'public.brizu_registro_gravar', 'public.brizu_registro_ler',
        'public.dz23_beauty_record_procedure', 'public.exportar_dados_do_titular', 'public.lgpd_anonimizar_ficha',
        -- 3411: passar o horário para a ficha certa leva junto o que é dele; não lê nem devolve o conteúdo
-       'private.brizu_horario_nao_move', 'public.brizu_mover_horario_para_a_ficha']);
+       'private.brizu_horario_nao_move', 'public.brizu_mover_horario_para_a_ficha',
+       -- 3484: só a data de retorno e a situação do convite, nunca o motivo; a mensagem e o endereço não dizem o serviço
+       'private.brizu_divulgacao_recente', 'private.brizu_retorno_barrar', 'private.brizu_retorno_ao_concluir',
+       'private.brizu_retorno_ao_mudar_prazo', 'private.brizu_retorno_impedimento', 'public.brizu_retorno_do_atendimento',
+       'public.brizu_ajustar_retorno', 'public.brizu_retorno_automatico', 'public.brizu_retornos_a_enviar',
+       'public.brizu_registrar_envio_do_retorno', 'public.brizu_abrir_retorno']);
   PERFORM pg_temp.confere(v_achado IS NULL, 'rotina não declarada toca dado de saúde: ' || v_achado);
+  -- as do retorno não tocam o motivo, que é texto livre da ficha
+  SELECT string_agg(p.proname, ', ') INTO v_achado
+    FROM pg_proc p WHERE p.proname ~ '^brizu_.*(retorno|divulgacao_recente)' AND p.prosrc ~ '\y(r|x|rr)\.reason\y';
+  PERFORM pg_temp.confere(v_achado IS NULL, 'rotina do retorno lê o motivo: ' || v_achado);
   SELECT string_agg(schemaname || '.' || viewname, ', ') INTO v_achado
     FROM (SELECT schemaname, viewname, definition FROM pg_views
           UNION ALL SELECT schemaname, matviewname, definition FROM pg_matviews) v

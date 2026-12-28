@@ -139,6 +139,21 @@ describe("validation schemas (Zod)", () => {
     ).toBe(false);
   });
 
+  it("serviceSchema: retorno sugerido vazio, ou de 1 a 365 dias inteiros", () => {
+    const servico = {
+      name: "Corte",
+      price: 50,
+      preco_tipo: "fixo",
+      duration_minutes: 30,
+      active: true,
+      public_visible: true,
+    };
+    const aceita = (dias: number | null) =>
+      serviceSchema.safeParse({ ...servico, return_after_days: dias }).success;
+    expect([null, 1, 365].map(aceita)).toEqual([true, true, true]);
+    expect([0, 366, 1.5, Number.NaN].map(aceita)).toEqual([false, false, false, false]);
+  });
+
   it("serviceSchema valida duração 5–480 min", () => {
     expect(
       serviceSchema.safeParse({

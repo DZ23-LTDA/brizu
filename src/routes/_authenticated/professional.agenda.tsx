@@ -4,6 +4,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { HorarioDoAviso } from "@/components/agenda/horario-do-aviso";
 import { lerHorarioDoAviso } from "@/lib/loja/link-para-a-tela";
 import { HistoricoSobDemanda } from "@/components/agenda/historico-sob-demanda";
+import { RetornoSugerido } from "@/components/agenda/retorno-sugerido";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -466,6 +467,11 @@ function ProAgenda() {
                         <Badge variant="secondary">{STATUS_LABEL[a.status] ?? a.status}</Badge>
                       </div>
                     </div>
+                    <RetornoSugerido
+                      appointmentId={a.id}
+                      status={a.status}
+                      descricao={`${nomeDoCliente(a)} às ${horario(a.starts_at)}`}
+                    />
                     <HistoricoSobDemanda
                       appointmentId={a.id}
                       descricao={`${nomeDoCliente(a)} às ${horario(a.starts_at)}`}

@@ -144,6 +144,7 @@ import { PagamentoDoAgendamento } from "@/components/agenda/pagamento-do-agendam
 import { ComprovanteDaEquipe } from "@/components/agenda/comprovante-da-equipe";
 import { SessaoDaEquipe } from "@/components/agenda/sessao-da-equipe";
 import { PedidoDeAvaliacao } from "@/components/agenda/pedido-de-avaliacao";
+import { RetornoSugerido } from "@/components/agenda/retorno-sugerido";
 
 /**
  * Um movimento da grade do Dia, guardado para repetir depois de um aviso (agenda do
@@ -1930,6 +1931,14 @@ function ApptCard({
               podePedirDeNovo={podePedirAvaliacaoDeNovo}
               fuso={fuso}
               onPedido={onAvaliacaoPedida}
+            />
+          ) : null}
+          {mostrarPagamento ? (
+            <RetornoSugerido
+              key={a.id}
+              appointmentId={a.id}
+              status={a.status}
+              descricao={descricao}
             />
           ) : null}
           {mostrarPagamento ? (

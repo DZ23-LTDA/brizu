@@ -143,7 +143,8 @@ function CampanhasPage() {
             placeholder="Olá! Temos uma promoção especial..."
           />
           <p className="text-xs text-muted-foreground">
-            A mensagem será enviada para todos os clientes com telefone cadastrado.
+            Só recebe quem aceitou divulgação. Quem recebeu outra campanha ou um convite de retorno
+            há menos de 7 dias é pulado.
           </p>
         </div>
         <Button
@@ -170,6 +171,7 @@ function CampanhasPage() {
                 c.total_recipients > 0
                   ? Math.round(((c.sent_count + c.failed_count) / c.total_recipients) * 100)
                   : 0;
+              const puladas = c.puladas;
               return (
                 <div
                   key={c.id}
@@ -185,6 +187,13 @@ function CampanhasPage() {
                       <p className="text-xs mt-1">
                         {c.sent_count} enviadas, {c.failed_count} falhas, {c.total_recipients} total
                         ({progress}%)
+                      </p>
+                    )}
+                    {puladas > 0 && (
+                      <p className="text-xs mt-1">
+                        {puladas} {puladas === 1 ? "pulada" : "puladas"}: já{" "}
+                        {puladas === 1 ? "recebeu" : "receberam"} outra divulgação sua há menos de 7
+                        dias
                       </p>
                     )}
                   </div>

@@ -4967,6 +4967,30 @@ A super administração, com segundo fator, avisa os estabelecimentos em `/platf
   `\copy private.brizu_comunicado_leituras to 'leituras-3469.csv' csv header` e
   `\copy private.brizu_comunicado_envios to 'envios-3469.csv' csv header`. Os dois últimos têm dado pessoal.
 
+### 1.225 Retorno sugerido por serviço (migração 003484)
+
+Cada serviço pode ter "retorno em N dias". O estabelecimento liga, em Automações, o convite por WhatsApp. Nasce desligado.
+
+- **A data** nasce ao concluir o atendimento. Quem atendeu ou a equipe muda ou tira. Mudar o prazo do serviço refaz as datas
+  automáticas de quem já foi atendido, e não mexe nas que alguém ajustou.
+- **Quem liga:** dona, sócia e administração. A gerência vê o alcance. A tela mostra quantas pessoas recebem nos próximos 30 dias e
+  quantas ficam de fora, por motivo.
+- **Só recebe quem aceitou divulgação** pelo app ou pelo link. No começo o número pode ser baixo.
+- **Uma divulgação por pessoa em 7 dias, somando campanha e retorno.** Vale também para DUAS CAMPANHAS: a segunda pula quem
+  recebeu a primeira há menos de 7 dias, com o motivo na lista.
+- **Horário:** das 9h às 20h no relógio do estabelecimento. Ao ligar, não sai o que venceu antes. Passou 7 dias, desiste.
+- **A mensagem e o endereço não dizem o serviço.**
+- **Envio que parou no meio não se repete:** pode ter saído.
+- **O registro do atendimento também grava a data de retorno.** Agora é uma data por atendimento: a nova substitui a de antes. Com o
+  convite já enviado, o registro avisa e pede para salvar sem a data. Datas repetidas de antes ficam na ficha, sem o atendimento; a reversão devolve o vínculo.
+- **Ordem:** a migração ANTES do app.
+- **Depois:** o passo 225 do pós-voo tem de dar "ok".
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003484-desfaz-retorno-sugerido.sql`, que APAGA o prazo de cada
+  serviço, quem ligou e o que já saiu. Guarde antes:
+  `\copy (select id, shop_id, return_after_days from public.services where return_after_days is not null) to 'prazos-3484.csv' csv header`,
+  `\copy private.brizu_retorno_automatico to 'ligados-3484.csv' csv header` e
+  `\copy public.recommended_returns to 'retornos-3484.csv' csv header`. O último tem dado pessoal.
+
 ### 1.188 Confirmar o telefone de quem marca sem conta (migração 003448)
 
 Depende da 003411 e da 003436. Cada estabelecimento liga em Configurações. Nasce desligado, e desligado nada muda.

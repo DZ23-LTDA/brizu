@@ -2476,6 +2476,36 @@ select case
      where n.nspname in ('public', 'private') and p.proname ~ '^brizu_(comunicado|registrar_envio_do_comunicado)'
   ) passo209;
 
+-- 225) TRAVA: o retorno sugerido está fechado e a campanha respeita os 7 dias (20261124003484, roteiro item 1.225).
+--      Dá ERRO se falta função ou gatilho, se o envio não confere o aceite, se a campanha não olha os 7 dias, se o registro do atendimento
+--      voltou a criar um segundo retorno (o profissional perderia o registro) ou se algo está aberto.
+select case
+         when quantas = 7 and gatilhos = 2 and aceite and campanha and registro and not aberto then 'ok: convite só com aceite, um por pessoa em 7 dias'
+         else ('BLOQUEADOR retorno: funcoes=' || quantas || ' gatilhos=' || gatilhos || ' aceite=' || aceite || ' campanha=' || campanha
+               || ' registro=' || registro || ' aberto=' || aberto)::int::text
+       end as resultado
+  from (
+    select count(*) filter (where p.proname in (
+             'brizu_abrir_retorno', 'brizu_ajustar_retorno', 'brizu_ligar_retorno_automatico', 'brizu_registrar_envio_do_retorno',
+             'brizu_retorno_automatico', 'brizu_retorno_do_atendimento', 'brizu_retornos_a_enviar')) as quantas,
+           (select count(*) from pg_trigger t where t.tgname in ('brizu_retorno_ao_concluir', 'brizu_retorno_ao_mudar_prazo')
+                                                and t.tgenabled = 'O') as gatilhos,
+           coalesce(bool_or(p.prosrc like '%dz23_has_active_marketing_consent%') filter (where p.proname = 'brizu_retorno_impedimento'), false)
+             and coalesce(bool_or(p.prosrc like '%brizu_retorno_impedimento%') filter (where p.proname = 'brizu_registrar_envio_do_retorno'), false) as aceite,
+           coalesce(bool_or(p.prosrc like '%brizu_divulgacao_recente%') filter (where p.proname = 'dz23_begin_whatsapp_campaign_delivery'), false) as campanha,
+           (select coalesce(bool_and(g.prosrc like '%RETORNO_JA_ENVIADO%'), false) from pg_proc g
+             where g.pronamespace = 'public'::regnamespace and g.proname = 'brizu_registro_gravar') as registro,
+           coalesce(bool_or(has_function_privilege('anon', p.oid, 'EXECUTE')), true)
+             or coalesce(bool_or(has_function_privilege('authenticated', p.oid, 'EXECUTE')) filter (where p.proname in
+                  ('brizu_retornos_a_enviar', 'brizu_registrar_envio_do_retorno', 'brizu_abrir_retorno')), true)
+             or has_table_privilege('authenticated', 'public.recommended_returns', 'SELECT') as aberto
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname in ('public', 'private')
+       and p.proname in ('brizu_abrir_retorno', 'brizu_ajustar_retorno', 'brizu_ligar_retorno_automatico', 'brizu_registrar_envio_do_retorno',
+             'brizu_retorno_automatico', 'brizu_retorno_do_atendimento', 'brizu_retornos_a_enviar', 'brizu_retorno_impedimento',
+             'dz23_begin_whatsapp_campaign_delivery')
+  ) passo225;
+
 -- 188) TRAVA: a confirmação do número está dentro da reserva e fechada à API (20261124003448, roteiro item 1.188).
 --      Dá ERRO se falta função, se uma migração posterior recriou a reserva sem a exigência, ou se algo está aberto.
 select case

@@ -97,12 +97,15 @@ import {
   voltarPorHorarioOcupado,
 } from "@/components/booking-wizard/horario-ocupado";
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
-import { lerDiaDoLink, lerEscolhaDoLink } from "@/lib/link-de-agendamento";
+import { lerDiaDoLink, lerEscolhaDoLink, lerRetornoDoLink } from "@/lib/link-de-agendamento";
+import { abrirRetorno } from "@/lib/loja/abrir-retorno.functions";
 
 /** Referência estável: evita reexecutar o carregamento a cada render. */
 const SEM_DIAS_FECHADOS: readonly number[] = [];
 /** Depois disto, o "Voltar" volta mesmo sem resposta do envio. */
 const LIMITE_DO_VOLTAR_MS = 30_000;
+/** O convite de retorno só adianta uma escolha: sem resposta nisto, a página abre como sempre. */
+const LIMITE_DO_RETORNO_MS = 4_000;
 /** Um aviso só: a escolha seguinte o tira da tela. */
 const AVISO_DE_SERVICO = "erro-ao-escolher-servico";
 
@@ -893,14 +896,14 @@ function BookingWizard() {
     (async () => {
       const guardado = readBookingDraft(shopSlug);
       // A URL vence o rascunho antigo do aparelho (menos ao recarregar a página)
-      const doLink =
-        linkAplicado.current || (guardado && paginaRevisitada())
-          ? null
-          : lerEscolhaDoLink(window.location.search);
+      const leOLink = !linkAplicado.current && !(guardado && paginaRevisitada());
+      const doLink = leOLink ? lerEscolhaDoLink(window.location.search) : null;
+      // convite de retorno (3484): o código vira o serviço só aqui; sem resposta, começa do zero
+      const doRetorno = leOLink && !doLink ? lerRetornoDoLink(window.location.search) : null;
       // Primeira visita com o HTML pronto: nada de spinner. Com rascunho, a etapa 1
       // fica desligada até ele ser aplicado, para um toque não ser desfeito.
       setShopLoading(!pronto);
-      setRestaurando(!!pronto && !!(doLink || guardado?.serviceId));
+      setRestaurando(!!pronto && !!(doLink || doRetorno || guardado?.serviceId));
       setShopError(null);
       const lido = pronto
         ? { shopRow: pronto.shop, serviceRows: pronto.services, precosDaLoja: pronto.precos }
@@ -908,11 +911,18 @@ function BookingWizard() {
       if (!lido) return;
       const { shopRow, serviceRows, precosDaLoja } = lido;
 
+      let idNoLink = doLink?.profissional ? doLink.servico : null;
+      if (doRetorno) {
+        idNoLink = await Promise.race([
+          abrirRetorno({ data: { slug: shopSlug, codigo: doRetorno } }).catch(() => null),
+          new Promise<null>((ok) => setTimeout(() => ok(null), LIMITE_DO_RETORNO_MS)),
+        ]);
+        if (cancelled) return;
+      }
       // pedido pela metade não consulta nada: começa do zero
-      const servicoDoLink = doLink?.profissional
-        ? serviceRows.find((item) => item.id === doLink.servico)
-        : undefined;
-      const idDoServico = doLink ? servicoDoLink?.id : guardado?.serviceId;
+      const servicoDoLink = idNoLink ? serviceRows.find((item) => item.id === idNoLink) : undefined;
+      const peloEndereco = doLink !== null || doRetorno !== null;
+      const idDoServico = peloEndereco ? servicoDoLink?.id : guardado?.serviceId;
       // o link usa os profissionais que já vieram no HTML: nenhuma consulta a mais
       const prontos = servicoDoLink ? pronto?.profissionais[servicoDoLink.id] : undefined;
       let professionalRows: Professional[] = prontos ?? [];
@@ -932,28 +942,34 @@ function BookingWizard() {
           : { data: null, error: new Error("cliente do Supabase não carregou") };
         if (cancelled) return;
         // pelo link, a falha não é erro da tela: começa do zero
-        if (professionalsError && !doLink) {
+        if (professionalsError && !peloEndereco) {
           falhou("Não foi possível carregar os profissionais desta empresa agora. Tente de novo.");
           return;
         }
         professionalRows = (eligible ?? []) as unknown as Professional[];
       }
       let draft = guardado;
-      if (doLink) {
+      if (peloEndereco) {
         // só preenche com serviço e profissional que a loja oferece hoje; senão,
         // começa do zero sem aviso
         linkAplicado.current = true;
-        const quem = professionalRows.find((item) => item.id === doLink.profissional);
+        // o convite não escolhe a pessoa: fica escolhida só quando uma única faz o serviço
+        const quem = doLink
+          ? professionalRows.find((item) => item.id === doLink.profissional)
+          : professionalRows.length === 1
+            ? professionalRows[0]
+            : undefined;
         const valor = servicoDoLink && servicoComValor(servicoDoLink, precosDaLoja, quem?.id);
         draft =
-          servicoDoLink && quem && valor
+          servicoDoLink && valor && (quem || (doRetorno && professionalRows.length > 1))
             ? {
                 shopId: shopRow.id,
                 shopSlug,
                 serviceId: servicoDoLink.id,
                 serviceName: servicoDoLink.name,
-                professionalId: quem.id,
-                professionalName: quem.name,
+                professionalId: quem?.id ?? null,
+                professionalName: quem?.name ?? null,
+                semPreferencia: !quem && shopRow.booking_start_with_professional === true,
                 date: null,
                 time: null,
                 duration: valor.duration_minutes,

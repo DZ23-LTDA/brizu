@@ -11054,8 +11054,13 @@ export type Database = {
           created_at: string
           created_by: string | null
           id: string
+          link_code: string | null
           reason: string | null
           recommended_for: string
+          reserved_until: string | null
+          send_reason: string | null
+          send_started_at: string | null
+          send_state: string
           shop_id: string
           status: string
           updated_at: string
@@ -11067,8 +11072,13 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          link_code?: string | null
           reason?: string | null
           recommended_for: string
+          reserved_until?: string | null
+          send_reason?: string | null
+          send_started_at?: string | null
+          send_state?: string
           shop_id: string
           status?: string
           updated_at?: string
@@ -11079,8 +11089,13 @@ export type Database = {
           created_at?: string
           created_by?: string | null
           id?: string
+          link_code?: string | null
           reason?: string | null
           recommended_for?: string
+          reserved_until?: string | null
+          send_reason?: string | null
+          send_started_at?: string | null
+          send_state?: string
           shop_id?: string
           status?: string
           updated_at?: string
@@ -11808,6 +11823,7 @@ export type Database = {
           preco_tipo: string
           price: number
           public_visible: boolean
+          return_after_days: number | null
           shop_id: string
           updated_at: string
         }
@@ -11824,6 +11840,7 @@ export type Database = {
           preco_tipo?: string
           price?: number
           public_visible?: boolean
+          return_after_days?: number | null
           shop_id: string
           updated_at?: string
         }
@@ -11839,6 +11856,7 @@ export type Database = {
           preco_tipo?: string
           price?: number
           public_visible?: boolean
+          return_after_days?: number | null
           shop_id?: string
           updated_at?: string
         }
@@ -18274,6 +18292,34 @@ export type Database = {
       brizu_situacao_da_prova: {
         Args: { _pedido: string; _segredo: string; _shop_id?: string };
         Returns: string;
+      };
+      brizu_abrir_retorno: {
+        Args: { _codigo: string; _slug: string };
+        Returns: string | null;
+      };
+      brizu_ajustar_retorno: {
+        Args: { _appointment_id: string; _data: string | null };
+        Returns: Json;
+      };
+      brizu_ligar_retorno_automatico: {
+        Args: { _ligar: boolean; _shop_id: string };
+        Returns: Json;
+      };
+      brizu_registrar_envio_do_retorno: {
+        Args: { _id: string; _motivo?: string; _resultado: string };
+        Returns: boolean;
+      };
+      brizu_retorno_automatico: {
+        Args: { _shop_id: string };
+        Returns: Json;
+      };
+      brizu_retorno_do_atendimento: {
+        Args: { _appointment_id: string };
+        Returns: Json;
+      };
+      brizu_retornos_a_enviar: {
+        Args: { _limite: number };
+        Returns: Json;
       };
       brizu_registrar_envio_do_comunicado: {
         Args: { _id: string; _mensagem?: Json; _motivo?: string; _resultado: string };

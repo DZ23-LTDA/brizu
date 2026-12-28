@@ -88,7 +88,7 @@ vi.mock("@/integrations/supabase/client", () => ({
       }),
     from: () => {
       const q: Record<string, unknown> = {};
-      for (const m of ["update", "eq"]) q[m] = () => q;
+      for (const m of ["select", "update", "eq"]) q[m] = () => q;
       q.then = (ok: (v: unknown) => unknown) => Promise.resolve({ error: null }).then(ok);
       return q;
     },

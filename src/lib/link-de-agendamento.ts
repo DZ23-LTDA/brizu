@@ -43,6 +43,18 @@ export function lerEscolhaDoLink(busca: string): EscolhaDoLink | null {
   return { servico: servico ?? "", profissional: profissional ?? "" };
 }
 
+/** Convite de retorno (3484): o endereço leva só um código, porque o link pode ser visto por outra pessoa. */
+export function enderecoDoRetorno(origem: string, slug: string, codigo: string): string {
+  const parametros = new URLSearchParams({ retorno: codigo, via: "whatsapp" });
+  return `${origem.replace(/\/+$/, "")}/agendar/${encodeURIComponent(slug)}?${parametros}`;
+}
+
+/** O código do convite, ou null quando o endereço não traz um no formato certo. */
+export function lerRetornoDoLink(busca: string): string | null {
+  const codigo = new URLSearchParams(busca).get("retorno");
+  return codigo && /^[0-9a-f]{32}$/.test(codigo) ? codigo : null;
+}
+
 /** Endereço pronto, ou null quando falta a loja, o serviço ou o profissional. */
 export function linkDeAgendarDeNovo(entrada: {
   /** origem do site (https://…); vazio = caminho relativo, para links no próprio app */

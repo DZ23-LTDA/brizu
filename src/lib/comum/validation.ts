@@ -129,6 +129,13 @@ export const serviceSchema = z
     preco_tipo: z.enum(["fixo", "a_partir_de", "a_combinar"]),
     duration_minutes: z.number().int().min(5).max(480),
     commission_pct: z.number().min(0).max(100).optional(),
+    // em quantos dias a pessoa costuma voltar; vazio = sem retorno sugerido (3484)
+    return_after_days: z
+      .number({ error: "Use um número de dias." })
+      .int("Use um número inteiro de dias.")
+      .min(1, "Use de 1 a 365 dias.")
+      .max(365, "Use de 1 a 365 dias.")
+      .nullish(),
     active: z.boolean(),
     public_visible: z.boolean(),
   })

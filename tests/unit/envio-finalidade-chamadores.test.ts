@@ -27,6 +27,7 @@ const CHAMA_ENVIO =
 // arquivo -> finalidades que ele declara (ordem não importa)
 const CHAMADORES: Record<string, string[]> = {
   "src/lib/appointment-delivery.server.ts": ["operacional"],
+  "src/lib/atendimento/convite-de-retorno.server.ts": ["marketing"],
   "src/lib/atendimento/sair-das-ofertas.server.ts": ["resposta"],
   "src/lib/barber-notifications.functions.ts": ["avaliacao"],
   "src/lib/clientes/review-notifications.functions.ts": ["operacional"],
@@ -74,7 +75,7 @@ describe("finalidade do envio de WhatsApp", () => {
     for (const f of esperadas) expect(declaradas).toContain(f);
     // resposta passa por número que saiu da conta: só quem está na lista a declara
     if (!esperadas.includes("resposta")) expect(declaradas).not.toContain("resposta");
-    // marketing só existe na campanha
+    // marketing só existe na campanha e no convite de retorno
     if (!esperadas.includes("marketing")) expect(declaradas).not.toContain("marketing");
   });
 
@@ -119,13 +120,16 @@ describe("finalidade do envio de WhatsApp", () => {
     expect(cron.texto).toMatch(/"id, shop_id, client_id, starts_at, [^"]*clients!inner/);
   });
 
-  it("só a campanha declara oferta (marketing)", () => {
+  it("só a campanha e o convite de retorno declaram oferta (marketing)", () => {
     const quem = FONTES.filter(
       (f) => /\boferta\(/.test(f.texto) || /tipo: "marketing"/.test(f.texto),
     )
       .map((f) => f.caminho)
       .filter((c) => !DEFINICOES.has(c));
-    expect(quem).toEqual(["src/lib/realtime/campanha-whatsapp.server.ts"]);
+    expect(quem.sort()).toEqual([
+      "src/lib/atendimento/convite-de-retorno.server.ts",
+      "src/lib/realtime/campanha-whatsapp.server.ts",
+    ]);
   });
 
   it("nenhum chamador passa a finalidade por um valor padrão escondido", () => {

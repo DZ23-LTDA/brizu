@@ -1973,8 +1973,13 @@
 "created_at",
 "created_by",
 "id",
+"link_code",
 "reason",
 "recommended_for",
+"reserved_until",
+"send_reason",
+"send_started_at",
+"send_state",
 "shop_id",
 "status",
 "updated_at"
@@ -2082,6 +2087,7 @@
 "preco_tipo",
 "price",
 "public_visible",
+"return_after_days",
 "shop_id",
 "updated_at"
 ],

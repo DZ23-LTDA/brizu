@@ -84,12 +84,15 @@ export const listCampaigns = createServerFn({ method: "GET" })
     const db: AnyDb = getLooseClient(context.supabase);
     const { data: rows, error } = await db
       .from("whatsapp_campaigns")
-      .select("*")
+      .select("*, whatsapp_campaign_recipients(count)")
       .eq("shop_id", data.shopId)
+      // quem recebeu outra divulgação há menos de 7 dias (20261124003484)
+      .eq("whatsapp_campaign_recipients.status", "skipped")
+      .eq("whatsapp_campaign_recipients.error", "divulgacao_ha_menos_de_7_dias")
       .order("created_at", { ascending: false })
       .limit(50);
     if (error) throw error;
-    return (rows ?? []) as Array<{
+    const campanhas = (rows ?? []) as Array<{
       id: string;
       name: string;
       message: string;
@@ -98,7 +101,12 @@ export const listCampaigns = createServerFn({ method: "GET" })
       sent_count: number;
       failed_count: number;
       created_at: string;
+      whatsapp_campaign_recipients?: Array<{ count: number }>;
     }>;
+    return campanhas.map(({ whatsapp_campaign_recipients: contagem, ...c }) => ({
+      ...c,
+      puladas: contagem?.[0]?.count ?? 0,
+    }));
   });
 
 /** Recusas da RPC de disparo, em frase para a gestão da loja. */

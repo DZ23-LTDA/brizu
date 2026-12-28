@@ -40,6 +40,9 @@ vi.mock("@tanstack/react-start", async (original) => ({
   useServerFn: <T,>(fn: T) => fn,
 }));
 
+const abrirRetorno = vi.fn(async (_entrada: unknown): Promise<string | null> => null);
+vi.mock("@/lib/loja/abrir-retorno.functions", () => ({ abrirRetorno }));
+
 const PROFISSIONAIS = [
   { id: "p1", name: "Mateo" },
   { id: "p2", name: "Bia" },
@@ -99,10 +102,53 @@ describe("/agendar pelo link de agendar de novo", () => {
     dadosDaRota = { diasFechados: [], diasFechadosIncertos: false, catalogo: CATALOGO };
     window.sessionStorage.clear();
     rpc.mockClear();
+    abrirRetorno.mockReset().mockResolvedValue(null);
   });
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+  });
+
+  describe("convite de retorno (?retorno=)", () => {
+    const CODIGO = "0123456789abcdef0123456789abcdef";
+
+    it("o código vira o serviço, e a pessoa escolhe com quem", async () => {
+      abrirRetorno.mockResolvedValue("s1");
+      guardar({ serviceId: "s2", professionalId: "p1" });
+      await abrir(`?retorno=${CODIGO}&via=whatsapp`);
+      expect(abrirRetorno).toHaveBeenCalledWith({ data: { slug: "loja", codigo: CODIGO } });
+      expect(nomeDaTela()).toBe("Escolha o profissional");
+      expect(rascunho()).toMatchObject({ serviceId: "s1", professionalId: null });
+    });
+
+    it("um só profissional faz o serviço: para na data", async () => {
+      abrirRetorno.mockResolvedValue("s1");
+      dadosDaRota = {
+        ...dadosDaRota,
+        catalogo: { ...CATALOGO, profissionais: { s1: PROFISSIONAIS.slice(0, 1) } },
+      };
+      await abrir(`?retorno=${CODIGO}`);
+      expect(nomeDaTela()).toBe("Escolha a data");
+      expect(rascunho()).toMatchObject({ serviceId: "s1", professionalId: "p1" });
+    });
+
+    it.each([
+      ["código vencido", () => Promise.resolve(null)],
+      ["serviço que saiu do agendamento", () => Promise.resolve("de-antes")],
+      ["servidor fora", () => Promise.reject(new Error("rede"))],
+    ])("%s: abre como sempre, sem aviso", async (_caso, resposta) => {
+      abrirRetorno.mockImplementation(resposta);
+      await abrir(`?retorno=${CODIGO}`);
+      expect(nomeDaTela()).toBe("Escolha o serviço");
+      expect(screen.queryByRole("alert")).toBeNull();
+      expect(screen.getByRole<HTMLButtonElement>("button", { name: /Corte/ }).disabled).toBe(false);
+    });
+
+    it("código malformado nem pergunta ao servidor", async () => {
+      await abrir("?retorno=s1");
+      expect(abrirRetorno).not.toHaveBeenCalled();
+      expect(nomeDaTela()).toBe("Escolha o serviço");
+    });
   });
 
   it("serviço e profissional válidos: para na data, sem consulta a mais", async () => {

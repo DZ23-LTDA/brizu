@@ -109,16 +109,27 @@ function ServicesPage() {
     const carga = iniciar(shop.id);
     setLoading(true);
     // falha de rede (promessa rejeitada) também vira o aviso, nunca spinner eterno
-    const { data, error } = await Promise.resolve(
+    // o prazo de retorno não vem na lista: sem ele, salvar um serviço apagaria o prazo, então a falha dele também é aviso
+    const [lista, prazos] = await Promise.all([
       supabase.rpc("list_services_inventory_admin", { _shop_id: shop.id }),
-    ).catch((e: unknown) => ({
-      data: null,
-      error: { message: e instanceof Error ? e.message : "falha de rede" },
-    }));
+      supabase.from("services").select("id, return_after_days").eq("shop_id", shop.id),
+    ]).catch((e: unknown) => {
+      const falha = { data: null, error: { message: e instanceof Error ? e.message : "rede" } };
+      return [falha, falha] as const;
+    });
+    const error = lista.error ?? prazos.error;
     if (!carga.vale()) return;
     // lista que não carregou não é "nenhum serviço" (PLANO-BRIZU 2.3b)
     setErroLista(error ? shop.id : null);
-    carga.gravar((data ?? []) as unknown as Service[]);
+    const prazoDe = new Map((prazos.data ?? []).map((p) => [p.id, p.return_after_days]));
+    carga.gravar(
+      error
+        ? []
+        : ((lista.data ?? []) as unknown as Service[]).map((s) => ({
+            ...s,
+            return_after_days: prazoDe.get(s.id) ?? null,
+          })),
+    );
     setLoading(false);
   }, [canManageInventory, shop, iniciar, emVigor]);
   useEffect(() => {
@@ -238,6 +249,12 @@ function ServicesPage() {
                       {canEditServices && `Comissão ${s.commission_pct ?? 0}%, `}
                       {s.active ? "Ativo" : "Inativo"}, {s.public_visible ? "Público" : "Privado"}
                     </div>
+                    {s.return_after_days ? (
+                      <div className="text-xs text-muted-foreground">
+                        Retorno em {s.return_after_days}{" "}
+                        {s.return_after_days === 1 ? "dia" : "dias"}
+                      </div>
+                    ) : null}
                   </div>
                   <div className="flex flex-col gap-1">
                     <Button
@@ -747,6 +764,7 @@ function ServiceForm({
       preco_tipo: (initial?.preco_tipo ?? "fixo") as ServiceInput["preco_tipo"],
       duration_minutes: initial?.duration_minutes ?? sugestao?.duracao ?? 30,
       commission_pct: initial?.commission_pct ?? 0,
+      return_after_days: initial?.return_after_days ?? null,
       active: initial?.active ?? true,
       public_visible: initial?.public_visible ?? true,
     },
@@ -764,6 +782,7 @@ function ServiceForm({
       preco_tipo: values.preco_tipo,
       duration_minutes: values.duration_minutes,
       commission_pct: values.commission_pct ?? 0,
+      return_after_days: values.return_after_days ?? null,
       active: values.active,
       public_visible: values.public_visible,
     };
@@ -933,6 +952,36 @@ function ServiceForm({
           step="1"
           {...register("commission_pct", { valueAsNumber: true })}
         />
+      </div>
+      <div className="grid gap-1.5">
+        <Label htmlFor="service-return">Retorno sugerido em (dias)</Label>
+        <Input
+          id="service-return"
+          type="number"
+          min="1"
+          max="365"
+          step="1"
+          inputMode="numeric"
+          placeholder="Sem retorno"
+          aria-describedby={
+            errors.return_after_days
+              ? "service-return-erro service-return-ajuda"
+              : "service-return-ajuda"
+          }
+          aria-invalid={errors.return_after_days ? true : undefined}
+          {...register("return_after_days", {
+            setValueAs: (v: unknown) => (v === "" || v === null ? null : Number(v)),
+          })}
+        />
+        <p id="service-return-ajuda" className="text-xs text-muted-foreground">
+          Em quantos dias a pessoa costuma voltar. A data aparece na agenda ao concluir. O convite
+          por WhatsApp é ligado em Automações.
+        </p>
+        {errors.return_after_days && (
+          <p id="service-return-erro" className="text-xs text-destructive">
+            {errors.return_after_days.message}
+          </p>
+        )}
       </div>
       <label className="flex items-center gap-2 text-sm any-pointer-coarse:min-h-11">
         <input type="checkbox" {...register("active")} />

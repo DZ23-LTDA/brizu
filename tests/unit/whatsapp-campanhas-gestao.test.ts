@@ -139,8 +139,22 @@ function banco(erros?: Record<string, { message: string }>) {
       ],
       integration_providers: [],
       whatsapp_campaigns: [
-        { id: CAMPANHA, shop_id: LOJA, name: "Promo", message: "Oi", status: "draft" },
-        { id: CAMPANHA_OUTRA, shop_id: OUTRA, name: "Alheia", message: "Oi", status: "draft" },
+        {
+          id: CAMPANHA,
+          shop_id: LOJA,
+          name: "Promo",
+          message: "Oi",
+          status: "draft",
+          whatsapp_campaign_recipients: [],
+        },
+        {
+          id: CAMPANHA_OUTRA,
+          shop_id: OUTRA,
+          name: "Alheia",
+          message: "Oi",
+          status: "draft",
+          whatsapp_campaign_recipients: [],
+        },
       ],
       whatsapp_campaign_recipients: [],
       clients: [
@@ -150,6 +164,7 @@ function banco(erros?: Record<string, { message: string }>) {
     },
     {
       gravar: true,
+      padroes: { whatsapp_campaigns: { whatsapp_campaign_recipients: [] } },
       rpc: { ...RPCS, dz23_start_whatsapp_campaign: (a: unknown) => estado.disparo(a) },
       erros,
     },

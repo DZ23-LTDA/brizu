@@ -94,6 +94,7 @@ describe("registro do atendimento: leitura da resposta do banco", () => {
       ok: false,
       codigo: "JA_REGISTRADO",
     });
+    expect(textoDaRecusaDoRegistro("RETORNO_JA_ENVIADO")).toMatch(/Salve sem a data de retorno/);
     expect(() => lerRespostaDaGravacaoDoRegistro({ ok: true })).toThrow();
   });
 
