@@ -66,6 +66,8 @@ import {
   lerPagamentoPendente,
   PAGAMENTO_PENDENTE_MUDOU,
   type PagamentoPendente,
+  CHAVE_DO_RASCUNHO,
+  guardarEscolhaDoEnvio,
 } from "@/components/booking-wizard/pagamento-pendente";
 import {
   StepService,
@@ -96,7 +98,6 @@ import {
 import { CURRENT_VERTICAL } from "@/lib/marketplace/current-vertical";
 import { lerDiaDoLink, lerEscolhaDoLink } from "@/lib/link-de-agendamento";
 
-const BOOKING_DRAFT_KEY = "bookingDraft";
 /** Referência estável: evita reexecutar o carregamento a cada render. */
 const SEM_DIAS_FECHADOS: readonly number[] = [];
 /** Depois disto, o "Voltar" volta mesmo sem resposta do envio. */
@@ -215,7 +216,7 @@ const VALIDADE_DOS_ADIANTADOS_MS = 60_000;
 function readBookingDraft(shopSlug: string): BookingDraft | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.sessionStorage.getItem(BOOKING_DRAFT_KEY);
+    const raw = window.sessionStorage.getItem(CHAVE_DO_RASCUNHO);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<BookingDraft>;
     return parsed.shopSlug === shopSlug && typeof parsed.shopId === "string"
@@ -228,7 +229,7 @@ function readBookingDraft(shopSlug: string): BookingDraft | null {
 
 function textoDoRascunho(): string | null {
   try {
-    return window.sessionStorage.getItem(BOOKING_DRAFT_KEY);
+    return window.sessionStorage.getItem(CHAVE_DO_RASCUNHO);
   } catch {
     return null;
   }
@@ -237,7 +238,7 @@ function textoDoRascunho(): string | null {
 function writeBookingDraft(draft: BookingDraft): void {
   if (typeof window === "undefined") return;
   try {
-    window.sessionStorage.setItem(BOOKING_DRAFT_KEY, JSON.stringify(draft));
+    window.sessionStorage.setItem(CHAVE_DO_RASCUNHO, JSON.stringify(draft));
   } catch {
     // Aba privada, cota cheia ou armazenamento bloqueado: o agendamento segue
     // sem rascunho (só não é retomado se a pessoa recarregar a página).
@@ -264,7 +265,7 @@ function paginaRevisitada(): boolean {
 function clearBookingDraft(): void {
   if (typeof window === "undefined") return;
   try {
-    window.sessionStorage.removeItem(BOOKING_DRAFT_KEY);
+    window.sessionStorage.removeItem(CHAVE_DO_RASCUNHO);
   } catch {
     // armazenamento bloqueado: nada a limpar
   }
@@ -435,7 +436,10 @@ function BookingWizard() {
     // o rascunho guarda de qual envio é: escolha nova ou envio novo o trocam
     const idDoEnvio = crypto.randomUUID();
     const rascunhoEnviado = readBookingDraft(shopSlug);
-    if (rascunhoEnviado) writeBookingDraft({ ...rascunhoEnviado, envio: idDoEnvio });
+    if (rascunhoEnviado) {
+      writeBookingDraft({ ...rascunhoEnviado, envio: idDoEnvio });
+      guardarEscolhaDoEnvio(rascunhoEnviado);
+    }
     // sem rascunho desta loja não há o que apagar depois (a chave é uma só)
     const enviado = rascunhoEnviado ? textoDoRascunho() : null;
     setEnviando(true);

@@ -91,7 +91,15 @@ export const Route = createFileRoute("/api/public/agendamento-pagamento")({
                     return null;
                   })
                 : null;
-            return json({ ok: true, data: { situacao, reservadoAte } }, 200);
+            const nadaCobrado =
+              situacao === "pendente" || situacao === "sem_cobranca"
+                ? await servico.nadaFoiCobrado(posse).catch((e) => {
+                    logger.error("[agendamento-pagamento] cobrança não conferida", e);
+                    return false;
+                  })
+                : false;
+            const agora = new Date().toISOString();
+            return json({ ok: true, data: { situacao, reservadoAte, nadaCobrado, agora } }, 200);
           }
           if (corpo.data.acao === "comprovante") {
             // a loja e a ficha saem do TOKEN; a função do banco confere o agendamento contra as duas

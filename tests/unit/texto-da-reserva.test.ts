@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { textoDaReserva } from "@/lib/financeiro/reserva-do-pagamento";
+import { faseDoPrazo, textoDaReserva } from "@/lib/financeiro/reserva-do-pagamento";
 
 /*
  * G6, item 8: antes de pagar o sinal, o cliente vê até quando o horário fica
@@ -8,35 +8,43 @@ import { textoDaReserva } from "@/lib/financeiro/reserva-do-pagamento";
  */
 const AGORA = Date.parse("2026-12-09T13:00:00Z");
 const GENERICO = "Conclua o pagamento para garantir o agendamento.";
+const FIM = "Depois disso, o horário volta a ficar livre.";
 
 describe("textoDaReserva", () => {
-  it("mostra a hora da reserva (no fuso pedido) e quanto falta", () => {
-    expect(textoDaReserva("2026-12-09T13:33:00Z", AGORA, "America/Sao_Paulo")).toBe(
-      "Seu horário fica reservado até 10:33 (faltam 33 minutos). Conclua o pagamento até lá; depois disso ele volta a ficar livre para outras pessoas.",
+  it("diz quanto falta, sem hora, arredondando para cima", () => {
+    expect(textoDaReserva("2026-12-09T13:33:00Z", AGORA)).toBe(
+      `Faltam 33 minutos para pagar. ${FIM}`,
     );
-  });
-
-  it("arredonda para cima e usa o singular no último minuto", () => {
-    expect(textoDaReserva("2026-12-09T13:00:20Z", AGORA, "America/Sao_Paulo")).toContain(
-      "(falta 1 minuto)",
-    );
-    expect(textoDaReserva("2026-12-09T13:01:30Z", AGORA, "America/Sao_Paulo")).toContain(
-      "(faltam 2 minutos)",
-    );
+    expect(textoDaReserva("2026-12-09T13:00:20Z", AGORA)).toBe(`Falta 1 minuto para pagar. ${FIM}`);
+    expect(textoDaReserva("2026-12-09T13:01:30Z", AGORA)).toContain("Faltam 2 minutos");
   });
 
   it("sem reserva ou valor inválido: texto genérico, sem prazo", () => {
-    expect(textoDaReserva(null, AGORA, "America/Sao_Paulo")).toBe(GENERICO);
-    expect(textoDaReserva("não é data", AGORA, "America/Sao_Paulo")).toBe(GENERICO);
+    expect(textoDaReserva(null, AGORA)).toBe(GENERICO);
+    expect(textoDaReserva("não é data", AGORA)).toBe(GENERICO);
   });
 
-  it("prazo conhecido que já passou: diz que a reserva acabou, sem prometer nada", () => {
+  it("vencido: só diz que nada foi cobrado com a confirmação do servidor", () => {
     for (const ate of ["2026-12-09T12:59:00Z", "2026-12-09T13:00:00Z"]) {
-      const texto = textoDaReserva(ate, AGORA, "America/Sao_Paulo");
-      expect(texto).toMatch(
-        /^O prazo da reserva deste horário acabou e ele pode já ter sido ocupado\./,
+      expect(textoDaReserva(ate, AGORA)).toBe(
+        "O prazo para pagar acabou. Estamos conferindo o seu pagamento.",
       );
-      expect(texto).not.toMatch(/fica reservado/);
+      expect(textoDaReserva(ate, AGORA, true)).toBe(
+        "O prazo para pagar acabou e o horário foi liberado. Nada foi cobrado.",
+      );
     }
+  });
+
+  it("as fases viram aos 5 minutos, a 1 e no fim", () => {
+    const fase = (s: number) => faseDoPrazo(new Date(AGORA + s * 1000).toISOString(), AGORA);
+    expect([301, 300, 61, 60, 1, 0].map(fase)).toEqual([
+      "correndo",
+      "cinco",
+      "cinco",
+      "um",
+      "um",
+      "acabou",
+    ]);
+    expect(faseDoPrazo(null, AGORA)).toBe("sem_prazo");
   });
 });

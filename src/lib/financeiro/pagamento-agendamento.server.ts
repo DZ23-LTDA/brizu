@@ -135,6 +135,20 @@ export async function situacaoDoPagamento(posse: PosseDoAgendamento): Promise<Si
 }
 
 /**
+ * Verdadeiro só quando não há cobrança nenhuma, de nenhum provedor, que ainda possa ter levado
+ * dinheiro. Rodada PENDING conta como "não sei": o Pix pago no último segundo ainda está nela.
+ */
+export async function nadaFoiCobrado(posse: PosseDoAgendamento): Promise<boolean> {
+  const { data, error } = await supabaseAdmin
+    .from("customer_payments")
+    .select("status")
+    .eq("shop_id", posse.lojaId)
+    .eq("appointment_id", posse.agendamentoId);
+  if (error) throw new Error("SITUACAO_LEITURA_FALHOU");
+  return (data ?? []).every((l) => ["FAILED", "EXPIRED", "CANCELLED"].includes(l.status));
+}
+
+/**
  * Comprovante do pagamento para quem pagou como CONVIDADO: a loja e a ficha saem do token de posse
  * (nunca do corpo do pedido) e a função do banco (só service_role) confere que o agendamento é de
  * ambas antes de montar o comprovante: o mesmo da conta, sem id do provedor. null: não há comprovante

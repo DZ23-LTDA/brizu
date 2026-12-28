@@ -61,16 +61,15 @@ beforeEach(() => {
 });
 
 describe("tela /agendamento/pagamento", () => {
-  it("G6 item 8: pendente com reserva mostra até que horas e quanto falta", async () => {
+  it("G6 item 8: pendente com reserva mostra quanto falta", async () => {
     busca.valor = { p: "99999999-9999-4999-8999-999999999999" };
     api.consultar.mockResolvedValue("pendente");
     const ate = new Date(Date.now() + 12 * 60_000 + 5_000);
     api.reserva.ate = ate.toISOString();
     await montar();
-    const hora = ate.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-    expect(
-      await screen.findByText(new RegExp(`reservado até ${hora} \\(faltam 1[23] minutos\\)`)),
-    ).toBeTruthy();
+    expect((await screen.findAllByText(/Faltam 1[23] minutos para pagar/)).length).toBeGreaterThan(
+      0,
+    );
     expect(screen.queryByText(/por pouco tempo/)).toBeNull();
     // a reserva é a do token da chave ?p= desta URL
     expect(api.token).toHaveBeenCalledWith("99999999-9999-4999-8999-999999999999");
@@ -99,14 +98,12 @@ describe("tela /agendamento/pagamento", () => {
     busca.valor = { p: B };
     api.reserva.ate = ateB.toISOString();
     rerender(<Pagina />);
-    const horaB = ateB.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-    expect(await screen.findByText(new RegExp(`reservado até ${horaB}`))).toBeTruthy();
+    expect((await screen.findAllByText(/Faltam 1[01] minutos/)).length).toBeGreaterThan(0);
     // A responde por último: a tela continua com a reserva de B
     soltarA();
     await new Promise((r) => setTimeout(r, 50));
-    const horaA = ateA.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-    expect(screen.queryByText(new RegExp(`reservado até ${horaA}`))).toBeNull();
-    expect(screen.getByText(new RegExp(`reservado até ${horaB}`))).toBeTruthy();
+    expect(screen.queryByText(/Faltam (29|30) minutos/)).toBeNull();
+    expect(screen.getAllByText(/Faltam 1[01] minutos/).length).toBeGreaterThan(0);
   }, 180_000);
 
   it("G6 item 8: reserva já vencida ao abrir: diz que acabou, sem prometer reserva", async () => {
@@ -114,8 +111,8 @@ describe("tela /agendamento/pagamento", () => {
     api.consultar.mockResolvedValue("pendente");
     api.reserva.ate = new Date(Date.now() - 60_000).toISOString();
     await montar();
-    expect(await screen.findByText(/O prazo da reserva deste horário acabou/)).toBeTruthy();
-    expect(screen.queryByText(/fica reservado/)).toBeNull();
+    expect((await screen.findAllByText(/O prazo para pagar acabou/)).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Faltam/)).toBeNull();
   }, 180_000);
 
   it("G6 item 8: do mesmo token, a consulta antiga que chega por último não volta o estado", async () => {

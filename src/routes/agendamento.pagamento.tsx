@@ -22,8 +22,12 @@ import {
   type MotivoIndisponivel,
   type SituacaoDoPagamento,
 } from "@/lib/financeiro/pagamento-agendamento";
-import { fusoDoAparelho } from "@/lib/cliente/fuso-da-loja";
-import { consultarPagamentoEReserva, textoDaReserva } from "@/lib/financeiro/reserva-do-pagamento";
+import {
+  consultarPagamentoEReserva,
+  faseDoPrazo,
+  textoDaReserva,
+} from "@/lib/financeiro/reserva-do-pagamento";
+import { retomarEscolha } from "@/components/booking-wizard/pagamento-pendente";
 
 type Busca = { status?: "ok" | "cancelado" | "pendente"; p?: string; motivo?: string };
 
@@ -61,7 +65,13 @@ const INTERVALO_MAXIMO_MS = 60 * 1000;
 type Tela =
   | { fase: "carregando" }
   | { fase: "sem_token" }
-  | { fase: "situacao"; situacao: SituacaoDoPagamento; reservadoAte: string | null }
+  | {
+      fase: "situacao";
+      situacao: SituacaoDoPagamento;
+      reservadoAte: string | null;
+      nadaCobrado: boolean;
+      consultadoEm: number;
+    }
   | { fase: "erro"; mensagem: string };
 
 /*
@@ -120,7 +130,21 @@ function PagamentoDoAgendamentoPage() {
       // G6, item 8: com a situação vem o prazo real da reserva deste agendamento
       const r = await consultarPagamentoEReserva(token);
       if (!vale()) return;
-      setTela({ fase: "situacao", situacao: r.situacao, reservadoAte: r.reservadoAte });
+      const consultadoEm = Date.now();
+      setTela((antes) => ({
+        fase: "situacao",
+        situacao: r.situacao,
+        // vencido, o servidor para de mandar o prazo: a tela não pode esquecer que venceu
+        reservadoAte:
+          r.reservadoAte ??
+          (antes.fase === "situacao" &&
+          antes.reservadoAte &&
+          Date.parse(antes.reservadoAte) <= consultadoEm
+            ? antes.reservadoAte
+            : null),
+        nadaCobrado: r.nadaCobrado,
+        consultadoEm,
+      }));
     } catch (e) {
       if (!vale()) return;
       const codigo = e instanceof Error ? e.message : "";
@@ -149,12 +173,12 @@ function PagamentoDoAgendamentoPage() {
   // voltou dizendo "ok" ou o Pix está aguardando: consulta de novo por um tempo
   const situacao = tela.fase === "situacao" ? tela.situacao : null;
   const reservadoAte = tela.fase === "situacao" ? tela.reservadoAte : null;
-  // relógio da contagem "faltam N minutos": anda a cada 30 s enquanto há reserva
+  // relógio da contagem "faltam N minutos": anda a cada 5 s enquanto há reserva
   const [agora, setAgora] = useState(() => Date.now());
   useEffect(() => {
     if (!reservadoAte) return;
     setAgora(Date.now());
-    const t = setInterval(() => setAgora(Date.now()), 30_000);
+    const t = setInterval(() => setAgora(Date.now()), 5_000);
     return () => clearInterval(t);
   }, [reservadoAte]);
   const aguardar =
@@ -208,6 +232,27 @@ function PagamentoDoAgendamentoPage() {
 
   const esperando = aguardar && situacao !== "aguardando" && decorrido() <= ESPERA_CONFIRMACAO_MS;
 
+  // prazo só existe enquanto dá para pagar
+  const fase =
+    !esperando && !semCobranca && (situacao === "pendente" || situacao === "sem_cobranca")
+      ? faseDoPrazo(reservadoAte, agora)
+      : "sem_prazo";
+  const acabou = fase === "acabou";
+  // só vale a confirmação pedida depois do fim: antes dele a pessoa ainda podia pagar
+  const nadaCobrado =
+    tela.fase === "situacao" &&
+    tela.nadaCobrado &&
+    !!reservadoAte &&
+    tela.consultadoEm >= Date.parse(reservadoAte);
+  useEffect(() => {
+    if (acabou) void consultar();
+  }, [acabou, consultar]);
+  // falada só na virada de fase (a região fica vazia até o efeito, para ser anunciada)
+  const [fala, setFala] = useState("");
+  useEffect(() => {
+    setFala(fase === "sem_prazo" ? "" : textoDaReserva(reservadoAte, Date.now(), nadaCobrado));
+  }, [fase, reservadoAte, nadaCobrado]);
+
   return (
     <div className="flex min-h-dvh flex-col bg-background">
       {loja ? <VitrineCabecalho loja={{ nome: loja.nome, href: `/${loja.slug}` }} /> : null}
@@ -256,10 +301,24 @@ function PagamentoDoAgendamentoPage() {
           ) : (
             <Estado
               icone="alerta"
-              titulo={status === "cancelado" ? "Pagamento não concluído" : "Pagamento pendente"}
-              texto={textoDaReserva(reservadoAte, agora, fusoDoAparelho())}
+              titulo={
+                fase === "acabou"
+                  ? "O prazo deste horário acabou"
+                  : status === "cancelado"
+                    ? "Pagamento não concluído"
+                    : "Pagamento pendente"
+              }
+              texto={textoDaReserva(reservadoAte, agora, nadaCobrado)}
+              // muda a cada minuto: quem fala as viradas é a região abaixo
+              textoCalado
+              destaque={fase === "cinco" || fase === "um"}
             />
           )}
+
+          {/* montada desde o começo, senão o leitor de tela não anuncia a mudança */}
+          <p role="status" className="sr-only">
+            {fala}
+          </p>
 
           {token &&
           tela.fase === "situacao" &&
@@ -295,7 +354,8 @@ function PagamentoDoAgendamentoPage() {
           tela.fase === "situacao" &&
           // estorno total não impede pagar de novo (o agendamento pode seguir em aberto)
           (situacao === "pendente" || situacao === "sem_cobranca" || situacao === "estornado") &&
-          !esperando ? (
+          !esperando &&
+          !acabou ? (
             <Button className="w-full" onClick={() => void pagar()} disabled={abrindo}>
               {abrindo ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
@@ -306,7 +366,22 @@ function PagamentoDoAgendamentoPage() {
             </Button>
           ) : null}
 
-          {token && (situacao === "aguardando" || (tela.fase === "situacao" && aviso)) ? (
+          {acabou && nadaCobrado && loja ? (
+            <Button asChild className="w-full">
+              <Link
+                to="/agendar/$shopSlug"
+                params={{ shopSlug: loja.slug }}
+                onClick={() => retomarEscolha(loja.slug)}
+              >
+                Escolher outro horário
+              </Link>
+            </Button>
+          ) : null}
+
+          {token &&
+          (situacao === "aguardando" ||
+            (acabou && !nadaCobrado) ||
+            (tela.fase === "situacao" && aviso)) ? (
             <Button variant="outline" className="w-full" onClick={atualizar}>
               <RotateCcw className="mr-2 h-4 w-4" aria-hidden="true" />
               Atualizar
@@ -332,10 +407,14 @@ function Estado({
   icone,
   titulo,
   texto,
+  textoCalado = false,
+  destaque = false,
 }: {
   icone: "ok" | "espera" | "alerta";
   titulo: string;
   texto?: string;
+  textoCalado?: boolean;
+  destaque?: boolean;
 }) {
   const Icone = icone === "ok" ? CheckCircle2 : icone === "espera" ? Clock : AlertCircle;
   const cor =
@@ -345,10 +424,20 @@ function Estado({
         ? "text-muted-foreground"
         : "text-destructive";
   return (
-    <div className="text-center space-y-2" aria-live="polite">
+    <div className="text-center space-y-2" aria-live={textoCalado ? "off" : "polite"}>
       <Icone className={`mx-auto h-10 w-10 ${cor}`} aria-hidden="true" />
       <h1 className="text-xl font-bold">{titulo}</h1>
-      {texto ? <p className="text-sm text-muted-foreground">{texto}</p> : null}
+      {texto ? (
+        <p
+          className={
+            destaque
+              ? "rounded-md border border-status-aviso/30 bg-status-aviso-bg p-3 text-sm font-medium text-status-aviso-fg"
+              : "text-sm text-muted-foreground"
+          }
+        >
+          {texto}
+        </p>
+      ) : null}
     </div>
   );
 }
