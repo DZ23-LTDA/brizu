@@ -31,7 +31,7 @@ limpar() {
   $DB <<SQL >/dev/null
 begin;
 set local session_replication_role = replica;
-delete from public.user_roles where user_id in ('$PLAT1', '$PLAT2', '$PLAT3');
+delete from public.user_roles where user_id = '$CONTA' or user_id::text like 'c3445000-0000-4000-8000-00000000001%';
 delete from public.shop_members where shop_id = '$LOJA';
 delete from public.shops where id = '$LOJA';
 delete from private.brizu_prontidao_loja where shop_id = '$LOJA';
@@ -42,7 +42,7 @@ delete from private.brizu_resgates where id in ('$RESGATE', '$RESGATE2');
 delete from private.brizu_resgate_lista where texto like 'Prova 3445 %';
 delete from private.brizu_avisos_por_email where tipo = 'resgate.cancelado' and dados ->> 'resgate' = '$RESGATE';
 delete from public.platform_audit_log where metadata ->> 'resgate' in ('$RESGATE', '$RESGATE2');
-delete from public.profiles where id = '$CONTA';
+delete from public.profiles where id = '$CONTA' or id::text like 'c3445000-0000-4000-8000-00000000001%';
 delete from private.brizu_cadastro_prova_canal where user_id = '$CONTA';
 delete from private.brizu_cadastro_ligacao_pendente where user_id = '$CONTA';
 delete from auth.users where id = '$CONTA';

@@ -18,6 +18,7 @@ begin;
 set local session_replication_role = replica;
 delete from private.brizu_conta_guardada where user_id = '$CONTA';
 delete from public.platform_audit_log where target_user_id = '$CONTA';
+delete from public.user_roles where user_id = '$CONTA';
 delete from public.profiles where id = '$CONTA';
 delete from private.brizu_cadastro_prova_canal where user_id = '$CONTA';
 delete from private.brizu_cadastro_ligacao_pendente where user_id = '$CONTA';

@@ -17,6 +17,7 @@ limpar() {
 begin;
 set local session_replication_role = replica;
 delete from public.user_passkeys where user_id = '$CONTA';
+delete from public.user_roles where user_id = '$CONTA';
 delete from public.profiles where id = '$CONTA';
 delete from private.brizu_cadastro_prova_canal where user_id = '$CONTA';
 delete from private.brizu_cadastro_ligacao_pendente where user_id = '$CONTA';
