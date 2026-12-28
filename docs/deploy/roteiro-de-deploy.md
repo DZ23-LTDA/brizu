@@ -2618,6 +2618,9 @@ sai 90 dias depois do fim do assunto; o envio morto perde o conteúdo aos 30. O 
 fica, sem conteúdo. O texto livre da conciliação sai aos 12 meses; ficam quem, quando e a decisão. Ainda não há tela para
 conciliar: quem chamar a função não escreve nome nem telefone.
 
+A coluna `domain_events.autor` (003534) não entra nesta limpeza: aponta a conta (fica vazia se ela for apagada), só o
+servidor lê, e a linha sai no prazo do evento.
+
 - **Ordem:** depois da 003382. Não depende da 003536. Não muda o app.
 - **Depois:** o passo 274 do pós-voo tem de dar "ok".
 - **Acompanhar:** `platform_audit_log` com `lgpd.descarte.fila_parada` quer dizer envio pendente há mais de 90 dias.
