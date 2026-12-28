@@ -10,7 +10,24 @@ const m = vi.hoisted(() => ({
   concluir: vi.fn(),
   rpc: vi.fn(),
   pedirConfirmacao: vi.fn(),
+  recarregar: vi.fn(),
+  exigeRobo: false,
 }));
+vi.mock("@/components/turnstile-widget", async () => {
+  const { forwardRef, useEffect, useImperativeHandle } = await import("react");
+  type P = { onToken: (t: string) => void; onAtivo: (a: boolean) => void };
+  return {
+    TurnstileWidget: forwardRef(function Falso({ onToken, onAtivo }: P, ref) {
+      useImperativeHandle(ref, () => ({ reset: () => {}, recarregar: m.recarregar }));
+      useEffect(() => onAtivo(m.exigeRobo), [onAtivo]);
+      return (
+        <button type="button" onClick={() => onToken("tok")}>
+          Não sou robô
+        </button>
+      );
+    }),
+  };
+});
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (o: object) => o,
@@ -49,6 +66,7 @@ let respostas: Record<string, unknown>;
 beforeEach(() => {
   vi.clearAllMocks();
   respostas = {};
+  m.exigeRobo = false;
   m.rpc.mockImplementation(async (nome: string) => {
     const r = respostas[nome];
     return r instanceof Error
@@ -61,7 +79,7 @@ afterEach(() => cleanup());
 
 describe("pedir", () => {
   it("dados, código e a resposta que não diz se a conta existe", async () => {
-    m.pedir.mockResolvedValue({ ok: true, id: "p1" });
+    m.pedir.mockResolvedValue({ ok: true, id: "p1", confirmado: false });
     m.confirmar
       .mockResolvedValueOnce({ ok: false, mensagem: "Código errado." })
       .mockResolvedValue({ ok: true });
@@ -77,6 +95,61 @@ describe("pedir", () => {
     expect(m.confirmar).toHaveBeenCalledWith({ data: { id: "p1", codigo: "123456" } });
     clicar("Confirmar");
     expect(await screen.findByText("Recebemos seu pedido")).toBeTruthy();
+  });
+
+  const preencher = () => {
+    digitar(/E-mail ou telefone que você usava/, "velha@x.com");
+    digitar("Nome do estabelecimento", "Studio");
+    digitar(/Telefone para falarmos/, "11987654321");
+  };
+  const link = (vence = Math.floor(Date.now() / 1000) + 3600) =>
+    `${Buffer.from(
+      JSON.stringify({
+        email: "nova@x.com",
+        vence,
+        id: "11111111-1111-4111-8111-111111111111",
+      }),
+    ).toString("base64url")}.assinatura`;
+
+  it("“Continuar por aqui”: abrir não pede nada; a caixa já vem provada, os dados são de quem abriu, e não há código", async () => {
+    const token = link();
+    window.history.replaceState(null, "", `/auth/recuperar-conta#${token}`);
+    m.pedir.mockResolvedValue({ ok: true, id: "p2", confirmado: true });
+    abrir(Recuperar);
+    expect(await screen.findByText("nova@x.com")).toBeTruthy();
+    await waitFor(() => expect(window.location.hash).toBe(""));
+    expect(m.pedir).not.toHaveBeenCalled();
+    expect(screen.queryByLabelText("E-mail novo")).toBeNull();
+    preencher();
+    clicar("Enviar o pedido");
+    expect(await screen.findByText("Recebemos seu pedido")).toBeTruthy();
+    expect(m.pedir.mock.calls[0]![0].data).toMatchObject({
+      informado: "velha@x.com",
+      caixa: { link: token },
+    });
+  });
+
+  it("link vencido: avisa e volta a pedir o e-mail", async () => {
+    window.history.replaceState(null, "", `/auth/recuperar-conta#${link(1)}`);
+    abrir(Recuperar);
+    expect((await screen.findByRole("status")).textContent).toContain("venceu");
+    expect(screen.getByLabelText("E-mail novo")).toBeTruthy();
+  });
+
+  it("não sou robô: sem a conferência não envia; recusado no servidor, carrega outra e guarda os dados", async () => {
+    m.exigeRobo = true;
+    m.pedir.mockResolvedValue({ ok: false, robo: true, mensagem: "indisponível" });
+    abrir(Recuperar);
+    preencher();
+    digitar("E-mail novo", "nova@x.com");
+    clicar("Receber o código");
+    expect((await screen.findByRole("alert")).textContent).toContain("não é um robô");
+    expect(m.pedir).not.toHaveBeenCalled();
+    clicar("Não sou robô");
+    clicar("Receber o código");
+    await waitFor(() => expect(m.recarregar).toHaveBeenCalled());
+    expect(m.pedir.mock.calls[0]![0].data.turnstileToken).toBe("tok");
+    expect((screen.getByLabelText("E-mail novo") as HTMLInputElement).value).toBe("nova@x.com");
   });
 });
 

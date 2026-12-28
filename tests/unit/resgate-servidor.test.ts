@@ -11,6 +11,9 @@ const m = vi.hoisted(() => ({
   emailOk: true,
   limite: true as boolean | "falha",
   chaves: [] as string[],
+  usos: new Map<string, number>(),
+  robo: { ok: true } as { ok: true } | { ok: false; motivo: string },
+  conferidos: [] as unknown[][],
   auth: vi.fn(),
   vazada: vi.fn(),
   whatsapp: vi.fn(),
@@ -33,6 +36,10 @@ vi.mock("@tanstack/react-start/server", () => ({ getRequest: () => new Request("
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     rpc: async (nome: string, args?: Record<string, unknown>) => {
+      if (nome === "brizu_devolver_tentativa") {
+        for (const c of args!._chaves as string[]) m.usos.set(c, (m.usos.get(c) ?? 1) - 1);
+        return { data: null, error: null };
+      }
       m.chamadas.push([nome, args]);
       return { data: null, error: null, ...m.rpc[nome] };
     },
@@ -41,10 +48,18 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 vi.mock("@/lib/infra/rate-limit.server", () => ({
   getClientIp: () => "10.0.0.1",
-  checkRateLimit: async (chave: string) => {
+  checkRateLimit: async (chave: string, limite: number) => {
     m.chaves.push(chave);
+    const n = (m.usos.get(chave) ?? 0) + 1;
+    m.usos.set(chave, n);
     if (m.limite === "falha") throw new Error("banco fora");
-    return { allowed: m.limite };
+    return { allowed: m.limite && n <= limite };
+  },
+}));
+vi.mock("@/lib/conta/turnstile.server", () => ({
+  verificarTurnstile: async (...a: unknown[]) => {
+    m.conferidos.push(a);
+    return m.robo;
   },
 }));
 vi.mock("@/lib/infra/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
@@ -94,6 +109,9 @@ beforeEach(() => {
   m.emailOk = true;
   m.limite = true;
   m.chaves = [];
+  m.usos.clear();
+  m.robo = { ok: true };
+  m.conferidos = [];
   m.instancia = "plataforma-otp";
   m.auth.mockReset().mockResolvedValue({ error: null });
   m.vazada.mockReset().mockResolvedValue(false);
@@ -104,9 +122,12 @@ beforeEach(() => {
 const PEDIDO = {
   informado: "(11) 98765-4321",
   estabelecimento: "Studio",
-  emailNovo: " Nova@Exemplo.com ",
   contato: "11 98765-4321",
+  turnstileToken: "tok",
+  caixa: { emailNovo: " Nova@Exemplo.com " },
 };
+/** o link do último e-mail que saiu */
+const linkRecebido = () => /\/auth\/recuperar-conta#(\S+)/.exec(m.emails.at(-1)!.text)![1]!;
 
 describe("o pedido público", () => {
   it("manda o código ao e-mail novo e guarda só o resumo; não consulta conta nenhuma", async () => {
@@ -129,10 +150,12 @@ describe("o pedido público", () => {
     expect(args("brizu_abrir_pedido_de_resgate")!._informado).toBe("ana11987654321@exemplo.com");
   });
 
-  it("limite por endereço e por caixa; contador fora do ar também barra; limite do banco não manda e-mail", async () => {
+  it("limite por endereço; contador fora do ar também barra; caixa cheia no banco não manda e-mail e diz a saída", async () => {
     m.rpc.brizu_abrir_pedido_de_resgate = { data: false };
-    expect((await chamar(tela.pedirResgate, PEDIDO)).ok).toBe(false);
-    expect(m.chaves).toEqual(["resgate:pedir:ip:10.0.0.1", "resgate:caixa:nova@exemplo.com"]);
+    const cheia = await chamar(tela.pedirResgate, PEDIDO);
+    expect(cheia.ok).toBe(false);
+    expect(cheia.mensagem).toContain("Continuar por aqui");
+    expect(m.chaves).toEqual(["resgate:robo:ip:10.0.0.1", "resgate:pedir:ip:10.0.0.1"]);
     m.chamadas = [];
     for (const limite of [false, "falha"] as const) {
       m.limite = limite;
@@ -140,6 +163,104 @@ describe("o pedido público", () => {
     }
     expect(m.chamadas).toEqual([]);
     expect(m.emails).toEqual([]);
+  });
+
+  it.each([
+    ["recusado", "não é um robô"],
+    ["sem_token", "não é um robô"],
+    ["indisponivel", "página de contato"],
+  ])("não sou robô %s: não abre pedido, não manda e-mail e diz a saída", async (motivo, frase) => {
+    m.robo = { ok: false, motivo };
+    const r = await chamar(tela.pedirResgate, PEDIDO);
+    expect(r).toMatchObject({ ok: false, robo: true });
+    expect(r.mensagem).toContain(frase);
+    expect(m.conferidos).toEqual([["tok", "resgate", "10.0.0.1"]]);
+    expect(m.chaves).toEqual(["resgate:robo:ip:10.0.0.1"]);
+    expect(m.chamadas).toEqual([]);
+    expect(m.emails).toEqual([]);
+  });
+
+  it("ataque: um estranho pede para a caixa da vítima. Ela abre o link, e só o pedido dela anda", async () => {
+    m.rpc.brizu_abrir_pedido_de_resgate = { data: true };
+    const doInvasor = await chamar(tela.pedirResgate, { ...PEDIDO, informado: "invasor@x.com" });
+    expect(doInvasor.confirmado).toBe(false);
+    m.chamadas = [];
+    const daVitima = await chamar(tela.pedirResgate, {
+      ...PEDIDO,
+      informado: "vitima@x.com",
+      caixa: { link: linkRecebido() },
+    });
+    expect(daVitima).toMatchObject({ ok: true, confirmado: true });
+    expect(daVitima.id).not.toBe(doInvasor.id);
+    expect(pedidas()).toEqual(["brizu_abrir_pedido_de_resgate"]);
+    expect(args("brizu_abrir_pedido_de_resgate")).toMatchObject({
+      _id: daVitima.id,
+      _informado: "vitima@x.com",
+      _email_novo: "nova@exemplo.com",
+      _caixa_provada: true,
+    });
+    // com a caixa provada, nenhuma mensagem a mais
+    expect(m.emails).toHaveLength(1);
+  });
+
+  it("link usado de novo ou adulterado: não abre pedido", async () => {
+    m.rpc.brizu_abrir_pedido_de_resgate = { data: true };
+    await chamar(tela.pedirResgate, PEDIDO);
+    const link = linkRecebido();
+    await chamar(tela.pedirResgate, { ...PEDIDO, caixa: { link } });
+    m.chamadas = [];
+    for (const ruim of [link, `${link}0`, "x"]) {
+      expect((await chamar(tela.pedirResgate, { ...PEDIDO, caixa: { link: ruim } })).ok).toBe(
+        false,
+      );
+    }
+    expect(m.chamadas).toEqual([]);
+  });
+
+  it("o banco falhou: o mesmo link serve de novo", async () => {
+    m.rpc.brizu_abrir_pedido_de_resgate = { data: true };
+    await chamar(tela.pedirResgate, PEDIDO);
+    const pelo = () => chamar(tela.pedirResgate, { ...PEDIDO, caixa: { link } });
+    const link = linkRecebido();
+    m.rpc.brizu_abrir_pedido_de_resgate = { error: { code: "57014" } };
+    expect((await pelo()).ok).toBe(false);
+    m.rpc.brizu_abrir_pedido_de_resgate = { data: true };
+    expect(await pelo()).toMatchObject({ ok: true, confirmado: true });
+    expect((await pelo()).ok).toBe(false);
+  });
+
+  it("e-mail que não saiu: o pedido é desfeito e não conta no teto", async () => {
+    m.rpc.brizu_abrir_pedido_de_resgate = { data: true };
+    m.emailOk = false;
+    expect((await chamar(tela.pedirResgate, PEDIDO)).ok).toBe(false);
+    expect(args("brizu_desistir_do_resgate_sem_envio")).toEqual({
+      _id: args("brizu_abrir_pedido_de_resgate")!._id,
+    });
+  });
+
+  it("ataque: endereços que caem na mesma caixa somam: ela recebe no máximo 5, e o pedido recusado é desfeito", async () => {
+    m.rpc.brizu_abrir_pedido_de_resgate = { data: true };
+    let ultimo;
+    for (let i = 0; i < 6; i++) {
+      ultimo = await chamar(tela.pedirResgate, {
+        ...PEDIDO,
+        caixa: { emailNovo: `no.va+${i}@gmail.com` },
+      });
+    }
+    expect(ultimo).toMatchObject({ ok: false });
+    expect(ultimo!.mensagem).toContain("Continuar por aqui");
+    expect(m.emails).toHaveLength(5);
+    expect(pedidas().at(-1)).toBe("brizu_desistir_do_resgate_sem_envio");
+  });
+
+  it("ataque: a tela não escolhe a caixa como provada", async () => {
+    m.rpc.brizu_abrir_pedido_de_resgate = { data: true };
+    await chamar(tela.pedirResgate, {
+      ...PEDIDO,
+      caixa: { emailNovo: "nova@exemplo.com", provada: true },
+      _caixa_provada: true,
+    });
+    expect(args("brizu_abrir_pedido_de_resgate")!._caixa_provada).toBe(false);
   });
 
   it("código errado não confirma", async () => {

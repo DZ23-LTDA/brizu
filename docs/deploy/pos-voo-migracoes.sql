@@ -2203,7 +2203,7 @@ select case when gatilhos = 3 and fatores = 0 and guarda and email and nao_fui_e
            coalesce(pg_get_functiondef(to_regprocedure('private.brizu_primeiro_email_da_conta()')) like '%DELETE FROM auth.sessions%'
              and pg_get_functiondef(to_regprocedure('public.brizu_liberar_pelo_numero(uuid,text,text)')) like '%IF NOT v_provado THEN%', false) as email,
            coalesce(pg_get_functiondef(to_regprocedure('private.brizu_so_este_aparelho(uuid,text,text)')) like '%DELETE FROM auth.mfa_factors%', false) as nao_fui_eu,
-           coalesce(pg_get_functiondef(to_regprocedure('public.brizu_abrir_pedido_de_resgate(uuid,text,text,text,text,text)'))
+           coalesce(pg_get_functiondef(to_regprocedure('public.brizu_abrir_pedido_de_resgate(uuid,text,text,text,text,text,boolean)'))
              not like '%r.informado = v_informado AND%', false) as resgate,
            coalesce(pg_get_functiondef(to_regprocedure('private.brizu_recusa_credencial(uuid,text)')) like '%brizu_recusa_por_saida(%', false) as espera,
            coalesce(pg_get_functiondef(to_regprocedure('public.lgpd_anonimizar_ficha(uuid,uuid)')) like '%aparelho_sem_confirmacao%'
@@ -2748,6 +2748,22 @@ select case when funcoes = 3 and not aberta and not direta and uso and not antig
                         to_regprocedure('public.brizu_cadastrar_chave(uuid,uuid,text,text,bigint,text[],text)')]) as f
      where f is not null
   ) passo304;
+
+-- 305) TRAVA: resgate com a caixa provada (20261124003576). Dá ERRO se o teto por e-mail voltou a valer para quem abriu o link, se ele sumiu para
+--      os outros, se sobrou a função antiga ou se a API alcança a nova.
+select case when caixa and teto and servidor and not aberta and not antiga then 'ok: quem prova a caixa pede o resgate, e o teto por e-mail continua'
+            else ('BLOQUEADOR 003576: caixa=' || caixa || ' teto=' || teto || ' servidor=' || servidor || ' aberta=' || aberta || ' antiga=' || antiga)::int::text
+       end as resultado
+  from (
+    select coalesce(d like '%IF _caixa_provada IS NOT TRUE%' and d like '%CASE WHEN _caixa_provada THEN ''pedido''%', false) as caixa,
+           coalesce(d like '%r.email_novo = v_novo%>= 5%', false) as teto,
+           coalesce(has_function_privilege('service_role', f, 'EXECUTE') and has_function_privilege('service_role', g, 'EXECUTE'), false) as servidor,
+           coalesce(has_function_privilege('anon', f, 'EXECUTE') or has_function_privilege('authenticated', f, 'EXECUTE')
+             or has_function_privilege('anon', g, 'EXECUTE') or has_function_privilege('authenticated', g, 'EXECUTE'), true) as aberta,
+           to_regprocedure('public.brizu_abrir_pedido_de_resgate(uuid,text,text,text,text,text)') is not null as antiga
+      from (select f, pg_get_functiondef(f) as d, to_regprocedure('public.brizu_desistir_do_resgate_sem_envio(uuid)') as g
+              from to_regprocedure('public.brizu_abrir_pedido_de_resgate(uuid,text,text,text,text,text,boolean)') as f) x
+  ) passo305;
 
 -- 190) TRAVA: prazo dos termos (20261124003533). Dá ERRO se a reserva do horário não olha a regra, se falta o gatilho da troca de dona, se a
 --      pergunta do servidor ficou aberta à API, ou se alguma venda já parou: sem a cláusula publicada, nenhuma pode ter parado.

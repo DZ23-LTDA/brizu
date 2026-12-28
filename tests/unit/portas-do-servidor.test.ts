@@ -215,7 +215,7 @@ const CHAVE_SEM_LOJA_NEM_PAPEL: Record<string, string> = {
     "conta/email-da-conta.functions.ts#pedirEmailDaConta":
       "só a conta da sessão; login recente; o código vai para a caixa do e-mail pedido",
     "conta/email-da-conta.functions.ts#confirmarEmailDaConta":
-      "só a conta da sessão; login recente; o código recebido é a credencial",
+      "só a conta da sessão; login recente; o código ou o link recebido na caixa é a credencial",
     "financeiro/billing/faturas-anteriores.functions.ts#faturasAnteriores":
       "só as assinaturas que a conta da sessão contratou",
     "google/google-calendar.functions.ts#getMyCalendarStatus":

@@ -72,7 +72,7 @@ describe("e-mail e senha na conta do WhatsApp", () => {
       }),
     );
     expect(m.confirmar).toHaveBeenCalledWith({
-      data: { codigo: "123456", senha: "uma-senha-1", aparelho: APARELHO },
+      data: { prova: { codigo: "123456" }, senha: "uma-senha-1", aparelho: APARELHO },
     });
     expect(m.sair).toHaveBeenCalledWith({ scope: "local" });
   });

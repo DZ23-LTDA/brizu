@@ -28,7 +28,10 @@ afterEach(() => {
   vi.resetModules();
 });
 
-async function verificar(token: string | null, acao: "agendar" | "login_whatsapp" = "agendar") {
+async function verificar(
+  token: string | null,
+  acao: "agendar" | "login_whatsapp" | "resgate" = "agendar",
+) {
   const { verificarTurnstile } = await import("@/lib/conta/turnstile.server");
   return verificarTurnstile(token, acao, "203.0.113.7");
 }
@@ -125,6 +128,7 @@ describe("Turnstile no servidor (siteverify)", () => {
 
   it("token de outra tela (action diferente): recusa", async () => {
     expect(await verificar("tok", "login_whatsapp")).toEqual({ ok: false, motivo: "recusado" });
+    expect(await verificar("tok", "resgate")).toEqual({ ok: false, motivo: "recusado" });
   });
 
   it("domínio fora da lista: recusa", async () => {

@@ -63,7 +63,7 @@ DECLARE
   v_socia constant uuid := gen_random_uuid(); v_equipe constant uuid := gen_random_uuid(); v_cliente constant uuid := gen_random_uuid();
   v_muda constant uuid := gen_random_uuid(); v_livre constant uuid := gen_random_uuid(); v_wa constant uuid := gen_random_uuid(); v_ficha uuid;
   v_gerencia constant uuid := gen_random_uuid(); v_prof constant uuid := gen_random_uuid(); v_adm constant uuid := gen_random_uuid();
-  v_loja uuid; v_loja2 uuid; v_p uuid; v_p2 uuid; v_n integer; v_j jsonb; v_s uuid; v_x text; v_velho text;
+  v_loja uuid; v_loja2 uuid; v_p uuid; v_p2 uuid; v_n integer; v_j jsonb; v_s uuid; v_x text; v_velho text; v_b boolean;
 BEGIN
   DELETE FROM public.user_roles WHERE role = 'super_admin';
   DELETE FROM private.brizu_resgate_lista;
@@ -110,6 +110,31 @@ BEGIN
   IF public.brizu_abrir_pedido_de_resgate(gen_random_uuid(), 'cheio6@teste.invalid', 'Loja', 'CHEIO@teste.invalid ', '11987654321', 'h') THEN
     RAISE EXCEPTION 'passou do limite por caixa de e-mail';
   END IF;
+  -- com a caixa cheia por um estranho, quem abriu o link do e-mail pede assim mesmo, e só o pedido dela anda (20261124003576)
+  v_p := gen_random_uuid();
+  IF NOT public.brizu_abrir_pedido_de_resgate(v_p, 'cheio7@teste.invalid', 'Loja', 'cheio@teste.invalid', '11987654321', 'h', true) THEN
+    RAISE EXCEPTION 'ATAQUE: o estranho calou quem provou a caixa';
+  END IF;
+  IF (SELECT array_agg(r.estado || ':' || (r.codigo_hash IS NULL) ORDER BY r.estado) FROM private.brizu_resgates r WHERE r.email_novo = 'cheio@teste.invalid')
+     <> ARRAY['a_confirmar:false', 'a_confirmar:false', 'a_confirmar:false', 'a_confirmar:false', 'a_confirmar:false', 'pedido:true'] THEN
+    RAISE EXCEPTION 'ATAQUE: o pedido do estranho andou junto com o da pessoa';
+  END IF;
+  IF public.brizu_confirmar_pedido_de_resgate(v_p, 'h') THEN RAISE EXCEPTION 'pedido já confirmado aceitou código'; END IF;
+  -- o e-mail que não saiu devolve a vez; pedido já confirmado não some por aqui
+  PERFORM public.brizu_desistir_do_resgate_sem_envio(v_p);
+  IF NOT EXISTS (SELECT 1 FROM private.brizu_resgates r WHERE r.id = v_p) THEN RAISE EXCEPTION 'apagou um pedido confirmado'; END IF;
+  v_p2 := gen_random_uuid();
+  FOR v_n IN 1..5 LOOP
+    PERFORM public.brizu_abrir_pedido_de_resgate(v_p2, 'sem-envio@teste.invalid', 'Loja', 'sem-envio@teste.invalid', '11987654321', 'h');
+    PERFORM public.brizu_desistir_do_resgate_sem_envio(v_p2);
+  END LOOP;
+  IF NOT public.brizu_abrir_pedido_de_resgate(v_p2, 'sem-envio@teste.invalid', 'Loja', 'sem-envio@teste.invalid', '11987654321', 'h') THEN
+    RAISE EXCEPTION 'e-mail que não saiu gastou a caixa';
+  END IF;
+  FOREACH v_x IN ARRAY ARRAY['false', 'NULL'] LOOP
+    EXECUTE format('SELECT public.brizu_abrir_pedido_de_resgate(gen_random_uuid(), ''cheio8@teste.invalid'', ''Loja'', ''cheio@teste.invalid'', ''11987654321'', ''h'', %s)', v_x) INTO v_b;
+    IF v_b THEN RAISE EXCEPTION 'sem a caixa provada (%), o teto não valeu', v_x; END IF;
+  END LOOP;
   v_p := pg_temp.pedido(v_velho, 'novo-dona@teste.invalid');
 
   -- ── quem aprova
@@ -449,7 +474,8 @@ BEGIN
               'brizu_cancelar_resgate_da_conta', 'brizu_resgates_para_mim', 'brizu_buscar_conta_guardada', 'brizu_devolver_conta_pela_plataforma'))
      AND NOT (r = 'service_role' AND n.nspname = 'public' AND p.proname IN ('brizu_abrir_pedido_de_resgate', 'brizu_confirmar_pedido_de_resgate',
               'brizu_cancelar_resgate_pelo_aviso', 'brizu_abrir_conclusao_do_resgate', 'brizu_fechar_resgate', 'brizu_tarefas_do_resgate',
-              'brizu_registrar_mensagem_do_resgate', 'brizu_gravar_link_do_resgate', 'brizu_link_do_resgate_enviado'));
+              'brizu_registrar_mensagem_do_resgate', 'brizu_gravar_link_do_resgate', 'brizu_link_do_resgate_enviado',
+              'brizu_desistir_do_resgate_sem_envio'));
   IF v_x IS NOT NULL THEN RAISE EXCEPTION 'função aberta demais: %', v_x; END IF;
 END $$;
 

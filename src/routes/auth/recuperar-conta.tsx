@@ -1,13 +1,16 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { Loader2 } from "lucide-react";
 
 import { Moldura } from "@/components/auth/moldura";
+import { TurnstileWidget, type TurnstileHandle } from "@/components/turnstile-widget";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useTokenDoEndereco } from "@/hooks/use-token-do-endereco";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { lerLinkDaCaixa, LINK_RECUSADO, venceu } from "@/lib/conta/link-da-caixa";
 import { confirmarPedidoDeResgate, pedirResgate } from "@/lib/conta/resgate.functions";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 
@@ -59,19 +62,41 @@ function RecuperarConta() {
   const [codigo, setCodigo] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [captcha, setCaptcha] = useState<string | null>(null);
+  const [captchaAtivo, setCaptchaAtivo] = useState(false);
+  const captchaRef = useRef<TurnstileHandle>(null);
+  // "Continuar por aqui", do e-mail: a caixa já está provada, e os outros dados são de quem abriu
+  const link = useTokenDoEndereco();
+  const [linkNegado, setLinkNegado] = useState(false);
+  const lido = link ? lerLinkDaCaixa(link) : null;
+  const provada = lido && !venceu(lido) && !linkNegado ? lido.email : null;
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
     if (ocupado) return;
+    if (fase === "dados" && captchaAtivo && !captcha) {
+      return setErro("Confirme que você não é um robô e tente de novo.");
+    }
     setOcupado(true);
     setErro(null);
     try {
       if (fase === "dados") {
-        const r = await pedir({ data: dados });
-        if (!r.ok) return setErro(r.mensagem);
+        const { emailNovo, ...resto } = dados;
+        const r = await pedir({
+          data: {
+            ...resto,
+            caixa: provada && link ? { link } : { emailNovo },
+            turnstileToken: captcha ?? undefined,
+          },
+        });
+        if (!r.ok) {
+          if (r.robo) captchaRef.current?.recarregar();
+          if (r.mensagem === LINK_RECUSADO) setLinkNegado(true);
+          return setErro(r.mensagem);
+        }
         setPedido(r.id);
         setCodigo("");
-        setFase("codigo");
+        setFase(r.confirmado ? "recebido" : "codigo");
       } else {
         const r = await confirmar({ data: { id: pedido, codigo } });
         if (!r.ok) return setErro(r.mensagem);
@@ -80,6 +105,7 @@ function RecuperarConta() {
     } catch (falha) {
       setErro(mensagemDeErroParaTela(falha, "Confira os campos e tente de novo."));
     } finally {
+      captchaRef.current?.reset();
       setOcupado(false);
     }
   }
@@ -92,7 +118,8 @@ function RecuperarConta() {
       >
         <p className="text-sm">
           Depois da conferência pode haver uma espera de 7 dias, ou de 14 se não houver como avisar
-          a conta antiga. No fim, mandamos um link para {dados.emailNovo}, e você cria a senha.
+          a conta antiga. No fim, mandamos um link para {provada ?? dados.emailNovo}, e você cria a
+          senha.
         </p>
         <p className="text-sm">
           Ninguém do Brizu pede sua senha nem o código que chegou por e-mail.
@@ -132,7 +159,7 @@ function RecuperarConta() {
             />
           </div>
         ) : (
-          CAMPOS.map((c) => (
+          CAMPOS.filter((c) => c.nome !== "emailNovo" || !provada).map((c) => (
             <div key={c.nome} className="grid gap-1.5">
               <Label htmlFor={`resgate-${c.nome}`}>{c.rotulo}</Label>
               <Input
@@ -152,6 +179,24 @@ function RecuperarConta() {
             </div>
           ))
         )}
+        {!naConferencia && provada && (
+          <p className="text-sm">
+            E-mail novo: <strong className="break-all">{provada}</strong>, do link que você abriu.
+          </p>
+        )}
+        {!naConferencia && link && !provada && !linkNegado && (
+          <p role="status" className="text-sm">
+            O link do e-mail venceu ou veio incompleto. Preencha os dados para receber outro.
+          </p>
+        )}
+        {!naConferencia && (
+          <TurnstileWidget
+            ref={captchaRef}
+            acao="resgate"
+            onToken={setCaptcha}
+            onAtivo={setCaptchaAtivo}
+          />
+        )}
         {erro && (
           <p id="resgate-erro" role="alert" className="text-sm text-destructive">
             {erro}
@@ -163,7 +208,7 @@ function RecuperarConta() {
           disabled={ocupado || (naConferencia && codigo.length < 6)}
         >
           {ocupado && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
-          {naConferencia ? "Confirmar" : "Receber o código"}
+          {naConferencia ? "Confirmar" : provada ? "Enviar o pedido" : "Receber o código"}
         </Button>
       </form>
       {naConferencia ? (

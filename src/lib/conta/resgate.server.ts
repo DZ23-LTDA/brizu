@@ -157,15 +157,16 @@ export async function montarAvisoDeResgate(
   return null;
 }
 
-export function montarCodigoDoPedido(codigo: string) {
+export function montarCodigoDoPedido(codigo: string, link: string) {
   return montarTexto(
     "Seu código do Brizu",
     [
       `Use este código para confirmar que este e-mail é seu: ${codigo}`,
-      "Ele vale por 15 minutos. Se não foi você, ignore este e-mail e não passe o código a ninguém.",
+      "O código vale por 15 minutos. Se ele vencer, toque em “Continuar por aqui”: o botão vale por 24 horas e serve uma vez.",
+      "Se não foi você, ignore. O pedido só anda com o código ou o botão deste e-mail: não passe nenhum dos dois a ninguém.",
     ],
-    `${PUBLIC_APP_URL}/auth/recuperar-conta`,
-    "Recuperar a conta",
+    link,
+    "Continuar por aqui",
   );
 }
 

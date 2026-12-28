@@ -20,17 +20,17 @@ import { MENSAGEM_SENHA_VAZADA, senhaVazada } from "@/lib/conta/senha-vazada";
 
 /**
  * Só para quem entra pelo código do WhatsApp: sem e-mail, a conta some junto com o número. Quem já tem e-mail
- * verdadeiro não vê este cartão.
+ * verdadeiro não vê este cartão. Com o link do e-mail (/auth/email-da-conta), a caixa já está provada: só falta a senha.
  */
-export function CartaoEmailDaConta() {
+export function CartaoEmailDaConta({ doLink }: { doLink?: { link: string; email: string } }) {
   const { user } = useAuth();
   const navigate = useNavigate();
   const pedir = useServerFn(pedirEmailDaConta);
   const confirmar = useServerFn(confirmarEmailDaConta);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(doLink?.email ?? "");
   const [codigo, setCodigo] = useState("");
   const [senha, setSenha] = useState("");
-  const [etapa, setEtapa] = useState<"email" | "codigo">("email");
+  const [etapa, setEtapa] = useState<"email" | "codigo">(doLink ? "codigo" : "email");
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -59,7 +59,8 @@ export function CartaoEmailDaConta() {
 
   async function guardar() {
     if (await senhaVazada(senha)) return setErro(MENSAGEM_SENHA_VAZADA);
-    const r = await confirmar({ data: { codigo, senha, aparelho: segredoSePuder() } });
+    const prova = doLink ? { link: doLink.link } : { codigo };
+    const r = await confirmar({ data: { prova, senha, aparelho: segredoSePuder() } });
     if (!r.ok) return setErro(r.mensagem);
     // gravar a senha encerra as sessões da conta em todos os aparelhos, e esta também
     await supabase.auth.signOut({ scope: "local" }).catch(() => undefined);
@@ -95,22 +96,33 @@ export function CartaoEmailDaConta() {
       ) : (
         <form className="space-y-3" onSubmit={(e) => void enviar(e, guardar)}>
           <p role="status" className="text-sm">
-            Enviamos uma mensagem para <strong className="break-all">{email}</strong>. Se o código
-            não chegar em alguns minutos, olhe o spam e confira o endereço.
+            {doLink ? (
+              <>
+                O e-mail <strong className="break-all">{email}</strong> vai para a conta aberta
+                neste aparelho. Crie a senha para terminar.
+              </>
+            ) : (
+              <>
+                Enviamos uma mensagem para <strong className="break-all">{email}</strong>. Se o
+                código não chegar em alguns minutos, olhe o spam e confira o endereço.
+              </>
+            )}
           </p>
-          <div className="grid gap-1.5">
-            <Label htmlFor="email-da-conta-codigo">Código de 6 números</Label>
-            <Input
-              id="email-da-conta-codigo"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              pattern="[0-9]{6}"
-              maxLength={6}
-              required
-              value={codigo}
-              onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ""))}
-            />
-          </div>
+          {!doLink && (
+            <div className="grid gap-1.5">
+              <Label htmlFor="email-da-conta-codigo">Código de 6 números</Label>
+              <Input
+                id="email-da-conta-codigo"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                required
+                value={codigo}
+                onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ""))}
+              />
+            </div>
+          )}
           <div className="grid gap-1.5">
             <Label htmlFor="email-da-conta-senha">Senha nova</Label>
             <PasswordInput
@@ -129,18 +141,20 @@ export function CartaoEmailDaConta() {
               {ocupado && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}
               Guardar
             </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              className="min-h-11"
-              disabled={ocupado}
-              onClick={() => {
-                setErro(null);
-                setEtapa("email");
-              }}
-            >
-              Trocar o e-mail ou pedir outro código
-            </Button>
+            {!doLink && (
+              <Button
+                type="button"
+                variant="ghost"
+                className="min-h-11"
+                disabled={ocupado}
+                onClick={() => {
+                  setErro(null);
+                  setEtapa("email");
+                }}
+              >
+                Trocar o e-mail ou pedir outro código
+              </Button>
+            )}
           </div>
         </form>
       )}

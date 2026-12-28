@@ -29,8 +29,9 @@ const TELAS = [
   // sem o link do e-mail, a tela de recuperação espera 5 s e avisa que o link não vale
   { caminho: "/reset-password", titulo: /Redefinir senha/ },
   { caminho: "/auth/recuperar-conta", titulo: /Perdi o acesso ao meu e-mail/ },
-  // sem o que vem no link do aviso, as duas dizem que ele não vale; os formulários têm teste próprio
+  // sem o que vem no link do aviso, as três dizem que ele não vale; os formulários têm teste próprio
   { caminho: "/auth/cancelar-resgate", titulo: /O link veio incompleto/ },
+  { caminho: "/auth/email-da-conta", titulo: /Este link não vale mais/ },
   { caminho: "/auth/concluir-resgate", titulo: /Este link não vale mais/ },
   // com um link qualquer depois do #: a tela só pergunta ao Auth no toque
   { caminho: "/auth/senha-nova#prova", titulo: /^Recuperar a conta$/ },

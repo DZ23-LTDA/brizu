@@ -17794,9 +17794,11 @@ export type Database = {
           _email_novo: string
           _contato: string
           _codigo_hash: string
+          _caixa_provada?: boolean
         }
         Returns: boolean
       }
+      brizu_desistir_do_resgate_sem_envio: { Args: { _id: string }; Returns: undefined }
       brizu_confirmar_pedido_de_resgate: { Args: { _id: string; _codigo_hash: string }; Returns: boolean }
       brizu_abrir_conclusao_do_resgate: { Args: { _link_hash: string }; Returns: Json }
       brizu_fechar_resgate: { Args: { _id: string }; Returns: boolean }

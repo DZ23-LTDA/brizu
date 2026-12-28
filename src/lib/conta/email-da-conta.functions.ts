@@ -3,6 +3,12 @@ import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logger } from "@/lib/infra/logger";
+import {
+  CAIXA_CHEIA,
+  LINK_RECUSADO,
+  linkDaCaixa,
+  TETO_DA_CAIXA_POR_DIA,
+} from "@/lib/conta/link-da-caixa";
 import { loginRecente } from "@/lib/conta/login-recente";
 import { COMO_CONFIRMAR, SEM_APARELHO } from "@/lib/conta/pedido-do-numero";
 import { senhaNova } from "@/lib/conta/senha-nova";
@@ -48,11 +54,19 @@ async function podeMexer(conta: string, claims: unknown): Promise<boolean> {
   return data === true;
 }
 
-/** Quem herdou o número não põe o próprio e-mail na hora (20261124003447). null = pode seguir. */
+const MUITAS: Resposta = { ok: false, mensagem: "Muitas tentativas. Aguarde um pouco." };
+
+/**
+ * Quem herdou o número não põe o próprio e-mail na hora (20261124003447). null = pode seguir. Vem antes das cotas da conta: o recusado
+ * só gasta a da própria sessão, e não a de quem é da conta.
+ */
 async function recusaDoNumero(
   conta: string,
+  claims: unknown,
   segredo: string | undefined,
 ): Promise<Resposta | null> {
+  const sessao = String((claims as { session_id?: unknown } | undefined)?.session_id ?? "");
+  if (!(await dentroDoLimite(`email-da-conta:sessao:${sessao}`, 30, 3600))) return MUITAS;
   const { liberarPeloNumero } = await import("@/lib/conta/pedido-do-numero.server");
   const r = await liberarPeloNumero(conta, segredo, "email");
   if (r.situacao === "liberado") return null;
@@ -69,13 +83,9 @@ export const pedirEmailDaConta = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }): Promise<Resposta> => {
     if (!(await podeMexer(context.userId, context.claims))) return ENTRE_DE_NOVO;
-    // por conta e por caixa: ninguém enche o e-mail de outra pessoa trocando de conta
-    const pode =
-      (await dentroDoLimite(`email-da-conta:pedir:${context.userId}`, 5, 3600)) &&
-      (await dentroDoLimite(`email-da-conta:caixa:${data.email}`, 3, 3600));
-    if (!pode) return { ok: false, mensagem: "Muitas tentativas. Aguarde um pouco." };
-    const recusa = await recusaDoNumero(context.userId, data.aparelho);
+    const recusa = await recusaDoNumero(context.userId, context.claims, data.aparelho);
     if (recusa) return recusa;
+    if (!(await dentroDoLimite(`email-da-conta:pedir:${context.userId}`, 5, 3600))) return MUITAS;
 
     const { novoCodigo, resumoDoCodigo } = await import("@/lib/conta/codigo-com-segredo.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -98,6 +108,13 @@ export const pedirEmailDaConta = createServerFn({ method: "POST" })
         mensagem: "Já mandamos um código. Espere um minuto para pedir outro.",
       };
     }
+    // por caixa, só quando uma mensagem vai sair: ninguém enche o e-mail de outra pessoa trocando de conta, nem gasta a cota dela à toa.
+    // O caminho é o mesmo com o e-mail livre ou já usado: contar uma vez e mandar uma mensagem
+    const { resumoDaCaixa } = await import("@/lib/email/caixa-do-endereco.server");
+    const caixa = `email-da-conta:caixa:${resumoDaCaixa(data.email)}`;
+    if (!(await dentroDoLimite(caixa, TETO_DA_CAIXA_POR_DIA, 24 * 3600))) {
+      return { ok: false, mensagem: CAIXA_CHEIA };
+    }
     // e-mail de outra conta: a resposta é a mesma, e quem recebe o aviso é a dona da caixa
     const { enviarEmailDaConta } = await import("@/lib/conta/email-da-conta.server");
     const enviado = await enviarEmailDaConta(
@@ -105,6 +122,8 @@ export const pedirEmailDaConta = createServerFn({ method: "POST" })
       situacao === "ja_existe" ? "ja_existe" : { codigo },
     );
     if (!enviado) {
+      const { devolverTentativa } = await import("@/lib/conta/link-da-caixa.server");
+      await devolverTentativa(caixa);
       return { ok: false, mensagem: "Não conseguimos enviar o e-mail agora. Tente mais tarde." };
     }
     return { ok: true };
@@ -113,29 +132,50 @@ export const pedirEmailDaConta = createServerFn({ method: "POST" })
 export const confirmarEmailDaConta = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) =>
-    z.object({ codigo: z.string().regex(/^\d{6}$/), senha: senhaNova, aparelho }).parse(d),
+    z
+      .object({
+        senha: senhaNova,
+        aparelho,
+        prova: z.union([
+          z.object({ codigo: z.string().regex(/^\d{6}$/) }),
+          z.object({ link: linkDaCaixa }),
+        ]),
+      })
+      .parse(d),
   )
   .handler(async ({ data, context }): Promise<Resposta> => {
     if (!(await podeMexer(context.userId, context.claims))) return ENTRE_DE_NOVO;
-    if (!(await dentroDoLimite(`email-da-conta:conferir:${context.userId}`, 10, 900))) {
-      return { ok: false, mensagem: "Muitas tentativas. Aguarde um pouco." };
-    }
     // de novo, antes de gastar o código: a liberação da troca vale 5 minutos
-    const recusa = await recusaDoNumero(context.userId, data.aparelho);
+    const recusa = await recusaDoNumero(context.userId, context.claims, data.aparelho);
     if (recusa) return recusa;
+    if (!(await dentroDoLimite(`email-da-conta:conferir:${context.userId}`, 10, 900)))
+      return MUITAS;
     // também antes: com o código inteiro, a pessoa escolhe outra senha e tenta de novo
     if (await senhaVazada(data.senha)) return { ok: false, mensagem: MENSAGEM_SENHA_VAZADA };
-    const { resumoDoCodigo } = await import("@/lib/conta/codigo-com-segredo.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: email, error } = await supabaseAdmin.rpc("brizu_conferir_email_da_conta", {
-      _user_id: context.userId,
-      _codigo_hash: await resumoDoCodigo(data.codigo, context.userId),
-    });
-    if (error) {
-      logger.error("[email-da-conta] conferência falhou", { codigo: error.code });
-      return FALHA;
+    let email: string | null;
+    let devolver = async () => {};
+    if ("link" in data.prova) {
+      // prova a caixa para quem abriu, na sessão dela: o pedido de quem mandou o e-mail não entra aqui
+      const { devolverLinkDaCaixa, usarLinkDaCaixa } =
+        await import("@/lib/conta/link-da-caixa.server");
+      const { link } = data.prova;
+      email = await usarLinkDaCaixa("primeiro_email", link);
+      devolver = () => devolverLinkDaCaixa(link);
+      if (!email) return { ok: false, mensagem: LINK_RECUSADO };
+    } else {
+      const { resumoDoCodigo } = await import("@/lib/conta/codigo-com-segredo.server");
+      const conferido = await supabaseAdmin.rpc("brizu_conferir_email_da_conta", {
+        _user_id: context.userId,
+        _codigo_hash: await resumoDoCodigo(data.prova.codigo, context.userId),
+      });
+      if (conferido.error) {
+        logger.error("[email-da-conta] conferência falhou", { codigo: conferido.error.code });
+        return FALHA;
+      }
+      email = conferido.data;
+      if (!email) return CODIGO_RECUSADO;
     }
-    if (!email) return CODIGO_RECUSADO;
     // o banco só grava este e-mail e esta senha com o segredo: outra sessão da conta não passa na frente (20261124003572)
     const { data: segredo, error: erroDaLiberacao } = await supabaseAdmin.rpc(
       "brizu_liberar_primeiro_email",
@@ -143,6 +183,7 @@ export const confirmarEmailDaConta = createServerFn({ method: "POST" })
     );
     if (erroDaLiberacao || !segredo) {
       logger.error("[email-da-conta] liberação falhou", { codigo: erroDaLiberacao?.code });
+      await devolver();
       return { ok: false, mensagem: "Não foi possível agora. Peça um código novo." };
     }
 
@@ -154,6 +195,7 @@ export const confirmarEmailDaConta = createServerFn({ method: "POST" })
     });
     if (erroDoAuth) {
       logger.error("[email-da-conta] o Auth recusou", { codigo: erroDoAuth.code });
+      await devolver();
       if (erroDoAuth.code === "weak_password") {
         return { ok: false, mensagem: "Senha fraca. Escolha outra e peça um código novo." };
       }

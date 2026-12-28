@@ -87,7 +87,14 @@ export type TurnstileHandle = {
 
 type Props = {
   /** nome da tela; o servidor confere que o token é desta ação */
-  acao: "agendar" | "denunciar" | "login_whatsapp" | "login" | "cadastro" | "recuperar_senha";
+  acao:
+    | "agendar"
+    | "denunciar"
+    | "login_whatsapp"
+    | "resgate"
+    | "login"
+    | "cadastro"
+    | "recuperar_senha";
   /** "app": o servidor do Brizu confere o token; "supabase": o Supabase Auth confere */
   escopo?: "app" | "supabase";
   onToken: (token: string | null) => void;

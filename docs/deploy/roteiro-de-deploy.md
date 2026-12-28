@@ -5137,6 +5137,24 @@ nossa página (`/auth/senha-nova` ou `/auth/entrar-pelo-link`), e só o toque em
 - **Voltar atrás:** volte o app, espere não haver instância nova no ar e rode
   `docs/deploy/rollback/20261124003577-desfaz-sessao-nascida-do-email.sql`, antes do da 003572.
 
+### 1.305 Ninguém gasta a cota de e-mail de outra pessoa (migração 003576)
+
+Quem soubesse o e-mail de alguém gastava os códigos do dia daquela caixa, e a pessoa não conseguia recuperar a conta nem pôr o primeiro
+e-mail. Agora todo e-mail com código leva também o botão "Continuar por aqui": ele prova a caixa para quem o abre, vale por 24 horas e serve
+uma vez. O pedido de resgate confere que não é um robô antes de tudo, e o aparelho não confirmado é recusado antes de gastar a cota da conta.
+
+- **Limites:** 5 mensagens por dia para cada endereço em cada fluxo. Esgotadas, o botão do último e-mail continua funcionando. Mensagem que
+  não saiu não conta, e o botão serve de novo quando o banco ou o Auth falha.
+- **Ordem:** depois da 003575. O app anterior continua funcionando com a migração nova; o app novo precisa dela.
+- **Depois da migração:** os passos 278 e 305 do `pos-voo-migracoes.sql` respondem `ok`.
+- **"Não sou robô":** o resgate usa o mesmo Turnstile da entrada pelo WhatsApp, com a ação `resgate`. Fora do ar, o pedido é recusado com aviso e
+  o caminho da página de contato.
+- **Segredo:** o link é assinado com `OTP_HMAC_SECRET`, que já existe. Trocar o segredo invalida os links e os códigos abertos.
+- **Teste:** peça o resgate para uma caixa sua, abra o e-mail e toque em "Continuar por aqui": o e-mail aparece confirmado e o pedido entra sem código.
+  Tocar de novo no mesmo link é recusado.
+- **ACL do corte:** `scripts/cutover/reconciliar-acl-funcoes.sql` acompanha a assinatura nova.
+- **Voltar atrás:** volte o app e rode `docs/deploy/rollback/20261124003576-desfaz-resgate-com-caixa-provada.sql`. Nenhum pedido muda.
+
 ### 1.165 Suporte dentro da conta de outra pessoa (migração 003453, R64)
 
 Antes, "entrar como" entregava à tela da plataforma um link da conta: quem o abrisse virava a pessoa, sem prazo e com tudo o

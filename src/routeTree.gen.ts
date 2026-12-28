@@ -48,6 +48,7 @@ import { Route as AgendarShopSlugRouteImport } from './routes/agendar.$shopSlug'
 import { Route as AtivarTokenRouteImport } from './routes/ativar.$token'
 import { Route as AuthCancelarResgateRouteImport } from './routes/auth/cancelar-resgate'
 import { Route as AuthConcluirResgateRouteImport } from './routes/auth/concluir-resgate'
+import { Route as AuthEmailDaContaRouteImport } from './routes/auth/email-da-conta'
 import { Route as AuthEntrarPeloLinkRouteImport } from './routes/auth/entrar-pelo-link'
 import { Route as AuthRecuperarContaRouteImport } from './routes/auth/recuperar-conta'
 import { Route as AuthSegundoFatorRouteImport } from './routes/auth/segundo-fator'
@@ -450,6 +451,11 @@ const AuthCancelarResgateRoute = AuthCancelarResgateRouteImport.update({
 const AuthConcluirResgateRoute = AuthConcluirResgateRouteImport.update({
   id: '/auth/concluir-resgate',
   path: '/auth/concluir-resgate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthEmailDaContaRoute = AuthEmailDaContaRouteImport.update({
+  id: '/auth/email-da-conta',
+  path: '/auth/email-da-conta',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AuthEntrarPeloLinkRoute = AuthEntrarPeloLinkRouteImport.update({
@@ -1673,6 +1679,7 @@ export interface FileRoutesByFullPath {
   '/ativar/$token': typeof AtivarTokenRoute
   '/auth/cancelar-resgate': typeof AuthCancelarResgateRoute
   '/auth/concluir-resgate': typeof AuthConcluirResgateRoute
+  '/auth/email-da-conta': typeof AuthEmailDaContaRoute
   '/auth/entrar-pelo-link': typeof AuthEntrarPeloLinkRoute
   '/auth/recuperar-conta': typeof AuthRecuperarContaRoute
   '/auth/segundo-fator': typeof AuthSegundoFatorRoute
@@ -1914,6 +1921,7 @@ export interface FileRoutesByTo {
   '/ativar/$token': typeof AtivarTokenRoute
   '/auth/cancelar-resgate': typeof AuthCancelarResgateRoute
   '/auth/concluir-resgate': typeof AuthConcluirResgateRoute
+  '/auth/email-da-conta': typeof AuthEmailDaContaRoute
   '/auth/entrar-pelo-link': typeof AuthEntrarPeloLinkRoute
   '/auth/recuperar-conta': typeof AuthRecuperarContaRoute
   '/auth/segundo-fator': typeof AuthSegundoFatorRoute
@@ -2163,6 +2171,7 @@ export interface FileRoutesById {
   '/ativar/$token': typeof AtivarTokenRoute
   '/auth/cancelar-resgate': typeof AuthCancelarResgateRoute
   '/auth/concluir-resgate': typeof AuthConcluirResgateRoute
+  '/auth/email-da-conta': typeof AuthEmailDaContaRoute
   '/auth/entrar-pelo-link': typeof AuthEntrarPeloLinkRoute
   '/auth/recuperar-conta': typeof AuthRecuperarContaRoute
   '/auth/segundo-fator': typeof AuthSegundoFatorRoute
@@ -2412,6 +2421,7 @@ export interface FileRouteTypes {
     | '/ativar/$token'
     | '/auth/cancelar-resgate'
     | '/auth/concluir-resgate'
+    | '/auth/email-da-conta'
     | '/auth/entrar-pelo-link'
     | '/auth/recuperar-conta'
     | '/auth/segundo-fator'
@@ -2653,6 +2663,7 @@ export interface FileRouteTypes {
     | '/ativar/$token'
     | '/auth/cancelar-resgate'
     | '/auth/concluir-resgate'
+    | '/auth/email-da-conta'
     | '/auth/entrar-pelo-link'
     | '/auth/recuperar-conta'
     | '/auth/segundo-fator'
@@ -2901,6 +2912,7 @@ export interface FileRouteTypes {
     | '/ativar/$token'
     | '/auth/cancelar-resgate'
     | '/auth/concluir-resgate'
+    | '/auth/email-da-conta'
     | '/auth/entrar-pelo-link'
     | '/auth/recuperar-conta'
     | '/auth/segundo-fator'
@@ -3144,6 +3156,7 @@ export interface RootRouteChildren {
   AtivarTokenRoute: typeof AtivarTokenRoute
   AuthCancelarResgateRoute: typeof AuthCancelarResgateRoute
   AuthConcluirResgateRoute: typeof AuthConcluirResgateRoute
+  AuthEmailDaContaRoute: typeof AuthEmailDaContaRoute
   AuthEntrarPeloLinkRoute: typeof AuthEntrarPeloLinkRoute
   AuthRecuperarContaRoute: typeof AuthRecuperarContaRoute
   AuthSegundoFatorRoute: typeof AuthSegundoFatorRoute
@@ -3522,6 +3535,13 @@ declare module '@tanstack/react-router' {
       path: '/auth/concluir-resgate'
       fullPath: '/auth/concluir-resgate'
       preLoaderRoute: typeof AuthConcluirResgateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/email-da-conta': {
+      id: '/auth/email-da-conta'
+      path: '/auth/email-da-conta'
+      fullPath: '/auth/email-da-conta'
+      preLoaderRoute: typeof AuthEmailDaContaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/auth/entrar-pelo-link': {
@@ -5388,6 +5408,7 @@ const rootRouteChildren: RootRouteChildren = {
   AtivarTokenRoute: AtivarTokenRoute,
   AuthCancelarResgateRoute: AuthCancelarResgateRoute,
   AuthConcluirResgateRoute: AuthConcluirResgateRoute,
+  AuthEmailDaContaRoute: AuthEmailDaContaRoute,
   AuthEntrarPeloLinkRoute: AuthEntrarPeloLinkRoute,
   AuthRecuperarContaRoute: AuthRecuperarContaRoute,
   AuthSegundoFatorRoute: AuthSegundoFatorRoute,

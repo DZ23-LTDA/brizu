@@ -86,8 +86,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_abrir_conclusao_do_resgate(text) FROM PUB
 GRANT EXECUTE ON ROUTINE public.brizu_abrir_conclusao_do_resgate(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_abrir_convite_pre_cadastro(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_abrir_convite_pre_cadastro(uuid) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_abrir_pedido_de_resgate(uuid,text,text,text,text,text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_abrir_pedido_de_resgate(uuid,text,text,text,text,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_abrir_pedido_de_resgate(uuid,text,text,text,text,text,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_abrir_pedido_de_resgate(uuid,text,text,text,text,text,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aceitar_convite_de_equipe(text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_aceitar_convite_de_equipe(text,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aceitar_convite_google(text,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -398,6 +398,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_desfazer_falta(uuid,text) FROM PUBLIC, an
 GRANT EXECUTE ON ROUTINE public.brizu_desfazer_falta(uuid,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_desfeita_so_pela_funcao() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_desfeita_so_pela_funcao() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_desistir_do_resgate_sem_envio(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_desistir_do_resgate_sem_envio(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_desligar_codigo_por_email(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_desligar_codigo_por_email(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_desligar_google_sem_acesso(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
