@@ -16,6 +16,7 @@ const estado = vi.hoisted(() => ({
   falha: null as null | { em: string; erro: Error },
   erroNoLog: vi.fn(),
   avisar: vi.fn(),
+  conferirDevolucoes: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -23,6 +24,9 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@/lib/financeiro/billing/aviso-a-quem-saiu.server", () => ({
   avisarQuemSaiu: estado.avisar,
+}));
+vi.mock("@/lib/financeiro/billing/devolucao-do-plano.server", () => ({
+  conferirDevolucoes: estado.conferirDevolucoes,
 }));
 vi.mock("@/lib/infra/logger", () => ({
   logger: { error: estado.erroNoLog, warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
@@ -155,6 +159,7 @@ beforeEach(() => {
   estado.virou = false;
   estado.erroNoLog.mockClear();
   estado.avisar.mockClear();
+  estado.conferirDevolucoes.mockResolvedValue({ conferidas: 0, pendentes: 0, falhas: 0 });
   montar();
 });
 
@@ -366,6 +371,15 @@ describe("rotina agendada", () => {
   it("200 com tudo encerrado; 503 enquanto sobrar cobrança", async () => {
     expect(await chamar(SEGREDO)).toBe(200);
     montar({ baixa: false });
+    expect(await chamar(SEGREDO)).toBe(503);
+  });
+
+  it("503 enquanto sobrar devolução de mensalidade, ou se ela não pôde ser conferida", async () => {
+    estado.conferirDevolucoes.mockResolvedValue({ conferidas: 1, pendentes: 1, falhas: 0 });
+    expect(await chamar(SEGREDO)).toBe(503);
+    estado.conferirDevolucoes.mockResolvedValue({ conferidas: 1, pendentes: 0, falhas: 1 });
+    expect(await chamar(SEGREDO)).toBe(503);
+    estado.conferirDevolucoes.mockRejectedValue(new Error("fora"));
     expect(await chamar(SEGREDO)).toBe(503);
   });
 });
