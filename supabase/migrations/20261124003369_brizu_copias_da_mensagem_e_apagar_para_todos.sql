@@ -1,6 +1,6 @@
--- R64-C (003369): o telefone e o texto de uma mensagem não sobrevivem nas filas de envio (domain_events, outbox_events e
+-- R64-C (003369): o telefone, o texto, a legenda e o nome do arquivo de uma mensagem não sobrevivem nas filas de envio (domain_events, outbox_events e
 -- dead_letter_events), e a mensagem apagada para todos no WhatsApp perde o conteúdo aqui também.
---   envio concluído: 'to' e 'text' saem na hora; falha definitiva: 7 dias (rotina diária);
+--   envio concluído: 'to', 'text', 'caption' e 'file_name' saem na hora; falha definitiva: 7 dias (rotina diária);
 --   mensagem apagada (12 meses, anonimização, "apagar para todos") e pedido de exclusão: na hora.
 -- As linhas e as chaves de idempotência ficam. Nada usa o conteúdo depois do envio: o "Tentar novamente" lê a mensagem.
 BEGIN;
@@ -18,13 +18,13 @@ CREATE FUNCTION private.brizu_tirar_conteudo(_filas uuid[]) RETURNS void
     LANGUAGE sql
     SET search_path TO ''
     AS $$
-  UPDATE public.domain_events d SET payload = d.payload - 'to' - 'text'
+  UPDATE public.domain_events d SET payload = d.payload - 'to' - 'text' - 'caption' - 'file_name'
     FROM public.outbox_events o
-   WHERE o.id = ANY (_filas) AND d.id = o.event_id AND d.payload ?| ARRAY['to', 'text'];
-  UPDATE public.outbox_events SET payload = payload - 'to' - 'text'
-   WHERE id = ANY (_filas) AND payload ?| ARRAY['to', 'text'];
-  UPDATE public.dead_letter_events SET payload = payload - 'to' - 'text'
-   WHERE outbox_event_id = ANY (_filas) AND payload ?| ARRAY['to', 'text'];
+   WHERE o.id = ANY (_filas) AND d.id = o.event_id AND d.payload ?| ARRAY['to', 'text', 'caption', 'file_name'];
+  UPDATE public.outbox_events SET payload = payload - 'to' - 'text' - 'caption' - 'file_name'
+   WHERE id = ANY (_filas) AND payload ?| ARRAY['to', 'text', 'caption', 'file_name'];
+  UPDATE public.dead_letter_events SET payload = payload - 'to' - 'text' - 'caption' - 'file_name'
+   WHERE outbox_event_id = ANY (_filas) AND payload ?| ARRAY['to', 'text', 'caption', 'file_name'];
 $$;
 REVOKE ALL ON FUNCTION private.brizu_tirar_conteudo(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 
@@ -93,9 +93,9 @@ BEGIN
     FROM (SELECT o.id FROM public.outbox_events o
            WHERE o.status IN ('FAILED', 'DEAD_LETTER')
              AND coalesce(o.processed_at, o.created_at) < now() - interval '7 days'
-             AND (o.payload ?| ARRAY['to', 'text']
+             AND (o.payload ?| ARRAY['to', 'text', 'caption', 'file_name']
                   OR EXISTS (SELECT 1 FROM public.dead_letter_events d
-                              WHERE d.outbox_event_id = o.id AND d.payload ?| ARRAY['to', 'text']))
+                              WHERE d.outbox_event_id = o.id AND d.payload ?| ARRAY['to', 'text', 'caption', 'file_name']))
            LIMIT greatest(1, least(coalesce(_limite, 1000), 5000))) x;
   PERFORM private.brizu_tirar_conteudo(coalesce(_filas, '{}'));
   RETURN coalesce(cardinality(_filas), 0);

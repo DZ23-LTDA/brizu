@@ -17,7 +17,8 @@ LANGUAGE plpgsql AS $f$
 DECLARE
   v_evento uuid;
   v_fila uuid;
-  v_dado jsonb := jsonb_build_object('message_id', _msg, 'to', '5561900003369', 'text', 'SEGREDO');
+  v_dado jsonb := jsonb_build_object('message_id', _msg, 'to', '5561900003369', 'text', 'SEGREDO',
+    'caption', 'SEGREDO', 'file_name', 'SEGREDO.pdf');
 BEGIN
   INSERT INTO public.domain_events (tenant_id, aggregate_type, aggregate_id, event_type, source, idempotency_key, payload)
   VALUES (_loja, 'whatsapp_message', _msg, 'WHATSAPP_REPLY_REQUESTED', 'admin', 'prova3369:' || _msg, v_dado)
@@ -41,7 +42,7 @@ CREATE FUNCTION pg_temp.copias(_fila uuid) RETURNS integer LANGUAGE sql AS $f$
     SELECT o.payload FROM public.outbox_events o WHERE o.id = _fila
     UNION ALL SELECT d.payload FROM public.domain_events d JOIN public.outbox_events o ON o.event_id = d.id WHERE o.id = _fila
     UNION ALL SELECT l.payload FROM public.dead_letter_events l WHERE l.outbox_event_id = _fila) x
-  WHERE x.payload ?| ARRAY['to', 'text'];
+  WHERE x.payload ?| ARRAY['to', 'text', 'caption', 'file_name'];
 $f$;
 
 DO $$
