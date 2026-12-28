@@ -18925,6 +18925,17 @@ export type Database = {
         Args: { p_email: string }
         Returns: string
       }
+      brizu_denunciar_perfil: {
+        Args: {
+          _chave: string
+          _contato: string | null
+          _motivo: string
+          _slug: string
+          _texto: string | null
+        }
+        Returns: Json
+      }
+      brizu_perfil_indisponivel: { Args: { _slug: string }; Returns: boolean }
       brizu_pedir_remocao_do_catalogo: {
         Args: {
           _consentimento: boolean

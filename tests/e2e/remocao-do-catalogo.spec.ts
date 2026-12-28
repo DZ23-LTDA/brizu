@@ -103,6 +103,24 @@ for (const l of LARGURAS_DA_PASSADA)
           alvosPequenos: [],
         });
 
+        // 1.206: denunciar o perfil, também vitrine isolada (o envio fica no teste de DOM e no do servidor)
+        await carregarTela(
+          page,
+          `/${VITRINE.slug}/denunciar`,
+          new RegExp(`^Denunciar ${VITRINE.nome}$`),
+          tema,
+        );
+        await expect(page.getByRole("button", { name: "Enviar denúncia" })).toBeEnabled({
+          timeout: 20_000,
+        });
+        await conferirVitrine(page, VITRINE.nome);
+        await conferirAxe(page, `denunciar ${l.nome} ${tema}`);
+        expect(await medirTela(page, l.celular), "denunciar: medidas").toEqual({
+          estouro: null,
+          foraDaTela: [],
+          alvosPequenos: [],
+        });
+
         // o "Solicitar correção ou remoção" da página da loja abre o /contato com ?loja=
         await carregarTela(
           page,

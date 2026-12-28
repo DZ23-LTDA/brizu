@@ -35,6 +35,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SobreRouteImport } from './routes/sobre'
 import { Route as SouClienteRouteImport } from './routes/sou-cliente'
 import { Route as TermosRouteImport } from './routes/termos'
+import { Route as SlugDenunciarRouteImport } from './routes/$slug_.denunciar'
 import { Route as DotwellKnownIndexnowDottxtRouteImport } from './routes/[.]well-known/indexnow[.]txt'
 import { Route as AuthenticatedAdminRouteRouteImport } from './routes/_authenticated/admin/route'
 import { Route as AuthenticatedAppRouteRouteImport } from './routes/_authenticated/app/route'
@@ -121,11 +122,11 @@ import { Route as AuthenticatedPlatformActivationsRouteImport } from './routes/_
 import { Route as AuthenticatedPlatformAnalyticsRouteImport } from './routes/_authenticated/platform.analytics'
 import { Route as AuthenticatedPlatformBarbershopsRouteImport } from './routes/_authenticated/platform.barbershops'
 import { Route as AuthenticatedPlatformBillingRouteImport } from './routes/_authenticated/platform.billing'
+import { Route as AuthenticatedPlatformContestacoesRouteImport } from './routes/_authenticated/platform.contestacoes'
 import { Route as AuthenticatedPlatformCreateShopRouteImport } from './routes/_authenticated/platform.create-shop'
 import { Route as AuthenticatedPlatformCustomerSuccessRouteImport } from './routes/_authenticated/platform.customer-success'
 import { Route as AuthenticatedPlatformEntrarNaContaRouteImport } from './routes/_authenticated/platform.entrar-na-conta'
 import { Route as AuthenticatedPlatformErrorsRouteImport } from './routes/_authenticated/platform.errors'
-import { Route as AuthenticatedPlatformContestacoesRouteImport } from './routes/_authenticated/platform.contestacoes'
 import { Route as AuthenticatedPlatformExclusoesRouteImport } from './routes/_authenticated/platform.exclusoes'
 import { Route as AuthenticatedPlatformHealthRouteImport } from './routes/_authenticated/platform.health'
 import { Route as AuthenticatedPlatformImportsRouteImport } from './routes/_authenticated/platform.imports'
@@ -377,6 +378,11 @@ const SouClienteRoute = SouClienteRouteImport.update({
 const TermosRoute = TermosRouteImport.update({
   id: '/termos',
   path: '/termos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SlugDenunciarRoute = SlugDenunciarRouteImport.update({
+  id: '/$slug_/denunciar',
+  path: '/$slug/denunciar',
   getParentRoute: () => rootRouteImport,
 } as any)
 const DotwellKnownIndexnowDottxtRoute =
@@ -857,6 +863,12 @@ const AuthenticatedPlatformBillingRoute =
     path: '/billing',
     getParentRoute: () => AuthenticatedPlatformRoute,
   } as any)
+const AuthenticatedPlatformContestacoesRoute =
+  AuthenticatedPlatformContestacoesRouteImport.update({
+    id: '/contestacoes',
+    path: '/contestacoes',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
 const AuthenticatedPlatformCreateShopRoute =
   AuthenticatedPlatformCreateShopRouteImport.update({
     id: '/create-shop',
@@ -879,12 +891,6 @@ const AuthenticatedPlatformErrorsRoute =
   AuthenticatedPlatformErrorsRouteImport.update({
     id: '/errors',
     path: '/errors',
-    getParentRoute: () => AuthenticatedPlatformRoute,
-  } as any)
-const AuthenticatedPlatformContestacoesRoute =
-  AuthenticatedPlatformContestacoesRouteImport.update({
-    id: '/contestacoes',
-    path: '/contestacoes',
     getParentRoute: () => AuthenticatedPlatformRoute,
   } as any)
 const AuthenticatedPlatformExclusoesRoute =
@@ -1623,6 +1629,7 @@ export interface FileRoutesByFullPath {
   '/termos': typeof TermosRoute
   '/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/app': typeof AuthenticatedAppRouteRouteWithChildren
+  '/$slug/denunciar': typeof SlugDenunciarRoute
   '/.well-known/indexnow.txt': typeof DotwellKnownIndexnowDottxtRoute
   '/comecar': typeof AuthenticatedComecarRoute
   '/configurar': typeof AuthenticatedConfigurarRoute
@@ -1704,11 +1711,11 @@ export interface FileRoutesByFullPath {
   '/platform/analytics': typeof AuthenticatedPlatformAnalyticsRoute
   '/platform/barbershops': typeof AuthenticatedPlatformBarbershopsRoute
   '/platform/billing': typeof AuthenticatedPlatformBillingRoute
+  '/platform/contestacoes': typeof AuthenticatedPlatformContestacoesRoute
   '/platform/create-shop': typeof AuthenticatedPlatformCreateShopRoute
   '/platform/customer-success': typeof AuthenticatedPlatformCustomerSuccessRoute
   '/platform/entrar-na-conta': typeof AuthenticatedPlatformEntrarNaContaRoute
   '/platform/errors': typeof AuthenticatedPlatformErrorsRoute
-  '/platform/contestacoes': typeof AuthenticatedPlatformContestacoesRoute
   '/platform/exclusoes': typeof AuthenticatedPlatformExclusoesRoute
   '/platform/health': typeof AuthenticatedPlatformHealthRoute
   '/platform/imports': typeof AuthenticatedPlatformImportsRoute
@@ -1860,6 +1867,7 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/sobre': typeof SobreRoute
   '/termos': typeof TermosRoute
+  '/$slug/denunciar': typeof SlugDenunciarRoute
   '/.well-known/indexnow.txt': typeof DotwellKnownIndexnowDottxtRoute
   '/comecar': typeof AuthenticatedComecarRoute
   '/configurar': typeof AuthenticatedConfigurarRoute
@@ -1939,11 +1947,11 @@ export interface FileRoutesByTo {
   '/platform/analytics': typeof AuthenticatedPlatformAnalyticsRoute
   '/platform/barbershops': typeof AuthenticatedPlatformBarbershopsRoute
   '/platform/billing': typeof AuthenticatedPlatformBillingRoute
+  '/platform/contestacoes': typeof AuthenticatedPlatformContestacoesRoute
   '/platform/create-shop': typeof AuthenticatedPlatformCreateShopRoute
   '/platform/customer-success': typeof AuthenticatedPlatformCustomerSuccessRoute
   '/platform/entrar-na-conta': typeof AuthenticatedPlatformEntrarNaContaRoute
   '/platform/errors': typeof AuthenticatedPlatformErrorsRoute
-  '/platform/contestacoes': typeof AuthenticatedPlatformContestacoesRoute
   '/platform/exclusoes': typeof AuthenticatedPlatformExclusoesRoute
   '/platform/health': typeof AuthenticatedPlatformHealthRoute
   '/platform/imports': typeof AuthenticatedPlatformImportsRoute
@@ -2101,6 +2109,7 @@ export interface FileRoutesById {
   '/termos': typeof TermosRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRouteRouteWithChildren
   '/_authenticated/app': typeof AuthenticatedAppRouteRouteWithChildren
+  '/$slug_/denunciar': typeof SlugDenunciarRoute
   '/.well-known/indexnow.txt': typeof DotwellKnownIndexnowDottxtRoute
   '/_authenticated/comecar': typeof AuthenticatedComecarRoute
   '/_authenticated/configurar': typeof AuthenticatedConfigurarRoute
@@ -2182,11 +2191,11 @@ export interface FileRoutesById {
   '/_authenticated/platform/analytics': typeof AuthenticatedPlatformAnalyticsRoute
   '/_authenticated/platform/barbershops': typeof AuthenticatedPlatformBarbershopsRoute
   '/_authenticated/platform/billing': typeof AuthenticatedPlatformBillingRoute
+  '/_authenticated/platform/contestacoes': typeof AuthenticatedPlatformContestacoesRoute
   '/_authenticated/platform/create-shop': typeof AuthenticatedPlatformCreateShopRoute
   '/_authenticated/platform/customer-success': typeof AuthenticatedPlatformCustomerSuccessRoute
   '/_authenticated/platform/entrar-na-conta': typeof AuthenticatedPlatformEntrarNaContaRoute
   '/_authenticated/platform/errors': typeof AuthenticatedPlatformErrorsRoute
-  '/_authenticated/platform/contestacoes': typeof AuthenticatedPlatformContestacoesRoute
   '/_authenticated/platform/exclusoes': typeof AuthenticatedPlatformExclusoesRoute
   '/_authenticated/platform/health': typeof AuthenticatedPlatformHealthRoute
   '/_authenticated/platform/imports': typeof AuthenticatedPlatformImportsRoute
@@ -2344,6 +2353,7 @@ export interface FileRouteTypes {
     | '/termos'
     | '/admin'
     | '/app'
+    | '/$slug/denunciar'
     | '/.well-known/indexnow.txt'
     | '/comecar'
     | '/configurar'
@@ -2425,11 +2435,11 @@ export interface FileRouteTypes {
     | '/platform/analytics'
     | '/platform/barbershops'
     | '/platform/billing'
+    | '/platform/contestacoes'
     | '/platform/create-shop'
     | '/platform/customer-success'
     | '/platform/entrar-na-conta'
     | '/platform/errors'
-    | '/platform/contestacoes'
     | '/platform/exclusoes'
     | '/platform/health'
     | '/platform/imports'
@@ -2581,6 +2591,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/sobre'
     | '/termos'
+    | '/$slug/denunciar'
     | '/.well-known/indexnow.txt'
     | '/comecar'
     | '/configurar'
@@ -2660,11 +2671,11 @@ export interface FileRouteTypes {
     | '/platform/analytics'
     | '/platform/barbershops'
     | '/platform/billing'
+    | '/platform/contestacoes'
     | '/platform/create-shop'
     | '/platform/customer-success'
     | '/platform/entrar-na-conta'
     | '/platform/errors'
-    | '/platform/contestacoes'
     | '/platform/exclusoes'
     | '/platform/health'
     | '/platform/imports'
@@ -2821,6 +2832,7 @@ export interface FileRouteTypes {
     | '/termos'
     | '/_authenticated/admin'
     | '/_authenticated/app'
+    | '/$slug_/denunciar'
     | '/.well-known/indexnow.txt'
     | '/_authenticated/comecar'
     | '/_authenticated/configurar'
@@ -2902,11 +2914,11 @@ export interface FileRouteTypes {
     | '/_authenticated/platform/analytics'
     | '/_authenticated/platform/barbershops'
     | '/_authenticated/platform/billing'
+    | '/_authenticated/platform/contestacoes'
     | '/_authenticated/platform/create-shop'
     | '/_authenticated/platform/customer-success'
     | '/_authenticated/platform/entrar-na-conta'
     | '/_authenticated/platform/errors'
-    | '/_authenticated/platform/contestacoes'
     | '/_authenticated/platform/exclusoes'
     | '/_authenticated/platform/health'
     | '/_authenticated/platform/imports'
@@ -3062,6 +3074,7 @@ export interface RootRouteChildren {
   SobreRoute: typeof SobreRoute
   SouClienteRoute: typeof SouClienteRouteWithChildren
   TermosRoute: typeof TermosRoute
+  SlugDenunciarRoute: typeof SlugDenunciarRoute
   DotwellKnownIndexnowDottxtRoute: typeof DotwellKnownIndexnowDottxtRoute
   AgendamentoPagamentoRoute: typeof AgendamentoPagamentoRoute
   AgendarShopSlugRoute: typeof AgendarShopSlugRoute
@@ -3352,6 +3365,13 @@ declare module '@tanstack/react-router' {
       path: '/termos'
       fullPath: '/termos'
       preLoaderRoute: typeof TermosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/$slug_/denunciar': {
+      id: '/$slug_/denunciar'
+      path: '/$slug/denunciar'
+      fullPath: '/$slug/denunciar'
+      preLoaderRoute: typeof SlugDenunciarRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/.well-known/indexnow.txt': {
@@ -3956,6 +3976,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPlatformBillingRouteImport
       parentRoute: typeof AuthenticatedPlatformRoute
     }
+    '/_authenticated/platform/contestacoes': {
+      id: '/_authenticated/platform/contestacoes'
+      path: '/contestacoes'
+      fullPath: '/platform/contestacoes'
+      preLoaderRoute: typeof AuthenticatedPlatformContestacoesRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
     '/_authenticated/platform/create-shop': {
       id: '/_authenticated/platform/create-shop'
       path: '/create-shop'
@@ -3982,13 +4009,6 @@ declare module '@tanstack/react-router' {
       path: '/errors'
       fullPath: '/platform/errors'
       preLoaderRoute: typeof AuthenticatedPlatformErrorsRouteImport
-      parentRoute: typeof AuthenticatedPlatformRoute
-    }
-    '/_authenticated/platform/contestacoes': {
-      id: '/_authenticated/platform/contestacoes'
-      path: '/contestacoes'
-      fullPath: '/platform/contestacoes'
-      preLoaderRoute: typeof AuthenticatedPlatformContestacoesRouteImport
       parentRoute: typeof AuthenticatedPlatformRoute
     }
     '/_authenticated/platform/exclusoes': {
@@ -5049,11 +5069,11 @@ interface AuthenticatedPlatformRouteChildren {
   AuthenticatedPlatformAnalyticsRoute: typeof AuthenticatedPlatformAnalyticsRoute
   AuthenticatedPlatformBarbershopsRoute: typeof AuthenticatedPlatformBarbershopsRoute
   AuthenticatedPlatformBillingRoute: typeof AuthenticatedPlatformBillingRoute
+  AuthenticatedPlatformContestacoesRoute: typeof AuthenticatedPlatformContestacoesRoute
   AuthenticatedPlatformCreateShopRoute: typeof AuthenticatedPlatformCreateShopRoute
   AuthenticatedPlatformCustomerSuccessRoute: typeof AuthenticatedPlatformCustomerSuccessRoute
   AuthenticatedPlatformEntrarNaContaRoute: typeof AuthenticatedPlatformEntrarNaContaRoute
   AuthenticatedPlatformErrorsRoute: typeof AuthenticatedPlatformErrorsRoute
-  AuthenticatedPlatformContestacoesRoute: typeof AuthenticatedPlatformContestacoesRoute
   AuthenticatedPlatformExclusoesRoute: typeof AuthenticatedPlatformExclusoesRoute
   AuthenticatedPlatformHealthRoute: typeof AuthenticatedPlatformHealthRoute
   AuthenticatedPlatformImportsRoute: typeof AuthenticatedPlatformImportsRoute
@@ -5078,14 +5098,14 @@ const AuthenticatedPlatformRouteChildren: AuthenticatedPlatformRouteChildren = {
   AuthenticatedPlatformAnalyticsRoute: AuthenticatedPlatformAnalyticsRoute,
   AuthenticatedPlatformBarbershopsRoute: AuthenticatedPlatformBarbershopsRoute,
   AuthenticatedPlatformBillingRoute: AuthenticatedPlatformBillingRoute,
+  AuthenticatedPlatformContestacoesRoute:
+    AuthenticatedPlatformContestacoesRoute,
   AuthenticatedPlatformCreateShopRoute: AuthenticatedPlatformCreateShopRoute,
   AuthenticatedPlatformCustomerSuccessRoute:
     AuthenticatedPlatformCustomerSuccessRoute,
   AuthenticatedPlatformEntrarNaContaRoute:
     AuthenticatedPlatformEntrarNaContaRoute,
   AuthenticatedPlatformErrorsRoute: AuthenticatedPlatformErrorsRoute,
-  AuthenticatedPlatformContestacoesRoute:
-    AuthenticatedPlatformContestacoesRoute,
   AuthenticatedPlatformExclusoesRoute: AuthenticatedPlatformExclusoesRoute,
   AuthenticatedPlatformHealthRoute: AuthenticatedPlatformHealthRoute,
   AuthenticatedPlatformImportsRoute: AuthenticatedPlatformImportsRoute,
@@ -5256,6 +5276,7 @@ const rootRouteChildren: RootRouteChildren = {
   SobreRoute: SobreRoute,
   SouClienteRoute: SouClienteRouteWithChildren,
   TermosRoute: TermosRoute,
+  SlugDenunciarRoute: SlugDenunciarRoute,
   DotwellKnownIndexnowDottxtRoute: DotwellKnownIndexnowDottxtRoute,
   AgendamentoPagamentoRoute: AgendamentoPagamentoRoute,
   AgendarShopSlugRoute: AgendarShopSlugRoute,
@@ -5320,8 +5341,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksGoogleAgendaRenovarRoute,
   ApiPublicHooksGoogleCalendarWebhookRoute:
     ApiPublicHooksGoogleCalendarWebhookRoute,
-  ApiPublicHooksGoogleEncerrarRoute:
-    ApiPublicHooksGoogleEncerrarRoute,
+  ApiPublicHooksGoogleEncerrarRoute: ApiPublicHooksGoogleEncerrarRoute,
   ApiPublicHooksLgpdArquivosRoute: ApiPublicHooksLgpdArquivosRoute,
   ApiPublicHooksLimpezaFotosPerfilRoute: ApiPublicHooksLimpezaFotosPerfilRoute,
   ApiPublicHooksPlatformCleanupRoute: ApiPublicHooksPlatformCleanupRoute,
@@ -5394,12 +5414,12 @@ export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
 
-import type { getRouter } from './router.tsx'
-import type { startInstance } from './start.ts'
-declare module '@tanstack/react-start' {
+import type { getRouter } from "./router.tsx";
+import type { startInstance } from "./start.ts";
+declare module "@tanstack/react-start" {
   interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>
+    ssr: true;
+    router: Awaited<ReturnType<typeof getRouter>>;
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>;
   }
 }

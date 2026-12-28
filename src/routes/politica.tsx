@@ -2,6 +2,10 @@ import { MARCA } from "@/lib/infra/marca";
 import { createFileRoute } from "@tanstack/react-router";
 import { ControladorDados } from "@/components/public/controlador-dados";
 import { PublicLayout } from "@/components/public/public-layout";
+import {
+  RETENCAO_CONTATO_DENUNCIA_DIAS,
+  RETENCAO_DENUNCIA_MESES,
+} from "@/lib/marketplace/denuncia";
 import { PRAZO_RESPOSTA_REMOCAO_DIAS } from "@/lib/marketplace/remocao";
 import { prazoEmPalavras, prazosAgrupados } from "@/lib/lgpd/prazos-da-sofia";
 import { seoMeta } from "@/lib/conteudo/seo";
@@ -28,7 +32,7 @@ function PolicyPage() {
   return (
     <PublicLayout
       title="Política de Privacidade"
-      subtitle="Última atualização: 21 de dezembro de 2026."
+      subtitle="Última atualização: 28 de dezembro de 2026."
     >
       <div className="texto-de-leitura">
         <ControladorDados />
@@ -77,6 +81,14 @@ function PolicyPage() {
           remoção pelo link “Remover este estabelecimento”, no próprio perfil, sem criar conta: o
           perfil sai da vitrine na hora. Se o estabelecimento já tiver assumido o perfil, o pedido
           vai para a equipe do Brizu, que responde em até {PRAZO_RESPOSTA_REMOCAO_DIAS} dias.
+        </p>
+
+        <p>
+          Qualquer pessoa pode denunciar um perfil público pelo link “Denunciar este perfil”, sem
+          criar conta. O estabelecimento não fica sabendo quem denunciou. A denúncia é guardada por
+          até {RETENCAO_DENUNCIA_MESES} meses depois de encerrada; o contato de quem denunciou, só
+          com autorização, por até {RETENCAO_CONTATO_DENUNCIA_DIAS} dias depois de encerrada (ou{" "}
+          {RETENCAO_DENUNCIA_MESES} meses após o envio, se não for encerrada).
         </p>
 
         <h2>6. Retenção</h2>

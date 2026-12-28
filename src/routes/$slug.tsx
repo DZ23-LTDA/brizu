@@ -19,6 +19,8 @@ import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
 import { BarraDeAgendar } from "@/components/vitrine/barra-de-agendar";
+import { PerfilIndisponivel } from "@/components/vitrine/perfil-indisponivel";
+import { perfilIndisponivel } from "@/lib/marketplace/denuncia.functions";
 import { ResponsiveImage } from "@/components/ui/responsive-image";
 import { getPictureSources } from "@/lib/conteudo/picture-sources";
 import {
@@ -89,7 +91,13 @@ export const Route = createFileRoute("/$slug")({
     const profile = await getBarberCatalogProfile({ data: { slug: params.slug } });
     // Pré-cadastro aprovado mas ainda não publicado: 404 (nada de nome,
     // endereço, serviços ou foto assinada antes da publicação).
-    if (!profile || profile.published !== true) throw notFound();
+    if (!profile || profile.published !== true) {
+      // escondido pela plataforma não é "não existe": a página diz que está indisponível
+      if (await perfilIndisponivel({ data: { slug: params.slug } }).catch(() => false)) {
+        return { indisponivel: true as const };
+      }
+      throw notFound();
+    }
     // Fidelidade e clubes: função pública própria (só campos de vitrine). Se
     // falhar, a página sai sem essas seções.
     const vitrine = lerVitrine(
@@ -106,6 +114,14 @@ export const Route = createFileRoute("/$slug")({
     return { ...profile, vitrine };
   },
   head: ({ loaderData, params }) => {
+    if (loaderData && "indisponivel" in loaderData) {
+      return {
+        meta: [
+          { title: "Perfil indisponível | Brizu" },
+          { name: "robots", content: "noindex,nofollow" },
+        ],
+      };
+    }
     const profile = loaderData as BarberCatalogProfile | undefined;
     const location = [profile?.neighborhood, profile?.city, profile?.state]
       .filter(Boolean)
@@ -150,7 +166,7 @@ export const Route = createFileRoute("/$slug")({
       scripts: dados.map((d) => ({ type: "application/ld+json", children: jsonLdSeguro(d) })),
     };
   },
-  component: BarberCatalogProfilePage,
+  component: PaginaDoPerfil,
   // Vale para link de estabelecimento que não existe (ou não está publicado) e
   // para qualquer endereço digitado errado que caia aqui.
   // Quem cai aqui quase sempre veio de um link que uma loja divulgou: a saída é
@@ -202,8 +218,13 @@ function displayHour(value: unknown): string {
   return "A confirmar";
 }
 
-function BarberCatalogProfilePage() {
-  const profile = Route.useLoaderData() as PerfilComVitrine;
+function PaginaDoPerfil() {
+  const dados = Route.useLoaderData();
+  if ("indisponivel" in dados) return <PerfilIndisponivel />;
+  return <BarberCatalogProfilePage profile={dados as PerfilComVitrine} />;
+}
+
+function BarberCatalogProfilePage({ profile }: { profile: PerfilComVitrine }) {
   // Nota média e total: o mesmo cálculo que o ShopReviews já faz com as
   // avaliações públicas; aparece no topo quando houver pelo menos uma.
   // A nota guarda de qual loja veio: ao navegar de uma loja para outra sem
@@ -459,6 +480,12 @@ function BarberCatalogProfilePage() {
               className="mt-2 inline-block font-bold text-gold-ink hover:underline any-pointer-coarse:inline-flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center"
             >
               Solicitar correção ou remoção de informações
+            </a>
+            <a
+              href={`/${profile.slug}/denunciar`}
+              className="mt-2 block w-fit text-muted-foreground underline hover:text-foreground any-pointer-coarse:flex any-pointer-coarse:min-h-11 any-pointer-coarse:items-center"
+            >
+              Denunciar este perfil
             </a>
           </div>
         </section>

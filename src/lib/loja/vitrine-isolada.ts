@@ -7,6 +7,7 @@ import { slugReservado } from "@/lib/loja/slugs-reservados";
  */
 export const ROTAS_DA_VITRINE = [
   "/$slug",
+  "/$slug_/denunciar",
   "/agendar/$shopSlug",
   "/agendamento/pagamento",
   "/checkin/$token",
