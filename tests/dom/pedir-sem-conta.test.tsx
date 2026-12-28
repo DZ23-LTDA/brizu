@@ -25,6 +25,7 @@ vi.mock("@/components/turnstile-widget", () => ({ TurnstileWidget: () => null })
 import { PedidoNoBalcao } from "@/components/lgpd/pedido-no-balcao";
 import { PedirSemConta } from "@/components/lgpd/pedir-sem-conta";
 
+const APAGAR = { tipo: "exclusao_na_loja" };
 const LOJA = { slug: "salao-da-ana", nome: "Salão da Ana" };
 const clicar = (nome: string) => fireEvent.click(screen.getByRole("button", { name: nome }));
 
@@ -63,7 +64,25 @@ describe("PedirSemConta", () => {
       data: { phone: "(11) 97777-0001", turnstileToken: undefined },
     });
     expect(mocks.pedir).toHaveBeenCalledWith({
-      data: { slug: "salao-da-ana", phone: "(11) 97777-0001", code: "123456" },
+      data: { slug: "salao-da-ana", phone: "(11) 97777-0001", code: "123456", pedido: APAGAR },
+    });
+  });
+
+  it("corrigir: só envia o código depois de marcar o que está errado", async () => {
+    render(<PedirSemConta inicial={LOJA} />);
+    fireEvent.click(screen.getByLabelText("Corrigir um dado"));
+    fireEvent.change(screen.getByLabelText("Celular com DDD"), {
+      target: { value: "(11) 97777-0001" },
+    });
+    const enviar = screen.getByRole("button", { name: "Enviar código" });
+    expect(enviar).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByLabelText("E-mail"));
+    fireEvent.click(enviar);
+    await confirmar();
+    await screen.findByRole("status");
+    expect(mocks.pedir.mock.calls[0][0].data.pedido).toEqual({
+      tipo: "correcao",
+      campos: ["email"],
     });
   });
 
@@ -128,7 +147,7 @@ describe("PedirSemConta", () => {
 describe("PedidoNoBalcao", () => {
   const abrir = () => {
     render(<PedidoNoBalcao fichaId="f1" />);
-    clicar("Registrar pedido para apagar os dados");
+    clicar("Registrar pedido sobre os dados");
   };
 
   it("só registra depois de dizer como conferiu", async () => {
@@ -148,7 +167,34 @@ describe("PedidoNoBalcao", () => {
       await screen.findByText("Pedido registrado. Prazo para responder: 11/01/2027."),
     ).toBeTruthy();
     expect(mocks.registrar).toHaveBeenCalledWith({
-      data: { fichaId: "f1", conferencia: "documento" },
+      data: { fichaId: "f1", conferencia: "documento", pedido: APAGAR },
+    });
+  });
+
+  it("trocar o telefone tira a opção de quem só falou pelo número", async () => {
+    mocks.registrar.mockResolvedValue({
+      resultado: "criado",
+      id: "p1",
+      prazoEm: "2027-01-11T12:00:00Z",
+    });
+    abrir();
+    fireEvent.click(screen.getByLabelText("Corrigir um dado"));
+    fireEvent.click(screen.getByLabelText("Nome"));
+    fireEvent.click(screen.getByLabelText("Falei com ela pelo número cadastrado"));
+    const registrar = screen.getByRole("button", { name: "Registrar pedido" });
+    expect(registrar).toHaveProperty("disabled", false);
+    fireEvent.click(screen.getByLabelText("Telefone"));
+    expect(screen.queryByLabelText("Falei com ela pelo número cadastrado")).toBeNull();
+    expect(registrar).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByLabelText("Pessoalmente, já conheço"));
+    fireEvent.click(registrar);
+    await screen.findByText(/Pedido registrado/);
+    expect(mocks.registrar).toHaveBeenCalledWith({
+      data: {
+        fichaId: "f1",
+        conferencia: "pessoalmente",
+        pedido: { tipo: "correcao", campos: ["nome", "telefone"] },
+      },
     });
   });
 
@@ -167,6 +213,8 @@ describe("PedidoNoBalcao", () => {
       ),
     );
     clicar("Registrar pedido");
-    expect(await screen.findByText("Já existe um pedido aberto para esta pessoa.")).toBeTruthy();
+    expect(
+      await screen.findByText("Já existe um pedido aberto deste tipo para esta pessoa."),
+    ).toBeTruthy();
   });
 });

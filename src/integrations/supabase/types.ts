@@ -7776,6 +7776,7 @@ export type Database = {
       }
       lgpd_pedidos_titular: {
         Row: {
+          campos: string[] | null
           client_id: string | null
           conferencia: string | null
           criado_em: string
@@ -7795,6 +7796,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          campos?: string[] | null
           client_id?: string | null
           conferencia?: string | null
           criado_em?: string
@@ -7813,6 +7815,7 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          campos?: string[] | null
           client_id?: string | null
           conferencia?: string | null
           criado_em?: string
@@ -20699,6 +20702,10 @@ export type Database = {
         Args: { _shop_id: string }
         Returns: unknown
       }
+      lgpd_abrir_correcao: {
+        Args: { _ator_id: string; _pedido_id: string }
+        Returns: Json
+      }
       lgpd_anonimizar_ficha: {
         Args: { _ator_id: string; _pedido_id: string }
         Returns: Json
@@ -20709,6 +20716,15 @@ export type Database = {
       }
       lgpd_arquivos_a_apagar: { Args: { _limite?: number }; Returns: Json }
       lgpd_arquivos_apagados: { Args: { _ids: number[] }; Returns: number }
+      lgpd_atender_correcao: {
+        Args: {
+          _ator_id: string
+          _conferencia?: string
+          _pedido_id: string
+          _valores: Json
+        }
+        Returns: string
+      }
       lgpd_aviso_entregue: {
         Args: { _canais: string[]; _id: string; _reserva: string }
         Returns: boolean
@@ -20737,7 +20753,12 @@ export type Database = {
         Returns: Json
       }
       lgpd_pedir_pelo_telefone: {
-        Args: { _fone: string; _slug: string }
+        Args: {
+          _campos?: string[]
+          _fone: string
+          _slug: string
+          _tipo?: string
+        }
         Returns: undefined
       }
       lgpd_plataforma_abrir_pedido: {
@@ -20766,7 +20787,13 @@ export type Database = {
         Returns: string
       }
       lgpd_registrar_pedido_no_balcao: {
-        Args: { _ator_id: string; _client_id: string; _conferencia: string }
+        Args: {
+          _ator_id: string
+          _campos?: string[]
+          _client_id: string
+          _conferencia: string
+          _tipo?: string
+        }
         Returns: Json
       }
       lgpd_reservar_aviso_de_prazo: {

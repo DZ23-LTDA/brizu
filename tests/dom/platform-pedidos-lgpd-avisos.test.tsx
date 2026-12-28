@@ -28,6 +28,7 @@ it("mostra o último aviso, ou que nenhum chegou, só no pedido vencido", async 
     atrasado: false,
     vencido,
     origem: "titular",
+    tipo: "exclusao_na_loja",
     ultimo_aviso_em,
     sem_gestao: false,
   });
@@ -46,4 +47,32 @@ it("mostra o último aviso, ou que nenhum chegou, só no pedido vencido", async 
   expect(await item("Avisada")).toContain("Último aviso em 17/12");
   expect(await item("Muda")).toContain("Nenhum aviso foi entregue");
   expect(await item("No prazo A")).not.toMatch(/aviso/i);
+});
+
+it("sem gestão, a plataforma só recusa a correção: não vê nem edita a ficha", async () => {
+  listar.mockResolvedValue({
+    abertos: 1,
+    atrasados: 0,
+    vencidos: 0,
+    pedidos: [
+      {
+        id: "p1",
+        loja: "Salão",
+        situacao: "aberto",
+        pedido_em: "2026-12-01T12:00:00Z",
+        prazo_em: "2026-12-16T12:00:00Z",
+        idade_dias: 1,
+        atrasado: false,
+        vencido: false,
+        origem: "balcao",
+        tipo: "correcao",
+        ultimo_aviso_em: null,
+        sem_gestao: true,
+      },
+    ],
+  });
+  render(<Pagina />);
+  expect(await screen.findByText("Correção")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Recusar o pedido" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Apagar os dados" })).toBeNull();
 });

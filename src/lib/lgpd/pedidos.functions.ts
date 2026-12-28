@@ -3,6 +3,7 @@
  * dados dela sobre a pessoa, com prazo de 15 dias. Regras nas migrações
  * supabase/migrations/20261124002610_brizu_lgpd_pedidos_do_titular.sql e
  * 20261124002620_brizu_lgpd_anonimizar_ficha.sql (a loja atende anonimizando).
+ * O pedido de correção (art. 18, III) vem da 20261124003567.
  *
  *  - Quem pede, cancela ou responde é SEMPRE a conta do JWT (context.userId);
  *    a função do banco confere a ficha (titular) ou a gestão da loja (equipe).
@@ -19,10 +20,25 @@ import { sessaoVeDesde } from "@/lib/conta/aparelho-a-confirmar.server";
 import { drenarFila, type StorageDosArquivos } from "@/lib/lgpd/arquivos-lgpd.server";
 import { logger } from "@/lib/infra/logger";
 import type { Conferencia } from "@/lib/lgpd/conferencia";
+import {
+  FICHA_COM_CONTA,
+  NUMERO_DE_OUTRA_FICHA,
+  camposDaCorrecao,
+  oQueSePede,
+  type CampoDaCorrecao,
+  type TipoPedivel,
+} from "@/lib/lgpd/correcao";
+import { MENSAGEM_TELEFONE_INVALIDO } from "@/lib/comum/phone";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
 /** encerrado: a ficha foi apagada ou passou a outra conta com o pedido aberto. */
-type SituacaoDoPedido = "aberto" | "recusado" | "cancelado" | "anonimizado" | "encerrado";
+type SituacaoDoPedido =
+  | "aberto"
+  | "recusado"
+  | "cancelado"
+  | "anonimizado"
+  | "atendido"
+  | "encerrado";
 
 export type PedidoResumo = {
   id: string;
@@ -53,6 +69,9 @@ type OrigemDoPedido = "titular" | "conta_excluida" | "balcao" | "telefone";
 export type PedidoDaLoja = PedidoResumo & {
   ficha_id: string | null;
   cliente: string | null;
+  tipo: TipoPedivel;
+  /** o que a pessoa marcou como errado; null: não é pedido de correção */
+  campos: CampoDaCorrecao[] | null;
   origem: OrigemDoPedido;
   /** como a pessoa foi conferida; null: ainda não foi, ou o pedido é de quem tem conta */
   conferencia: Conferencia | null;
@@ -77,6 +96,7 @@ type PedidoNaPlataforma = {
   ultimo_aviso_em: string | null;
   /** Ninguém da gestão consegue entrar: a plataforma pode responder. */
   sem_gestao: boolean;
+  tipo: TipoPedivel;
   origem: OrigemDoPedido;
 };
 
@@ -127,7 +147,14 @@ function objetoComPedidos(v: unknown): Record<string, unknown> {
   return o;
 }
 
-const SITUACOES = new Set(["aberto", "recusado", "cancelado", "anonimizado", "encerrado"]);
+const SITUACOES = new Set([
+  "aberto",
+  "recusado",
+  "cancelado",
+  "anonimizado",
+  "atendido",
+  "encerrado",
+]);
 function situacaoValida(v: unknown): v is SituacaoDoPedido {
   return typeof v === "string" && SITUACOES.has(v);
 }
@@ -143,10 +170,17 @@ function pedidosEstritos<T extends { situacao: unknown }>(dado: unknown): T[] {
 }
 
 const ORIGENS = new Set(["titular", "conta_excluida", "balcao", "telefone"]);
-/** Toda linha da lista com a origem conhecida; fora disso é erro. */
-function comOrigem<T extends { origem: unknown }>(lista: T[]): T[] {
+const TIPOS = new Set(["exclusao_na_loja", "correcao"]);
+/** Toda linha com a origem e o tipo conhecidos; fora disso é erro: correção lida como exclusão apagaria os dados. */
+function comOrigemETipo<T extends { origem: unknown; tipo: unknown }>(lista: T[]): T[] {
   for (const p of lista)
-    if (typeof p.origem !== "string" || !ORIGENS.has(p.origem)) throw new Error(FALHA_PEDIDO);
+    if (
+      typeof p.origem !== "string" ||
+      !ORIGENS.has(p.origem) ||
+      typeof p.tipo !== "string" ||
+      !TIPOS.has(p.tipo)
+    )
+      throw new Error(FALHA_PEDIDO);
   return lista;
 }
 
@@ -177,7 +211,43 @@ const anonimizacao = porPedido.extend({
 });
 const noBalcao = porFicha.extend({
   conferencia: z.enum(["pessoalmente", "pelo_telefone", "documento"]),
+  pedido: oQueSePede,
 });
+const correcao = porPedido.extend({
+  // só o que mudou; o banco recusa campo que a pessoa não marcou
+  valores: z
+    .object({
+      nome: z.string().trim().min(1).max(120).optional(),
+      telefone: z.string().trim().min(8).max(20).optional(),
+      email: z.string().trim().max(254).optional(),
+      aniversario: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .nullable()
+        .optional(),
+    })
+    .strict(),
+  // só no pedido que veio da página
+  conferencia: z.enum(["pessoalmente", "documento"]).optional(),
+});
+export type ValoresDaCorrecao = z.infer<typeof correcao>["valores"];
+const correcaoAberta = z.union([
+  z.object({ situacao: z.literal("ja_respondido") }),
+  z.object({
+    situacao: z.literal("aberto"),
+    tem_conta: z.boolean(),
+    // nulo: só marcou "outro"
+    valores: z
+      .object({
+        nome: z.string().nullish(),
+        telefone: z.string().nullish(),
+        email: z.string().nullish(),
+        aniversario: z.string().nullish(),
+      })
+      .nullable()
+      .transform((v) => v ?? {}),
+  }),
+]);
 
 /** Titular: cada loja onde tem ficha, com os pedidos feitos a ela. */
 export const meusPedidosLgpd = createServerFn({ method: "POST" })
@@ -237,6 +307,8 @@ export const registrarPedidoNoBalcao = createServerFn({ method: "POST" })
       _ator_id: context.userId,
       _client_id: data.fichaId,
       _conferencia: data.conferencia,
+      _tipo: data.pedido.tipo,
+      _campos: data.pedido.tipo === "correcao" ? data.pedido.campos : undefined,
     });
     if (error) falhar("registrar no balcão", error);
     return lerPedido(r);
@@ -267,7 +339,10 @@ export const listarPedidosLgpdDaLoja = createServerFn({ method: "POST" })
     });
     if (error) falhar("lista da loja", error);
     const o = objetoComPedidos(r);
-    const pedidos = comOrigem(pedidosEstritos<PedidoDaLoja>(o.pedidos));
+    const pedidos = comOrigemETipo(pedidosEstritos<PedidoDaLoja>(o.pedidos));
+    for (const p of pedidos)
+      if (p.tipo === "correcao" && !camposDaCorrecao.safeParse(p.campos).success)
+        throw new Error(FALHA_PEDIDO);
     return { total: Math.max(numero(o.total), pedidos.length), pedidos };
   });
 
@@ -325,6 +400,40 @@ export const anonimizarFichaLgpd = createServerFn({ method: "POST" })
     return situacao;
   });
 
+/** Dona, admin ou gerente: o que a ficha tem hoje, só nos campos que a pessoa marcou. */
+export const abrirCorrecaoLgpd = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) => porPedido.parse(d))
+  .handler(async ({ data, context }): Promise<z.infer<typeof correcaoAberta>> => {
+    const { data: r, error } = await supabaseAdmin.rpc("lgpd_abrir_correcao", {
+      _ator_id: context.userId,
+      _pedido_id: data.pedidoId,
+    });
+    if (error) falhar("abrir a correção", error);
+    const lido = correcaoAberta.safeParse(r);
+    if (!lido.success) throw new Error(FALHA_PEDIDO);
+    return lido.data;
+  });
+
+/** Dona, admin ou gerente: corrige os campos marcados e responde o pedido, tudo ou nada. */
+export const atenderCorrecaoLgpd = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) => correcao.parse(d))
+  .handler(async ({ data, context }): Promise<"atendido" | "ja_respondido"> => {
+    const { data: r, error } = await supabaseAdmin.rpc("lgpd_atender_correcao", {
+      _ator_id: context.userId,
+      _pedido_id: data.pedidoId,
+      _valores: data.valores,
+      _conferencia: data.conferencia,
+    });
+    if (error?.message === "ficha_com_conta") throw new Error(FICHA_COM_CONTA);
+    if (error?.message === "telefone_ja_cadastrado") throw new Error(NUMERO_DE_OUTRA_FICHA);
+    if (error?.message === "telefone_invalido") throw new Error(MENSAGEM_TELEFONE_INVALIDO);
+    if (error) falhar("corrigir", error);
+    if (r !== "atendido" && r !== "ja_respondido") throw new Error(FALHA_PEDIDO);
+    return r;
+  });
+
 /** Plataforma (super_admin com segundo fator): todos os pedidos abertos. */
 export const listarPedidosLgpdPlataforma = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -335,7 +444,7 @@ export const listarPedidosLgpdPlataforma = createServerFn({ method: "POST" })
     });
     if (error) falhar("lista da plataforma", error);
     const o = objetoComPedidos(data);
-    const pedidos = comOrigem(pedidosEstritos<PedidoNaPlataforma>(o.pedidos));
+    const pedidos = comOrigemETipo(pedidosEstritos<PedidoNaPlataforma>(o.pedidos));
     return {
       abertos: Math.max(numero(o.abertos), pedidos.length),
       atrasados: numero(o.atrasados),

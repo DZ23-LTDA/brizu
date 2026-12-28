@@ -60,6 +60,8 @@ export function textoDoPedido(
         `época, ${duracaoDosRegistros(mesesDosRegistros)}, como prova em caso de reclamação ` +
         "(LGPD art. 16, I; art. 7, VI; art. 8, §2)."
       );
+    case "atendido":
+      return `Pedido atendido em ${dataCurta(p.respondido_em ?? p.pedido_em)}.`;
     case "encerrado":
       return `Pedido encerrado em ${dataCurta(p.respondido_em ?? p.pedido_em)}: seu cadastro nesta loja foi apagado ou passou a outra conta.`;
   }
@@ -70,6 +72,7 @@ export const ROTULO: Record<PedidoDaLoja["situacao"], string> = {
   recusado: "Recusado",
   cancelado: "Cancelado pelo cliente",
   anonimizado: "Dados apagados",
+  atendido: "Corrigido",
   encerrado: "Encerrado (cadastro apagado ou de outra conta)",
 };
 
@@ -109,7 +112,7 @@ export const ORIGEM_CONTA_EXCLUIDA =
 export const ORIGEM_BALCAO =
   "Pedido registrado no estabelecimento. A pessoa não acompanha pelo app: avise quando responder.";
 export const ORIGEM_TELEFONE =
-  "Pedido feito na página do Brizu, com o número confirmado. O número pode ter mudado de dono: confira quem é antes de apagar. A pessoa não acompanha pelo app: avise quando responder.";
+  "Pedido feito na página do Brizu, com o número confirmado. O número pode ter mudado de dono: confira quem é antes de atender. A pessoa não acompanha pelo app: avise quando responder.";
 
 /** A gestão recuperou o acesso enquanto a plataforma respondia. */
 export const GESTAO_VOLTOU =

@@ -109,6 +109,8 @@ export function montarAniversario(
 // um "@" com algo dos dois lados e um ponto no domínio: o banco não valida, e a
 // tela só precisa barrar o que claramente não é e-mail
 const FORMATO_DE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const emailValido = (email: string) =>
+  FORMATO_DE_EMAIL.test(email) && email.length <= LIMITE_DO_EMAIL;
 
 export type FichaParaGravar = {
   name: string;
@@ -140,7 +142,7 @@ export function validarFicha(
   const nome = form.nome.trim().replace(/\s+/g, " ");
   if (!nome) erros.nome = ERRO_NOME_VAZIO;
   const email = form.email.trim().toLowerCase();
-  if (!temConta && email && (!FORMATO_DE_EMAIL.test(email) || email.length > LIMITE_DO_EMAIL)) {
+  if (!temConta && email && !emailValido(email)) {
     erros.email = ERRO_EMAIL_INVALIDO;
   }
   const aniversario = montarAniversario(form, anoAtual);

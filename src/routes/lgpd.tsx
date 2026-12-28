@@ -65,7 +65,7 @@ function LgpdPage() {
 
       <section id="pedir" aria-labelledby="pedir-titulo" className="mt-12 scroll-mt-32">
         <h2 id="pedir-titulo" className="titulo-bloco">
-          Pedir para apagar seus dados sem ter conta
+          Pedir para apagar ou corrigir seus dados sem ter conta
         </h2>
         <p className="mb-6 mt-2 text-muted-foreground">
           Escolha o estabelecimento e confirme seu celular. Enviamos um código pelo WhatsApp.

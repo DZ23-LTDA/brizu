@@ -1,4 +1,4 @@
-/** Como o estabelecimento conferiu quem pediu para apagar os dados sem ter conta (migração 20261124003392). */
+/** Como o estabelecimento conferiu quem fez um pedido sem ter conta (migração 20261124003392). */
 export type Conferencia = "pessoalmente" | "pelo_telefone" | "documento";
 
 const CONFERENCIAS = [
@@ -8,7 +8,8 @@ const CONFERENCIAS = [
 ] as const satisfies ReadonlyArray<{ valor: Conferencia; texto: string }>;
 
 /**
- * No pedido que veio da página, falar pelo mesmo número não confere ninguém: ele pode ter mudado de dono. O banco recusa.
+ * No pedido que veio da página, e para trocar o telefone, falar pelo mesmo número não confere ninguém: ele pode ter mudado
+ * de dono. O banco recusa.
  */
-export const conferenciasPara = (pedidoDaPagina: boolean) =>
-  CONFERENCIAS.filter((c) => !pedidoDaPagina || c.valor !== "pelo_telefone");
+export const conferenciasPara = (exigePresenca: boolean) =>
+  CONFERENCIAS.filter((c) => !exigePresenca || c.valor !== "pelo_telefone");

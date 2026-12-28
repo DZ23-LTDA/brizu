@@ -88,6 +88,7 @@ export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: bool
   "lgpd.pedido.conferido": { rotulo: "Pedido LGPD conferido", sensivel: false },
   "lgpd.pedido.cancelado": { rotulo: "Pedido LGPD cancelado", sensivel: false },
   "lgpd.pedido.encerrado": { rotulo: "Pedido LGPD encerrado", sensivel: false },
+  "lgpd.pedido.corrigido": { rotulo: "Pedido LGPD de correção atendido", sensivel: false },
   "lgpd.pedido.recusado": { rotulo: "Pedido LGPD recusado", sensivel: false },
   "lgpd.pedido.visto_pela_plataforma": {
     rotulo: "Pedido LGPD aberto pela plataforma",

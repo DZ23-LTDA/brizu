@@ -1170,7 +1170,7 @@ select case
                     or (c.conrelid = 'public.lgpd_pedidos_titular'::regclass and c.conname = 'lgpd_pedidos_titular_origem_check'
                         and pg_get_constraintdef(c.oid) like '%balcao%' and pg_get_constraintdef(c.oid) like '%telefone%'))) as travas
       from (select to_regprocedure(n)::oid as f
-              from unnest(array['public.lgpd_registrar_pedido_no_balcao(uuid,uuid,text)', 'public.lgpd_pedir_pelo_telefone(text,text)',
+              from unnest(array['public.lgpd_registrar_pedido_no_balcao(uuid,uuid,text,text,text[])', 'public.lgpd_pedir_pelo_telefone(text,text,text,text[])',
                                 'public.lgpd_registrar_conferencia(uuid,uuid,text)']) n) x
   ) passo122;
 
@@ -3165,3 +3165,39 @@ select case
       from (select to_regprocedure('public.brizu_historico_da_equipe(uuid,uuid,timestamptz,uuid)')::oid as f,
                    to_regprocedure('private.brizu_quem_no_historico(uuid,uuid)')::oid as d) x
   ) passo262;
+
+-- 219) TRAVA: pedido de correção (20261124003567, roteiro item 1.219). Dá ERRO se falta uma das rotinas, se a API as executa, se uma
+--      das travas da tabela não separa apagar de atender, se o índice por tipo falta, se o gatilho que encerra os outros pedidos está
+--      desligado, ou se uma das rotinas antigas ainda não olha o tipo. Tudo certo = uma linha "ok".
+select case
+         when rotinas = 4 and abertas = 0 and internas = 3 and travas = 3 and indice and gatilho and trocadas = 5 then 'ok: correção só no que a pessoa marcou, e só exclusão apaga'
+         else ('BLOQUEADOR correção: rotinas=' || rotinas || ' abertas=' || abertas || ' internas=' || internas || ' travas=' || travas || ' indice=' || indice
+               || ' gatilho=' || gatilho || ' trocadas=' || trocadas)::int::text
+       end as resultado
+  from (
+    select count(f) as rotinas,
+           count(f) filter (where has_function_privilege('anon', f, 'EXECUTE') or has_function_privilege('authenticated', f, 'EXECUTE')
+                               or not has_function_privilege('service_role', f, 'EXECUTE')) as abertas,
+           (select count(*) from unnest(array['private.lgpd_campos_do_pedido(text,text[])', 'private.brizu_trocar_telefone_da_ficha(uuid,uuid,text)',
+                                              'private.lgpd_encerra_os_outros_pedidos()']) i
+             where to_regprocedure(i) is not null and not has_function_privilege('anon', to_regprocedure(i), 'EXECUTE')
+               and not has_function_privilege('authenticated', to_regprocedure(i), 'EXECUTE')
+               and not has_function_privilege('service_role', to_regprocedure(i), 'EXECUTE')) as internas,
+           (select count(*) from pg_constraint c
+             where c.conrelid = 'public.lgpd_pedidos_titular'::regclass and c.convalidated
+               and (c.conname = 'lgpd_pedidos_titular_campos_check'
+                    or (c.conname in ('lgpd_pedidos_titular_status_check', 'lgpd_pedidos_titular_conferencia_check')
+                        and pg_get_constraintdef(c.oid) like '%atendido%'))) as travas,
+           coalesce((select i.indisunique and i.indisvalid from pg_index i where i.indexrelid = to_regclass('public.lgpd_pedidos_um_aberto_por_tipo')), false) as indice,
+           exists (select 1 from pg_trigger t where t.tgname = 'zzz_lgpd_encerra_os_outros_pedidos' and t.tgenabled = 'O'
+                      and t.tgrelid = 'public.clients'::regclass) as gatilho,
+           (select count(*) from (values ('private.lgpd_pedir_exclusao_na_loja(uuid,uuid)', '%AND p.tipo = ''exclusao_na_loja'' AND p.status = ''aberto'';%'),
+                                         ('private.lgpd_pedidos_ao_excluir_conta()', '%AND p.tipo = ''exclusao_na_loja'' AND p.status = ''aberto'')%'),
+                                         ('public.lgpd_listar_pedidos_da_loja(uuid,uuid)', '%''tipo'', x.tipo, ''campos'', x.campos,%'),
+                                         ('public.lgpd_listar_pedidos_plataforma(uuid)', '%''tipo'', x.tipo,%'),
+                                         ('public.lgpd_plataforma_abrir_pedido(uuid,uuid)', '%''tipo'', v_pedido.tipo,%')) t (nome, trecho)
+              join pg_proc p on p.oid = to_regprocedure(t.nome) and p.prosrc like t.trecho) as trocadas
+      from (select to_regprocedure(n)::oid as f
+              from unnest(array['public.lgpd_registrar_pedido_no_balcao(uuid,uuid,text,text,text[])', 'public.lgpd_pedir_pelo_telefone(text,text,text,text[])',
+                                'public.lgpd_abrir_correcao(uuid,uuid)', 'public.lgpd_atender_correcao(uuid,uuid,jsonb,text)']) n) x
+  ) passo219;

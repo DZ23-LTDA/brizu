@@ -1,6 +1,6 @@
 /**
- * Painel da loja: pedidos dos clientes para apagar os dados (LGPD art. 18,
- * VI), com o prazo de 15 dias. Só dona, admin e gerente (a função do banco
+ * Painel da loja: pedidos dos clientes para apagar ou corrigir os dados (LGPD art. 18,
+ * VI e III), com o prazo de 15 dias. Só dona, admin e gerente (a função do banco
  * confere a gestão da loja). A loja atende anonimizando a ficha (irreversível:
  * confirma digitando a palavra) ou recusa com motivo.
  */
@@ -11,6 +11,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { AvisoPrazoIndisponivel } from "@/components/conta/aviso-prazo-indisponivel";
 import { ComoConferiu } from "@/components/lgpd/como-conferiu";
+import { CorrigirPeloPedido } from "@/components/lgpd/corrigir-pelo-pedido";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -27,6 +28,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import type { Conferencia } from "@/lib/lgpd/conferencia";
+import { camposEmTexto, etiquetaDoTipo } from "@/lib/lgpd/correcao";
 import {
   AVISE_A_PESSOA,
   ficaNaAnonimizacao,
@@ -50,6 +52,7 @@ import {
 } from "@/lib/lgpd/pedidos.functions";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { prazoDosRegistrosTecnicos } from "@/lib/lgpd/prazos.functions";
+import { hojeNaLoja, relogioDaLoja } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/pedidos-lgpd")({
   component: PedidosLgpdPage,
@@ -87,6 +90,7 @@ function PedidosLgpdPage() {
   const [motivo, setMotivo] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [anonimizando, setAnonimizando] = useState<PedidoDaLoja | null>(null);
+  const [corrigindo, setCorrigindo] = useState<PedidoDaLoja | null>(null);
   const [palavra, setPalavra] = useState("");
   const [conferencia, setConferencia] = useState<Conferencia | null>(null);
   const [lendoPrazo, setLendoPrazo] = useState(false);
@@ -159,6 +163,16 @@ function PedidosLgpdPage() {
     }
   }
 
+  const aoCorrigir = useCallback(
+    (situacao: "atendido" | "ja_respondido") => {
+      if (situacao === "atendido") toast.success(AVISE_A_PESSOA);
+      else toast.info("Este pedido já tinha sido respondido ou cancelado; nada foi feito agora.");
+      setCorrigindo(null);
+      if (shopId) void carregar(shopId);
+    },
+    [carregar, shopId],
+  );
+
   const palavraCerta = palavra.trim() === PALAVRA_DE_CONFIRMACAO;
   const daPagina = anonimizando?.origem === "telefone";
   const podeApagar = palavraCerta && (!daPagina || conferencia !== null);
@@ -202,10 +216,10 @@ function PedidosLgpdPage() {
       <div>
         <h1 className="text-2xl font-semibold">Pedidos LGPD</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Pedidos dos seus clientes para apagar os dados que o estabelecimento guarda sobre eles. No
-          Brizu, o estabelecimento tem 15 dias para responder: apague os dados ou, se precisar
-          manter algum (por exemplo, por um processo), recuse explicando o motivo. O cliente vê a
-          resposta no app.
+          Pedidos dos seus clientes para apagar ou corrigir os dados que o estabelecimento guarda
+          sobre eles. No Brizu, o estabelecimento tem 15 dias para responder: faça o que a pessoa
+          pediu ou, se não puder (por exemplo, por um processo), recuse explicando o motivo. Quem
+          pediu pelo app vê a resposta nele.
         </p>
       </div>
       <div aria-live="polite">
@@ -262,11 +276,17 @@ function PedidosLgpdPage() {
                 <Card className="space-y-2 p-4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="font-medium">{p.cliente ?? "Cliente sem cadastro"}</p>
-                    <Badge variant={p.situacao === "aberto" ? "default" : "secondary"}>
-                      {ROTULO[p.situacao]}
-                    </Badge>
+                    <div className="flex flex-wrap gap-2">
+                      <Badge variant="outline">{etiquetaDoTipo(p.tipo)}</Badge>
+                      <Badge variant={p.situacao === "aberto" ? "default" : "secondary"}>
+                        {ROTULO[p.situacao]}
+                      </Badge>
+                    </div>
                   </div>
                   <p className="text-sm text-muted-foreground">{linhaDoPedido(p)}</p>
+                  {p.campos && (
+                    <p className="text-sm">A pessoa marcou: {camposEmTexto(p.campos)}.</p>
+                  )}
                   {LINHA_DA_ORIGEM[p.origem] && (
                     <p className="text-xs text-muted-foreground">{LINHA_DA_ORIGEM[p.origem]}</p>
                   )}
@@ -276,6 +296,7 @@ function PedidosLgpdPage() {
                     </p>
                   )}
                   {p.situacao === "aberto" &&
+                    p.tipo === "exclusao_na_loja" &&
                     outrasPessoasDoPedido(p).map((t) => (
                       <p key={t} className="text-xs font-medium">
                         {t}
@@ -287,12 +308,13 @@ function PedidosLgpdPage() {
                         type="button"
                         className="min-h-11 w-full sm:w-auto"
                         onClick={() => {
+                          if (p.tipo === "correcao") return setCorrigindo(p);
                           setPalavra("");
                           setConferencia(p.conferencia);
                           setAnonimizando(p);
                         }}
                       >
-                        Apagar os dados
+                        {p.tipo === "correcao" ? "Corrigir os dados" : "Apagar os dados"}
                       </Button>
                       <Button
                         type="button"
@@ -313,6 +335,14 @@ function PedidosLgpdPage() {
           </ul>
         )}
       </div>
+      {corrigindo && (
+        <CorrigirPeloPedido
+          pedido={corrigindo}
+          anoAtual={Number(hojeNaLoja(new Date(), relogioDaLoja(shop)).slice(0, 4))}
+          onFechar={() => setCorrigindo(null)}
+          onRespondido={aoCorrigir}
+        />
+      )}
       <Dialog
         open={anonimizando !== null}
         onOpenChange={(v) => !v && !enviando && setAnonimizando(null)}
@@ -358,7 +388,7 @@ function PedidosLgpdPage() {
               <ComoConferiu
                 valor={conferencia}
                 onMudar={setConferencia}
-                pedidoDaPagina
+                exigePresenca
                 disabled={enviando}
               />
             )}
@@ -405,7 +435,9 @@ function PedidosLgpdPage() {
           <DialogHeader>
             <DialogTitle>Recusar o pedido de {recusando?.cliente ?? "cliente"}</DialogTitle>
             <DialogDescription>
-              Explique por que o estabelecimento precisa manter os dados.
+              {recusando?.tipo === "correcao"
+                ? "Explique por que o estabelecimento não vai corrigir."
+                : "Explique por que o estabelecimento precisa manter os dados."}
               {!semApp(recusando) && " O cliente vê este texto no app."}
             </DialogDescription>
           </DialogHeader>

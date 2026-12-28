@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   listar: vi.fn(),
   recusar: vi.fn(),
   anonimizar: vi.fn(),
+  abrirCorrecao: vi.fn(),
+  corrigir: vi.fn(),
   prazo: vi.fn(),
   sucesso: vi.fn(),
   erro: vi.fn(),
@@ -32,6 +34,9 @@ vi.mock("@/lib/lgpd/pedidos.functions", () => ({
   listarPedidosLgpdDaLoja: mocks.listar,
   recusarPedidoLgpd: mocks.recusar,
   anonimizarFichaLgpd: mocks.anonimizar,
+  abrirCorrecaoLgpd: mocks.abrirCorrecao,
+  atenderCorrecaoLgpd: mocks.corrigir,
+  FALHA_PEDIDO: "Não conseguimos registrar agora. Tente de novo em instantes.",
   PALAVRA_DE_CONFIRMACAO: "ANONIMIZAR",
   SEM_PERMISSAO: "Você não tem permissão para isso.",
 }));
@@ -53,6 +58,7 @@ const aberto = {
   prazo_em: "2026-12-30T12:00:00Z",
   respondido_em: null,
   motivo_recusa: null,
+  tipo: "exclusao_na_loja",
 };
 
 beforeEach(() => {
@@ -630,6 +636,123 @@ describe("Página Pedidos LGPD (painel)", () => {
         "Resposta registrada. Avise a pessoa: ela não acompanha pelo app.",
       ),
     );
+  });
+
+  describe("pedido de correção", () => {
+    const correcao = { ...semConta, tipo: "correcao", origem: "balcao", conferencia: "documento" };
+    const valores = { nome: "Bia", telefone: "11977770001", aniversario: "1904-05-10" };
+    const abrir = async (pedido: object, lido: object) => {
+      mocks.listar.mockResolvedValue({ total: 1, pedidos: [{ ...correcao, ...pedido }] });
+      mocks.abrirCorrecao.mockResolvedValue({ situacao: "aberto", tem_conta: false, ...lido });
+      mocks.corrigir.mockResolvedValue("atendido");
+      render(<PaginaDaLoja />);
+      fireEvent.click(await screen.findByRole("button", { name: "Corrigir os dados" }));
+      const dialogo = await screen.findByRole("dialog");
+      return {
+        dialogo,
+        salvar: await within(dialogo).findByRole("button", { name: "Marcar como corrigido" }),
+      };
+    };
+
+    it("diz o tipo e o que foi marcado, não oferece apagar, e manda só o que mudou", async () => {
+      const { dialogo, salvar } = await abrir(
+        { campos: ["nome", "aniversario"] },
+        { valores: { nome: valores.nome, aniversario: valores.aniversario } },
+      );
+      expect(screen.getByText("Correção")).toBeTruthy();
+      expect(screen.getAllByText("A pessoa marcou: Nome e aniversário.")).toHaveLength(2);
+      expect(screen.queryByText("Apagar os dados")).toBeNull();
+      expect(within(dialogo).queryByLabelText("Telefone")).toBeNull();
+      expect(within(dialogo).queryByLabelText("E-mail")).toBeNull();
+      expect(within(dialogo).getByLabelText("Ano")).toHaveProperty("value", "");
+      fireEvent.change(within(dialogo).getByLabelText("Nome"), { target: { value: " " } });
+      fireEvent.click(salvar);
+      expect((await within(dialogo).findByRole("alert")).textContent).toBe("Informe o nome.");
+      expect(mocks.corrigir).not.toHaveBeenCalled();
+      fireEvent.change(within(dialogo).getByLabelText("Nome"), {
+        target: { value: "  Beatriz   Souza " },
+      });
+      fireEvent.click(salvar);
+      await waitFor(() =>
+        expect(mocks.corrigir).toHaveBeenCalledWith({
+          data: { pedidoId: "p1", valores: { nome: "Beatriz Souza" } },
+        }),
+      );
+      expect(mocks.sucesso).toHaveBeenCalledWith(
+        "Resposta registrada. Avise a pessoa: ela não acompanha pelo app.",
+      );
+    });
+
+    it("pedido da página: só grava depois de dizer como conferiu, sem a opção do telefone", async () => {
+      const { dialogo, salvar } = await abrir(
+        { campos: ["telefone"], origem: "telefone", conferencia: null },
+        { valores: { telefone: valores.telefone } },
+      );
+      expect(salvar).toHaveProperty("disabled", true);
+      expect(within(dialogo).queryByLabelText(/número cadastrado/)).toBeNull();
+      fireEvent.click(within(dialogo).getByLabelText("Vi um documento com foto"));
+      fireEvent.change(within(dialogo).getByLabelText("Telefone"), {
+        target: { value: "(11) 97777-0002" },
+      });
+      fireEvent.click(salvar);
+      await waitFor(() =>
+        expect(mocks.corrigir).toHaveBeenCalledWith({
+          data: {
+            pedidoId: "p1",
+            valores: { telefone: "(11) 97777-0002" },
+            conferencia: "documento",
+          },
+        }),
+      );
+    });
+
+    it("ficha com conta: telefone e e-mail travados, com o motivo", async () => {
+      const { dialogo } = await abrir(
+        { campos: ["nome", "telefone", "email"] },
+        { tem_conta: true, valores: { nome: "Bia", telefone: valores.telefone, email: null } },
+      );
+      expect(within(dialogo).getByLabelText("Telefone")).toHaveProperty("disabled", true);
+      expect(within(dialogo).getByLabelText("E-mail")).toHaveProperty("disabled", true);
+      expect(within(dialogo).getByLabelText("Nome")).toHaveProperty("disabled", false);
+      expect(within(dialogo).getByText(/só mudam pela conta dela/)).toBeTruthy();
+    });
+
+    it("recusa do banco fica no diálogo; abrir que falha deixa tentar de novo", async () => {
+      const { dialogo, salvar } = await abrir({ campos: ["outro"] }, { valores: {} });
+      expect(within(dialogo).getByText(/corrija na ficha dela antes/)).toBeTruthy();
+      mocks.corrigir.mockRejectedValueOnce(
+        new Error("Esse número já é de outra ficha desta loja."),
+      );
+      fireEvent.click(salvar);
+      expect((await within(dialogo).findByRole("alert")).textContent).toBe(
+        "Esse número já é de outra ficha desta loja.",
+      );
+      cleanup();
+      mocks.abrirCorrecao.mockReset();
+      mocks.abrirCorrecao
+        .mockRejectedValueOnce(new Error("x"))
+        .mockResolvedValueOnce({ situacao: "ja_respondido" });
+      render(<PaginaDaLoja />);
+      fireEvent.click(await screen.findByRole("button", { name: "Corrigir os dados" }));
+      const outro = await screen.findByRole("dialog");
+      expect(await within(outro).findByText("Não conseguimos abrir o pedido agora.")).toBeTruthy();
+      fireEvent.click(within(outro).getByRole("button", { name: "Tentar de novo" }));
+      await waitFor(() =>
+        expect(mocks.info).toHaveBeenCalledWith(
+          "Este pedido já tinha sido respondido ou cancelado; nada foi feito agora.",
+        ),
+      );
+      expect(screen.queryByRole("dialog")).toBeNull();
+    });
+
+    it("recusar não fala em manter os dados", async () => {
+      mocks.listar.mockResolvedValue({ total: 1, pedidos: [{ ...correcao, campos: ["nome"] }] });
+      render(<PaginaDaLoja />);
+      fireEvent.click(await screen.findByRole("button", { name: "Recusar com motivo" }));
+      expect((await screen.findByRole("dialog")).textContent).toContain(
+        "Explique por que a loja não vai corrigir.",
+      );
+    });
   });
 
   it("lista cortada avisa quantos de quantos", async () => {

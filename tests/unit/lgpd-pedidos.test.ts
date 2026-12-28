@@ -60,6 +60,7 @@ vi.mock("@/lib/plataforma/platform-auth.server", () => ({
   },
 }));
 
+import { FICHA_COM_CONTA, NUMERO_DE_OUTRA_FICHA } from "@/lib/lgpd/correcao";
 import {
   anonimizarFichaLgpd,
   cancelarPedidoLgpd,
@@ -70,6 +71,8 @@ import {
   meusPedidosLgpd,
   pedirExclusaoNaLoja,
   recusarPedidoLgpd,
+  abrirCorrecaoLgpd,
+  atenderCorrecaoLgpd,
   registrarPedidoNoBalcao,
   SEM_PERMISSAO,
 } from "@/lib/lgpd/pedidos.functions";
@@ -134,16 +137,26 @@ beforeEach(() => {
     lgpd_recusar_pedido: "recusado",
     lgpd_listar_pedidos_da_loja: {
       total: 7,
-      pedidos: [{ id: PEDIDO, situacao: "aberto", origem: "titular" }],
+      pedidos: [{ id: PEDIDO, situacao: "aberto", origem: "titular", tipo: "exclusao_na_loja" }],
     },
     lgpd_registrar_conferencia: "registrada",
     lgpd_registrar_pedido_no_balcao: null,
+    lgpd_abrir_correcao: null,
+    lgpd_atender_correcao: null,
     lgpd_anonimizar_ficha: { situacao: "anonimizado", arquivos: 2 },
     lgpd_listar_pedidos_plataforma: {
       abertos: 600,
       atrasados: 3,
       vencidos: 2,
-      pedidos: [{ id: PEDIDO, situacao: "aberto", loja: "Loja", origem: "conta_excluida" }],
+      pedidos: [
+        {
+          id: PEDIDO,
+          situacao: "aberto",
+          loja: "Loja",
+          origem: "conta_excluida",
+          tipo: "exclusao_na_loja",
+        },
+      ],
     },
   };
   m.sb = makeSupabaseMock(
@@ -156,11 +169,11 @@ beforeEach(() => {
   );
 });
 
-const erroDoBanco = (nome: string, code: string) => {
+const erroDoBanco = (nome: string, code: string, message = "Titular Fulano ficha 123") => {
   m.sb = makeSupabaseMock(
     {},
     {
-      rpc: { [nome]: () => ({ data: null, error: { code, message: "Titular Fulano ficha 123" } }) },
+      rpc: { [nome]: () => ({ data: null, error: { code, message } }) },
     },
   );
 };
@@ -327,12 +340,12 @@ describe("totais das listas", () => {
     };
     expect(r).toEqual({
       total: 7,
-      pedidos: [{ id: PEDIDO, situacao: "aberto", origem: "titular" }],
+      pedidos: [{ id: PEDIDO, situacao: "aberto", origem: "titular", tipo: "exclusao_na_loja" }],
     });
   });
   it("total ausente ou menor que a página vira o tamanho da página", async () => {
     m.respostas.lgpd_listar_pedidos_da_loja = {
-      pedidos: [{ id: PEDIDO, situacao: "aberto", origem: "titular" }],
+      pedidos: [{ id: PEDIDO, situacao: "aberto", origem: "titular", tipo: "exclusao_na_loja" }],
     };
     const r = (await chamar(listarPedidosLgpdDaLoja, { shopId: LOJA })) as { total: number };
     expect(r.total).toBe(1);
@@ -441,29 +454,103 @@ describe("anonimizar (F3): a loja atende o pedido", () => {
       id: PEDIDO,
       prazo_em: "2027-01-11T00:00:00Z",
     };
-    const dados = { fichaId: FICHA, conferencia: "pelo_telefone" };
+    const pedido = { tipo: "exclusao_na_loja" };
+    const dados = { fichaId: FICHA, conferencia: "pelo_telefone", pedido };
     expect(
       await chamar(registrarPedidoNoBalcao, { ...dados, _ator_id: "outro" }, "gerente-1"),
     ).toMatchObject({ resultado: "criado" });
     expect(m.sb!.chamadasRpc).toEqual([
       {
         nome: "lgpd_registrar_pedido_no_balcao",
-        args: { _ator_id: "gerente-1", _client_id: FICHA, _conferencia: "pelo_telefone" },
+        args: {
+          _ator_id: "gerente-1",
+          _client_id: FICHA,
+          _conferencia: "pelo_telefone",
+          _tipo: "exclusao_na_loja",
+          _campos: undefined,
+        },
       },
     ]);
-    await expect(chamar(registrarPedidoNoBalcao, { fichaId: FICHA })).rejects.toThrow();
+    await expect(chamar(registrarPedidoNoBalcao, { fichaId: FICHA, pedido })).rejects.toThrow();
     erroDoBanco("lgpd_registrar_pedido_no_balcao", "42501");
     await expect(chamar(registrarPedidoNoBalcao, dados)).rejects.toThrow(SEM_PERMISSAO);
+  });
+  it("tipo desconhecido, ou correção sem dizer o quê, é erro: nunca vira pedido de apagar", async () => {
+    const lista = (extra: object) => {
+      m.respostas.lgpd_listar_pedidos_da_loja = {
+        total: 1,
+        pedidos: [{ id: PEDIDO, situacao: "aberto", origem: "balcao", ...extra }],
+      };
+      return chamar(listarPedidosLgpdDaLoja, { shopId: LOJA });
+    };
+    expect(await lista({ tipo: "correcao", campos: ["nome"] })).toMatchObject({ total: 1 });
+    for (const errado of [
+      {},
+      { tipo: "copia" },
+      { tipo: "correcao" },
+      { tipo: "correcao", campos: [] },
+      { tipo: "correcao", campos: ["cpf"] },
+    ])
+      await expect(lista(errado)).rejects.toThrow(FALHA_PEDIDO);
+  });
+  it("correção: quem corrige é a conta do JWT, e cada recusa do banco tem a sua frase", async () => {
+    m.respostas.lgpd_atender_correcao = "atendido";
+    const dados = { pedidoId: PEDIDO, valores: { nome: "Ana" }, conferencia: "documento" };
+    expect(await chamar(atenderCorrecaoLgpd, { ...dados, _ator_id: "outro" }, "gerente-1")).toBe(
+      "atendido",
+    );
+    expect(m.sb!.chamadasRpc).toEqual([
+      {
+        nome: "lgpd_atender_correcao",
+        args: {
+          _ator_id: "gerente-1",
+          _pedido_id: PEDIDO,
+          _valores: { nome: "Ana" },
+          _conferencia: "documento",
+        },
+      },
+    ]);
+    // campo que não existe, e falar pelo número, nem chegam ao banco
+    await expect(
+      chamar(atenderCorrecaoLgpd, { ...dados, valores: { notes: "x" } }),
+    ).rejects.toThrow();
+    await expect(
+      chamar(atenderCorrecaoLgpd, { ...dados, conferencia: "pelo_telefone" }),
+    ).rejects.toThrow();
+    for (const [codigo, mensagem, frase] of [
+      ["22023", "ficha_com_conta", FICHA_COM_CONTA],
+      ["23505", "telefone_ja_cadastrado", NUMERO_DE_OUTRA_FICHA],
+      ["22023", "telefone_invalido", "Use um telefone do Brasil com DDD."],
+      ["42501", "sem_permissao_na_loja", SEM_PERMISSAO],
+      ["22023", "campo_nao_pedido", FALHA_PEDIDO],
+    ] as const) {
+      erroDoBanco("lgpd_atender_correcao", codigo, mensagem);
+      await expect(chamar(atenderCorrecaoLgpd, dados)).rejects.toThrow(frase);
+    }
+  });
+  it("abrir a correção: só marcou outro, já respondida, e formato inesperado", async () => {
+    const abrir = (r: unknown) => {
+      m.respostas.lgpd_abrir_correcao = r;
+      return chamar(abrirCorrecaoLgpd, { pedidoId: PEDIDO });
+    };
+    expect(await abrir({ situacao: "aberto", tem_conta: false, valores: null })).toEqual({
+      situacao: "aberto",
+      tem_conta: false,
+      valores: {},
+    });
+    expect(await abrir({ situacao: "ja_respondido" })).toEqual({ situacao: "ja_respondido" });
+    await expect(abrir({ situacao: "aberto" })).rejects.toThrow(FALHA_PEDIDO);
+    await expect(abrir(null)).rejects.toThrow(FALHA_PEDIDO);
   });
   it("origem desconhecida nas listas é erro, não some", async () => {
     m.respostas.lgpd_listar_pedidos_da_loja = {
       total: 1,
-      pedidos: [{ id: PEDIDO, situacao: "aberto", origem: "outra" }],
+      pedidos: [{ id: PEDIDO, situacao: "aberto", origem: "outra", tipo: "exclusao_na_loja" }],
     };
     await expect(chamar(listarPedidosLgpdDaLoja, { shopId: LOJA })).rejects.toThrow(FALHA_PEDIDO);
     m.respostas.lgpd_listar_pedidos_plataforma = {
       abertos: 1,
-      pedidos: [{ id: PEDIDO, situacao: "aberto", loja: "L" }],
+      pedidos: [{ id: PEDIDO, situacao: "aberto", loja: "L", tipo: "exclusao_na_loja" }],
     };
     await expect(chamar(listarPedidosLgpdPlataforma)).rejects.toThrow(FALHA_PEDIDO);
   });

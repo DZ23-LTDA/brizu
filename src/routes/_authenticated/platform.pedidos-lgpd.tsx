@@ -21,6 +21,7 @@ import {
   type AcaoDaPlataforma,
 } from "@/components/platform/responder-pedido-lgpd";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { etiquetaDoTipo } from "@/lib/lgpd/correcao";
 import { dataCurta } from "@/lib/lgpd/datas";
 import {
   listarPedidosLgpdPlataforma,
@@ -70,8 +71,9 @@ function PlatformPedidosLgpdPage() {
       <div>
         <h1 className="text-2xl font-semibold">Pedidos LGPD dos estabelecimentos</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Pedidos abertos dos clientes para os estabelecimentos apagarem os dados. Prazo de resposta
-          do Brizu: 15 dias. Os atrasados e vencidos pedem contato com o estabelecimento.
+          Pedidos abertos dos clientes para os estabelecimentos apagarem ou corrigirem os dados.
+          Prazo de resposta do Brizu: 15 dias. Os atrasados e vencidos pedem contato com o
+          estabelecimento.
         </p>
       </div>
       <div aria-live="polite">
@@ -109,6 +111,7 @@ function PlatformPedidosLgpdPage() {
                     <Card className="flex flex-wrap items-center justify-between gap-2 p-4">
                       <div>
                         <p className="font-medium">{p.loja}</p>
+                        <p className="text-xs">{etiquetaDoTipo(p.tipo)}</p>
                         <p className="text-xs text-muted-foreground">
                           Pedido em {dataCurta(p.pedido_em)} · prazo {dataCurta(p.prazo_em)} ·{" "}
                           {p.idade_dias} {p.idade_dias === 1 ? "dia" : "dias"}
@@ -133,17 +136,20 @@ function PlatformPedidosLgpdPage() {
                         <div className="w-full space-y-2 border-t pt-3">
                           <Badge variant="outline">Sem ninguém para responder</Badge>
                           <p className="text-sm text-muted-foreground">
-                            Ninguém da gestão deste estabelecimento consegue entrar. Você pode
-                            responder no lugar dele.
+                            {p.tipo === "correcao"
+                              ? "Ninguém da gestão deste estabelecimento consegue entrar. Você não vê nem corrige a ficha: só pode recusar, com motivo."
+                              : "Ninguém da gestão deste estabelecimento consegue entrar. Você pode responder no lugar dele."}
                           </p>
                           <div className="flex flex-col gap-2 sm:flex-row">
-                            <Button
-                              type="button"
-                              className="min-h-11 w-full sm:w-auto"
-                              onClick={() => setRespondendo({ id: p.id, acao: "apagar" })}
-                            >
-                              Apagar os dados
-                            </Button>
+                            {p.tipo === "exclusao_na_loja" && (
+                              <Button
+                                type="button"
+                                className="min-h-11 w-full sm:w-auto"
+                                onClick={() => setRespondendo({ id: p.id, acao: "apagar" })}
+                              >
+                                Apagar os dados
+                              </Button>
+                            )}
                             <Button
                               type="button"
                               variant="outline"

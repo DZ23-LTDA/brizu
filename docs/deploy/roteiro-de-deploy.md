@@ -4050,6 +4050,18 @@ celular. Os dois caem em Pedidos LGPD, com prazo de 15 dias.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003468-desfaz-custo-de-ia.sql`. Perde as medidas
   novas; os tokens de texto ficam.
 
+### 1.219 Pedido de correção (migração 003567)
+
+Além de apagar, a pessoa sem conta pode pedir para corrigir um dado, na página ou no balcão. A gestão corrige pelo próprio pedido, só nos
+campos marcados, e ele fica respondido. Vale também com o plano vencido, sem liberar a edição da ficha.
+
+- **Ordem:** depois da 003392, da 003480 e da 003507, e antes do app. O app antigo continua funcionando.
+- **Depois da migração:** o passo 219 do `pos-voo-migracoes.sql` responde "ok".
+- **Telefone:** só muda para quem foi visto pessoalmente ou mostrou documento. Em ficha com conta, telefone e e-mail só mudam pela pessoa.
+- **ACL do corte:** muda (duas funções novas, duas com parâmetros novos); o `reconciliar-acl-funcoes.sql` deste commit já as traz.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003567-desfaz-correcao-pelo-pedido.sql`. Ele PARA se já há
+  pedido de correção e diz o que fazer.
+
 ### 1.221 Avisos de prazo dos Pedidos LGPD (migração 003507)
 
 O pedido só aparecia para quem abrisse a tela. Agora a dona, as sócias e a administração recebem e-mail e aviso no aparelho quando ele

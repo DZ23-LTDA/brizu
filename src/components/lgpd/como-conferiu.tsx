@@ -2,23 +2,23 @@ import { useId } from "react";
 
 import { conferenciasPara, type Conferencia } from "@/lib/lgpd/conferencia";
 
-/** A pergunta que vem antes de atender quem pediu para apagar os dados sem ter conta. */
+/** A pergunta que vem antes de atender quem fez um pedido sem ter conta. */
 export function ComoConferiu({
   valor,
   onMudar,
-  pedidoDaPagina = false,
+  exigePresenca = false,
   disabled,
 }: {
   valor: Conferencia | null;
   onMudar: (c: Conferencia) => void;
-  pedidoDaPagina?: boolean;
+  exigePresenca?: boolean;
   disabled?: boolean;
 }) {
   const id = useId();
   return (
     <fieldset disabled={disabled} aria-describedby={`${id}-ajuda`} className="min-w-0 text-sm">
       <legend className="font-medium">Como você conferiu que é a própria pessoa?</legend>
-      {conferenciasPara(pedidoDaPagina).map((c) => (
+      {conferenciasPara(exigePresenca).map((c) => (
         <label key={c.valor} className="flex min-h-11 items-center gap-2">
           <input
             type="radio"

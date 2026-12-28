@@ -39,6 +39,7 @@ const linha = (id: string, sem_gestao: boolean) => ({
   atrasado: false,
   vencido: false,
   origem: "telefone",
+  tipo: "exclusao_na_loja",
   ultimo_aviso_em: null,
   sem_gestao,
 });

@@ -1,5 +1,5 @@
 /**
- * Pedir para apagar os dados sem ter conta, pela página /lgpd (migração 20261124003392).
+ * Pedir para apagar ou corrigir os dados sem ter conta, pela página /lgpd (migrações 20261124003392 e 20261124003567).
  *
  * O celular é provado por um código do WhatsApp. A resposta é a mesma com ou sem cadastro, e sai em tempos fixos: nem o
  * texto nem o relógio dizem se a pessoa é cliente. A função do banco também não conta nada ao servidor.
@@ -10,6 +10,7 @@ import { z } from "zod";
 import { paraEnvioWhatsApp } from "@/lib/comum/phone";
 import { getClientIp } from "@/lib/infra/rate-limit.server";
 import { logger } from "@/lib/infra/logger";
+import { oQueSePede } from "@/lib/lgpd/correcao";
 import { FORMATO_DO_SLUG } from "@/lib/loja/slugs-reservados";
 
 const envio = z
@@ -20,6 +21,7 @@ const confirmacao = z
     slug: z.string().regex(FORMATO_DO_SLUG),
     phone: z.string().min(8).max(20),
     code: z.string().regex(/^\d{6}$/),
+    pedido: oQueSePede,
   })
   .strict();
 
@@ -60,6 +62,8 @@ export const pedirExclusaoPeloTelefone = createServerFn({ method: "POST" })
     const { error } = await supabaseAdmin.rpc("lgpd_pedir_pelo_telefone", {
       _slug: data.slug,
       _fone: phone,
+      _tipo: data.pedido.tipo,
+      _campos: data.pedido.tipo === "correcao" ? data.pedido.campos : undefined,
     });
     // nunca o número nem o estabelecimento
     if (error) logger.error("[lgpd-pedidos] pedido pela página falhou", { codigo: error.code });

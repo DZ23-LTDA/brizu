@@ -44,7 +44,12 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 
 const { enviarCodigoDeExclusao, pedirExclusaoPeloTelefone } =
   await import("@/lib/lgpd/pedido-sem-conta.functions");
-const pedido = { slug: "salao-da-ana", phone: "(11) 97777-0001", code: "123456" };
+const pedido = {
+  slug: "salao-da-ana",
+  phone: "(11) 97777-0001",
+  code: "123456",
+  pedido: { tipo: "exclusao_na_loja" as const },
+};
 
 /** Quanto tempo a resposta levou, no relógio de mentira. */
 async function cronometrar(p: Promise<unknown>) {
@@ -95,8 +100,34 @@ describe("confirmar o pedido", () => {
     await cronometrar(pedirExclusaoPeloTelefone({ data: pedido }));
     expect(m.conferidos.at(-1)?.slice(0, 2)).toEqual(["5511977770001", "123456"]);
     expect(m.rpcs).toEqual([
-      ["lgpd_pedir_pelo_telefone", { _slug: "salao-da-ana", _fone: "5511977770001" }],
+      [
+        "lgpd_pedir_pelo_telefone",
+        {
+          _slug: "salao-da-ana",
+          _fone: "5511977770001",
+          _tipo: "exclusao_na_loja",
+          _campos: undefined,
+        },
+      ],
     ]);
+  });
+
+  it("correção leva o que está errado; sem campo, ou apagar com campo, nem confere o código", async () => {
+    const correcao = { tipo: "correcao" as const, campos: ["nome" as const] };
+    await cronometrar(pedirExclusaoPeloTelefone({ data: { ...pedido, pedido: correcao } }));
+    expect(m.rpcs.at(-1)?.[1]).toMatchObject({ _tipo: "correcao", _campos: ["nome"] });
+    m.conferidos = [];
+    for (const errado of [
+      { tipo: "correcao", campos: [] },
+      { tipo: "correcao", campos: ["cpf"] },
+      { tipo: "correcao" },
+      { tipo: "copia" },
+      { tipo: "exclusao_na_loja", campos: ["nome"] },
+    ])
+      await expect(
+        pedirExclusaoPeloTelefone({ data: { ...pedido, pedido: errado } as never }),
+      ).rejects.toThrow();
+    expect(m.conferidos).toEqual([]);
   });
 
   it.each([

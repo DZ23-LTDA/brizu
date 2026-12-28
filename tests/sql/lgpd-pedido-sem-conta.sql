@@ -76,7 +76,7 @@ END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['public.lgpd_registrar_pedido_no_balcao(uuid, uuid, text)', 'public.lgpd_pedir_pelo_telefone(text, text)',
+  FOREACH f IN ARRAY ARRAY['public.lgpd_registrar_pedido_no_balcao(uuid, uuid, text, text, text[])', 'public.lgpd_pedir_pelo_telefone(text, text, text, text[])',
     'public.lgpd_registrar_conferencia(uuid, uuid, text)', 'public.lgpd_listar_pedidos_da_loja(uuid, uuid)']
   LOOP
     PERFORM pg_temp.confere(NOT has_function_privilege('anon', f, 'EXECUTE') AND NOT has_function_privilege('authenticated', f, 'EXECUTE')

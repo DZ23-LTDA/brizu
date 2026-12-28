@@ -2,11 +2,13 @@ import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 
+import { EscolhaDoPedido } from "@/components/lgpd/o-que-pedir";
 import { TurnstileWidget, type TurnstileHandle } from "@/components/turnstile-widget";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MENSAGEM_TELEFONE_INVALIDO, telefoneNacional } from "@/lib/comum/phone";
+import { PEDIDO_INICIAL, paraEnviar, pedidoCompleto } from "@/lib/lgpd/correcao";
 import {
   enviarCodigoDeExclusao,
   pedirExclusaoPeloTelefone,
@@ -36,6 +38,7 @@ export function PedirSemConta({ inicial }: { inicial: EstabelecimentoDoPedido | 
   const enviar = useServerFn(enviarCodigoDeExclusao);
   const pedir = useServerFn(pedirExclusaoPeloTelefone);
   const [loja, setLoja] = useState(inicial);
+  const [pedido, setPedido] = useState(PEDIDO_INICIAL);
   const [fone, setFone] = useState("");
   const [codigo, setCodigo] = useState("");
   const [etapa, setEtapa] = useState<"dados" | "codigo" | "feito">("dados");
@@ -79,7 +82,9 @@ export function PedirSemConta({ inicial }: { inicial: EstabelecimentoDoPedido | 
     setOcupado(true);
     setErro(null);
     try {
-      const r = await pedir({ data: { slug: loja.slug, phone: fone, code: codigo } });
+      const r = await pedir({
+        data: { slug: loja.slug, phone: fone, code: codigo, pedido: paraEnviar(pedido) },
+      });
       if (r.ok) setEtapa("feito");
       else setErro(ERRO_DO_PEDIDO[r.motivo]);
     } catch {
@@ -146,6 +151,7 @@ export function PedirSemConta({ inicial }: { inicial: EstabelecimentoDoPedido | 
   return (
     <form onSubmit={(e) => void aoEnviarCodigo(e)} className="max-w-md" noValidate>
       <fieldset disabled={!pronto} className="grid min-w-0 gap-4">
+        <EscolhaDoPedido pergunta="O que você quer pedir?" valor={pedido} onMudar={setPedido} />
         <EscolhaDoEstabelecimento loja={loja} onEscolher={setLoja} />
         <div className="grid gap-2">
           <Label htmlFor={`${id}-fone`}>Celular com DDD</Label>
@@ -166,7 +172,11 @@ export function PedirSemConta({ inicial }: { inicial: EstabelecimentoDoPedido | 
           onAtivo={setExigeToken}
         />
         {aviso}
-        <Button type="submit" className="min-h-11" disabled={!loja || !fone.trim() || ocupado}>
+        <Button
+          type="submit"
+          className="min-h-11"
+          disabled={!loja || !fone.trim() || !pedidoCompleto(pedido) || ocupado}
+        >
           {girando}
           Enviar código
         </Button>
