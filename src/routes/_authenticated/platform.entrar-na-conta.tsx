@@ -84,8 +84,8 @@ function EntrarNaContaPage() {
           senha, e-mail nem telefone.
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
-          Quem perdeu o acesso ao e-mail precisa do resgate de conta, que ainda não está disponível.
-          Não é possível trocar o e-mail por aqui.
+          Quem perdeu o acesso ao e-mail usa o resgate de conta, no menu Resgate de conta. Não é
+          possível trocar o e-mail por aqui.
         </p>
       </div>
       {!busca.usuario && !busca.loja ? (

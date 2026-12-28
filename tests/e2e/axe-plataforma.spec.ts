@@ -38,6 +38,8 @@ const TELAS = [
   "/platform/imports",
   "/platform/activations",
   "/platform/users",
+  // aberta sem a conta escolhida: o aviso de onde começar
+  "/platform/entrar-na-conta",
   "/platform/exclusoes",
   "/platform/pedidos-lgpd",
   "/platform/denuncias",
