@@ -294,3 +294,26 @@ it("o contexto guardado em error_logs oculta os mesmos nomes de campo que o regi
   expect(texto).toContain("qa-contexto");
   expect(texto).not.toMatch(/Pessoa Exemplo|5511999999999|opaca-123/);
 });
+
+it("reportError não lança com contexto cíclico, e variações de nome e e-mail composto saem", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => undefined);
+  const ciclo: Record<string, unknown> = {};
+  ciclo.eu = ciclo;
+  await expect(reportError("qa-ciclo", new Error("x"), { extra: ciclo })).resolves.toBeUndefined();
+  expect(JSON.stringify(gravados.at(-1))).toContain("qa-ciclo");
+  expect(JSON.stringify(gravados.at(-1))).toContain("não montado");
+
+  await reportError("qa-nomes", new Error("x"), {
+    extra: {
+      credentials: "v1-opaca",
+      mobile_phone: 5511999999999,
+      cellphone: 5511999999999,
+      card_number: 4111111111111111,
+      passwd: "v2-opaca",
+      billing_email: "pessoa@exemplo.invalid",
+    },
+  });
+  expect(JSON.stringify(gravados.at(-1))).not.toMatch(
+    /opaca|5511999999999|4111111111111111|pessoa@/,
+  );
+});

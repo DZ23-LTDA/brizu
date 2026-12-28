@@ -83,12 +83,20 @@ export async function reportError(
   ctx: ErrorContext = {},
 ): Promise<void> {
   // aqui, e não em quem chama: um chamador novo já passa pela máscara, com o limite escrito nela (R64, LGPD)
-  const message = mascararTexto(err instanceof Error ? err.message : String(err));
-  const stack = err instanceof Error && err.stack ? pilhaSemMensagem(err.stack) : null;
-  const safeContext = {
-    ...(ctx.extra ? maskObject(ctx.extra) : {}),
-    ...(ctx.payload !== undefined ? { payload: maskValue(ctx.payload) } : {}),
-  };
+  // nunca lança: o que não der para ler ou mascarar (ciclo, getter que falha) fica de fora e vai marcado
+  let message = "[erro ilegível]";
+  let stack: string | null = null;
+  let safeContext: Record<string, unknown> = { contexto: "não montado" };
+  try {
+    message = mascararTexto(err instanceof Error ? err.message : String(err));
+    stack = err instanceof Error && err.stack ? pilhaSemMensagem(err.stack) : null;
+    safeContext = {
+      ...(ctx.extra ? maskObject(ctx.extra) : {}),
+      ...(ctx.payload !== undefined ? { payload: maskValue(ctx.payload) } : {}),
+    };
+  } catch {
+    // o registro sai assim mesmo, com o que já foi lido
+  }
 
   // Always emit structured console log (picked up by worker logs).
   try {
