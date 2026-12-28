@@ -13,6 +13,7 @@ import { PUBLIC_APP_URL } from "@/lib/infra/public-url";
 import { logger } from "@/lib/infra/logger";
 import { diaNaLoja, FUSO_PLATAFORMA, horarioNaLoja } from "@/lib/shop-clock";
 import { dataCurta } from "@/lib/clientes/data-curta";
+import { quandoLibera } from "@/lib/conta/pedido-do-numero";
 import { nomeSugeridoDoAparelho } from "@/lib/conta/passkeys-tela";
 
 const POR_VEZ = 10;
@@ -80,6 +81,53 @@ function avisoDeEntradaNova(dados: unknown): TextoDeAviso | null {
   );
 }
 
+const SaidaDoFator = z.discriminatedUnion("passo", [
+  z.object({ passo: z.literal("pedida"), libera_em: z.string() }),
+  z.object({ passo: z.literal("cancelada") }),
+  z.object({ passo: z.literal("concluida") }),
+]);
+
+/** Cada passo de quem pediu para entrar sem o aplicativo autenticador (20261124003538). */
+function avisoDaSaidaDoFator(dados: unknown): TextoDeAviso | null {
+  const lido = SaidaDoFator.safeParse(dados);
+  if (!lido.success) return null;
+  if (lido.data.passo === "cancelada") {
+    return montarTexto(
+      "O pedido para entrar sem o aplicativo foi cancelado",
+      [
+        "O pedido para entrar na sua conta do Brizu sem o aplicativo autenticador foi cancelado. Nada mudou na conta.",
+        "Se foi você, troque agora a senha da conta e a deste e-mail: quem pediu sabia as duas.",
+        "Se não foi você quem cancelou, outra pessoa pode estar na conta. Fale com o Brizu.",
+      ],
+      `${PUBLIC_APP_URL}/contato`,
+      "Falar com o Brizu",
+    );
+  }
+  if (lido.data.passo === "concluida") {
+    return montarTexto(
+      "O aplicativo autenticador saiu da sua conta",
+      [
+        "A espera de 7 dias terminou, e a sua conta do Brizu abriu sem o aplicativo autenticador. Os outros aparelhos saíram.",
+        "Se foi você, ligue um aplicativo novo em Perfil e guarde os códigos de recuperação.",
+        "Se não foi você, fale com o Brizu agora.",
+      ],
+      `${PUBLIC_APP_URL}/contato`,
+      "Falar com o Brizu",
+    );
+  }
+  return montarTexto(
+    "Pedido para entrar na sua conta sem o aplicativo autenticador",
+    [
+      `Alguém confirmou este e-mail e pediu para entrar na sua conta do Brizu sem o aplicativo. O pedido libera em ${quandoLibera(lido.data.libera_em)}.`,
+      "Se foi você, volte depois dessa data, entre com a sua senha e toque em “Perdi o aplicativo e os códigos”. Você tem 7 dias.",
+      "Se não foi você, entre na conta e toque em “Cancelar o pedido”, no aviso do alto da tela. Depois troque a senha da conta e a deste e-mail: quem pediu sabe as duas.",
+      "Enquanto o pedido estiver aberto, a conta não troca de e-mail, senha nem telefone.",
+    ],
+    `${PUBLIC_APP_URL}/login`,
+    "Entrar na conta",
+  );
+}
+
 /** Um texto por tipo de aviso. Tipo desconhecido ou dado incompleto: null, e o aviso é encerrado com o motivo. */
 export function montarAviso(tipo: string, dados: unknown): TextoDeAviso | null {
   if (tipo === "conta.entrada_nova") return avisoDeEntradaNova(dados);
@@ -94,6 +142,7 @@ export function montarAviso(tipo: string, dados: unknown): TextoDeAviso | null {
       "Falar com o Brizu",
     );
   }
+  if (tipo === "conta.saida_do_fator") return avisoDaSaidaDoFator(dados);
   if (tipo === "conta.numero_saiu") {
     return montarTexto(
       "O seu WhatsApp saiu da sua conta do Brizu",

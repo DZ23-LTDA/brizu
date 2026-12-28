@@ -68,6 +68,18 @@ export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: bool
     rotulo: "Apagou o que fez num aparelho a confirmar",
     sensivel: false,
   },
+  "conta.saida_do_fator_pedida": {
+    rotulo: "Pedido para entrar sem o aplicativo autenticador",
+    sensivel: true,
+  },
+  "conta.saida_do_fator_concluida": {
+    rotulo: "Aplicativo autenticador tirado depois da espera",
+    sensivel: true,
+  },
+  "conta.saida_do_fator_cancelada": {
+    rotulo: "Pedido para entrar sem o aplicativo cancelado",
+    sensivel: true,
+  },
   "ficha.aparelho_aberto": { rotulo: "Ficha aberta num aparelho novo", sensivel: true },
   "ficha.passada_para_outra_conta": { rotulo: "Ficha passada para outra conta", sensivel: true },
   "lgpd.pedido.criado": { rotulo: "Pedido LGPD criado", sensivel: false },

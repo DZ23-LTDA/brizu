@@ -12,6 +12,7 @@ import {
   requireSupabaseAuth,
 } from "@/integrations/supabase/auth-middleware";
 import { loginRecente } from "@/lib/conta/login-recente";
+import { AVISO_FATOR_SEM_EMAIL } from "@/lib/conta/email-verdadeiro";
 import { mascararEmail } from "@/lib/conta/passkeys-tela";
 import { logger } from "@/lib/infra/logger";
 
@@ -25,6 +26,19 @@ const ENTRE_DE_NOVO = {
   entrarDeNovo: true,
   mensagem: "Por segurança, entre de novo para continuar.",
 } as const;
+
+export type SaidaDoFator = {
+  serve: boolean;
+  pedido: { libera_em: string; pronta: boolean; fator_recente: boolean } | null;
+};
+
+/** O motivo do banco (20261124003538) na frase da tela. */
+const RECUSAS: Record<string, string> = {
+  email_nao_confirmado: AVISO_FATOR_SEM_EMAIL,
+  aparelho_a_confirmar:
+    "O e-mail desta conta entrou por um aparelho que ninguém confirmou. Para usar o segundo fator, fale com o Brizu.",
+  resgate_em_andamento: "Esta conta está em recuperação. Termine a recuperação antes.",
+};
 
 const CODIGO_DO_EMAIL = z.object({ codigo: z.string().regex(/^\d{6}$/) });
 
@@ -43,6 +57,27 @@ const sessaoDe = (c: Contexto) => String(c.claims.session_id ?? "");
 
 async function admin() {
   return (await import("@/integrations/supabase/client.server")).supabaseAdmin;
+}
+
+/** O código que o gatilho do banco levanta escolhe a frase; o texto do erro nunca vai para a tela. */
+function fraseDaRecusa(erro: { code?: string; message: string }): string | undefined {
+  return erro.code === "42501" ? RECUSAS[erro.message] : undefined;
+}
+
+async function recusaDaConta(userId: string): Promise<string | null> {
+  const { data, error } = await (
+    await admin()
+  ).rpc("brizu_recusa_do_segundo_fator", { _user_id: userId });
+  if (error) throw new Error("Não foi possível conferir o segundo fator. Tente de novo.");
+  return data;
+}
+
+async function saidaDaConta(userId: string): Promise<SaidaDoFator> {
+  const { data, error } = await (
+    await admin()
+  ).rpc("brizu_saida_do_segundo_fator", { _user_id: userId });
+  if (error || !data) throw new Error("Não foi possível conferir o pedido. Tente de novo.");
+  return data as SaidaDoFator;
 }
 
 async function fatorDaConta(userId: string): Promise<SegundoFator> {
@@ -119,6 +154,8 @@ async function conferirCodigo(context: Contexto, codigo: string, ligar: boolean)
     _ligar: ligar,
   });
   if (error) {
+    const recusa = fraseDaRecusa(error);
+    if (recusa) return { ok: false, mensagem: recusa } as const;
     logger.error("[segundo-fator] conferência do código falhou", { codigo: error.code });
     return FALHA;
   }
@@ -198,16 +235,28 @@ export const desligarFatorPerdido = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export type MeuSegundoFator = {
+  fator: SegundoFator;
+  /** Por que a conta ainda não pode ligar (20261124003538), na frase da tela; nulo quando pode. */
+  recusa: string | null;
+  codigosRestantes: number;
+};
+
 export const meuSegundoFator = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ fator: SegundoFator; codigosRestantes: number }> => {
+  .handler(async ({ context }): Promise<MeuSegundoFator> => {
     const banco = await admin();
     const fator = await fatorDaConta(context.userId);
+    const recusa = await recusaDaConta(context.userId);
     const { data, error } = await banco.rpc("brizu_codigos_de_recuperacao_restantes", {
       _user_id: context.userId,
     });
     if (error) throw new Error("Não foi possível carregar o segundo fator. Tente de novo.");
-    return { fator, codigosRestantes: data ?? 0 };
+    return {
+      fator,
+      recusa: recusa ? (RECUSAS[recusa] ?? null) : null,
+      codigosRestantes: data ?? 0,
+    };
   });
 
 export const ligarCodigoPorEmail = createServerFn({ method: "POST" })
@@ -273,3 +322,129 @@ export const gerarMeusCodigosDeRecuperacao = createServerFn({ method: "POST" })
       return { ok: true, codigos };
     },
   );
+
+/**
+ * Entrar sem o aplicativo (20261124003538): cliente que perdeu o aplicativo e os códigos prova o e-mail, espera 7 dias e prova de novo.
+ * Quem tem papel em estabelecimento volta pela recuperação de conta, com conferência.
+ */
+export const minhaSaidaDoFator = createServerFn({ method: "GET" })
+  .middleware([requireSessaoNaEntrada])
+  .handler(async ({ context }): Promise<SaidaDoFator> => saidaDaConta(context.userId));
+
+/** O e-mail da conta, do Auth e não do token, e só o que recebe mensagem. */
+async function emailDaConta(userId: string): Promise<string | null> {
+  const { temEmailVerdadeiro } = await import("@/lib/conta/email-verdadeiro");
+  const { data } = await (await admin()).auth.admin.getUserById(userId);
+  return data?.user && temEmailVerdadeiro(data.user) ? (data.user.email ?? null) : null;
+}
+
+/** Serve ao pedido, à conclusão e ao cancelamento. */
+export const pedirCodigoDaSaida = createServerFn({ method: "POST" })
+  .middleware([requireSessaoNaEntrada])
+  .handler(async ({ context }): Promise<RespostaDoFator> => {
+    if (!(await dentroDoLimite(`segundo-fator:saida:${context.userId}`, 5, 3600))) return MUITAS;
+    const saida = await saidaDaConta(context.userId);
+    const para = saida.serve || saida.pedido ? await emailDaConta(context.userId) : null;
+    if (!para) return { ok: false, mensagem: "Esta conta não pode usar esta saída." };
+    const { enviarCodigoDaPasskey } = await import("@/lib/conta/passkeys-codigo.server");
+    const envio = await enviarCodigoDaPasskey(para);
+    if (envio === "enviado") return { ok: true };
+    return envio === "limite"
+      ? MUITAS
+      : { ok: false, mensagem: "Não conseguimos enviar o e-mail agora. Tente mais tarde." };
+  });
+
+const CODIGO_DO_AUTH = z.object({ codigo: z.string().regex(/^\d{6,10}$/) });
+
+/** Nulo quando o código do e-mail confere; senão, a frase da recusa. */
+async function recusaDoCodigoDaSaida(userId: string, codigo: string) {
+  if (!(await dentroDoLimite(`segundo-fator:saida-conferir:${userId}`, 5, 900))) return MUITAS;
+  const para = await emailDaConta(userId);
+  if (!para) return FALHA;
+  const { conferirCodigoDaPasskey } = await import("@/lib/conta/passkeys-codigo.server");
+  const r = await conferirCodigoDaPasskey(para, codigo, userId);
+  if (r === "valido") return null;
+  if (r === "limite") return MUITAS;
+  if (r === "falha") return FALHA;
+  return {
+    ok: false,
+    mensagem: "Código errado ou vencido. Confira o e-mail ou peça outro.",
+  } as const;
+}
+
+export type RespostaDaSaida =
+  | { ok: true; entrou: true }
+  | { ok: true; entrou: false; libera_em: string }
+  | Exclude<RespostaDoFator, { ok: true }>;
+
+/** Com o código certo: conclui, se a espera acabou; senão, faz o pedido ou diz a data do que já existe. */
+export const sairSemOAplicativo = createServerFn({ method: "POST" })
+  .middleware([requireSessaoNaEntrada])
+  .validator((d: unknown) => CODIGO_DO_AUTH.parse(d))
+  .handler(async ({ data, context }): Promise<RespostaDaSaida> => {
+    const recusa = await recusaDoCodigoDaSaida(context.userId, data.codigo);
+    if (recusa) return recusa;
+    const banco = await admin();
+    const quem = { _user_id: context.userId, _sessao: sessaoDe(context) };
+    const fim = await banco.rpc("brizu_concluir_saida_do_segundo_fator", quem);
+    if (fim.error) {
+      logger.error("[segundo-fator] saída sem o aplicativo falhou", { codigo: fim.error.code });
+      return FALHA;
+    }
+    if (fim.data) {
+      const { avisarSaida } = await import("@/lib/conta/saida-do-fator.server");
+      await avisarSaida(context.userId, { passo: "concluida" });
+      return { ok: true, entrou: true };
+    }
+    const pedido = await banco.rpc("brizu_pedir_saida_do_segundo_fator", quem);
+    if (pedido.error) {
+      logger.error("[segundo-fator] pedido de saída falhou", { codigo: pedido.error.code });
+      return FALHA;
+    }
+    const r = pedido.data as { libera_em: string; novo: boolean } | null;
+    if (!r) return { ok: false, mensagem: "Esta conta não pode usar esta saída." };
+    if (r.novo) {
+      const { avisarSaida } = await import("@/lib/conta/saida-do-fator.server");
+      await avisarSaida(context.userId, { passo: "pedida", libera_em: r.libera_em });
+    }
+    return { ok: true, entrou: false, libera_em: r.libera_em };
+  });
+
+/** Quem está dentro cancela. Com aplicativo ligado há pouco, só provando o e-mail: quem invadiu não segura a porta. */
+export const cancelarSaidaDoFator = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) => CODIGO_DO_AUTH.partial().parse(d))
+  .handler(async ({ data, context }): Promise<RespostaDoFator & { falta_codigo?: true }> => {
+    if (data.codigo) {
+      const recusa = await recusaDoCodigoDaSaida(context.userId, data.codigo);
+      if (recusa) return recusa;
+    }
+    const r = await (
+      await admin()
+    ).rpc("brizu_cancelar_saida_do_segundo_fator", {
+      _user_id: context.userId,
+      _provou_email: Boolean(data.codigo),
+    });
+    if (r.error) {
+      logger.error("[segundo-fator] cancelar a saída falhou", { codigo: r.error.code });
+      return FALHA;
+    }
+    if (r.data === "confirme_o_email") {
+      return {
+        ok: false,
+        falta_codigo: true,
+        mensagem: "O aplicativo foi ligado há pouco tempo. Para cancelar, confirme pelo e-mail.",
+      };
+    }
+    // terminou antes do toque: dizer "cancelado" esconderia que a conta já abriu sem o aplicativo
+    if (r.data !== "cancelada") {
+      return {
+        ok: false,
+        mensagem:
+          "Este pedido já não estava aberto. Se o aplicativo saiu da conta e não foi você, fale com o Brizu.",
+      };
+    }
+    const { avisarSaida } = await import("@/lib/conta/saida-do-fator.server");
+    await avisarSaida(context.userId, { passo: "cancelada" });
+    return { ok: true };
+  });

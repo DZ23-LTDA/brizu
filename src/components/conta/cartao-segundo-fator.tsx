@@ -1,6 +1,6 @@
 /**
  * Segundo fator da conta: ligar pelo aplicativo ou pelo e-mail, trocar, desligar, e os códigos de recuperação.
- * Quem não tem e-mail verdadeiro não vê o cartão: não há para onde mandar o código, e o de e-mail e senha vem antes.
+ * Quem não tem e-mail verdadeiro lê o que falta: não há para onde mandar o código, e o banco recusa (20261124003538).
  */
 import { useCallback, useEffect, useId, useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
@@ -26,7 +26,7 @@ import { Label } from "@/components/ui/label";
 import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
-import { temEmailVerdadeiro } from "@/lib/conta/email-verdadeiro";
+import { AVISO_FATOR_SEM_EMAIL, temEmailVerdadeiro } from "@/lib/conta/email-verdadeiro";
 import {
   desligarCodigoPorEmail,
   ligarCodigoPorEmail,
@@ -38,14 +38,22 @@ import {
 type Estado =
   | { fase: "carregando" }
   | { fase: "erro"; mensagem: string }
-  | { fase: "pronto"; fator: SegundoFator; codigosRestantes: number };
+  | { fase: "pronto"; fator: SegundoFator; recusa: string | null; codigosRestantes: number };
 
 const TENTE = "Não foi possível agora. Tente de novo.";
 
 export function CartaoSegundoFator() {
   const { user } = useAuth();
-  if (!user || !temEmailVerdadeiro(user)) return null;
-  return <Cartao />;
+  if (!user) return null;
+  if (temEmailVerdadeiro(user)) return <Cartao />;
+  return (
+    <Card id="segundo-fator" className="space-y-2 p-5" aria-labelledby="segundo-fator-titulo">
+      <h2 id="segundo-fator-titulo" className="font-semibold">
+        Segundo fator
+      </h2>
+      <p className="text-sm text-muted-foreground">{AVISO_FATOR_SEM_EMAIL}</p>
+    </Card>
+  );
 }
 
 function Cartao() {
@@ -167,7 +175,11 @@ function Cartao() {
         </div>
       )}
 
-      {estado.fase === "pronto" && estado.fator === "nenhum" && !digitando && (
+      {estado.fase === "pronto" && estado.fator === "nenhum" && estado.recusa && (
+        <p className="text-sm">{estado.recusa}</p>
+      )}
+
+      {estado.fase === "pronto" && estado.fator === "nenhum" && !estado.recusa && !digitando && (
         <div className="space-y-3">
           <p className="text-sm">
             Está desligado. Recomendamos ligar, principalmente se você administra um estabelecimento
@@ -190,7 +202,7 @@ function Cartao() {
         </div>
       )}
 
-      {estado.fase === "pronto" && estado.fator === "nenhum" && digitando && (
+      {estado.fase === "pronto" && estado.fator === "nenhum" && !estado.recusa && digitando && (
         <form className="space-y-3" onSubmit={ligarPeloEmail}>
           <p className="text-sm" role="status">
             Mandamos um código para o seu e-mail. Digite-o para ligar.

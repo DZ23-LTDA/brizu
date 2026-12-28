@@ -34,6 +34,7 @@ set local session_replication_role = replica;
 delete from public.user_roles where user_id in ('$PLAT1', '$PLAT2', '$PLAT3');
 delete from public.shop_members where shop_id = '$LOJA';
 delete from public.shops where id = '$LOJA';
+delete from private.brizu_prontidao_loja where shop_id = '$LOJA';
 delete from private.brizu_avisos_por_email where dados ->> 'resgate' in ('$RESGATE', '$RESGATE2');
 delete from auth.users where id::text like 'c3445000-0000-4000-8000-00000000001%';
 delete from private.brizu_resgate_avisos where resgate_id in ('$RESGATE', '$RESGATE2');

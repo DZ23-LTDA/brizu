@@ -393,6 +393,8 @@ const USUARIO = new Map([
   ["tests/sql/confirmar-o-aparelho.sql", "supabase_admin"],
   // endereco-segue-o-numero: quem recebe um número trocado não abre a conta de antes (20261124003513)
   ["tests/sql/endereco-segue-o-numero.sql", "supabase_admin"],
+  // fator-so-de-quem-provou: quem herdou o número não põe segundo fator nem chave, e quem ficou trancado sai (20261124003538)
+  ["tests/sql/fator-so-de-quem-provou.sql", "supabase_admin"],
   // aceite-dos-termos: versões, quem aceita e pelo quê (20261124003449); troca de sessão e desliga gatilhos para o preparo
   ["tests/sql/aceite-dos-termos.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,

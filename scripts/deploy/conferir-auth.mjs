@@ -69,6 +69,7 @@ export function problemaDoCaptcha(resposta) {
 const SO_NO_PAINEL = [
   "proteção de senha vazada (Leaked password protection, plano Pro ou maior)",
   "troca de senha segura (Secure password change ligado; Require current password desligado)",
+  "vínculo manual de identidades (Allow manual linking) desligado",
   "SMTP próprio, com o remetente do domínio do Brizu",
 ];
 

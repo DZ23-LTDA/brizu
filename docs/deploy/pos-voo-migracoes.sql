@@ -1930,3 +1930,38 @@ select case when gatilhos = 2 and entrada = 3 and contas = 0 and pergunta then '
            and not has_function_privilege('authenticated', 'public.brizu_numero_serve_para_troca(uuid,text,text)', 'EXECUTE')
            and not has_function_privilege('anon', 'public.brizu_numero_serve_para_troca(uuid,text,text)', 'EXECUTE') as pergunta
   ) passo251;
+
+-- 278) TRAVA: segundo fator só de quem provou (20261124003538). Dá ERRO se falta, está desligado ou mudou um dos gatilhos, se sobrou fator
+--      em conta sem e-mail verdadeiro, se o e-mail novo não derruba as sessões a confirmar, se aparelho a confirmar ainda põe e-mail,
+--      se "Não fui eu" não tira os fatores, se o resgate ainda tem limite por conta informada, se a espera de 7 dias não trava a conta, se a
+--      gestão ainda apaga a pedido de aparelho sem confirmação, ou se as funções novas ficaram abertas à API.
+select case when gatilhos = 3 and fatores = 0 and guarda and email and nao_fui_eu and resgate and espera and exclusao and portas = 6
+            then 'ok: só quem provou a conta põe segundo fator nela, e quem ficou trancado tem saída'
+            else ('BLOQUEADOR segundo fator: gatilhos=' || gatilhos || ' fatores=' || fatores || ' guarda=' || guarda || ' email=' || email
+                  || ' nao_fui_eu=' || nao_fui_eu || ' resgate=' || resgate || ' espera=' || espera || ' exclusao=' || exclusao || ' portas=' || portas)::int::text end as resultado
+  from (
+    -- 23 = por linha, antes, ao inserir e ao mudar; 7 = só ao inserir
+    select (select count(*) from pg_trigger t where t.tgenabled in ('O', 'A') and t.tgfoid = to_regprocedure('private.brizu_guarda_fator_novo()')
+              and t.tgqual is null
+              and ((t.tgrelid = to_regclass('auth.mfa_factors') and t.tgtype = 23)
+                   or (t.tgrelid in (to_regclass('public.user_passkeys'), to_regclass('private.brizu_segundo_fator_email')) and t.tgtype = 7))) as gatilhos,
+           (select count(*) from auth.mfa_factors f join auth.users u on u.id = f.user_id
+             where u.email_confirmed_at is null or coalesce(u.email, '') = '' or u.email ~* '@dz23\.local$') as fatores,
+           coalesce(pg_get_functiondef(to_regprocedure('private.brizu_guarda_fator_novo()')) like '%brizu_recusa_fator_novo(NEW.user_id)%'
+             and pg_get_functiondef(to_regprocedure('private.brizu_recusa_fator_novo(uuid)')) like '%aparelho_a_confirmar%', false) as guarda,
+           coalesce(pg_get_functiondef(to_regprocedure('private.brizu_primeiro_email_da_conta()')) like '%DELETE FROM auth.sessions%'
+             and pg_get_functiondef(to_regprocedure('public.brizu_liberar_pelo_numero(uuid,text,text)')) like '%IF NOT v_provado THEN%', false) as email,
+           coalesce(pg_get_functiondef(to_regprocedure('private.brizu_so_este_aparelho(uuid,text,text)')) like '%DELETE FROM auth.mfa_factors%', false) as nao_fui_eu,
+           coalesce(pg_get_functiondef(to_regprocedure('public.brizu_abrir_pedido_de_resgate(uuid,text,text,text,text,text)'))
+             not like '%r.informado = v_informado AND%', false) as resgate,
+           coalesce(pg_get_functiondef(to_regprocedure('private.brizu_recusa_credencial(uuid,text)')) like '%brizu_recusa_por_saida(%', false) as espera,
+           coalesce(pg_get_functiondef(to_regprocedure('public.lgpd_anonimizar_ficha(uuid,uuid)')) like '%aparelho_sem_confirmacao%'
+             and to_regprocedure('public.lgpd_pedir_exclusao_na_loja(uuid,uuid)') is null, false) as exclusao,
+           (select count(*) from (values ('public.brizu_recusa_do_segundo_fator(uuid)'), ('public.brizu_saida_do_segundo_fator(uuid)'),
+                                         ('public.brizu_pedir_saida_do_segundo_fator(uuid,uuid)'), ('public.brizu_concluir_saida_do_segundo_fator(uuid,uuid)'),
+                                         ('public.brizu_cancelar_saida_do_segundo_fator(uuid,boolean)'),
+                                         ('public.lgpd_pedir_exclusao_na_loja(uuid,uuid,text)')) as f (nome)
+             where has_function_privilege('service_role', to_regprocedure(f.nome), 'EXECUTE')
+               and not has_function_privilege('authenticated', to_regprocedure(f.nome), 'EXECUTE')
+               and not has_function_privilege('anon', to_regprocedure(f.nome), 'EXECUTE')) as portas
+  ) passo278;

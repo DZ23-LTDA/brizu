@@ -8,6 +8,7 @@ import { ContasGuardadas } from "@/components/plataforma/resgates/contas-guardad
 import { chamar, type Resgate } from "@/components/plataforma/resgates/dados";
 import { ListaDaConferencia } from "@/components/plataforma/resgates/lista-da-conferencia";
 import { PedidoDeResgate } from "@/components/plataforma/resgates/pedido-de-resgate";
+import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
@@ -17,6 +18,15 @@ export const Route = createFileRoute("/_authenticated/platform/resgates")({
 });
 
 const ABERTOS = ["pedido", "em_espera", "liberado"];
+/** Daqui para cima, pode ser alguém enchendo a fila para esconder o pedido da pessoa. */
+const MUITOS = 5;
+
+/** Os pedidos da mesma conta juntos, na ordem em que o primeiro de cada uma aparece. */
+function porConta(rs: Resgate[]): [string, Resgate[]][] {
+  const grupos = new Map<string, Resgate[]>();
+  for (const r of rs) grupos.set(r.informado, [...(grupos.get(r.informado) ?? []), r]);
+  return [...grupos];
+}
 
 function Resgates() {
   const [resgates, setResgates] = useState<Resgate[] | null>(null);
@@ -68,7 +78,32 @@ function Resgates() {
               Em aberto
             </h2>
             {abertos.length > 0 ? (
-              mostrar(abertos)
+              porConta(abertos).map(([informado, pedidos]) =>
+                pedidos.length === 1 ? (
+                  mostrar(pedidos)
+                ) : (
+                  <details
+                    key={informado}
+                    className="space-y-3 rounded-md border border-border p-3"
+                  >
+                    <summary className="flex min-h-11 cursor-pointer flex-wrap items-center gap-2 font-semibold">
+                      <span className="min-w-0 break-words">
+                        {informado}: {pedidos.length} pedidos
+                      </span>
+                      {pedidos.length >= MUITOS && (
+                        <Badge variant="destructive">Muitos pedidos</Badge>
+                      )}
+                    </summary>
+                    {pedidos.length >= MUITOS && (
+                      <p className="text-sm">
+                        Pode haver pedidos de estranhos no meio. Confira cada um até achar o da
+                        pessoa.
+                      </p>
+                    )}
+                    {mostrar(pedidos)}
+                  </details>
+                ),
+              )
             ) : (
               <Card className="p-5 text-sm text-muted-foreground">
                 Nenhum pedido em aberto. A pessoa pede pela tela de entrada, em “Perdi o acesso ao

@@ -318,6 +318,8 @@ descartável do ensaio.
 - **Esperado:** saída 0, com a linha
   `ok: confirmação automática desligada para e-mail e telefone; SAML desligado`,
   e o JWT em 600 s.
+- **Só no painel:** "Allow manual linking" (vínculo manual de identidades) DESLIGADO, que é o padrão. O Brizu não o usa, e ligado ele
+  deixaria uma sessão aberta juntar um Google à conta. O `settings` não o mostra: o script lista o item em "NÃO PROVADO".
 - **Se der diferente:** saída 1 é BLOQUEADOR: desligar a confirmação automática
   e rodar de novo. Se o bloqueio for "SSO SAML ligado", desligar o SSO SAML
   no painel e rodar de novo; religá-lo exige antes o lote do R20 e uma versão
@@ -2816,6 +2818,31 @@ conta, e o telefone dela voltava para o antigo. Agora o endereço muda junto com
 - **Conferir no servidor:** o app precisa receber o endereço de internet de cada pessoa (`TRUSTED_IP_HEADER` ou `x-forwarded-for`, escrito pelo
   proxy). Sem isso, só o limite por conta vale, e o log mostra uma vez "o proxy não informa o endereço de internet".
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003513-desfaz-endereco-segue-o-numero.sql`, antes do da 003497.
+
+### 1.278 Segundo fator só de quem provou a conta (migração 003538)
+
+O Auth deixava qualquer sessão cadastrar um autenticador. Quem herdasse o número de uma conta só de WhatsApp ligava o dele, e a pessoa
+ficava trancada para fora. Agora o banco recusa o fator, a chave de acesso e o código por e-mail em conta sem e-mail verdadeiro
+confirmado, e em conta cujo e-mail foi posto por um aparelho que ninguém confirmou.
+
+- **Ordem:** depois da 003513, e ANTES do app: as telas da entrada e do perfil chamam as funções novas. Na mesma janela.
+- **Antes da migração:** a consulta 278 do `pre-voo-migracoes.sql` conta as contas que serão destrancadas.
+- **Depois da migração:** o passo 278 do `pos-voo-migracoes.sql` responde `ok`.
+- **O que a migração tira:** segundo fator em conta sem e-mail verdadeiro, e em conta cujo e-mail veio de aparelho a confirmar (menos o
+  conferido num aparelho confirmado). A sessão da pessoa fica aberta; as que ninguém confirmou caem.
+- **E-mail posto num aparelho confirmado:** as sessões que ninguém confirmou caem na hora. Sem isso, elas trocariam a senha nova.
+- **Suporte, cliente que perdeu o aplicativo e os códigos:** na entrada, "Perdi o aplicativo e os códigos". Confirma o e-mail, espera 7
+  dias e confirma de novo. O pedido vai por e-mail e aparece no alto de toda tela de quem está dentro, que pode cancelar. Quem trabalha
+  num estabelecimento usa a recuperação de conta (1.185), com conferência. Cliente que também perdeu o e-mail não tem saída pela tela.
+- **Aparelho a confirmar não põe mais e-mail na conta.** Antes, sem sinal da pessoa por 90 dias, ele esperava 7 e punha. Quem perdeu o
+  aparelho antigo confirma cada cadastro no estabelecimento, e a conta fica sem e-mail: suporte.
+- **Durante a espera de 7 dias** a conta não troca de e-mail, senha nem telefone, e não é excluída. Pedido, cancelamento e conclusão
+  avisam por e-mail, no aparelho e por WhatsApp. A auditoria da plataforma mostra quem cancelou sem provar o e-mail
+  (`conta.saida_do_fator_cancelada`, `provou_email` falso): vale conferir com a pessoa.
+- **Resgate de conta:** não há mais limite por conta informada. A tela junta os pedidos da mesma conta e marca "Muitos pedidos".
+- **Exclusão pedida ao estabelecimento:** aparelho a confirmar não pede. Se o aparelho que pediu perdeu a confirmação, a gestão recebe
+  "Nada foi apagado" e confere com o cliente.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003538-desfaz-fator-so-de-quem-provou.sql`, antes do da 003513.
 
 ### 1.91 Comprovante só para quem pagou, devolução em andamento e todos os pagamentos (migração 003272, provisória)
 

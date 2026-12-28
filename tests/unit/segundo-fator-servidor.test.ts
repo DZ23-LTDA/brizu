@@ -10,6 +10,13 @@ const m = vi.hoisted(() => ({
   emails: [] as Array<{ to: string; subject: string; text: string }>,
   emailOk: true,
   limite: true as boolean | "falha",
+  conferencia: "valido",
+  envio: "enviado",
+  pushes: [] as string[],
+  whats: [] as Array<[string, string, string]>,
+  whatsFora: false,
+  instancia: "otp-brizu" as string | undefined,
+  telefone: { phone: "5511933354701", phone_confirmed_at: "2026-01-01" } as object,
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -40,7 +47,17 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       return { data: null, error: null, ...m.rpc[nome] };
     },
     auth: {
-      admin: { getUserById: async () => ({ data: { user: { email: "dona@exemplo.com" } } }) },
+      admin: {
+        getUserById: async () => ({
+          data: {
+            user: {
+              email: "dona@exemplo.com",
+              email_confirmed_at: "2026-01-01",
+              ...m.telefone,
+            },
+          },
+        }),
+      },
     },
   },
 }));
@@ -49,6 +66,23 @@ vi.mock("@/lib/infra/rate-limit.server", () => ({
     if (m.limite === "falha") throw new Error("banco fora");
     return { allowed: m.limite };
   },
+}));
+vi.mock("@/lib/conta/passkeys-codigo.server", () => ({
+  enviarCodigoDaPasskey: async () => m.envio,
+  conferirCodigoDaPasskey: async () => m.conferencia,
+}));
+vi.mock("@/lib/infra/push.server", () => ({
+  sendPushToUser: async (conta: string) => void m.pushes.push(conta),
+}));
+vi.mock("@/lib/atendimento/evolution.server", () => ({
+  sendText: async (...a: [string, string, string]) => {
+    if (m.whatsFora) throw new Error("fora");
+    m.whats.push(a);
+  },
+}));
+vi.mock("@/lib/config/ambiente.server", async (original) => ({
+  ...(await original<object>()),
+  lerAmbiente: (nome: string) => (nome === "OTP_WA_INSTANCE" ? m.instancia : undefined),
 }));
 vi.mock("@/lib/infra/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/email/send.server", () => ({
@@ -90,10 +124,17 @@ beforeEach(() => {
   m.emails = [];
   m.emailOk = true;
   m.limite = true;
+  m.conferencia = "valido";
+  m.envio = "enviado";
+  m.pushes = [];
+  m.whats = [];
+  m.whatsFora = false;
+  m.instancia = "otp-brizu";
+  m.telefone = { phone: "5511933354701", phone_confirmed_at: "2026-01-01" };
 });
 
 describe("quem chega a cada função", () => {
-  it("só as quatro da entrada aceitam a sessão que ainda deve o segundo fator", () => {
+  it("só as da entrada aceitam a sessão que ainda deve o segundo fator", () => {
     const abertas = Object.entries(fator)
       .filter(([, f]) => (f as { middlewares?: unknown[] }).middlewares?.includes("na-entrada"))
       .map(([nome]) => nome)
@@ -101,7 +142,10 @@ describe("quem chega a cada função", () => {
     expect(abertas).toEqual([
       "entrarComCodigoDeRecuperacao",
       "entrarComCodigoDoEmail",
+      "minhaSaidaDoFator",
+      "pedirCodigoDaSaida",
       "pedirCodigoDoSegundoFator",
+      "sairSemOAplicativo",
       "situacaoDaEntrada",
     ]);
   });
@@ -250,4 +294,101 @@ it("os e-mails dizem o que fazer se não foi a pessoa", () => {
   expect(montarEmailDoSegundoFator("482913").text).toContain("troque-a");
   const aviso = montarAvisoDoSegundoFator("fator_desligado", "https://brizu.com.br");
   expect(aviso.text).toContain("https://brizu.com.br/reset-password");
+});
+
+describe("entrar sem o aplicativo (20261124003538)", () => {
+  const LIBERA = "2027-01-04T15:00:00Z";
+  const sair = () => chamar(fator.sairSemOAplicativo, { codigo: "482913" });
+
+  it("código só para quem pode usar a saída, e com limite", async () => {
+    m.rpc.brizu_saida_do_segundo_fator = { data: { serve: false, pedido: null } };
+    expect(await chamar(fator.pedirCodigoDaSaida)).toMatchObject({ ok: false });
+    m.rpc.brizu_saida_do_segundo_fator = { data: { serve: true, pedido: null } };
+    expect(await chamar(fator.pedirCodigoDaSaida)).toEqual({ ok: true });
+    m.envio = "falha";
+    expect(await chamar(fator.pedirCodigoDaSaida)).toMatchObject({ ok: false });
+    m.limite = "falha";
+    expect(await chamar(fator.pedirCodigoDaSaida)).toMatchObject({ ok: false });
+  });
+
+  it("sem o código certo nada chega ao banco", async () => {
+    for (const r of ["invalido", "limite", "falha"]) {
+      m.conferencia = r;
+      expect(await sair()).toMatchObject({ ok: false });
+      expect(await chamar(fator.cancelarSaidaDoFator, { codigo: "482913" })).toMatchObject({
+        ok: false,
+      });
+    }
+    m.conferencia = "valido";
+    m.limite = false;
+    expect(await sair()).toMatchObject({ ok: false });
+    expect(m.chamadas).toEqual([]);
+  });
+
+  it("primeiro pedido avisa os aparelhos; repetir não avisa de novo", async () => {
+    m.rpc.brizu_concluir_saida_do_segundo_fator = { data: false };
+    m.rpc.brizu_pedir_saida_do_segundo_fator = { data: { libera_em: LIBERA, novo: true } };
+    expect(await sair()).toEqual({ ok: true, entrou: false, libera_em: LIBERA });
+    expect(m.pushes).toEqual(["user-1"]);
+    expect(m.whats).toEqual([
+      ["otp-brizu", "5511933354701", expect.stringContaining("Cancelar o pedido")],
+    ]);
+    m.rpc.brizu_pedir_saida_do_segundo_fator = { data: { libera_em: LIBERA, novo: false } };
+    await sair();
+    expect(m.pushes).toHaveLength(1);
+    expect(m.whats).toHaveLength(1);
+    m.rpc.brizu_pedir_saida_do_segundo_fator = { data: null };
+    expect(await sair()).toMatchObject({ ok: false });
+  });
+
+  it("passada a espera, entra, avisa e não faz outro pedido", async () => {
+    m.rpc.brizu_concluir_saida_do_segundo_fator = { data: true };
+    expect(await sair()).toEqual({ ok: true, entrou: true });
+    expect(pedidas()).toEqual(["brizu_concluir_saida_do_segundo_fator"]);
+    expect(m.pushes).toEqual(["user-1"]);
+    expect(m.whats[0]![2]).toContain("abriu sem o aplicativo autenticador");
+  });
+
+  it("cancelar: sem código o banco decide se falta o e-mail; com ele, diz que provou", async () => {
+    m.rpc.brizu_cancelar_saida_do_segundo_fator = { data: "confirme_o_email" };
+    expect(await chamar(fator.cancelarSaidaDoFator, {})).toMatchObject({
+      ok: false,
+      falta_codigo: true,
+    });
+    m.rpc.brizu_cancelar_saida_do_segundo_fator = { data: "cancelada" };
+    expect(await chamar(fator.cancelarSaidaDoFator, { codigo: "482913" })).toEqual({ ok: true });
+    expect(m.chamadas.map(([, a]) => a._provou_email)).toEqual([false, true]);
+    m.rpc.brizu_cancelar_saida_do_segundo_fator = { data: "nao_ha" };
+    expect(await chamar(fator.cancelarSaidaDoFator, {})).toMatchObject({
+      ok: false,
+      mensagem: expect.stringContaining("já não estava aberto"),
+    });
+    // só o cancelamento que valeu avisa
+    expect(m.whats).toHaveLength(1);
+    expect(m.whats[0]![2]).toContain("Se não foi você quem cancelou");
+  });
+
+  it("o WhatsApp só sai pela instância do Brizu, a telefone confirmado, e a falha dele não derruba o passo", async () => {
+    m.rpc.brizu_concluir_saida_do_segundo_fator = { data: true };
+    m.instancia = undefined;
+    await sair();
+    m.instancia = "otp-brizu";
+    m.telefone = { phone: "5511933354701", phone_confirmed_at: null };
+    await sair();
+    expect(m.whats).toEqual([]);
+    m.telefone = { phone: "5511933354701", phone_confirmed_at: "2026-01-01" };
+    m.whatsFora = true;
+    expect(await sair()).toEqual({ ok: true, entrou: true });
+    expect(m.pushes).toHaveLength(3);
+  });
+});
+
+it("a recusa do banco vira a frase da tela", async () => {
+  m.rpc.brizu_segundo_fator_da_conta = { data: "nenhum" };
+  m.rpc.brizu_recusa_do_segundo_fator = { data: "email_nao_confirmado" };
+  expect(await chamar(fator.meuSegundoFator)).toMatchObject({
+    recusa: "Para usar o segundo fator, confirme antes um e-mail.",
+  });
+  m.rpc.brizu_recusa_do_segundo_fator = { data: null };
+  expect(await chamar(fator.meuSegundoFator)).toMatchObject({ recusa: null });
 });

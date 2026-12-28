@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useAuth } from "@/hooks/use-auth";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
-import { temEmailVerdadeiro } from "@/lib/conta/email-verdadeiro";
+import { AVISO_FATOR_SEM_EMAIL, temEmailVerdadeiro } from "@/lib/conta/email-verdadeiro";
 import { desligarCodigoPorEmail, meuSegundoFator } from "@/lib/conta/segundo-fator.functions";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 
@@ -39,8 +39,7 @@ function LigarAplicativo() {
       <Card className="w-full max-w-md space-y-5 p-6 sm:p-8">
         <h1 className="text-xl font-bold">Primeiro, coloque um e-mail na conta</h1>
         <p className="text-sm text-muted-foreground">
-          O segundo fator precisa de um e-mail confirmado: é por ele que você volta a entrar se
-          perder o aparelho.
+          {AVISO_FATOR_SEM_EMAIL} É por ele que você volta a entrar se perder o aparelho.
         </p>
         <Button asChild className="min-h-11 w-full">
           <Link to="/app/perfil">Colocar o e-mail</Link>

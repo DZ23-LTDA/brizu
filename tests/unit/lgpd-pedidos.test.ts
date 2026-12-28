@@ -79,7 +79,7 @@ const chamar = (fn: unknown, data: unknown = undefined, userId = "user-1") =>
     data,
     context: {
       userId,
-      claims: {},
+      claims: { session_id: "sessao-1" },
       supabase: {
         rpc: async (nome: string) => ({
           data: nome === "brizu_sessao_ve_desde" ? veDesde : [{ id: FICHA }],
@@ -167,7 +167,10 @@ describe("o titular e o ator vêm sempre do JWT", () => {
     const r = await chamar(pedirExclusaoNaLoja, { fichaId: FICHA, _user_id: "user-2" });
     expect(r).toEqual({ resultado: "criado", id: PEDIDO, prazoEm: "2026-12-30T00:00:00Z" });
     expect(m.sb!.chamadasRpc).toEqual([
-      { nome: "lgpd_pedir_exclusao_na_loja", args: { _user_id: "user-1", _client_id: FICHA } },
+      {
+        nome: "lgpd_pedir_exclusao_na_loja",
+        args: { _user_id: "user-1", _client_id: FICHA, _sessao: "sessao-1" },
+      },
     ]);
   });
   it("cancelar, recusar e listar da loja levam o usuário do JWT", async () => {
@@ -199,6 +202,17 @@ describe("entradas", () => {
 });
 
 describe("respostas", () => {
+  it("aparelho a confirmar: as duas recusas do banco chegam à tela", async () => {
+    m.respostas.lgpd_pedir_exclusao_na_loja = { situacao: "confirme_o_aparelho" };
+    expect(await chamar(pedirExclusaoNaLoja, { fichaId: FICHA })).toEqual({
+      resultado: "confirme_o_aparelho",
+    });
+    m.respostas.lgpd_anonimizar_ficha = { situacao: "aparelho_sem_confirmacao" };
+    expect(await chamar(anonimizarFichaLgpd, { pedidoId: PEDIDO, confirmacao: "ANONIMIZAR" })).toBe(
+      "aparelho_sem_confirmacao",
+    );
+  });
+
   it("meus pedidos traz o histórico", async () => {
     const r = (await chamar(meusPedidosLgpd)) as {
       ficha_id: string | null;

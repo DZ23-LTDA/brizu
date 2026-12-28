@@ -73,7 +73,7 @@ END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['public.lgpd_pedir_exclusao_na_loja(uuid, uuid)', 'public.lgpd_cancelar_pedido(uuid, uuid)',
+  FOREACH f IN ARRAY ARRAY['public.lgpd_pedir_exclusao_na_loja(uuid, uuid, text)', 'public.lgpd_cancelar_pedido(uuid, uuid)',
     'public.lgpd_recusar_pedido(uuid, uuid, text)', 'public.lgpd_meus_pedidos(uuid)',
     'public.lgpd_listar_pedidos_da_loja(uuid, uuid)', 'public.lgpd_listar_pedidos_plataforma(uuid)']
   LOOP
@@ -93,20 +93,20 @@ END $$;
 DO $$
 DECLARE r jsonb; v text; v_id uuid;
 BEGIN
-  v := pg_temp.srv(format('SELECT public.lgpd_pedir_exclusao_na_loja(%L, %L)::text', pg_temp.id('t'), pg_temp.id('fp')));
+  v := pg_temp.srv(format('SELECT public.lgpd_pedir_exclusao_na_loja(%L, %L, NULL)::text', pg_temp.id('t'), pg_temp.id('fp')));
   PERFORM pg_temp.confere(v LIKE 'ERRO:42501:ficha_nao_e_do_titular%', 'titular pediu pela ficha de outra pessoa: ' || v);
-  r := pg_temp.srv(format('SELECT public.lgpd_pedir_exclusao_na_loja(%L, %L)::text', pg_temp.id('t'), pg_temp.id('ft1')))::jsonb;
+  r := pg_temp.srv(format('SELECT public.lgpd_pedir_exclusao_na_loja(%L, %L, NULL)::text', pg_temp.id('t'), pg_temp.id('ft1')))::jsonb;
   PERFORM pg_temp.confere(r->>'situacao' = 'criado'
     AND (r->>'prazo_em')::timestamptz BETWEEN now() + interval '15 days' - interval '1 minute' AND now() + interval '15 days' + interval '1 minute',
     'pedido não criado com prazo de 15 dias: ' || r::text);
   v_id := (r->>'id')::uuid;
   INSERT INTO ids VALUES ('ped1', v_id);
-  r := pg_temp.srv(format('SELECT public.lgpd_pedir_exclusao_na_loja(%L, %L)::text', pg_temp.id('t'), pg_temp.id('ft1')))::jsonb;
+  r := pg_temp.srv(format('SELECT public.lgpd_pedir_exclusao_na_loja(%L, %L, NULL)::text', pg_temp.id('t'), pg_temp.id('ft1')))::jsonb;
   PERFORM pg_temp.confere(r->>'situacao' = 'ja_aberto' AND NOT r ? 'id'
     AND (r->>'prazo_em')::timestamptz = (SELECT prazo_em FROM public.lgpd_pedidos_titular WHERE id = v_id),
     'repetir abriu outro pedido ou expôs o id: ' || r::text);
   PERFORM pg_temp.confere((SELECT count(*) FROM public.lgpd_pedidos_titular WHERE client_id = pg_temp.id('ft1')) = 1, 'dois pedidos na mesma ficha');
-  r := pg_temp.srv(format('SELECT public.lgpd_pedir_exclusao_na_loja(%L, %L)::text', pg_temp.id('t'), pg_temp.id('ft2')))::jsonb;
+  r := pg_temp.srv(format('SELECT public.lgpd_pedir_exclusao_na_loja(%L, %L, NULL)::text', pg_temp.id('t'), pg_temp.id('ft2')))::jsonb;
   PERFORM pg_temp.confere(r->>'situacao' = 'criado', 'pedido na loja 2: ' || r::text);
   INSERT INTO ids VALUES ('ped2', (r->>'id')::uuid);
   -- dois abertos na mesma ficha: o índice recusa até uma escrita direta
@@ -197,7 +197,7 @@ BEGIN
   -- depois de recusado, pode pedir de novo (o recusado fica uma hora antes,
   -- como seria em transações separadas)
   UPDATE public.lgpd_pedidos_titular SET criado_em = now() - interval '1 hour' WHERE id = pg_temp.id('ped1');
-  v := pg_temp.srv(format('SELECT public.lgpd_pedir_exclusao_na_loja(%L, %L)::text', pg_temp.id('t'), pg_temp.id('ft1')));
+  v := pg_temp.srv(format('SELECT public.lgpd_pedir_exclusao_na_loja(%L, %L, NULL)::text', pg_temp.id('t'), pg_temp.id('ft1')));
   PERFORM pg_temp.confere((v::jsonb)->>'situacao' = 'criado', 'novo pedido depois da recusa: ' || v);
   -- o titular continua vendo a recusa anterior, com o motivo, abaixo do novo
   v := pg_temp.srv(format('SELECT public.lgpd_meus_pedidos(%L)::text', pg_temp.id('t')));
@@ -232,10 +232,10 @@ BEGIN
   -- nas últimas 24 h T tem 2 pedidos (ped1 e o novo; o ped2 foi envelhecido
   -- para 16 dias acima); mais 8 chega a 10
   FOR i IN 1..8 LOOP
-    r := pg_temp.srv(format('SELECT public.lgpd_pedir_exclusao_na_loja(%L, %L)::text', pg_temp.id('t'), pg_temp.id('extra' || i)))::jsonb;
+    r := pg_temp.srv(format('SELECT public.lgpd_pedir_exclusao_na_loja(%L, %L, NULL)::text', pg_temp.id('t'), pg_temp.id('extra' || i)))::jsonb;
     PERFORM pg_temp.confere(r->>'situacao' = 'criado', 'pedido ' || i || ' antes do limite: ' || r::text);
   END LOOP;
-  r := pg_temp.srv(format('SELECT public.lgpd_pedir_exclusao_na_loja(%L, %L)::text', pg_temp.id('t'), pg_temp.id('extra9')))::jsonb;
+  r := pg_temp.srv(format('SELECT public.lgpd_pedir_exclusao_na_loja(%L, %L, NULL)::text', pg_temp.id('t'), pg_temp.id('extra9')))::jsonb;
   PERFORM pg_temp.confere(r->>'situacao' = 'limite', '11º pedido em 24 h não foi limitado: ' || r::text);
 END $$;
 

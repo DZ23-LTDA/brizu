@@ -2,12 +2,13 @@
  * A segunda etapa da entrada: código do aplicativo, código do e-mail, chave de acesso ou código de recuperação.
  * Usar um código de recuperação não desliga nada; a pergunta "Perdeu o aparelho?" é que oferece desligar.
  */
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { KeyRound, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Moldura } from "@/components/auth/moldura";
+import { SaidaSemAplicativo } from "@/components/auth/saida-sem-aplicativo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -28,6 +29,7 @@ type Fase =
   | { nome: "aplicativo" }
   | { nome: "email"; email: string }
   | { nome: "recuperacao"; antes: "aplicativo" | "email"; email: string }
+  | { nome: "sem-nada" }
   | { nome: "perdeu"; restantes: number };
 
 const TENTE = "Não foi possível agora. Tente de novo.";
@@ -94,8 +96,8 @@ export function EntradaComSegundoFator({ onPronto }: { onPronto: () => void }) {
     void carregar();
   }, [carregar]);
 
-  // cada etapa começa com o campo pronto para digitar
-  useEffect(() => {
+  // cada etapa começa com o campo pronto para digitar. Antes de aparecer: depois, apagaria o que já foi digitado
+  useLayoutEffect(() => {
     setCodigo("");
     setErro(null);
     campo.current?.focus();
@@ -166,6 +168,12 @@ export function EntradaComSegundoFator({ onPronto }: { onPronto: () => void }) {
           </Button>
         </div>
       </Moldura>
+    );
+  }
+
+  if (fase.nome === "sem-nada") {
+    return (
+      <SaidaSemAplicativo onEntrou={onPronto} onVoltar={() => setFase({ nome: "aplicativo" })} />
     );
   }
 
@@ -308,6 +316,16 @@ export function EntradaComSegundoFator({ onPronto }: { onPronto: () => void }) {
         >
           {recuperando ? "Voltar" : "Usar um código de recuperação"}
         </Button>
+        {(fase.nome === "aplicativo" || (recuperando && fase.antes === "aplicativo")) && (
+          <Button
+            variant="ghost"
+            className="min-h-11 justify-start"
+            disabled={ocupado}
+            onClick={() => setFase({ nome: "sem-nada" })}
+          >
+            Perdi o aplicativo e os códigos
+          </Button>
+        )}
         <Button variant="ghost" className="min-h-11 justify-start" onClick={() => void sair()}>
           Sair e entrar com outra conta
         </Button>

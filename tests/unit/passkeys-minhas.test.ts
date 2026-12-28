@@ -219,6 +219,8 @@ function montar(passkeys?: Record<string, unknown>[], extra: Extra = {}) {
           todas.splice(i, 1);
           return { data: "removida", error: null };
         },
+        // a regra é provada em tests/sql/fator-so-de-quem-provou.sql
+        brizu_recusa_do_segundo_fator: () => ({ data: null, error: null }),
         ...extra?.rpc,
       },
     },

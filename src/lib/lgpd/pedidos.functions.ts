@@ -76,7 +76,10 @@ export type PedidosNaPlataforma = {
 type ResultadoDoPedido =
   | { resultado: "criado"; id: string; prazoEm: string }
   | { resultado: "ja_aberto"; prazoEm: string }
-  | { resultado: "limite" };
+  | { resultado: "limite" }
+  | { resultado: "confirme_o_aparelho" };
+
+type ResultadoDaAnonimizacao = "anonimizado" | "ja_respondido" | "aparelho_sem_confirmacao";
 
 export const FALHA_PEDIDO = "Não conseguimos registrar agora. Tente de novo em instantes.";
 export const SEM_PERMISSAO = "Você não tem permissão para isso.";
@@ -133,6 +136,7 @@ function comOrigem<T extends { origem: unknown }>(lista: T[]): T[] {
 export function lerPedido(resposta: unknown): ResultadoDoPedido {
   const r = resposta as Record<string, unknown> | null;
   if (r && r.situacao === "limite") return { resultado: "limite" };
+  if (r && r.situacao === "confirme_o_aparelho") return { resultado: "confirme_o_aparelho" };
   if (r && r.situacao === "ja_aberto" && typeof r.prazo_em === "string") {
     return { resultado: "ja_aberto", prazoEm: r.prazo_em };
   }
@@ -193,6 +197,7 @@ export const pedirExclusaoNaLoja = createServerFn({ method: "POST" })
     const { data: r, error } = await supabaseAdmin.rpc("lgpd_pedir_exclusao_na_loja", {
       _user_id: context.userId,
       _client_id: data.fichaId,
+      _sessao: String(context.claims.session_id ?? ""),
     });
     if (error) falhar("pedir", error);
     return lerPedido(r);
@@ -251,13 +256,15 @@ export const recusarPedidoLgpd = createServerFn({ method: "POST" })
 export const anonimizarFichaLgpd = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => anonimizacao.parse(d))
-  .handler(async ({ data, context }): Promise<"anonimizado" | "ja_respondido"> => {
+  .handler(async ({ data, context }): Promise<ResultadoDaAnonimizacao> => {
     const { data: r, error } = await supabaseAdmin.rpc("lgpd_anonimizar_ficha", {
       _ator_id: context.userId,
       _pedido_id: data.pedidoId,
     });
     if (error) falhar("anonimizar", error);
     const situacao = (r as { situacao?: unknown } | null)?.situacao;
+    // o aparelho que pediu perdeu a confirmação: a ficha pode ser de outra pessoa (20261124003538)
+    if (situacao === "aparelho_sem_confirmacao") return situacao;
     if (situacao !== "anonimizado" && situacao !== "ja_respondido") throw new Error(FALHA_PEDIDO);
     await drenarFila(
       (fn, args) => supabaseAdmin.rpc(fn as never, args as never),

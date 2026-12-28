@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Pedidos LGPD (F2 e F3): o cartão "Seus dados nas lojas" do cliente e a
@@ -21,7 +21,10 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
-vi.mock("@tanstack/react-router", () => ({ createFileRoute: () => (o: unknown) => o }));
+vi.mock("@tanstack/react-router", () => ({
+  createFileRoute: () => (o: unknown) => o,
+  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
+}));
 vi.mock("@/lib/lgpd/pedidos.functions", () => ({
   meusPedidosLgpd: mocks.meus,
   pedirExclusaoNaLoja: mocks.pedir,
@@ -313,6 +316,26 @@ describe("CartaoDadosNasLojas", () => {
     );
   });
 
+  it("aparelho a confirmar: diz o que fazer e dá a saída pelo suporte", async () => {
+    mocks.meus.mockResolvedValue([{ ficha_id: "f1", loja: "Barbearia Um", pedidos: [] }]);
+    mocks.pedir.mockResolvedValue({ resultado: "confirme_o_aparelho" });
+    render(<CartaoDadosNasLojas />);
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Pedir para apagar meus dados nesta loja" }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Enviar pedido" }),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Confirme este aparelho para pedir a exclusão.",
+    );
+    expect(screen.getByRole("link", { name: "Fale com o Brizu" })).toHaveAttribute(
+      "href",
+      "/contato",
+    );
+    expect(mocks.sucesso).not.toHaveBeenCalled();
+  });
+
   it("limite do dia avisa sem quebrar", async () => {
     mocks.meus.mockResolvedValue([{ ficha_id: "f1", loja: "Barbearia Um", pedidos: [] }]);
     mocks.pedir.mockResolvedValue({ resultado: "limite" });
@@ -436,6 +459,25 @@ describe("Página Pedidos LGPD (painel)", () => {
       }),
     );
     expect(mocks.sucesso).toHaveBeenCalledWith(expect.stringContaining("Dados apagados"));
+  });
+
+  it("pedido de aparelho que perdeu a confirmação: nada é apagado, e a gestão lê o motivo", async () => {
+    mocks.listar.mockResolvedValue({
+      total: 1,
+      pedidos: [{ ...aberto, ficha_id: "f1", cliente: "Ana", origem: "titular" }],
+    });
+    mocks.anonimizar.mockResolvedValue("aparelho_sem_confirmacao");
+    render(<PaginaDaLoja />);
+    fireEvent.click(await screen.findByRole("button", { name: "Apagar os dados" }));
+    const dialogo = await screen.findByRole("dialog");
+    fireEvent.change(within(dialogo).getByLabelText(/digite ANONIMIZAR/), {
+      target: { value: "ANONIMIZAR" },
+    });
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Apagar os dados" }));
+    await waitFor(() =>
+      expect(mocks.erro).toHaveBeenCalledWith(expect.stringContaining("Nada foi apagado")),
+    );
+    expect(mocks.sucesso).not.toHaveBeenCalled();
   });
 
   it("apagar pedido já respondido avisa que nada foi apagado agora", async () => {

@@ -9,6 +9,9 @@ export const AVISO_CONTA_SEM_EMAIL =
 export const AVISO_ENTRE_COM_EMAIL =
   "Por segurança, quem administra um estabelecimento entra com e-mail e senha.";
 
+/** A mesma frase no cartão, na página e na recusa do banco (20261124003538). */
+export const AVISO_FATOR_SEM_EMAIL = "Para usar o segundo fator, confirme antes um e-mail.";
+
 /** A conta do código do WhatsApp tem um endereço interno (wa_…@dz23.local), que não recebe nada. */
 export function temEmailVerdadeiro(
   conta: { email?: string | null; email_confirmed_at?: string | null } | null | undefined,

@@ -131,8 +131,11 @@ BEGIN
 
   -- o desarme da conta sem senha
   INSERT INTO auth.sessions (id, user_id, created_at, updated_at) VALUES (gen_random_uuid(), v_solta, now(), now());
+  -- de antes da 20261124003538, que hoje recusaria os dois
+  SET LOCAL session_replication_role = replica;
   INSERT INTO auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at) VALUES (gen_random_uuid(), v_solta, 'totp', 'verified', now(), now());
   INSERT INTO public.user_passkeys (user_id, credential_id, public_key) VALUES (v_solta, 'prova-3377-' || v_tag, 'prova');
+  SET LOCAL session_replication_role = origin;
   PERFORM private.brizu_cadastro_desarmar_conta(v_solta);
   IF EXISTS (SELECT 1 FROM auth.sessions WHERE user_id = v_solta) OR EXISTS (SELECT 1 FROM auth.mfa_factors WHERE user_id = v_solta)
      OR EXISTS (SELECT 1 FROM public.user_passkeys WHERE user_id = v_solta) THEN

@@ -176,12 +176,12 @@ BEGIN
     RAISE EXCEPTION USING ERRCODE = 'P0098';
   EXCEPTION WHEN SQLSTATE 'P0098' THEN NULL;
   END;
-  -- dela: quem entra depois passou pelo e-mail ou pela senha. A sessão dele, aberta antes, continua cortada, e o aparelho dele não basta
+  -- dela: quem entra depois passou pelo e-mail ou pela senha. A sessão dele, aberta antes, cai na hora (20261124003538), e o aparelho dele não basta
   BEGIN
     DELETE FROM private.brizu_pedidos_do_numero WHERE user_id = v_wa;
     IF public.brizu_liberar_pelo_numero(v_wa, dela, 'email') IS NOT NULL THEN RAISE EXCEPTION 'o aparelho dela esperou'; END IF;
     UPDATE auth.users SET email = 'dela-3479@teste.invalid' WHERE id = v_wa;
-    PERFORM pg_temp.quer('ATAQUE: ela pôs e-mail, ele já estava dentro', pg_temp.ve(v_wa, s_dele), 'cadastro=- pontos=- extrato=- horarios=DELE');
+    PERFORM pg_temp.quer('ATAQUE: ela pôs e-mail, ele já estava dentro', pg_temp.ve(v_wa, s_dele), 'cadastro=- pontos=- extrato=- horarios=-');
     PERFORM pg_temp.quer('ATAQUE: o aparelho dele entra só com o código', public.brizu_entrada_whatsapp('5511933347901', dele, gen_random_uuid(), 'h') ->> 'situacao', 'confirma');
     PERFORM pg_temp.quer('o dela entra', public.brizu_entrada_whatsapp('5511933347901', dela, gen_random_uuid(), 'h') ->> 'situacao', 'abre');
     s := pg_temp.sessao(v_wa, clock_timestamp() + interval '1 second');

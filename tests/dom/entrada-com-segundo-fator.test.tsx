@@ -8,6 +8,9 @@ const m = vi.hoisted(() => ({
   email: vi.fn(),
   recuperar: vi.fn(),
   desligar: vi.fn(),
+  saida: vi.fn(),
+  codigoDaSaida: vi.fn(),
+  sair: vi.fn(),
   signIn: vi.fn(),
   sessao: { access_token: "t" } as object | null,
   conferir: vi.fn(),
@@ -19,6 +22,9 @@ vi.mock("@/lib/conta/segundo-fator.functions", () => ({
   entrarComCodigoDoEmail: m.email,
   entrarComCodigoDeRecuperacao: m.recuperar,
   desligarFatorPerdido: m.desligar,
+  minhaSaidaDoFator: m.saida,
+  pedirCodigoDaSaida: m.codigoDaSaida,
+  sairSemOAplicativo: m.sair,
 }));
 vi.mock("@/hooks/use-passkey", () => ({
   usePasskey: () => ({ signIn: m.signIn }),
@@ -47,6 +53,11 @@ const abrir = () => render(<EntradaComSegundoFator onPronto={pronto} />);
 const digitar = (rotulo: string, valor: string) =>
   fireEvent.change(screen.getByLabelText(rotulo), { target: { value: valor } });
 const clicar = (nome: string) => fireEvent.click(screen.getByRole("button", { name: nome }));
+/** O botão só acende depois de a tela receber o que foi digitado: antes disso o clique se perde. */
+const clicarAceso = async (nome: string) => {
+  await waitFor(() => expect(screen.getByRole("button", { name: nome })).toBeEnabled());
+  clicar(nome);
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -74,7 +85,20 @@ describe("segunda etapa da entrada", () => {
     expect(m.pedir).not.toHaveBeenCalled();
     expect(screen.queryByRole("button", { name: "Mandar outro código" })).toBeNull();
     digitar("Código", "123456");
-    clicar("Entrar");
+    await clicarAceso("Entrar");
+    await waitFor(() => expect(pronto).toHaveBeenCalled());
+    expect(m.conferir).toHaveBeenCalledWith({ factorId: "f1", code: "123456" });
+  });
+
+  it("quem digita no instante em que o campo aparece não perde o que digitou", async () => {
+    const observador = new MutationObserver(() => {
+      if (!screen.queryByLabelText("Código")) return;
+      observador.disconnect();
+      digitar("Código", "123456");
+    });
+    observador.observe(document.body, { childList: true, subtree: true });
+    abrir();
+    await clicarAceso("Entrar");
     await waitFor(() => expect(pronto).toHaveBeenCalled());
     expect(m.conferir).toHaveBeenCalledWith({ factorId: "f1", code: "123456" });
   });
@@ -86,14 +110,12 @@ describe("segunda etapa da entrada", () => {
     expect(await screen.findByText(/do\*\*\*@x\.com/)).toBeInTheDocument();
     await waitFor(() => expect(m.pedir).toHaveBeenCalledTimes(1));
     digitar("Código", "000000");
-    await waitFor(() => expect(screen.getByRole("button", { name: "Entrar" })).toBeEnabled());
-    clicar("Entrar");
+    await clicarAceso("Entrar");
     expect(await screen.findByRole("alert")).toHaveTextContent("Código errado ou vencido.");
     expect(screen.getByLabelText("Código")).toHaveAttribute("aria-invalid", "true");
     expect(pronto).not.toHaveBeenCalled();
     m.email.mockResolvedValue({ ok: true });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Entrar" })).toBeEnabled());
-    clicar("Entrar");
+    await clicarAceso("Entrar");
     await waitFor(() => expect(pronto).toHaveBeenCalled());
   });
 
@@ -103,7 +125,7 @@ describe("segunda etapa da entrada", () => {
     await screen.findByLabelText("Código");
     clicar("Usar um código de recuperação");
     digitar("Código de recuperação", "k7qf-9m2x-rt4h");
-    clicar("Entrar");
+    await clicarAceso("Entrar");
     expect(await screen.findByRole("heading", { name: "Perdeu o aparelho?" })).toBeInTheDocument();
     expect(screen.getByText("Você ainda tem 1 código de recuperação.")).toBeInTheDocument();
   }
@@ -146,5 +168,69 @@ describe("segunda etapa da entrada", () => {
     abrir();
     fireEvent.click(await screen.findByRole("button", { name: "Tentar de novo" }));
     expect(await screen.findByLabelText("Código")).toBeInTheDocument();
+  });
+});
+
+describe("perdi o aplicativo e os códigos", () => {
+  const LIBERA = "2027-01-04T15:00:00Z";
+  const chegar = async () => {
+    abrir();
+    await screen.findByLabelText("Código");
+    clicar("Perdi o aplicativo e os códigos");
+  };
+  beforeEach(() => m.codigoDaSaida.mockResolvedValue({ ok: true }));
+
+  it("primeiro pedido: explica, manda o código, recusa o errado e mostra a data", async () => {
+    m.saida
+      .mockResolvedValueOnce({ serve: true, pedido: null })
+      .mockResolvedValue({ serve: true, pedido: { libera_em: LIBERA, pronta: false } });
+    m.sair
+      .mockResolvedValueOnce({ ok: false, mensagem: "Código errado ou vencido." })
+      .mockResolvedValue({ ok: true, entrou: false, libera_em: LIBERA });
+    await chegar();
+    expect(await screen.findByText(/a conta espera 7 dias/)).toBeInTheDocument();
+    await clicarAceso("Mandar o código ao meu e-mail");
+    await screen.findByLabelText("Código do e-mail");
+    digitar("Código do e-mail", "482913");
+    await clicarAceso("Fazer o pedido");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Código errado ou vencido.");
+    await clicarAceso("Fazer o pedido");
+    expect(await screen.findByText("O pedido está em espera")).toBeInTheDocument();
+    expect(screen.getByText(/Volte a partir de/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mandar o código ao meu e-mail" })).toBeNull();
+    expect(pronto).not.toHaveBeenCalled();
+  });
+
+  it("espera acabou: prova o e-mail de novo e entra", async () => {
+    m.saida.mockResolvedValue({ serve: true, pedido: { libera_em: LIBERA, pronta: true } });
+    m.sair.mockResolvedValue({ ok: true, entrou: true });
+    await chegar();
+    await screen.findByText("A espera acabou");
+    await clicarAceso("Mandar o código ao meu e-mail");
+    await screen.findByLabelText("Código do e-mail");
+    digitar("Código do e-mail", "482913");
+    await clicarAceso("Entrar");
+    await waitFor(() => expect(pronto).toHaveBeenCalledTimes(1));
+    expect(m.sair).toHaveBeenCalledWith({ data: { codigo: "482913" } });
+  });
+
+  it("conta com papel vai para a recuperação; falha ao consultar tem como tentar de novo", async () => {
+    m.saida.mockRejectedValueOnce(new Error("x")).mockResolvedValue({ serve: false, pedido: null });
+    await chegar();
+    await screen.findByRole("alert");
+    clicar("Tentar de novo");
+    expect(await screen.findByRole("link", { name: "Recuperar a conta" })).toHaveAttribute(
+      "href",
+      "/auth/recuperar-conta",
+    );
+    clicar("Voltar");
+    expect(await screen.findByLabelText("Código")).toBeInTheDocument();
+  });
+
+  it("quem usa o código por e-mail não vê esta saída", async () => {
+    m.situacao.mockResolvedValue({ falta: true, fator: "email", email: "do***@x.com" });
+    abrir();
+    await screen.findByLabelText("Código");
+    expect(screen.queryByRole("button", { name: "Perdi o aplicativo e os códigos" })).toBeNull();
   });
 });

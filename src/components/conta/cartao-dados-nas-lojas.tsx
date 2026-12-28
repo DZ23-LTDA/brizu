@@ -6,6 +6,7 @@
  */
 import { useServerFn } from "@tanstack/react-start";
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -28,6 +29,7 @@ import {
   type LojaDoTitular,
   type PedidoResumo,
 } from "@/lib/lgpd/pedidos.functions";
+import { COMO_CONFIRMAR } from "@/lib/conta/pedido-do-numero";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { dataCurta } from "@/lib/lgpd/datas";
 import { prazoDosRegistrosTecnicos } from "@/lib/lgpd/prazos.functions";
@@ -52,6 +54,7 @@ export function CartaoDadosNasLojas() {
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [confirmar, setConfirmar] = useState<LojaDoTitular | null>(null);
   const [lendoPrazo, setLendoPrazo] = useState(false);
+  const [semAparelho, setSemAparelho] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     setEstado({ tipo: "carregando" });
@@ -84,8 +87,13 @@ export function CartaoDadosNasLojas() {
     setConfirmar(null);
     if (!loja.ficha_id) return;
     setOcupado(chave(loja));
+    setSemAparelho(null);
     try {
       const r = await pedir({ data: { fichaId: loja.ficha_id } });
+      if (r.resultado === "confirme_o_aparelho") {
+        setSemAparelho(chave(loja));
+        return;
+      }
       if (r.resultado === "limite") {
         toast.error("Você fez muitos pedidos hoje. Tente de novo amanhã.");
       } else if (r.resultado === "ja_aberto") {
@@ -235,6 +243,15 @@ export function CartaoDadosNasLojas() {
                     >
                       Pedir para apagar meus dados nesta loja
                     </Button>
+                  )}
+                  {semAparelho === chave(loja) && (
+                    <p role="alert">
+                      Confirme este aparelho para pedir a exclusão. {COMO_CONFIRMAR} Não consegue?{" "}
+                      <Link to="/contato" className="underline">
+                        Fale com o Brizu
+                      </Link>
+                      .
+                    </p>
                   )}
                 </li>
               );

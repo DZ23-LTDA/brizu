@@ -246,6 +246,26 @@ describe("a conferência da plataforma", () => {
     );
   });
 
+  it("junta os pedidos da mesma conta, marca muitos e mostra o da pessoa no meio", async () => {
+    com({});
+    cleanup();
+    respostas.brizu_resgates_da_plataforma = [
+      ...Array.from({ length: 5 }, (_, i) => ({
+        ...resgate,
+        id: `e${i}`,
+        email_novo: `estranho${i}@x.com`,
+      })),
+      { ...resgate, id: "v", email_novo: "vitima@x.com" },
+      { ...resgate, id: "o", informado: "outra@x.com" },
+    ];
+    abrir(Plataforma);
+    const grupo = (await screen.findByText("velha@x.com: 6 pedidos")).closest("details")!;
+    expect(within(grupo).getByText("Muitos pedidos")).toBeInTheDocument();
+    expect(within(grupo).getByText(/vitima@x\.com/)).toBeInTheDocument();
+    expect(within(grupo).queryByText(/outra@x\.com/)).toBeNull();
+    expect(screen.getAllByText("Muitos pedidos")).toHaveLength(1);
+  });
+
   it("trocar a conta escolhida recomeça a conferência", async () => {
     com({ candidatas: [candidata, { ...candidata, id: "c2", nome: "Bia" }] });
     fireEvent.click(await screen.findByRole("radio", { name: /Ana/ }));

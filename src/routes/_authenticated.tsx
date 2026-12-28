@@ -7,6 +7,7 @@ import { AceiteDosTermos } from "@/components/conta/aceite-dos-termos";
 import { ConfirmeQueEVoce } from "@/components/conta/confirme-que-e-voce";
 import { FaixaDeResgate } from "@/components/conta/faixa-de-resgate";
 import { FaixaDoAparelho } from "@/components/conta/faixa-do-aparelho";
+import { FaixaDaSaida } from "@/components/conta/faixa-da-saida";
 import { FaixaDoNumero } from "@/components/conta/faixa-do-numero";
 import { useAparelhoApresentado } from "@/hooks/use-aparelho-apresentado";
 import { useUserContexts } from "@/hooks/use-contexts";
@@ -64,6 +65,7 @@ function AuthenticatedLayout() {
       <FaixaDeResgate userId={user.id} />
       <FaixaDoNumero userId={user.id} />
       <FaixaDoAparelho userId={user.id} />
+      <FaixaDaSaida userId={user.id} />
       <AceiteDosTermos
         userId={user.id}
         lojas={

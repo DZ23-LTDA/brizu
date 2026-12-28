@@ -128,11 +128,11 @@ BEGIN
   -- a sessão dela, aberta há meses e só renovada, conta como sinal
   UPDATE private.brizu_aparelhos SET visto_em = now() - interval '200 days' WHERE user_id = v_wa AND provado_em IS NOT NULL;
   IF public.brizu_liberar_pelo_numero(v_wa, dele, 'email') IS DISTINCT FROM '{"a_confirmar": true}' THEN RAISE EXCEPTION 'ATAQUE: e-mail com a sessão dela em uso'; END IF;
-  -- sem sinal dela há 90 dias: o e-mail entra na espera de 7 dias, e a exclusão continua fechada
+  -- nem sem sinal dela há 90 dias (20261124003538)
   BEGIN
     UPDATE auth.sessions SET updated_at = now() - interval '200 days' WHERE id::text = s_dela;
     IF public.brizu_liberar_pelo_numero(v_wa, dele, 'exclusao') IS DISTINCT FROM '{"a_confirmar": true}' THEN RAISE EXCEPTION 'ATAQUE: sem sinal dela, exclui a conta'; END IF;
-    IF (public.brizu_liberar_pelo_numero(v_wa, dele, 'email') ->> 'libera_em')::timestamptz IS DISTINCT FROM now() + interval '7 days' THEN RAISE EXCEPTION 'o e-mail não entrou na espera'; END IF;
+    IF public.brizu_liberar_pelo_numero(v_wa, dele, 'email') IS DISTINCT FROM '{"a_confirmar": true}' THEN RAISE EXCEPTION 'ATAQUE: sem sinal dela, pôs e-mail'; END IF;
     RAISE EXCEPTION USING ERRCODE = 'P0098';
   EXCEPTION WHEN SQLSTATE 'P0098' THEN NULL;
   END;

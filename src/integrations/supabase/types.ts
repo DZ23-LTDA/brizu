@@ -17372,6 +17372,11 @@ export type Database = {
         Returns: number | null
       }
       brizu_desligar_segundo_fator_perdido: { Args: { _user_id: string; _sessao: string }; Returns: boolean }
+      brizu_recusa_do_segundo_fator: { Args: { _user_id: string }; Returns: string }
+      brizu_saida_do_segundo_fator: { Args: { _user_id: string }; Returns: Json }
+      brizu_pedir_saida_do_segundo_fator: { Args: { _user_id: string; _sessao: string }; Returns: Json }
+      brizu_concluir_saida_do_segundo_fator: { Args: { _user_id: string; _sessao: string }; Returns: boolean }
+      brizu_cancelar_saida_do_segundo_fator: { Args: { _user_id: string; _provou_email: boolean }; Returns: string }
       brizu_conta_do_whatsapp: { Args: { _fone: string }; Returns: string }
       brizu_pedir_email_da_conta: {
         Args: { _user_id: string; _email: string; _codigo_hash: string }
@@ -19687,7 +19692,7 @@ export type Database = {
       lgpd_listar_pedidos_plataforma: { Args: { _ator_id: string }; Returns: Json }
       lgpd_meus_pedidos: { Args: { _user_id: string }; Returns: Json }
       lgpd_pedir_exclusao_na_loja: {
-        Args: { _client_id: string; _user_id: string }
+        Args: { _client_id: string; _sessao: string; _user_id: string }
         Returns: Json
       }
       lgpd_prazo_aprovado: { Args: { _categoria: string }; Returns: number }

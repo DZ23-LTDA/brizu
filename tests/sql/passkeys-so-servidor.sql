@@ -54,8 +54,8 @@ DECLARE
   v_outra uuid := gen_random_uuid();
   v_pk uuid;
 BEGIN
-  INSERT INTO auth.users (id, email)
-  SELECT u, 'prova-passkey-' || u || '@teste.invalid' FROM unnest(ARRAY[v_dona, v_outra]) AS u;
+  INSERT INTO auth.users (id, email, email_confirmed_at)
+  SELECT u, 'prova-passkey-' || u || '@teste.invalid', now() FROM unnest(ARRAY[v_dona, v_outra]) AS u;
   INSERT INTO public.user_passkeys (user_id, credential_id, public_key, device_name)
   VALUES (v_dona, 'cred-prova-' || v_dona, 'chave-da-dona', 'iPhone da dona')
   RETURNING id INTO v_pk;

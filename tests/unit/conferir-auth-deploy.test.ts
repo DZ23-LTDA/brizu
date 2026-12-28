@@ -85,6 +85,11 @@ describe("pré-checagem da confirmação automática do Auth", () => {
     }
   });
 
+  it("o vínculo manual de identidades é conferido no painel: o settings não o mostra", () => {
+    expect(roteiro).toMatch(/Allow manual linking[^\n]*DESLIGADO/);
+    expect(script).toContain("Allow manual linking");
+  });
+
   it("as variáveis documentam o JWT de 600 s e o autoconfirm desligado", () => {
     expect(variaveis).toMatch(/GOTRUE_JWT_EXP[^\n]*600/);
     expect(variaveis).toMatch(/autoconfirm/i);

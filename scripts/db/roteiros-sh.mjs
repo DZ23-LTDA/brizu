@@ -58,6 +58,11 @@ export const SH_PERMITIDOS = new Map([
     "tests/sql/resgate-concorrencia.sh",
     "ok: cancelar e trocar nunca passam os dois; duas confirmações juntas valem uma",
   ],
+  // o pedido para entrar sem o aplicativo, e a senha, o e-mail ou o telefone no mesmo instante (20261124003538)
+  [
+    "tests/sql/saida-do-fator-concorrencia.sh",
+    "ok: nada muda na conta no instante do pedido, e concluir e cancelar juntos valem um só",
+  ],
   // dois "este e-mail não é meu", e a entrada no mesmo instante (20261124003447)
   [
     "tests/sql/segunda-barreira-concorrencia.sh",

@@ -209,6 +209,16 @@ async function podeCadastrar(
         "Para criar uma chave de acesso, sua conta precisa de um e-mail confirmado: é para ele que enviamos o código.",
     };
   }
+  // conta que um aparelho a confirmar ainda divide com a pessoa: o banco recusaria a chave no fim (20261124003538)
+  const recusa = await supabaseAdmin.rpc("brizu_recusa_do_segundo_fator", { _user_id: userId });
+  if (recusa.error) return { resultado: "erro", mensagem: MSG_TENTE_DE_NOVO };
+  if (recusa.data) {
+    return {
+      resultado: "erro",
+      mensagem:
+        "O e-mail desta conta entrou por um aparelho que ninguém confirmou. Para criar uma chave de acesso, fale com o Brizu.",
+    };
+  }
   return { email };
 }
 

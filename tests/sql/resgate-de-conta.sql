@@ -105,9 +105,10 @@ BEGIN
     IF public.brizu_confirmar_pedido_de_resgate(v_p, 'errado') THEN RAISE EXCEPTION 'aceitou código errado'; END IF;
   END LOOP;
   IF public.brizu_confirmar_pedido_de_resgate(v_p, 'certo') THEN RAISE EXCEPTION 'aceitou o código depois de cinco erros'; END IF;
-  FOR v_n IN 1..5 LOOP PERFORM public.brizu_abrir_pedido_de_resgate(gen_random_uuid(), 'cheio@teste.invalid', 'Loja', 'cheio' || v_n || '@teste.invalid', '11987654321', 'h'); END LOOP;
-  IF public.brizu_abrir_pedido_de_resgate(gen_random_uuid(), 'CHEIO@teste.invalid ', 'Loja', 'cheio6@teste.invalid', '11987654321', 'h') THEN
-    RAISE EXCEPTION 'passou do limite por conta informada';
+  -- o limite é da caixa de e-mail, não da conta informada (20261124003538)
+  FOR v_n IN 1..5 LOOP PERFORM public.brizu_abrir_pedido_de_resgate(gen_random_uuid(), 'cheio' || v_n || '@teste.invalid', 'Loja', 'cheio@teste.invalid', '11987654321', 'h'); END LOOP;
+  IF public.brizu_abrir_pedido_de_resgate(gen_random_uuid(), 'cheio6@teste.invalid', 'Loja', 'CHEIO@teste.invalid ', '11987654321', 'h') THEN
+    RAISE EXCEPTION 'passou do limite por caixa de e-mail';
   END IF;
   v_p := pg_temp.pedido(v_velho, 'novo-dona@teste.invalid');
 
@@ -399,7 +400,10 @@ BEGIN
   UPDATE auth.users SET last_sign_in_at = now() + interval '1 minute' WHERE id = v_wa;
   IF private.brizu_resgate_sem_espera(v_wa) THEN RAISE EXCEPTION 'conta usada depois de guardada ficou sem espera'; END IF;
   UPDATE auth.users SET last_sign_in_at = NULL WHERE id = v_wa;
+  -- de antes da 20261124003538, que hoje recusaria
+  SET LOCAL session_replication_role = replica;
   INSERT INTO public.user_passkeys (user_id, credential_id, public_key) VALUES (v_wa, 'chave-da-guardada', 'k');
+  SET LOCAL session_replication_role = origin;
   IF private.brizu_resgate_sem_espera(v_wa) THEN RAISE EXCEPTION 'conta guardada com chave de acesso ficou sem espera'; END IF;
   DELETE FROM public.user_passkeys WHERE user_id = v_wa;
   -- com uma pessoa só na plataforma também são 7 dias, e ela não confirma a si mesma

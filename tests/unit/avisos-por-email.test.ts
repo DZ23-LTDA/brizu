@@ -165,3 +165,24 @@ describe("envio", () => {
     await expect(enviarAvisosPendentes()).resolves.toMatchObject({ enviados: 1, depois: 1 });
   });
 });
+
+it("pedido para entrar sem o aplicativo: diz a data, como voltar e como cancelar", () => {
+  const aviso = montarAviso("conta.saida_do_fator", {
+    passo: "pedida",
+    libera_em: "2027-01-04T15:00:00Z",
+  })!;
+  expect(aviso.text).toContain("às 12:00 (horário de Brasília)");
+  expect(aviso.text).toContain("Perdi o aplicativo e os códigos");
+  expect(aviso.text).toContain("Cancelar o pedido");
+  expect(aviso.text).toContain("a conta não troca de e-mail, senha nem telefone");
+  expect(montarAviso("conta.saida_do_fator", {})).toBeNull();
+  expect(montarAviso("conta.saida_do_fator", { passo: "pedida" })).toBeNull();
+});
+
+it("saída cancelada e concluída: dizem o que mudou e com quem falar", () => {
+  const cancelada = montarAviso("conta.saida_do_fator", { passo: "cancelada" })!;
+  expect(cancelada.text).toContain("Se não foi você quem cancelou");
+  const concluida = montarAviso("conta.saida_do_fator", { passo: "concluida" })!;
+  expect(concluida.subject).toContain("aplicativo autenticador saiu");
+  for (const a of [cancelada, concluida]) expect(a.text).toContain("/contato");
+});

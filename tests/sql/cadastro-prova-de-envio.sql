@@ -150,8 +150,11 @@ BEGIN
   VALUES ('prova-envio-antes-' || v_tag, v_fone::text, false, now() - interval '1 hour', now() - interval '1 hour', v_sess_antes),
          ('prova-envio-igual-' || v_tag, v_fone::text, false, now(), now(), v_sess_igual),
          ('prova-envio-orfao-' || v_tag, v_fone::text, false, now() - interval '1 hour', now() - interval '1 hour', NULL);
+  -- fator de antes da 20261124003538, que hoje o banco recusaria
+  SET LOCAL session_replication_role = replica;
   INSERT INTO auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
   VALUES (v_fator, v_fone, 'prova-' || v_tag, 'totp', 'verified', now() - interval '1 hour', now() - interval '1 hour');
+  SET LOCAL session_replication_role = origin;
   INSERT INTO auth.identities (provider_id, user_id, identity_data, provider, created_at, updated_at)
   VALUES ('google-' || v_tag, v_fone, jsonb_build_object('sub', 'google-' || v_tag), 'google', now() - interval '1 hour', now() - interval '1 hour'),
          (v_fone::text, v_fone, jsonb_build_object('sub', v_fone::text, 'phone', '5511988881311'), 'phone', now() - interval '1 hour', now() - interval '1 hour');
@@ -242,8 +245,10 @@ BEGIN
   VALUES (v_sess_troca, v_marca, now() - interval '1 hour', now() - interval '1 hour');
   INSERT INTO auth.refresh_tokens (token, user_id, revoked, created_at, updated_at, session_id)
   VALUES ('prova-envio-troca-' || v_tag, v_marca::text, false, now() - interval '1 hour', now() - interval '1 hour', v_sess_troca);
+  SET LOCAL session_replication_role = replica;
   INSERT INTO auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at)
   VALUES (v_fator_troca, v_marca, 'troca-' || v_tag, 'totp', 'verified', now() - interval '1 hour', now() - interval '1 hour');
+  SET LOCAL session_replication_role = origin;
   INSERT INTO auth.identities (provider_id, user_id, identity_data, provider, created_at, updated_at)
   VALUES ('google-troca-' || v_tag, v_marca, jsonb_build_object('sub', 'google-troca-' || v_tag), 'google',
           now() - interval '1 hour', now() - interval '1 hour');

@@ -271,8 +271,8 @@ END $$;
 -- o titular pede nas duas lojas
 DO $$
 BEGIN
-  PERFORM pg_temp.confere(pg_temp.srv(format('SELECT public.lgpd_pedir_exclusao_na_loja(%L, %L)->>''situacao''', pg_temp.id('t'), pg_temp.id('f1'))) = 'criado', 'pedido na loja 1');
-  PERFORM pg_temp.confere(pg_temp.srv(format('SELECT public.lgpd_pedir_exclusao_na_loja(%L, %L)->>''situacao''', pg_temp.id('t'), pg_temp.id('f2'))) = 'criado', 'pedido na loja 2');
+  PERFORM pg_temp.confere(pg_temp.srv(format('SELECT public.lgpd_pedir_exclusao_na_loja(%L, %L, NULL)->>''situacao''', pg_temp.id('t'), pg_temp.id('f1'))) = 'criado', 'pedido na loja 1');
+  PERFORM pg_temp.confere(pg_temp.srv(format('SELECT public.lgpd_pedir_exclusao_na_loja(%L, %L, NULL)->>''situacao''', pg_temp.id('t'), pg_temp.id('f2'))) = 'criado', 'pedido na loja 2');
   INSERT INTO ids SELECT 'pedido1', id FROM public.lgpd_pedidos_titular WHERE client_id = pg_temp.id('f1') AND status = 'aberto';
   INSERT INTO ids SELECT 'pedido2', id FROM public.lgpd_pedidos_titular WHERE client_id = pg_temp.id('f2') AND status = 'aberto';
 END $$;

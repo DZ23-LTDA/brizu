@@ -36,7 +36,7 @@ export function NaoFuiEu(props: {
     <ConfirmarAcao
       {...props}
       titulo="Tirar o número da conta?"
-      descricao="Se não foi você, alguém está com o seu número. Ele sai da conta na hora, e os outros aparelhos e as chaves de acesso também. Este aparelho continua dentro: ponha um e-mail e uma senha em seguida, porque o WhatsApp não abre mais esta conta."
+      descricao="Se não foi você, alguém está com o seu número. Ele sai da conta na hora, e os outros aparelhos também. As chaves de acesso e o segundo fator criados desde que o outro aparelho chegou podem cair; os de antes ficam. Este aparelho continua dentro: ponha um e-mail e uma senha em seguida, porque o WhatsApp não abre mais esta conta."
       rotuloConfirmar="Tirar o número"
       rotuloCancelar="Voltar"
     />

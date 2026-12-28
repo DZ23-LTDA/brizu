@@ -70,6 +70,15 @@ describe("mensagemDeErroParaTela", () => {
       expect(mensagemDeErroParaTela(c, "Não deu para salvar.")).toBe("Não deu para salvar.");
   });
 
+  it("conta travada pela recuperação ou pela espera sem o aplicativo diz como sair", () => {
+    expect(mensagemDeErroParaTela({ code: "42501", message: "resgate_em_andamento" })).toMatch(
+      /recuperação de conta em andamento/,
+    );
+    expect(
+      mensagemDeErroParaTela({ code: "42501", message: "saida_do_fator_em_andamento" }),
+    ).toMatch(/sem o aplicativo autenticador.*cancele/);
+  });
+
   it("sem texto, devolve o padrão", () => {
     expect(mensagemDeErroParaTela(null)).toBe(ERRO_PADRAO);
     expect(mensagemDeErroParaTela(undefined, "x")).toBe("x");

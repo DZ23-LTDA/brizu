@@ -75,11 +75,22 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe("cartão Segundo fator", () => {
-  it("conta sem e-mail verdadeiro não vê o cartão", () => {
+  it("conta sem e-mail verdadeiro lê o que falta, sem botão", () => {
     m.usuario = conta({ email: "5511999999999@dz23.local" });
-    const { container } = render(<CartaoSegundoFator />);
-    expect(container).toBeEmptyDOMElement();
+    render(<CartaoSegundoFator />);
+    expect(
+      screen.getByText("Para usar o segundo fator, confirme antes um e-mail."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
     expect(m.meu).not.toHaveBeenCalled();
+  });
+
+  it("conta que o banco recusa: mostra o motivo e não oferece ligar", async () => {
+    m.meu.mockResolvedValue({ fator: "nenhum", recusa: "Outro aparelho…", codigosRestantes: 0 });
+    render(<CartaoSegundoFator />);
+    expect(await screen.findByText("Outro aparelho…")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Usar aplicativo autenticador" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Receber código por e-mail" })).toBeNull();
   });
 
   it("desligado: aplicativo ou e-mail; pelo e-mail pede o código antes de ligar", async () => {
