@@ -1,6 +1,7 @@
 #!/bin/sh
 # 1.274 (20261124003535): com o descarte aberto numa sessão, a fila continua reivindicando o que está pendente.
 # Só em banco descartável. Rodar: sh tests/sql/filas-prazo-concorrencia.sh
+# Limpeza de execução morta: o mesmo comando com --limpar
 set -eu
 . "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
 CT=$(alvo_do_banco) || exit 2
@@ -12,6 +13,7 @@ limpar() {
           delete from public.shops where id='$LOJA' and slug='conc-filas-prazo';
           delete from auth.users where id='$LOJA' and email='conc-3535@teste.invalid';" >/dev/null
 }
+if [ "${1:-}" = "--limpar" ]; then limpar; exit 0; fi
 trap limpar EXIT
 limpar
 $DB -c "SET session_replication_role = replica;
