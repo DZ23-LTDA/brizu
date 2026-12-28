@@ -220,3 +220,35 @@ export async function encaminharParaEquipe(
   // sem a marca no Atendimento, quem chamou não promete a equipe
   return marcou;
 }
+
+/**
+ * Como `encaminharParaEquipe`, mas diz se outra mensagem já tinha chamado a equipe: de duas ao mesmo
+ * tempo, só uma recebe "marcou". A conferência e a marca são o mesmo comando no banco.
+ */
+export async function encaminharUmaVez(
+  shopId: string,
+  conversaId: string,
+  motivo: string,
+): Promise<"marcou" | "ja_estava" | "falhou"> {
+  let desfecho: "marcou" | "ja_estava" | "falhou" = "falhou";
+  try {
+    const { data, error } = await supabaseAdmin
+      .from("whatsapp_conversations")
+      .update({ human_requested: true, human_requested_at: new Date().toISOString() })
+      .eq("id", conversaId)
+      .eq("shop_id", shopId)
+      .eq("human_requested", false)
+      .select("id")
+      .maybeSingle();
+    if (!error) desfecho = data ? "marcou" : "ja_estava";
+  } catch {
+    // fica "falhou": quem chamou não promete a equipe
+  }
+  logger.info("[ficha-pelo-whatsapp] atendimento passado para a equipe", {
+    shopId,
+    conversaId,
+    motivo,
+    desfecho,
+  });
+  return desfecho;
+}

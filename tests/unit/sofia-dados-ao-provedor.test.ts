@@ -12,8 +12,12 @@ const estado = vi.hoisted(() => ({
   /** Baldes do rate_limit_check: chave -> contagem. */
   baldes: new Map<string, number>(),
   contadorFora: false,
+  /** Ferramenta que o "modelo" chama antes de responder. */
+  usarFerramenta: null as string | null,
+  depoisDeLerAConversa: null as null | (() => void),
   resposta: "Certo!" as string | ((pedido: Record<string, unknown>) => string),
   transcrever: vi.fn(async () => "quero marcar um corte"),
+  baixar: vi.fn(),
 }));
 
 // horários que podem ser de quem usava o número antes (3278): o que o teste puser aqui some
@@ -35,6 +39,8 @@ vi.mock("ai", async (original) => ({
   ...(await original<typeof import("ai")>()),
   generateText: vi.fn(async (pedido: Record<string, unknown>) => {
     estado.pedidos.push(pedido);
+    const ferramentas = pedido.tools as Record<string, { execute(a: unknown): unknown }>;
+    if (estado.usarFerramenta) await ferramentas[estado.usarFerramenta]!.execute({});
     const { resposta } = estado;
     const text = typeof resposta === "function" ? resposta(pedido) : resposta;
     return { text, steps: [], toolResults: [], finishReason: "stop" };
@@ -48,7 +54,10 @@ vi.mock("@/lib/atendimento/evolution.server", async (original) => ({
   }),
 }));
 
-vi.mock("@/lib/atendimento/stt.server", () => ({ transcribeWhatsAppAudio: estado.transcrever }));
+vi.mock("@/lib/atendimento/stt.server", () => ({
+  transcribeWhatsAppAudio: estado.transcrever,
+  baixarMidiaDoWhatsApp: estado.baixar,
+}));
 
 // a regra telefone → ficha é do banco (o simulador não faz rpc().maybeSingle)
 vi.mock("@/lib/atendimento/ficha-pelo-whatsapp.server", async (original) => ({
@@ -159,10 +168,13 @@ function montar(
     {
       rpc: {
         brizu_recurso_liberado: () => ({ data: true, error: null }),
-        brizu_fichas_a_conferir: () => ({
-          data: paradaDesde ? [{ client_id: "ficha-1", desde: paradaDesde }] : [],
-          error: null,
-        }),
+        brizu_fichas_a_conferir: () => {
+          estado.depoisDeLerAConversa?.();
+          return {
+            data: paradaDesde ? [{ client_id: "ficha-1", desde: paradaDesde }] : [],
+            error: null,
+          };
+        },
         rate_limit_check: (args) => {
           if (estado.contadorFora) return { data: null, error: { message: "fora do ar" } };
           const { _key, _limit } = args as { _key: string; _limit: number };
@@ -192,7 +204,10 @@ beforeEach(() => {
   estado.baldes.clear();
   estado.contadorFora = false;
   estado.resposta = "Certo!";
+  estado.usarFerramenta = null;
+  estado.depoisDeLerAConversa = null;
   estado.transcrever.mockClear();
+  estado.baixar.mockClear();
 });
 
 describe("o que vai ao provedor de IA", () => {
@@ -338,6 +353,124 @@ describe("o que vai ao provedor de IA", () => {
       (c) => c.tabela === "whatsapp_conversations" && c.operacao === "update",
     );
     expect(marcacao).toBeTruthy();
+  });
+});
+
+describe("foto e vídeo do cliente não vão à IA", () => {
+  const LOJA = { whatsapp_instance_name: "dz23_loja1" };
+  const conversaNoBanco = () => estado.sb!.tabelas.whatsapp_conversations![0]!;
+  const montarComArquivo = (mensagens: Msg[]) => {
+    montar(mensagens, LOJA);
+    estado.sb!.tabelas.whatsapp_messages!.forEach((m, i) => (m.external_id = `ext-${i}`));
+  };
+  /** Todo conteúdo do pedido é texto puro: nem parte de imagem, nem arquivo, nem endereço de dado. */
+  const soTexto = (pedido: Record<string, unknown>) => {
+    const { messages, system } = pedido as {
+      system: string;
+      messages: Array<{ role: string; content: unknown }>;
+    };
+    for (const m of messages) expect(typeof m.content).toBe("string");
+    expect(JSON.stringify({ system, messages })).not.toMatch(/data:[a-z]|base64|image\/|video\//);
+    return messages.map((m) => m.content as string);
+  };
+
+  it.each([
+    ["image", "[imagem]", "Recebi sua foto. Vou chamar alguém da equipe para ver."],
+    ["image", "", "Recebi sua foto. Vou chamar alguém da equipe para ver."],
+    ["video", "[vídeo]", "Recebi seu vídeo. Vou chamar alguém da equipe para ver."],
+  ])(
+    "%s sem legenda (%j): não chama a IA nem baixa, e a equipe assume",
+    async (tipo, body, frase) => {
+      montarComArquivo([{ body, media_type: tipo }]);
+      const r = await sofiaBarberReply("loja-1", "conv-1");
+      expect(r).toMatchObject({ ok: true, text: frase });
+      expect(estado.enviados).toEqual([frase]);
+      expect(estado.pedidos).toHaveLength(0);
+      expect(estado.baixar).not.toHaveBeenCalled();
+      expect(conversaNoBanco().human_requested).toBe(true);
+    },
+  );
+
+  it.each(["image", "video"])("%s com texto: a Sofia responde ao texto, sem ver", async (tipo) => {
+    montarComArquivo([{ body: "quero um corte sábado às 10h", media_type: tipo }]);
+    await sofiaBarberReply("loja-1", "conv-1");
+    expect(estado.pedidos).toHaveLength(1);
+    const [conteudo] = soTexto(estado.pedidos[0]!);
+    expect(conteudo).toContain("quero um corte sábado às 10h");
+    expect(conteudo).toMatch(/\(mandou (uma foto|um vídeo)\)$/);
+    expect(estado.pedidos[0]!.system).toContain("NÃO consegue ver");
+    expect(estado.baixar).not.toHaveBeenCalled();
+    expect(estado.enviados).toEqual(["Certo!"]);
+    expect(conversaNoBanco().human_requested).toBe(false);
+  });
+
+  it("o pedido depende da foto: a equipe é chamada e a frase é a nossa, não a do modelo", async () => {
+    montarComArquivo([{ body: "consegue fazer igual?", media_type: "image" }]);
+    estado.usarFerramenta = "chamar_equipe_para_ver";
+    estado.resposta = "Claro, esse corte fica ótimo!";
+    await sofiaBarberReply("loja-1", "conv-1");
+    expect(estado.enviados).toEqual(["Recebi sua foto. Vou chamar alguém da equipe para ver."]);
+    expect(conversaNoBanco().human_requested).toBe(true);
+  });
+
+  it("chama a equipe mesmo que o modelo não escreva nada depois", async () => {
+    montarComArquivo([{ body: "quanto fica isso?", media_type: "video" }]);
+    estado.usarFerramenta = "chamar_equipe_para_ver";
+    estado.resposta = "";
+    await sofiaBarberReply("loja-1", "conv-1");
+    expect(estado.enviados).toEqual(["Recebi seu vídeo. Vou chamar alguém da equipe para ver."]);
+  });
+
+  it("a foto de antes também fica fora: vai só a nota de que ela existe", async () => {
+    montarComArquivo([{ body: "[imagem]", media_type: "image" }, { body: "quero marcar amanhã" }]);
+    await sofiaBarberReply("loja-1", "conv-1");
+    expect(soTexto(estado.pedidos[0]!)[0]).toBe("(mandou uma foto)");
+    expect(estado.baixar).not.toHaveBeenCalled();
+  });
+
+  it("sem foto nem vídeo, a ferramenta e a regra não existem", async () => {
+    montar(conversa);
+    await sofiaBarberReply("loja-1", "conv-1");
+    expect(estado.pedidos[0]!.tools).not.toHaveProperty("chamar_equipe_para_ver");
+    expect(estado.pedidos[0]!.system).not.toContain("NÃO consegue ver");
+  });
+
+  it("outra foto chamou a equipe enquanto esta era lida: não avisa de novo", async () => {
+    montarComArquivo([{ body: "[imagem]", media_type: "image" }]);
+    estado.depoisDeLerAConversa = () => {
+      conversaNoBanco().human_requested = true;
+    };
+    const r = await sofiaBarberReply("loja-1", "conv-1");
+    expect(r).toMatchObject({ ok: false, skipped: "human_requested" });
+    expect(estado.enviados).toHaveLength(0);
+  });
+
+  it("a marca falhou: não promete a equipe", async () => {
+    montar([{ body: "[imagem]", media_type: "image" }], LOJA, {
+      "whatsapp_conversations.update": { message: "fora do ar" },
+    });
+    await sofiaBarberReply("loja-1", "conv-1");
+    expect(estado.enviados[0]).not.toContain("equipe");
+    expect(estado.pedidos).toHaveLength(0);
+  });
+
+  it("nenhum código da Sofia baixa arquivo do cliente nem monta imagem para o modelo", () => {
+    const fontes = Object.entries(
+      import.meta.glob<string>(["/src/lib/sofia/**/*.ts", "/src/routes/api/**/*.ts"], {
+        query: "?raw",
+        import: "default",
+        eager: true,
+      }),
+    );
+    expect(fontes.length).toBeGreaterThan(30);
+    const culpados = fontes
+      .filter(([, texto]) =>
+        /baixarMidiaDoWhatsApp|getBase64FromMediaMessage|type: "(image|file|image_url|video_url)"/.test(
+          texto,
+        ),
+      )
+      .map(([arquivo]) => arquivo);
+    expect(culpados).toEqual([]);
   });
 });
 

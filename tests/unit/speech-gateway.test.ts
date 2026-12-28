@@ -1,8 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  fetchWhatsAppMediaBase64,
-  transcribeAudioBase64,
-} from "../../src/lib/atendimento/stt.server";
+import { baixarMidiaDoWhatsApp, transcribeAudioBase64 } from "../../src/lib/atendimento/stt.server";
 import { generateSpeechBase64 } from "../../src/lib/atendimento/tts.server";
 
 const originalEnv = { ...process.env };
@@ -109,7 +106,7 @@ describe("Sofia local speech gateway", () => {
     );
 
     await transcribeAudioBase64(btoa("audio"), "audio/ogg");
-    await fetchWhatsAppMediaBase64("conexao", { id: "m-1" });
+    await baixarMidiaDoWhatsApp("conexao", { id: "m-1" }, "audio/ogg");
     await generateSpeechBase64("Resposta");
     const tudo = JSON.stringify(linhas);
     for (const codigo of [

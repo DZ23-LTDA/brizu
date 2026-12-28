@@ -64,12 +64,20 @@ import {
 } from "./sofia-apresentacao";
 import { buildGroundedServiceCatalogReply, looksLikeServiceCatalogIntent } from "./sofia-grounding";
 import { ramosDaEmpresa } from "../loja/ramos";
+import {
+  REGRA_DA_MIDIA,
+  legendaDe,
+  midiaDoCliente,
+  notaDaMidia,
+  respostaDaMidia,
+} from "./sofia-foto-recebida";
 import { textoBaseDaSofia } from "./sofia-texto-base";
 import { textoDoExpediente } from "@/lib/agenda/expediente/texto-do-expediente";
 import {
   MENSAGEM_ENCAMINHADO_PARA_EQUIPE,
   MENSAGEM_TENTE_DE_NOVO,
   encaminharParaEquipe,
+  encaminharUmaVez,
   fichaPeloWhatsApp,
   vinculoQueVale,
 } from "../atendimento/ficha-pelo-whatsapp.server";
@@ -531,6 +539,12 @@ export async function sofiaBarberReply(
   const aviso = avisoDoFuso(now, fuso);
   // código sorteado por resposta: o texto de fora não tem como forjar a marca
   const codigo = novoCodigo();
+  /** a foto ou o vídeo mais recente do cliente, se houver */
+  const midiaNaConversa =
+    msgs
+      .map(midiaDoCliente)
+      .filter((m) => m !== null)
+      .at(-1) ?? null;
   const systemPrompt = textoBaseDaSofia(s.ai_system_prompt, s.ramos, fuso, {
     SHOP_NAME: nomeEmLinha(s.name),
     SERVICES: comoDado(codigo, servicesText),
@@ -545,6 +559,7 @@ export async function sofiaBarberReply(
     REGRAS_DE_APRESENTACAO,
     REGRA_DA_CONFIRMACAO,
     regraDoDadoDeFora(codigo),
+    midiaNaConversa ? REGRA_DA_MIDIA : "",
     aviso &&
       `\n- Ao oferecer, confirmar ou remarcar um horário, escreva${aviso} depois da hora; numa lista de horários, uma vez só, no fim.`,
   );
@@ -554,56 +569,15 @@ export async function sofiaBarberReply(
   const nomeDaFicha = (await fichaPeloWhatsApp(shopId, c.phone)).ficha?.name;
   const semDados = (texto: string) => semIdentidade(texto, [c.contact_name, nomeDaFicha], c.phone);
 
-  // Multimodal: só imagem segue para o modelo visual. Documento não vai ao
-  // provedor: já foi passado para a equipe acima (F27-4C).
-  type ContentPart =
-    | { type: "text"; text: string }
-    | { type: "image"; image: string; mediaType?: string };
-
   const lastMsg = msgs[msgs.length - 1];
-  let multimodalLast: ContentPart[] | null = null;
-  if (
-    lastMsg?.direction === "inbound" &&
-    lastMsg.media_type === "image" &&
-    lastMsg.external_id &&
-    instancia
-  ) {
-    try {
-      const { fetchWhatsAppMediaBase64 } = await import("../atendimento/stt.server");
-      const media = await fetchWhatsAppMediaBase64(
-        instancia,
-        { id: lastMsg.external_id, remoteJid: `${c.phone}@s.whatsapp.net`, fromMe: false },
-        "image/jpeg",
-      );
-      if (media) {
-        const captionText = stripAudioPrefix(lastMsg.body ?? "");
-        const textPart: ContentPart = {
-          type: "text",
-          text:
-            captionText && !/^\[imagem/i.test(captionText)
-              ? comoDado(codigo, semDados(captionText))
-              : `(O cliente enviou esta imagem — descreva o que vê e ajude no contexto do estabelecimento: referência de serviço, comprovante, produto, etc.)`,
-        };
-        // só o que de fato é imagem vira anexo (outro tipo faria o provedor recusar)
-        if (media.mimetype.startsWith("image/")) {
-          const dataUrl = `data:${media.mimetype};base64,${media.base64}`;
-          multimodalLast = [textPart, { type: "image", image: dataUrl, mediaType: media.mimetype }];
-        }
-      }
-    } catch (e) {
-      logger.warn("[sofia-barber] multimodal fetch falhou", e);
-    }
-  }
-
-  const messages = msgs.map((m, idx) => {
-    const isLast = idx === msgs.length - 1;
-    if (isLast && multimodalLast) {
-      return { role: "user" as const, content: multimodalLast };
-    }
-    const texto = semDados(stripAudioPrefix(m.body ?? ""));
-    return m.direction === "inbound"
-      ? { role: "user" as const, content: texto && comoDado(codigo, texto) }
-      : { role: "assistant" as const, content: texto };
+  // só texto: arquivo do cliente nunca vai ao provedor
+  const messages = msgs.map((m) => {
+    if (m.direction !== "inbound")
+      return { role: "assistant" as const, content: semDados(stripAudioPrefix(m.body ?? "")) };
+    const midia = midiaDoCliente(m);
+    const texto = semDados(midia ? legendaDe(m) : stripAudioPrefix(m.body ?? ""));
+    const partes = [texto && comoDado(codigo, texto), midia && notaDaMidia(midia)];
+    return { role: "user" as const, content: partes.filter(Boolean).join("\n") };
   });
   // o primeiro nome (ou "cliente") é o que o provedor vê; a ficha guarda o nome todo
   const nomeAoProvedor = primeiroNomeAoProvedor(c.contact_name);
@@ -667,6 +641,8 @@ export async function sofiaBarberReply(
     conversa: c,
   };
   const propostas = juntarPropostas(contexto);
+  /** o modelo pediu que alguém veja a foto ou o vídeo */
+  let precisaVer = false;
 
   // 6. Tools
   const tools = {
@@ -871,6 +847,17 @@ export async function sofiaBarberReply(
         return { ok: true, points: a.points, cashback_cents: a.cashback_cents };
       },
     }),
+    ...(midiaNaConversa && {
+      chamar_equipe_para_ver: tool({
+        description:
+          "Chama uma pessoa da equipe para ver a foto ou o vídeo. Use só quando não dá para atender o pedido sem ver.",
+        inputSchema: z.object({}),
+        execute: async () => {
+          precisaVer = true;
+          return { ok: true, message: "O sistema avisa o cliente. Não escreva mais nada." };
+        },
+      }),
+    }),
   };
 
   const latestInboundText =
@@ -952,6 +939,19 @@ export async function sofiaBarberReply(
       {},
     );
   }
+  /** Uma vez por conversa: de várias fotos seguidas, só a primeira avisa a equipe e o cliente. */
+  async function passarMidiaParaEquipe(midia: "foto" | "vídeo"): Promise<ReplyResult> {
+    const passagem = await encaminharUmaVez(shopId, conversationId, "midia_recebida");
+    if (passagem === "ja_estava") return { ok: false, skipped: "human_requested" };
+    return responderSemModelo(
+      passagem === "marcou" ? respostaDaMidia(midia) : MENSAGEM_TENTE_DE_NOVO,
+      "sofia:midia_para_equipe",
+      {},
+    );
+  }
+  const midiaSemLegenda = legendaDe(latestInbound) ? null : midiaDoCliente(latestInbound);
+  if (midiaSemLegenda) return passarMidiaParaEquipe(midiaSemLegenda);
+
   // "você é robô?": a verdade, sem depender do modelo nem do texto da loja
   if (latestInboundText && somenteAPergunta(latestInboundText)) {
     return responderSemModelo(respostaSeERobo(s.name), "sofia:apresentacao", {});
@@ -1040,6 +1040,7 @@ export async function sofiaBarberReply(
   for (let i = 0; i < chain.length; i++) {
     const target = chain[i];
     propostas.recomecar();
+    precisaVer = false;
     let picked: ReturnType<typeof getModelForTask>;
     try {
       picked = getModelForTask("fast", target.id);
@@ -1066,7 +1067,7 @@ export async function sofiaBarberReply(
       });
       const text = semMarcas(result.text || "");
       // com proposta, o texto do cliente é o do servidor: o do modelo não faz falta
-      if (!text && propostas.itens().length === 0) {
+      if (!text && propostas.itens().length === 0 && !precisaVer) {
         falha = "empty_response";
         attemptErrors.push({ provider: picked.providerId, error: "empty_response" });
         continue; // tenta próximo provedor
@@ -1111,6 +1112,11 @@ export async function sofiaBarberReply(
         }),
       );
     }
+  }
+
+  if (precisaVer && midiaNaConversa) {
+    await Promise.all(registrosDeUso);
+    return passarMidiaParaEquipe(midiaNaConversa);
   }
 
   // o cliente confirma o que o SERVIDOR escreveu, com o que ficou gravado
