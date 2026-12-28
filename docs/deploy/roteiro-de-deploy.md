@@ -2477,6 +2477,15 @@ para a dona e a sócia. Venda antiga não muda.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003494-desfaz-formas-do-pacote.sql`, ANTES do da 003483
   e do da 003157. Se já houver pacote vendido com mais de uma forma, as partes e a conta da gaveta ficam, e o arquivo avisa.
 
+### 1.249 Comissões em "Baixar meus dados" (migração 003511)
+
+O profissional que baixa os próprios dados passa a receber também as comissões, de todos os estabelecimentos em que atende. Nome
+de cliente não sai.
+
+- **Ordem:** depois da 003483. O app não muda.
+- **Depois:** o passo 249 do pós-voo tem de dar "ok". **ACL do corte:** não muda.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003511-desfaz-comissoes-na-exportacao.sql`, ANTES do da 003483. Nenhum dado muda.
+
 ### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)
 
 Falha alta fechada: todo estabelecimento novo ganhava 7 dias, sem limite por pessoa. Agora a mesma conta ou o mesmo e-mail

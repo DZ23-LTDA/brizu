@@ -1287,6 +1287,16 @@ select case when funcao and versoes = 1 and tabela_fechada and na_gaveta and nao
                    (select sum(p.valor_cents) from private.brizu_formas_do_pacote p where p.receita_id = f.id)) as nao_somam
   ) passo236;
 
+-- 249) TRAVA: as comissões e as gorjetas em "Baixar meus dados" (20261124003511, roteiro item 1.249). Dá ERRO se uma das duas falta
+--      no arquivo do titular: uma migração que recrie a função inteira as tiraria sem aviso. Tudo certo = uma linha "ok".
+select case when comissoes and gorjetas then 'ok: o profissional leva só as próprias comissões e gorjetas'
+            else ('BLOQUEADOR 003511: comissoes=' || comissoes || ', gorjetas=' || gorjetas)::int::text end as resultado
+  from (
+    select p.prosrc ~ 'FROM public\.commissions AS k((?!SELECT).)*WHERE pr\.user_id = _user_id' as comissoes,
+           p.prosrc ~ 'FROM private\.brizu_gorjetas AS g((?!SELECT).)*WHERE pr\.user_id = _user_id' as gorjetas
+      from pg_proc p where p.oid = 'public.exportar_dados_do_titular(uuid, text, text)'::regprocedure
+  ) t;
+
 -- 109) TRAVA: o teste grátis é um só por responsável (20261124003340). Dá ERRO e mostra o que falta: gatilho, segredo que
 --      sumiu ou mudou (o resumo de controle não bate), rotina de 24 meses parada ou lista da plataforma aberta à API.
 --      Rode também depois de restaurar uma cópia. Tudo certo = uma linha "ok".

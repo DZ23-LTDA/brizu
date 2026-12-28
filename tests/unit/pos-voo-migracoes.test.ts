@@ -31,6 +31,11 @@ describe("pós-voo das migrações", () => {
     expect(subconsultaDaTrava()).toBe(passo1());
   });
 
+  it("nenhuma trava converte um texto fixo: o Postgres o converte antes do CASE e reprova mesmo com tudo certo", () => {
+    // o texto precisa ter uma parte calculada: ('BLOQUEADOR x=' || x)::int
+    expect(sql.match(/'[^'\n]*'::int\w*/g) ?? []).toEqual([]);
+  });
+
   it("a trava transforma bloqueador em ERRO (não só numa linha false)", () => {
     const trava = sql.slice(sql.indexOf("-- 1b) TRAVA"));
     expect(trava).toMatch(/'BLOQUEADOR is_super_admin: '[\s\S]*\)::int::text/);
