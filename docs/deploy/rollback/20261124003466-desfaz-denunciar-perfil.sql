@@ -104,7 +104,7 @@ CREATE OR REPLACE VIEW dz23_public_projection.marketplace_shops WITH (security_b
     booking_start_with_professional
    FROM (public.shops shop
      LEFT JOIN private.brizu_prontidao_loja pr ON ((pr.shop_id = shop.id)))
-  WHERE ((shop.marketplace_visible = true) AND (shop.plan_status = 'active'::text) AND CASE WHEN (pr.reavaliar_em > now()) THEN pr.pronta ELSE public.dz23_shop_ready_for_booking(shop.id) END);
+  WHERE ((shop.marketplace_visible = true) AND CASE WHEN (pr.reavaliar_em > now()) THEN pr.pronta ELSE public.dz23_shop_ready_for_booking(shop.id) END);
 
 DROP FUNCTION IF EXISTS public.brizu_denunciar_perfil(text, text, text, text, text);
 DROP FUNCTION IF EXISTS public.brizu_perfil_indisponivel(text);

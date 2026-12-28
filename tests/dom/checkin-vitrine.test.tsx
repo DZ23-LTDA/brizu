@@ -49,7 +49,7 @@ const DIRETORIO = /sou-cliente|buscar|saloes/;
 function hrefs(): string[] {
   return [...document.querySelectorAll("a")]
     .map((a) => a.getAttribute("href") ?? "")
-    .filter((h) => h !== "#conteudo");
+    .filter((h) => h !== "#tela");
 }
 
 const atendimento = (loja: Record<string, unknown>) => ({
