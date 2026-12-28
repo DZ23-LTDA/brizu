@@ -13,6 +13,7 @@
 # a loja ainda na vitrine e gravaria "pronta" por cima: a vitrine ofereceria agendamento numa loja que não
 # agenda.
 # Segundo caso: mudar plan_entitlements durante o primeiro cálculo de uma loja (a invalidação espera).
+# Terceiro caso: a loja volta ao catálogo enquanto o serviço muda, e o texto da busca fica com os dois (20261124003512).
 # Rodar: sh tests/sql/prontidao-gravada-concorrencia.sh   (apaga os dados no fim)
 #        sh tests/sql/prontidao-gravada-concorrencia.sh --limpar
 set -eu
@@ -168,11 +169,23 @@ UPDATE public.services SET active = active WHERE shop_id = '$LOJA'" instrucao
 NO_MEIO_TRAVA="l.locktype = 'relation' and l.relation = 'private.brizu_prontidao_loja'::regclass"
 no_meio "" "BEGIN;
 INSERT INTO public.plan_entitlements (vertical, tier, feature, included) VALUES ('BARBER', 'free', '$DIREITO', false);
-SELECT pr.reavaliar_em::text FROM private.brizu_prontidao_loja pr WHERE pr.shop_id = '$LOJA';
+SELECT pr.refazer::text FROM private.brizu_prontidao_loja pr WHERE pr.shop_id = '$LOJA';
 COMMIT;" "invalidação x primeiro cálculo"
-[ "$R" = "-infinity" ] || { echo "FALHOU: a linha criada durante a mudança de direitos devia estar invalidada (reavaliar_em = '$R')"; exit 1; }
+[ "$R" = "true" ] || { echo "FALHOU: a linha criada durante a mudança de direitos devia estar marcada para refazer (refazer = '$R')"; exit 1; }
 # sai o direito da prova, e as outras lojas do descartável voltam a ter linha válida
 $DB -c "delete from public.plan_entitlements where feature = '$DIREITO'" >/dev/null
 $DB -c "select public.brizu_reavaliar_prontidao(5000)" >/dev/null
+
+# Texto da busca (20261124003512). A situação do cadastro muda o texto e não passa pela prontidão: aqui a única espera
+# possível é a trava do perfil. A devolve a loja ao catálogo em outro estado, B muda o serviço. Sem a trava, B não veria a
+# loja no catálogo, não gravaria texto nenhum, e o de A ficaria com o serviço velho.
+$DB -c "update public.shops set marketplace_visible = true, claim_status = 'hidden' where id = '$LOJA'" >/dev/null
+TEXTO=$($DB -c "select count(*) from private.brizu_busca_texto where shop_id = '$LOJA'")
+[ "$TEXTO" = "0" ] || { echo "FALHOU: pré-condição: a loja escondida devia estar sem texto gravado"; exit 1; }
+segurar "" "UPDATE public.shops SET claim_status = 'claimed', state = 'GO' WHERE id = '$LOJA'" instrucao
+NO_MEIO_TRAVA=$(trava_advisory "brizu_busca_texto:$LOJA")
+no_meio "" "UPDATE public.services SET name = 'Corte Simultâneo' WHERE shop_id = '$LOJA';" "texto da busca x texto da busca"
+TEXTO=$($DB -c "select (b.texto @@ websearch_to_tsquery('simple', 'go simultaneo'))::text from private.brizu_busca_texto b where b.shop_id = '$LOJA'")
+[ "$TEXTO" = "true" ] || { echo "FALHOU: o texto da busca perdeu uma das duas gravações ('$TEXTO')"; exit 1; }
 
 OK=1

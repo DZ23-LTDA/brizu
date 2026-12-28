@@ -2010,7 +2010,7 @@ select case when faltam = 0 then 'ok: prontidão regravada'
   from (
     select count(*) as faltam
       from public.shops s left join private.brizu_prontidao_loja pr on pr.shop_id = s.id
-     where pr.shop_id is null or pr.reavaliar_em <= now()
+     where pr.shop_id is null or pr.reavaliar_em <= now() or pr.refazer
   ) passo149b;
 
 -- 186) TRAVA: documento informado a qualquer momento conta, e a contestação perdida fica registrada (20261124003446). Dá ERRO
@@ -2073,3 +2073,31 @@ select case when abertas is null then 'ok: devolução de mensalidade reservada 
                               and i.indisunique and i.indisvalid)
       ) o
   ) passo210;
+
+-- 250) TRAVA: a busca por texto usa o texto gravado, fechado e em dia (20261124003512). Dá ERRO e mostra o que falta. Se
+--      faltar texto: `select private.brizu_refazer_texto_da_busca(array(select id from public.shops),
+--      array(select id from public.pre_registered_businesses));`. Tudo certo = uma linha "ok".
+select case when abertas is null then 'ok: texto da busca gravado e fechado'
+            else ('BLOQUEADOR texto da busca: ' || abertas)::int::text end as resultado
+  from (
+    select string_agg(o.que, ', ') as abertas
+      from (
+        select 'tabela aberta para ' || r.papel as que
+          from unnest(array['anon', 'authenticated', 'service_role']) as r(papel)
+         where has_table_privilege(r.papel, 'private.brizu_busca_texto', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')
+        union all
+        select count(*) || ' perfis sem texto ou com texto velho'
+          from public.barber_catalog_profiles_scoped p full join private.brizu_busca_texto b on b.perfil = p.profile_id
+         where b.servicos is distinct from private.brizu_normalizar_busca(p.services::text)
+            or b.texto is distinct from to_tsvector('simple', coalesce(private.brizu_normalizar_busca(
+                 coalesce(p.name, '') || ' ' || coalesce(p.address, '') || ' ' || coalesce(p.neighborhood, '') || ' ' ||
+                 coalesce(p.city, '') || ' ' || coalesce(p.state, '') || ' ' || coalesce(p.services::text, '') || ' ' ||
+                 public.brizu_ramos_texto(p.ramos)), ''))
+        having count(*) > 0
+        union all
+        select 'falta gatilho em ' || t.tabela
+          from (values ('shops', 2), ('services', 4), ('professionals', 4), ('professional_services', 4), ('pre_registered_businesses', 4)) as t(tabela, n)
+         where (select count(*) from pg_trigger g where g.tgrelid = to_regclass('public.' || t.tabela)
+                   and g.tgname like 'zz\_texto\_da\_busca\_%' and g.tgenabled = 'O') <> t.n
+      ) o
+  ) passo250;

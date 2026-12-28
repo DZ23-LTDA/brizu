@@ -3549,6 +3549,19 @@ se o plano acaba agora, no fim do período ou continua, e o plano só muda depoi
 5. Só então ARQUIVE o preço antigo na Stripe. Quem já assina continua nele.
 6. Não use "atualizar preço" dentro da assinatura de ninguém. Quem trocar de plano depois entra no preço novo.
 
+### 1.250 Busca por texto da vitrine (migração 003512)
+
+A busca guarda o texto de cada perfil do catálogo e monta só os que vão na página. Com a prontidão invalidada de uma vez, a
+vitrine e a busca seguem o valor gravado até a rotina passar, em vez de fazer a conta de cada estabelecimento.
+
+- **Ordem:** depois da 003150, da 003410 e da 003451. O app pode vir antes ou depois.
+- **A migração preenche o texto** dos que já existem, dentro do prazo de 180 s por comando.
+- **Depois:** com o app ainda parado, rode `select public.brizu_reavaliar_prontidao(2000);` até devolver 0. Passos 149b e 250 do
+  `pos-voo-migracoes.sql` têm de terminar em `ok`.
+- **Limite:** depois de uma mudança nos direitos dos planos, a vitrine pode mostrar por um tempo o botão de reservar de quem
+  perdeu o direito. A reserva recusa na hora. Suspenso ou oculto some na hora.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003512-desfaz-busca-por-texto-gravado.sql`.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

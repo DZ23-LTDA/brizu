@@ -266,7 +266,7 @@ UPDATE public.plan_entitlements SET included = included, updated_at = now();
 INSERT INTO public.plan_entitlements SELECT * FROM public.plan_entitlements WHERE false;
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM private.brizu_prontidao_loja WHERE reavaliar_em <= now()) THEN
+  IF EXISTS (SELECT 1 FROM private.brizu_prontidao_loja WHERE reavaliar_em <= now() OR refazer) THEN
     RAISE EXCEPTION 'comando sem linha tocada ou sem mudança em plan_entitlements invalidou a prontidão';
   END IF;
 END $$;
@@ -280,9 +280,9 @@ BEGIN
                              'subscription_overrides', 'plan_entitlements'] LOOP
     -- cada tabela parte de uma linha válida. O CASCADE leva junto o que aponta para ela, então em services
     -- e professionals quem confere o gatilho próprio é tests/unit/prontidao-gravada.test.ts
-    UPDATE private.brizu_prontidao_loja SET reavaliar_em = now() + interval '1 hour';
+    UPDATE private.brizu_prontidao_loja SET reavaliar_em = now() + interval '1 hour', refazer = false;
     EXECUTE format('TRUNCATE public.%I CASCADE', v_t);
-    IF EXISTS (SELECT 1 FROM private.brizu_prontidao_loja WHERE reavaliar_em > '-infinity') THEN
+    IF EXISTS (SELECT 1 FROM private.brizu_prontidao_loja WHERE NOT refazer) THEN
       RAISE EXCEPTION 'TRUNCATE em % devia invalidar todas as linhas', v_t;
     END IF;
   END LOOP;
@@ -294,27 +294,27 @@ INSERT INTO public.plan_entitlements (vertical, tier, feature, included) VALUES 
 ON CONFLICT (vertical, tier, feature) DO UPDATE SET included = EXCLUDED.included;
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM private.brizu_prontidao_loja WHERE reavaliar_em > '-infinity') THEN
+  IF EXISTS (SELECT 1 FROM private.brizu_prontidao_loja WHERE NOT refazer) THEN
     RAISE EXCEPTION 'upsert que acrescenta linha em plan_entitlements devia invalidar todas as linhas';
   END IF;
 END $$;
 ROLLBACK TO SAVEPOINT acrescentar;
--- plan_entitlements: invalida todas; a leitura continua exata; a rotina regrava
+-- plan_entitlements: marca todas para refazer; a rotina regrava
 UPDATE public.plan_entitlements SET limit_value = coalesce(limit_value, 0) + 1
  WHERE feature = 'link_agendamento';
 DO $$
 BEGIN
-  IF EXISTS (SELECT 1 FROM private.brizu_prontidao_loja WHERE reavaliar_em > '-infinity') THEN
+  IF EXISTS (SELECT 1 FROM private.brizu_prontidao_loja WHERE NOT refazer) THEN
     RAISE EXCEPTION 'mudança em plan_entitlements devia invalidar todas as linhas';
   END IF;
-  -- invalidada, a leitura cai na função (exata)
+  -- invalidada, a leitura segue o valor gravado até a rotina passar (20261124003512)
   IF NOT EXISTS (SELECT 1 FROM public.marketplace_shops WHERE id = current_setting('brizu_teste.a')::uuid) THEN
-    RAISE EXCEPTION 'com a linha invalidada, marketplace_shops devia seguir a função (A pronta)';
+    RAISE EXCEPTION 'com a linha invalidada, marketplace_shops devia seguir o valor gravado (A pronta)';
   END IF;
   IF public.brizu_reavaliar_prontidao() < 2 THEN
     RAISE EXCEPTION 'a rotina devia regravar ao menos as duas lojas da semente';
   END IF;
-  IF EXISTS (SELECT 1 FROM private.brizu_prontidao_loja WHERE reavaliar_em <= now()) THEN
+  IF EXISTS (SELECT 1 FROM private.brizu_prontidao_loja WHERE reavaliar_em <= now() OR refazer) THEN
     RAISE EXCEPTION 'sobrou linha vencida depois da rotina (havia menos de 500 lojas)';
   END IF;
   PERFORM pg_temp.confere(current_setting('brizu_teste.a')::uuid, true, 'depois da rotina');
@@ -346,7 +346,7 @@ BEGIN
   IF pg_temp.leitura(v_a) <> 'true|true|true' THEN
     RAISE EXCEPTION 'leitura com o prazo vencido: %', pg_temp.leitura(v_a);
   END IF;
-  -- invalidada
+  -- vencida desde sempre
   UPDATE private.brizu_prontidao_loja SET reavaliar_em = '-infinity' WHERE shop_id = v_a;
   IF pg_temp.leitura(v_a) <> 'true|true|true' THEN
     RAISE EXCEPTION 'leitura com a linha invalidada: %', pg_temp.leitura(v_a);

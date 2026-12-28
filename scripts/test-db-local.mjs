@@ -406,6 +406,8 @@ const USUARIO = new Map([
   ["tests/sql/contestacao-perdida-e-documento.sql", "supabase_admin"],
   // devolucao-de-mensalidade: só o servidor reserva, uma por pagamento, nunca acima do pago (20261124003470, item 1.210)
   ["tests/sql/devolucao-de-mensalidade.sql", "supabase_admin"],
+  // busca-por-texto-gravado: texto igual ao da visão, uma gravação por comando, suspenso some na hora (20261124003512, item 1.250)
+  ["tests/sql/busca-por-texto-gravado.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,
   // R24), a matriz em tests/fixtures/matriz-de-papeis.json, via authenticator
   ["tests/sql/matriz-de-papeis.sql", "supabase_admin"],
