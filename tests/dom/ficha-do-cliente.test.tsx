@@ -29,6 +29,9 @@ vi.mock("@tanstack/react-router", async (original) => ({
   ...(await original<typeof import("@tanstack/react-router")>()),
   useBlocker: () => ({ status: "idle" }),
 }));
+vi.mock("@/components/lgpd/pedido-no-balcao", () => ({
+  PedidoNoBalcao: ({ fichaId }: { fichaId: string }) => <p>pedido da ficha {fichaId}</p>,
+}));
 vi.mock("@/lib/clientes/ficha-do-cliente", async (original) => ({
   ...(await original<typeof import("@/lib/clientes/ficha-do-cliente")>()),
   lerFicha: mocks.lerFicha,
@@ -52,7 +55,7 @@ const FICHA = {
   versao: "2026-12-24T12:00:00.123456+00:00",
 };
 
-function montar(fichaId: string | null = "f1", fuso = "America/Sao_Paulo") {
+function montar(fichaId: string | null = "f1", fuso = "America/Sao_Paulo", gerencia = false) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const invalidar = vi.spyOn(qc, "invalidateQueries");
   const onOpenChange = vi.fn();
@@ -62,6 +65,7 @@ function montar(fichaId: string | null = "f1", fuso = "America/Sao_Paulo") {
         fuso={fuso}
         shopId="loja-a"
         fichaId={fichaId}
+        gerencia={gerencia}
         onOpenChange={onOpenChange}
       />
     </QueryClientProvider>,
@@ -89,6 +93,15 @@ afterEach(() => {
 });
 
 describe("ficha do cliente (equipe)", () => {
+  it("só a gestão vê o pedido para apagar os dados", async () => {
+    montar();
+    await screen.findByDisplayValue("Ana Lima");
+    expect(screen.queryByText("pedido da ficha f1")).toBeNull();
+    cleanup();
+    montar("f1", "America/Sao_Paulo", true);
+    expect(await screen.findByText("pedido da ficha f1")).toBeTruthy();
+  });
+
   it("fechada não lê nada", () => {
     montar(null);
     expect(screen.queryByRole("dialog")).toBeNull();

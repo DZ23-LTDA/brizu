@@ -70,6 +70,7 @@ import {
   meusPedidosLgpd,
   pedirExclusaoNaLoja,
   recusarPedidoLgpd,
+  registrarPedidoNoBalcao,
   SEM_PERMISSAO,
 } from "@/lib/lgpd/pedidos.functions";
 
@@ -135,6 +136,8 @@ beforeEach(() => {
       total: 7,
       pedidos: [{ id: PEDIDO, situacao: "aberto", origem: "titular" }],
     },
+    lgpd_registrar_conferencia: "registrada",
+    lgpd_registrar_pedido_no_balcao: null,
     lgpd_anonimizar_ficha: { situacao: "anonimizado", arquivos: 2 },
     lgpd_listar_pedidos_plataforma: {
       abertos: 600,
@@ -405,6 +408,52 @@ describe("anonimizar (F3): a loja atende o pedido", () => {
     ).rejects.toThrow(SEM_PERMISSAO);
     expect(m.arquivos).toBe(0);
     expect(JSON.stringify(m.logs)).not.toContain("Fulano");
+  });
+  it("pedido da página: a conferência é gravada antes; sem ela, nada é apagado", async () => {
+    const dados = { pedidoId: PEDIDO, confirmacao: "ANONIMIZAR", conferencia: "documento" };
+    const apagou = () =>
+      m.sb!.chamadasRpc.filter((c: { nome: string }) => c.nome === "lgpd_anonimizar_ficha").length;
+    m.respostas.lgpd_registrar_conferencia = "registrada";
+    expect(await chamar(anonimizarFichaLgpd, dados, "gerente-1")).toBe("anonimizado");
+    expect(m.sb!.chamadasRpc).toEqual([
+      {
+        nome: "lgpd_registrar_conferencia",
+        args: { _ator_id: "gerente-1", _pedido_id: PEDIDO, _conferencia: "documento" },
+      },
+      { nome: "lgpd_anonimizar_ficha", args: { _ator_id: "gerente-1", _pedido_id: PEDIDO } },
+    ]);
+    m.respostas.lgpd_registrar_conferencia = "ja_respondido";
+    expect(await chamar(anonimizarFichaLgpd, dados)).toBe("ja_respondido");
+    m.respostas.lgpd_registrar_conferencia = null;
+    await expect(chamar(anonimizarFichaLgpd, dados)).rejects.toThrow(FALHA_PEDIDO);
+    expect(apagou()).toBe(1); // só a primeira, com a conferência gravada
+    erroDoBanco("lgpd_registrar_conferencia", "42501");
+    await expect(chamar(anonimizarFichaLgpd, dados)).rejects.toThrow(SEM_PERMISSAO);
+    // falar pelo mesmo número não confere quem pediu pela página
+    await expect(
+      chamar(anonimizarFichaLgpd, { ...dados, conferencia: "pelo_telefone" }),
+    ).rejects.toThrow();
+    expect(apagou()).toBe(0);
+  });
+  it("balcão: quem registra é a conta do JWT, e a conferência é obrigatória", async () => {
+    m.respostas.lgpd_registrar_pedido_no_balcao = {
+      situacao: "criado",
+      id: PEDIDO,
+      prazo_em: "2027-01-11T00:00:00Z",
+    };
+    const dados = { fichaId: FICHA, conferencia: "pelo_telefone" };
+    expect(
+      await chamar(registrarPedidoNoBalcao, { ...dados, _ator_id: "outro" }, "gerente-1"),
+    ).toMatchObject({ resultado: "criado" });
+    expect(m.sb!.chamadasRpc).toEqual([
+      {
+        nome: "lgpd_registrar_pedido_no_balcao",
+        args: { _ator_id: "gerente-1", _client_id: FICHA, _conferencia: "pelo_telefone" },
+      },
+    ]);
+    await expect(chamar(registrarPedidoNoBalcao, { fichaId: FICHA })).rejects.toThrow();
+    erroDoBanco("lgpd_registrar_pedido_no_balcao", "42501");
+    await expect(chamar(registrarPedidoNoBalcao, dados)).rejects.toThrow(SEM_PERMISSAO);
   });
   it("origem desconhecida nas listas é erro, não some", async () => {
     m.respostas.lgpd_listar_pedidos_da_loja = {

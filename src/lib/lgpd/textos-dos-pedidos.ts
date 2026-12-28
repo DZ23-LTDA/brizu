@@ -103,3 +103,32 @@ export function ficaNaAnonimizacao(mesesDosRegistros: PrazoLido): string[] {
 /** Linha extra do pedido aberto sozinho quando a pessoa apagou a conta. */
 export const ORIGEM_CONTA_EXCLUIDA =
   "Pedido aberto quando o cliente excluiu a conta no Brizu: ele não acompanha pelo app.";
+
+export const ORIGEM_BALCAO =
+  "Pedido registrado no estabelecimento. A pessoa não acompanha pelo app: avise quando responder.";
+export const ORIGEM_TELEFONE =
+  "Pedido feito na página do Brizu, com o número confirmado. O número pode ter mudado de dono: confira quem é antes de apagar. A pessoa não acompanha pelo app: avise quando responder.";
+
+/** Depois de responder a quem não acompanha pelo app. */
+export const AVISE_A_PESSOA = "Resposta registrada. Avise a pessoa: ela não acompanha pelo app.";
+
+/** Quem mais está ligado à ficha do pedido (o responsável pede, e o filho tem ficha com o mesmo número). */
+export function outrasPessoasDoPedido(p: PedidoDaLoja): string[] {
+  const textos: string[] = [];
+  if (p.outras_fichas > 0)
+    textos.push(
+      p.outras_fichas === 1
+        ? "Há outra ficha com este número. Ela não é apagada junto."
+        : `Há outras ${p.outras_fichas} fichas com este número. Elas não são apagadas junto.`,
+    );
+  // quem saiu da lista da ficha ainda pode ter horário marcado
+  if (p.atendidos > 0 || p.horarios_sem_nome > 0)
+    textos.push("Esta ficha também agenda para outras pessoas. Os nomes delas são apagados junto.");
+  if (p.horarios_sem_nome > 0)
+    textos.push(
+      p.horarios_sem_nome === 1
+        ? "Há 1 horário futuro marcado para elas. Ele continua na agenda, sem o nome."
+        : `Há ${p.horarios_sem_nome} horários futuros marcados para elas. Eles continuam na agenda, sem o nome.`,
+    );
+  return textos;
+}

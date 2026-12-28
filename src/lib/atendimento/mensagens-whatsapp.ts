@@ -206,6 +206,11 @@ export function codigoDeAcesso(codigo: string): string {
   return `Seu código de acesso do Brizu é ${codigo}. Ele vale por 5 minutos. Não compartilhe com ninguém.`;
 }
 
+/** Código para pedir a exclusão dos dados sem ter conta: diz para que serve a quem o recebe sem ter pedido. */
+export function codigoDeExclusao(codigo: string): string {
+  return `Seu código para pedir a exclusão dos seus dados é ${codigo}. Ele vale por 5 minutos. Se não foi você, ignore esta mensagem.`;
+}
+
 /** Convite para avaliar, depois do atendimento (mandado pela Sofia). */
 export function conviteParaAvaliar(entrada: {
   nome?: string | null;

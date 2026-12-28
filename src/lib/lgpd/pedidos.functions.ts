@@ -18,6 +18,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { sessaoVeDesde } from "@/lib/conta/aparelho-a-confirmar.server";
 import { drenarFila, type StorageDosArquivos } from "@/lib/lgpd/arquivos-lgpd.server";
 import { logger } from "@/lib/infra/logger";
+import type { Conferencia } from "@/lib/lgpd/conferencia";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
 /** encerrado: a ficha foi apagada ou passou a outra conta com o pedido aberto. */
@@ -41,13 +42,23 @@ export type LojaDoTitular = {
   pedidos: PedidoResumo[];
 };
 
-/** titular: pedido feito pela pessoa; conta_excluida: aberto sozinho quando a conta foi apagada. */
-type OrigemDoPedido = "titular" | "conta_excluida";
+/**
+ * titular: pedido feito no app; conta_excluida: aberto sozinho quando a conta foi apagada; balcao: registrado pela gestão;
+ * telefone: feito na página /lgpd com o número confirmado (20261124003392).
+ */
+type OrigemDoPedido = "titular" | "conta_excluida" | "balcao" | "telefone";
 
 export type PedidoDaLoja = PedidoResumo & {
   ficha_id: string | null;
   cliente: string | null;
   origem: OrigemDoPedido;
+  /** como a pessoa foi conferida; null: ainda não foi, ou o pedido é de quem tem conta */
+  conferencia: Conferencia | null;
+  /** só no pedido aberto: outras fichas com o mesmo número e pessoas que esta ficha agenda */
+  outras_fichas: number;
+  atendidos: number;
+  /** Horários futuros dessas pessoas, que perdem o nome quando a ficha é apagada. */
+  horarios_sem_nome: number;
 };
 
 type PedidoNaPlataforma = {
@@ -124,7 +135,7 @@ function pedidosEstritos<T extends { situacao: unknown }>(dado: unknown): T[] {
   return dado as T[];
 }
 
-const ORIGENS = new Set(["titular", "conta_excluida"]);
+const ORIGENS = new Set(["titular", "conta_excluida", "balcao", "telefone"]);
 /** Toda linha da lista com a origem conhecida; fora disso é erro. */
 function comOrigem<T extends { origem: unknown }>(lista: T[]): T[] {
   for (const p of lista)
@@ -152,7 +163,14 @@ const porLoja = z.object({ shopId: z.string().uuid() });
 const recusa = porPedido.extend({ motivo: z.string().trim().min(10).max(500) });
 /** A palavra que a dona digita para confirmar: o servidor confere de novo. */
 export const PALAVRA_DE_CONFIRMACAO = "ANONIMIZAR";
-const anonimizacao = porPedido.extend({ confirmacao: z.literal(PALAVRA_DE_CONFIRMACAO) });
+const anonimizacao = porPedido.extend({
+  confirmacao: z.literal(PALAVRA_DE_CONFIRMACAO),
+  // só no pedido que veio da página: o banco não deixa apagar sem isto
+  conferencia: z.enum(["pessoalmente", "documento"]).optional(),
+});
+const noBalcao = porFicha.extend({
+  conferencia: z.enum(["pessoalmente", "pelo_telefone", "documento"]),
+});
 
 /** Titular: cada loja onde tem ficha, com os pedidos feitos a ela. */
 export const meusPedidosLgpd = createServerFn({ method: "POST" })
@@ -200,6 +218,20 @@ export const pedirExclusaoNaLoja = createServerFn({ method: "POST" })
       _sessao: String(context.claims.session_id ?? ""),
     });
     if (error) falhar("pedir", error);
+    return lerPedido(r);
+  });
+
+/** Dona, admin ou gerente da loja da ficha: registra o pedido de quem pediu no balcão. */
+export const registrarPedidoNoBalcao = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) => noBalcao.parse(d))
+  .handler(async ({ data, context }): Promise<ResultadoDoPedido> => {
+    const { data: r, error } = await supabaseAdmin.rpc("lgpd_registrar_pedido_no_balcao", {
+      _ator_id: context.userId,
+      _client_id: data.fichaId,
+      _conferencia: data.conferencia,
+    });
+    if (error) falhar("registrar no balcão", error);
     return lerPedido(r);
   });
 
@@ -257,6 +289,19 @@ export const anonimizarFichaLgpd = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => anonimizacao.parse(d))
   .handler(async ({ data, context }): Promise<ResultadoDaAnonimizacao> => {
+    if (data.conferencia) {
+      const { data: c, error: erroConferencia } = await supabaseAdmin.rpc(
+        "lgpd_registrar_conferencia",
+        {
+          _ator_id: context.userId,
+          _pedido_id: data.pedidoId,
+          _conferencia: data.conferencia,
+        },
+      );
+      if (erroConferencia) falhar("conferência", erroConferencia);
+      if (c === "ja_respondido") return c;
+      if (c !== "registrada") throw new Error(FALHA_PEDIDO);
+    }
     const { data: r, error } = await supabaseAdmin.rpc("lgpd_anonimizar_ficha", {
       _ator_id: context.userId,
       _pedido_id: data.pedidoId,

@@ -10,6 +10,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { AvisoPrazoIndisponivel } from "@/components/conta/aviso-prazo-indisponivel";
+import { ComoConferiu } from "@/components/lgpd/como-conferiu";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -25,10 +26,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import type { Conferencia } from "@/lib/lgpd/conferencia";
 import {
+  AVISE_A_PESSOA,
   ficaNaAnonimizacao,
   linhaDoPedido,
+  ORIGEM_BALCAO,
   ORIGEM_CONTA_EXCLUIDA,
+  ORIGEM_TELEFONE,
+  outrasPessoasDoPedido,
   ROTULO,
   SAI_NA_ANONIMIZACAO,
   type PrazoLido,
@@ -47,6 +53,15 @@ import { prazoDosRegistrosTecnicos } from "@/lib/lgpd/prazos.functions";
 export const Route = createFileRoute("/_authenticated/admin/pedidos-lgpd")({
   component: PedidosLgpdPage,
 });
+
+const LINHA_DA_ORIGEM: Record<PedidoDaLoja["origem"], string | null> = {
+  titular: null,
+  conta_excluida: ORIGEM_CONTA_EXCLUIDA,
+  balcao: ORIGEM_BALCAO,
+  telefone: ORIGEM_TELEFONE,
+};
+/** Só quem pediu pelo app vê a resposta nele. */
+const semApp = (p: PedidoDaLoja | null) => p !== null && p.origem !== "titular";
 
 type Estado =
   | { tipo: "carregando" }
@@ -72,6 +87,7 @@ function PedidosLgpdPage() {
   const [enviando, setEnviando] = useState(false);
   const [anonimizando, setAnonimizando] = useState<PedidoDaLoja | null>(null);
   const [palavra, setPalavra] = useState("");
+  const [conferencia, setConferencia] = useState<Conferencia | null>(null);
   const [lendoPrazo, setLendoPrazo] = useState(false);
 
   // tenta ler só o prazo de novo, sem recarregar a fila
@@ -123,7 +139,9 @@ function PedidosLgpdPage() {
       const situacao = await recusar({ data: { pedidoId: recusando.id, motivo: motivo.trim() } });
       // outra pessoa pode ter respondido, ou o cliente cancelado, entre a tela abrir e o clique
       if (situacao === "recusado")
-        toast.success("Recusa registrada. O cliente vê o motivo no app.");
+        toast.success(
+          semApp(recusando) ? AVISE_A_PESSOA : "Recusa registrada. O cliente vê o motivo no app.",
+        );
       else
         toast.info(
           "Este pedido já tinha sido respondido ou cancelado; a recusa não foi registrada.",
@@ -141,16 +159,26 @@ function PedidosLgpdPage() {
   }
 
   const palavraCerta = palavra.trim() === PALAVRA_DE_CONFIRMACAO;
+  const daPagina = anonimizando?.origem === "telefone";
+  const podeApagar = palavraCerta && (!daPagina || conferencia !== null);
 
   async function confirmarAnonimizacao() {
-    if (!anonimizando || !shop || !palavraCerta) return;
+    if (!anonimizando || !shop || !podeApagar) return;
     setEnviando(true);
     try {
       const situacao = await anonimizar({
-        data: { pedidoId: anonimizando.id, confirmacao: PALAVRA_DE_CONFIRMACAO },
+        data: {
+          pedidoId: anonimizando.id,
+          confirmacao: PALAVRA_DE_CONFIRMACAO,
+          ...(daPagina && conferencia ? { conferencia } : {}),
+        },
       });
       if (situacao === "anonimizado")
-        toast.success("Dados apagados. O cliente vê no app que o pedido foi atendido.");
+        toast.success(
+          semApp(anonimizando)
+            ? AVISE_A_PESSOA
+            : "Dados apagados. O cliente vê no app que o pedido foi atendido.",
+        );
       else if (situacao === "aparelho_sem_confirmacao")
         toast.error(
           "Nada foi apagado. O aparelho que fez este pedido não está mais confirmado, e o cadastro pode ser de outra pessoa. Confirme quem é o cliente e peça um pedido novo, ou recuse este.",
@@ -238,9 +266,15 @@ function PedidosLgpdPage() {
                     </Badge>
                   </div>
                   <p className="text-sm text-muted-foreground">{linhaDoPedido(p)}</p>
-                  {p.origem === "conta_excluida" && (
-                    <p className="text-xs text-muted-foreground">{ORIGEM_CONTA_EXCLUIDA}</p>
+                  {LINHA_DA_ORIGEM[p.origem] && (
+                    <p className="text-xs text-muted-foreground">{LINHA_DA_ORIGEM[p.origem]}</p>
                   )}
+                  {p.situacao === "aberto" &&
+                    outrasPessoasDoPedido(p).map((t) => (
+                      <p key={t} className="text-xs font-medium">
+                        {t}
+                      </p>
+                    ))}
                   {p.situacao === "aberto" && (
                     <div className="flex flex-col gap-2 sm:flex-row">
                       <Button
@@ -248,6 +282,7 @@ function PedidosLgpdPage() {
                         className="min-h-11 w-full sm:w-auto"
                         onClick={() => {
                           setPalavra("");
+                          setConferencia(p.conferencia);
                           setAnonimizando(p);
                         }}
                       >
@@ -303,9 +338,24 @@ function PedidosLgpdPage() {
               </ul>
             </div>
             <p className="text-muted-foreground">
-              Se o estabelecimento sincroniza clientes com o Google Contatos, apague o contato lá
-              também: o Brizu não mexe na sua conta Google.
+              Se o estabelecimento sincroniza clientes com o Google Contatos, o contato entra na
+              fila para ser apagado lá também. Ele ainda fica na lixeira do Google até ser
+              esvaziada.
             </p>
+            {anonimizando &&
+              outrasPessoasDoPedido(anonimizando).map((t) => (
+                <p key={t} className="font-medium">
+                  {t}
+                </p>
+              ))}
+            {daPagina && (
+              <ComoConferiu
+                valor={conferencia}
+                onMudar={setConferencia}
+                pedidoDaPagina
+                disabled={enviando}
+              />
+            )}
             <div className="space-y-2">
               <Label htmlFor="palavra-anonimizar">
                 Para confirmar, digite {PALAVRA_DE_CONFIRMACAO}
@@ -335,7 +385,7 @@ function PedidosLgpdPage() {
               type="button"
               variant="destructive"
               className="min-h-11"
-              disabled={!palavraCerta || enviando}
+              disabled={!podeApagar || enviando}
               aria-busy={enviando}
               onClick={() => void confirmarAnonimizacao()}
             >
@@ -349,8 +399,8 @@ function PedidosLgpdPage() {
           <DialogHeader>
             <DialogTitle>Recusar o pedido de {recusando?.cliente ?? "cliente"}</DialogTitle>
             <DialogDescription>
-              Explique por que o estabelecimento precisa manter os dados. O cliente vê este texto no
-              app.
+              Explique por que o estabelecimento precisa manter os dados.
+              {!semApp(recusando) && " O cliente vê este texto no app."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">

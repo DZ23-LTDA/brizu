@@ -9,6 +9,7 @@ import { ConfirmacaoPeloCodigo } from "@/components/admin/confirmacao-pelo-codig
 import { emSuporte, OBSERVACAO_OCULTA } from "@/lib/conta/aba-do-suporte";
 import { ConfirmacaoDoTitular } from "@/components/admin/confirmacao-do-titular";
 import { FichaDeSaude } from "@/components/admin/ficha-de-saude";
+import { PedidoNoBalcao } from "@/components/lgpd/pedido-no-balcao";
 import { Button } from "@/components/ui/button";
 import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import {
@@ -90,6 +91,7 @@ export function FichaDoClienteDialog({
   fuso,
   ramos,
   fichaId,
+  gerencia = false,
   onOpenChange,
   onSalva,
 }: {
@@ -100,6 +102,8 @@ export function FichaDoClienteDialog({
   ramos?: readonly unknown[] | null;
   /** a ficha aberta; `null` fecha */
   fichaId: string | null;
+  /** gestão do estabelecimento: só ela registra o pedido para apagar os dados */
+  gerencia?: boolean;
   onOpenChange: (aberto: boolean) => void;
   /** a ficha foi gravada (a agenda relê a grade) */
   onSalva?: () => void;
@@ -452,6 +456,7 @@ export function FichaDoClienteDialog({
               <ConfirmacaoPeloCodigo fichaId={dados.id} />
               <ConfirmacaoDoNumero fichaId={dados.id} />
               <BloqueioDoNumero fichaId={dados.id} fuso={fuso} />
+              {gerencia && <PedidoNoBalcao key={dados.id} fichaId={dados.id} />}
             </TabsContent>
 
             {temSaude && (

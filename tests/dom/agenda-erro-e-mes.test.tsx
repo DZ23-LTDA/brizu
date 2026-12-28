@@ -43,6 +43,7 @@ vi.mock("@/lib/financeiro/pago-no-cancelamento.functions", () => ({
   pagoDoAtendimento: () => Promise.resolve({ ok: true, pago: null }),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/components/lgpd/pedido-no-balcao", () => ({ PedidoNoBalcao: () => null }));
 // loja ESTÁVEL entre renderizações, como o hook real (o load depende dela)
 const LOJA = vi.hoisted(() => ({ id: "loja-a", name: "Loja A" }));
 vi.mock("@/hooks/use-active-shop", () => ({

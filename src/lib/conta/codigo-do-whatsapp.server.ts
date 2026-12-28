@@ -83,6 +83,7 @@ export async function enviarCodigoDoWhatsapp(telefone: string, turnstileToken: s
     .from("wa_otp_codes")
     .select("id", { count: "exact", head: true })
     .eq("phone", phone)
+    .eq("finalidade", "login")
     .gte("created_at", since);
   if ((count ?? 0) >= MAX_SENDS_PER_PHONE_10MIN) {
     return { ok: false, error: "muitas solicitações, aguarde" };
@@ -127,6 +128,7 @@ export async function recusaDoCodigo(phone: string, codigo: string): Promise<str
     .from("wa_otp_codes")
     .select("id, attempts, expires_at, consumed_at, code_hash")
     .eq("phone", phone)
+    .eq("finalidade", "login")
     .is("consumed_at", null)
     .order("created_at", { ascending: false })
     .limit(1)

@@ -53,6 +53,7 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => mocks.navegar,
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/components/lgpd/pedido-no-balcao", () => ({ PedidoNoBalcao: () => null }));
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: mocks.loja, shopId: mocks.loja?.id ?? null, loading: false }),
 }));

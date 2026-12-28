@@ -193,6 +193,21 @@ describe("Stripe", () => {
   });
 
   it.each([
+    ["com código", "api_key_expired", "api_key_expired"],
+    ["sem código", undefined, "StripePermissionError"],
+  ])("a chave recusada %s: o log leva só o código técnico", async (_caso, code, codigo) => {
+    m.apagar = () => {
+      throw Object.assign(new Error("Invalid key for cus_1 maria@x.invalid"), {
+        type: "StripePermissionError",
+        code,
+      });
+    };
+    await rodar();
+    expect(m.registros).toContainEqual(["[apagar-fora] Stripe recusou o acesso", { codigo }]);
+    expect(JSON.stringify(m.registros)).not.toMatch(/Invalid|cus_|@/);
+  });
+
+  it.each([
     ["de outra ficha", { dz23_client_id: "outra", dz23_shop_id: LOJA }],
     ["de outro estabelecimento", { dz23_client_id: FICHA, dz23_shop_id: "outra" }],
     ["sem dono escrito", {}],

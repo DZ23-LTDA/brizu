@@ -2706,6 +2706,7 @@
 "consumed_at",
 "created_at",
 "expires_at",
+"finalidade",
 "id",
 "phone"
 ],

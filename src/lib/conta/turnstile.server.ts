@@ -33,7 +33,7 @@ const SEGREDO_TESTE = "1x0000000000000000000000000000000AA";
 const CHAVE_SITE_TESTE = "1x00000000000000000000AA";
 const PREFIXOS_TESTE = ["1x0000", "2x0000", "3x0000"];
 
-type AcaoTurnstile = "agendar" | "denunciar" | "login_whatsapp" | "resgate";
+type AcaoTurnstile = "agendar" | "denunciar" | "login_whatsapp" | "resgate" | "pedir_exclusao";
 
 type ResultadoTurnstile =
   | { ok: true; desligado?: true }

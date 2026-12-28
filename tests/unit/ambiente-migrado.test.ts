@@ -17,6 +17,7 @@ const MIGRADOS = [
   "src/lib/infra/marketplace-analytics.server.ts",
   "src/lib/conta/auth-api.server.ts",
   "src/lib/infra/rate-limit.server.ts",
+  "src/lib/conta/codigo-de-exclusao.server.ts",
   "src/lib/conta/codigo-do-whatsapp.server.ts",
   // A5b: arquivos que rodam nos dois lados (leem por lerAmbientePublico).
   // src/lib/mobile/store-links.ts fica de fora: é de origem compartilhada com o

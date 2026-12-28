@@ -49,7 +49,9 @@ describe("vitrine isolada: código das telas da loja", () => {
   });
 
   it("página da loja, agendamento, confirmação e pagamento usam o cabeçalho e o rodapé da vitrine", () => {
-    expect(ler("src/routes/$slug.tsx")).toMatch(/<VitrineCabecalho[\s\S]*<VitrineRodape \/>/);
+    expect(ler("src/routes/$slug.tsx")).toMatch(
+      /<VitrineCabecalho[\s\S]*<VitrineRodape slug=\{profile\.slug\} \/>/,
+    );
     const agendar = ler("src/routes/agendar.$shopSlug.tsx");
     // etapas e confirmação
     expect(agendar.match(/<VitrineCabecalho loja=\{identidade\} \/>/g)).toHaveLength(2);
@@ -64,13 +66,13 @@ describe("vitrine isolada: código das telas da loja", () => {
 
   it("a 404 da loja não oferece busca de estabelecimentos", () => {
     const pagina = ler("src/routes/$slug.tsx");
-    const inicio = pagina.indexOf("notFoundComponent");
-    const fim = pagina.indexOf("});", inicio);
+    const inicio = pagina.indexOf("function PaginaNaoEncontrada");
+    const fim = pagina.indexOf("\n}\n", inicio);
     const notFound = pagina.slice(inicio, fim);
     expect(notFound).not.toMatch(/Buscar estabelecimentos/);
     // nenhum link próprio: só o rodapé da vitrine (termos e privacidade)
     expect(notFound).not.toMatch(/href=|<Link\b/);
-    expect(notFound).toMatch(/<VitrineRodape \/>/);
+    expect(notFound).toMatch(/<VitrineRodape slug=\{slug\} \/>/);
   });
 
   it("o rodapé da vitrine só tem links legais", () => {

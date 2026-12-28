@@ -106,7 +106,11 @@ describe("finalidade do envio de WhatsApp", () => {
       "src/lib/conta/resgate.server.ts",
       "src/lib/conta/saida-do-fator.server.ts",
     ];
-    expect(quem.sort()).toEqual(["src/lib/conta/codigo-do-whatsapp.server.ts", ...avisosDaConta]);
+    expect(quem.sort()).toEqual([
+      "src/lib/conta/codigo-de-exclusao.server.ts",
+      "src/lib/conta/codigo-do-whatsapp.server.ts",
+      ...avisosDaConta,
+    ]);
     for (const caminho of avisosDaConta) {
       expect(FONTES.find((f) => f.caminho === caminho)!.texto).toContain(
         "pareceInstanciaDeLoja(instancia)",

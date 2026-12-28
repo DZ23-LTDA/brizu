@@ -91,6 +91,7 @@ type Props = {
     | "agendar"
     | "denunciar"
     | "login_whatsapp"
+    | "pedir_exclusao"
     | "resgate"
     | "login"
     | "cadastro"

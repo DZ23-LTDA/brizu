@@ -512,6 +512,98 @@ describe("Página Pedidos LGPD (painel)", () => {
     await waitFor(() => expect(screen.getByText(/excluiu a conta no Brizu/)).toBeTruthy());
   });
 
+  const semConta = {
+    ...aberto,
+    ficha_id: "f1",
+    cliente: "Bia",
+    conferencia: null,
+    outras_fichas: 0,
+    atendidos: 0,
+    horarios_sem_nome: 0,
+  };
+
+  it("pedido da página: só apaga depois de dizer como conferiu, e falar pelo número não serve", async () => {
+    mocks.listar.mockResolvedValue({
+      total: 1,
+      pedidos: [
+        { ...semConta, origem: "telefone", outras_fichas: 1, atendidos: 2, horarios_sem_nome: 3 },
+      ],
+    });
+    mocks.anonimizar.mockResolvedValue("anonimizado");
+    render(<PaginaDaLoja />);
+    expect(
+      await screen.findByText(/O número pode ter mudado de dono: confira quem é/),
+    ).toBeTruthy();
+    expect(
+      screen.getByText("Há outra ficha com este número. Ela não é apagada junto."),
+    ).toBeTruthy();
+    expect(screen.getByText(/também agenda para outras pessoas/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Apagar os dados" }));
+    const dialogo = await screen.findByRole("dialog");
+    // antes de confirmar, no próprio diálogo: quantos horários ficam sem nome
+    expect(
+      within(dialogo).getByText(
+        "Há 3 horários futuros marcados para elas. Eles continuam na agenda, sem o nome.",
+      ),
+    ).toBeTruthy();
+    expect(within(dialogo).queryByLabelText(/número cadastrado/)).toBeNull();
+    fireEvent.change(within(dialogo).getByLabelText(/digite ANONIMIZAR/), {
+      target: { value: "ANONIMIZAR" },
+    });
+    const apagar = within(dialogo).getByRole("button", { name: "Apagar os dados" });
+    expect(apagar.hasAttribute("disabled")).toBe(true);
+    fireEvent.click(within(dialogo).getByLabelText("Vi um documento com foto"));
+    fireEvent.click(apagar);
+    await waitFor(() =>
+      expect(mocks.anonimizar).toHaveBeenCalledWith({
+        data: { pedidoId: "p1", confirmacao: "ANONIMIZAR", conferencia: "documento" },
+      }),
+    );
+    expect(mocks.sucesso).toHaveBeenCalledWith(
+      "Resposta registrada. Avise a pessoa: ela não acompanha pelo app.",
+    );
+  });
+
+  it("quem saiu da lista da ficha, mas tem um horário marcado, também aparece no aviso", async () => {
+    mocks.listar.mockResolvedValue({
+      total: 1,
+      pedidos: [{ ...semConta, origem: "balcao", horarios_sem_nome: 1 }],
+    });
+    render(<PaginaDaLoja />);
+    expect(await screen.findByText(/também agenda para outras pessoas/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Há 1 horário futuro marcado para elas. Ele continua na agenda, sem o nome.",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("pedido do balcão: não pergunta de novo, e a recusa não promete aviso no app", async () => {
+    mocks.listar.mockResolvedValue({
+      total: 1,
+      pedidos: [{ ...semConta, origem: "balcao", conferencia: "pessoalmente" }],
+    });
+    mocks.recusar.mockResolvedValue("recusado");
+    render(<PaginaDaLoja />);
+    expect(await screen.findByText(/Pedido registrado no estabelecimento/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Apagar os dados" }));
+    let dialogo = await screen.findByRole("dialog");
+    expect(within(dialogo).queryByText(/Como você conferiu/)).toBeNull();
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Voltar" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Recusar com motivo" }));
+    dialogo = await screen.findByRole("dialog");
+    expect(within(dialogo).queryByText(/vê este texto no app/)).toBeNull();
+    fireEvent.change(within(dialogo).getByLabelText(/Motivo/), {
+      target: { value: "Processo em andamento" },
+    });
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Registrar recusa" }));
+    await waitFor(() =>
+      expect(mocks.sucesso).toHaveBeenCalledWith(
+        "Resposta registrada. Avise a pessoa: ela não acompanha pelo app.",
+      ),
+    );
+  });
+
   it("lista cortada avisa quantos de quantos", async () => {
     mocks.listar.mockResolvedValue({
       total: 612,

@@ -7777,6 +7777,7 @@ export type Database = {
       lgpd_pedidos_titular: {
         Row: {
           client_id: string | null
+          conferencia: string | null
           criado_em: string
           id: string
           loja_nome: string
@@ -7793,6 +7794,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           client_id?: string | null
+          conferencia?: string | null
           criado_em?: string
           id?: string
           loja_nome: string
@@ -7808,6 +7810,7 @@ export type Database = {
         }
         Update: {
           client_id?: string | null
+          conferencia?: string | null
           criado_em?: string
           id?: string
           loja_nome?: string
@@ -14761,6 +14764,7 @@ export type Database = {
           consumed_at: string | null
           created_at: string
           expires_at: string
+          finalidade: string
           id: string
           phone: string
         }
@@ -14771,6 +14775,7 @@ export type Database = {
           consumed_at?: string | null
           created_at?: string
           expires_at?: string
+          finalidade?: string
           id?: string
           phone: string
         }
@@ -14780,6 +14785,7 @@ export type Database = {
           consumed_at?: string | null
           created_at?: string
           expires_at?: string
+          finalidade?: string
           id?: string
           phone?: string
         }
@@ -20697,11 +20703,23 @@ export type Database = {
         Args: { _client_id: string; _sessao: string; _user_id: string }
         Returns: Json
       }
+      lgpd_pedir_pelo_telefone: {
+        Args: { _fone: string; _slug: string }
+        Returns: undefined
+      }
       lgpd_prazo_aprovado: { Args: { _categoria: string }; Returns: number }
       lgpd_prazos_retencao: { Args: { _ator_id: string }; Returns: Json }
       lgpd_recusar_pedido: {
         Args: { _ator_id: string; _motivo: string; _pedido_id: string }
         Returns: string
+      }
+      lgpd_registrar_conferencia: {
+        Args: { _ator_id: string; _conferencia: string; _pedido_id: string }
+        Returns: string
+      }
+      lgpd_registrar_pedido_no_balcao: {
+        Args: { _ator_id: string; _client_id: string; _conferencia: string }
+        Returns: Json
       }
       liberar_foto_de_perfil: {
         Args: { _reserva: string; _user_id: string }

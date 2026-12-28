@@ -5,6 +5,7 @@ import { LogoMarca } from "@/components/logo-marca";
 import { PularParaConteudo } from "@/components/pular-para-conteudo";
 import { abrirPreferenciasDeCookies } from "@/lib/conta/consentimento";
 import { cn } from "@/lib/utils";
+import { FORMATO_DO_SLUG } from "@/lib/loja/slugs-reservados";
 import { iniciais } from "@/lib/loja/vitrine-isolada";
 
 /*
@@ -145,8 +146,16 @@ export function VitrineCabecalho({ loja }: { loja: IdentidadeDaLoja }) {
  * Rodapé mínimo: quem opera o agendamento e os links legais. Sem busca nem lojas.
  * `oculto` guarda o lugar mas tira o rodapé de cena (e do leitor de tela): enquanto
  * a tela troca a etapa do HTML pela do rascunho, ele não anda pela página.
+ * `slug`: na página do estabelecimento, leva ao pedido para apagar os dados sem ter conta. Aparece igual quando não há
+ * página publicada nesse endereço: quem está fora da vitrine também recebe o pedido, e nada diz se ele existe.
  */
-export function VitrineRodape({ oculto = false }: { oculto?: boolean }) {
+export function VitrineRodape({
+  oculto = false,
+  slug,
+}: {
+  oculto?: boolean;
+  slug?: string | undefined;
+}) {
   return (
     <footer
       className={cn(
@@ -168,6 +177,14 @@ export function VitrineRodape({ oculto = false }: { oculto?: boolean }) {
           <a href="/politica" className={cn(ALVO, "hover:text-foreground hover:underline")}>
             Privacidade
           </a>
+          {slug && FORMATO_DO_SLUG.test(slug) ? (
+            <a
+              href={`/lgpd?loja=${slug}#pedir`}
+              className={cn(ALVO, "hover:text-foreground hover:underline")}
+            >
+              Pedir para apagar meus dados
+            </a>
+          ) : null}
           <button
             type="button"
             onClick={abrirPreferenciasDeCookies}

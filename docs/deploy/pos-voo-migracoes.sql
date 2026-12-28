@@ -1145,6 +1145,35 @@ select case
               from private.brizu_apagar_em_terceiros where ligada) as ligadas
   ) passo121;
 
+-- 122) TRAVA: pedido de quem não tem conta (20261124003392, roteiro item 1.122). Dá ERRO se a API executa uma das três rotinas, se
+--      falta a trava que exige a conferência, se as origens novas não são aceitas, se apagar aceita pedido que não é
+--      de exclusão ou se o código do login não se separa do daqui. Tudo certo = uma linha "ok".
+select case
+         when rotinas = 3 and abertas = 0 and travas = 3 and so_exclusao then 'ok: o pedido de quem não tem conta só é atendido depois da conferência'
+         else ('BLOQUEADOR pedido sem conta: rotinas=' || rotinas || ' abertas=' || abertas || ' travas=' || travas || ' so_exclusao=' || so_exclusao)::int::text
+       end as resultado
+  from (
+    select count(f) as rotinas,
+           -- a trava inteira, logo antes da checagem da situação: a palavra solta num comentário não vale
+           (select coalesce(bool_or(strpos(replace(p.prosrc, chr(13), ''), $trava$  IF (SELECT p.tipo FROM public.lgpd_pedidos_titular AS p WHERE p.id = _pedido_id) IS DISTINCT FROM 'exclusao_na_loja' THEN
+    RAISE EXCEPTION USING ERRCODE = '22023', MESSAGE = 'pedido_nao_e_de_exclusao';
+  END IF;
+  IF v_pedido.status <> 'aberto' OR v_ficha.id IS NULL$trava$) > 0), false) from pg_proc p
+             where p.oid = to_regprocedure('public.lgpd_anonimizar_ficha(uuid,uuid)')) as so_exclusao,
+           count(f) filter (where has_function_privilege('anon', f, 'EXECUTE') or has_function_privilege('authenticated', f, 'EXECUTE')
+                               or not has_function_privilege('service_role', f, 'EXECUTE')) as abertas,
+           (select count(*) from pg_constraint c
+             where c.convalidated
+               and ((c.conrelid, c.conname) in (('public.lgpd_pedidos_titular'::regclass, 'lgpd_pedidos_titular_conferencia_check'),
+                                                ('public.wa_otp_codes'::regclass, 'wa_otp_codes_finalidade_check'))
+                    -- esta já existia com menos origens: o nome sozinho não prova nada
+                    or (c.conrelid = 'public.lgpd_pedidos_titular'::regclass and c.conname = 'lgpd_pedidos_titular_origem_check'
+                        and pg_get_constraintdef(c.oid) like '%balcao%' and pg_get_constraintdef(c.oid) like '%telefone%'))) as travas
+      from (select to_regprocedure(n)::oid as f
+              from unnest(array['public.lgpd_registrar_pedido_no_balcao(uuid,uuid,text)', 'public.lgpd_pedir_pelo_telefone(text,text)',
+                                'public.lgpd_registrar_conferencia(uuid,uuid,text)']) n) x
+  ) passo122;
+
 -- 75) TRAVA: ninguém entra na equipe sem aceitar, e fotos só da gestão (20261124003370, roteiro item 1.75). Dá ERRO se
 --     a API ainda grava em shop_members ou enxerga convite, se sobrou papel global sem vínculo, ou se a gravação em
 --     shop_photos e shop-assets ainda aceita a equipe inteira. Tudo certo = uma linha "ok".

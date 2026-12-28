@@ -54,6 +54,7 @@ vi.mock("@/lib/financeiro/pago-no-cancelamento.functions", () => ({
   pagoDoAtendimento: () => Promise.resolve({ ok: true, pago: null }),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/components/lgpd/pedido-no-balcao", () => ({ PedidoNoBalcao: () => null }));
 const LOJA = vi.hoisted(() => ({ id: "loja-a", name: "Loja A" }));
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: LOJA, shopId: LOJA.id, loading: false }),

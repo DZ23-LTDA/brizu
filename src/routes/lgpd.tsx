@@ -1,11 +1,28 @@
 import { MARCA } from "@/lib/infra/marca";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ControladorDados } from "@/components/public/controlador-dados";
+import { PedirSemConta } from "@/components/lgpd/pedir-sem-conta";
 import { PublicLayout } from "@/components/public/public-layout";
 import { seoMeta } from "@/lib/conteudo/seo";
+import { getIdentidadeDaLojaPublicada } from "@/lib/loja/barber-catalog.server";
+import { FORMATO_DO_SLUG } from "@/lib/loja/slugs-reservados";
 import { ShieldCheck, Eye, Trash2, Download } from "lucide-react";
 
+/**
+ * `?loja=<endereço>` vem do rodapé da página do estabelecimento. Só o publicado mostra o nome. Fora da vitrine, inexistente ou
+ * com falha na leitura, a tela mostra o endereço que veio no link: igual nos três casos, para não dizer quem existe.
+ */
 export const Route = createFileRoute("/lgpd")({
+  validateSearch: (busca: Record<string, unknown>): { loja?: string } =>
+    typeof busca.loja === "string" && FORMATO_DO_SLUG.test(busca.loja) ? { loja: busca.loja } : {},
+  loaderDeps: ({ search }) => ({ loja: search.loja }),
+  loader: async ({ deps }) => {
+    if (!deps.loja) return { loja: null };
+    const publicada = await getIdentidadeDaLojaPublicada({ data: { slug: deps.loja } }).catch(
+      () => null,
+    );
+    return { loja: publicada ?? { slug: deps.loja, nome: `/${deps.loja}` } };
+  },
   head: () =>
     seoMeta({
       title: "LGPD — Brizu",
@@ -17,6 +34,7 @@ export const Route = createFileRoute("/lgpd")({
 });
 
 function LgpdPage() {
+  const { loja } = Route.useLoaderData();
   return (
     <PublicLayout
       title="LGPD — Lei Geral de Proteção de Dados"
@@ -44,6 +62,16 @@ function LgpdPage() {
           desc="Peça a eliminação dos dados pessoais tratados com base no consentimento."
         />
       </div>
+
+      <section id="pedir" aria-labelledby="pedir-titulo" className="mt-12 scroll-mt-32">
+        <h2 id="pedir-titulo" className="titulo-bloco">
+          Pedir para apagar seus dados sem ter conta
+        </h2>
+        <p className="mb-6 mt-2 text-muted-foreground">
+          Escolha o estabelecimento e confirme seu celular. Enviamos um código pelo WhatsApp.
+        </p>
+        <PedirSemConta key={loja?.slug} inicial={loja} />
+      </section>
 
       <div className="texto-de-leitura mt-12">
         <ControladorDados />

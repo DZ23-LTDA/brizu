@@ -751,6 +751,7 @@ function ClientsPage() {
           shopId={shop.id}
           ramos={shop.ramos}
           fichaId={fichaAberta && fichaAberta.loja === shop.id ? fichaAberta.id : null}
+          gerencia={gerencia}
           onOpenChange={(aberto) => !aberto && setFichaAberta(null)}
         />
       )}

@@ -172,7 +172,12 @@ export const Route = createFileRoute("/$slug")({
   // para qualquer endereço digitado errado que caia aqui.
   // Quem cai aqui quase sempre veio de um link que uma loja divulgou: a saída é
   // conferir o link com a própria loja, nunca uma lista de outras lojas (G1).
-  notFoundComponent: () => (
+  notFoundComponent: PaginaNaoEncontrada,
+});
+
+function PaginaNaoEncontrada() {
+  const { slug } = Route.useParams();
+  return (
     <div className="flex min-h-screen flex-col bg-background">
       <main className="grid flex-1 place-items-center p-6 text-center">
         <div className="max-w-md">
@@ -184,10 +189,10 @@ export const Route = createFileRoute("/$slug")({
           </p>
         </div>
       </main>
-      <VitrineRodape />
+      <VitrineRodape slug={slug} />
     </div>
-  ),
-});
+  );
+}
 
 /*
  * Título do cartão lateral. "Perfil verificado" só quando houve verificação de
@@ -492,7 +497,7 @@ function BarberCatalogProfilePage({ profile }: { profile: PerfilComVitrine }) {
           </div>
         </section>
       </main>
-      <VitrineRodape />
+      <VitrineRodape slug={profile.slug} />
       {podeAgendar ? <BarraDeAgendar slug={profile.slug} /> : null}
     </div>
   );

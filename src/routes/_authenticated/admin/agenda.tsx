@@ -1844,6 +1844,7 @@ function AgendaPage() {
           shopId={fichaAberta.loja}
           ramos={shop?.ramos}
           fichaId={fichaAberta.id}
+          gerencia={gerencia && fichaAberta.loja === shop?.id}
           onOpenChange={(aberto) => !aberto && setFichaAberta(null)}
           onSalva={() => void loadRef.current()}
         />

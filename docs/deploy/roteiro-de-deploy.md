@@ -4015,6 +4015,22 @@ plano, inclui o cliente e marca "Recebi". O benefício é descontado no atendime
 - **Depois da migração:** o passo 157 do `pos-voo-migracoes.sql` responde "ok".
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003417-desfaz-fila-de-espera-continua.sql`; regere
   a ACL do corte. Quem já foi avisado volta para "Oferecida".
+### 1.122 Pedido para apagar os dados de quem não tem conta (migração 003392, R64-G)
+
+Só quem entrava no app conseguia pedir. Agora a gestão registra pela ficha do cliente, e a pessoa pede em `/lgpd` com um código no
+celular. Os dois caem em Pedidos LGPD, com prazo de 15 dias.
+
+- **Ordem:** a migração antes do app. O login por WhatsApp do app novo lê a coluna `wa_otp_codes.finalidade` e não funciona sem ela.
+  O app antigo segue funcionando com a migração, e o código pedido antes dela continua valendo.
+- **Depois da migração:** o passo 122 do `pos-voo-migracoes.sql` responde "ok".
+- **Depois do app:** entre uma vez pelo código do WhatsApp. Depois, em `/lgpd`, peça com o seu número num estabelecimento de prova que
+  tenha a sua ficha, e veja o pedido em Pedidos LGPD. "Apagar os dados" só libera depois de dizer como conferiu a pessoa.
+- **Depende de:** `OTP_WA_INSTANCE` (o número do Brizu no WhatsApp), `OTP_HMAC_SECRET` e o "não sou robô", os mesmos do login. Sem um
+  deles, a página diz que não foi possível enviar o código.
+- **Estabelecimento suspenso, fora da vitrine ou com o plano vencido:** continua recebendo e respondendo.
+- **ACL do corte:** muda (três funções novas); o `reconciliar-acl-funcoes.sql` deste commit já as traz.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003392-desfaz-pedido-sem-conta.sql`, que PARA se já houver
+  pedido feito no balcão ou pela página.
 
 ### 1.208 Custo de IA por estabelecimento (migração 003468)
 
