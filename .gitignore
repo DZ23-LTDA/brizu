@@ -41,6 +41,22 @@ dist-ssr
 !.env.example
 !.env.production.example
 
+# Chaves de assinatura, certificados e contas de serviço — nunca no repositório
+# (o conteúdo dos versionados é conferido por scripts/ci/varrer-segredos.mjs)
+*.jks
+*.keystore
+*.pem
+*.p8
+*.p12
+*.pfx
+google-services.json
+GoogleService-Info.plist
+*service-account*.json
+*service_account*.json
+*serviceaccount*.json
+*serviceAccount*.json
+*firebase-adminsdk*.json
+
 # Capacitor — artefatos de build nativos (o projeto em si É versionado)
 android/.gradle/
 android/build/
