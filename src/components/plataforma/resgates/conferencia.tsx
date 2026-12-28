@@ -48,7 +48,10 @@ export function Conferencia({
                 })
               }
             />
-            <Label htmlFor={`${id}-${n}`} className="font-normal leading-snug">
+            <Label
+              htmlFor={`${id}-${n}`}
+              className="flex min-h-11 items-center font-normal leading-snug"
+            >
               {item}
             </Label>
           </div>

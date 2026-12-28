@@ -114,7 +114,10 @@ export function PublicarTermos({
             disabled={clausula}
             onCheckedChange={(sim) => setExige(sim === true)}
           />
-          <Label htmlFor="termos-exige" className="font-normal leading-snug">
+          <Label
+            htmlFor="termos-exige"
+            className="flex min-h-11 items-center font-normal leading-snug"
+          >
             Pedir o aceite de novo a todas as pessoas
           </Label>
         </div>
@@ -128,7 +131,10 @@ export function PublicarTermos({
               if (sim === true) setExige(true);
             }}
           />
-          <Label htmlFor="termos-clausula" className="font-normal leading-snug">
+          <Label
+            htmlFor="termos-clausula"
+            className="flex min-h-11 items-center font-normal leading-snug"
+          >
             Este texto traz a cláusula da contestação de cartão
           </Label>
         </div>

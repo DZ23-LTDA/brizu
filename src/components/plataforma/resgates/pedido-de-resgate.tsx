@@ -245,7 +245,10 @@ export function PedidoDeResgate({
                     checked={ciente}
                     onCheckedChange={(sim) => setCiente(sim === true)}
                   />
-                  <Label htmlFor={`ciente-${r.id}`} className="font-normal leading-snug">
+                  <Label
+                    htmlFor={`ciente-${r.id}`}
+                    className="flex min-h-11 items-center font-normal leading-snug"
+                  >
                     Sei que a dona da conta não vai receber aviso
                   </Label>
                 </div>
