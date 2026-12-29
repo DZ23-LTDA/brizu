@@ -91,6 +91,11 @@ export const SH_PERMITIDOS = new Map([
   // a troca de fuso com reserva, lista de espera e outra troca ao mesmo tempo (20261124003548)
   ["tests/sql/troca-de-fuso-concorrencia.sh", "ok: troca de fuso concorrência"],
 
+  // o cartão do cliente pedido por cada papel, cada pedido numa conexão nova (20261124003582)
+  [
+    "tests/sql/cartao-do-cliente-conexao-nova.sh",
+    "ok: ninguém lê o cartão do cliente pela API em conexão nova",
+  ],
   // dois "Começar a conta nova", e dois horários da conta nova no mesmo instante (20261124003565)
   [
     "tests/sql/comecar-conta-nova-concorrencia.sh",

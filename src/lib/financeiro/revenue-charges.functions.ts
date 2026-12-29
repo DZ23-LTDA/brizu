@@ -1063,16 +1063,23 @@ export const conferirFaltaNaStripe = createServerFn({ method: "POST" })
     }
   });
 
+/**
+ * Faltas da loja em /admin/protecao: só a dona, e só o que a tela mostra. Os
+ * identificadores da Stripe não saem do servidor (e, desde a 20261124003582, a
+ * sessão da pessoa nem os lê em `clients`).
+ */
 export const listNoShowEvents = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: { shopId: string; limit?: number }) =>
     z.object({ shopId: z.string().uuid(), limit: z.number().int().max(200).optional() }).parse(d),
   )
   .handler(async ({ data, context }) => {
+    const { exigirDonaDaLoja } = await import("@/lib/loja/dona-da-loja.server");
+    await exigirDonaDaLoja(context.supabase, context.userId, data.shopId);
     const { data: rows, error } = await context.supabase
       .from("barber_no_show_events")
       .select(
-        "id, scheduled_at, charge_amount, charge_status, stripe_payment_intent_id, stripe_error, charged_at, created_at, client:clients(name, phone, stripe_customer_id, default_payment_method_id)",
+        "id, scheduled_at, charge_amount, charge_status, stripe_error, charged_at, client:clients(name)",
       )
       .eq("shop_id", data.shopId)
       .order("created_at", { ascending: false })

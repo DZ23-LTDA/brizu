@@ -101,7 +101,8 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('ficha_ver_sinal_de_alerta', 16, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
     ('ficha_liberar_leitura_da_recepcao', 16, ARRAY['dona', 'dona_socia']),
     ('registro_ler', 16, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
-    ('registro_gravar', 16, ARRAY['dona', 'dona_socia', 'admin'])
+    ('registro_gravar', 16, ARRAY['dona', 'dona_socia', 'admin']),
+    ('ler_cartao_do_cliente', 62, ARRAY[]::text[])
   ) AS a(acao, item, permitido)
  CROSS JOIN (VALUES ('dona'), ('dona_socia'), ('admin'), ('gerente'), ('recepcao'), ('profissional'),
                     ('profissional_outra_loja'), ('ex_dona'), ('sem_papel'), ('anonimo')) AS p(papel);
@@ -144,7 +145,8 @@ BEGIN
     RETURNING id INTO v_ficha_colega;
   INSERT INTO public.professionals (shop_id, name, user_id) VALUES (v_loja_b, 'Profissional B', v_prof_b);
   INSERT INTO public.services (shop_id, name) VALUES (v_loja, 'Corte Prova') RETURNING id INTO v_srv;
-  INSERT INTO public.clients (shop_id, name, phone) VALUES (v_loja, 'Cliente Prova', '+5511900000001')
+  INSERT INTO public.clients (shop_id, name, phone, stripe_customer_id, default_payment_method_id, archived_by)
+  VALUES (v_loja, 'Cliente Prova', '+5511900000001', 'cus_matriz', 'pm_matriz', v_dona)
     RETURNING id INTO v_cli;
   INSERT INTO public.brizu_observacoes_da_ficha (client_id, shop_id, texto) VALUES (v_cli, v_loja, 'Prefere manhã');
 
@@ -402,7 +404,7 @@ CREATE FUNCTION pg_temp.internas() RETURNS text[] LANGUAGE sql IMMUTABLE AS $f$
 $f$;
 GRANT EXECUTE ON FUNCTION pg_temp.internas() TO PUBLIC;
 CREATE FUNCTION pg_temp.medir(_acao text) RETURNS boolean LANGUAGE plpgsql AS $f$
-DECLARE n int := 0; v bigint; esperado int; ok_rpc boolean; depois int; nome_depois text; novo uuid;
+DECLARE n int := 0; v bigint; esperado int; ok_rpc boolean; depois int; nome_depois text; novo uuid; coluna text;
 BEGIN
   CASE _acao
   -- as leituras usam as colunas que a tela pede e conferem o valor montado
@@ -419,12 +421,21 @@ BEGIN
              WHERE id = pg_temp.id('hoje')) a
      WHERE a.price = 50;
   WHEN 'ler_eventos_de_falta' THEN
-    -- /admin/protecao (src/lib/financeiro/revenue-charges.functions.ts:1043)
+    -- /admin/protecao (listNoShowEvents, src/lib/financeiro/revenue-charges.functions.ts)
     SELECT count(*) INTO n
-      FROM (SELECT id, scheduled_at, charge_amount, charge_status, stripe_payment_intent_id,
-                   stripe_error, charged_at, created_at
-              FROM public.barber_no_show_events WHERE shop_id = pg_temp.id('loja')) e
-     WHERE e.charge_status = 'pending';
+      FROM (SELECT e.id, e.scheduled_at, e.charge_amount, e.charge_status, e.stripe_error, e.charged_at, c.name
+              FROM public.barber_no_show_events e LEFT JOIN public.clients c ON c.id = e.client_id
+             WHERE e.shop_id = pg_temp.id('loja')) f
+     WHERE f.charge_status = 'pending' AND f.name IS NOT NULL;
+  WHEN 'ler_cartao_do_cliente' THEN
+    -- uma coluna de cada vez: basta uma exposta para a API ter deixado
+    FOREACH coluna IN ARRAY ARRAY['stripe_customer_id', 'default_payment_method_id', 'archived_by'] LOOP
+      BEGIN
+        EXECUTE format('SELECT count(%I) FROM public.clients WHERE id = $1', coluna) INTO depois USING pg_temp.id('cliente');
+        n := n + depois;
+      EXCEPTION WHEN insufficient_privilege THEN NULL;
+      END;
+    END LOOP;
   WHEN 'ler_comissoes_de_outro_profissional' THEN
     -- /admin/comissoes lê a linha inteira (src/routes/_authenticated/admin/comissoes.tsx:82)
     SELECT count(*) INTO n

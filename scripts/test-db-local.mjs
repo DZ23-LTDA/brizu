@@ -394,6 +394,8 @@ const USUARIO = new Map([
   ["tests/sql/suporte-texto-livre-tem-decisao.sql", "supabase_admin"],
   // codigo-do-checkin: o código do QR só para a equipe; suporte, cliente e quem é de fora não recebem (20261124003580)
   ["tests/sql/codigo-do-checkin.sql", "supabase_admin"],
+  // cartao-do-cliente-fora-da-api: identificadores da Stripe da ficha e quem a arquivou só pelo servidor (20261124003582); grava em auth
+  ["tests/sql/cartao-do-cliente-fora-da-api.sql", "supabase_admin"],
   // anotacao-do-horario: a anotação interna fora da API e do tempo real (20261124003460)
   ["tests/sql/anotacao-do-horario.sql", "supabase_admin"],
   // aviso-de-exportacao: login recente no banco e a fila dos avisos de segurança (20261124003433); grava em auth

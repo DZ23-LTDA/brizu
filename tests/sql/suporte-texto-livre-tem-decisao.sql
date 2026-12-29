@@ -25,7 +25,6 @@ INSERT INTO decisao(tabela, colunas, motivo) VALUES
   ('shops', 'plan plan_status plan_cycle source source_platform ai_plan ai_voice_provider timezone fuso_escolhido cidade_busca ramos payment_methods primary_color', 'valor gravado pelo próprio sistema: situação, medida, cor, canal ou nome de um conjunto fechado'),
   ('stripe_subscriptions', 'status environment', 'valor gravado pelo próprio sistema: situação, medida, cor, canal ou nome de um conjunto fechado'),
   ('barber_no_show_events', 'stripe_payment_intent_id stripe_error', 'código ou referência de pagamento, gerado pela Stripe ou pelo sistema'),
-  ('clients', 'stripe_customer_id default_payment_method_id', 'código ou referência de pagamento, gerado pela Stripe ou pelo sistema'),
   ('customer_payments', 'provider_payment_id idempotency_key provider_checkout_session_id provider_charge_id provider_checkout_url provider_br_code failure_reason stripe_destination_account stripe_checkout_params', 'código ou referência de pagamento, gerado pela Stripe ou pelo sistema'),
   ('loyalty_rewards', 'idempotency_key', 'código ou referência de pagamento, gerado pela Stripe ou pelo sistema'),
   ('pix_charges', 'correlation_id gateway_charge_id br_code qr_code_image', 'código ou referência de pagamento, gerado pela Stripe ou pelo sistema'),

@@ -166,6 +166,7 @@ describe("matriz de papéis", () => {
       "lancar_corrigir_e_cancelar",
       "ler_a_propria_comissao",
       "ler_atendidos_da_ficha",
+      "ler_cartao_do_cliente",
       "ler_comissoes_de_outro_profissional",
       "ler_concessao_de_plano",
       "ler_convites_de_equipe",

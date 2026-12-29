@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { formatMoney } from "@/lib/comum/format";
 import {
@@ -345,7 +346,14 @@ function NoShowEventsCard({ shopId, fuso }: { shopId: string; fuso: string }) {
     <Card className="p-6">
       <h2 className="font-semibold mb-3">Eventos de no-show</h2>
       {events.isLoading && <Loader2 className="h-4 w-4 animate-spin" />}
-      {!events.isLoading && (events.data?.length ?? 0) === 0 && (
+      {events.isError && (
+        <AvisoDeErro
+          mensagem={mensagemDeErroParaTela(events.error)}
+          onTentar={() => void events.refetch()}
+          tentando={events.isFetching}
+        />
+      )}
+      {events.isSuccess && events.data.length === 0 && (
         <p className="text-sm text-muted-foreground">Nenhum evento registrado.</p>
       )}
       <div className="space-y-2">

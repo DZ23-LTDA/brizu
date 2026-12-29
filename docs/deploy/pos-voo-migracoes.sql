@@ -3067,6 +3067,22 @@ select case when gatilho and remendos = 5 then 'ok: o fuso leva ausência e atra
              where position(r.trecho in (select p.prosrc from pg_proc p where p.oid = r.funcao::regprocedure)) > 0) as remendos
   ) passo309;
 
+-- 310) TRAVA: cartão do cliente fora da API (20261124003582, roteiro item 1.310). Dá ERRO se anon ou authenticated lê uma das três
+--      colunas de clients, ou se authenticated perdeu a leitura das que as telas usam. Tudo certo = uma linha "ok".
+select case
+         when expostas = 0 and das_telas = 5 and servidor then 'ok: cartão do cliente e quem arquivou a ficha só pelo servidor'
+         else ('BLOQUEADOR cartão do cliente: colunas_expostas=' || expostas || ' das_telas=' || das_telas || ' servidor=' || servidor)::int::text
+       end as resultado
+  from (
+    select (select count(*)
+              from unnest(array['anon', 'authenticated']) as r(papel)
+              cross join unnest(array['stripe_customer_id', 'default_payment_method_id', 'archived_by']) as c(coluna)
+             where has_column_privilege(r.papel, 'public.clients', c.coluna, 'SELECT')) as expostas,
+           (select count(*) from unnest(array['shop_id', 'name', 'phone', 'email', 'auth_user_id']) as t(coluna)
+             where has_column_privilege('authenticated', 'public.clients', t.coluna, 'SELECT')) as das_telas,
+           has_table_privilege('service_role', 'public.clients', 'SELECT') as servidor
+  ) passo310;
+
 -- 208) TRAVA: a soma do uso de IA é só do servidor (20261124003468, roteiro item 1.208). Dá ERRO se faltar medida, se o
 -- navegador puder somar ou ler, ou se o servidor não puder somar.
 select case when medidas = 3 and servidor and not aberto then 'ok: custo de IA'

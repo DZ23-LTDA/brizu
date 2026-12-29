@@ -5672,6 +5672,18 @@ O que a troca faz com cada data e hora do banco:
 - **Voltar atrás:** `docs/deploy/rollback/20261124003581-desfaz-fuso-leva-ausencia-e-atraso.sql`, antes de desfazer a 003548, a
   003473 ou a 003527.
 
+### 1.310 Cartão do cliente fora da API (migração 003582)
+
+- **O que muda:** ninguém lê mais pela API `stripe_customer_id`, `default_payment_method_id` e `archived_by` de `clients`: nem a
+  equipe, nem o suporte, nem o próprio cliente. Só privilégio de leitura; nenhum dado muda. O servidor continua lendo.
+- **Ordem:** na mesma janela, PRIMEIRO o app, DEPOIS a migração. O app novo funciona com o banco antigo e com o novo; o app antigo
+  com o banco novo perde a lista de faltas em `/admin/protecao`. A migração roda depois de toda outra que soma coluna em `clients`.
+- **Depois da migração:** o passo 310 do `pos-voo-migracoes.sql` responde "ok". Não muda a ACL das funções.
+- **Daqui para a frente:** coluna nova em `clients` nasce sem leitura pela API; a migração dela dá `GRANT SELECT (coluna)` se alguma
+  tela a ler, e `tests/sql/cartao-do-cliente-fora-da-api.sql` cobra a decisão. `SELECT *` em `clients` pela sessão falha.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003582-desfaz-cartao-do-cliente-fora-da-api.sql`. Reabre a leitura; o app não
+  precisa voltar. Para voltar o app, rode antes este arquivo.
+
 ### 1.180 Arquivo que o cliente manda pelo WhatsApp: busca pelo servidor (sem migração)
 
 - O servidor busca foto, figurinha, vídeo e PDF na hora, como já fazia com o áudio, e não guarda nada. Tira a localização da

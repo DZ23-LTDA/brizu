@@ -693,6 +693,12 @@
       "item": 16,
       "regra": "Grava o registro do atendimento: dona, administradora e o profissional DO atendimento; gerente só lê e recepção não grava (brizu_registro_gravar). Nesta matriz o atendimento é do colega, então o profissional é negado; a prova do profissional do atendimento está em tests/sql/registro-do-atendimento.sql.",
       "permitido": ["dona", "dona_socia", "admin"]
+    },
+    {
+      "acao": "ler_cartao_do_cliente",
+      "item": 62,
+      "regra": "Decisão do orquestrador (25/12, auditoria de segurança pedida pela dona, exposição de dados): ninguém lê pela API stripe_customer_id, default_payment_method_id e archived_by de clients; só o servidor (migração 20261124003582).",
+      "permitido": []
     }
   ]
 }

@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   shop: { id: "shop-a", timezone: "America/Sao_Paulo" } as { id: string; timezone?: string } | null,
   espera: [] as unknown[],
   faltas: [] as unknown[],
+  erroDasFaltas: null as Error | null,
   chamadas: [] as Chamada[],
   // políticas que cada loja devolve; a da B fica pendente até o teste soltar
   pendentes: [] as Array<() => void>,
@@ -94,7 +95,8 @@ vi.mock("@/lib/financeiro/revenue-protection.functions", () => ({
   })),
 }));
 vi.mock("@/lib/financeiro/revenue-charges.functions", () => ({
-  listNoShowEvents: () => Promise.resolve(mocks.faltas),
+  listNoShowEvents: () =>
+    mocks.erroDasFaltas ? Promise.reject(mocks.erroDasFaltas) : Promise.resolve(mocks.faltas),
   conferirFaltaNaStripe: () => Promise.resolve({ ok: true, mensagem: "" }),
 }));
 
@@ -115,6 +117,7 @@ function renderizar() {
 afterEach(() => {
   cleanup();
   mocks.soLeitura = false;
+  mocks.erroDasFaltas = null;
   toast.error.mockClear();
 });
 
@@ -228,6 +231,20 @@ describe("Proteção de receita na troca de loja", () => {
       mocks.espera = [];
       mocks.faltas = [];
     }
+  });
+
+  it("faltas que não carregam viram aviso com nova tentativa, nunca lista vazia", async () => {
+    mocks.segurarB = false;
+    mocks.shop = { id: "shop-a", timezone: "America/Sao_Paulo" };
+    mocks.erroDasFaltas = new Error("forbidden: only the shop owner");
+    renderizar();
+    const aviso = await screen.findByRole("alert");
+    expect(aviso.textContent).not.toMatch(/forbidden/);
+    expect(screen.queryByText("Nenhum evento registrado.")).toBeNull();
+
+    mocks.erroDasFaltas = null;
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByText("Nenhum evento registrado.")).toBeTruthy();
   });
 
   it("a cobrança que falhou mostra a frase nossa, nunca o texto gravado", async () => {
