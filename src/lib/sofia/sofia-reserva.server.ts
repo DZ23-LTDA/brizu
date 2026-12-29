@@ -39,12 +39,6 @@ export type PedidoDaSofia = {
   price: number;
   notes: string;
   /**
-   * Outra pessoa no MESMO pedido da mesma mensagem ("eu e meu filho"). Sem ela,
-   * um pedido igual a outro já atendido nesta execução é repetição da ferramenta
-   * e devolve a reserva feita, sem reservar de novo.
-   */
-  outraPessoa?: string | null;
-  /**
    * Só consulta o marcador (o horário foi visto ocupado): devolve a reserva já
    * feita desta mensagem ou "sem_marcador" — nunca reserva.
    */
@@ -155,7 +149,8 @@ export async function reservarPelaSofia(
     _ends_at: p.endsAt,
     _price: p.price,
     _notes: p.notes,
-    _pessoa: p.outraPessoa?.trim() || null,
+    // R61: a Sofia não marca para outra pessoa; o parâmetro da RPC fica até a 3200
+    _pessoa: null,
     _so_consultar: p.soConsultar === true,
   });
   return traduzir(data, error);
@@ -168,7 +163,7 @@ export async function reservarPelaSofia(
  */
 export async function reservarPelaProposta(
   sb: SupabaseAdmin,
-  p: Pick<PedidoDaSofia, "mensagemId" | "execucao" | "shopId" | "notes" | "outraPessoa"> & {
+  p: Pick<PedidoDaSofia, "mensagemId" | "execucao" | "shopId" | "notes"> & {
     conversaId: string;
     posicao: number;
   },
@@ -181,7 +176,8 @@ export async function reservarPelaProposta(
     _posicao: p.posicao,
     _execucao: p.execucao,
     _notes: p.notes,
-    _pessoa: p.outraPessoa?.trim() || null,
+    // R61: a Sofia não marca para outra pessoa; o parâmetro da RPC fica até a 3200
+    _pessoa: null,
   });
   return traduzir(data, error);
 }

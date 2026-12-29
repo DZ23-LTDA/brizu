@@ -1,3 +1,4 @@
+import { resumoAindaVale, soDoDonoAtual } from "@/lib/atendimento/conversa-do-dono-atual";
 import { createServerFn } from "@tanstack/react-start";
 import { ehMensagemDaProva } from "@/lib/atendimento/prova-do-numero";
 import { mensagemParaONavegador } from "@/lib/infra/erro-para-o-navegador";
@@ -29,12 +30,13 @@ export const suggestConversationReply = createServerFn({ method: "POST" })
       contact_name: string | null;
       client_id: string | null;
       ai_memory_summary: string | null;
+      ai_last_analyzed_at: string | null;
     }>(
       supabase,
       context.userId,
       data.conversationId,
       data.shopId,
-      "id, shop_id, phone, contact_name, client_id, ai_memory_summary",
+      "id, shop_id, phone, contact_name, client_id, ai_memory_summary, ai_last_analyzed_at",
     );
 
     const { data: shop } = await supabase
@@ -59,9 +61,18 @@ export const suggestConversationReply = createServerFn({ method: "POST" })
     const limpo = (texto: string) =>
       semIdentidade(texto, [conv.contact_name, ficha?.name], conv.phone);
 
-    const transcript = (msgs ?? [])
-      .filter((m) => !ehMensagemDaProva(m.body))
-      .reverse()
+    // quem usava o número antes não vai ao provedor, nem pelo resumo guardado.
+    // 3448: a confirmação do número não entra no resumo nem na sugestão
+    const conversa = (msgs ?? []).filter((m) => !ehMensagemDaProva(m.body)).reverse();
+    const { fichaAConferirDesde } = await import("@/lib/atendimento/ficha-a-conferir.server");
+    const aConferirDesde = await fichaAConferirDesde(conv.client_id);
+    const recentes = soDoDonoAtual(conversa, aConferirDesde);
+    const cortou = Boolean(aConferirDesde) || recentes.length < conversa.length;
+    const resumo = resumoAindaVale(conv.ai_last_analyzed_at, recentes, cortou)
+      ? conv.ai_memory_summary
+      : null;
+
+    const transcript = recentes
       .map((m) => {
         const who = m.direction === "inbound" ? "Cliente" : "Atendente";
         const content = m.body?.trim() || (m.media_type ? `[${m.media_type}]` : "[vazio]");
@@ -73,8 +84,8 @@ export const suggestConversationReply = createServerFn({ method: "POST" })
 
     const prompt = `Você é a Sofia, copiloto de atendimento de ${shop?.name ?? "um estabelecimento"}. Sugira UMA resposta curta (1-3 frases), educada, em português do Brasil, no tom usado pelo atendente, para enviar AGORA ao cliente.
 
-Cliente: ${primeiroNomeAoProvedor(conv.contact_name)}
-${conv.ai_memory_summary ? `Memória: ${limpo(conv.ai_memory_summary)}` : ""}
+Cliente: ${cortou ? "cliente" : primeiroNomeAoProvedor(conv.contact_name)}
+${resumo ? `Memória: ${limpo(resumo)}` : ""}
 ${data.hint ? `Orientação do atendente: ${limpo(data.hint)}` : ""}
 
 CONVERSA RECENTE (antigo → recente):

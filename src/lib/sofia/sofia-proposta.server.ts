@@ -12,6 +12,7 @@ import { horariosAConferir } from "@/lib/horario/horario-a-conferir.server";
 import { formatDateLocal, formatTimeLocal } from "@/lib/comum/datetime";
 import { logger } from "@/lib/infra/logger";
 import { diaNaLoja } from "@/lib/shop-clock";
+import { fichaAConferirDesde } from "@/lib/atendimento/ficha-a-conferir.server";
 import {
   MENSAGEM_ENCAMINHADO_PARA_EQUIPE,
   MENSAGEM_TENTE_DE_NOVO,
@@ -123,14 +124,93 @@ export function oQueE(
   return profissional ? `${servico} com ${profissional}` : servico;
 }
 
-function linhaDoResumo(ctx: ContextoDaProposta, item: ItemDaProposta): string {
+/**
+ * O nome da ficha como sai no resumo: só o primeiro nome, só com letras (nada de
+ * formatação do WhatsApp nem de texto colado no nome), até 20 letras. Vazio, sem
+ * letra ou só número (o telefone como nome) não sai.
+ */
+export function nomeParaOResumo(nome: string | null | undefined): string | null {
+  const primeiro = (nome ?? "").match(/\p{L}+(?:['’-]\p{L}+)*/u)?.[0];
+  if (!primeiro) return null;
+  return primeiro.length > 20 ? `${primeiro.slice(0, 19)}…` : primeiro;
+}
+
+/**
+ * O nome da ficha que recebe a reserva (a da conversa), para o "para você". Ficha a
+ * conferir (3279: o número pode ter mudado de dono) não dá nome: a pessoa nova veria o
+ * da antiga. Na falha de qualquer leitura, também sai sem nome.
+ */
+async function nomeDaFichaDaConversa(ctx: ContextoDaProposta): Promise<string | null> {
+  if (!ctx.conversa.client_id) return null;
+  // a regra é a do banco; sem resposta, ela já devolve "a conferir"
+  if (await fichaAConferirDesde(ctx.conversa.client_id)) return null;
+  const { data, error } = await ctx.sb
+    .from("clients")
+    .select("name")
+    .eq("id", ctx.conversa.client_id)
+    .eq("shop_id", ctx.shopId)
+    .maybeSingle();
+  // sem o nome, o resumo diz só "para você"
+  if (error) logger.warn("[sofia] nome da ficha não lido para o resumo", { codigo: error.code });
+  return nomeParaOResumo((data as { name?: string | null } | null)?.name);
+}
+
+/**
+ * De quem é cada horário a remarcar ou cancelar (R61): o primeiro nome de quem vai
+ * ser atendido, ou null quando o horário é de quem conversa. Só horários da ficha da
+ * conversa. Horário sem resposta (falha na leitura, nome sem letra) fica fora do
+ * mapa: o resumo não diz de quem é, em vez de dizer "o seu" por engano.
+ */
+async function atendidosDosHorarios(
+  ctx: ContextoDaProposta,
+  itens: ItemDaProposta[],
+): Promise<Map<string, string | null>> {
+  const ids = itens.flatMap((i) => (i.acao === "agendar" ? [] : [i.agendamento]));
+  const mapa = new Map<string, string | null>();
+  if (ids.length === 0 || !ctx.conversa.client_id) return mapa;
+  const { data, error } = await ctx.sb
+    .from("appointments")
+    .select("id, atendido_nome")
+    .in("id", ids)
+    .eq("shop_id", ctx.shopId)
+    .eq("client_id", ctx.conversa.client_id);
+  if (error) {
+    logger.warn("[sofia] para quem é o horário não lido para o resumo", { codigo: error.code });
+    return mapa;
+  }
+  for (const h of (data ?? []) as Array<{ id: string; atendido_nome: string | null }>) {
+    if (!h.atendido_nome?.trim()) mapa.set(h.id, null);
+    else {
+      const nome = nomeParaOResumo(h.atendido_nome);
+      if (nome) mapa.set(h.id, nome);
+    }
+  }
+  return mapa;
+}
+
+/** "o seu horário", "o horário de Pedro", ou nada quando não se sabe de quem é. */
+function deQuemE(deQuem: Map<string, string | null> | null, agendamento: string): string {
+  if (!deQuem?.has(agendamento)) return "";
+  const nome = deQuem.get(agendamento);
+  return nome ? ` o horário de ${nome}` : " o seu horário";
+}
+
+function linhaDoResumo(
+  ctx: ContextoDaProposta,
+  item: ItemDaProposta,
+  nome: string | null,
+  deQuem: Map<string, string | null> | null = null,
+): string {
   const oQue = oQueE(ctx, item);
   if (item.acao === "cancelar")
-    return `*Cancelar:* ${oQue}, ${quandoPorExtenso(item.de, ctx.fuso)}`;
+    return `*Cancelar${deQuemE(deQuem, item.agendamento)}:* ${oQue}, ${quandoPorExtenso(item.de, ctx.fuso)}`;
   if (item.acao === "remarcar")
-    return `*Remarcar:* ${oQue}, de ${quandoPorExtenso(item.de, ctx.fuso)} para ${quandoPorExtenso(item.inicio, ctx.fuso)}`;
-  const paraQuem = item.pessoa > 1 ? " (para a outra pessoa)" : "";
-  return `*Marcar:* ${oQue}${paraQuem}, ${quandoPorExtenso(item.inicio, ctx.fuso)}, ${precoNaFrase(item)}`;
+    return `*Remarcar${deQuemE(deQuem, item.agendamento)}:* ${oQue}, de ${quandoPorExtenso(item.de, ctx.fuso)} para ${quandoPorExtenso(item.inicio, ctx.fuso)}`;
+  if (item.pessoa > 1)
+    return `*Marcar:* ${oQue} (para a outra pessoa), ${quandoPorExtenso(item.inicio, ctx.fuso)}, ${precoNaFrase(item)}`;
+  // R61: o servidor diz para quem é; a pessoa vê "para você" e corrige se não for
+  const paraVoce = nome ? `para você (${nome})` : "para você";
+  return `*Marcar ${paraVoce}:* ${oQue}, ${quandoPorExtenso(item.inicio, ctx.fuso)}, ${precoNaFrase(item)}`;
 }
 
 async function fraseDoSinal(ctx: ContextoDaProposta, itens: ItemDaProposta[]): Promise<string> {
@@ -145,14 +225,24 @@ async function fraseDoSinal(ctx: ContextoDaProposta, itens: ItemDaProposta[]): P
   return "Este estabelecimento pode pedir um sinal para garantir o horário.\n\n";
 }
 
-/** O resumo que o cliente confirma: escrito pelo servidor, nunca pelo modelo. */
+/**
+ * O resumo que o cliente confirma: escrito pelo servidor, nunca pelo modelo. As notas
+ * são o que as ferramentas mandaram dizer nesta resposta (a página para outra pessoa,
+ * uma pergunta): o resumo toma o lugar do texto do modelo, então elas vão junto.
+ */
 export async function textoDaProposta(
   ctx: ContextoDaProposta,
   itens: ItemDaProposta[],
   abertura = "Confira antes de eu confirmar:",
+  notas: readonly string[] = [],
 ): Promise<string> {
-  const linhas = itens.map((i) => linhaDoResumo(ctx, i)).join("\n");
-  return `${abertura}\n\n${linhas}\n\n${await fraseDoSinal(ctx, itens)}Está certo? Responda *sim* para confirmar. Se quiser mudar algo, é só me dizer.`;
+  const [nome, deQuem] = await Promise.all([
+    itens.some((i) => i.acao === "agendar") ? nomeDaFichaDaConversa(ctx) : null,
+    atendidosDosHorarios(ctx, itens),
+  ]);
+  const linhas = itens.map((i) => linhaDoResumo(ctx, i, nome, deQuem)).join("\n");
+  const extras = [...new Set(notas)].map((n) => `${n}\n\n`).join("");
+  return `${abertura}\n\n${linhas}\n\n${extras}${await fraseDoSinal(ctx, itens)}Está certo? Responda *sim* para confirmar. Se quiser mudar algo, é só me dizer.`;
 }
 
 /** Grava a proposta (a anterior da conversa cai). null = não gravou; "com_a_equipe" = a Sofia saiu da conversa. */
@@ -425,7 +515,8 @@ export function respostaAoModelo(ctx: ContextoDaProposta, r: Proposto | Recusa) 
   return {
     ok: true,
     proposta: true,
-    resumo: linhaDoResumo(ctx, r.item),
+    // o nome da ficha só vai no texto do cliente, não ao modelo
+    resumo: linhaDoResumo(ctx, r.item, null),
     aviso:
       "AINDA NÃO FOI FEITO. O sistema manda este resumo ao cliente e executa sozinho depois do sim dele. Não diga que marcou, remarcou ou cancelou.",
   };

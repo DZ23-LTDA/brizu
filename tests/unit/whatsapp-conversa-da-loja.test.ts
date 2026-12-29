@@ -74,6 +74,8 @@ vi.mock("@/integrations/supabase/client.server", () => ({
       }),
     },
     from: (...a: unknown[]) => estado.adminFrom(...a),
+    // nenhuma ficha a conferir: a conversa segue inteira (o corte tem teste próprio)
+    rpc: async () => ({ data: [], error: null }),
   },
 }));
 vi.mock("@/lib/sofia/ai/ai-router.server", () => ({

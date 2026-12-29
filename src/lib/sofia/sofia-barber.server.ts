@@ -8,7 +8,7 @@ import { numeroBloqueado } from "@/lib/atendimento/numero-bloqueado.server";
 import { FILTRO_LIBERA_HORARIO } from "@/lib/estados-agendamento";
 import { formatDateLocal, formatDateTimeLocal, formatTimeLocal } from "@/lib/comum/datetime";
 import { avisoDoFuso } from "@/lib/loja/fuso-da-loja";
-import { diaDaSemana, hojeNaLoja } from "@/lib/shop-clock";
+import { diaDaSemana, diaNaLoja, hojeNaLoja } from "@/lib/shop-clock";
 import { logger } from "@/lib/infra/logger";
 import { MARCA } from "@/lib/infra/marca";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
@@ -37,6 +37,8 @@ import {
   gravarProposta,
   juntarPropostas,
   marcarPropostaEnviada,
+  nomeParaOResumo,
+  quandoPorExtenso,
   respostaAoModelo,
   textoDaProposta,
   type ContextoDaProposta,
@@ -46,14 +48,36 @@ import { atenderConfirmacao } from "./sofia-proposta-executar.server";
 import { sugerirDeNovo } from "./sofia-agendar-de-novo.server";
 import { saldoSoDepoisDeConferir } from "./sofia-saldo-a-conferir.server";
 import { fichaAConferirDesde } from "@/lib/atendimento/ficha-a-conferir.server";
+import { soDoDonoAtual } from "@/lib/atendimento/conversa-do-dono-atual";
 import {
   comoDado,
   nomeEmLinha,
   novoCodigo,
   regraDoDadoDeFora,
+  nomesEmLinha,
+  semMarcadores,
   semMarcas,
 } from "./sofia-dado-de-fora";
 import { soLinksPermitidos } from "./sofia-links";
+import { soContatosPermitidos } from "./sofia-saida";
+import {
+  contarDesvioParaPagina,
+  inicioDoDia,
+  inicioDoPedido,
+  jaPerguntouParaQuem,
+  clienteApontou,
+  notaDaPaginaNoPedidoMisto,
+  pedidoAmbiguo,
+  pedidoMisto,
+  pedidoSoParaOutraPessoa,
+  PERGUNTA_PARA_QUEM,
+  perguntaQualHorario,
+  perguntasQualHorarioFeitas,
+  PASSOU_PARA_A_EQUIPE_SEM_HORARIO,
+  respostaParaQuem,
+  textoDaPagina,
+} from "./sofia-outra-pessoa";
+import { linkDaPaginaDaLoja } from "@/lib/link-de-agendamento.server";
 import { semFalasDeTeste } from "./teste-de-voz.server";
 import { contarUsoDaIa } from "./teto-da-ia.server";
 import {
@@ -235,7 +259,7 @@ export async function sofiaBarberReply(
   const { data: shop } = await supabaseAdmin
     .from("shops")
     .select(
-      "id, name, timezone, business_type, ramos, address, phone, whatsapp_instance_name, ai_auto_reply_enabled, ai_paused_until, ai_voice_enabled, ai_voice_id, ai_voice_mode, ai_voice_profile, public_domain, website_url, instagram_url, facebook_url, tiktok_url",
+      "id, name, timezone, business_type, ramos, address, phone, whatsapp, email, whatsapp_instance_name, ai_auto_reply_enabled, ai_paused_until, ai_voice_enabled, ai_voice_id, ai_voice_mode, ai_voice_profile, public_domain, website_url, instagram_url, facebook_url, tiktok_url",
     )
     .eq("id", shopId)
     .maybeSingle();
@@ -256,6 +280,8 @@ export async function sofiaBarberReply(
       ramos: string[] | null;
       address: string | null;
       phone: string | null;
+      whatsapp: string | null;
+      email: string | null;
       ai_auto_reply_enabled: boolean;
       ai_paused_until: string | null;
       ai_voice_enabled: boolean;
@@ -345,7 +371,7 @@ export async function sofiaBarberReply(
   // 3. Histórico
   const { data: msgsRaw } = await supabaseAdmin
     .from("whatsapp_messages")
-    .select("id, direction, body, media_type, external_id, created_at")
+    .select("id, direction, body, media_type, external_id, created_at, sent_by")
     .eq("conversation_id", conversationId)
     // apagada para todos: nem o texto nem o áudio dela vão ao provedor
     .is("apagada_em", null)
@@ -353,7 +379,7 @@ export async function sofiaBarberReply(
     // desempate igual ao da RPC ((created_at, id)): a mesma "mais recente"
     .order("id", { ascending: false })
     .limit(15);
-  const msgs = semFalasDeTeste(
+  const conversa = semFalasDeTeste(
     (msgsRaw ?? []) as Array<{
       id: string;
       direction: string;
@@ -361,19 +387,16 @@ export async function sofiaBarberReply(
       media_type: string | null;
       external_id: string | null;
       created_at: string;
+      /** quem da equipe mandou; nulo = a Sofia */
+      sent_by?: string | null;
     }>,
     mensagemAlvo,
   )
     // 3448: a confirmação do número não é conversa; se chegou até aqui para ser respondida, é
     .filter((m) => m.id === mensagemAlvo || !ehMensagemDaProva(m.body))
-    .reverse()
-    // ao provedor não vai a conversa de quem usava o número antes; a mensagem atendida vai sempre
-    .filter(
-      (m, i, todas) =>
-        !aConferirDesde ||
-        i === todas.length - 1 ||
-        Date.parse(m.created_at) >= Date.parse(aConferirDesde),
-    );
+    .reverse();
+  // ao provedor não vai a conversa de quem usava o número antes; a mensagem atendida vai sempre
+  const msgs = soDoDonoAtual(conversa, aConferirDesde, { atendida: true });
   if (msgs.length === 0) return { ok: false, skipped: "no_messages" };
   if (msgs[msgs.length - 1].direction !== "inbound")
     return { ok: false, skipped: "last_not_inbound" };
@@ -611,8 +634,17 @@ export async function sofiaBarberReply(
   const lastMsg = msgs[msgs.length - 1];
   // só texto: arquivo do cliente nunca vai ao provedor
   const messages = msgs.map((m) => {
-    if (m.direction !== "inbound")
-      return { role: "assistant" as const, content: semDados(stripAudioPrefix(m.body ?? "")) };
+    if (m.direction !== "inbound") {
+      return {
+        role: "assistant" as const,
+        content: semMarcadores(
+          nomesEmLinha(
+            semDados(stripAudioPrefix(m.body ?? "")),
+            [...svcs, ...pros].map((x) => x.name),
+          ),
+        ),
+      };
+    }
     const midia = midiaDoCliente(m);
     const texto = semDados(midia ? legendaDe(m) : stripAudioPrefix(m.body ?? ""));
     const partes = [texto && comoDado(codigo, texto), midia && notaDaMidia(midia)];
@@ -682,6 +714,126 @@ export async function sofiaBarberReply(
   const propostas = juntarPropostas(contexto);
   /** o modelo pediu que alguém veja a foto ou o vídeo */
   let precisaVer = false;
+  // o que as ferramentas mandaram dizer ao cliente nesta resposta (a página, uma
+  // pergunta): se a resposta virar o resumo da proposta, isso vai junto no resumo
+  let notasDoTurno: string[] = [];
+  let paginaNoTurno = false;
+  // a pergunta "qual deles?" (ou a passagem para a equipe) sai com o texto exato quando
+  // não há resumo: a contagem das perguntas depende dele
+  let textoFixoDoTurno: string | null = null;
+  /** o dia do horário pedido, no fuso da loja, para a página já abrir nele */
+  const diaDoPedido = (inicio: string): string | null => {
+    const instante = new Date(inicio);
+    return Number.isFinite(instante.getTime()) ? diaNaLoja(instante, fuso) : null;
+  };
+  const origemOuNada = (): string | null => {
+    try {
+      return origemDoSite();
+    } catch {
+      return null;
+    }
+  };
+
+  /**
+   * Os horários em aberto (futuros) da ficha desta conversa, sem os que podem ser de
+   * quem usava o número antes (3278, 3279). null = a leitura falhou. Só lê: a conversa
+   * não é ligada à ficha aqui (quem prepara o pedido liga, e falha se não conseguir).
+   */
+  const horariosEmAberto = async () => {
+    let clientId = c.client_id;
+    if (!clientId) {
+      try {
+        clientId = (await fichaPeloWhatsApp(shopId, c.phone)).ficha?.id ?? null;
+      } catch {
+        return null;
+      }
+    }
+    if (!clientId) return [];
+    const { data: hist, error } = await supabaseAdmin
+      .from("appointments")
+      .select("id, starts_at, status, service_id, professional_id, created_at, atendido_nome")
+      .eq("client_id", clientId)
+      .eq("shop_id", shopId)
+      .in("status", ["pending", "confirmed"])
+      .gte("ends_at", new Date().toISOString())
+      .order("starts_at", { ascending: true })
+      .limit(10);
+    if (error) return null;
+    const linhas = (hist ?? []) as Array<{
+      id: string;
+      starts_at: string;
+      status: string;
+      service_id: string | null;
+      professional_id: string | null;
+      created_at: string;
+      atendido_nome: string | null;
+    }>;
+    // o que pode ser de quem usava o número antes não aparece (3278)
+    const ocultos = await horariosAConferir(linhas.map((h) => h.id));
+    return linhas
+      .filter((h) => !ocultos.has(h.id))
+      .filter((h) => !aConferirDesde || Date.parse(h.created_at) >= Date.parse(aConferirDesde));
+  };
+  /** Para quem é o horário, como a Sofia lê e diz: só o primeiro nome de outra pessoa. */
+  const paraQuem = (atendido: string | null) =>
+    atendido?.trim() ? `para ${nomeParaOResumo(atendido) ?? "outra pessoa"}` : "para você";
+
+  /**
+   * R61: remarcar ou cancelar com mais de um horário em aberto. Só segue quando a última
+   * mensagem do cliente que aponta um horário (a posição na lista, o nome de quem vai ser
+   * atendido, "o meu", ou a hora e o dia) aponta exatamente o escolhido pelo modelo. Senão,
+   * a Sofia lista (dia, hora, serviço e para quem) e pergunta qual: nunca escolhe sozinha.
+   * Com um horário só, segue: o resumo diz qual e de quem, e o "sim" confirma.
+   */
+  const antesDeEscolherOHorario = async (agendamento: string) => {
+    const abertos = await horariosEmAberto();
+    if (!abertos)
+      return {
+        ok: false as const,
+        error: "historico_indisponivel",
+        message: MENSAGEM_TENTE_DE_NOVO,
+      };
+    if (abertos.length <= 1) return null;
+    const lista = abertos.map((h) => ({
+      id: h.id,
+      quando: quandoPorExtenso(h.starts_at, fuso),
+      hora: formatTimeLocal(h.starts_at, fuso),
+      servico: svcs.find((x) => x.id === h.service_id)?.name ?? null,
+      para: paraQuem(h.atendido_nome),
+      atendido: nomeParaOResumo(h.atendido_nome),
+      doProprio: !h.atendido_nome?.trim(),
+    }));
+    const doCliente = msgs
+      .slice(inicioDoPedido(msgs))
+      .filter((m) => m.direction === "inbound")
+      .map((m) => stripAudioPrefix(m.body ?? ""));
+    if (clienteApontou(doCliente, lista, agendamento)) return null;
+    const feitas = perguntasQualHorarioFeitas(
+      msgs
+        .slice(inicioDoPedido(msgs))
+        // só o que a Sofia mandou: texto da equipe não conta como pergunta dela
+        .filter((m) => m.direction === "outbound" && !m.sent_by)
+        .map((m) => m.body ?? ""),
+    );
+    // duas perguntas sem resposta clara: remarcar ou cancelar o horário errado é pior do
+    // que chamar a equipe, pelo mesmo caminho de quem pede atendimento
+    if (feitas >= 2) {
+      const marcou = await encaminharParaEquipe(
+        shopId,
+        conversationId,
+        "qual_horario_sem_resposta",
+      );
+      if (marcou) {
+        const message = `${PASSOU_PARA_A_EQUIPE_SEM_HORARIO} ${MENSAGEM_ENCAMINHADO_PARA_EQUIPE}`;
+        textoFixoDoTurno = message;
+        return { ok: false as const, error: "encaminhado_para_equipe", message };
+      }
+    }
+    const message = perguntaQualHorario(lista, feitas === 0 ? 1 : 2);
+    notasDoTurno.push(message);
+    textoFixoDoTurno = message;
+    return { ok: false as const, error: "pergunta_qual_horario", message };
+  };
 
   // 6. Tools
   const tools = {
@@ -762,7 +914,7 @@ export async function sofiaBarberReply(
           .nullable()
           .optional()
           .describe(
-            "Só para o MESMO serviço e horário pedido para mais de uma pessoa (ex.: 'eu e meu filho'): nome de quem é ESTE agendamento adicional. Omita no primeiro. São no máximo 4 pedidos por vez; acima disso, peça ao cliente para mandar o resto depois.",
+            "Só quando o horário pedido é para OUTRA pessoa, não para o cliente (ex.: 'meu filho', 'minha mãe'). Com ele, a ferramenta NÃO prepara nada: devolve a mensagem para o cliente marcar pela página da loja. Omita no horário do próprio cliente.",
           ),
       }),
       execute: async ({ professional_id, service_id, starts_at, client_name, outra_pessoa }) => {
@@ -772,6 +924,85 @@ export async function sofiaBarberReply(
           (t ?? "").trim().replace(/\s+/g, " ").toLowerCase();
         const outra = normalizar(outra_pessoa);
         const ehOutra = outra !== normalizar(client_name) && outra !== normalizar(c.contact_name);
+        // R61: para outra pessoa, a Sofia não marca nem anota o nome. Vale também
+        // quando o modelo prepara sem outra_pessoa mas o pedido recente é só para
+        // outra pessoa ("para minha mãe"). Vai pela página; sem ela, para a equipe
+        // o pedido lê o último dia; a pergunta e a resposta, só o pedido em curso: um
+        // "outra pessoa" ou um "para mim" de outro pedido não vale
+        const pedido = msgs
+          .slice(inicioDoDia(msgs))
+          .filter((m) => m.direction === "inbound")
+          .map((m) => stripAudioPrefix(m.body ?? ""));
+        // "para o João" ou "pro meu chefe" (fora da lista): pergunta uma vez por pedido
+        // se é para o próprio cliente; "outra pessoa" vai à página, "para mim" segue
+        // quem não é terceiro: o cliente, o contato, a ficha e a equipe
+        // (o nome de uma ficha a conferir é de quem usava o número antes: não conta)
+        const conhecidos = [
+          client_name,
+          c.contact_name,
+          aConferirDesde ? null : nomeDaFicha,
+          ...pros.map((p) => p.name),
+        ];
+        const doPedido = msgs.slice(inicioDoPedido(msgs));
+        let iDaPergunta = -1;
+        doPedido.forEach((m, i) => {
+          if (m.direction !== "inbound" && jaPerguntouParaQuem([m.body ?? ""])) iDaPergunta = i;
+        });
+        const resposta =
+          iDaPergunta >= 0
+            ? respostaParaQuem(
+                doPedido
+                  .slice(iDaPergunta + 1)
+                  .filter((m) => m.direction === "inbound")
+                  .map((m) => stripAudioPrefix(m.body ?? "")),
+                conhecidos,
+              )
+            : null;
+        const motivo =
+          outra && ehOutra
+            ? "modelo"
+            : resposta === "outra"
+              ? "resposta"
+              : pedidoSoParaOutraPessoa(pedido)
+                ? "texto"
+                : null;
+        // a pergunta olha só o pedido em curso: um "para mim" de um pedido já encerrado
+        // não cala a pergunta sobre o pedido novo ("e outro para o Pedro")
+        const doPedidoEmCurso = doPedido
+          .filter((m) => m.direction === "inbound")
+          .map((m) => stripAudioPrefix(m.body ?? ""));
+        if (!motivo && iDaPergunta < 0 && pedidoAmbiguo(doPedidoEmCurso, conhecidos)) {
+          contarDesvioParaPagina("pergunta", true);
+          notasDoTurno.push(PERGUNTA_PARA_QUEM);
+          return { ok: false, error: "pergunta_para_quem", message: PERGUNTA_PARA_QUEM };
+        }
+        if (motivo) {
+          // a página já abre no dia e, com o profissional escolhido, no serviço pedido
+          const link = await linkDaPaginaDaLoja(origemOuNada(), shopId, {
+            servico: svcs.some((x) => x.id === service_id) ? service_id : null,
+            profissional: pros.some((x) => x.id === professional_id) ? professional_id : null,
+            dia: diaDoPedido(starts_at),
+          });
+          contarDesvioParaPagina(motivo, link !== null);
+          if (link) {
+            const message = textoDaPagina(link, motivo);
+            notasDoTurno.push(message);
+            paginaNoTurno = true;
+            return { ok: false, error: "outra_pessoa_pela_pagina", message };
+          }
+          const marcou = await encaminharParaEquipe(
+            shopId,
+            conversationId,
+            "outra_pessoa_sem_pagina",
+          );
+          return marcou
+            ? {
+                ok: false,
+                error: "encaminhado_para_equipe",
+                message: MENSAGEM_ENCAMINHADO_PARA_EQUIPE,
+              }
+            : { ok: false, error: "encaminhamento_falhou", message: MENSAGEM_TENTE_DE_NOVO };
+        }
         return respostaAoModelo(
           contexto,
           await propostas.agendar({
@@ -780,7 +1011,7 @@ export async function sofiaBarberReply(
             inicio: starts_at,
             // o nome que o modelo recebeu é só o primeiro: para gravar vale o completo
             nome: nomeParaGravar(client_name, nomeAoProvedor, c.contact_name, c.phone),
-            outraPessoa: outra && ehOutra ? outra : null,
+            outraPessoa: null,
           }),
         );
       },
@@ -797,6 +1028,7 @@ export async function sofiaBarberReply(
           .describe("O starts_at devolvido por list_availability, sem mudar nada."),
       }),
       execute: async ({ appointment_id, new_starts_at }) =>
+        (await antesDeEscolherOHorario(appointment_id)) ??
         respostaAoModelo(contexto, await propostas.remarcar(appointment_id, new_starts_at)),
     }),
     cancel_appointment: tool({
@@ -806,54 +1038,33 @@ export async function sofiaBarberReply(
         appointment_id: z.string().describe("ID do agendamento (consulte get_customer_history)."),
       }),
       execute: async ({ appointment_id }) =>
+        (await antesDeEscolherOHorario(appointment_id)) ??
         respostaAoModelo(contexto, await propostas.cancelar(appointment_id)),
     }),
     get_customer_history: tool({
       description:
-        "Consulta os horários em aberto (futuros) do cliente desta conversa, para remarcar ou cancelar.",
+        "Consulta os horários em aberto (futuros) do cliente desta conversa, para remarcar ou cancelar. Cada horário diz para quem é (para você, ou o primeiro nome de outra pessoa).",
       inputSchema: z.object({}),
       execute: async () => {
+        // como antes: a ficha achada pelo número fica na conversa desta resposta
         if (!c.client_id) {
           const { ficha } = await fichaPeloWhatsApp(shopId, c.phone);
           if (!ficha) return { ok: true, appointments: [] };
           c.client_id = ficha.id;
         }
-        const { data: hist } = await supabaseAdmin
-          .from("appointments")
-          .select("id, starts_at, status, service_id, professional_id, created_at")
-          .eq("client_id", c.client_id)
-          .eq("shop_id", shopId)
-          .in("status", ["pending", "confirmed"])
-          .gte("ends_at", new Date().toISOString())
-          .order("starts_at", { ascending: true })
-          .limit(10);
-        // o que pode ser de quem usava o número antes não aparece (3278)
-        const ocultos = await horariosAConferir(
-          ((hist ?? []) as Array<{ id: string }>).map((h) => h.id),
-        );
+        const abertos = await horariosEmAberto();
+        if (!abertos)
+          return { ok: false, error: "historico_indisponivel", message: MENSAGEM_TENTE_DE_NOVO };
         return {
           ok: true,
-          appointments: (
-            (hist ?? []) as Array<{
-              id: string;
-              starts_at: string;
-              status: string;
-              service_id: string | null;
-              professional_id: string | null;
-              created_at: string;
-            }>
-          )
-            .filter((h) => !ocultos.has(h.id))
-            .filter(
-              (h) => !aConferirDesde || Date.parse(h.created_at) >= Date.parse(aConferirDesde),
-            )
-            .map((h) => ({
-              id: h.id,
-              when: fmtDateBR(new Date(h.starts_at)),
-              status: h.status,
-              service: svcs.find((x) => x.id === h.service_id)?.name ?? null,
-              professional: pros.find((x) => x.id === h.professional_id)?.name ?? null,
-            })),
+          appointments: abertos.map((h) => ({
+            id: h.id,
+            when: fmtDateBR(new Date(h.starts_at)),
+            status: h.status,
+            service: svcs.find((x) => x.id === h.service_id)?.name ?? null,
+            professional: pros.find((x) => x.id === h.professional_id)?.name ?? null,
+            para: paraQuem(h.atendido_nome),
+          })),
         };
       },
     }),
@@ -1080,6 +1291,9 @@ export async function sofiaBarberReply(
     const target = chain[i];
     propostas.recomecar();
     precisaVer = false;
+    notasDoTurno = [];
+    paginaNoTurno = false;
+    textoFixoDoTurno = null;
     let picked: ReturnType<typeof getModelForTask>;
     try {
       picked = getModelForTask("fast", target.id);
@@ -1105,8 +1319,9 @@ export async function sofiaBarberReply(
         onStepFinish,
       });
       const text = semMarcas(result.text || "");
-      // com proposta, o texto do cliente é o do servidor: o do modelo não faz falta
-      if (!text && propostas.itens().length === 0 && !precisaVer) {
+      // com proposta (ou pergunta/passagem com texto fixo), o texto do cliente é o do
+      // servidor: o do modelo não faz falta, e outro provedor não repete a ferramenta
+      if (!text && propostas.itens().length === 0 && !precisaVer && !textoFixoDoTurno) {
         falha = "empty_response";
         attemptErrors.push({ provider: picked.providerId, error: "empty_response" });
         continue; // tenta próximo provedor
@@ -1132,6 +1347,14 @@ export async function sofiaBarberReply(
         latency_ms: Date.now() - attemptStart,
         error: falha,
       });
+      // a ferramenta já deixou a pergunta (ou passou para a equipe): o cliente recebe o
+      // texto fixo, e outro provedor não roda a ferramenta de novo
+      if (textoFixoDoTurno) {
+        usedProvider = picked.providerId;
+        aiFailed = false;
+        aiError = null;
+        break;
+      }
       // continua para próximo provedor
     } finally {
       clearTimeout(t);
@@ -1167,9 +1390,27 @@ export async function sofiaBarberReply(
       return { ok: false, skipped: PULO_COM_A_EQUIPE };
     }
     propostaId = gravada?.id ?? null;
+    if (propostaId) {
+      // pedido misto ("eu e minha filha") e o modelo não mandou a página: o resumo leva
+      // o link, para o horário da outra pessoa não se perder
+      const agendar = itensPropostos.find((i) => i.acao === "agendar");
+      const doPedidoEmCurso = msgs
+        .slice(inicioDoPedido(msgs))
+        .filter((m) => m.direction === "inbound")
+        .map((m) => stripAudioPrefix(m.body ?? ""));
+      if (agendar && !paginaNoTurno && pedidoMisto(doPedidoEmCurso)) {
+        const link = await linkDaPaginaDaLoja(origemOuNada(), shopId, {
+          dia: diaDoPedido(agendar.inicio),
+        });
+        contarDesvioParaPagina("misto", link !== null);
+        if (link) notasDoTurno.push(notaDaPaginaNoPedidoMisto(link));
+      }
+    }
     replyText = propostaId
-      ? await textoDaProposta(contexto, itensPropostos)
+      ? await textoDaProposta(contexto, itensPropostos, undefined, notasDoTurno)
       : INSTABILIDADE_DA_SOFIA;
+  } else if (textoFixoDoTurno) {
+    replyText = textoFixoDoTurno;
   }
 
   if (!replyText) {
@@ -1229,6 +1470,43 @@ export async function sofiaBarberReply(
     s.facebook_url,
     s.tiktok_url,
   ]);
+  // contato que não é do estabelecimento nem de quem conversa não sai na resposta do
+  // modelo (a proposta é escrita pelo servidor, com o que ficou gravado)
+  if (!propostaId) {
+    // da própria pessoa, só o que veio na mensagem que se responde: o e-mail da ficha nunca vai ao
+    // modelo, e o de quem usava o número antes não pode voltar pelo histórico
+    const ultima = msgs.at(-1);
+    const barrado = soContatosPermitidos(replyText, [
+      s.phone,
+      s.whatsapp,
+      s.email,
+      s.address,
+      s.ai_system_prompt,
+      c.phone,
+      ultima?.direction === "inbound" ? ultima.body : null,
+      // serviço e profissional daqui: a página pública já os mostra, e vão no link de agendar
+      ...svcs.map((x) => x.id),
+      ...pros.map((x) => x.id),
+    ]);
+    replyText = barrado.texto;
+    if (Object.values(barrado.trocas).some((n) => n > 0)) {
+      // só o tipo e a quantidade: o valor barrado não vai para registro nenhum
+      await supabaseAdmin
+        .from("whatsapp_message_logs")
+        .insert({
+          shop_id: shopId,
+          conversation_id: conversationId,
+          kind: "sofia:contato_barrado",
+          level: "warn",
+          source: "sofia",
+          payload: barrado.trocas,
+        })
+        .then(
+          () => {},
+          () => {},
+        );
+    }
+  }
 
   // 8. Envio — política de canal (texto/áudio) conforme ai_voice_mode + inclusive mode
   const { sendTextForShop, sendAudioForShop } = await import("../atendimento/evolution.server");

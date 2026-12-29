@@ -1,3 +1,4 @@
+import { soDoDonoAtual } from "@/lib/atendimento/conversa-do-dono-atual";
 import { createServerFn } from "@tanstack/react-start";
 import { ehMensagemDaProva } from "@/lib/atendimento/prova-do-numero";
 import { mensagemParaONavegador } from "@/lib/infra/erro-para-o-navegador";
@@ -133,7 +134,11 @@ export const analyzeContactAI = createServerFn({ method: "POST" })
     if (msgErr) throw new Error(msgErr.message);
 
     // 3448: a confirmação do número não conta como resposta
-    const messages = (msgs ?? []).filter((m) => !ehMensagemDaProva(m.body)).reverse();
+    const conversa = (msgs ?? []).filter((m) => !ehMensagemDaProva(m.body)).reverse();
+    // quem usava o número antes não vai ao provedor (ficha a conferir ou conversa parada há muito)
+    const { fichaAConferirDesde } = await import("@/lib/atendimento/ficha-a-conferir.server");
+    const aConferirDesde = await fichaAConferirDesde(conv.client_id);
+    const messages = soDoDonoAtual(conversa, aConferirDesde);
     if (messages.length === 0) {
       return { ok: false, skipped: "no_messages" as const };
     }
@@ -163,14 +168,16 @@ export const analyzeContactAI = createServerFn({ method: "POST" })
         .maybeSingle();
       if (client) {
         nomeDaFicha = client.name;
-        clientCtx =
-          `\nCLIENTE NO SISTEMA:\n- Nome: ${primeiroNomeAoProvedor(client.name)}\n` +
-          `- Atendimentos concluídos: ${client.total_completed}\n` +
-          `- No-shows: ${client.total_no_shows}\n` +
-          `- Cancelamentos: ${client.total_canceled}\n` +
-          `- Score de confiança: ${client.reliability_score}/100\n` +
-          `- Pontos fidelidade: ${client.loyalty_points} | Cashback: R$ ${Number(client.cashback_balance).toFixed(2)}\n` +
-          `- Cliente desde: ${formatDateLocal(client.created_at, fuso)}\n`;
+        // a ficha a conferir não descreve quem está escrevendo
+        clientCtx = aConferirDesde
+          ? "\nCLIENTE NO SISTEMA: cadastro a conferir pela equipe.\n"
+          : `\nCLIENTE NO SISTEMA:\n- Nome: ${primeiroNomeAoProvedor(client.name)}\n` +
+            `- Atendimentos concluídos: ${client.total_completed}\n` +
+            `- No-shows: ${client.total_no_shows}\n` +
+            `- Cancelamentos: ${client.total_canceled}\n` +
+            `- Score de confiança: ${client.reliability_score}/100\n` +
+            `- Pontos fidelidade: ${client.loyalty_points} | Cashback: R$ ${Number(client.cashback_balance).toFixed(2)}\n` +
+            `- Cliente desde: ${formatDateLocal(client.created_at, fuso)}\n`;
       }
     } else {
       clientCtx = "\nCLIENTE NO SISTEMA: ainda não cadastrado (lead novo).\n";

@@ -17,6 +17,10 @@ const estado = vi.hoisted(() => ({
   ferramentas: [] as Array<{ nome: string; args: Record<string, unknown> }>,
   retornos: [] as Array<Record<string, unknown>>,
   textoDoModelo: "Pronto, marquei!",
+  /** o provedor cai depois de rodar as ferramentas */
+  provedorCaiDepois: false,
+  /** a cadeia de provedores, na ordem de tentativa */
+  provedores: ["openai"] as string[],
   modelo: 0,
   enviados: [] as string[],
   audios: 0,
@@ -39,12 +43,21 @@ const estado = vi.hoisted(() => ({
   fichaDoNumero: null as null | { id: string },
   remarcados: [] as unknown[],
   cancelados: [] as unknown[],
+  /** a loja está publicada (tem a página /agendar/<loja>) */
+  pagina: true,
+  /** 3279: desde quando a ficha da conversa está a conferir; "erro" = o banco não responde */
+  fichaAConferir: null as null | string,
 }));
 
 // horários que podem ser de quem usava o número antes (3278): o que o teste puser aqui some
 const ocultos = vi.hoisted(() => new Set<string>());
 vi.mock("@/lib/horario/horario-a-conferir.server", () => ({
   horariosAConferir: async () => ocultos,
+}));
+
+vi.mock("@/lib/config/publico", async (original) => ({
+  ...(await original<typeof import("@/lib/config/publico")>()),
+  origemDoSite: () => "https://brizu.test",
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -54,7 +67,9 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 vi.mock("@/lib/sofia/ai/ai-router.server", () => ({
   getModelForTask: vi.fn(() => ({})),
-  getProviderChain: vi.fn(() => [{ id: "openai", apiKey: "x", models: { fast: "m" } }]),
+  getProviderChain: vi.fn(() =>
+    estado.provedores.map((id) => ({ id, apiKey: "x", models: { fast: "m" } })),
+  ),
 }));
 vi.mock("ai", async (original) => ({
   ...(await original<typeof import("ai")>()),
@@ -65,6 +80,7 @@ vi.mock("ai", async (original) => ({
       estado.modelo += 1;
       for (const f of estado.ferramentas)
         estado.retornos.push(await pedido.tools[f.nome]!.execute(f.args, {}));
+      if (estado.provedorCaiDepois) throw new Error("synthetic provider failure");
       return { text: estado.textoDoModelo, steps: [], toolResults: [], finishReason: "stop" };
     },
   ),
@@ -118,6 +134,12 @@ vi.mock("@/lib/availability.server", () => ({
 
 import { logger } from "@/lib/infra/logger";
 import { sofiaBarberReply } from "@/lib/sofia/sofia-barber.server";
+import { nomeParaOResumo, textoDaProposta } from "@/lib/sofia/sofia-proposta.server";
+import {
+  inicioDoPedido,
+  notaDaPaginaNoPedidoMisto,
+  PERGUNTA_PARA_QUEM,
+} from "@/lib/sofia/sofia-outra-pessoa";
 
 const AG = "00000000-0000-4000-8000-0000000000a1";
 const AG_ALHEIO = "00000000-0000-4000-8000-0000000000a2";
@@ -158,7 +180,13 @@ const reservarNoBanco = (p: Record<string, unknown>) => {
 };
 
 function montar(
-  mensagens: Array<{ body: string; direction?: string; media_type?: string }>,
+  mensagens: Array<{
+    body: string;
+    direction?: string;
+    media_type?: string;
+    em?: string;
+    sent_by?: string;
+  }>,
   loja: Record<string, unknown> = {},
   falhas: Pick<OpcoesSupabaseMock, "erros" | "vazios"> = {},
   valores: { servico?: Record<string, unknown>; proprios?: Record<string, unknown>[] } = {},
@@ -176,6 +204,7 @@ function montar(
         },
       ],
       shop_secrets: [],
+      marketplace_shops: estado.pagina ? [{ id: "loja-1", slug: "studio-x" }] : [],
       whatsapp_conversations: [
         {
           id: "conv-1",
@@ -198,7 +227,8 @@ function montar(
         body: m.body,
         media_type: m.media_type ?? null,
         external_id: null,
-        created_at: `2026-12-02T10:0${i}:00.000Z`,
+        created_at: m.em ?? `2026-12-02T10:0${i}:00.000Z`,
+        sent_by: m.sent_by ?? null,
       })),
       clients: [{ id: "ficha-1", shop_id: "loja-1", name: "Ana" }],
       appointments: [
@@ -255,6 +285,16 @@ function montar(
         rate_limit_check: () => [{ allowed: true, current_count: 1, retry_after: 0 }],
         brizu_numero_bloqueado: () => ({ data: false, error: null }),
         brizu_recurso_liberado: () => ({ data: true, error: null }),
+        // 3279: a ficha da conversa está a conferir (número parado)? Erro = falha fechada
+        brizu_fichas_a_conferir: () =>
+          estado.fichaAConferir === "erro"
+            ? { data: null, error: { message: "fora do ar" } }
+            : {
+                data: estado.fichaAConferir
+                  ? [{ client_id: "ficha-1", desde: estado.fichaAConferir }]
+                  : [],
+                error: null,
+              },
         sofia_log_action: () => null,
         sofia_log_appointment_action: () => null,
         brizu_sofia_proposta_emitir: (a) => {
@@ -382,6 +422,8 @@ beforeEach(() => {
     ferramentas: [],
     retornos: [],
     textoDoModelo: "Pronto, marquei!",
+    provedorCaiDepois: false,
+    provedores: ["openai"],
     modelo: 0,
     enviados: [],
     audios: 0,
@@ -401,6 +443,8 @@ beforeEach(() => {
     fichaDoNumero: null,
     remarcados: [],
     cancelados: [],
+    pagina: true,
+    fichaAConferir: null,
   });
 });
 
@@ -429,7 +473,9 @@ describe("ATAQUE: o modelo chama a ferramenta sem o 'sim'", () => {
     expect(estado.enviados).toHaveLength(1);
     const texto = estado.enviados[0]!;
     expect(texto).not.toContain("marquei");
-    expect(texto).toContain("Corte com Carlos, sexta-feira, 26/12/2098 às 14:30, R$\u00a050,00");
+    expect(texto).toContain(
+      "*Marcar para você (Ana):* Corte com Carlos, sexta-feira, 26/12/2098 às 14:30, R$\u00a050,00",
+    );
     expect(texto).toContain("Responda *sim*");
     expect(texto).not.toContain("sinal");
     // gravada só com identificadores, e marcada com a mensagem que saiu
@@ -531,20 +577,295 @@ describe("a proposta", () => {
     expect(estado.enviados[0]).toContain("pode pedir um sinal");
   });
 
-  it("para duas pessoas no mesmo horário usa dois profissionais e não guarda o nome", async () => {
+  // R61: para outra pessoa, a Sofia não prepara nem anota o nome; manda a página, já
+  // no dia e, com o profissional escolhido, no serviço pedido
+  const LINK_DO_PEDIDO =
+    "https://brizu.test/agendar/studio-x?servico=corte&profissional=pro-1&data=2098-12-26&via=whatsapp";
+  const PAGINA = {
+    ok: false,
+    error: "outra_pessoa_pela_pagina",
+    message: `Para marcar para outra pessoa, use a nossa página: lá você informa o nome dela. ${LINK_DO_PEDIDO}`,
+  };
+  // sem profissional escolhido, a página abre só no dia (serviço pela metade não vai)
+  const PAGINA_NO_DIA = {
+    ...PAGINA,
+    message:
+      "Para marcar para outra pessoa, use a nossa página: lá você informa o nome dela. https://brizu.test/agendar/studio-x?data=2098-12-26&via=whatsapp",
+  };
+  // pego pela leitura das mensagens (pode ser falso positivo): a frase não afirma nada
+  const PAGINA_TEXTO = {
+    ...PAGINA,
+    message: `Para eu não marcar no nome errado, escolha o horário pela nossa página. Lá você diz se é para você ou para outra pessoa. ${LINK_DO_PEDIDO}`,
+  };
+  /** As linhas de contagem do desvio (só o motivo; nada da conversa). */
+  const contagens = (spy: { mock: { calls: unknown[][] } }) =>
+    spy.mock.calls
+      .map((c) => String(c[0]))
+      .filter((l) => l.includes("sofia_r61_outra_pessoa"))
+      .map((l) => JSON.parse(l) as Record<string, unknown>);
+
+  it("'eu e meu filho': prepara só o do cliente; o do filho volta com a página", async () => {
     montar([{ body: "eu e meu filho Pedro, sexta 14:30" }]);
     estado.ferramentas = [
       marcar({ professional_id: null }),
       marcar({ professional_id: null, outra_pessoa: "Pedro" }),
-      // laço do modelo: a mesma pessoa de novo não vira outro pedido
       marcar({ professional_id: null, outra_pessoa: "pedro " }),
+      // o nome do próprio cliente é o próprio cliente: não vira outro pedido
       marcar({ professional_id: null, outra_pessoa: "Ana" }),
     ];
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
     await responder();
-    expect(estado.proposta!.itens).toEqual([
-      { ...ITEM_MARCAR, qualquer: true },
-      { ...ITEM_MARCAR, qualquer: true, profissional: "pro-2", pessoa: 2 },
+    expect(contagens(info)).toEqual([
+      { evento: "sofia_r61_outra_pessoa", motivo: "modelo" },
+      { evento: "sofia_r61_outra_pessoa", motivo: "modelo" },
     ]);
+    info.mockRestore();
+    expect(estado.proposta!.itens).toEqual([{ ...ITEM_MARCAR, qualquer: true }]);
+    expect(estado.retornos[1]).toEqual(PAGINA_NO_DIA);
+    expect(estado.retornos[2]).toEqual(PAGINA_NO_DIA);
+    expect(JSON.stringify(estado.proposta)).not.toContain("Pedro");
+    // o resumo toma o lugar do texto do modelo: a página do filho vai junto, uma vez só
+    expect(estado.enviados[0]).toContain("*Marcar para você (Ana):*");
+    expect(estado.enviados[0].split(PAGINA_NO_DIA.message)).toHaveLength(2);
+  });
+
+  it.each([
+    [["corte sexta 14:30 para minha mãe"]],
+    [["Eu queria agendar um corte para minha mãe, sexta 14:30"]],
+    [["quero marcar para minha mãe", "sexta", "14:30", "pode ser com o Carlos"]],
+  ])(
+    "pedido só para outra pessoa %j e o modelo prepara SEM outra_pessoa: página, nada proposto",
+    async (corpos) => {
+      montar(corpos.map((body) => ({ body })));
+      estado.ferramentas = [marcar()];
+      const info = vi.spyOn(console, "info").mockImplementation(() => {});
+      await responder(`m-${corpos.length}`);
+      expect(estado.retornos[0]).toEqual(PAGINA_TEXTO);
+      // só a contagem do motivo: nenhum texto da conversa sai no registro
+      expect(contagens(info)).toEqual([{ evento: "sofia_r61_outra_pessoa", motivo: "texto" }]);
+      const registrado = info.mock.calls.map((c) => String(c[0])).join("\n");
+      expect(registrado).not.toMatch(/m[aã]e|Carlos|14:30/i);
+      info.mockRestore();
+      expect(estado.proposta).toBeNull();
+      nadaFeito();
+    },
+  );
+
+  // R61: "para o João" (fora da ficha e da equipe) ou relação fora da lista: pergunta uma vez
+  const PERGUNTA = {
+    ok: false,
+    error: "pergunta_para_quem",
+    message: "O horário é para você ou para outra pessoa?",
+  };
+
+  it.each([
+    [["corte sexta 14:30 para o João"]],
+    [["quero marcar pro meu chefe, sexta 14:30"]],
+    [["Marca pra Juliana sexta 14:30?"]],
+  ])("pedido que pode ser de outra pessoa %j: pergunta, nada proposto", async (corpos) => {
+    montar(corpos.map((body) => ({ body })));
+    estado.ferramentas = [marcar()];
+    await responder(`m-${corpos.length}`);
+    expect(estado.retornos[0]).toEqual(PERGUNTA);
+    expect(estado.proposta).toBeNull();
+    nadaFeito();
+  });
+
+  it.each([
+    // o próprio cliente (contato Ana)
+    [["corte sexta 14:30 pra Ana"]],
+    // o João é da equipe: "com o Carlos" e "para o Carlos" são o profissional
+    [["quero cortar com o Carlos sexta 14:30"]],
+    [["horário para o Carlos, sexta 14:30"]],
+    // maiúscula que não é gente
+    [["corte para Sexta 14:30"]],
+    // coisa do próprio
+    [["pro meu horário de sexta 14:30"]],
+  ])("%j não é outra pessoa: prepara sem perguntar", async (corpos) => {
+    montar(corpos.map((body) => ({ body })));
+    estado.ferramentas = [marcar()];
+    await responder(`m-${corpos.length}`);
+    expect(estado.retornos[0]).not.toEqual(PERGUNTA);
+    expect(estado.proposta!.itens).toHaveLength(1);
+  });
+
+  it("perguntou e a resposta é 'para mim': prepara", async () => {
+    montar([
+      { body: "corte sexta 14:30 para o João" },
+      { body: "O horário é para você ou para outra pessoa?", direction: "outbound" },
+      { body: "é pra mim mesmo" },
+    ]);
+    estado.ferramentas = [marcar()];
+    await responder("m-3");
+    expect(estado.proposta!.itens).toHaveLength(1);
+  });
+
+  const HA_4_DIAS = "2026-11-28T10:00:00.000Z";
+
+  it("'para outra pessoa' de outro pedido (4 dias atrás) não desvia o pedido novo do próprio", async () => {
+    montar([
+      { body: "corte para o João", em: HA_4_DIAS },
+      { body: "O horário é para você ou para outra pessoa?", direction: "outbound", em: HA_4_DIAS },
+      { body: "para outra pessoa", em: HA_4_DIAS },
+      { body: "quero um corte sexta 14:30" },
+    ]);
+    estado.ferramentas = [marcar()];
+    await responder("m-4");
+    expect(estado.proposta!.itens).toHaveLength(1);
+  });
+
+  it("'para mim' de outro pedido (4 dias atrás) não libera o pedido novo para o João: pergunta de novo", async () => {
+    montar([
+      { body: "corte para o Pedro", em: HA_4_DIAS },
+      { body: "O horário é para você ou para outra pessoa?", direction: "outbound", em: HA_4_DIAS },
+      { body: "para mim", em: HA_4_DIAS },
+      { body: "corte sexta 14:30 para o João" },
+    ]);
+    estado.ferramentas = [marcar()];
+    await responder("m-4");
+    expect(estado.retornos[0]).toEqual(PERGUNTA);
+    expect(estado.proposta).toBeNull();
+  });
+
+  it("'Pronto' do pedido anterior encerra o 'para mim': o pedido seguinte para o Pedro pergunta de novo", async () => {
+    montar([
+      { body: "corte sexta 14:30 para o João" },
+      { body: "O horário é para você ou para outra pessoa?", direction: "outbound" },
+      { body: "para mim" },
+      {
+        body: "Confira antes de eu confirmar:\n\nEstá certo? Responda *sim* para confirmar.",
+        direction: "outbound",
+      },
+      { body: "sim" },
+      { body: "Pronto, marcado: Corte com Carlos, R$ 50,00.", direction: "outbound" },
+      { body: "e outro para o Pedro sexta 14:30" },
+    ]);
+    estado.ferramentas = [marcar()];
+    await responder("m-7");
+    expect(estado.retornos[0]).toEqual(PERGUNTA);
+    expect(estado.proposta).toBeNull();
+  });
+
+  it("pedido misto em que o modelo prepara um só, sem outra_pessoa: o resumo diz 'para você (Ana)'", async () => {
+    montar([{ body: "quero corte sexta 14:30 pra mim e pro meu filho" }]);
+    estado.ferramentas = [marcar()];
+    await responder("m-1");
+    expect(estado.enviados.at(-1)).toContain("*Marcar para você (Ana):*");
+  });
+
+  it("ficha normal: o resumo diz 'para você (Ana)'", async () => {
+    montar([{ body: "quero cortar sexta às 14:30" }]);
+    estado.ferramentas = [marcar()];
+    await responder();
+    expect(estado.enviados.at(-1)).toContain("*Marcar para você (Ana):*");
+  });
+
+  it.each([
+    ["ficha a conferir (número parado)", "2026-12-01T00:00:00.000Z"],
+    ["leitura da ficha a conferir falhou", "erro"],
+  ])("%s: o resumo diz só 'para você', sem o nome da ficha", async (_nome, aConferir) => {
+    estado.fichaAConferir = aConferir;
+    montar([{ body: "quero cortar sexta às 14:30" }]);
+    estado.ferramentas = [marcar()];
+    await responder();
+    const texto = estado.enviados.at(-1)!;
+    expect(texto).toContain("*Marcar para você:* Corte com Carlos");
+    expect(texto).not.toContain("Ana");
+  });
+
+  it("'não, pode ser às 15h?' ao resumo não apaga o 'para minha mãe' do pedido: página", async () => {
+    montar([
+      { body: "quero corte para minha mãe sexta 14:30" },
+      {
+        body: "Confira antes de eu confirmar:\n\n*Marcar para você (Ana):* Corte\n\nEstá certo? Responda *sim* para confirmar.",
+        direction: "outbound",
+      },
+      { body: "não, pode ser às 15h?" },
+    ]);
+    estado.ferramentas = [marcar()];
+    await responder("m-3");
+    expect(estado.retornos[0]).toEqual(PAGINA_TEXTO);
+    expect(estado.proposta).toBeNull();
+    nadaFeito();
+  });
+
+  it("'não, esse é do meu filho' ao resumo: nada reservado, vai à página", async () => {
+    montar([
+      { body: "quero um corte sexta 14:30" },
+      {
+        body: "Confira antes de eu confirmar:\n\n*Marcar:* Corte com Carlos\n\nEstá certo? Responda *sim* para confirmar.",
+        direction: "outbound",
+      },
+      { body: "não, esse é do meu filho" },
+    ]);
+    estado.ferramentas = [marcar()];
+    await responder("m-3");
+    expect(estado.retornos[0]).toEqual(PAGINA_TEXTO);
+    expect(estado.proposta).toBeNull();
+    nadaFeito();
+  });
+
+  it("perguntou e a resposta é 'para outra pessoa': página, nada proposto", async () => {
+    montar([
+      { body: "corte sexta 14:30 para o João" },
+      { body: "O horário é para você ou para outra pessoa?", direction: "outbound" },
+      { body: "para outra pessoa" },
+    ]);
+    estado.ferramentas = [marcar()];
+    await responder("m-3");
+    expect(estado.retornos[0]).toEqual(PAGINA);
+    expect(estado.proposta).toBeNull();
+    nadaFeito();
+  });
+
+  it("perguntou e a resposta nomeia um terceiro ('é pro João'): página, nada proposto", async () => {
+    montar([
+      { body: "corte sexta 14:30 para o João" },
+      { body: "É pra você ou pra outra pessoa?", direction: "outbound" },
+      { body: "é pro João" },
+    ]);
+    estado.ferramentas = [marcar()];
+    await responder("m-3");
+    expect(estado.retornos[0]).toEqual(PAGINA);
+    expect(estado.proposta).toBeNull();
+    nadaFeito();
+  });
+
+  it("já perguntou nesta conversa: não pergunta de novo, mesmo sem resposta clara", async () => {
+    montar([
+      { body: "corte sexta 14:30 para o João" },
+      { body: "Me diz: o horário é para você ou para outra pessoa?", direction: "outbound" },
+      { body: "sexta 14:30 com o Carlos" },
+    ]);
+    estado.ferramentas = [marcar()];
+    await responder("m-3");
+    expect(estado.retornos[0]).not.toEqual(PERGUNTA);
+    expect(estado.proposta!.itens).toHaveLength(1);
+  });
+
+  it("'para amanhã' não é outra pessoa: prepara normalmente", async () => {
+    montar([{ body: "corte para amanhã, sexta 14:30" }]);
+    estado.ferramentas = [marcar()];
+    await responder();
+    expect(estado.proposta!.itens).toEqual([ITEM_MARCAR]);
+  });
+
+  it("sem a página publicada: a conversa vai para a equipe e nada é proposto", async () => {
+    estado.pagina = false;
+    montar([{ body: "corte sexta 14:30 para minha mãe" }]);
+    estado.ferramentas = [marcar({ outra_pessoa: "Lurdes" })];
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    await responder();
+    expect(contagens(info)).toEqual([
+      { evento: "sofia_r61_outra_pessoa", motivo: "sem_pagina", origem: "modelo" },
+    ]);
+    info.mockRestore();
+    expect(estado.retornos[0]).toMatchObject({ ok: false, error: "encaminhado_para_equipe" });
+    expect(estado.proposta).toBeNull();
+    expect(
+      (estado.sb!.tabelas.whatsapp_conversations as Array<{ human_requested: boolean }>)[0]!
+        .human_requested,
+    ).toBe(true);
   });
 
   it("que não pôde ser gravada não vira resumo: o cliente não confirma o que não existe", async () => {
@@ -622,6 +943,35 @@ describe("depois do 'sim'", () => {
     expect(estado.enviados).toEqual([
       "Pronto, marcado: Corte com Carlos, sexta-feira, 26/12/2098 às 14:30, R$\u00a050,00.",
     ]);
+  });
+
+  it("R61: o resumo e o 'Pronto' reais do servidor são os marcadores que encerram o pedido", async () => {
+    montar([{ body: "quero cortar sexta às 14:30" }]);
+    estado.ferramentas = [marcar()];
+    await responder();
+    const resumo = estado.enviados.at(-1)!;
+    montar([{ body: "Sim!" }]);
+    comProposta(ITEM_MARCAR);
+    await responder();
+    const pronto = estado.enviados.at(-1)!;
+    const em = (i: number) => `2026-12-02T10:0${i}:00.000Z`;
+    const m = (direction: string, body: string, i: number) => ({
+      direction,
+      body,
+      created_at: em(i),
+    });
+    expect(
+      inicioDoPedido([
+        m("inbound", "corte", 0),
+        m("outbound", resumo, 1),
+        m("inbound", "sim", 2),
+        m("outbound", pronto, 3),
+        m("inbound", "outro", 4),
+      ]),
+    ).toBe(4);
+    expect(
+      inicioDoPedido([m("inbound", "corte", 0), m("outbound", resumo, 1), m("inbound", "não", 2)]),
+    ).toBe(2);
   });
 
   it("guarda o profissional escolhido como preferido", async () => {
@@ -766,17 +1116,15 @@ describe("o valor é o do profissional escolhido", () => {
     }
   });
 
-  it("qualquer profissional: cada pedido leva o valor de quem vai atender", async () => {
+  it("qualquer profissional: o pedido leva o valor de quem vai atender; o do filho não vira proposta (R61)", async () => {
     comValores("eu e meu filho Pedro, sexta 14:30", { proprios: [DA_BIA] });
     estado.ferramentas = [
       marcar({ professional_id: null }),
       marcar({ professional_id: null, outra_pessoa: "Pedro" }),
     ];
     await responder();
-    expect(estado.proposta!.itens).toEqual([
-      { ...ITEM_MARCAR, qualquer: true },
-      { ...ITEM_MARCAR, qualquer: true, profissional: "pro-2", preco: 80, minutos: 45, pessoa: 2 },
-    ]);
+    // R61: a Sofia não prepara horário para outra pessoa (vai pela página da loja)
+    expect(estado.proposta!.itens).toEqual([{ ...ITEM_MARCAR, qualquer: true }]);
   });
 
   it("qualquer profissional: se o escolhido ocupou, propõe o outro com o valor do outro", async () => {
@@ -946,8 +1294,8 @@ describe("tudo é conferido de novo na hora de executar", () => {
     comProposta(ITEM_CANCELAR, { ...ITEM_MARCAR, inicio: AS_15, preco: 40 });
     await responder();
     nadaFeito();
-    expect(estado.enviados[0]).toContain("*Cancelar:*");
-    expect(estado.enviados[0]).toContain("*Marcar:*");
+    expect(estado.enviados[0]).toContain("*Cancelar o seu horário:*");
+    expect(estado.enviados[0]).toContain("*Marcar para você (Ana):*");
   });
 
   it("fora do prazo da fila: o 'sim' nem é gasto", async () => {
@@ -957,5 +1305,354 @@ describe("tudo é conferido de novo na hora de executar", () => {
     expect(r.ok).toBe(false);
     expect(estado.proposta!.usada).toBeNull();
     nadaFeito();
+  });
+});
+
+describe("nomeParaOResumo: o nome do 'para você' no resumo antes do sim", () => {
+  it.each([
+    ["Ana", "Ana"],
+    ["  João   da Silva ", "João"],
+    ["*Ana* _x_", "Ana"],
+    ["Ana) — para meu filho (", "Ana"],
+    ["Mary-Jane O'Neil", "Mary-Jane"],
+    ["", null],
+    [null, null],
+    ["5511988887777", null],
+    ["+55 (11) 98888-7777", null],
+    ["A".repeat(60), `${"A".repeat(19)}…`],
+  ])("%j → %j", (nome, esperado) => {
+    expect(nomeParaOResumo(nome)).toBe(esperado);
+  });
+});
+
+describe("R61: de quem é cada horário (histórico, remarcar e cancelar)", () => {
+  const AG_PEDRO = "00000000-0000-4000-8000-0000000000b1";
+  /** um segundo horário na ficha da Ana, marcado pela página para o filho */
+  const comOHorarioDoPedro = (atendido = "Pedro Henrique Souza") =>
+    estado.sb!.tabelas.appointments!.push({
+      id: AG_PEDRO,
+      shop_id: "loja-1",
+      client_id: "ficha-1",
+      status: "confirmed",
+      service_id: "corte",
+      professional_id: "pro-1",
+      starts_at: AS_16,
+      ends_at: AS_16,
+      atendido_nome: atendido,
+    });
+  const PERGUNTA_QUAL = [
+    "Você tem mais de um horário marcado. Qual deles?",
+    "1. sexta-feira, 26/12/2098 às 14:30: Corte, para você",
+    "2. sexta-feira, 26/12/2098 às 16:00: Corte, para Pedro",
+  ].join("\n");
+  // a segunda vez: a mesma lista, pedindo o número
+  const PERGUNTA_PELO_NUMERO = [
+    "Ainda não sei qual horário. Responda com o número: 1 ou 2.",
+    "1. sexta-feira, 26/12/2098 às 14:30: Corte, para você",
+    "2. sexta-feira, 26/12/2098 às 16:00: Corte, para Pedro",
+  ].join("\n");
+
+  it("o histórico diz para quem é cada horário, só com o primeiro nome", async () => {
+    montar([{ body: "quais horários eu tenho?" }]);
+    comOHorarioDoPedro();
+    estado.ferramentas = [{ nome: "get_customer_history", args: {} }];
+    await responder();
+    const r = estado.retornos[0] as { ok: boolean; appointments: Array<{ para: string }> };
+    expect(r.ok).toBe(true);
+    expect(r.appointments.map((h) => h.para)).toEqual(["para você", "para Pedro"]);
+    expect(JSON.stringify(r)).not.toContain("Souza");
+  });
+
+  it.each([
+    [{ nome: "reschedule_appointment", args: { appointment_id: AG, new_starts_at: AS_15 } }],
+    [{ nome: "cancel_appointment", args: { appointment_id: AG_PEDRO } }],
+  ])(
+    "mais de um horário e ninguém disse qual: a Sofia lista e pergunta, nada proposto (%j)",
+    async (chamada) => {
+      montar([{ body: "quero mudar um horário" }]);
+      comOHorarioDoPedro();
+      estado.ferramentas = [chamada];
+      await responder();
+      expect(estado.retornos[0]).toEqual({
+        ok: false,
+        error: "pergunta_qual_horario",
+        message: PERGUNTA_QUAL,
+      });
+      expect(estado.proposta).toBeNull();
+    },
+  );
+
+  it("perguntou e o cliente respondeu: o resumo diz que o horário é do Pedro", async () => {
+    montar([
+      { body: "quero mudar um horário" },
+      { body: PERGUNTA_QUAL, direction: "outbound" },
+      { body: "o do Pedro, para as 15h" },
+    ]);
+    comOHorarioDoPedro();
+    estado.ferramentas = [
+      { nome: "reschedule_appointment", args: { appointment_id: AG_PEDRO, new_starts_at: AS_15 } },
+    ];
+    await responder("m-3");
+    expect(estado.enviados[0]).toContain(
+      "*Remarcar o horário de Pedro:* Corte com Carlos, de sexta-feira, 26/12/2098 às 16:00 para sexta-feira, 26/12/2098 às 15:00",
+    );
+    expect(estado.enviados[0]).not.toContain("Souza");
+  });
+
+  it("'ok' depois da pergunta não aponta nenhum: a Sofia pergunta de novo", async () => {
+    montar([
+      { body: "quero mudar um horário" },
+      { body: PERGUNTA_QUAL, direction: "outbound" },
+      { body: "ok" },
+    ]);
+    comOHorarioDoPedro();
+    estado.ferramentas = [
+      { nome: "reschedule_appointment", args: { appointment_id: AG_PEDRO, new_starts_at: AS_15 } },
+    ];
+    await responder("m-3");
+    expect(estado.retornos[0]).toEqual({
+      ok: false,
+      error: "pergunta_qual_horario",
+      message: PERGUNTA_PELO_NUMERO,
+    });
+    expect(estado.proposta).toBeNull();
+    // sai o texto exato, não o do modelo
+    expect(estado.enviados[0]).toBe(PERGUNTA_PELO_NUMERO);
+  });
+
+  it("depois de duas perguntas sem resposta clara, passa para a equipe e não pergunta mais", async () => {
+    montar([
+      { body: "quero mudar um horário" },
+      { body: PERGUNTA_QUAL, direction: "outbound" },
+      { body: "ok" },
+      { body: PERGUNTA_PELO_NUMERO, direction: "outbound" },
+      { body: "pode ser" },
+    ]);
+    comOHorarioDoPedro();
+    estado.ferramentas = [
+      { nome: "reschedule_appointment", args: { appointment_id: AG_PEDRO, new_starts_at: AS_15 } },
+    ];
+    await responder("m-5");
+    expect(estado.retornos[0]).toMatchObject({ ok: false, error: "encaminhado_para_equipe" });
+    expect(estado.proposta).toBeNull();
+    expect(estado.enviados[0]).toContain("Para não mexer no horário errado");
+    expect(estado.enviados[0]).not.toContain("Qual deles?");
+    expect(
+      (estado.sb!.tabelas.whatsapp_conversations as Array<{ human_requested: boolean }>)[0]!
+        .human_requested,
+    ).toBe(true);
+  });
+
+  it("o modelo não escreve nada depois da pergunta: sai a pergunta, sem trocar de provedor", async () => {
+    montar([{ body: "quero mudar um horário" }]);
+    comOHorarioDoPedro();
+    estado.provedores = ["openai", "reserva"];
+    estado.textoDoModelo = "";
+    estado.ferramentas = [{ nome: "cancel_appointment", args: { appointment_id: AG_PEDRO } }];
+    await responder();
+    expect(estado.modelo).toBe(1);
+    expect(estado.enviados[0]).toBe(PERGUNTA_QUAL);
+  });
+
+  it("o provedor cai depois da pergunta: sai a pergunta, sem rodar a ferramenta de novo", async () => {
+    montar([{ body: "quero mudar um horário" }]);
+    comOHorarioDoPedro();
+    estado.provedores = ["openai", "reserva"];
+    estado.provedorCaiDepois = true;
+    estado.ferramentas = [{ nome: "cancel_appointment", args: { appointment_id: AG_PEDRO } }];
+    await responder();
+    expect(estado.modelo).toBe(1);
+    expect(estado.enviados[0]).toBe(PERGUNTA_QUAL);
+  });
+
+  it("a mesma pergunta mandada pela equipe não conta: a Sofia pergunta, não passa adiante", async () => {
+    montar([
+      { body: "quero mudar um horário" },
+      { body: PERGUNTA_QUAL, direction: "outbound", sent_by: "pessoa-da-equipe" },
+      { body: "ok" },
+      { body: PERGUNTA_QUAL, direction: "outbound", sent_by: "pessoa-da-equipe" },
+      { body: "pode ser" },
+    ]);
+    comOHorarioDoPedro();
+    estado.ferramentas = [
+      { nome: "reschedule_appointment", args: { appointment_id: AG_PEDRO, new_starts_at: AS_15 } },
+    ];
+    await responder("m-5");
+    expect(estado.retornos[0]).toEqual({
+      ok: false,
+      error: "pergunta_qual_horario",
+      message: PERGUNTA_QUAL,
+    });
+  });
+
+  it("responde com o número depois da segunda pergunta: segue com aquele horário", async () => {
+    montar([
+      { body: "quero mudar um horário" },
+      { body: PERGUNTA_QUAL, direction: "outbound" },
+      { body: "ok" },
+      { body: PERGUNTA_PELO_NUMERO, direction: "outbound" },
+      { body: "2" },
+    ]);
+    comOHorarioDoPedro();
+    estado.ferramentas = [
+      { nome: "reschedule_appointment", args: { appointment_id: AG_PEDRO, new_starts_at: AS_15 } },
+    ];
+    await responder("m-5");
+    expect(estado.enviados[0]).toContain("*Remarcar o horário de Pedro:*");
+  });
+
+  it("responde só com o serviço e um horário só tem esse serviço: segue", async () => {
+    montar([
+      { body: "quero mudar um horário" },
+      { body: PERGUNTA_QUAL, direction: "outbound" },
+      { body: "o corte infantil" },
+    ]);
+    const corte = estado.sb!.tabelas.services![0]!;
+    estado.sb!.tabelas.services!.push({ ...corte, id: "corte-infantil", name: "Corte infantil" });
+    comOHorarioDoPedro();
+    const pedro = (
+      estado.sb!.tabelas.appointments as Array<{ id: string; service_id: string }>
+    ).find((h) => h.id === AG_PEDRO)!;
+    pedro.service_id = "corte-infantil";
+    estado.ferramentas = [{ nome: "cancel_appointment", args: { appointment_id: AG_PEDRO } }];
+    await responder("m-3");
+    expect(estado.retornos[0]).not.toMatchObject({ error: "pergunta_qual_horario" });
+    expect(estado.enviados[0]).toContain("*Cancelar o horário de Pedro:*");
+  });
+
+  it("o cliente apontou o Pedro e o modelo escolheu outro: pergunta de novo", async () => {
+    montar([
+      { body: "quero mudar um horário" },
+      { body: PERGUNTA_QUAL, direction: "outbound" },
+      { body: "o do Pedro" },
+    ]);
+    comOHorarioDoPedro();
+    estado.ferramentas = [{ nome: "cancel_appointment", args: { appointment_id: AG } }];
+    await responder("m-3");
+    expect(estado.retornos[0]).toMatchObject({ error: "pergunta_qual_horario" });
+    expect(estado.proposta).toBeNull();
+  });
+
+  it("o cliente já disse qual ('cancela o das 16h'): segue sem perguntar", async () => {
+    montar([{ body: "cancela o das 16h" }]);
+    comOHorarioDoPedro();
+    estado.ferramentas = [{ nome: "cancel_appointment", args: { appointment_id: AG_PEDRO } }];
+    await responder();
+    expect(estado.enviados[0]).toContain("*Cancelar o horário de Pedro:* Corte com Carlos");
+  });
+
+  it("um horário só: segue sem perguntar, e o resumo diz que é o seu", async () => {
+    montar([{ body: "passa para as 15h" }]);
+    estado.ferramentas = [
+      { nome: "reschedule_appointment", args: { appointment_id: AG, new_starts_at: AS_15 } },
+    ];
+    await responder();
+    expect(estado.enviados[0]).toContain("*Remarcar o seu horário:* Corte com Carlos");
+  });
+
+  it("cancelar o próprio horário: 'o seu horário'", async () => {
+    montar([{ body: "cancela meu horário" }]);
+    estado.ferramentas = [{ nome: "cancel_appointment", args: { appointment_id: AG } }];
+    await responder();
+    expect(estado.enviados[0]).toContain("*Cancelar o seu horário:* Corte com Carlos");
+  });
+
+  it("o nome de quem vai ser atendido sem nenhuma letra: o resumo não diz de quem é", async () => {
+    montar([
+      { body: "quero mudar um horário" },
+      { body: PERGUNTA_QUAL, direction: "outbound" },
+      { body: "o segundo" },
+    ]);
+    comOHorarioDoPedro("12345");
+    estado.ferramentas = [{ nome: "cancel_appointment", args: { appointment_id: AG_PEDRO } }];
+    await responder("m-3");
+    expect(estado.enviados[0]).toContain("*Cancelar:* Corte com Carlos");
+    expect(estado.enviados[0]).not.toContain("o seu horário");
+  });
+
+  it("a pergunta 'qual deles' na mesma resposta de uma proposta vai junto no resumo", async () => {
+    montar([{ body: "quero mudar um horário e marcar um corte sexta 14:30 com a Bia" }]);
+    comOHorarioDoPedro();
+    estado.ferramentas = [
+      { nome: "reschedule_appointment", args: { appointment_id: AG, new_starts_at: AS_15 } },
+      marcar({ professional_id: "pro-2" }),
+    ];
+    await responder();
+    expect(estado.enviados[0]).toContain("*Marcar para você (Ana):* Corte com Bia");
+    expect(estado.enviados[0]).toContain(PERGUNTA_QUAL);
+  });
+
+  it("a pergunta 'para quem' na mesma resposta de uma proposta vai junto no resumo", async () => {
+    montar([{ body: "corte para o Joaquim sexta 14:30. E a outra marcação passa para as 15h" }]);
+    estado.ferramentas = [
+      marcar(),
+      { nome: "reschedule_appointment", args: { appointment_id: AG, new_starts_at: AS_15 } },
+    ];
+    await responder();
+    // o corte de alguém que a Sofia não conhece não foi preparado: a pergunta segue no resumo
+    expect(estado.retornos[0]).toMatchObject({ error: "pergunta_para_quem" });
+    expect(estado.proposta!.itens).toEqual([ITEM_REMARCAR]);
+    expect(estado.enviados[0]).toContain("*Remarcar o seu horário:*");
+    expect(estado.enviados[0].split(PERGUNTA_PARA_QUEM)).toHaveLength(2);
+  });
+});
+
+describe("R61: pedido misto ('eu e minha filha') sem a página dita pelo modelo", () => {
+  const LINK_NO_DIA = "https://brizu.test/agendar/studio-x?data=2098-12-26&via=whatsapp";
+
+  it.each([
+    ["eu e minha filha, sexta 14:30"],
+    ["corte pra mim e pros meus dois filhos sexta 14:30"],
+  ])("o resumo do horário de quem escreve leva a página da outra pessoa: %j", async (texto) => {
+    montar([{ body: texto }]);
+    estado.ferramentas = [marcar()];
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    await responder();
+    const linhas = info.mock.calls.map((c) => String(c[0]));
+    info.mockRestore();
+    expect(estado.enviados[0]).toContain("*Marcar para você (Ana):* Corte com Carlos");
+    expect(estado.enviados[0]).toContain(notaDaPaginaNoPedidoMisto(LINK_NO_DIA));
+    expect(linhas).toContain(JSON.stringify({ evento: "sofia_r61_outra_pessoa", motivo: "misto" }));
+  });
+
+  it("loja fora da página: o resumo segue sem link, e a contagem diz sem página", async () => {
+    estado.pagina = false;
+    montar([{ body: "eu e minha filha, sexta 14:30" }]);
+    estado.ferramentas = [marcar()];
+    await responder();
+    expect(estado.enviados[0]).toContain("*Marcar para você (Ana):*");
+    expect(estado.enviados[0]).not.toContain("/agendar/");
+  });
+
+  it("pedido só de quem escreve: nada de página", async () => {
+    montar([{ body: "corte sexta 14:30" }]);
+    estado.ferramentas = [marcar()];
+    await responder();
+    expect(estado.enviados[0]).not.toContain("/agendar/");
+  });
+});
+
+describe("textoDaProposta: sem saber de quem é o horário, o resumo não diz", () => {
+  it("a leitura de para quem é falhou: '*Remarcar:*' e '*Cancelar:*', nunca 'o seu'", async () => {
+    const falha = { data: null, error: { code: "57014" } };
+    const sb = {
+      from: () => ({ select: () => ({ in: () => ({ eq: () => ({ eq: async () => falha }) }) }) }),
+    };
+    const texto = await textoDaProposta(
+      {
+        sb,
+        shopId: "loja-1",
+        conversaId: "conv-1",
+        fuso: "America/Sao_Paulo",
+        servicos: [{ id: "corte", name: "Corte", price: 50, duration_minutes: 30 }],
+        profissionais: [{ id: "pro-1", name: "Carlos" }],
+        livres: async () => [],
+        conversa: { client_id: "ficha-1" },
+      } as never,
+      [ITEM_REMARCAR, { ...ITEM_CANCELAR, agendamento: AG_ALHEIO }] as never,
+    );
+    expect(texto).toContain("*Remarcar:* Corte com Carlos");
+    expect(texto).toContain("*Cancelar:* Corte com Carlos");
+    expect(texto).not.toContain("o seu horário");
   });
 });

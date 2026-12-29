@@ -30,7 +30,7 @@ import {
   historicoDaConversa,
   mensagemNova,
 } from "@/lib/sofia/sofia-chat-historico.server";
-import { REGRA_DO_DADO_DE_FERRAMENTA } from "@/lib/sofia/sofia-dado-de-fora";
+import { nomeEmLinha, REGRA_DO_DADO_DE_FERRAMENTA } from "@/lib/sofia/sofia-dado-de-fora";
 import { personaDaLista } from "@/lib/sofia/sofia-personas";
 import type { Database } from "@/integrations/supabase/types-helpers";
 import { createSofiaTracer } from "@/lib/sofia/sofia-trace.server";
@@ -1557,7 +1557,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
           `\ncurrent_context: ${currentContext}` +
           `\ncurrent_role: ${currentRole}` +
           `\ncurrent_shop_id: ${shopId ?? "—"}` +
-          `\ncurrent_shop_name: ${currentShopName ?? "—"}` +
+          `\ncurrent_shop_name: ${currentShopName ? nomeEmLinha(currentShopName) : "—"}` +
           (currentClientId ? `\ncurrent_client_id: ${currentClientId}` : "") +
           (currentProfessionalId ? `\ncurrent_professional_id: ${currentProfessionalId}` : "") +
           `\nTools disponíveis neste contexto: ${[...allowed].join(", ")}` +

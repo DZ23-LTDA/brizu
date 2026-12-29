@@ -81,7 +81,6 @@ function pedidoDaReserva(ctx: ContextoDaExecucao, item: Agendar) {
     endsAt: fimDoItem(item),
     price: item.preco,
     notes: `Agendado via Sofia (WhatsApp)${outra ? " · para outra pessoa" : ""}`,
-    outraPessoa: outra ? `outra pessoa ${item.pessoa}` : null,
   };
 }
 

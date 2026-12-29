@@ -31,7 +31,12 @@ type SugestaoDeNovo =
     }
   | { ok: false; error: "sem_historico" | "nao_oferecer" | "sem_horarios" | "falha" };
 
-type Atendimento = { starts_at: string; service_id: string; professional_id: string };
+type Atendimento = {
+  starts_at: string;
+  service_id: string;
+  professional_id: string;
+  atendido_nome?: string | null;
+};
 
 const rotulo = (instante: string, fuso: string) =>
   new Date(instante).toLocaleString("pt-BR", {
@@ -96,7 +101,7 @@ export async function sugerirDeNovo(entrada: {
 
   const { data, error } = await supabaseAdmin
     .from("appointments")
-    .select("id, starts_at, service_id, professional_id")
+    .select("id, starts_at, service_id, professional_id, atendido_nome")
     .eq("shop_id", entrada.shopId)
     .eq("client_id", ficha.id)
     // só o que a loja deu como feito: reserva vencida sem baixa não é atendimento
@@ -112,7 +117,8 @@ export async function sugerirDeNovo(entrada: {
   // o que é de quem usava o número antes não vira sugestão (3336)
   const lidos = (data ?? []) as (Atendimento & { id: string })[];
   const ocultos = await horariosAConferir(lidos.map((a) => a.id));
-  const historico = lidos.filter((a) => !ocultos.has(a.id));
+  // R61: o horário marcado para outra pessoa (o filho) não é o "de sempre" de quem escreve
+  const historico = lidos.filter((a) => !ocultos.has(a.id) && !a.atendido_nome?.trim());
   const ultimo = historico[0];
   if (!ultimo) return { ok: false, error: "sem_historico" };
 

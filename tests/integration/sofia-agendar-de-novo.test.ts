@@ -243,4 +243,44 @@ describe("Sofia: agendar de novo", () => {
     expect(sofia).toMatch(/\.from\("services"\)[\s\S]{0,200}\.eq\("active", true\)/);
     expect(sofia).toMatch(/\.from\("professionals"\)[\s\S]{0,200}\.eq\("active", true\)/);
   });
+
+  it("sem resposta na conferência do número: nada de antes vira sugestão", async () => {
+    // a função do banco não devolveu a lista: fichasAConferir trata como a conferir desde agora
+    mundo.paradas = null as never;
+    expect(await pedir()).toEqual({ ok: false, error: "sem_historico" });
+  });
+
+  it("erro na leitura da conferência do número: nada de antes vira sugestão", async () => {
+    // a chamada à função do banco lança (rede, timeout): mesma falha fechada
+    const antes = mundo.paradas;
+    Object.defineProperty(mundo, "paradas", {
+      configurable: true,
+      get: () => {
+        throw new Error("rede caiu");
+      },
+    });
+    try {
+      expect(await pedir()).toEqual({ ok: false, error: "sem_historico" });
+    } finally {
+      Object.defineProperty(mundo, "paradas", {
+        configurable: true,
+        enumerable: true,
+        writable: true,
+        value: antes,
+      });
+    }
+  });
+
+  it("R61: o horário de outra pessoa da ficha não vira o 'de novo' de quem escreve", async () => {
+    mundo.linhas = [
+      feito("2026-12-10", { id: "do-filho", professional_id: "rui", atendido_nome: "Pedro" }),
+      feito("2026-12-03", { id: "meu", atendido_nome: " " }),
+    ];
+    expect(await pedir()).toMatchObject({ ok: true, profissional: mateo });
+  });
+
+  it("R61: só horários de outras pessoas: não oferece nada", async () => {
+    mundo.linhas = [feito("2026-12-10", { atendido_nome: "Pedro" })];
+    expect(await pedir()).toEqual({ ok: false, error: "sem_historico" });
+  });
 });

@@ -74,18 +74,6 @@ describe("reserva da Sofia por mensagem", () => {
     ]);
   });
 
-  it.each([
-    ["  Filho ", "Filho"],
-    ["   ", null],
-    [null, null],
-  ])("outra pessoa %j chega à RPC como %j", async (outraPessoa, esperado) => {
-    await reservarPelaSofia(sb as unknown as Parameters<typeof reservarPelaSofia>[0], {
-      ...pedido,
-      outraPessoa,
-    });
-    expect(sb.chamadasRpc[0].args).toMatchObject({ _pessoa: esperado });
-  });
-
   it("nova: a reserva feita agora, com o profissional escolhido", async () => {
     expect(await reservar()).toEqual({
       situacao: "nova",
