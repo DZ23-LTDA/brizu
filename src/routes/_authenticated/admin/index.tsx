@@ -222,7 +222,13 @@ function AdminDashboard() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto pb-12 animate-in fade-in slide-in-from-bottom-4">
       {/* Header Orientado a Resolução */}
-      <AvisoDeProntidao shopId={shop?.id} fuso={relogioDaLoja(shop)} />
+      <AvisoDeProntidao
+        shopId={shop?.id}
+        fuso={relogioDaLoja(shop)}
+        slug={shop?.slug}
+        nome={shop?.name ?? undefined}
+        publicado={shop?.marketplace_visible === true && shop.plan_status === "active"}
+      />
       <ConfirmarRamo shopId={shop?.id} />
 
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">

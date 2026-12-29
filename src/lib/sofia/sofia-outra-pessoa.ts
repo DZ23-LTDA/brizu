@@ -120,7 +120,8 @@ export type HorarioParaEscolher = {
 const INICIO_DA_PERGUNTA = "Você tem mais de um horário marcado. Qual deles?";
 const INICIO_DA_PERGUNTA_PELO_NUMERO = "Ainda não sei qual horário.";
 /** Começo da mensagem com que a Sofia passa para a equipe depois de duas perguntas. */
-export const PASSOU_PARA_A_EQUIPE_SEM_HORARIO = "Para não mexer no horário errado, vou chamar alguém da equipe.";
+export const PASSOU_PARA_A_EQUIPE_SEM_HORARIO =
+  "Para não mexer no horário errado, vou chamar alguém da equipe.";
 
 /**
  * A pergunta "qual deles?". Na primeira vez, a lista; na segunda (a resposta anterior não
@@ -149,9 +150,10 @@ export function perguntasQualHorarioFeitas(enviadasNoPedido: readonly string[]):
   enviadasNoPedido.forEach((t, i) => {
     if (t.includes(PASSOU_PARA_A_EQUIPE_SEM_HORARIO)) inicio = i + 1;
   });
-  return enviadasNoPedido.slice(inicio).filter(
-    (t) => t.includes(INICIO_DA_PERGUNTA) || t.includes(INICIO_DA_PERGUNTA_PELO_NUMERO),
-  ).length;
+  return enviadasNoPedido
+    .slice(inicio)
+    .filter((t) => t.includes(INICIO_DA_PERGUNTA) || t.includes(INICIO_DA_PERGUNTA_PELO_NUMERO))
+    .length;
 }
 
 const ORDINAIS = [

@@ -20,6 +20,9 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/lib/loja/primeiro-agendamento.functions", () => ({
+  jaRecebeuAgendamentoDeCliente: () => Promise.resolve({ ja: true }),
+}));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("@/hooks/use-auth", () => ({
   useAuth: () => ({ user: { id: "u1", email: "dona@x.test" } }),

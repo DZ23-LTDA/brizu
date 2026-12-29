@@ -1,3 +1,4 @@
+import { AjudaDaTela } from "@/components/admin/ajuda-da-tela";
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 // avisos sob demanda: o beforeLoad fica no pacote de entrada, e o sonner não pode ir junto
@@ -409,7 +410,10 @@ function AdminLayout() {
                     <ContextSwitcher compact />
                   </div>
                 ) : shop?.id ? (
-                  <Outlet />
+                  <>
+                    <AjudaDaTela shopId={shop.id} />
+                    <Outlet />
+                  </>
                 ) : erroDaLoja ? (
                   // falha ao ler a loja não é "sem loja": nunca oferecer cadastrar outra
                   <div

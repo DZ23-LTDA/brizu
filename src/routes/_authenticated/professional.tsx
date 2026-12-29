@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { AjudaDaTela } from "@/components/admin/ajuda-da-tela";
 import { ComunicadosDoProfissional } from "@/components/comunicados/comunicados-do-profissional";
 import { RoleGuardLayout } from "@/components/rbac/role-guard-layout";
 import { type AppRoleStr } from "@/lib/plataforma/rbac.functions";
@@ -14,7 +15,12 @@ export const Route = createFileRoute("/_authenticated/professional")({
     <RoleGuardLayout
       allow={ALLOW}
       title="Brizu Profissional"
-      aviso={<ComunicadosDoProfissional />}
+      aviso={
+        <>
+          <ComunicadosDoProfissional />
+          <AjudaDaTela />
+        </>
+      }
       nav={[
         { to: "/professional", label: "Visão geral" },
         { to: "/professional/agenda", label: "Agenda" },

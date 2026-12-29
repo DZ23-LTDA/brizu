@@ -1,5 +1,6 @@
 import { quemNoHorario } from "@/components/agenda/quem-no-horario";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { TOLERANCIA_DA_FALTA_MIN } from "@/lib/agenda/tolerancia-da-falta";
 import { precoDoAtendimento } from "@/lib/agenda/valor-do-servico";
 import { useServerFn } from "@tanstack/react-start";
 import { HorarioDoAviso } from "@/components/agenda/horario-do-aviso";
@@ -99,9 +100,6 @@ const ACOES_DO_PROFISSIONAL: readonly AcaoDoAtendimento[] = [
   "concluir",
   "faltou",
 ];
-
-/** A tolerância (min) depois do horário marcado: antes dela o cliente ainda pode chegar, nada de falta. */
-const TOLERANCIA_DA_FALTA_MIN = 15;
 
 /** Dentro da tolerância o cliente ainda pode chegar, e falta desfeita não se refaz: nada de falta. */
 const ACOES_ANTES_DO_HORARIO = ACOES_DO_PROFISSIONAL.filter((acao) => acao !== "faltou");

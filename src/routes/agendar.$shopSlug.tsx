@@ -1607,9 +1607,7 @@ function BookingWizard() {
               clearBookingDraft();
               setDadosDigitados(null);
               setContatoDaReserva(
-                contato
-                  ? { contato, lojaId: shop.id, usuarioId: authedUser?.id ?? null }
-                  : null,
+                contato ? { contato, lojaId: shop.id, usuarioId: authedUser?.id ?? null } : null,
               );
               setNovoDepoisDaReserva(false);
               setConfirmation(c);

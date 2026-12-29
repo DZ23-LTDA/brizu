@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   },
   erro: null as unknown,
   consultas: 0,
+  agendamento: "nenhum" as "nenhum" | "ja" | "falha",
   estado: { tier: "pro", access: "GRACE" } as null | { tier: string; access: string },
   venceu: "2026-12-22T18:00:00Z" as string | null,
   vencimentoErro: false,
@@ -46,6 +47,16 @@ vi.mock("@/integrations/supabase/client", () => ({
     }),
   },
 }));
+vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
+vi.mock("@/lib/loja/primeiro-agendamento.functions", () => ({
+  jaRecebeuAgendamentoDeCliente: () =>
+    mocks.agendamento === "falha"
+      ? Promise.reject(new Error("falhou"))
+      : Promise.resolve({ ja: mocks.agendamento === "ja" }),
+}));
+vi.mock("@/components/shop/public-booking-link", () => ({
+  PublicBookingLink: ({ slug }: { slug: string }) => <span>link de {slug}</span>,
+}));
 vi.mock("@/hooks/use-estado-do-plano", () => ({ useEstadoDoPlano: () => mocks.estado }));
 vi.mock("@/hooks/use-contexts", () => ({ useUserContexts: () => ({ contexts: mocks.contextos }) }));
 
@@ -57,6 +68,7 @@ beforeEach(() => {
   };
   mocks.erro = null;
   mocks.consultas = 0;
+  mocks.agendamento = "nenhum";
   mocks.estado = { tier: "pro", access: "GRACE" };
   mocks.venceu = "2026-12-22T18:00:00Z";
   mocks.vencimentoErro = false;
@@ -68,7 +80,7 @@ function abrir() {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={cliente}>
-      <AvisoDeProntidao shopId="loja-1" fuso="America/Sao_Paulo" />
+      <AvisoDeProntidao shopId="loja-1" fuso="America/Sao_Paulo" slug="studio-x" nome="Studio X" />
     </QueryClientProvider>,
   );
 }
@@ -171,6 +183,43 @@ describe("AvisoDeProntidao: motivos de plano", () => {
     abrir();
     await new Promise((r) => setTimeout(r, 30));
     expect(mocks.consultas).toBe(0);
+  });
+
+  it("no teste: um passo por vez, com o primeiro item no título", async () => {
+    mocks.estado = { tier: "trial", access: "TRIAL" };
+    mocks.prontidao = {
+      data: [{ ready: false, missing: ["no_active_professional", "no_location"] }],
+    };
+    abrir();
+    expect(
+      await screen.findByText(
+        "Próximo passo para receber agendamentos: Nenhum profissional ativo cadastrado.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Cadastrar profissional/ })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Informar endereço/ })).toBeNull();
+  });
+
+  it("no teste, pronta e sem agendamento de cliente: envie o link", async () => {
+    mocks.estado = { tier: "trial", access: "TRIAL" };
+    mocks.prontidao = { data: [{ ready: true, missing: [] }] };
+    abrir();
+    expect(await screen.findByText("link de studio-x")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["já recebeu um agendamento", { access: "TRIAL", papel: "owner", sinal: "ja" }],
+    ["a leitura falhou", { access: "TRIAL", papel: "owner", sinal: "falha" }],
+    ["fora do teste", { access: "FULL", papel: "owner", sinal: "nenhum" }],
+    ["recepção", { access: "TRIAL", papel: "reception", sinal: "nenhum" }],
+  ] as const)("sem o convite do link: %s", async (_caso, c) => {
+    mocks.estado = { tier: "trial", access: c.access };
+    mocks.contextos = [{ kind: "admin", shopId: "loja-1", role: c.papel }];
+    mocks.agendamento = c.sinal;
+    mocks.prontidao = { data: [{ ready: true, missing: [] }] };
+    abrir();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(screen.queryByText(/Envie o link/)).toBeNull();
   });
 
   it("sem motivos ou já pronta: nada aparece", async () => {

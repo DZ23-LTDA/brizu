@@ -24,7 +24,10 @@ describe("AdminLayout e a loja ativa", () => {
   });
   it("sem loja escolhida, nada de loja roda: nem as telas, nem a central humana, nem o banner do plano", () => {
     // as telas só montam com loja resolvida (nem carregando, nem sem escolha, nem sem loja)
-    expect(layout).toMatch(/\) : shop\?\.id \? \(\s*<Outlet \/>/);
+    // 1.281: a ajuda da tela entra junto do conteúdo, no mesmo ramo com loja
+    expect(layout).toMatch(
+      /\) : shop\?\.id \? \(\s*<>\s*<AjudaDaTela shopId=\{shop\.id\} \/>\s*<Outlet \/>/,
+    );
     // a única exceção são as telas só da plataforma (/admin/blog), que não leem a loja e montam antes da
     // escolha de loja; a lista e a prova de que só o super_admin as abre: rota-so-da-plataforma.test.ts
     expect(layout).toMatch(/\{montaSemLoja \? \(\s*<Outlet \/>\s*\) : precisaEscolher \? \(/);
