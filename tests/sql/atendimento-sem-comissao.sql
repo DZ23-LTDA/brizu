@@ -31,7 +31,7 @@ END $$;
 CREATE TEMP TABLE ids (nome text PRIMARY KEY, id uuid DEFAULT gen_random_uuid()) ON COMMIT DROP;
 INSERT INTO ids (nome) VALUES ('dona'), ('owner'), ('admin'), ('manager'), ('reception'), ('professional'), ('conta'), ('estranho'),
   ('ex'), ('loja'), ('outra'), ('ana'), ('bia'), ('longe'), ('cliente'), ('sv_zero'), ('sv_vazio'), ('modelo'), ('pacote'), ('pacote_gratis'),
-  ('a_zero'), ('a_epoca'), ('a_sem_preco'), ('a_velho'), ('a_com'), ('a_cancelada'), ('a_pacote'), ('a_gratis'), ('a_bia'), ('a_longe'),
+  ('sv_fora'), ('a_zero'), ('a_epoca'), ('a_sem_preco'), ('a_velho'), ('a_com'), ('a_cancelada'), ('a_pacote'), ('a_gratis'), ('a_bia'), ('a_longe'),
   ('clube'), ('a_clube'), ('a_clube_zero');
 CREATE FUNCTION pg_temp.id(_n text) RETURNS uuid LANGUAGE sql STABLE AS $f$ SELECT id FROM ids WHERE nome = _n $f$;
 -- roda _sql com a sessão de _quem; devolve o texto do resultado ou o código da recusa
@@ -40,11 +40,16 @@ DECLARE v text;
 BEGIN
   PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', pg_temp.id(_quem), 'role', 'authenticated')::text, true);
   BEGIN
+    -- como a API: numa sessão do banco, o plano bloqueado não bloqueia
+    SET SESSION AUTHORIZATION authenticator;
+    SET LOCAL ROLE authenticated;
     EXECUTE _sql INTO v;
   EXCEPTION
     WHEN insufficient_privilege THEN v := CASE SQLERRM WHEN 'shop_read_only' THEN SQLERRM ELSE '42501' END;
     WHEN invalid_parameter_value THEN v := '22023';
   END;
+  RESET ROLE;
+  RESET SESSION AUTHORIZATION;
   PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
   RETURN v;
 END $f$;
@@ -92,7 +97,8 @@ BEGIN
          (pg_temp.id('longe'), pg_temp.id('outra'), 'Longe', NULL, true, 40);
   INSERT INTO public.clients (id, shop_id, name, phone) VALUES (pg_temp.id('cliente'), pg_temp.id('loja'), 'Cliente', '11955553516');
   INSERT INTO public.services (id, shop_id, name, price, duration_minutes, commission_pct)
-  VALUES (pg_temp.id('sv_zero'), pg_temp.id('loja'), 'Zerado', 50, 30, 0), (pg_temp.id('sv_vazio'), pg_temp.id('loja'), 'Vazio', 50, 30, NULL);
+  VALUES (pg_temp.id('sv_zero'), pg_temp.id('loja'), 'Zerado', 50, 30, 0), (pg_temp.id('sv_vazio'), pg_temp.id('loja'), 'Vazio', 50, 30, NULL),
+         (pg_temp.id('sv_fora'), pg_temp.id('outra'), 'De fora', 50, 30, NULL);
   INSERT INTO public.service_packages (id, shop_id, name, total_sessions, service_ids)
   VALUES (pg_temp.id('modelo'), pg_temp.id('loja'), 'Dois', 2, ARRAY[pg_temp.id('sv_vazio')]);
   INSERT INTO public.client_packages (id, shop_id, client_id, package_id, total_sessions, sessions_used, price_paid_cents)
@@ -106,7 +112,7 @@ BEGIN
                  ('a_com', 'loja', 'ana', 'sv_vazio', 4, 50), ('a_cancelada', 'loja', 'ana', 'sv_vazio', 5, 50),
                  ('a_pacote', 'loja', 'ana', 'sv_vazio', 6, 0), ('a_gratis', 'loja', 'ana', 'sv_vazio', 7, 0),
                  ('a_clube', 'loja', 'ana', 'sv_vazio', 8, 0), ('a_clube_zero', 'loja', 'ana', 'sv_vazio', 9, 0),
-                 ('a_bia', 'loja', 'bia', 'sv_vazio', 1, 50), ('a_longe', 'outra', 'longe', NULL, 1, 50)) v(nome, loja, quem, servico, dias, preco);
+                 ('a_bia', 'loja', 'bia', 'sv_vazio', 1, 50), ('a_longe', 'outra', 'longe', 'sv_fora', 1, 50)) v(nome, loja, quem, servico, dias, preco);
   INSERT INTO private.sessoes_atendidas_do_pacote (client_package_id, numero, appointment_id, professional_id)
   VALUES (pg_temp.id('pacote'), 1, pg_temp.id('a_pacote'), pg_temp.id('ana')), (pg_temp.id('pacote_gratis'), 1, pg_temp.id('a_gratis'), pg_temp.id('ana'));
   INSERT INTO public.subscriptions (id, shop_id, client_id, plan_name, price_cents)
@@ -239,7 +245,8 @@ BEGIN
 
   -- a cancelada volta na mesma linha
   PERFORM pg_temp.pedir('professional', 'a_cancelada');
-  PERFORM pg_temp.confere(pg_temp.responder('dona', pg_temp.aberto('a_cancelada'), 700) = 'ok' AND (SELECT array_agg(x.status || ' ' || trim_scale(x.amount))
+  PERFORM pg_temp.confere(pg_temp.responder('dona', pg_temp.aberto('a_cancelada'), 700) = 'ok', 'B: responder a cancelada');
+  PERFORM pg_temp.confere((SELECT array_agg(x.status || ' ' || trim_scale(x.amount))
     FROM public.commissions x WHERE x.appointment_id = pg_temp.id('a_cancelada')) = ARRAY['pending 7'], 'B: a cancelada');
 
   -- sessão de pacote: 100,01 em 2 sessões, a primeira vale 50,00. Pagar mais que a sessão é decisão da dona
@@ -256,7 +263,8 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   UPDATE public.appointments SET price = 0 WHERE id = pg_temp.id('a_bia');
   PERFORM pg_temp.confere(pg_temp.responder('dona', p, 100) = 'sem_valor', 'B: o preço zerou');
-  UPDATE public.appointments SET price = 50, professional_id = pg_temp.id('ana') WHERE id = pg_temp.id('a_bia');
+  UPDATE public.appointments SET price = 50, professional_id = pg_temp.id('ana'), starts_at = starts_at - interval '1 hour', ends_at = ends_at - interval '1 hour'
+   WHERE id = pg_temp.id('a_bia');
   PERFORM pg_temp.confere(pg_temp.responder('dona', p, 100) = 'atendimento_mudou', 'B: criou para quem não pediu');
   INSERT INTO public.commissions (shop_id, professional_id, appointment_id, amount, status)
   VALUES (pg_temp.id('loja'), pg_temp.id('ana'), pg_temp.id('a_bia'), 5, 'pending');
@@ -280,7 +288,8 @@ BEGIN
   SET LOCAL session_replication_role = origin;
   PERFORM pg_temp.confere(pg_temp.pedir('professional', 'a_zero') = 'ok', 'C: o limite não recomeçou');
 
-  INSERT INTO public.subscription_overrides (shop_id, action, reason) VALUES (pg_temp.id('loja'), 'block', 'prova 3516');
+  INSERT INTO public.subscription_overrides (shop_id, new_plan, source, action, reason, granted_by)
+  VALUES (pg_temp.id('loja'), 'free', 'manual', 'block', 'prova 3516', pg_temp.id('estranho'));
   PERFORM pg_temp.confere(pg_temp.pedir('manager', 'a_bia') = 'shop_read_only' AND pg_temp.responder('dona', pg_temp.aberto('a_zero'), 100) = 'shop_read_only'
     AND pg_temp.responder('dona', pg_temp.aberto('a_zero')) = 'shop_read_only'
     AND pg_temp.retirar('professional', pg_temp.aberto('a_zero')) = 'shop_read_only', 'C: gravou bloqueado');

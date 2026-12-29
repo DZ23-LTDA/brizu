@@ -34,8 +34,8 @@ $de$               FROM (SELECT v.id, v.shop_id, v.profissional_id, v.valor_cent
                             CASE v.forma WHEN 'comissao' THEN 'comissão de serviço devolvido' ELSE 'adiantamento' END AS tipo,$de$,
 $para$               FROM (SELECT v.id, v.shop_id, v.profissional_id, v.valor_cents, 'adiantamento' AS tipo,$para$);
 SELECT pg_temp.trocar('private.brizu_tirar_dados_do_profissional(uuid, uuid)',
-$de$  UPDATE private.brizu_comissoes_devolvidas AS d SET motivo = 'Apagado'
-    FROM public.commissions AS c WHERE c.id = d.comissao_id AND c.professional_id IN (SELECT private.brizu_fichas_da_conta(_user_id));
+$de$  UPDATE private.brizu_comissoes_devolvidas AS dv SET motivo = 'Apagado'
+    FROM public.commissions AS c WHERE c.id = dv.comissao_id AND c.professional_id IN (SELECT private.brizu_fichas_da_conta(_user_id));
   UPDATE private.brizu_gorjetas AS g SET profissional_nome = 'Profissional que saiu'
 $de$,
 $para$  UPDATE private.brizu_gorjetas AS g SET profissional_nome = 'Profissional que saiu'

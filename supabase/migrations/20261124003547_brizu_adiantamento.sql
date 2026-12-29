@@ -492,8 +492,8 @@ $de$,
 $para$  UPDATE private.brizu_adiantamentos AS v
      SET profissional_nome = 'Profissional que saiu', cancelado_motivo = CASE WHEN v.cancelado_em IS NOT NULL THEN 'Apagado' END
     FROM public.professionals AS pr WHERE pr.id IN (SELECT private.brizu_fichas_da_conta(_user_id)) AND v.profissional_id = pr.id;
-  UPDATE private.brizu_baixas_de_adiantamento AS d SET motivo = 'Apagado'
-    FROM public.professionals AS pr WHERE pr.id IN (SELECT private.brizu_fichas_da_conta(_user_id)) AND d.profissional_id = pr.id AND d.motivo IS NOT NULL;
+  UPDATE private.brizu_baixas_de_adiantamento AS b SET motivo = 'Apagado'
+    FROM public.professionals AS pr WHERE pr.id IN (SELECT private.brizu_fichas_da_conta(_user_id)) AND b.profissional_id = pr.id AND b.motivo IS NOT NULL;
   UPDATE private.brizu_gorjetas AS g SET profissional_nome = 'Profissional que saiu'
 $para$)
  WHERE strpos(pg_get_functiondef('private.brizu_tirar_dados_do_profissional(uuid, uuid)'::regprocedure), $m$brizu_adiantamentos$m$) = 0;

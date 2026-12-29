@@ -93,7 +93,7 @@ BEGIN
       DROP COLUMN tipo, DROP COLUMN explicacao, DROP COLUMN descricao_depois, DROP COLUMN categoria_depois_id, DROP COLUMN forma_depois,
       DROP CONSTRAINT brizu_historico_do_livro_motivo_check,
       ADD CONSTRAINT brizu_historico_do_livro_motivo_check
-        CHECK (motivo IN ('comanda_assumiu', 'desconto_total', 'comanda_refez_devolucao', 'receita_saiu',
+        CHECK (motivo IN ('conclusao_desfeita', 'comanda_assumiu', 'desconto_total', 'comanda_refez_devolucao', 'receita_saiu',
                           'devolucao_desfeita', 'retido_desfeito', 'retido_corrigido', 'devolucao_de_balcao_desfeita'));
   END IF;
 END $fica$;

@@ -10,7 +10,9 @@
 --   6) papéis: dona, sócia, administração, gerência e recepção trocam; profissional, cliente, quem saiu, estranho, outra dona e
 --      anon não;
 --   7) o histórico diz quem trocou e o valor; um aviso por troca, nenhum na recusa;
---   8) o cliente já chegou: a comanda aberta cobra só o serviço novo, o sinal pago segue valendo, e o concluído recusa.
+--   8) o cliente já chegou: a comanda aberta cobra só o serviço novo, o sinal pago segue valendo, e o concluído recusa;
+--   9) coberto pelo clube e já concluído: desfeita a conclusão (20261124003540), trocar o serviço e concluir de novo deixa uma
+--      comissão só, a do serviço que ficou, com e sem o clube.
 -- Roda numa transação e DESFAZ tudo, como supabase_admin. Só em banco local/de teste: npm run test:db-local
 BEGIN;
 
@@ -412,6 +414,33 @@ BEGIN
   PERFORM pg_temp.igual('8) o sinal segue valendo', (SELECT p.status || ' ' || p.amount_cents || ' ' || p.refunded_cents
     FROM public.customer_payments p WHERE p.id = pg_temp.id('pagamento de e2')), 'PAID 2000 0');
 END $chegou$;
+
+-- 9)
+DO $refeito$
+DECLARE x record; v_uso integer;
+BEGIN
+  UPDATE public.shops SET comissao_em_pacote = true WHERE id = pg_temp.id('loja');
+  UPDATE public.professionals SET commission_pct = 40 WHERE id = pg_temp.id('ana');
+  PERFORM pg_temp.marcar('f1', 'Corte', 'bruna');
+  UPDATE public.appointments a SET starts_at = a.starts_at + interval '800 days', ends_at = a.ends_at + interval '800 days'
+   WHERE a.professional_id = pg_temp.id('ana') AND a.id <> pg_temp.id('f1') AND a.starts_at < now() + interval '2 hours' AND a.ends_at > now() - interval '1 hour';
+  UPDATE public.appointments SET starts_at = now() - interval '5 minutes', ends_at = now() + interval '25 minutes' WHERE id = pg_temp.id('f1');
+  PERFORM pg_temp.abrir('f1');
+  FOR x IN SELECT * FROM (VALUES (1, 'Corte', 1), (2, 'Barba', 0), (3, 'Corte', 1), (4, 'Luzes', 0)) t(n, servico, usos) ORDER BY n LOOP
+    IF x.n > 1 THEN
+      PERFORM pg_temp.igual('9) desfaz ' || x.n, pg_temp.como('dona', format('SELECT public.brizu_desfazer_conclusao(%L, %L)', pg_temp.id('f1'), 'serviço errado')) ->> 'ok', 'true');
+      PERFORM pg_temp.igual('9) desfeita, nada a pagar ' || x.n, (SELECT string_agg(k.status, ',') FROM public.commissions k WHERE k.appointment_id = pg_temp.id('f1')), 'canceled');
+      PERFORM pg_temp.igual('9) troca para ' || x.servico, pg_temp.trocar('f1', x.servico, 'usar', 'dona'), 'ok');
+    END IF;
+    PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
+    PERFORM public.complete_appointment_with_consumption(pg_temp.id('f1'), pg_temp.id('dona'));
+    SELECT u.base_centavos INTO v_uso FROM private.usos_do_clube u WHERE u.appointment_id = pg_temp.id('f1');
+    PERFORM pg_temp.igual('9) ' || x.n || ', o clube cobre', (v_uso IS NOT NULL)::integer::text, x.usos::text);
+    PERFORM pg_temp.igual('9) ' || x.n || ', uma comissão: ' || x.servico,
+      (SELECT string_agg(concat_ws(' ', k.status, round(k.amount, 2), k.subscription_id IS NOT NULL), ' + ') FROM public.commissions k WHERE k.appointment_id = pg_temp.id('f1')),
+      concat_ws(' ', 'pending', round(coalesce(v_uso / 100.0, (SELECT s.price FROM public.services s WHERE s.id = pg_temp.id(x.servico))) * 0.4, 2), v_uso IS NOT NULL));
+  END LOOP;
+END $refeito$;
 
 SELECT 'ok: trocar só o serviço' AS resultado;
 ROLLBACK;

@@ -148,6 +148,8 @@ BEGIN
   SELECT id INTO v_dif FROM public.commissions WHERE diferenca_de = v_linha;
   PERFORM pg_temp.pagar(v_dif);
   PERFORM pg_temp.corrigir(v_linha, 2700);
+  -- baixar de volta tira a diferença de 3, que não pode voltar com o atendimento
+  PERFORM pg_temp.corrigir(v_linha, 2400);
   PERFORM pg_temp.corrigir(v_linha, 3000);
   PERFORM pg_temp.igual('3) antes', pg_temp.diferencas('a3'), 'canceled 3, paid 4, pending 6');
   PERFORM pg_temp.situacao('a3', 'confirmed');

@@ -1,6 +1,8 @@
 import { supabase } from "@/integrations/supabase/client";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
+import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 
 /**
  * Adiantamento: comissão paga antes ao profissional (migração 20261124003547). Não é despesa. O banco decide quem vê, quem dá e
@@ -145,7 +147,7 @@ async function responder(
     if (error) {
       if (/shop_is_read_only/.test(error.message)) return mensagemDeErroParaTela(error);
       if (error.code === "42501") return "Só a dona e a sócia podem fazer isso.";
-      console.error("[adiantamentos] chamada recusada", { motivo: error.message });
+      logger.error("[adiantamentos] chamada recusada", resumoDoErro(error));
       return falhou;
     }
     const r = data as { ok?: boolean; code?: string } | null;

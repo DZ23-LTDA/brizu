@@ -75,7 +75,8 @@ $f$;
 CREATE FUNCTION pg_temp.encerra(_quem text, _prof text, _tipo text, _forma text, _valor integer, _saldo integer, _motivo text DEFAULT 'acerto') RETURNS text LANGUAGE sql AS $f$
   SELECT pg_temp.code(_quem, format('public.brizu_encerrar_adiantamento(%L, %L, %L, %L, %L, %L, %L)', pg_temp.id('loja'), pg_temp.id(_prof), _tipo, _valor, _saldo, _motivo, _forma))
 $f$;
-CREATE FUNCTION pg_temp.saldo(_prof text) RETURNS text LANGUAGE sql VOLATILE AS $f$ SELECT private.brizu_saldo_de_adiantamento(pg_temp.id('loja'), pg_temp.id(_prof))::text $f$;
+-- plpgsql: em SQL ela seria embutida na instrução de quem chama, e leria o saldo de antes do que a mesma instrução fez
+CREATE FUNCTION pg_temp.saldo(_prof text) RETURNS text LANGUAGE plpgsql AS $f$ BEGIN RETURN private.brizu_saldo_de_adiantamento(pg_temp.id('loja'), pg_temp.id(_prof)); END $f$;
 -- o que a tela da dona soma em "Adiantamentos não cobrados"
 CREATE FUNCTION pg_temp.nao_cobrado(_prof text) RETURNS text LANGUAGE sql AS $f$
   SELECT pg_temp.tenta('dona', format('SELECT p->>''nao_cobrado_cents'' FROM jsonb_array_elements(public.brizu_adiantamentos_da_equipe(%L)) AS p WHERE p->>''profissional_id'' = %L',

@@ -183,6 +183,13 @@ const USUARIO = new Map([
   ["tests/sql/registro-do-atendimento.sql", "supabase_admin"],
   // trocar-profissional: o destino atende o serviço e o histórico diz de quem para quem (20261124003025)
   ["tests/sql/trocar-profissional.sql", "supabase_admin"],
+  // as comissões e a venda de pacote pela recepção: por papel e com o plano bloqueado, como a API (20261124003474 a 3559)
+  ["tests/sql/questionar-comissao.sql", "supabase_admin"],
+  ["tests/sql/recepcao-vende-pacote.sql", "supabase_admin"],
+  ["tests/sql/atendimento-sem-comissao.sql", "supabase_admin"],
+  ["tests/sql/adiantamento.sql", "supabase_admin"],
+  ["tests/sql/comissao-de-servico-devolvido.sql", "supabase_admin"],
+  ["tests/sql/pagar-comissao-vira-despesa.sql", "supabase_admin"],
   // trocar-servico: comanda, clube, dinheiro, papéis e um aviso por troca (20261124003549)
   ["tests/sql/trocar-servico.sql", "supabase_admin"],
   // preco-por-profissional: autoridade por vínculo e valor a confirmar (20261124003200)

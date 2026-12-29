@@ -368,8 +368,18 @@ BEGIN
      OR EXISTS (SELECT 1 FROM private.brizu_formas_do_pacote WHERE receita_id = r.finance_entry_id) THEN
     RAISE EXCEPTION '10) uma forma só é venda comum, sem partes: %', row_to_json(r);
   END IF;
-  -- quem não é da gestão também não vende dividido, e a API não alcança as partes
-  FOREACH v_ped IN ARRAY ARRAY[v_recep, v_prof_u, v_fora] LOOP
+  -- a recepção divide a venda, mas só pelo preço do catálogo que a tela mostrou (003475)
+  PERFORM set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'sub', v_recep)::text, true);
+  SELECT * INTO r FROM public.brizu_vender_pacote(v_loja, v_cli, v_pkg, NULL, gen_random_uuid(), 18000, '{"credit": 8000, "pix": 10000}');
+  IF r.ok IS NOT FALSE OR r.erro IS DISTINCT FROM 'preco_so_da_gestao' THEN
+    RAISE EXCEPTION '10) a recepção vendeu dividido por outro preço: %', row_to_json(r);
+  END IF;
+  SELECT * INTO r FROM public.brizu_vender_pacote(v_loja, v_cli, v_pkg, NULL, gen_random_uuid(), 20000, '{"credit": 5000, "pix": 15000}');
+  IF r.ok IS NOT TRUE THEN
+    RAISE EXCEPTION '10) a recepção não vendeu dividido pelo preço do catálogo: %', row_to_json(r);
+  END IF;
+  -- os outros não vendem, e a API não alcança as partes
+  FOREACH v_ped IN ARRAY ARRAY[v_prof_u, v_fora] LOOP
     PERFORM set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'sub', v_ped)::text, true);
     v_ok := false;
     BEGIN

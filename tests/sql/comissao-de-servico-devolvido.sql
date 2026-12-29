@@ -98,6 +98,9 @@ BEGIN
   INSERT INTO public.professionals (shop_id, name) VALUES (v_loja2, 'De Fora') RETURNING id INTO v; INSERT INTO ids VALUES ('p:fora', v);
 END $$;
 
+-- lida numa função: na mesma instrução que muda a comissão, uma subconsulta veria a situação de antes
+CREATE FUNCTION pg_temp.situacao(_id uuid) RETURNS text LANGUAGE sql AS $f$ SELECT status FROM public.commissions WHERE id = _id $f$;
+CREATE FUNCTION pg_temp.saldo(_prof text) RETURNS text LANGUAGE plpgsql AS $f$ BEGIN RETURN private.brizu_saldo_de_adiantamento(pg_temp.id('loja'), pg_temp.id(_prof)); END $f$;
 CREATE FUNCTION pg_temp.tira(_quem text, _comissao uuid, _situacao text, _valor integer, _motivo text DEFAULT 'cliente pediu o dinheiro de volta') RETURNS text LANGUAGE sql AS $f$
   SELECT pg_temp.tenta(_quem, format('SELECT concat_ws('':'', coalesce(r->>''code'', ''ok''), CASE WHEN (r->>''repetida'')::boolean THEN ''repetida'' END)
     FROM public.brizu_tirar_comissao_devolvida(%L, %L, %L, %L) AS r', _comissao, _situacao, _valor, _motivo))
@@ -123,10 +126,10 @@ BEGIN
   -- 2) a pendente
   PERFORM pg_temp.igual('sem motivo', pg_temp.tira('dona', c, 'pending', 4000, '  ') || '|' || pg_temp.tira('dona', c, 'pending', 4000, repeat('x', 301)), 'MOTIVO_INVALIDO|MOTIVO_INVALIDO');
   PERFORM pg_temp.igual('a tela mostrou outra coisa', pg_temp.tira('dona', c, 'paid', 4000) || '|' || pg_temp.tira('dona', c, 'pending', 3999), 'MUDOU|MUDOU');
-  PERFORM pg_temp.igual('tira', pg_temp.tira('dona', c, 'pending', 4000) || '|' || (SELECT status FROM public.commissions WHERE id = c), 'ok|canceled');
+  PERFORM pg_temp.igual('tira', pg_temp.tira('dona', c, 'pending', 4000) || '|' || pg_temp.situacao(c), 'ok|canceled');
   PERFORM pg_temp.igual('de novo', pg_temp.tira('dona', c, 'pending', 4000) || '|' || pg_temp.tira('dona', c, 'pending', 4000, 'outro') || '|' || pg_temp.tira('socia', c, 'pending', 4000), 'ok:repetida|MUDOU|MUDOU');
   PERFORM pg_temp.igual('um registro, nenhum saldo, nenhum lançamento', (SELECT count(*) || ':' || count(d.adiantamento_id) FROM private.brizu_comissoes_devolvidas AS d WHERE d.comissao_id = c)
-    || '|' || private.brizu_saldo_de_adiantamento(pg_temp.id('loja'), pg_temp.id('p:ana')) || '|' || pg_temp.livro(), '1:0|0|vazio');
+    || '|' || pg_temp.saldo('p:ana') || '|' || pg_temp.livro(), '1:0|0|vazio');
   PERFORM pg_temp.igual('não dá mais para pagar', pg_temp.paga('dona', 4000, 0, 'pix', ARRAY[c]), 'P0001:comissoes_mudaram');
   PERFORM pg_temp.igual('a profissional vê o motivo', pg_temp.tenta('ana', format('SELECT i#>>''{devolvida,motivo}'' FROM jsonb_array_elements(public.brizu_comissoes_lista(%L)->''itens'') AS i WHERE i->>''id'' = %L', pg_temp.id('loja'), c)),
     'cliente pediu o dinheiro de volta');
@@ -138,10 +141,10 @@ DECLARE c uuid := pg_temp.comissao('p:ana', 50); d uuid := pg_temp.comissao('p:a
 BEGIN
   PERFORM pg_temp.igual('paga 50', pg_temp.paga('dona', 5000, 0, 'pix', ARRAY[c]), 'ok:5000');
   PERFORM pg_temp.igual('pendente na tela, já paga', pg_temp.tira('dona', c, 'pending', 5000), 'MUDOU');
-  PERFORM pg_temp.igual('vira saldo e continua paga', pg_temp.tira('socia', c, 'paid', 5000) || '|' || (SELECT status FROM public.commissions WHERE id = c)
-    || '|' || private.brizu_saldo_de_adiantamento(pg_temp.id('loja'), pg_temp.id('p:ana')), 'ok|paid|5000');
+  PERFORM pg_temp.igual('vira saldo e continua paga', pg_temp.tira('socia', c, 'paid', 5000) || '|' || pg_temp.situacao(c)
+    || '|' || pg_temp.saldo('p:ana'), 'ok|paid|5000');
   PERFORM pg_temp.igual('de novo não dobra', pg_temp.tira('socia', c, 'paid', 5000) || '|' || pg_temp.tira('dona', c, 'paid', 5000)
-    || '|' || private.brizu_saldo_de_adiantamento(pg_temp.id('loja'), pg_temp.id('p:ana')), 'ok:repetida|JA_TIRADA|5000');
+    || '|' || pg_temp.saldo('p:ana'), 'ok:repetida|JA_TIRADA|5000');
   PERFORM pg_temp.igual('a lista da dona', pg_temp.na_lista('dona', 'p:ana', c), 'paid:cliente pediu o dinheiro de volta');
   -- nada sozinho: sem desconto escolhido, a próxima sai inteira
   PERFORM pg_temp.igual('desconta 40 de 40', pg_temp.paga('dona', 4000, 4000, NULL, ARRAY[d], _saldo => 5000), 'ok:0');
@@ -160,7 +163,7 @@ BEGIN
   SELECT x.id INTO v FROM private.brizu_adiantamentos AS x WHERE x.shop_id = pg_temp.id('loja') AND x.profissional_id = pg_temp.id('p:bia');
   PERFORM pg_temp.igual('fora da despesa, sem caixa', (SELECT x.forma || ':' || x.na_despesa || ':' || (x.sessao_id IS NULL) FROM private.brizu_adiantamentos AS x WHERE x.id = v), 'comissao:false:true');
   PERFORM pg_temp.igual('cancela o saldo', pg_temp.code('dona', format('public.brizu_cancelar_adiantamento(%L, ''engano'')', v)) || '|' || pg_temp.na_lista('dona', 'p:bia', c), 'ok|paid');
-  PERFORM pg_temp.igual('tira outra vez', pg_temp.tira('dona', c, 'paid', 2500) || '|' || private.brizu_saldo_de_adiantamento(pg_temp.id('loja'), pg_temp.id('p:bia')), 'ok|2500');
+  PERFORM pg_temp.igual('tira outra vez', pg_temp.tira('dona', c, 'paid', 2500) || '|' || pg_temp.saldo('p:bia'), 'ok|2500');
 END $$;
 
 -- 4) a sessão de pacote refeita não traz de volta a que a dona tirou, e traz a que só foi desfeita
@@ -187,7 +190,7 @@ BEGIN
   PERFORM pg_temp.igual('só desfeita: volta', (SELECT status || ':' || amount::int FROM public.commissions WHERE id = c), 'pending:40');
   PERFORM pg_temp.igual('a dona tira', pg_temp.tira('dona', c, 'pending', 4000), 'ok');
   PERFORM private.brizu_comissao_da_sessao(v_cp, 1, pg_temp.id('p:ana'), v_srv, v_ap);
-  PERFORM pg_temp.igual('tirada: não volta', (SELECT status FROM public.commissions WHERE id = c), 'canceled');
+  PERFORM pg_temp.igual('tirada: não volta', pg_temp.situacao(c), 'canceled');
   PERFORM pg_temp.igual('tirada: não falta comissão', (SELECT count(*)::text FROM private.brizu_atendimentos_sem_comissao(pg_temp.id('loja'), now() - interval '90 days', v_ap)), '0');
 END $$;
 
@@ -217,7 +220,7 @@ BEGIN
   PERFORM pg_temp.igual('clube só desfeito: volta', (SELECT status || ':' || amount::int FROM public.commissions WHERE id = c), 'pending:40');
   PERFORM pg_temp.igual('clube: a dona tira', pg_temp.tira('dona', c, 'pending', 4000), 'ok');
   PERFORM pg_temp.conclui_no_clube(v_ap, v_clube);
-  PERFORM pg_temp.igual('clube, tirada: não volta', (SELECT status FROM public.commissions WHERE id = c), 'canceled');
+  PERFORM pg_temp.igual('clube, tirada: não volta', pg_temp.situacao(c), 'canceled');
 END $$;
 
 -- 5) suspenso não tira; o motivo sai com a conta; apagar o estabelecimento leva tudo

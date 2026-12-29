@@ -174,7 +174,7 @@ echo "  ok: desfazer e pagar (pagar esperou ${ESPEROU} ms e foi recusado)"
 segurar "$COMO_DONA" "(SELECT public.brizu_corrigir_comissao('$C3', 2800, 'conferido') ->> 'ok')"
 NO_MEIO_EXIGE_SUCESSO=1 no_meio "$SERVIDOR" "$(desfazer "$A3");" "corrigir e desfazer"
 V=$(comissoes "$A3" "$C3")
-[ "$RA $R $V" = "true 1 canceled 5, canceled 8 atendimento_desfeito marcada, paid 20 marcada" ] \
+[ "$RA $R $V" = "true 1 canceled 3 atendimento_desfeito marcada, canceled 5 atendimento_desfeito marcada, paid 20 marcada" ] \
   || { echo "FALHOU (corrigir e desfazer): veio '$RA', '$R' e '$V'"; exit 1; }
 echo "  ok: corrigir e desfazer (desfazer esperou ${ESPEROU} ms; a diferença nova saiu junto)"
 

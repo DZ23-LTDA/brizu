@@ -1,6 +1,6 @@
 -- Item 1.306 (20261124003578): toda coluna de texto que a sessão de suporte lê tem decisão escrita. Lê o catálogo: cada coluna
 -- text, varchar, json ou jsonb (e as listas delas) das tabelas de private.brizu_suporte_portas, menos as que um CHECK limita a
--- valores fixos. Tabela ou coluna nova sem decisão reprova; decisão que sobrou também.
+-- valores fixos (com um valor só, o Postgres guarda "= 'x'" no lugar da lista). Tabela ou coluna nova sem decisão reprova; decisão que sobrou também.
 -- Reprovou? Texto que a equipe ou o cliente escreve livremente: feche ao suporte (veja a 20261124003578). Outro: escreva o motivo aqui.
 BEGIN;
 CREATE TEMP TABLE decisao(tabela text, colunas text, motivo text NOT NULL CHECK (length(motivo) > 15), PRIMARY KEY (tabela, motivo)) ON COMMIT DROP;
@@ -76,7 +76,7 @@ CREATE FUNCTION pg_temp.sem_decisao() RETURNS text LANGUAGE sql AS $f$
                         'text[]'::regtype, 'varchar[]'::regtype, 'json[]'::regtype, 'jsonb[]'::regtype)
      AND has_column_privilege('authenticated', c.oid, a.attnum, 'SELECT')
      AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.conrelid = c.oid AND k.contype = 'c' AND k.conkey = ARRAY[a.attnum]
-                        AND pg_get_constraintdef(k.oid) ~ '= ANY \(+ARRAY\[')
+                        AND pg_get_constraintdef(k.oid) ~ '= ANY \(+ARRAY\[|^CHECK \(\(\w+ = ''[^'']*''::text\)\)$')
      AND NOT EXISTS (SELECT 1 FROM decisao d WHERE d.tabela = c.relname AND a.attname = ANY (string_to_array(d.colunas, ' ')))
 $f$;
 
@@ -94,7 +94,8 @@ BEGIN
   IF v IS NOT NULL THEN RAISE EXCEPTION E'FALHOU: sobra na lista (fechada, mudou de nome ou não existe mais):\n%', v; END IF;
 
   -- a prova enxerga: coluna nova de texto livre reprova, e a de valores fixos não
-  ALTER TABLE public.products ADD COLUMN prova_livre text, ADD COLUMN prova_fixa text CHECK (prova_fixa IN ('a', 'b'));
+  ALTER TABLE public.products ADD COLUMN prova_livre text, ADD COLUMN prova_fixa text CHECK (prova_fixa IN ('a', 'b')),
+    ADD COLUMN prova_unica text CHECK (prova_unica IN ('a'));
   v := pg_temp.sem_decisao();
   IF v IS DISTINCT FROM 'products.prova_livre' THEN RAISE EXCEPTION 'FALHOU: a prova não acusa só a coluna nova de texto livre: %', v; END IF;
 END $$;

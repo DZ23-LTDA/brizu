@@ -45,7 +45,7 @@ BEGIN
   IF v::text LIKE '%Cliente Secreto%' OR v::text LIKE '%' || v_at || '%' OR v_lista::text LIKE '%9900%' THEN
     RAISE EXCEPTION '2) saiu dado de outra pessoa: %', v_lista;
   END IF;
-  IF v::text NOT LIKE '%as suas comissões e as suas gorjetas%' THEN
+  IF v::text NOT LIKE '%as suas comissões, os seus adiantamentos e as suas gorjetas%' THEN
     RAISE EXCEPTION '2) faltou a explicação das comissões';
   END IF;
 

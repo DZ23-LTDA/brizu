@@ -43,7 +43,7 @@ BEGIN
   SET LOCAL session_replication_role = replica;
   FOREACH q IN ARRAY ARRAY['dona', 'socia', 'admin', 'gerente', 'recepcao', 'profissional', 'cliente', 'estranho', 'exmembro', 'dona2'] LOOP
     INSERT INTO ids VALUES (q, gen_random_uuid());
-    INSERT INTO auth.users (id, email) VALUES (pg_temp.id(q), 'prova-produto-' || pg_temp.id(q) || '@teste.invalid');
+    INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (pg_temp.id(q), 'prova-produto-' || pg_temp.id(q) || '@teste.invalid', now());
   END LOOP;
   SET LOCAL session_replication_role = origin;
   FOREACH q IN ARRAY ARRAY['dona', 'dona2'] LOOP
@@ -90,12 +90,12 @@ CREATE FUNCTION pg_temp.estoque(_produto text) RETURNS text LANGUAGE sql STABLE 
   SELECT trim_scale(stock_qty)::text FROM public.products WHERE id = pg_temp.id(_produto)
 $f$;
 -- as saídas da comanda: produto quantidade quem
-CREATE FUNCTION pg_temp.saidas(_nome text) RETURNS text LANGUAGE sql STABLE AS $f$
+CREATE FUNCTION pg_temp.saidas(_nome text) RETURNS text LANGUAGE sql AS $f$
   SELECT coalesce(string_agg(p.name || ' ' || m.kind || ' ' || trim_scale(m.quantity) || ' ' || coalesce(i.nome, 'ninguém'), ',' ORDER BY p.name), 'nada')
     FROM public.stock_movements AS m JOIN public.products AS p ON p.id = m.product_id LEFT JOIN ids AS i ON i.id = m.created_by
    WHERE m.comanda_id = pg_temp.id('c:' || _nome)
 $f$;
-CREATE FUNCTION pg_temp.faltou(_nome text) RETURNS text LANGUAGE sql STABLE AS $f$
+CREATE FUNCTION pg_temp.faltou(_nome text) RETURNS text LANGUAGE sql AS $f$
   SELECT coalesce(string_agg(p.name || ' ' || trim_scale(v.vendido) || '/' || trim_scale(v.baixado), ',' ORDER BY p.name), 'nada')
     FROM private.brizu_vendas_sem_estoque AS v JOIN public.products AS p ON p.id = v.product_id WHERE v.comanda_id = pg_temp.id('c:' || _nome)
 $f$;

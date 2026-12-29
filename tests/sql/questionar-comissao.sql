@@ -39,6 +39,9 @@ DECLARE v text;
 BEGIN
   PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', pg_temp.id(_quem), 'role', 'authenticated')::text, true);
   BEGIN
+    -- como a API: numa sessão do banco, o plano bloqueado não bloqueia
+    SET SESSION AUTHORIZATION authenticator;
+    SET LOCAL ROLE authenticated;
     EXECUTE _sql INTO v;
   EXCEPTION
     WHEN insufficient_privilege THEN v := CASE SQLERRM WHEN 'shop_read_only' THEN SQLERRM ELSE '42501' END;
@@ -47,6 +50,8 @@ BEGIN
       IF SQLERRM <> 'comissoes_mudaram' THEN RAISE; END IF;
       v := SQLERRM;
   END;
+  RESET ROLE;
+  RESET SESSION AUTHORIZATION;
   PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
   RETURN v;
 END $f$;
@@ -236,9 +241,12 @@ BEGIN
   PERFORM pg_temp.confere(pg_temp.diferencas('c2') = 'pending 2, paid 5', 'C: refeito: ' || pg_temp.diferencas('c2'));
   -- pagos 30 + 5, mais 2 a pagar: baixar o total para 36 deixa 1 a pagar; para 35, nada; abaixo do pago, recusa
   PERFORM pg_temp.confere(pg_temp.corrigir('dona', pg_temp.id('c2'), 3499) = 'menor_que_o_pago', 'B: descontou do que já foi pago');
-  PERFORM pg_temp.confere(pg_temp.como('dona', format('SELECT public.brizu_corrigir_comissao(%L, 3600, ''x'')::text', pg_temp.id('c2')))::jsonb @> '{"ok": true, "diferenca_centavos": 100}' AND (SELECT sum(amount) FROM public.commissions
-    WHERE diferenca_de = pg_temp.id('c2') AND status = 'pending') = 1, 'B: baixou para 36: ' || pg_temp.diferencas('c2'));
-  PERFORM pg_temp.confere(pg_temp.corrigir('dona', pg_temp.id('c2'), 3500) = 'ok' AND NOT EXISTS (SELECT 1 FROM public.commissions
+  PERFORM pg_temp.confere(pg_temp.como('dona', format('SELECT public.brizu_corrigir_comissao(%L, 3600, ''x'')::text', pg_temp.id('c2')))::jsonb @> '{"ok": true, "diferenca_centavos": 100}', 'B: baixar para 36');
+  -- em instrução separada: na mesma, a leitura veria o que havia antes da correção
+  PERFORM pg_temp.confere((SELECT sum(amount) FROM public.commissions WHERE diferenca_de = pg_temp.id('c2') AND status = 'pending') = 1,
+    'B: baixou para 36: ' || pg_temp.diferencas('c2'));
+  PERFORM pg_temp.confere(pg_temp.corrigir('dona', pg_temp.id('c2'), 3500) = 'ok', 'B: baixar para 35');
+  PERFORM pg_temp.confere(NOT EXISTS (SELECT 1 FROM public.commissions
     WHERE diferenca_de = pg_temp.id('c2') AND status = 'pending'), 'B: baixou para 35: ' || pg_temp.diferencas('c2'));
   UPDATE public.commissions SET desfeita_em = now() WHERE id = pg_temp.id('c2');
   UPDATE public.commissions SET desfeita_em = NULL WHERE id = pg_temp.id('c2');
@@ -254,7 +262,8 @@ BEGIN
     'D: a dona e o profissional leem históricos diferentes em ' || n) FROM unnest(ARRAY['c1', 'c2', 'c4', 'c5']) n;
   PERFORM pg_temp.confere(pg_temp.item('dona', 'c4') ->> 'pode_questionar' = 'false', 'D: ofereceu questionar à dona');
   -- bloqueado pela plataforma: ninguém questiona nem corrige
-  INSERT INTO public.subscription_overrides (shop_id, action, reason) VALUES (pg_temp.id('loja'), 'block', 'prova 3474');
+  INSERT INTO public.subscription_overrides (shop_id, new_plan, source, action, reason, granted_by)
+  VALUES (pg_temp.id('loja'), 'free', 'manual', 'block', 'prova 3474', pg_temp.id('estranho'));
   PERFORM pg_temp.confere(pg_temp.questionar('professional', 'c4') = 'shop_read_only' AND pg_temp.corrigir('dona', pg_temp.id('c4'), 100) = 'shop_read_only'
     AND pg_temp.manter('dona', pg_temp.aberto('c1')) = 'shop_read_only'
     AND pg_temp.retirar('professional', pg_temp.aberto('c1')) = 'shop_read_only', 'D: gravou bloqueado');

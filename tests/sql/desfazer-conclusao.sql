@@ -4,7 +4,8 @@
 --   3  prazo: ontem com menos de 3 horas ainda dá; ontem com mais de 3 horas não;
 --   4  cada recusa sem efeito nenhum: comanda fechada, devolução feita e a caminho, comissão paga, pontos gastos, motivo, situação;
 --   5  comanda aberta continua aberta; volta a pendente quem era pendente; sessão de pacote volta ao pacote;
---   6  quem pode: dona, sócia, administração e gerência. Os outros recebem a mesma resposta de "não existe".
+--   6  quem pode: dona, sócia, administração e gerência. Os outros recebem a mesma resposta de "não existe";
+--   7  desfeita, o serviço é trocado (20261124003549) e concluído de novo: uma comissão só, com o valor do serviço novo.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK): npm run test:db-local
 BEGIN;
 
@@ -16,7 +17,7 @@ CREATE TEMP TABLE ids (nome text PRIMARY KEY, id uuid DEFAULT gen_random_uuid())
 INSERT INTO ids (nome) VALUES ('dona'), ('owner'), ('admin'), ('manager'), ('reception'), ('professional'), ('conta'), ('estranho'), ('ex'),
   ('loja'), ('outra'), ('ana'), ('cliente'), ('corte'), ('creme'), ('modelo'), ('pacote'), ('k_fechada'), ('k_aberta'), ('nao_existe'),
   ('a1'), ('a_ontem'), ('a_antigo'), ('a_comanda'), ('a_devolvido'), ('a_caminho'), ('a_paga'), ('a_pontos'), ('a_aberta'),
-  ('a_pendente'), ('a_pacote'), ('a_papel');
+  ('a_pendente'), ('a_pacote'), ('a_papel'), ('a_troca'), ('a_troca_k'), ('barba'), ('sem_taxa');
 CREATE FUNCTION pg_temp.id(_n text) RETURNS uuid LANGUAGE sql STABLE AS $f$ SELECT id FROM ids WHERE nome = _n $f$;
 CREATE FUNCTION pg_temp.como(_quem text, _sql text) RETURNS text LANGUAGE plpgsql AS $f$
 DECLARE v text;
@@ -80,6 +81,10 @@ BEGIN
   INSERT INTO public.clients (id, shop_id, name, phone, user_id) VALUES (pg_temp.id('cliente'), pg_temp.id('loja'), 'Cliente', '11955553540', pg_temp.id('conta'));
   INSERT INTO public.loyalty_accounts (shop_id, client_id, points, cashback_cents) VALUES (pg_temp.id('loja'), pg_temp.id('cliente'), 7, 30);
   INSERT INTO public.services (id, shop_id, name, price, duration_minutes) VALUES (pg_temp.id('corte'), pg_temp.id('loja'), 'Corte', 50, 30);
+  INSERT INTO public.services (id, shop_id, name, price, duration_minutes, commission_pct)
+  VALUES (pg_temp.id('barba'), pg_temp.id('loja'), 'Barba', 80, 30, 30), (pg_temp.id('sem_taxa'), pg_temp.id('loja'), 'Sem comissão', 60, 30, 0);
+  INSERT INTO public.professional_services (shop_id, professional_id, service_id)
+  SELECT pg_temp.id('loja'), pg_temp.id('ana'), pg_temp.id(x) FROM unnest(ARRAY['corte', 'barba', 'sem_taxa']) x;
   INSERT INTO public.products (id, shop_id, name, stock_qty) VALUES (pg_temp.id('creme'), pg_temp.id('loja'), 'Creme', 100);
   INSERT INTO public.service_consumption_templates (shop_id, service_id, product_id, expected_quantity, unit, active)
   VALUES (pg_temp.id('loja'), pg_temp.id('corte'), pg_temp.id('creme'), 2, 'ml', true);
@@ -93,7 +98,8 @@ BEGIN
     FROM (VALUES ('a1', 1, 'confirmed', 50), ('a_ontem', 2, 'confirmed', 50), ('a_antigo', 3, 'confirmed', 50), ('a_comanda', 4, 'confirmed', 50),
                  ('a_devolvido', 5, 'confirmed', 50), ('a_caminho', 6, 'confirmed', 50), ('a_paga', 7, 'confirmed', 50),
                  ('a_pontos', 8, 'confirmed', 50), ('a_aberta', 9, 'confirmed', 50), ('a_pendente', 10, 'pending', 50),
-                 ('a_pacote', 11, 'confirmed', 0), ('a_papel', 12, 'confirmed', 50)) v(nome, n, situacao, preco);
+                 ('a_pacote', 11, 'confirmed', 0), ('a_papel', 12, 'confirmed', 50), ('a_troca', 13, 'confirmed', 50),
+                 ('a_troca_k', 14, 'confirmed', 50)) v(nome, n, situacao, preco);
   INSERT INTO public.appointment_status_history (appointment_id, shop_id, evento, de, para, origem, detalhes)
   VALUES (pg_temp.id('a_pacote'), pg_temp.id('loja'), 'pacote', 'confirmed', 'confirmed', 'equipe', jsonb_build_object('client_package_id', pg_temp.id('pacote')));
   SET LOCAL session_replication_role = origin;
@@ -151,9 +157,13 @@ DECLARE v_meia_noite timestamptz := date_trunc('day', now() AT TIME ZONE 'Americ
 BEGIN
   -- "ontem, há menos de 3 horas" só existe de madrugada: aí o relógio da prova já serve. Fora dela, o fuso do
   -- estabelecimento é trocado por um em que a meia-noite acabou de passar
+  -- o fuso só muda pela troca de fuso (003548), e só para um do Brasil; aqui é preparo da prova: põe a loja logo depois da meia-noite
+  ALTER TABLE public.shops DROP CONSTRAINT shops_fuso_chk;
+  SET LOCAL session_replication_role = replica;
   UPDATE public.shops SET timezone = (SELECT z.name FROM pg_timezone_names z
     WHERE z.name LIKE 'Etc/GMT%' AND extract(hour FROM now() AT TIME ZONE z.name) = 0 ORDER BY z.name LIMIT 1)
    WHERE id = pg_temp.id('loja');
+  SET LOCAL session_replication_role = origin;
   PERFORM pg_temp.concluir('a_ontem', 'dona');
   PERFORM pg_temp.concluido_em('a_ontem', now() - interval '2 hours 50 minutes');
   PERFORM pg_temp.igual('3) é outro dia', (private.brizu_dia_da_loja(pg_temp.id('loja'), now() - interval '2 hours 50 minutes')
@@ -162,7 +172,9 @@ BEGIN
   PERFORM pg_temp.concluir('a_antigo', 'dona');
   PERFORM pg_temp.concluido_em('a_antigo', now() - interval '3 hours 1 minute');
   PERFORM pg_temp.recusa('dona', 'a_antigo', 'FORA_DO_PRAZO');
+  SET LOCAL session_replication_role = replica;
   UPDATE public.shops SET timezone = 'America/Sao_Paulo' WHERE id = pg_temp.id('loja');
+  SET LOCAL session_replication_role = origin;
   -- no mesmo dia vale o dia inteiro, mesmo há mais de 3 horas
   PERFORM pg_temp.concluido_em('a_antigo', v_meia_noite);
   PERFORM pg_temp.igual('3) no mesmo dia', pg_temp.desfazer('dona', 'a_antigo') ->> 'ok', 'true');
@@ -199,8 +211,8 @@ BEGIN
   UPDATE public.loyalty_accounts SET points = 50, cashback_cents = 499 WHERE client_id = pg_temp.id('cliente');
   PERFORM pg_temp.recusa('dona', 'a_pontos', 'PONTOS_USADOS');
   UPDATE public.loyalty_accounts SET points = 50, cashback_cents = 500 WHERE client_id = pg_temp.id('cliente');
-  PERFORM pg_temp.igual('4) o saldo exato dá, e zera', (pg_temp.desfazer('dona', 'a_pontos') ->> 'ok') || ' '
-    || (SELECT points || '/' || cashback_cents FROM public.loyalty_accounts WHERE client_id = pg_temp.id('cliente')), 'true 0/0');
+  PERFORM pg_temp.igual('4) o saldo exato dá', pg_temp.desfazer('dona', 'a_pontos') ->> 'ok', 'true');
+  PERFORM pg_temp.igual('4) e zera', (SELECT points || '/' || cashback_cents FROM public.loyalty_accounts WHERE client_id = pg_temp.id('cliente')), '0/0');
   UPDATE public.loyalty_accounts SET points = 1000, cashback_cents = 10000 WHERE client_id = pg_temp.id('cliente');
 
   v_antes := pg_temp.retrato('a_caminho');
@@ -252,5 +264,51 @@ BEGIN
     WHERE has_function_privilege(papel, 'public.brizu_desfazer_conclusao(uuid, text)', 'EXECUTE')
        OR has_function_privilege(papel, 'public.brizu_ver_desfazer_conclusao(uuid)', 'EXECUTE')), 'authenticated');
 END $papeis$;
+
+-- 7: trocar o serviço só com a conclusão desfeita, e concluir de novo pelo serviço que ficou
+CREATE FUNCTION pg_temp.troca(_nome text, _servico text) RETURNS text LANGUAGE plpgsql AS $f$
+DECLARE r jsonb; v_chama constant text := format('SELECT public.brizu_trocar_servico(%L, %L, true, true, %%L, %%L)::text', pg_temp.id(_nome), pg_temp.id(_servico));
+BEGIN
+  r := pg_temp.como('dona', format(v_chama, NULL, NULL))::jsonb;
+  IF r ->> 'code' = 'VALOR_DIFERENTE' THEN
+    r := pg_temp.como('dona', format(v_chama, 'usar', r -> 'troca'))::jsonb;
+  END IF;
+  RETURN coalesce(r ->> 'code', 'ok');
+END $f$;
+-- receita e comissão, sem o saldo e o estoque, que as outras partes já conferem
+CREATE FUNCTION pg_temp.dinheiro(_nome text) RETURNS text LANGUAGE sql AS $f$
+  SELECT concat_ws(' | ', x[1], x[2], x[5]) FROM string_to_array(pg_temp.retrato(_nome), ' | ') AS x
+$f$;
+DO $troca$
+DECLARE v_antes text; r record;
+BEGIN
+  UPDATE public.shops SET cashback_pct = 10 WHERE id = pg_temp.id('loja');
+  PERFORM pg_temp.concluir('a_troca', 'dona');
+  v_antes := pg_temp.retrato('a_troca');
+  PERFORM pg_temp.igual('7) concluído não troca de serviço', pg_temp.troca('a_troca', 'barba'), 'ESTADO_INVALIDO');
+  PERFORM pg_temp.igual('7) nada mudou', pg_temp.retrato('a_troca'), v_antes);
+  -- quatro voltas: nenhuma soma com a anterior. No serviço sem comissão, a que fica é a cancelada da volta de antes
+  FOR r IN SELECT * FROM (VALUES (1, 'barba', 'completed | receita 8000 | comissão pending 24'), (2, 'corte', 'completed | receita 5000 | comissão pending 20'),
+                                 (3, 'sem_taxa', 'completed | receita 6000 | comissão canceled 20'), (4, 'barba', 'completed | receita 8000 | comissão pending 24')) v(n, servico, certo) ORDER BY n LOOP
+    PERFORM pg_temp.igual('7) desfaz ' || r.n, pg_temp.desfazer('dona', 'a_troca') ->> 'ok', 'true');
+    PERFORM pg_temp.igual('7) desfeita, nada pendente ' || r.n, (split_part(pg_temp.dinheiro('a_troca'), 'comissão ', 2) LIKE 'canceled %' AND pg_temp.dinheiro('a_troca') LIKE 'confirmed | receita 0 |%')::text, 'true');
+    PERFORM pg_temp.igual('7) troca para ' || r.servico, pg_temp.troca('a_troca', r.servico), 'ok');
+    PERFORM pg_temp.concluir('a_troca', 'manager');
+    PERFORM pg_temp.igual('7) concluída como ' || r.servico, pg_temp.dinheiro('a_troca'), r.certo);
+  END LOOP;
+
+  -- com a comanda aberta no meio: o item troca junto, e fechar não soma receita nem comissão
+  PERFORM pg_temp.concluir('a_troca_k', 'dona');
+  PERFORM pg_temp.igual('7) desfaz a da comanda', pg_temp.desfazer('dona', 'a_troca_k') ->> 'ok', 'true');
+  PERFORM pg_temp.como('dona', format('SELECT c.situacao FROM public.brizu_abrir_comanda_do_atendimento(%L, %L) c', pg_temp.id('loja'), pg_temp.id('a_troca_k')));
+  PERFORM pg_temp.igual('7) troca com a comanda', pg_temp.troca('a_troca_k', 'barba'), 'ok');
+  PERFORM pg_temp.concluir('a_troca_k', 'dona');
+  PERFORM pg_temp.igual('7) fecha a comanda', pg_temp.como('dona', format('SELECT f.ok || '' '' || f.total_cents FROM public.dz23_close_comanda(%L, %L, ''pix'', 0, NULL, %L) f',
+    pg_temp.id('loja'), (SELECT c.id FROM public.comandas c WHERE c.appointment_id = pg_temp.id('a_troca_k')), pg_temp.id('dona'))), 'true 8000');
+  PERFORM pg_temp.igual('7) uma receita e uma comissão, do serviço novo', (SELECT sum(f.amount_cents) FROM public.finance_entries f LEFT JOIN public.comandas c ON c.id = f.comanda_id
+      WHERE f.kind = 'income' AND pg_temp.id('a_troca_k') IN (f.appointment_id, c.appointment_id)) || ' '
+    || (SELECT string_agg(k.status || ' ' || trim_scale(k.amount), '+') FROM public.commissions k LEFT JOIN public.comanda_items i ON i.id = k.comanda_item_id
+          LEFT JOIN public.comandas c ON c.id = i.comanda_id WHERE pg_temp.id('a_troca_k') IN (k.appointment_id, c.appointment_id)), '8000 pending 24');
+END $troca$;
 
 ROLLBACK;

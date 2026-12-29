@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   componente: null as null | (() => ReactNode),
   comanda: {} as Record<string, unknown>,
-  itens: [] as Array<{ kind: string; total: number }>,
+  itens: [] as Array<{ kind: string; total: number; incluido_por?: string }>,
   online: null as unknown,
   fechar: vi.fn(),
   segurar: Promise.resolve(),
@@ -119,6 +119,8 @@ vi.mock("@/integrations/supabase/client", () => ({
                 unit_price_cents: i.total,
                 quantity: 1,
                 total_cents: i.total,
+                incluido_por: i.incluido_por ?? null,
+                professional_id: null,
               }))
             : [];
       const q = {
@@ -263,6 +265,25 @@ describe("Comanda sem cobrança: clube e pacote (item 1.297)", () => {
       expect(screen.queryByRole("button", { name: "Concluir sem cobrança" })).toBeNull();
     },
   );
+
+  it("coberta, com um serviço de R$ 0,00 incluído: pergunta quem fez, e responder conclui sem forma nem caixa", async () => {
+    mocks.coberta = "clube";
+    mocks.itens = [{ kind: "service", total: 0, incluido_por: "rec" }];
+    abrir();
+    fireEvent.click(await concluir());
+    const aviso = await screen.findByRole("alertdialog", {
+      name: "1 serviço sem dizer quem fez. Fechar assim?",
+    });
+    const fechamentos = () =>
+      mocks.fechar.mock.calls.filter(([nome]) => nome === "dz23_close_comanda");
+    expect(fechamentos()).toHaveLength(0);
+    fireEvent.click(within(aviso).getByRole("button", { name: "Fechar assim" }));
+    await waitFor(() =>
+      expect(mocks.sucesso).toHaveBeenCalledWith("Comanda concluída sem cobrança."),
+    );
+    expect(fechamentos()).toHaveLength(1);
+    expect(fechamentos()[0]![1]).toMatchObject({ _payment_method: null, _discount_cents: 0 });
+  });
 
   it("com o item de um acompanhante, cobra como sempre", async () => {
     mocks.coberta = "clube";

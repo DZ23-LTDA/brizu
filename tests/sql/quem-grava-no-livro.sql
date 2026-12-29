@@ -22,6 +22,8 @@ DECLARE
     'public.brizu_vender_pacote(uuid,uuid,uuid,text,uuid,integer,jsonb) authenticated',
     -- 003494: troca só a FORMA da receita de um pacote vendido, e a liga ao caixa da venda quando entra dinheiro; o valor não muda
     'public.brizu_corrigir_formas_do_pacote(uuid,jsonb) authenticated',
+    -- 003555: pagar comissão vira despesa. Só dona e sócia; o valor é a soma das comissões pendentes, conferida no banco
+    'public.brizu_pagar_comissoes(uuid,uuid,bigint,bigint,bigint,uuid,bigint,text,timestamp with time zone,uuid[]) authenticated',
     -- 003556: o lançamento manual. Só de dentro do banco: quem confere o papel é brizu_lancar (dona e sócia) ou
     -- brizu_despesa_do_caixa (equipe do caixa, só despesa em dinheiro e hoje). O valor é digitado, como no balcão
     'private.brizu_gravar_lancamento(uuid,text,integer,date,text,uuid,text,uuid,uuid) ninguém',

@@ -45,7 +45,7 @@ COMMENT ON COLUMN public.brizu_historico_do_livro.explicacao IS
   'O motivo que a pessoa escreveu ao corrigir ou cancelar um lançamento manual (20261124003556).';
 ALTER TABLE public.brizu_historico_do_livro DROP CONSTRAINT brizu_historico_do_livro_motivo_check;
 ALTER TABLE public.brizu_historico_do_livro ADD CONSTRAINT brizu_historico_do_livro_motivo_check
-  CHECK (motivo IN ('comanda_assumiu', 'desconto_total', 'comanda_refez_devolucao', 'receita_saiu',
+  CHECK (motivo IN ('conclusao_desfeita', 'comanda_assumiu', 'desconto_total', 'comanda_refez_devolucao', 'receita_saiu',
                     'devolucao_desfeita', 'retido_desfeito', 'retido_corrigido', 'devolucao_de_balcao_desfeita',
                     'lancamento_corrigido', 'lancamento_cancelado'));
 

@@ -329,6 +329,20 @@ describe("Comandas: quem fez o serviço incluído", () => {
     expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
+  it("desconto ilegível: corrige primeiro, sem perguntar quem fez", async () => {
+    mocks.incluido = BARBA;
+    renderizar();
+    await screen.findByText("Barba");
+    fireEvent.change(screen.getByLabelText("Desconto R$"), { target: { value: "1,234" } });
+    fireEvent.change(selectDePagamento(), { target: { value: "pix" } });
+    fireEvent.click(screen.getByRole("button", { name: /^fechar comanda/i }));
+    await waitFor(() =>
+      expect(mocks.erro).toHaveBeenCalledWith(expect.stringMatching(/^Desconto: /)),
+    );
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(fechamentos()).toHaveLength(0);
+  });
+
   it("dito quem fez, fecha sem perguntar", async () => {
     mocks.incluido = { ...BARBA, professional_id: "bia" };
     await fechar();

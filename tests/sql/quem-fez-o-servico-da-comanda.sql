@@ -139,7 +139,8 @@ BEGIN
   PERFORM pg_temp.igual('zero no serviço, zero na pessoa e sem dono', concat_ws('|', pg_temp.comissao('i:gratis'), pg_temp.comissao('i:zero'), pg_temp.comissao('i:sem')), 'nada|nada|nada');
   PERFORM pg_temp.igual('fechar de novo', pg_temp.fecha('comanda') || '|' || pg_temp.comissao('i:barba'), 'false:comanda_nao_esta_aberta|Bia:25.00:pending:5000:50');
   -- a do agendamento continua nascendo da conclusão, uma só
-  UPDATE public.appointments SET status = 'completed' WHERE id = pg_temp.id('atendimento');
+  PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  PERFORM public.complete_appointment_with_consumption(pg_temp.id('atendimento'), pg_temp.id('dona'));
   PERFORM pg_temp.igual('a do atendimento', (SELECT string_agg(round(amount, 2) || ':' || coalesce(comanda_item_id::text, 'sem item'), ',') FROM public.commissions WHERE appointment_id = pg_temp.id('atendimento')), '40.00:sem item');
   UPDATE public.professionals SET commission_pct = 10 WHERE id = pg_temp.id('p:bia');
   PERFORM pg_temp.igual('mudar o percentual não muda a que nasceu', pg_temp.comissao('i:barba'), 'Bia:25.00:pending:5000:50');

@@ -2399,12 +2399,12 @@ select case
   from (
     select (select bool_and(p.prosrc like '%' || c || '%') from pg_proc p,
                    unnest(array['recepcao_vende_pacote', 'cortesia_so_da_gestao', 'preco_so_da_gestao']) c
-             where p.oid = 'public.brizu_vender_pacote(uuid, uuid, uuid, text, uuid, integer)'::regprocedure) as regras,
+             where p.oid = 'public.brizu_vender_pacote(uuid, uuid, uuid, text, uuid, integer, jsonb)'::regprocedure) as regras,
            count(*) filter (where has_function_privilege('authenticated', r, 'EXECUTE')) as rotinas,
            bool_or(has_function_privilege('anon', r, 'EXECUTE')) as visitante,
            (select bool_or(has_column_privilege(papel, 'public.shops', 'recepcao_vende_pacote', 'UPDATE'))
               from unnest(array['anon', 'authenticated']) papel) as api
-      from unnest(array['public.brizu_vender_pacote(uuid, uuid, uuid, text, uuid, integer)',
+      from unnest(array['public.brizu_vender_pacote(uuid, uuid, uuid, text, uuid, integer, jsonb)',
                         'public.brizu_venda_de_pacotes(uuid)',
                         'public.brizu_definir_recepcao_vende_pacote(uuid, boolean)']) r
   ) passo215;

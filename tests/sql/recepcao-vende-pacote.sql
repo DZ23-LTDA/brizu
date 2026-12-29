@@ -38,10 +38,15 @@ DECLARE v text;
 BEGIN
   PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', pg_temp.id(_quem), 'role', 'authenticated')::text, true);
   BEGIN
+    -- como a API: numa sessão do banco, o plano bloqueado não bloqueia
+    SET SESSION AUTHORIZATION authenticator;
+    SET LOCAL ROLE authenticated;
     EXECUTE _sql INTO v;
   EXCEPTION WHEN insufficient_privilege THEN
     v := SQLERRM;
   END;
+  RESET ROLE;
+  RESET SESSION AUTHORIZATION;
   PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
   RETURN v;
 END $f$;
@@ -164,7 +169,8 @@ BEGIN
     'B: a recepção cancelou');
 
   -- bloqueado pela plataforma: ninguém vende nem muda a chave
-  INSERT INTO public.subscription_overrides (shop_id, action, reason) VALUES (pg_temp.id('loja'), 'block', 'prova 3475');
+  INSERT INTO public.subscription_overrides (shop_id, new_plan, source, action, reason, granted_by)
+  VALUES (pg_temp.id('loja'), 'free', 'manual', 'block', 'prova 3475', pg_temp.id('estranho'));
   PERFORM pg_temp.confere(pg_temp.vender('reception', 'pkg', 25000) = 'read_only', 'B: vendeu bloqueado');
   PERFORM pg_temp.confere(pg_temp.como('dona', format('SELECT public.brizu_definir_recepcao_vende_pacote(%L, false)::text', pg_temp.id('loja')))
     = 'shop_read_only', 'B: mudou a chave bloqueado');
