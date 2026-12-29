@@ -750,7 +750,7 @@ describe("Página Pedidos LGPD (painel)", () => {
       render(<PaginaDaLoja />);
       fireEvent.click(await screen.findByRole("button", { name: "Recusar com motivo" }));
       expect((await screen.findByRole("dialog")).textContent).toContain(
-        "Explique por que a loja não vai corrigir.",
+        "Explique por que o estabelecimento não vai corrigir.",
       );
     });
   });
