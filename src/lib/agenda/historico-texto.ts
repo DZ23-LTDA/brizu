@@ -49,6 +49,8 @@ function oQueAconteceu(l: LinhaDoHistorico, doRamo: TextoDoRamo): string {
       return "Sessão do pacote devolvida";
     case "preco":
       return "Valor final definido";
+    case "servico":
+      return "Serviço trocado";
     case "aviso_segurado":
       return "Mensagem não enviada";
     case "ficha":

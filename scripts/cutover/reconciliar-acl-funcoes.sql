@@ -1126,6 +1126,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_tomar_criacao_checkout(uuid,integer,uuid)
 GRANT EXECUTE ON ROUTINE public.brizu_tomar_criacao_checkout(uuid,integer,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_trocar_fuso_da_loja(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_trocar_fuso_da_loja(uuid,text,text) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_trocar_servico(uuid,uuid,boolean,boolean,text,jsonb) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_trocar_servico(uuid,uuid,boolean,boolean,text,jsonb) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_turnos_do_caixa(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_turnos_do_caixa(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_usar_codigo_de_recuperacao(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;

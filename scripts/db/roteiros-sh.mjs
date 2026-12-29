@@ -236,6 +236,8 @@ export const SH_PERMITIDOS = new Map([
   ["tests/sql/indicacao-de-salao-concorrencia.sh", "ok: indicação de salão concorrência"],
   ["tests/sql/remocao-do-catalogo-concorrencia.sh", "ok: remoção do catálogo concorrência"],
   ["tests/sql/agenda-caminhos-concorrencia.sh", "ok: caminhos da agenda concorrência"],
+  // trocar o serviço junto com outra troca, o fechamento da comanda e uma reserva no horário seguinte (20261124003549)
+  ["tests/sql/trocar-servico-concorrencia.sh", "ok: trocar o serviço concorrência"],
   ["tests/sql/trava-do-banco.sh", "ok: trava do banco"],
   // duas sessões na mesma loja: a prontidão gravada final é a da função (20261124003150)
   [

@@ -58,17 +58,17 @@ function oQueMudou(tipo: string, depois: Estado, antes: Estado | null): Fato | n
   }
   // o "criado" que chega depois de outro evento já ter anunciado o horário não tem o que contar
   if (tipo === "APPOINTMENT_CREATED" || !valendo(depois) || !antes) return null;
-  const mudouAHora =
-    !mesmoInstante(antes.starts_at, depois.starts_at) ||
-    !mesmoInstante(antes.ends_at, depois.ends_at);
+  const mudouOComeco = !mesmoInstante(antes.starts_at, depois.starts_at);
   if (antes.professional_id !== depois.professional_id)
     return {
-      gestao: mudouAHora ? TITULO.rescheduled : TITULO.transferred,
+      gestao: mudouOComeco ? TITULO.rescheduled : TITULO.transferred,
       profissional: TITULO.created,
       saiuDe: antes,
     };
-  // preço, observação, serviço ou ficha: não avisa (juntar duas fichas mudaria vários de uma vez)
-  return mudouAHora ? paraTodos(TITULO.rescheduled) : null;
+  if (mudouOComeco) return paraTodos(TITULO.rescheduled);
+  // o serviço trocado leva outro tempo: a agenda muda, mas ninguém remarcou. Preço, observação, ficha ou serviço de mesma
+  // duração: não avisa (juntar duas fichas mudaria vários de uma vez)
+  return mesmoInstante(antes.ends_at, depois.ends_at) ? null : paraTodos(TITULO.service);
 }
 
 /** As contas da equipe hoje, com o papel; quem saiu não está aqui. */

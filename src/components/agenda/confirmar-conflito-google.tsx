@@ -23,6 +23,12 @@ const CaminhoDoHorario = lazy(() =>
 /** Por que o banco pediu a confirmação da equipe. */
 export type MotivoDoAviso = "google" | "expediente";
 
+const MESMO_ASSIM = {
+  marcar: "Marcar mesmo assim",
+  mover: "Mover mesmo assim",
+  trocar: "Trocar mesmo assim",
+};
+
 const DETALHE: Record<MotivoDoAviso, string> = {
   google: `${MENSAGEM_CONFLITO_GOOGLE} Confira com o profissional antes: o compromisso do Google continua lá.`,
   expediente: `${MENSAGEM_FORA_DO_EXPEDIENTE} Confirme só se for um encaixe combinado com o profissional.`,
@@ -45,8 +51,8 @@ export function ConfirmarConflitoGoogle({
   onConfirmar,
 }: {
   aberto: boolean;
-  /** "marcar" no agendamento rápido, "mover" no arrastar da agenda. */
-  acao: "marcar" | "mover";
+  /** "marcar" no agendamento rápido, "mover" no arrastar da agenda, "trocar" na troca de serviço. */
+  acao: keyof typeof MESMO_ASSIM;
   motivo?: MotivoDoAviso;
   /** loja do pedido: com ela, o aviso do expediente confere se há horário cadastrado */
   lojaId?: string;
@@ -115,9 +121,7 @@ export function ConfirmarConflitoGoogle({
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>
-            {acao === "marcar" ? "Marcar mesmo assim?" : "Mover mesmo assim?"}
-          </AlertDialogTitle>
+          <AlertDialogTitle>{MESMO_ASSIM[acao]}?</AlertDialogTitle>
           <AlertDialogDescription>
             {semHorario && lojaId ? (
               <>
@@ -142,7 +146,7 @@ export function ConfirmarConflitoGoogle({
               onConfirmar();
             }}
           >
-            {acao === "marcar" ? "Marcar mesmo assim" : "Mover mesmo assim"}
+            {MESMO_ASSIM[acao]}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

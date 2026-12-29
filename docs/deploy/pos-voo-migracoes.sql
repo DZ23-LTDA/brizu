@@ -1718,6 +1718,22 @@ select case when count(*) = 1 and bool_and(p.prosrc like '%VALOR_DIFERENTE%' and
             else ('BLOQUEADOR: brizu_mover_atendimento sem a pergunta, ou assinaturas demais: ' || count(*))::int::text end as resultado
   from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'brizu_mover_atendimento';
 
+-- 162) TRAVA: trocar só o serviço (20261124003549, roteiro item 1.162). Dá ERRO se a rotina falta, se abre para quem não entrou, se
+--      as internas ficaram ao alcance da API ou se o histórico não aceita o evento. Tudo certo = "ok".
+select case when porta = 1 and internas = 0 and evento
+              then 'ok: a troca de serviço está no ar'
+            else ('BLOQUEADOR troca de serviço: porta=' || porta || ', internas abertas=' || internas || ', evento=' || evento)::int::text end as resultado
+  from (
+    select (select count(*) from pg_proc p
+             where p.pronamespace = 'public'::regnamespace and p.proname = 'brizu_trocar_servico'
+               and has_function_privilege('authenticated', p.oid, 'EXECUTE') and not has_function_privilege('anon', p.oid, 'EXECUTE')) as porta,
+           (select 2 - count(*) from pg_proc p
+             where p.pronamespace = 'private'::regnamespace and p.proname in ('brizu_dinheiro_em_aberto', 'brizu_item_do_atendimento')
+               and not has_function_privilege('authenticated', p.oid, 'EXECUTE') and not has_function_privilege('anon', p.oid, 'EXECUTE')) as internas,
+           (select bool_or(pg_get_constraintdef(c.oid) like '%''servico''%') is true from pg_constraint c
+             where c.conrelid = 'public.appointment_status_history'::regclass and c.conname = 'appointment_status_history_evento_check') as evento
+  ) passo162;
+
 -- 102) Contadores de limite vencidos (20261124003322). Dá "ok" quando nenhum contador passou de 2 horas do vencimento;
 --      senão, a rotina brizu-limpeza-baldes-vencidos não está rodando. A folga é de 2 horas
 --      porque ela roda de hora em hora. Só vale 2 horas ou mais depois da migração.

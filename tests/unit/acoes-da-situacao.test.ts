@@ -6,16 +6,34 @@ const CHEGADA = "2026-12-21T14:00:00Z";
 
 describe("tabela única das ações por situação", () => {
   it.each([
-    ["pending", null, "confirmar", ["remarcar", "qr"], ["chegou", "faltou", "cancelar"]],
+    [
+      "pending",
+      null,
+      "confirmar",
+      ["remarcar", "trocar-servico", "qr"],
+      ["chegou", "faltou", "cancelar"],
+    ],
     [
       "confirmed",
       null,
       "chegou",
-      ["remarcar", "qr", "comanda"],
+      ["remarcar", "trocar-servico", "qr", "comanda"],
       ["concluir", "faltou", "cancelar"],
     ],
-    ["pending", CHEGADA, "concluir", ["comanda", "desfazer-chegada"], ["cancelar"]],
-    ["confirmed", CHEGADA, "concluir", ["comanda", "desfazer-chegada"], ["cancelar"]],
+    [
+      "pending",
+      CHEGADA,
+      "concluir",
+      ["comanda", "trocar-servico", "desfazer-chegada"],
+      ["cancelar"],
+    ],
+    [
+      "confirmed",
+      CHEGADA,
+      "concluir",
+      ["comanda", "trocar-servico", "desfazer-chegada"],
+      ["cancelar"],
+    ],
     ["completed", null, null, ["comanda"], []],
     ["canceled", null, null, [], []],
     ["no_show", null, null, ["desfazer-falta"], []],

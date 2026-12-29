@@ -191,6 +191,36 @@ describe("quem recebe", () => {
     expect(doCliente[1].body).toBeUndefined();
   });
 
+  // Barba leva 90 minutos; o Corte, 60
+  const barba = (inicio: string, extra: Linha = {}) =>
+    noHorario(inicio, {
+      service_id: "barba",
+      ends_at: new Date(Date.parse(inicio) + 5_400_000).toISOString(),
+      ...extra,
+    });
+
+  it.each([
+    ["só a duração mudou", "Serviço do horário alterado", barba(AS_10)],
+    ["o começo também mudou", "Agendamento remarcado", barba(AS_15)],
+  ])("serviço trocado, %s: %s", async (_caso, titulo, depois) => {
+    acontece("APPOINTMENT_CREATED", noHorario(AS_10));
+    await processa(acontece("APPOINTMENT_UPDATED", depois));
+    expect(recebidos()).toMatchObject(todos(titulo, ["ana", ...GESTAO_E_RECEPCAO]));
+  });
+
+  it("serviço trocado por outro da mesma duração: a equipe segue sem aviso", async () => {
+    acontece("APPOINTMENT_CREATED", noHorario(AS_10));
+    await processa(acontece("APPOINTMENT_UPDATED", noHorario(AS_10, { service_id: "barba" })));
+    expect(Object.keys(recebidos())).toEqual(["conta-do-cliente"]);
+  });
+
+  it("outro profissional leva mais tempo, no mesmo começo: passou de mão, não foi remarcado", async () => {
+    acontece("APPOINTMENT_CREATED", noHorario(AS_10));
+    const id = acontece("APPOINTMENT_UPDATED", barba(AS_10, { professional_id: "ficha-bia" }));
+    await processa(id);
+    expect(recebidos().dona).toBe("Horário passou para outro profissional");
+  });
+
   it("remarcado e cancelado: os mesmos, cada um com o seu título", async () => {
     acontece("APPOINTMENT_CREATED", noHorario(AS_10));
     const mudou = acontece("APPOINTMENT_UPDATED", noHorario(AS_15));

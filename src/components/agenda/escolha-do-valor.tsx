@@ -21,12 +21,15 @@ import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 export function EscolhaDoValor({
   troca,
   motivo,
+  recusaDoNovo,
   onCancelar,
   onConfirmar,
 }: {
   troca: TrocaDeValor;
   /** o que mudou, em uma frase: "Cris atende este serviço com outro valor ou duração." */
   motivo: string;
+  /** por que o valor novo não pode ser usado; sem ela, o que passa do novo só é avisado */
+  recusaDoNovo?: (troca: TrocaDeValor) => string | null;
   onCancelar: () => void;
   onConfirmar: (escolha: Escolha) => void;
 }) {
@@ -39,6 +42,7 @@ export function EscolhaDoValor({
   const usar = valor === "usar";
   const fixo = troca.tipo_novo === "fixo";
   const devolver = usar && fixo ? troca.pago - troca.valor_novo : 0;
+  const recusa = usar ? (recusaDoNovo?.(troca) ?? null) : null;
   const opcoes = [
     {
       valor: "manter",
@@ -98,17 +102,18 @@ export function EscolhaDoValor({
             </p>
           )}
           <div role="status" className="space-y-1">
-            {usar && (troca.valor_novo > troca.valor_atual || !fixo) && (
+            {recusa && <p className="text-destructive">{doRamo(recusa)}</p>}
+            {usar && !recusa && (troca.valor_novo > troca.valor_atual || !fixo) && (
               <p>{doRamo("Combine o valor com o cliente antes de confirmar.")}</p>
             )}
-            {usar && troca.pago > 0 && devolver <= 0 && (
+            {usar && !recusa && troca.pago > 0 && devolver <= 0 && (
               <p>
                 {doRamo(
                   `O cliente já pagou ${formatMoney(troca.pago)}, que será abatido do valor final.`,
                 )}
               </p>
             )}
-            {devolver > 0 && (
+            {!recusa && devolver > 0 && (
               <p>
                 {doRamo(
                   `O cliente já pagou ${formatMoney(troca.pago)}. Há ${formatMoney(devolver)} a devolver. A devolução não é automática.`,
@@ -121,6 +126,7 @@ export function EscolhaDoValor({
         <AlertDialogFooter>
           <AlertDialogCancel>Voltar</AlertDialogCancel>
           <AlertDialogAction
+            disabled={recusa !== null}
             onClick={() => {
               confirmou.current = true;
               onConfirmar({ valor, visto: troca });

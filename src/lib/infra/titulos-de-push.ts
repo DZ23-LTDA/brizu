@@ -10,6 +10,7 @@ export const TITULO_DO_PUSH_DA_EQUIPE = {
   created: "Novo agendamento",
   cancelled: "Agendamento cancelado",
   rescheduled: "Agendamento remarcado",
+  service: "Serviço do horário alterado",
   transferred: "Horário passou para outro profissional",
   series: "Novos agendamentos em série",
   arrived: "Cliente chegou",

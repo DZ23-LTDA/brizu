@@ -3493,7 +3493,19 @@ Na lista "Horários para resolver" (003563) não há escolha: quem cobra ou demo
 - **Ordem:** depois da 003389 e antes da 003527 e da 003549, com o app parado: ela troca trechos de `brizu_mover_atendimento` e de
   `brizu_preco_a_confirmar`, e para se não achar um deles.
 - **Depois da migração:** o passo 183 do `pos-voo-migracoes.sql` responde `ok`.
-- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003443-desfaz-valor-na-troca-de-profissional.sql`.
+- **Voltar atrás:** primeiro o app, depois o da 003549, e então `docs/deploy/rollback/20261124003443-desfaz-valor-na-troca-de-profissional.sql`.
+
+### 1.162 Trocar só o serviço do atendimento (migração 003549)
+
+O cliente chega para Corte e pede Barba: a equipe troca o serviço no mesmo atendimento, com o mesmo profissional e o mesmo começo. Se
+o valor ou a duração muda, ela escolhe entre manter e usar. A comanda aberta fica com um item só, e o clube é conferido de novo. Nada é
+cobrado nem devolvido: se o cliente já pagou mais do que o valor que fica, a troca é recusada. Quem não troca: profissional e cliente.
+
+- **Ordem:** depois da 003443 e da 003486; a migração e o app na mesma janela, com o app parado. Fora dela, com o app novo e sem a
+  migração, o botão aparece e responde que não foi possível trocar.
+- **Trava curta:** soma um evento à regra do histórico. Se passar de 5 segundos, a migração desiste sem mudar nada: rode de novo.
+- **Depois da migração:** o passo 162 do `pos-voo-migracoes.sql` responde `ok`. Regere a ACL do corte (uma rotina nova).
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003549-desfaz-trocar-servico.sql`. As trocas feitas ficam.
 
 ### 1.70 Devolução no livro, valor retido e "Cancelar e devolver" numa transação (migração 003156)
 

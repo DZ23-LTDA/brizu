@@ -19766,6 +19766,17 @@ export type Database = {
         Args: { _shop_id: string; _user_id: string }
         Returns: boolean
       }
+      brizu_trocar_servico: {
+        Args: {
+          _appointment_id: string
+          _confirmar_expediente?: boolean
+          _confirmar_google?: boolean
+          _service_id: string
+          _valor?: string
+          _visto?: Json
+        }
+        Returns: Json
+      }
       brizu_vitrine_da_loja: {
         Args: { _profile_id?: string; _slug: string }
         Returns: Json

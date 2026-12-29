@@ -942,6 +942,13 @@
       "arquivo": "src/components/agenda/remarcar-atendimento.tsx"
     }
   },
+  "brizu_trocar_servico": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/agenda/trocar-servico.tsx"
+    }
+  },
   "brizu_ativar_profissional": {
     "papeis": ["authenticated"],
     "chamador": {

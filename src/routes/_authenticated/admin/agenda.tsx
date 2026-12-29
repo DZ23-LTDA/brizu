@@ -103,6 +103,7 @@ import { FaltasSemRegistro } from "@/components/agenda/faltas-sem-registro";
 import { DesfazerFalta } from "@/components/agenda/desfazer-falta";
 import { DesfazerChegada } from "@/components/agenda/desfazer-chegada";
 import { RemarcarAtendimento } from "@/components/agenda/remarcar-atendimento";
+import { TrocarServico } from "@/components/agenda/trocar-servico";
 import { RepetirAtendimento } from "@/components/agenda/repetir-atendimento";
 import { FixarValorFinal } from "@/components/agenda/fixar-valor-final";
 import type { AlvoDoValorFinal } from "@/lib/agenda/valor-final";
@@ -2134,6 +2135,22 @@ function ApptCard({
                       onIncerto={onIncerto}
                     />
                   </>
+                ) : null;
+              if (acao === "trocar-servico")
+                return onRemarcado && lojaId && a.professional_id ? (
+                  <TrocarServico
+                    fuso={fuso}
+                    appointmentId={a.id}
+                    lojaId={lojaId}
+                    profissional={{
+                      id: a.professional_id,
+                      name: a.professional?.name ?? "Este profissional",
+                    }}
+                    servicoAtual={a.service?.id}
+                    descricao={descricao}
+                    onTrocado={onRemarcado}
+                    onReler={onIncerto}
+                  />
                 ) : null;
               if (acao === "qr") return <QrDoCheckin appointmentId={a.id} />;
               if (acao === "comanda")

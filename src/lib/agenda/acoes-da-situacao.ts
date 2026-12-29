@@ -25,6 +25,7 @@ export type AcaoDoAtendimento =
   | "chegou"
   | "concluir"
   | "remarcar"
+  | "trocar-servico"
   | "qr"
   | "faltou"
   | "cancelar"
@@ -52,21 +53,22 @@ export function acoesDaSituacao(atendimento: {
       return {
         situacao,
         principal: "confirmar",
-        secundarias: ["remarcar", "qr"],
+        secundarias: ["remarcar", "trocar-servico", "qr"],
         menu: ["chegou", "faltou", "cancelar"],
       };
     case "confirmed":
       return {
         situacao,
         principal: "chegou",
-        secundarias: ["remarcar", "qr", "comanda"],
+        secundarias: ["remarcar", "trocar-servico", "qr", "comanda"],
         menu: ["concluir", "faltou", "cancelar"],
       };
     case "arrived":
       return {
         situacao,
         principal: "concluir",
-        secundarias: ["comanda", "desfazer-chegada"],
+        // na cadeira é que o cliente muda de ideia
+        secundarias: ["comanda", "trocar-servico", "desfazer-chegada"],
         menu: ["cancelar"],
       };
     case "no_show":
