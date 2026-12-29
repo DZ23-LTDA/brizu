@@ -37,7 +37,7 @@ export function camposEmTexto(campos: readonly CampoDaCorrecao[]): string {
 
 export const FICHA_COM_CONTA =
   "Esta pessoa tem conta no Brizu. O telefone e o e-mail só mudam pela conta dela.";
-export const NUMERO_DE_OUTRA_FICHA = "Esse número já é de outra ficha desta loja.";
+export const NUMERO_DE_OUTRA_FICHA = "Esse número já é de outra ficha deste estabelecimento.";
 
 /** O que está marcado na tela. */
 export type OQuePedir = { tipo: TipoPedivel; campos: CampoDaCorrecao[] };

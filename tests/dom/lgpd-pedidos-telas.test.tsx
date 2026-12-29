@@ -721,11 +721,11 @@ describe("Página Pedidos LGPD (painel)", () => {
       const { dialogo, salvar } = await abrir({ campos: ["outro"] }, { valores: {} });
       expect(within(dialogo).getByText(/corrija na ficha dela antes/)).toBeTruthy();
       mocks.corrigir.mockRejectedValueOnce(
-        new Error("Esse número já é de outra ficha desta loja."),
+        new Error("Esse número já é de outra ficha deste estabelecimento."),
       );
       fireEvent.click(salvar);
       expect((await within(dialogo).findByRole("alert")).textContent).toBe(
-        "Esse número já é de outra ficha desta loja.",
+        "Esse número já é de outra ficha deste estabelecimento.",
       );
       cleanup();
       mocks.abrirCorrecao.mockReset();
