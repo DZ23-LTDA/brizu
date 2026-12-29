@@ -524,8 +524,9 @@ function PricingCard({
 
       <div className="mb-8">
         {/* h2: os cartões vêm logo depois do h1, antes de qualquer outro h2 (era h1 → h3).
-            Com selo de desconto, o nome reserva o canto para ele não ficar por cima. */}
-        <h2 className={cn("titulo-subsecao mb-1", discountPercentage && "pr-24")}>{plan.name}</h2>
+            Com selo de desconto, o nome reserva o canto para ele não ficar por cima: 92 px, o selo
+            (até 84) e uma folga. Com 96, "1 Profissional" quebrava na fonte reserva e empurrava o cartão. */}
+        <h2 className={cn("titulo-subsecao mb-1", discountPercentage && "pr-23")}>{plan.name}</h2>
         <p className="rotulo mb-6 text-muted-foreground">{plan.professionalRange}</p>
 
         <div className="flex items-baseline gap-2 mb-1">
