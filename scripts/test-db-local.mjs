@@ -1047,7 +1047,7 @@ if (!filtro || "paridade".includes(filtro)) {
   for (const f of readdirSync("supabase/migrations").filter((x) => x.endsWith(".sql"))) {
     const texto = readFileSync(join("supabase/migrations", f), "utf8").replace(/--[^\n]*/g, "");
     for (const m of texto.matchAll(
-      /\bcreate\s+(?:or\s+replace\s+)?function\s+((?:public|private)\.)?"?([\w$]+)"?\s*\(/gi,
+      /\bcreate\s+(?:or\s+replace\s+)?(?:function|procedure)\s+((?:public|private)\.)?"?([\w$]+)"?\s*\(/gi,
     )) {
       criadas.add(`${(m[1] ?? "public.").toLowerCase()}${m[2].toLowerCase()}`);
     }

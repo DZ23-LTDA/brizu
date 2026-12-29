@@ -16,6 +16,16 @@ describe("funcao() devolve a definição vigente, no schema certo", () => {
     expect(funcao("public.cancel_appointment")).toContain("brizu.avisar_cliente");
   });
 
+  it("PROCEDURE é lida como a função: criar, recriar e apagar", () => {
+    const sql = `DROP PROCEDURE IF EXISTS public.x_teste();
+create or replace procedure public.x_teste() language plpgsql as $$ begin commit; end $$;`;
+    const [apaga, cria] = eventosDaMigracao(sql, "public.x_teste");
+    expect(apaga?.apaga).toBe("");
+    expect(cria?.bloco).toContain("begin commit; end");
+    // a 003182 apaga a função e cria a procedure de mesmo nome
+    expect(funcao("public.brizu_estender_bloqueios_semanais")).toContain("CREATE PROCEDURE");
+  });
+
   it("atributos escritos depois do corpo ($$ LANGUAGE ... SECURITY DEFINER ...;) entram no bloco", () => {
     const sql = `create or replace function public.x_teste(a int) returns int as $$
   select a + 1

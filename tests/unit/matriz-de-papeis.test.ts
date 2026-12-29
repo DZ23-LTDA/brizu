@@ -197,6 +197,7 @@ describe("matriz de papéis", () => {
       "remover_membro",
       "salvar_ficha_com_observacao",
       "teste_de_voz_por_whatsapp",
+      "tirar_a_propria_folga",
       "trocar_papel_direto",
       "vender_pacote",
       "ver_a_propria_meta",

@@ -2,6 +2,9 @@
 -- quem concluiu. Todos os papéis, via authenticator (npm run test:db-local). Roda numa transação e DESFAZ tudo.
 -- Contraprova: sem a migração, "profissional, amanhã" passa e o teste reprova.
 BEGIN;
+-- há estabelecimento em fuso de fora do Brasil, para o dia de lá ser outro: a lista (shops_fuso_chk, 003548) sai só dentro desta
+-- transação, que termina em ROLLBACK
+ALTER TABLE public.shops DROP CONSTRAINT shops_fuso_chk;
 CREATE TEMP TABLE p (k text PRIMARY KEY, v uuid NOT NULL DEFAULT gen_random_uuid()) ON COMMIT DROP;
 GRANT SELECT ON p TO PUBLIC;
 CREATE FUNCTION pg_temp.v(_k text) RETURNS uuid LANGUAGE plpgsql STABLE AS $f$
@@ -104,6 +107,24 @@ BEGIN
   RETURN r;
 END $f$;
 
+-- criadas como dono: o authenticator não tem o esquema public, e o corpo SQL é conferido na criação
+CREATE FUNCTION pg_temp.quem_concluiu(_apt text) RETURNS text LANGUAGE sql AS $f$
+  SELECT count(*) || ':' || coalesce(max(h.quem), 'sistema') || ':' || coalesce(bool_or(h.quem_e_cliente)::text, '-')
+    FROM public.brizu_historico_do_atendimento(pg_temp.v(_apt)) h WHERE h.para = 'completed' AND h.evento = 'status'
+$f$;
+CREATE FUNCTION pg_temp.item(_lista jsonb, _apt text) RETURNS jsonb LANGUAGE sql AS $f$
+  SELECT i FROM jsonb_array_elements(_lista -> 'itens') i WHERE i ->> 'atendimento' = pg_temp.v(_apt)::text
+$f$;
+CREATE FUNCTION pg_temp.todos_que_concluiram(_apt text) RETURNS text LANGUAGE sql AS $f$
+  SELECT string_agg(coalesce(h.quem, 'sistema'), ',' ORDER BY h.criado_em)
+    FROM public.brizu_historico_do_atendimento(pg_temp.v(_apt)) h WHERE h.para = 'completed' AND h.evento = 'status'
+$f$;
+CREATE FUNCTION pg_temp.linha(_de text, _para text, _depois interval, _quem_concluiu text DEFAULT NULL) RETURNS void LANGUAGE sql SECURITY DEFINER AS $f$
+  INSERT INTO public.appointment_status_history (appointment_id, shop_id, evento, de, para, feito_por, origem, criado_em, detalhes)
+  VALUES (pg_temp.v('amanha'), pg_temp.v('loja'), 'status', _de::public.appointment_status, _para::public.appointment_status,
+          CASE WHEN _para <> 'completed' THEN pg_temp.v('dona') END, CASE WHEN _para = 'completed' THEN 'servidor' ELSE 'desfazer_conclusao' END,
+          clock_timestamp() + _depois, CASE WHEN _quem_concluiu IS NOT NULL THEN jsonb_build_object('concluido_por', pg_temp.v(_quem_concluiu)) END)
+$f$;
 SET SESSION AUTHORIZATION authenticator;
 DO $$
 DECLARE
@@ -169,10 +190,6 @@ BEGIN
 END $$;
 
 -- 7. o histórico diz quem concluiu; sem registro, continua sem nome
-CREATE FUNCTION pg_temp.quem_concluiu(_apt text) RETURNS text LANGUAGE sql AS $f$
-  SELECT count(*) || ':' || coalesce(max(h.quem), 'sistema') || ':' || coalesce(bool_or(h.quem_e_cliente)::text, '-')
-    FROM public.brizu_historico_do_atendimento(pg_temp.v(_apt)) h WHERE h.para = 'completed' AND h.evento = 'status'
-$f$;
 DO $$
 DECLARE q text; r text;
 BEGIN
@@ -191,9 +208,6 @@ BEGIN
 END $$;
 
 -- 8. a conferência da comissão: só a dona e a sócia recebem quem concluiu
-CREATE FUNCTION pg_temp.item(_lista jsonb, _apt text) RETURNS jsonb LANGUAGE sql AS $f$
-  SELECT i FROM jsonb_array_elements(_lista -> 'itens') i WHERE i ->> 'atendimento' = pg_temp.v(_apt)::text
-$f$;
 DO $$
 DECLARE q text; v jsonb; r text; v_agora text;
 BEGIN
@@ -228,16 +242,6 @@ END $$;
 
 -- 9. conclusão desfeita: cada linha "Concluído" mantém quem a fez. A 20261124003540 apaga o registro e guarda a pessoa na linha
 --    que desfaz; aqui isso é escrito à mão, para a prova valer também sem ela
-CREATE FUNCTION pg_temp.todos_que_concluiram(_apt text) RETURNS text LANGUAGE sql AS $f$
-  SELECT string_agg(coalesce(h.quem, 'sistema'), ',' ORDER BY h.criado_em)
-    FROM public.brizu_historico_do_atendimento(pg_temp.v(_apt)) h WHERE h.para = 'completed' AND h.evento = 'status'
-$f$;
-CREATE FUNCTION pg_temp.linha(_de text, _para text, _depois interval, _quem_concluiu text DEFAULT NULL) RETURNS void LANGUAGE sql SECURITY DEFINER AS $f$
-  INSERT INTO public.appointment_status_history (appointment_id, shop_id, evento, de, para, feito_por, origem, criado_em, detalhes)
-  VALUES (pg_temp.v('amanha'), pg_temp.v('loja'), 'status', _de::public.appointment_status, _para::public.appointment_status,
-          CASE WHEN _para <> 'completed' THEN pg_temp.v('dona') END, CASE WHEN _para = 'completed' THEN 'servidor' ELSE 'desfazer_conclusao' END,
-          clock_timestamp() + _depois, CASE WHEN _quem_concluiu IS NOT NULL THEN jsonb_build_object('concluido_por', pg_temp.v(_quem_concluiu)) END)
-$f$;
 RESET SESSION AUTHORIZATION;
 DELETE FROM public.appointment_consumption_runs WHERE appointment_id = pg_temp.v('amanha');
 SELECT pg_temp.linha('completed', 'confirmed', '1 minute', 'recepcao');

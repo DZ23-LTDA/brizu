@@ -347,8 +347,8 @@ BEGIN
   PERFORM pg_temp.confere(pg_temp.agenda('a0', 'a30', 'a90') = 'a0=25 a30=55 a90=90', 'dois ajustes: ' || pg_temp.agenda('a0', 'a30', 'a90'));
   PERFORM pg_temp.confere(pg_temp.como('servidor', format(v_ler, pg_temp.t(0), pg_temp.na_fila('a0', 15))) IS NULL, 'o aviso velho falaria de uma hora que já não vale');
   PERFORM pg_temp.confere(pg_temp.como('servidor', format(v_ler, pg_temp.t(0), pg_temp.na_fila('a0', 25))) = '0', 'a hora antiga do aviso');
-  -- somados, passariam de 30 min
-  PERFORM pg_temp.confere(pg_temp.previa('bia', 'agenda_bia', 10) = 'a0>35!LIMITE a30>65!LIMITE', 'o limite somado: ' || pg_temp.previa('bia', 'agenda_bia', 10));
+  -- somados, passariam de 30 min; o terceiro entra na conta: o segundo iria das 65 às 95, por cima dele (às 90)
+  PERFORM pg_temp.confere(pg_temp.previa('bia', 'agenda_bia', 10) = 'a0>35!LIMITE a30>65!LIMITE a90>95', 'o limite somado: ' || pg_temp.previa('bia', 'agenda_bia', 10));
   PERFORM pg_temp.confere(pg_temp.atrasar('bia', 'agenda_bia', 10) = 'NAO_CABE', 'ajustes seguidos passaram de 30 min');
   -- depois de avisado, a hora antiga passa a ser a que o cliente recebeu
   PERFORM pg_temp.como('servidor', format(v_anotar, pg_temp.na_fila('a0', 25)));
@@ -387,6 +387,7 @@ DO $$
 DECLARE r text;
   v_taxa text := 'SELECT cobra || ''/'' || percentual FROM public.politica_de_cancelamento_do_agendamento(%L)';
 BEGIN
+  PERFORM pg_temp.confere(pg_temp.atrasar('bia', 'agenda_bia', 15) = 'ok', 'ajuste antes da conta da taxa');
   -- a0 e a90 são da mesma cliente: um foi movido, o outro é a contraprova
   PERFORM pg_temp.confere(pg_temp.como('cliente', format(v_taxa, pg_temp.id('a0'))) = 'false/0', 'quem foi movido pagaria: ' || pg_temp.como('cliente', format(v_taxa, pg_temp.id('a0'))));
   PERFORM pg_temp.confere(pg_temp.como('cliente', format(v_taxa, pg_temp.id('a90'))) = 'true/100', 'contraprova: quem não foi movido segue a política');

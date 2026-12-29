@@ -50,12 +50,20 @@ function bloqueioSemTexto(b: BloqueioDoSuporte) {
     ends_at: b.ends_at,
     title: MOTIVO_OCULTO,
     reason: null,
+    // brizu_bloqueios_para_o_suporte não devolve quem lançou nem se a repetição foi encerrada
+    pelo_profissional: false,
     serie_id: b.serie_id,
     professional: b.profissional === null ? null : { name: b.profissional },
     serie:
       b.dia_da_semana === null
         ? null
-        : { dia_da_semana: b.dia_da_semana, inicio: b.inicio, fim: b.fim, vale_ate: b.vale_ate },
+        : {
+            dia_da_semana: b.dia_da_semana,
+            inicio: b.inicio,
+            fim: b.fim,
+            vale_ate: b.vale_ate,
+            encerrada_em: null,
+          },
   };
 }
 

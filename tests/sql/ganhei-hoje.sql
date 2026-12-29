@@ -2,6 +2,9 @@
 -- papel só vê a própria. Via authenticator (npm run test:db-local). Roda numa transação e DESFAZ tudo.
 -- Contraprova: sem a migração, hoje_centavos não existe e o primeiro caso reprova; com o dia em UTC, os fusos reprovam.
 BEGIN;
+-- há estabelecimento em fuso de fora do Brasil, para o dia de lá ser outro: a lista (shops_fuso_chk, 003548) sai só dentro desta
+-- transação, que termina em ROLLBACK
+ALTER TABLE public.shops DROP CONSTRAINT shops_fuso_chk;
 CREATE TEMP TABLE p (k text PRIMARY KEY, v uuid NOT NULL DEFAULT gen_random_uuid()) ON COMMIT DROP;
 GRANT SELECT ON p TO PUBLIC;
 CREATE FUNCTION pg_temp.v(_k text) RETURNS uuid LANGUAGE plpgsql STABLE AS $f$

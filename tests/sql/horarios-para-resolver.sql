@@ -121,10 +121,13 @@ SET LOCAL session_replication_role = replica;
 INSERT INTO public.professional_services (shop_id, professional_id, service_id)
 VALUES (pg_temp.id('loja'), pg_temp.id('agenda_caio'), pg_temp.id('corte'));
 INSERT INTO ids VALUES ('h1', gen_random_uuid()), ('h2', gen_random_uuid()), ('h3', gen_random_uuid()), ('aus', gen_random_uuid());
+-- com os gatilhos ligados: a oferta de novo horário parte do evento do atendimento
+SET LOCAL session_replication_role = origin;
 INSERT INTO public.appointments (id, shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price)
 SELECT pg_temp.id(x.nome), pg_temp.id('loja'), pg_temp.id('agenda_bia'), pg_temp.id('corte'), pg_temp.id('ana'),
        date_trunc('minute', now()) + x.em, date_trunc('minute', now()) + x.em + interval '40 minutes', 'confirmed', 70
   FROM (VALUES ('h1', interval '24 hours'), ('h2', interval '25 hours'), ('h3', interval '26 hours')) AS x(nome, em);
+SET LOCAL session_replication_role = replica;
 INSERT INTO public.barber_schedule_blocks (id, shop_id, professional_id, starts_at, ends_at, title)
 VALUES (pg_temp.id('aus'), pg_temp.id('loja'), pg_temp.id('agenda_bia'), now(), now() + interval '2 days', 'Ausente');
 INSERT INTO private.brizu_ausencias (id, shop_id, professional_id, tipo, inicio, fim, situacao, bloqueio_id)
@@ -140,14 +143,14 @@ BEGIN
   v_lista := format('SELECT public.brizu_horarios_da_ausencia(%L)::text', pg_temp.id('aus'));
   FOREACH q IN ARRAY ARRAY['bia', 'caio', 'cliente', 'estranho', 'ex', 'dona_b'] LOOP
     v := pg_temp.como(q, v_lista)::jsonb;
-    PERFORM pg_temp.confere(v ->> 'code' = 'NAO_ENCONTRADO', q || ' leu a lista: ' || v);
+    PERFORM pg_temp.confere(v ->> 'code' = 'NAO_ENCONTRADO', q || ' leu a lista: ' || v::text);
     r := pg_temp.como(q, format('SELECT public.brizu_oferecer_novo_horario(%L) ->> ''code''', pg_temp.id('h2')));
     PERFORM pg_temp.confere(r = 'NAO_ENCONTRADO', q || ' ofereceu horário: ' || coalesce(r, 'nada'));
   END LOOP;
   v := pg_temp.como('recepcao', v_lista)::jsonb;
-  PERFORM pg_temp.confere(jsonb_array_length(v -> 'horarios') = 3, 'a lista não tem os três: ' || v);
-  PERFORM pg_temp.confere(v -> 'horarios' -> 2 ->> 'sinal' = 'pago' AND v -> 'horarios' -> 0 ->> 'sinal' IS NULL, 'sinal errado: ' || v);
-  PERFORM pg_temp.confere(v -> 'horarios' -> 0 -> 'para' -> 0 ->> 'nome' = 'caio', 'o Caio não apareceu: ' || v);
+  PERFORM pg_temp.confere(jsonb_array_length(v -> 'horarios') = 3, 'a lista não tem os três: ' || v::text);
+  PERFORM pg_temp.confere(v -> 'horarios' -> 2 ->> 'sinal' = 'pago' AND v -> 'horarios' -> 0 ->> 'sinal' IS NULL, 'sinal errado: ' || v::text);
+  PERFORM pg_temp.confere(v -> 'horarios' -> 0 -> 'para' -> 0 ->> 'nome' = 'caio', 'o Caio não apareceu: ' || v::text);
 
   v_cancela := format('SELECT error FROM public.cancel_appointment(%L)', pg_temp.id('h3'));
   FOREACH q IN ARRAY ARRAY['gerente', 'recepcao', 'admin'] LOOP

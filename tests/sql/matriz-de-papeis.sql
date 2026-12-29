@@ -70,6 +70,7 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('lancar_bloqueio_semanal', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
     ('encerrar_bloqueio_semanal', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
     ('bloquear_a_propria_agenda', 62, ARRAY['profissional']),
+    ('tirar_a_propria_folga', 62, ARRAY[]::text[]),
     ('bloquear_agenda_de_colega', 62, ARRAY[]::text[]),
     ('ver_bloqueios_lancados_pela_equipe', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
     ('criar_estabelecimento_direto', 64, ARRAY[]::text[]),
@@ -532,10 +533,19 @@ BEGIN
     EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
     END;
   WHEN 'bloquear_a_propria_agenda', 'bloquear_agenda_de_colega' THEN
-    -- Minha agenda, Bloquear horário (bloquearMinhaAgenda)
+    -- Minha agenda, Bloquear horário (bloquearMinhaAgenda): pausa curta, hoje; perto da meia-noite, só até ela
     BEGIN
       n := (public.brizu_bloquear_minha_agenda(
               pg_temp.id(CASE _acao WHEN 'bloquear_a_propria_agenda' THEN 'ficha_prof' ELSE 'ficha_colega' END),
+              now(), least(now() + interval '30 minutes',
+                (date_trunc('day', now() AT TIME ZONE 'America/Sao_Paulo') + interval '1 day') AT TIME ZONE 'America/Sao_Paulo'),
+              'Pausa') ->> 'ok')::boolean::integer;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'tirar_a_propria_folga' THEN
+    BEGIN
+      n := (public.brizu_bloquear_minha_agenda(pg_temp.id('ficha_prof'),
               now() + interval '60 days', now() + interval '61 days', 'Folga') ->> 'ok')::boolean::integer;
       RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
     EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;

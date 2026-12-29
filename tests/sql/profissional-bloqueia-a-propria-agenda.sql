@@ -63,14 +63,14 @@ BEGIN
     INSERT INTO ids VALUES (q, gen_random_uuid());
     INSERT INTO auth.users (id, email) VALUES (pg_temp.id(q), 'prova-minha-agenda-' || pg_temp.id(q) || '@teste.invalid');
   END LOOP;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (pg_temp.id('dona'), 'Prova Agenda A', 'prova-agenda-a-' || pg_temp.id('dona'), now() + interval '10 days', 'America/Sao_Paulo')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], pg_temp.id('dona'), 'Prova Agenda A', 'prova-agenda-a-' || pg_temp.id('dona'), now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (pg_temp.id('dona_b'), 'Prova Agenda B', 'prova-agenda-b-' || pg_temp.id('dona_b'), now() + interval '10 days', 'America/Sao_Paulo')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], pg_temp.id('dona_b'), 'Prova Agenda B', 'prova-agenda-b-' || pg_temp.id('dona_b'), now() + interval '10 days', 'America/Sao_Paulo')
   RETURNING id INTO v_loja_b;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (pg_temp.id('dona'), 'Prova Agenda RO', 'prova-agenda-ro-' || pg_temp.id('dona'), now() - interval '60 days', 'America/Sao_Paulo')
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], pg_temp.id('dona'), 'Prova Agenda RO', 'prova-agenda-ro-' || pg_temp.id('dona'), now() - interval '60 days', 'America/Sao_Paulo')
   RETURNING id INTO v_ro;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, pg_temp.id('dona'), 'owner'), (v_loja, pg_temp.id('gerente'), 'manager'),
@@ -169,6 +169,8 @@ RESET SESSION AUTHORIZATION;
 DO $$
 DECLARE r record; v_ini timestamptz := date_trunc('hour', now()) + interval '4 days 1 hour';
 BEGIN
+  -- a porta geral, chamada pelo servidor
+  PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
   INSERT INTO ids SELECT 'da bia', b.id FROM public.barber_schedule_blocks AS b
    WHERE b.professional_id = pg_temp.id('agenda_bia') AND b.title = 'Outro' AND b.reason = 'médico' AND b.pelo_profissional
      AND b.shop_id = pg_temp.id('loja') AND b.serie_id IS NULL;
@@ -176,10 +178,11 @@ BEGIN
   PERFORM pg_temp.confere((SELECT status = 'confirmed' FROM public.appointments WHERE id = pg_temp.id('marcado')), 'o atendimento marcado mudou');
   SELECT * INTO r FROM public.book_appointment_admin(pg_temp.id('loja'), pg_temp.id('agenda_bia'), pg_temp.id('servico'),
     pg_temp.id('ana'), v_ini, v_ini + interval '30 minutes', 50, NULL, true, true);
-  PERFORM pg_temp.confere(r.ok IS FALSE, 'reservaram no horário bloqueado');
+  PERFORM pg_temp.confere(r.ok IS FALSE AND r.error = 'blocked', 'reservaram no horário bloqueado, ou a recusa foi outra: ' || coalesce(r.error, 'nenhuma'));
   SELECT * INTO r FROM public.book_appointment_admin(pg_temp.id('loja'), pg_temp.id('agenda_caio'), pg_temp.id('servico'),
     pg_temp.id('ana'), v_ini, v_ini + interval '30 minutes', 50, NULL, true, true);
   PERFORM pg_temp.confere(r.ok, 'o bloqueio da Bia fechou a agenda do Caio: ' || coalesce(r.error, ''));
+  PERFORM set_config('request.jwt.claims', '', true);
 END $$;
 
 SET LOCAL SESSION AUTHORIZATION authenticator;

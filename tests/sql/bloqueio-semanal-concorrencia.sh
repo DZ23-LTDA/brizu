@@ -217,14 +217,17 @@ no_meio "$DONA" "$(lancar_avulso 6);" "bloqueio avulso durante a reserva"
 [ "$R" = "ok1" ] || { echo "FALHOU: o avulso durante a reserva devolveu '$R'"; exit 1; }
 exigir "$(marcados 6)" 1 "a reserva que o avulso esperou"
 
-# 3b) o mesmo com o profissional fechando a própria agenda (20261124003416): espera a reserva e a devolve; dois toques
-#     deixam um bloqueio só
+# 3b) o mesmo com o profissional fechando a própria agenda (20261124003416): espera a reserva e, sendo folga, é recusado por
+#     haver atendimento marcado (20261124003464); dois toques deixam um bloqueio só
 $DB -c "update public.professionals set user_id = '$DONO' where id = '$PROF'" >/dev/null
+# o dia inteiro pela conta do profissional é folga, que nasce desligada (20261124003464)
+$DB -c "update public.shops set profissional_folga = true where id = '$LOJA'" >/dev/null
 segurar "$SERVICO" "$(reservar 7)" instrucao
 NO_MEIO_TRAVA=$TRAVA_DO_PROFISSIONAL
 no_meio "$DONA" "$(lancar_o_meu 7);" "o profissional bloqueia durante a reserva"
-[ "$R" = "ok1" ] || { echo "FALHOU: o do profissional durante a reserva devolveu '$R'"; exit 1; }
+[ "$R" = "OCUPADO" ] || { echo "FALHOU: o do profissional durante a reserva devolveu '$R'"; exit 1; }
 exigir "$(marcados 7)" 1 "a reserva que o do profissional esperou"
+exigir "select count(*) from public.barber_schedule_blocks where shop_id = '$LOJA' and title = 'Meu 7'" 0 "folga por cima de atendimento"
 segurar "$DONA" "$(lancar_o_meu 8)" instrucao
 NO_MEIO_TRAVA=$TRAVA_DO_PROFISSIONAL
 no_meio "$DONA" "$(lancar_o_meu 8);" "dois toques do profissional"
@@ -290,6 +293,8 @@ exigir "$(da_serie "$SERIE_B")" "$DA_A" "a segunda loja na rodada seguinte"
 # 7) duas vagas da mesma agenda, uma pessoa na lista: a segunda escolha espera a primeira e não a avisa de novo
 $DB <<SQL >/dev/null
 SET session_replication_role = replica;
+-- os dias das vagas repetem o dia da semana das séries dos casos de cima: sem tirar o bloqueio, não há vaga a oferecer
+DELETE FROM public.barber_schedule_blocks WHERE shop_id = '$LOJA' AND starts_at < $(meio_dia 11) AND ends_at > $(meio_dia 8);
 INSERT INTO public.appointments (shop_id, professional_id, service_id, starts_at, ends_at, status, price)
 SELECT '$LOJA', '$PROF', '$SERV', v.hora, v.hora + interval '30 minutes', 'canceled', 50
   FROM (VALUES ($(meio_dia 9)), ($(meio_dia 10))) AS v(hora);

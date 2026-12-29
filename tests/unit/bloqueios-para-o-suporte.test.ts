@@ -107,6 +107,7 @@ describe("lista de bloqueios da agenda", () => {
         title: "Motivo oculto para o suporte",
         reason: null,
         serie_id: null,
+        pelo_profissional: false,
         professional: null,
         serie: null,
       },
@@ -117,8 +118,15 @@ describe("lista de bloqueios da agenda", () => {
         title: "Motivo oculto para o suporte",
         reason: null,
         serie_id: "s1",
+        pelo_profissional: false,
         professional: { name: "Bia" },
-        serie: { dia_da_semana: 1, inicio: "12:00:00", fim: "13:00:00", vale_ate: null },
+        serie: {
+          dia_da_semana: 1,
+          inicio: "12:00:00",
+          fim: "13:00:00",
+          vale_ate: null,
+          encerrada_em: null,
+        },
       },
     ]);
     expect(pedidos).toEqual([FUNCAO]);

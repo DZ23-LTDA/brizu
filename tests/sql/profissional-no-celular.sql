@@ -117,6 +117,8 @@ BEGIN
   SET LOCAL session_replication_role = origin;
 END $$;
 
+-- os valores de fábrica, lidos como dono do banco: o authenticator não lê tabela
+SELECT pg_temp.confere((SELECT profissional_pausa AND NOT profissional_folga AND profissional_atende_sem_hora FROM public.shops WHERE id = pg_temp.id('loja')), 'valores de fábrica') \g /dev/null
 SET LOCAL SESSION AUTHORIZATION authenticator;
 
 -- quem saiu da equipe não lê atendimento nenhum, nem os que foram dele
@@ -136,7 +138,6 @@ END $$;
 DO $$
 DECLARE q text; r text;
 BEGIN
-  PERFORM pg_temp.confere((SELECT profissional_pausa AND NOT profissional_folga AND profissional_atende_sem_hora FROM public.shops WHERE id = pg_temp.id('loja')), 'valores de fábrica');
   FOREACH q IN ARRAY ARRAY['admin', 'gerente', 'recepcao', 'bia', 'cliente', 'estranho', 'ex', 'dona_b'] LOOP
     r := pg_temp.chaves(q, false, true, false);
     PERFORM pg_temp.confere(r = 'SEM_PERMISSAO', q || ' mudou as chaves: ' || coalesce(r, 'nada'));
@@ -147,7 +148,8 @@ BEGIN
   END LOOP;
   FOREACH q IN ARRAY ARRAY['gerente', 'admin', 'dona'] LOOP
     r := pg_temp.como(q, format('UPDATE public.shops SET profissional_folga = true WHERE id = %L RETURNING ''mudou''', pg_temp.id('loja')));
-    PERFORM pg_temp.confere(r IS NULL OR r = '42501:chave_so_por_funcao', q || ' mudou pela tabela: ' || r);
+    -- a coluna não tem permissão de escrita pela API (003331)
+    PERFORM pg_temp.confere(r IS NULL OR r LIKE '42501:%', q || ' mudou pela tabela: ' || r);
   END LOOP;
 END $$;
 
@@ -291,6 +293,16 @@ BEGIN
   PERFORM pg_temp.confere(r = 'true', 'não abriu a comanda sem cliente: ' || coalesce(r, 'nada'));
 END $$;
 
+-- com a permissão dada por engano, o gatilho ainda recusa
+GRANT UPDATE (profissional_folga) ON public.shops TO authenticated;
+SET LOCAL SESSION AUTHORIZATION authenticator;
+DO $$
+DECLARE r text;
+BEGIN
+  r := pg_temp.como('dona', format('UPDATE public.shops SET profissional_folga = false WHERE id = %L RETURNING ''mudou''', pg_temp.id('loja')));
+  PERFORM pg_temp.confere(r = '42501:chave_so_por_funcao', 'o gatilho não recusou: ' || coalesce(r, 'nada'));
+END $$;
+RESET SESSION AUTHORIZATION;
 -- CONTRAPROVA: sem o gatilho, a chave mudaria pela tabela
 DROP TRIGGER brizu_chaves_do_profissional_pela_api ON public.shops;
 SET LOCAL SESSION AUTHORIZATION authenticator;

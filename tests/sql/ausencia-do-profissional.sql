@@ -171,10 +171,10 @@ BEGIN
   -- o motivo é da gestão e de quem avisou
   FOREACH q IN ARRAY ARRAY['dona', 'socia', 'admin', 'gerente', 'bia'] LOOP
     v := pg_temp.ausencia(q);
-    PERFORM pg_temp.confere(v -> 0 ->> 'motivo' = 'febre', q || ' não leu o motivo: ' || v);
+    PERFORM pg_temp.confere(v -> 0 ->> 'motivo' = 'febre', q || ' não leu o motivo: ' || v::text);
   END LOOP;
   v := pg_temp.ausencia('recepcao');
-  PERFORM pg_temp.confere(jsonb_array_length(v) = 1 AND v -> 0 ->> 'motivo' IS NULL, 'a recepção leu o motivo: ' || v);
+  PERFORM pg_temp.confere(jsonb_array_length(v) = 1 AND v -> 0 ->> 'motivo' IS NULL, 'a recepção leu o motivo: ' || v::text);
   FOREACH q IN ARRAY ARRAY['caio', 'cliente', 'estranho', 'ex', 'dona_b'] LOOP
     PERFORM pg_temp.confere(pg_temp.ausencia(q) = '[]'::jsonb, q || ' viu a ausência da Bia');
   END LOOP;

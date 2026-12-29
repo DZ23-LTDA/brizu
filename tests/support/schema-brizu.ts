@@ -103,7 +103,7 @@ function vigentesDaFuncao(nomeQualificado: string, ate: number, pos: number): Ma
 function blocoQueChega(nome: string, { chega, pos }: Evento, i: number): string {
   const bloco = vigentesDaFuncao(chega!.de, i, pos).get(chega!.assinatura);
   if (!bloco) throw new Error(`${chega!.de}(${chega!.assinatura}) não existia para virar ${nome}`);
-  return bloco.replace(/(\bfunction\s+)[\w.]+/i, `$1${nome}`);
+  return bloco.replace(/(\b(?:function|procedure)\s+)[\w.]+/i, `$1${nome}`);
 }
 
 /**
@@ -324,7 +324,7 @@ function valorDoTexto(literal: string): string {
 }
 
 /**
- * Eventos `create [or replace] function <nome>(` e `drop function <nome>` de uma
+ * Eventos `create [or replace] function <nome>(` e `drop function <nome>` (e os mesmos de `procedure`) de uma
  * migração (com ou sem "public."), na ordem do texto. Vale também a função
  * criada sem "or replace" (depois de um DROP) e a recriada dentro de
  * `EXECUTE $ddl$ ... $ddl$`. O bloco vai até o `;` que fecha o comando, depois
@@ -348,12 +348,12 @@ export function eventosDaMigracao(texto: string, nomeQualificado: string): Event
   }
   const simples = nomeQualificado.replace(/^public\./, "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const cria = new RegExp(
-    `create\\s+(?:or\\s+replace\\s+)?function\\s+(?:public\\.)?${simples}\\s*\\(`,
+    `create\\s+(?:or\\s+replace\\s+)?(?:function|procedure)\\s+(?:public\\.)?${simples}\\s*\\(`,
     "gi",
   );
   // DROP FUNCTION [IF EXISTS] nome(tipos) — sem parênteses, apaga todas as sobrecargas
   const apaga = new RegExp(
-    `drop\\s+function\\s+(?:if\\s+exists\\s+)?(?:public\\.)?${simples}(?![\\w.])\\s*(\\()?`,
+    `drop\\s+(?:function|procedure)\\s+(?:if\\s+exists\\s+)?(?:public\\.)?${simples}(?![\\w.])\\s*(\\()?`,
     "gi",
   );
   const eventos: Evento[] = [];

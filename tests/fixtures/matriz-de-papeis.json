@@ -499,8 +499,14 @@
     {
       "acao": "bloquear_a_propria_agenda",
       "item": 62,
-      "regra": "Decisão do orquestrador (26/12, R62, agenda da equipe): o profissional fecha a própria agenda sem aprovação, nunca a de colega; a gestão é avisada e vê o motivo. No banco: public.brizu_bloquear_minha_agenda (owns_professional_record), migração 20261124003416.",
+      "regra": "Regra aprovada (26/12 e item 1.204): o profissional faz sozinho uma pausa curta na própria agenda (hoje, até 2 h), ligada de fábrica; a gestão é avisada. No banco: public.brizu_bloquear_minha_agenda (owns_professional_record e shops.profissional_pausa), migrações 20261124003416 e 20261124003464.",
       "permitido": ["profissional"]
+    },
+    {
+      "acao": "tirar_a_propria_folga",
+      "item": 62,
+      "regra": "Item 1.204: folga (mais de 2 h ou outro dia) passa pela dona e nasce desligada. No banco: public.brizu_bloquear_minha_agenda recusa com DESLIGADO enquanto shops.profissional_folga estiver desligada, migração 20261124003464.",
+      "permitido": []
     },
     {
       "acao": "bloquear_agenda_de_colega",

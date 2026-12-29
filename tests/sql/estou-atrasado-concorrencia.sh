@@ -2,7 +2,7 @@
 # "Estou atrasado" com outra coisa acontecendo na mesma agenda (migração 20261124003527):
 #   1. dois toques ao mesmo tempo: o segundo ESPERA e não empurra de novo;
 #   2. o cliente cancela enquanto o profissional confirma: a gravação ESPERA e recusa a lista velha;
-#   3. alguém começa a pagar pelo trecho livre enquanto o profissional confirma: a gravação ESPERA e não passa por cima.
+#   3. alguém marca o trecho livre enquanto o profissional confirma: a gravação ESPERA e recusa a lista velha.
 # Rodar: sh tests/sql/estou-atrasado-concorrencia.sh   (apaga os dados no fim)
 set -eu
 . "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
@@ -221,12 +221,12 @@ NO_MEIO_EXIGE_SUCESSO=1 no_meio "$COMO_BIA" "SELECT $(atrasar);" "cancelar e atr
   || { echo "FALHOU (cancelar e atrasar): '$R', andou $(andou) min, avisos $(avisos)"; exit 1; }
 echo "  ok: cancelar e atrasar (a gravação esperou ${ESPEROU} ms e recusou a lista velha)"
 
-# ── 3. outra pessoa começa a pagar pelo trecho livre ──────────────────────────
+# ── 3. outra pessoa marca o trecho livre ──────────────────────────────────────
 montar
-segurar "$COMO_SERVIDOR" "(SELECT ok FROM public.hold_slot_guest('$LOJA', '$F1', '$SERV', '$DONA', '$INI'::timestamptz + interval '30 minutes', '$INI'::timestamptz + interval '1 hour', 300))"
-NO_MEIO_EXIGE_SUCESSO=1 no_meio "$COMO_BIA" "SELECT $(atrasar);" "pagar e atrasar"
-[ "$RA" = "true" ] && [ "$R" = "NAO_CABE" ] && [ "$(andou)" = "0" ] && [ "$(avisos)" = "0" ] \
-  || { echo "FALHOU (pagar e atrasar): '$RA' e '$R', andou $(andou) min, avisos $(avisos)"; exit 1; }
-echo "  ok: pagar e atrasar (a gravação esperou ${ESPEROU} ms e não passou por cima)"
+segurar "$COMO_SERVIDOR" "(SELECT ok FROM public.book_appointment_admin_authorized('$DONA', '$LOJA', '$F1', '$SERV', '$CLI', '$INI'::timestamptz + interval '30 minutes', '$INI'::timestamptz + interval '1 hour', 50, NULL, true, true))"
+NO_MEIO_EXIGE_SUCESSO=1 no_meio "$COMO_BIA" "SELECT $(atrasar);" "marcar e atrasar"
+[ "$RA" = "true" ] && [ "$R" = "LISTA_MUDOU" ] && [ "$(andou)" = "0" ] && [ "$(avisos)" = "0" ] \
+  || { echo "FALHOU (marcar e atrasar): '$RA' e '$R', andou $(andou) min, avisos $(avisos)"; exit 1; }
+echo "  ok: marcar e atrasar (a gravação esperou ${ESPEROU} ms e recusou a lista velha)"
 
 OK=1

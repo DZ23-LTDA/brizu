@@ -48,10 +48,10 @@ BEGIN
     INSERT INTO ids VALUES (q, gen_random_uuid());
     INSERT INTO auth.users (id, email) VALUES (pg_temp.id(q), 'prova-fila-' || pg_temp.id(q) || '@teste.invalid');
   END LOOP;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (pg_temp.id('dona'), 'Prova Fila', 'prova-fila-' || pg_temp.id('dona'), now() + interval '10 days', 'America/Sao_Paulo') RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, timezone)
-  VALUES (pg_temp.id('dona'), 'Prova Fila RO', 'prova-fila-ro-' || pg_temp.id('dona'), now() - interval '60 days', 'America/Sao_Paulo') RETURNING id INTO v_ro;
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], pg_temp.id('dona'), 'Prova Fila', 'prova-fila-' || pg_temp.id('dona'), now() + interval '10 days', 'America/Sao_Paulo') RETURNING id INTO v_loja;
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, timezone)
+  VALUES (ARRAY['barbearia'], pg_temp.id('dona'), 'Prova Fila RO', 'prova-fila-ro-' || pg_temp.id('dona'), now() - interval '60 days', 'America/Sao_Paulo') RETURNING id INTO v_ro;
   INSERT INTO ids VALUES ('loja', v_loja), ('loja_ro', v_ro);
   INSERT INTO public.shop_members (shop_id, user_id, role)
   SELECT l, pg_temp.id(u), r::public.member_role FROM unnest(ARRAY[v_loja, v_ro]) AS l,
@@ -100,8 +100,9 @@ BEGIN
   INSERT INTO public.clients (shop_id, name, phone) VALUES (v_ro, 'Espera RO', '11955550001') RETURNING id INTO v_x;
   INSERT INTO ids VALUES ('espera_ro', v_x);
   INSERT INTO public.barber_waiting_list (shop_id, client_id, window_start, window_end) VALUES (v_ro, v_x, v_hora - interval '1 hour', v_hora + interval '9 hours');
-  INSERT INTO public.appointments (shop_id, professional_id, client_id, starts_at, ends_at, status, price)
-  VALUES (v_ro, pg_temp.id('agenda_ro'), NULL, v_hora, v_hora + interval '1 hour', 'canceled', 50) RETURNING id INTO v_x;
+  INSERT INTO public.services (shop_id, name, price, duration_minutes) VALUES (v_ro, 'Serviço', 50, 60) RETURNING id INTO v_x;
+  INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price)
+  VALUES (v_ro, pg_temp.id('agenda_ro'), v_x, NULL, v_hora, v_hora + interval '1 hour', 'canceled', 50) RETURNING id INTO v_x;
   INSERT INTO ids VALUES ('vaga_ro', v_x);
   SET LOCAL session_replication_role = origin;
 END $$;
@@ -148,6 +149,17 @@ BEGIN
   PERFORM pg_temp.confere(pg_temp.avisados('vaga_ro', 'loja_ro') = 'ninguém', 'ofereceu vaga com o plano vencido');
   PERFORM pg_temp.confere(pg_temp.avisados('vaga5', 'loja_ro') = 'ninguém', 'aceitou vaga de outro estabelecimento');
 
+END $$;
+
+-- a porta da API, como o app entra: para quem é o dono do banco o plano vencido não vale
+CREATE FUNCTION pg_temp.suspende(_sim boolean) RETURNS void LANGUAGE sql SECURITY DEFINER AS $f$
+  UPDATE public.shops SET suspensa_em = CASE WHEN _sim THEN now() END WHERE id = pg_temp.id('loja_ro')
+$f$;
+GRANT SELECT ON ids TO PUBLIC;
+SET LOCAL SESSION AUTHORIZATION authenticator;
+DO $$
+DECLARE r text;
+BEGIN
   -- quem reservou aparece na tela da equipe; o profissional não lê a lista
   r := pg_temp.como('recepcao', format('SELECT * FROM public.brizu_fila_quem_reservou(%L)', pg_temp.id('loja')));
   PERFORM pg_temp.confere(r = '1', 'a recepção deveria ver uma reserva: ' || r);
@@ -164,15 +176,21 @@ BEGIN
   PERFORM pg_temp.confere(r = '42501', 'plano vencido pôs alguém na lista: ' || r);
   r := pg_temp.como('bia', format('DELETE FROM public.barber_waiting_list WHERE shop_id = %L', pg_temp.id('loja_ro')));
   PERFORM pg_temp.confere(r = '0', 'o profissional tirou alguém da lista: ' || r);
-  UPDATE public.shops SET suspensa_em = now() WHERE id = pg_temp.id('loja_ro');
+  PERFORM pg_temp.suspende(true);
   r := pg_temp.como('recepcao', format('DELETE FROM public.barber_waiting_list WHERE shop_id = %L', pg_temp.id('loja_ro')));
   PERFORM pg_temp.confere(r = '0', 'estabelecimento suspenso mexeu na lista: ' || r);
-  UPDATE public.shops SET suspensa_em = NULL WHERE id = pg_temp.id('loja_ro');
+  PERFORM pg_temp.suspende(false);
   r := pg_temp.como('recepcao', format('DELETE FROM public.barber_waiting_list WHERE shop_id = %L', pg_temp.id('loja_ro')));
   PERFORM pg_temp.confere(r = '1', 'com o plano vencido a recepção não tirou da lista: ' || r);
   r := pg_temp.como('recepcao', format('INSERT INTO public.barber_waiting_list (shop_id, client_id, window_start, window_end) VALUES (%L, %L, now(), now() + interval ''1 day'')', pg_temp.id('loja'), pg_temp.id('B curto')));
   PERFORM pg_temp.confere(r = '1', 'com o plano em dia a recepção não pôs na lista: ' || r);
+END $$;
+RESET SESSION AUTHORIZATION;
 
+DO $$
+DECLARE v_ini timestamptz;
+BEGIN
+  SELECT starts_at INTO v_ini FROM public.appointments WHERE id = pg_temp.id('vaga2');
   -- cinco por vaga, e quem nunca foi avisado passa na frente
   DELETE FROM public.barber_schedule_blocks WHERE shop_id = pg_temp.id('loja');
   DELETE FROM public.barber_waiting_list WHERE shop_id = pg_temp.id('loja');
