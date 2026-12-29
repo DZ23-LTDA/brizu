@@ -160,6 +160,16 @@ export function FaltasEHorariosDoNumero({ fichaId, fuso }: { fichaId: string; fu
             " Pela regra de faltas, esta pessoa só marca sozinha pagando on-line. A equipe pode marcar pela agenda."}
         </p>
       )}
+      {m.faltas > 0 && !!m.faltou_em?.length && (
+        <p className="text-muted-foreground">
+          Faltas em:{" "}
+          {m.faltou_em
+            .slice(-3)
+            .map((quando) => formatQuando(quando, fuso))
+            .join(", ")}
+          {m.faltou_em.length > 3 && ` e mais ${m.faltou_em.length - 3}`}.
+        </p>
+      )}
       {m.pode_mudar && m.faltas > 0 && (
         <Button
           type="button"

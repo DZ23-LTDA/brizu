@@ -35,6 +35,9 @@ it("mostra o dia, o serviço e o aviso, e sai da lista levando o foco ao título
   await waitFor(() => expect(m.sucesso).toHaveBeenCalledTimes(1));
   expect(m.rpc).toHaveBeenLastCalledWith("brizu_sair_da_fila", { _id: "e1" });
   expect(screen.queryByText("Corte, Qualquer profissional, Estúdio Prova")).toBeNull();
+  // saiu do último: a seção fica, com o foco no título
+  expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Esperando vaga" }));
+  expect(screen.getByText("Você não está mais em nenhuma lista de espera.")).toBeTruthy();
 });
 
 it("saída que falha mantém o pedido e avisa", async () => {

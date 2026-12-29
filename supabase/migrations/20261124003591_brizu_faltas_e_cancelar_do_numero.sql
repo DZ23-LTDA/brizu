@@ -96,7 +96,7 @@ COMMENT ON TABLE private.brizu_regra_de_faltas IS
 
 -- Falta desfeita volta o status do horário e sai da conta sozinha. A janela solta o número que trocou de dono.
 -- _fone: todas as fichas do número; _ficha: só ela (quem entrou na conta não responde pelo telefone que digitou).
-CREATE FUNCTION private.brizu_faltas_recentes(_shop uuid, _fone text, _ficha uuid DEFAULT NULL) RETURNS integer
+CREATE FUNCTION private.brizu_quando_faltou(_shop uuid, _fone text, _ficha uuid DEFAULT NULL) RETURNS SETOF timestamptz
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
@@ -111,13 +111,25 @@ AS $$
                     (SELECT max(r.feito_em) FROM private.brizu_registro_da_ficha r JOIN fichas f ON f.id = r.client_id
                       WHERE r.acao = 'liberou_faltas')) AS quando
       FROM private.brizu_faltas_padrao() p)
-  SELECT count(*)::integer
+  SELECT a.starts_at
     FROM public.appointments a
     JOIN fichas f ON f.id = a.client_id
    CROSS JOIN desde d
    WHERE a.shop_id = _shop AND a.status = 'no_show' AND a.starts_at > d.quando
      -- quem atrasou ou não veio foi o profissional: a falta não é da pessoa (20261124003564)
      AND private.brizu_movido_pelo_atraso(a.id) IS NOT TRUE;
+$$;
+COMMENT ON FUNCTION private.brizu_quando_faltou(uuid, text, uuid) IS
+  'Brizu 3467: os horários em que houve falta que ainda conta.';
+REVOKE ALL ON FUNCTION private.brizu_quando_faltou(uuid, text, uuid) FROM PUBLIC, anon, authenticated, service_role;
+
+CREATE FUNCTION private.brizu_faltas_recentes(_shop uuid, _fone text, _ficha uuid DEFAULT NULL) RETURNS integer
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+  SELECT count(*)::integer FROM private.brizu_quando_faltou(_shop, _fone, _ficha)
 $$;
 REVOKE ALL ON FUNCTION private.brizu_faltas_recentes(uuid, text, uuid) FROM PUBLIC, anon, authenticated, service_role;
 
@@ -380,6 +392,10 @@ AS $$
            'barrada', private.brizu_faltou_demais(c.shop_id, private.brizu_cadastro_fone_nacional(c.phone), c.id),
            'pode_mudar', g.gerencia)
          || CASE WHEN NOT g.gerencia THEN '{}'::jsonb ELSE jsonb_build_object(
+           -- a gestão vê de quando são, para entender e liberar (podem ser de quem usava o número antes)
+           'faltou_em', coalesce((
+             SELECT jsonb_agg(q ORDER BY q)
+               FROM private.brizu_quando_faltou(c.shop_id, private.brizu_cadastro_fone_nacional(c.phone), c.id) AS q), '[]'::jsonb),
            'horarios', coalesce((
              SELECT jsonb_agg(jsonb_build_object('id', h.id, 'inicio', h.inicio, 'servico', h.servico,
                                                  'profissional', h.profissional, 'pagamento', h.pagamento, 'de', h.de) ORDER BY h.inicio, h.id)

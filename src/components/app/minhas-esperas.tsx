@@ -21,6 +21,8 @@ export function MinhasEsperas() {
   const [saindo, setSaindo] = useState<string | null>(null);
   const [tentativa, setTentativa] = useState(0);
   const titulo = useRef<HTMLHeadingElement>(null);
+  // saindo do último pedido, a seção fica: o foco precisa de onde pousar
+  const [saiu, setSaiu] = useState(false);
 
   useEffect(() => {
     let cancelado = false;
@@ -43,6 +45,7 @@ export function MinhasEsperas() {
       await sairDaFila(id);
       // o botão some: o foco vai ao título, em vez de cair no começo da página
       titulo.current?.focus();
+      setSaiu(true);
       setEsperas((lista) => lista?.filter((e) => e.id !== id) ?? null);
       toast.success("Você saiu da lista de espera.");
     } catch {
@@ -60,7 +63,7 @@ export function MinhasEsperas() {
       />
     );
   }
-  if (!esperas?.length) return null;
+  if (!esperas || (!esperas.length && !saiu)) return null;
 
   return (
     <section aria-labelledby="minhas-esperas" className="space-y-2">
@@ -68,7 +71,9 @@ export function MinhasEsperas() {
         Esperando vaga
       </h2>
       <p className="text-sm text-muted-foreground">
-        Se abrir vaga, mandamos um aviso pelo WhatsApp. A vaga é de quem reservar primeiro.
+        {esperas.length
+          ? "Se abrir vaga, mandamos um aviso pelo WhatsApp. A vaga é de quem reservar primeiro."
+          : "Você não está mais em nenhuma lista de espera."}
       </p>
       {esperas.map((e) => (
         <Card key={e.id} className="flex flex-wrap items-center justify-between gap-3 p-4">

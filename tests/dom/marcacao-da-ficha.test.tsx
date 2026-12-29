@@ -170,6 +170,36 @@ describe("faltas e horários do número, na ficha", () => {
     expect(screen.queryByText("Quem mudou o quê")).toBeNull();
   });
 
+  it("a gestão vê de quando são as faltas", async () => {
+    banco.respostas = {
+      [LER]: {
+        ...GERENCIA,
+        faltas: 2,
+        faltou_em: ["2026-10-10T13:00:00Z", "2026-11-02T12:00:00Z"],
+      },
+    };
+    ficha();
+    expect(
+      await screen.findByText("Faltas em: 10/10/2026 às 10:00, 02/11/2026 às 09:00."),
+    ).toBeTruthy();
+  });
+
+  it("com muitas faltas, mostra as três últimas e quantas mais", async () => {
+    banco.respostas = {
+      [LER]: {
+        ...GERENCIA,
+        faltas: 5,
+        faltou_em: ["06", "07", "08", "09", "10"].map((mes) => `2026-${mes}-10T13:00:00Z`),
+      },
+    };
+    ficha();
+    expect(
+      await screen.findByText(
+        "Faltas em: 10/08/2026 às 10:00, 10/09/2026 às 10:00, 10/10/2026 às 10:00 e mais 2.",
+      ),
+    ).toBeTruthy();
+  });
+
   it("liberar zera a conta; falha é dita e nada muda", async () => {
     banco.respostas = {
       [LER]: { ...GERENCIA, faltas: 3, barrada: true, horarios: [] },

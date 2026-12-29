@@ -10,6 +10,7 @@ export const LIMITES_DE_FALTAS = [1, 2, 3, 4, 5] as const;
 
 const forma = z.object({
   faltas: z.number(),
+  faltou_em: z.array(z.string()).nullish(),
   barrada: z.boolean(),
   pode_mudar: z.boolean(),
   horarios: z

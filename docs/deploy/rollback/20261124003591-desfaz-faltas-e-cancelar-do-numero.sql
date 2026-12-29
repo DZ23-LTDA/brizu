@@ -207,6 +207,7 @@ DROP FUNCTION private.brizu_horarios_do_numero(uuid);
 DROP FUNCTION private.brizu_cobranca_da_reserva(uuid, numeric);
 DROP FUNCTION private.brizu_faltou_demais(uuid, text, uuid);
 DROP FUNCTION private.brizu_faltas_recentes(uuid, text, uuid);
+DROP FUNCTION private.brizu_quando_faltou(uuid, text, uuid);
 DROP FUNCTION private.brizu_fichas_do_numero(uuid);
 SELECT pg_temp.trocar(
   'public.lgpd_anonimizar_ficha(uuid,uuid)',

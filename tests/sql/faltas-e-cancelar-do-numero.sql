@@ -190,6 +190,7 @@ BEGIN
   PERFORM pg_temp.horario('vizinha', now() - interval '3 days', 'no_show', 'outra');
   j := pg_temp.ficha('sem');
   PERFORM pg_temp.confere((j ->> 'faltas')::int = 2 AND NOT (j ->> 'barrada')::boolean, 'A1: sem regra, a ficha disse ' || j::text);
+  PERFORM pg_temp.confere(jsonb_array_length(j -> 'faltou_em') = 2, 'A1: a gestão não vê de quando são as faltas: ' || j::text);
   SELECT * INTO r FROM pg_temp.pagina('11933334362', 0);
   PERFORM pg_temp.confere(r.ok, 'A1: a regra desligada barrou: ' || coalesce(r.error, ''));
   UPDATE public.appointments SET status = 'canceled' WHERE id = r.appointment_id;
