@@ -24,3 +24,31 @@ SERVICO=$(docker exec "$BRIZU_AUTH_CONTAINER" sh -c 'printf %s "$GOTRUE_JWT_SECR
     const t=b({alg:"HS256",typ:"JWT"})+"."+b({role:"service_role",aud:"authenticated",iat:n,exp:n+3600});
     process.stdout.write(t+"."+c.createHmac("sha256",s).update(t).digest("base64url"))})')
 SENHA=$(head -c 12 /dev/urandom | od -An -tx1 | tr -d ' \n')Aa1
+
+# ── a conta sintética da prova ──
+N=0
+criar() { # <apelido>: a conta fica em $CONTA e o e-mail em $EMAIL
+  EMAIL="$1.s3572@prova.invalid"; SENHA_DA_CONTA=$SENHA
+  auth POST /admin/users "$SERVICO" "{\"email\":\"$EMAIL\",\"password\":\"$SENHA\",\"email_confirm\":true}"
+  CONTA=$(campo id)
+  [ -n "$CONTA" ] || { echo "FALHOU: o Auth não criou a conta $1 (HTTP $CODIGO)"; exit 1; }
+}
+sessao_aberta() { # a resposta do Auth que está em $CORPO vira $TOKEN, $RENOVA e $SESSAO
+  TOKEN=$(campo access_token); RENOVA=$(campo refresh_token); SESSAO=""
+  [ -z "$TOKEN" ] || SESSAO=$(claim "$TOKEN" session_id)
+}
+entrar() {
+  auth POST "/token?grant_type=password" "" "{\"email\":\"$EMAIL\",\"password\":\"$SENHA_DA_CONTA\"}"
+  sessao_aberta
+}
+codigo_por_email() { # <liga: true|false>: o que o servidor do Brizu faz quando a pessoa digita o código
+  N=$((N + 1)); RESUMO=$(printf '%s' "$SESSAO$N" | sha256sum | cut -c1-64)
+  echo "delete from private.brizu_codigo_do_segundo_fator where user_id = '$CONTA'" | db
+  echo "select public.brizu_pedir_codigo_do_segundo_fator('$CONTA', '$SESSAO', '$RESUMO')" | db >/dev/null
+  confere "o código por e-mail foi conferido" "$(echo "select public.brizu_conferir_codigo_do_segundo_fator('$CONTA', '$SESSAO', '$RESUMO', $1)" | db)" t
+}
+libera() { # <tipo> <valor>: a tela, pela API, na sessão $SESSAO. O segredo, ou a situação, fica em $LIBERADO
+  LIBERADO=$(echo "begin; select set_config('request.jwt.claims', '{\"sub\":\"$CONTA\",\"session_id\":\"$SESSAO\",\"role\":\"authenticated\"}', true);
+    set local role authenticated;
+    select coalesce(r ->> 'segredo', r ->> 'situacao') from public.brizu_liberar_credencial('$1', '${2:-}') r; commit" | db 2>&1 | tail -n 1)
+}

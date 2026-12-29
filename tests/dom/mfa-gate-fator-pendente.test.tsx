@@ -61,7 +61,7 @@ const liberar = vi.hoisted(() =>
   ),
 );
 vi.mock("@/lib/conta/liberar-credencial", () => ({
-  NAO_CONFERIU: "não conferiu",
+  avisoDaLiberacao: (s: string) => (s === "aguarde" ? "aguarde" : "não conferiu"),
   liberarCredencial: liberar,
 }));
 vi.mock("@/components/auth/confirmar-segundo-fator", () => ({
@@ -217,6 +217,47 @@ describe("MfaGate — fator pendente de super_admin", () => {
     await waitFor(() => expect(mocks.enroll).toHaveBeenCalledTimes(1));
     // conta sem segundo fator não recebe segredo: o cadastro é o de sempre
     expect(mocks.enroll).toHaveBeenCalledWith({ factorType: "totp" });
+  });
+
+  it("logo depois de concluir o e-mail, diz para esperar e não chama o Auth", async () => {
+    mocks.getAuthenticatorAssuranceLevel.mockResolvedValue({
+      data: { currentLevel: "aal1", nextLevel: "aal1" },
+      error: null,
+    });
+    liberar.mockResolvedValueOnce({ situacao: "aguarde" });
+    render(<MfaGate>dentro</MfaGate>);
+    fireEvent.click(await screen.findByRole("button", { name: "Ativar o segundo fator" }));
+    expect(await screen.findByText("aguarde")).toBeVisible();
+    expect(mocks.enroll).not.toHaveBeenCalled();
+  });
+
+  it("o aplicativo pendente sai, e a segunda tentativa leva uma liberação nova", async () => {
+    mocks.getAuthenticatorAssuranceLevel.mockResolvedValue({
+      data: { currentLevel: "aal1", nextLevel: "aal1" },
+      error: null,
+    });
+    mocks.listFactors.mockResolvedValue({
+      data: { totp: [], all: [{ id: "velho", status: "unverified" }] },
+    });
+    mocks.unenroll.mockResolvedValue({ data: {}, error: null });
+    mocks.enroll.mockReset();
+    mocks.enroll
+      .mockResolvedValueOnce({ data: null, error: { message: "A factor already exists" } })
+      .mockResolvedValueOnce({
+        data: { id: "f9", totp: { qr_code: "data:,", secret: "S" } },
+        error: null,
+      });
+    liberar
+      .mockResolvedValueOnce({ situacao: "pode", segredo: "a".repeat(64) })
+      .mockResolvedValueOnce({ situacao: "pode", segredo: "b".repeat(64) });
+    render(<MfaGate>dentro</MfaGate>);
+    fireEvent.click(await screen.findByRole("button", { name: "Ativar o segundo fator" }));
+    await screen.findByRole("heading", { name: "Ative o segundo fator" });
+    expect(mocks.unenroll).toHaveBeenCalledWith({ factorId: "velho" });
+    expect(mocks.enroll).toHaveBeenLastCalledWith({
+      factorType: "totp",
+      friendlyName: `Aplicativo #${"b".repeat(64)}`,
+    });
   });
 
   it("o segredo da liberação vai no nome do aplicativo, e não aparece na tela", async () => {

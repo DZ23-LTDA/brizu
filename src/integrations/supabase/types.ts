@@ -17646,6 +17646,7 @@ export type Database = {
         Args: { _user_id: string; _email: string }
         Returns: string | null
       }
+      brizu_sms_da_troca: { Args: { _usuario: string; _numero: string }; Returns: string }
       brizu_loja_em_resgate: { Args: { _shop_id: string }; Returns: string | null }
       brizu_lista_do_resgate: { Args: never; Returns: string[] }
       brizu_gravar_lista_do_resgate: { Args: { _itens: string[] }; Returns: undefined }

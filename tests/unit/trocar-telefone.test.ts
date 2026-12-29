@@ -28,7 +28,10 @@ import {
 import {
   MENSAGEM_SMS_FORA_DO_BRASIL,
   MENSAGEM_SMS_INDISPONIVEL,
+  MENSAGEM_SMS_JA_PEDIDO,
   MENSAGEM_SMS_MUITAS_TENTATIVAS,
+  MENSAGEM_SMS_TENTE_DE_NOVO,
+  mensagemDeEspera,
 } from "@/lib/sms/mensagens";
 import * as hook from "@/lib/sms/hook-sms.server";
 
@@ -77,7 +80,10 @@ describe("mensagemAoPedirCodigo", () => {
   it("repassa as frases do hook de SMS como vieram", () => {
     for (const frase of [
       MENSAGEM_SMS_INDISPONIVEL,
-      MENSAGEM_SMS_MUITAS_TENTATIVAS,
+      MENSAGEM_SMS_TENTE_DE_NOVO,
+      MENSAGEM_SMS_JA_PEDIDO,
+      mensagemDeEspera(480),
+      mensagemDeEspera(80_000),
       MENSAGEM_SMS_FORA_DO_BRASIL,
     ]) {
       expect(mensagemAoPedirCodigo({ message: frase, status: 503 })).toBe(frase);
@@ -86,7 +92,6 @@ describe("mensagemAoPedirCodigo", () => {
 
   it("as frases do hook e as da tela são as mesmas (um lugar só)", () => {
     expect(hook.MENSAGEM_SMS_INDISPONIVEL).toBe(MENSAGEM_SMS_INDISPONIVEL);
-    expect(hook.MENSAGEM_SMS_MUITAS_TENTATIVAS).toBe(MENSAGEM_SMS_MUITAS_TENTATIVAS);
     expect(hook.MENSAGEM_SMS_FORA_DO_BRASIL).toBe(MENSAGEM_SMS_FORA_DO_BRASIL);
   });
 

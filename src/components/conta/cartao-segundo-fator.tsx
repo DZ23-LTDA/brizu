@@ -30,7 +30,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { AVISO_FATOR_SEM_EMAIL, temEmailVerdadeiro } from "@/lib/conta/email-verdadeiro";
 import { listMyPasskeys } from "@/lib/conta/passkeys.functions";
-import { liberarCredencial, NAO_CONFERIU } from "@/lib/conta/liberar-credencial";
+import { avisoDaLiberacao, liberarCredencial } from "@/lib/conta/liberar-credencial";
 import {
   desligarCodigoPorEmail,
   ligarCodigoPorEmail,
@@ -149,7 +149,7 @@ function Cartao() {
             setConfirmando(fator);
             return;
           }
-          if (situacao !== "pode") return { mensagem: NAO_CONFERIU };
+          if (situacao !== "pode") return { mensagem: avisoDaLiberacao(situacao) };
           const saida = await supabase.auth.mfa.unenroll({ factorId: f.id });
           // sessão aberta com chave ou código de recuperação: o Auth só tira o aplicativo de quem digitou o código dele
           if (saida.error?.code === "insufficient_aal") {

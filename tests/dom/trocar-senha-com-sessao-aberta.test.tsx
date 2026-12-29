@@ -61,7 +61,7 @@ const liberar = vi.hoisted(() =>
   ),
 );
 vi.mock("@/lib/conta/liberar-credencial", () => ({
-  NAO_CONFERIU: "não conferiu",
+  avisoDaLiberacao: (s: string) => (s === "aguarde" ? "aguarde" : "não conferiu"),
   liberarCredencial: liberar,
 }));
 vi.mock("@/components/auth/confirmar-segundo-fator", () => ({
@@ -255,12 +255,15 @@ describe("trocar a senha com a sessão aberta", () => {
     });
   });
 
-  it("sem resposta do banco: não chama o Auth e diz o que fazer", async () => {
+  it.each([
+    ["sem resposta do banco", "sem-resposta", "não conferiu"],
+    ["o e-mail acabou de ser concluído", "aguarde", "aguarde"],
+  ])("%s: não chama o Auth e diz o que fazer", async (_n, situacao, aviso) => {
     auth.sessao = tokenDeLogin(2, "otp");
-    liberar.mockResolvedValueOnce({ situacao: "sem-resposta" });
+    liberar.mockResolvedValueOnce({ situacao });
     render(<Pagina />);
     await digitarEEnviar();
-    await waitFor(() => expect(auth.erro).toHaveBeenCalledWith("não conferiu"));
+    await waitFor(() => expect(auth.erro).toHaveBeenCalledWith(aviso));
     expect(auth.updateUser).not.toHaveBeenCalled();
   });
 

@@ -27,12 +27,13 @@ import {
   MENSAGEM_VINCULO_SEM_CODIGO,
   mensagemAoConfirmar,
   mensagemAoPedirCodigo,
+  podeJaTerSaido,
   segundosParaReenviar,
   semRede,
   TAMANHO_DO_CODIGO,
   type ErroDoAuth,
 } from "@/lib/conta/trocar-telefone";
-import { liberarCredencial, NAO_CONFERIU } from "@/lib/conta/liberar-credencial";
+import { avisoDaLiberacao, liberarCredencial } from "@/lib/conta/liberar-credencial";
 import { esperarAparelhoNaSessaoNova } from "@/lib/conta/reconhecer-aparelho";
 import { numeroServeParaTroca } from "@/lib/conta/trocar-telefone.functions";
 import { MENSAGEM_SMS_INDISPONIVEL } from "@/lib/sms/mensagens";
@@ -147,7 +148,7 @@ export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: 
         setErro(
           situacao === "aparelho"
             ? `Este aparelho ainda não foi confirmado. ${COMO_CONFIRMAR}`
-            : NAO_CONFERIU,
+            : avisoDaLiberacao(situacao),
         );
         return;
       }
@@ -160,6 +161,17 @@ export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: 
         const resposta = await supabase.auth.updateUser({ phone: alvo.paraOAuth });
         usuario = resposta.data.user;
         error = resposta.error;
+        // a vez deste número foi gasta por outro pedido igual, talvez de outra pessoa: o código dele é o que vale
+        if (error && podeJaTerSaido(error)) {
+          const { data } = await supabase.auth.getUser();
+          if (soDigitos(data.user?.new_phone) === alvo.paraOAuth) {
+            setDestino(alvo);
+            setCodigo("");
+            setEtapa("codigo");
+            setEspera(segundosParaReenviar(error));
+            return;
+          }
+        }
       }
     } catch {
       error = { message: "" }; // rede caiu: a frase de indisponível

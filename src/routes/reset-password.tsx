@@ -16,7 +16,7 @@ import { LinkParaCriarSenha } from "@/components/conta/link-para-criar-senha";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { conteudoDoToken, entrouPorLinkOuCodigo, loginRecente } from "@/lib/conta/login-recente";
-import { liberarCredencial, NAO_CONFERIU } from "@/lib/conta/liberar-credencial";
+import { avisoDaLiberacao, liberarCredencial } from "@/lib/conta/liberar-credencial";
 import { SENHA_CURTA, SENHA_NOVA_MINIMA } from "@/lib/conta/senha-nova";
 import { MENSAGEM_SENHA_VAZADA, senhaVazada } from "@/lib/conta/senha-vazada";
 
@@ -128,7 +128,7 @@ function ResetPasswordPage() {
         return;
       }
       if (liberacao.situacao !== "pode") {
-        toast.error(NAO_CONFERIU);
+        toast.error(avisoDaLiberacao(liberacao.situacao));
         return;
       }
       const { error } = await supabase.auth.updateUser({

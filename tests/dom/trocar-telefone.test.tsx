@@ -14,6 +14,7 @@ type Resposta = {
 const auth = vi.hoisted(() => ({
   updateUser: vi.fn<(attrs: { phone: string }) => Promise<Resposta>>(),
   verifyOtp: vi.fn<(params: { phone: string; token: string; type: string }) => Promise<Resposta>>(),
+  getUser: vi.fn<() => Promise<Resposta>>(),
   signOut: vi.fn<(o: { scope: string }) => Promise<{ error: unknown }>>(),
 }));
 
@@ -27,7 +28,7 @@ const liberar = vi.hoisted(() =>
   ),
 );
 vi.mock("@/lib/conta/liberar-credencial", () => ({
-  NAO_CONFERIU: "não conferiu",
+  avisoDaLiberacao: (s: string) => (s === "aguarde" ? "aguarde" : "não conferiu"),
   liberarCredencial: liberar,
 }));
 const numeroServe = vi.hoisted(() =>
@@ -53,6 +54,7 @@ import { TrocarTelefone } from "@/components/conta/trocar-telefone";
 import {
   MENSAGEM_SMS_FORA_DO_BRASIL,
   MENSAGEM_SMS_INDISPONIVEL,
+  MENSAGEM_SMS_JA_PEDIDO,
   MENSAGEM_SMS_MUITAS_TENTATIVAS,
 } from "@/lib/sms/mensagens";
 import {
@@ -95,6 +97,7 @@ beforeEach(() => {
   numeroServe.mockReset().mockResolvedValue("serve");
   auth.verifyOtp.mockReset();
   apresentar.mockReset().mockResolvedValue({ error: null });
+  auth.getUser.mockReset().mockResolvedValue({ data: { user: null }, error: null });
   auth.signOut.mockReset().mockResolvedValue({ error: null });
   aviso.mockClear();
 });
@@ -168,11 +171,14 @@ describe("Trocar telefone: número novo", () => {
     expect(await screen.findByLabelText("Código do SMS")).toBeTruthy();
   });
 
-  it("sem resposta do banco: nenhum SMS pedido, e o número fica", async () => {
-    liberar.mockResolvedValueOnce({ situacao: "sem-resposta" });
+  it.each([
+    ["sem resposta do banco", "sem-resposta", "não conferiu"],
+    ["o e-mail acabou de ser concluído", "aguarde", "aguarde"],
+  ])("%s: nenhum SMS pedido, e o número fica", async (_n, situacao, aviso) => {
+    liberar.mockResolvedValueOnce({ situacao });
     renderizar();
     digitarNumero("(61) 98888-7777");
-    expect((await screen.findByRole("alert")).textContent).toBe("não conferiu");
+    expect((await screen.findByRole("alert")).textContent).toBe(aviso);
     expect(auth.updateUser).not.toHaveBeenCalled();
     expect(screen.getByLabelText<HTMLInputElement>("Número novo").value).toBe("(61) 98888-7777");
   });
@@ -206,6 +212,38 @@ describe("Trocar telefone: número novo", () => {
     renderizar();
     digitarNumero("61987654321");
     expect((await screen.findByRole("alert")).textContent).toBe(MENSAGEM_SMS_INDISPONIVEL);
+  });
+
+  it.each([
+    [
+      "o Auth manda esperar",
+      {
+        code: "over_sms_send_rate_limit",
+        status: 429,
+        message: "For security purposes, you can only request this after 42 seconds.",
+      },
+    ],
+    ["o hook diz que já mandou", { status: 409, message: MENSAGEM_SMS_JA_PEDIDO }],
+  ])("outro pedido gastou a vez deste número (%s): segue para o código", async (_n, error) => {
+    auth.updateUser.mockResolvedValue({ data: { user: null }, error });
+    auth.getUser.mockResolvedValue(pendente("5561987654321"));
+    renderizar();
+    digitarNumero("61987654321");
+    expect(await screen.findByLabelText("Código do SMS")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: /^Reenviar código em/ })).toBeTruthy();
+  });
+
+  it("o número pendente é outro: fica na mesma etapa e mostra a frase", async () => {
+    auth.updateUser.mockResolvedValue({
+      data: { user: null },
+      error: { status: 409, message: MENSAGEM_SMS_JA_PEDIDO },
+    });
+    auth.getUser.mockResolvedValue(pendente("5561911112222"));
+    renderizar();
+    digitarNumero("61987654321");
+    expect((await screen.findByRole("alert")).textContent).toBe(MENSAGEM_SMS_JA_PEDIDO);
+    expect(screen.queryByLabelText("Código do SMS")).toBeNull();
   });
 
   it("limite do Auth: muitas tentativas e espera visível antes de pedir de novo", async () => {

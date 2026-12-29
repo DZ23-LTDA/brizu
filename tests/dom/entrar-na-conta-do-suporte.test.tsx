@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import type { ComponentType } from "react";
+import type { ComponentType, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Item 1.165: a conta abriu no servidor, mas esta aba não conseguiu guardar a sessão.
@@ -16,6 +16,7 @@ vi.mock("@tanstack/react-router", () => ({
     ...opcoes,
     useSearch: () => ({ usuario: "00000000-0000-4000-8000-000000000001" }),
   }),
+  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
 }));
 vi.mock("@/lib/plataforma/suporte-na-conta.functions", () => ({
   opcoesDoSuporte: m.opcoes,

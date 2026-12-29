@@ -17,7 +17,12 @@ const roteiro = readFileSync(join(raiz, "docs", "deploy", "roteiro-de-deploy.md"
 const script = readFileSync(join(raiz, "scripts", "deploy", "conferir-auth.mjs"), "utf8");
 const variaveis = readFileSync(join(raiz, "docs", "deploy", "coolify-variaveis.md"), "utf8");
 
-const ok = { mailer_autoconfirm: false, phone_autoconfirm: false, saml_enabled: false };
+const ok = {
+  mailer_autoconfirm: false,
+  phone_autoconfirm: false,
+  saml_enabled: false,
+  passkeys_enabled: false,
+};
 
 describe("pré-checagem da confirmação automática do Auth", () => {
   it("passa só com as duas confirmações automáticas e o SAML desligados", () => {
@@ -33,9 +38,14 @@ describe("pré-checagem da confirmação automática do Auth", () => {
   });
 
   it("bloqueia quando o campo falta ou não é booleano (não prova nada)", () => {
-    expect(problemasDoAuth({ phone_autoconfirm: false, saml_enabled: false })).toHaveLength(1);
+    expect(problemasDoAuth({ ...ok, mailer_autoconfirm: undefined })).toHaveLength(1);
     expect(problemasDoAuth({ ...ok, mailer_autoconfirm: "false" })).toHaveLength(1);
-    expect(problemasDoAuth({ mailer_autoconfirm: false, saml_enabled: false })).toHaveLength(1);
+    expect(problemasDoAuth({ ...ok, phone_autoconfirm: undefined })).toHaveLength(1);
+    for (const valor of [true, undefined, "false"]) {
+      expect(problemasDoAuth({ ...ok, passkeys_enabled: valor })).toEqual([
+        expect.stringContaining("passkeys_enabled"),
+      ]);
+    }
     expect(problemasDoAuth({ ...ok, phone_autoconfirm: "false" })).toHaveLength(1);
     expect(problemasDoAuth(null)).toHaveLength(1);
   });
@@ -89,6 +99,14 @@ describe("pré-checagem da confirmação automática do Auth", () => {
   it("o vínculo manual de identidades é conferido no painel: o settings não o mostra", () => {
     expect(roteiro).toMatch(/Allow manual linking[^\n]*DESLIGADO/);
     expect(script).toContain("Allow manual linking");
+  });
+
+  it("validade do SMS e limites do projeto são conferidos no painel: o settings não os mostra", () => {
+    expect(roteiro).toMatch(/"SMS OTP Expiry" = 600/);
+    expect(script).toContain("validade do código por SMS de 600 s");
+    expect(roteiro).toContain("rate_limit_sms_sent");
+    expect(roteiro).toContain("rate_limit_email_sent");
+    expect(script).toContain("limites por hora de SMS e de e-mails do projeto");
   });
 
   it("o mínimo da senha do Auth é o do app, no local e no roteiro", () => {

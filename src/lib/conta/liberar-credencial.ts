@@ -5,13 +5,20 @@
  */
 import { supabase } from "@/integrations/supabase/client";
 
-export const NAO_CONFERIU = "Não foi possível conferir a sua entrada agora. Tente de novo.";
-
 type Mudanca = "senha" | "telefone" | "identidade" | "aplicativo" | "desligar_aplicativo";
-/** `confirmar`: falta o segundo fator. `aparelho`: este aparelho ainda não foi confirmado (só no telefone). */
+/**
+ * `confirmar`: falta o segundo fator. `aparelho`: este aparelho ainda não foi confirmado (só no telefone). `aguarde`: o primeiro
+ * e-mail ou o resgate acabou de ser concluído.
+ */
 export type Liberacao =
   | { situacao: "pode"; segredo?: string }
-  | { situacao: "confirmar" | "aparelho" | "sem-resposta" };
+  | { situacao: "confirmar" | "aparelho" | "aguarde" | "sem-resposta" };
+
+/** O que dizer quando não pode e não há outro passo na tela. */
+export const avisoDaLiberacao = (situacao: Liberacao["situacao"]) =>
+  situacao === "aguarde"
+    ? "Aguarde meio minuto e tente de novo."
+    : "Não foi possível conferir a sua entrada agora. Tente de novo.";
 
 export async function liberarCredencial(mudanca: Mudanca, valor?: string): Promise<Liberacao> {
   try {
@@ -25,7 +32,9 @@ export async function liberarCredencial(mudanca: Mudanca, valor?: string): Promi
     }
     const { situacao, segredo } = (data ?? {}) as { situacao?: string; segredo?: string };
     if (situacao === "livre" || situacao === "liberada") return { situacao: "pode", segredo };
-    if (situacao === "confirmar" || situacao === "aparelho") return { situacao };
+    if (situacao === "confirmar" || situacao === "aparelho" || situacao === "aguarde") {
+      return { situacao };
+    }
     return { situacao: "sem-resposta" };
   } catch {
     return { situacao: "sem-resposta" };

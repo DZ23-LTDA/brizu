@@ -3,7 +3,7 @@
  * abriu continua nas outras.
  */
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
@@ -84,8 +84,12 @@ function EntrarNaContaPage() {
           senha, e-mail nem telefone.
         </p>
         <p className="mt-2 text-sm text-muted-foreground">
-          Quem perdeu o acesso ao e-mail usa o resgate de conta, no menu Resgate de conta. Não é
-          possível trocar o e-mail por aqui.
+          Não é possível trocar o e-mail por aqui. Quem perdeu o acesso ao e-mail pede o resgate da
+          conta, e a equipe responde em{" "}
+          <Link to="/platform/resgates" className="underline">
+            Resgates
+          </Link>
+          .
         </p>
       </div>
       {!busca.usuario && !busca.loja ? (

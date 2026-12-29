@@ -50,6 +50,12 @@ export function problemasDoAuth(configuracoes) {
       "a resposta não traz saml_enabled igual a false: não dá para provar que o SSO SAML está desligado (R20)",
     );
   }
+  // a chave de acesso é a do Brizu. A nativa do Auth abriria outra porta, fora das travas do segundo fator (1.202)
+  if (configuracoes.passkeys_enabled !== false) {
+    problemas.push(
+      "chaves de acesso do próprio Auth ligadas, ou sem prova de que estão desligadas (passkeys_enabled)",
+    );
+  }
   return problemas;
 }
 
@@ -73,6 +79,8 @@ const SO_NO_PAINEL = [
   "vínculo manual de identidades (Allow manual linking) desligado",
   "tamanho mínimo da senha 8 (Minimum password length)",
   "SMTP próprio, com o remetente do domínio do Brizu",
+  "validade do código por SMS de 600 s (0.6b)",
+  "limites por hora de SMS e de e-mails do projeto (0.6b)",
 ];
 
 async function principal() {
@@ -115,7 +123,7 @@ async function principal() {
     console.error("BLOQUEADOR:\n- " + problemas.join("\n- "));
     return 1;
   }
-  console.log("ok: confirmação automática desligada para e-mail e telefone; SAML desligado");
+  console.log("ok: confirmação automática desligada; SAML e chaves de acesso do Auth desligados");
   if (comCaptcha) console.log("ok: captcha ligado no Auth");
   return 0;
 }

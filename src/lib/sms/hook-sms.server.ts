@@ -31,11 +31,16 @@
  *      sucesso, 200 sem reenviar; enviando agora, 503 com Retry-After (nunca
  *      dois SMS ao mesmo tempo); nova ou que falhou antes, segue; banco fora,
  *      "SMS indisponível" (nunca sucesso sem SMS);
+ *      Antes de contar, o banco diz se recusaria a troca (20261124003572): o Auth
+ *      só pergunta ao gatilho DEPOIS deste envio, e a recusa desfaz a espera de
+ *      60 s dele. Sem isso, um pedido recusado em laço gastaria o limite da
+ *      pessoa. Conta que não pede liberação segue como sempre;
  *   8. limites (R108 e teto de custo), no banco (rate_limit_check, falha
  *      fechada), antes do provedor: por conta, por número, por conta por dia,
  *      por IP de quem pediu e um teto global por hora e por dia (o cadastro
  *      cria conta e número novos a cada pedido; só o IP e o teto seguram);
- *      passou: "Muitas tentativas" (a reserva fica como falha, para não prender);
+ *      passou: "Muitas tentativas", com o tempo que falta (a reserva fica como
+ *      falha, para não prender);
  *   9. envio: OK, 200 `{}` e a entrega fica como enviada; recusa CONFIRMADA
  *      (HTTP 4xx ou situação ERRO), "SMS indisponível" e a entrega fica como
  *      falha; resultado INCERTO (prazo, rede, 5xx, resposta ilegível: o SMS pode
@@ -65,11 +70,13 @@ import { enviarSmsDev, PRAZO_SMSDEV_MS, type ResultadoSmsDev } from "@/lib/sms/s
 import {
   MENSAGEM_SMS_FORA_DO_BRASIL,
   MENSAGEM_SMS_INDISPONIVEL,
-  MENSAGEM_SMS_MUITAS_TENTATIVAS,
+  MENSAGEM_SMS_JA_PEDIDO,
+  MENSAGEM_SMS_TENTE_DE_NOVO,
+  mensagemDeEspera,
 } from "@/lib/sms/mensagens";
 
 /** Mensagens que o Auth repassa à tela; a tela "Trocar telefone" mostra as mesmas frases. */
-export { MENSAGEM_SMS_FORA_DO_BRASIL, MENSAGEM_SMS_INDISPONIVEL, MENSAGEM_SMS_MUITAS_TENTATIVAS };
+export { MENSAGEM_SMS_FORA_DO_BRASIL, MENSAGEM_SMS_INDISPONIVEL };
 
 /** Limites do R108 e o teto de custo. */
 export const LIMITES_SMS = {
@@ -132,6 +139,18 @@ const entregasNoBanco: EntregasSms = {
   },
 };
 
+type VezDoSms = "livre" | "pode" | "ja_enviado" | "sem_liberacao";
+const VEZES: readonly string[] = ["livre", "pode", "ja_enviado", "sem_liberacao"];
+
+/** O banco recusaria esta troca? O número vai como o Auth o mandou: é assim que a liberação o guarda. */
+async function vezNoBanco(conta: string, numero: string, sinal: AbortSignal): Promise<VezDoSms> {
+  const { data, error } = await supabaseAdmin
+    .rpc("brizu_sms_da_troca", { _usuario: conta, _numero: numero })
+    .abortSignal(sinal);
+  if (error || !VEZES.includes(data ?? "")) throw new Error("a pergunta da troca falhou");
+  return data as VezDoSms;
+}
+
 type DependenciasHookSms = {
   fetch?: typeof fetch;
   /** Hora usada na conferência da assinatura. */
@@ -145,6 +164,7 @@ type DependenciasHookSms = {
     sinal?: AbortSignal,
   ) => Promise<RateLimitResult>;
   entregas?: EntregasSms;
+  vez?: typeof vezNoBanco;
 };
 
 type Corpo = {
@@ -373,6 +393,22 @@ export async function tratarHookSms(
     await concluir("falhou");
   };
 
+  let vez: VezDoSms;
+  try {
+    vez = await (deps.vez ?? vezNoBanco)(corpo.userId, corpo.destino, sinal());
+  } catch {
+    await fecharComoFalha("pergunta_da_troca_falhou");
+    return erroParaATela(503, MENSAGEM_SMS_TENTE_DE_NOVO);
+  }
+  if (vez === "ja_enviado") {
+    await fecharComoFalha("codigo_ja_pedido");
+    return erroParaATela(409, MENSAGEM_SMS_JA_PEDIDO);
+  }
+  if (vez === "sem_liberacao") {
+    await fecharComoFalha("troca_sem_liberacao");
+    return erroParaATela(403, MENSAGEM_SMS_TENTE_DE_NOVO);
+  }
+
   const limitar = deps.limitar ?? checkRateLimit;
   const conta = resumo(`conta:${corpo.userId}`);
   const limites: Array<[string, { limite: number; janelaS: number }]> = [
@@ -407,7 +443,7 @@ export async function tratarHookSms(
     }
     if (!r.allowed) {
       await fecharComoFalha("limite");
-      return erroParaATela(429, MENSAGEM_SMS_MUITAS_TENTATIVAS);
+      return erroParaATela(429, mensagemDeEspera(r.retryAfter));
     }
   }
 

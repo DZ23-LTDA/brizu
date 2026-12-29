@@ -10,9 +10,12 @@
  */
 import { soDigitos, telefoneNacional } from "@/lib/comum/phone";
 import {
+  EH_MENSAGEM_DE_ESPERA,
   MENSAGEM_SMS_FORA_DO_BRASIL,
   MENSAGEM_SMS_INDISPONIVEL,
+  MENSAGEM_SMS_JA_PEDIDO,
   MENSAGEM_SMS_MUITAS_TENTATIVAS,
+  MENSAGEM_SMS_TENTE_DE_NOVO,
 } from "@/lib/sms/mensagens";
 
 export const MENSAGEM_MESMO_TELEFONE = "Este já é o seu telefone. Digite o número novo.";
@@ -102,6 +105,8 @@ export type ErroDoAuth = { message?: string; code?: string; status?: number };
 /** Frases do hook de SMS que o Auth repassa como vieram (hookserrors do GoTrue). */
 const FRASES_DO_HOOK = new Set<string>([
   MENSAGEM_SMS_INDISPONIVEL,
+  MENSAGEM_SMS_TENTE_DE_NOVO,
+  MENSAGEM_SMS_JA_PEDIDO,
   MENSAGEM_SMS_MUITAS_TENTATIVAS,
   MENSAGEM_SMS_FORA_DO_BRASIL,
 ]);
@@ -109,7 +114,7 @@ const FRASES_DO_HOOK = new Set<string>([
 /** Erro ao pedir o SMS (`updateUser({ phone })`). */
 export function mensagemAoPedirCodigo(erro: ErroDoAuth | null | undefined): string {
   const mensagem = erro?.message ?? "";
-  if (FRASES_DO_HOOK.has(mensagem)) return mensagem;
+  if (FRASES_DO_HOOK.has(mensagem) || EH_MENSAGEM_DE_ESPERA.test(mensagem)) return mensagem;
   if (erro?.code === "phone_exists") return MENSAGEM_NUMERO_NAO_PODE;
   if (erro?.code === "validation_failed") return MENSAGEM_SMS_FORA_DO_BRASIL;
   if (
@@ -120,6 +125,14 @@ export function mensagemAoPedirCodigo(erro: ErroDoAuth | null | undefined): stri
     return MENSAGEM_SMS_MUITAS_TENTATIVAS;
   }
   return MENSAGEM_SMS_INDISPONIVEL;
+}
+
+/**
+ * O código pode já ter saído por outro pedido do mesmo número: o hook diz isso, ou o Auth manda esperar os segundos que faltam.
+ * A tela confere então se o número pendente é mesmo este e segue para o código.
+ */
+export function podeJaTerSaido(erro: ErroDoAuth): boolean {
+  return erro.message === MENSAGEM_SMS_JA_PEDIDO || /after \d+ seconds?/i.test(erro.message ?? "");
 }
 
 /** Erro ao confirmar o código (`verifyOtp` do tipo `phone_change`). */

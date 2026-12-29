@@ -104,6 +104,24 @@ describe("com ENSAIO_PROVA_COM_AUTH", () => {
     PRAZO,
   );
 
+  it(
+    "com ENSAIO_AUTH_COM_ENVIO, pede código de verdade e só fala com os servidores falsos de dentro do contêiner",
+    () => {
+      const envio = { ENSAIO_PROVA_COM_AUTH: PROVA, ENSAIO_AUTH_COM_ENVIO: "1" };
+      expect(rodar(envio).codigo).toBe(0);
+      const doAuth = chamadas().filter((l) => l.startsWith("run -d "))[1]!;
+      expect(doAuth).toContain("-e GOTRUE_SMS_AUTOCONFIRM=false ");
+      expect(doAuth).toContain("-e GOTRUE_SMTP_HOST=127.0.0.1 ");
+      expect(doAuth).toContain("-e GOTRUE_HOOK_SEND_SMS_URI=http://127.0.0.1:9998/hook ");
+      expect(doAuth).not.toMatch(/ (-p|-P|--publish\S*) /);
+      // o segredo do hook vai só pelo ambiente
+      expect(doAuth).toContain("-e GOTRUE_HOOK_SEND_SMS_SECRETS ");
+      expect(chamadas().join("\n")).not.toContain("whsec_");
+      expect(rodar({ ...envio, ENSAIO_AUTH_LIMITE_SMS: "5 -p 80:80" }).codigo).toBe(2);
+    },
+    PRAZO,
+  );
+
   it.each([
     ["o Auth não sobe", "-auth --pull=never"],
     ["o Auth não responde", "9999/health"],

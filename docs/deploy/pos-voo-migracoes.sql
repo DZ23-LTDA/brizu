@@ -2422,7 +2422,9 @@ select case when gatilhos = 5 and vizinhas and not antiga and fechadas
              or exists (select 1 from information_schema.columns where table_schema = 'private' and column_name = 'troca_de_telefone_ate') as antiga,
            not has_table_privilege('service_role', 'private.brizu_liberacoes', 'SELECT, INSERT, UPDATE')
              and not has_function_privilege('anon', 'public.brizu_liberar_credencial(text,text)', 'EXECUTE')
-             and not has_function_privilege('authenticated', 'public.brizu_liberar_primeiro_email(uuid,text)', 'EXECUTE') as fechadas
+             and not has_function_privilege('authenticated', 'public.brizu_liberar_primeiro_email(uuid,text)', 'EXECUTE')
+             and not has_function_privilege('authenticated', 'public.brizu_sms_da_troca(uuid,text)', 'EXECUTE')
+             and has_function_privilege('service_role', 'public.brizu_sms_da_troca(uuid,text)', 'EXECUTE') as fechadas
   ) passo202;
 
 -- 255) o recibo do cliente leva as formas e a gorjeta (20261124003517, roteiro item 1.255). Certo = "ok".

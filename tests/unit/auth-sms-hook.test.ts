@@ -43,12 +43,13 @@ const hook = await import("@/lib/sms/hook-sms.server");
 const {
   textoDoSms,
   MENSAGEM_SMS_INDISPONIVEL,
-  MENSAGEM_SMS_MUITAS_TENTATIVAS,
   MENSAGEM_SMS_FORA_DO_BRASIL,
   LIMITES_SMS,
   ORCAMENTO_MS,
   MINIMO_PARA_ENVIAR_MS,
 } = hook;
+const { MENSAGEM_SMS_JA_PEDIDO, MENSAGEM_SMS_TENTE_DE_NOVO, mensagemDeEspera } =
+  await import("@/lib/sms/mensagens");
 const { URL_SMSDEV, PRAZO_SMSDEV_MS } = await import("@/lib/sms/smsdev.server");
 
 // segredo de teste no formato do painel do Supabase (32 bytes em base64)
@@ -155,6 +156,7 @@ function tratar(req: Request, deps: Parameters<typeof hook.tratarHookSms>[1] = {
     agoraMs: AGORA,
     entregas: entregasFalsas().entregas,
     limitar: limitador().limitar,
+    vez: async () => "livre",
     fetch: provedor(okDoProvedor).fetch,
     ...deps,
   });
@@ -730,7 +732,7 @@ describe("hook de SMS do Auth: limites e teto de custo", () => {
       });
       expect(await erroNaTela(r), negado).toEqual({
         http_code: 429,
-        message: MENSAGEM_SMS_MUITAS_TENTATIVAS,
+        message: "Muitas tentativas. Tente de novo em 1 minuto.",
       });
       expect(p.chamadas, negado).toHaveLength(0);
       expect(
@@ -750,6 +752,58 @@ describe("hook de SMS do Auth: limites e teto de custo", () => {
     });
     expect((await erroNaTela(r))?.http_code).toBe(503);
     expect(p.chamadas).toHaveLength(0);
+  });
+});
+
+describe("hook de SMS do Auth: o banco diz antes se recusaria a troca (3572)", () => {
+  async function comVez(vez: () => Promise<"livre" | "pode" | "ja_enviado" | "sem_liberacao">) {
+    const p = provedor(okDoProvedor);
+    const l = limitador();
+    const e = entregasFalsas();
+    const pergunta = vi.fn(vez);
+    const r = await tratar(pedido(corpoDoAuth({ phone: `+${DESTINO}` })), {
+      fetch: p.fetch,
+      limitar: l.limitar,
+      entregas: e.entregas,
+      vez: pergunta,
+    });
+    return { p, l, e, r, pergunta };
+  }
+
+  it.each(["livre", "pode"] as const)("%s: conta e manda", async (vez) => {
+    const { p, l, pergunta } = await comVez(async () => vez);
+    expect(p.chamadas).toHaveLength(1);
+    expect(l.chaves).not.toHaveLength(0);
+    // só os dígitos, como a liberação guarda
+    expect(pergunta).toHaveBeenCalledWith(USER_ID, DESTINO, expect.any(AbortSignal));
+  });
+
+  it.each([
+    ["sem_liberacao", 403, MENSAGEM_SMS_TENTE_DE_NOVO],
+    ["ja_enviado", 409, MENSAGEM_SMS_JA_PEDIDO],
+  ] as const)("ATAQUE: %s: nada enviado e nenhum limite gasto", async (vez, http_code, message) => {
+    const { p, l, e, r } = await comVez(async () => vez);
+    expect(await erroNaTela(r)).toEqual({ http_code, message });
+    expect(p.chamadas).toHaveLength(0);
+    expect(l.chaves).toEqual([]);
+    expect(e.concluidas.map(([, d]) => d)).toEqual(["falhou"]);
+  });
+
+  it("banco fora do ar na pergunta: recusa sem enviar, e diz para tentar de novo", async () => {
+    const { p, l, r } = await comVez(async () => {
+      throw new Error("banco fora");
+    });
+    expect(await erroNaTela(r)).toEqual({ http_code: 503, message: MENSAGEM_SMS_TENTE_DE_NOVO });
+    expect(p.chamadas).toHaveLength(0);
+    expect(l.chaves).toEqual([]);
+  });
+
+  it("a espera diz o tempo que falta, sem dizer menos do que é", () => {
+    expect([1, 60, 61, 3540, 3541, 86_400].map(mensagemDeEspera)).toEqual(
+      ["1 minuto", "1 minuto", "2 minutos", "59 minutos", "1 hora", "24 horas"].map(
+        (t) => `Muitas tentativas. Tente de novo em ${t}.`,
+      ),
+    );
   });
 });
 

@@ -7,28 +7,10 @@
 set -u
 : "${BRIZU_DB_CONTAINER:?rode pelo ensaio-descartavel}" "${BRIZU_AUTH_CONTAINER:?rode com ENSAIO_PROVA_COM_AUTH}"
 . "$(dirname "$0")/auth-do-ensaio.sh"
-N=0
 FALSO=$(printf 'a%.0s' 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16); FALSO=$FALSO$FALSO$FALSO$FALSO
 LOG=$(mktemp); INVASOR=""
 trap 'rm -f "$LOG"; [ -z "$INVASOR" ] || kill "$INVASOR" 2>/dev/null' EXIT
 
-criar() { # <apelido>: a conta fica em $CONTA e o e-mail em $EMAIL
-  EMAIL="$1.s3572@prova.invalid"; SENHA_DA_CONTA=$SENHA
-  auth POST /admin/users "$SERVICO" "{\"email\":\"$EMAIL\",\"password\":\"$SENHA\",\"email_confirm\":true}"
-  CONTA=$(campo id)
-  [ -n "$CONTA" ] || { echo "FALHOU: o Auth não criou a conta $1 (HTTP $CODIGO)"; exit 1; }
-}
-entrar() { # a sessão fica em $TOKEN e $SESSAO
-  auth POST "/token?grant_type=password" "" "{\"email\":\"$EMAIL\",\"password\":\"$SENHA_DA_CONTA\"}"
-  TOKEN=$(campo access_token); RENOVA=$(campo refresh_token); SESSAO=""
-  [ -z "$TOKEN" ] || SESSAO=$(claim "$TOKEN" session_id)
-}
-codigo_por_email() { # <liga: true|false>: o que o servidor do Brizu faz quando a pessoa digita o código
-  N=$((N + 1)); RESUMO=$(printf '%s' "$SESSAO$N" | sha256sum | cut -c1-64)
-  echo "delete from private.brizu_codigo_do_segundo_fator where user_id = '$CONTA'" | db
-  echo "select public.brizu_pedir_codigo_do_segundo_fator('$CONTA', '$SESSAO', '$RESUMO')" | db >/dev/null
-  confere "o código por e-mail foi conferido" "$(echo "select public.brizu_conferir_codigo_do_segundo_fator('$CONTA', '$SESSAO', '$RESUMO', $1)" | db)" t
-}
 envelhecer() { # a conferência passa a ter 20 minutos
   echo "update private.brizu_sessao_confirmada set confirmada_em = now() - interval '20 minutes' where user_id = '$CONTA';
         update auth.mfa_amr_claims set updated_at = now() - interval '20 minutes' where session_id in (select id from auth.sessions where user_id = '$CONTA')" | db
@@ -42,11 +24,6 @@ conferir_aplicativo() { # <fator> <segredo>: devolve a sessão nova em $TOKEN
   auth POST "/factors/$1/challenge" "$TOKEN" '{}'
   auth POST "/factors/$1/verify" "$TOKEN" "{\"challenge_id\":\"$(campo id)\",\"code\":\"$(totp "$2")\"}"
   [ "$CODIGO" != 200 ] || TOKEN=$(campo access_token)
-}
-libera() { # <tipo> <valor>: a tela, pela API, na sessão $SESSAO. O segredo, ou a situação, fica em $LIBERADO
-  LIBERADO=$(echo "begin; select set_config('request.jwt.claims', '{\"sub\":\"$CONTA\",\"session_id\":\"$SESSAO\",\"role\":\"authenticated\"}', true);
-    set local role authenticated;
-    select coalesce(r ->> 'segredo', r ->> 'situacao') from public.brizu_liberar_credencial('$1', '${2:-}') r; commit" | db 2>&1 | tail -n 1)
 }
 google() { # <e-mail do login>: 200 quando o banco deixa ligar
   if echo "set session authorization supabase_auth_admin;

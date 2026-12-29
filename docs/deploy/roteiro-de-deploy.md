@@ -307,7 +307,7 @@ descartável do ensaio.
   bloqueio recebe avisos em tempo real por no máximo esse tempo.
 - **Comando:**
   `SUPABASE_URL=https://<projeto>.supabase.co SUPABASE_PUBLISHABLE_KEY=<chave pública> node scripts/deploy/conferir-auth.mjs`
-  (só lê `GET /auth/v1/settings`; ou, à mão,
+  (só lê `GET /auth/v1/settings`: além das duas confirmações e do SAML, bloqueia se `passkeys_enabled` não vier `false`; ou, à mão,
   `curl -fsS -H "apikey: <chave pública>" https://<projeto>.supabase.co/auth/v1/settings`
   e conferir `"mailer_autoconfirm":false`, `"phone_autoconfirm":false` e
   `"saml_enabled":false`). O JWT de 600 s é conferido no painel (o `settings`
@@ -316,11 +316,13 @@ descartável do ensaio.
   (R20). O script bloqueia se `saml_enabled` não vier `false`, inclusive se o
   campo faltar.
 - **Esperado:** saída 0, com a linha
-  `ok: confirmação automática desligada para e-mail e telefone; SAML desligado`,
+  `ok: confirmação automática desligada; SAML e chaves de acesso do Auth desligados`,
   e o JWT em 600 s.
 - **Só no painel:** "Allow manual linking" (vínculo manual de identidades) DESLIGADO, que é o padrão. O Brizu não o usa, e ligado ele
   deixaria uma sessão aberta juntar um Google à conta. O `settings` não o mostra: o script lista o item em "NÃO PROVADO".
-- **Se der diferente:** saída 1 é BLOQUEADOR: desligar a confirmação automática
+- **Chaves de acesso do próprio Auth DESLIGADAS** (Authentication > Passkeys). A chave de acesso do Brizu é outra; a do Auth abriria uma
+  porta fora das travas do segundo fator (1.202).
+- **Se der diferente:** saída 1 é BLOQUEADOR: desligar a confirmação automática (ou as chaves de acesso do Auth)
   e rodar de novo. Se o bloqueio for "SSO SAML ligado", desligar o SSO SAML
   no painel e rodar de novo; religá-lo exige antes o lote do R20 e uma versão
   nova do script. Se for "não dá para provar que o SSO SAML está desligado", o
@@ -390,6 +392,16 @@ descartável do ensaio.
   401 no hook: o segredo do Coolify não é o do painel. Sem as duas variáveis
   nenhum SMS sai e o cadastro e a troca por telefone ficam parados (não é
   bloqueador do deploy; é da dona, antes de liberar o telefone).
+- **No painel (a dona):**
+  1. "SMS OTP Expiry" = 600 (Authentication > Sign In / Providers > Phone; `sms_otp_exp`): o código por SMS vale 10 minutos.
+  2. Limites por hora do projeto inteiro (Authentication > Rate Limits; o padrão é 30). Confirme se o Supabase hospedado aceita os valores:
+     - SMS (`rate_limit_sms_sent`) = 30000. O Auth gasta esse limite mesmo quando o hook recusa. O teto de custo é o do hook: 120 por hora e
+       600 por dia.
+     - e-mails (`rate_limit_email_sent`) = 1000, nunca acima do que o provedor de e-mail aceita por hora. Aqui não há hook: o limite é o único
+       teto do que sai do nosso domínio.
+- **NÃO PROVADO por script:** o `settings` não mostra esses três; o `conferir-auth.mjs` só os lembra.
+- **Limite:** quem tem uma sessão ainda pode esgotar o limite de SMS do projeto, com cerca de 9 pedidos por segundo durante uma hora. Nenhum
+  SMS sai, mas a troca de telefone de todos para até a hora virar.
 - **Voltar atrás:** desligar o hook no painel do Supabase (o Auth volta ao
   provedor de SMS dele, se houver) e apagar as duas variáveis.
 
@@ -4831,10 +4843,19 @@ conferiu o segundo fator há até 15 minutos, para uma mudança e um valor só. 
 - **Teste:** numa conta de teste com o código por e-mail, entre só com a senha, sem o código, e chame `PUT /auth/v1/user` com uma senha
   nova: tem de falhar, também logo depois de conferir o código em outro aparelho. Troque a senha pela tela, com o código: tem de passar.
 - **A cada versão nova do Auth:** repita `scripts/db/prova-segundo-fator-no-auth.sh`. Se ele passar a gravar a senha e os dados da pessoa em
-  duas transações, toda troca de senha dessas contas é recusada: ninguém invade, mas ninguém troca.
+  duas transações, toda troca de senha dessas contas é recusada: ninguém invade, mas ninguém troca. Confira também o tempo máximo de um
+  pedido (`GOTRUE_API_MAX_REQUEST_DURATION`, 10 s de fábrica na 2.197): os 30 segundos do ponto abaixo têm de ser maiores que ele.
+- **Nos 30 segundos depois do primeiro e-mail ou do resgate**, a senha, o telefone, o login externo e o aplicativo da conta não mudam. Sem
+  isso, um pedido do invasor que já estava em andamento no Auth entrava logo depois e deixava a senha dele. A tela diz "Aguarde meio minuto
+  e tente de novo.". Se o tempo máximo do Auth subir, aumente a espera em `private.brizu_acabou_de_concluir` antes.
 - **ACL do corte:** `scripts/cutover/reconciliar-acl-funcoes.sql` já está regerado.
-- **Limites:** conta com segundo fator não troca de e-mail nem desliga um login ligado: a pessoa desliga antes o segundo fator, com a
-  conferência dela. O login do Google ou da Apple só é ligado com o mesmo e-mail da conta. Quem escolhe um login de outro e-mail entra em
+- **O envio do SMS também pergunta ao banco:** o Auth chama o hook antes de gravar o pedido. Sem liberação, o hook recusa: nada é enviado e
+  nada conta nos limites do Brizu. Cada liberação manda um SMS só; reenviar pede outra. Cadastro e conta sem segundo fator não mudam. Com o
+  banco fora do ar, nenhum SMS sai e a tela pede para tentar de novo. Prova, com o Auth pedindo código de verdade:
+  `ENSAIO_AUTH_COM_ENVIO=1 ENSAIO_PROVA_COM_AUTH=scripts/db/prova-sms-da-troca-no-auth.sh sh scripts/db/ensaio-descartavel.sh`.
+- **Painel do Supabase:** nessas contas ele deixa de trocar senha, e-mail e telefone e de tirar o aplicativo: o Auth responde erro. Quem perdeu
+  o acesso é atendido pelo resgate de conta (`/platform/resgates`, item 1.185). Não desligue os gatilhos para contornar.
+- **Limites:** conta com segundo fator não troca de e-mail nem desliga um login ligado, e ainda não há tela para isso. O login do Google ou da Apple só é ligado com o mesmo e-mail da conta. Quem escolhe um login de outro e-mail entra em
   outra conta (o Auth a cria, se não existir): o app sai dela na hora e avisa, mas a conta criada fica. A troca recusada no fim pode já ter mandado o
   e-mail "sua senha mudou": o Auth o envia antes de concluir. O Auth responde à recusa com um erro genérico (500), por isso a tela pede a
   liberação antes. Conta só com chave de acesso não tem segundo fator, e a senha dela ainda a abre sozinha: a tela diz isso.

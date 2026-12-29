@@ -1,6 +1,7 @@
 -- Desfaz a 20261124003572: a conta com segundo fator volta a trocar credencial no Auth só com a senha, e o primeiro e-mail, a troca de telefone
 -- e o fim do resgate voltam a valer pela conta por alguns minutos. Volte o aplicativo antes: o novo chama brizu_liberar_credencial.
 -- Quem estava no meio de uma troca de telefone pede o código de novo: a liberação aberta não volta para a conta inteira.
+-- O app também precisa voltar por causa do envio do SMS, que pergunta a brizu_sms_da_troca: sem ela, nenhum SMS sai.
 -- Antes da volta das 20261124003538, 20261124003513, 20261124003497 e 20261124003453.
 BEGIN;
 
@@ -88,7 +89,10 @@ DROP FUNCTION private.brizu_exige_liberacao_do_login();
 DROP FUNCTION private.brizu_exige_liberacao_do_fator();
 DROP FUNCTION private.brizu_confere_o_segredo();
 DROP FUNCTION private.brizu_tira_o_segredo();
+DROP FUNCTION public.brizu_sms_da_troca(uuid, text);
+DROP FUNCTION private.brizu_telefone_pede_liberacao(uuid);
 DROP FUNCTION private.brizu_recusar_mudanca();
+DROP FUNCTION private.brizu_acabou_de_concluir(uuid);
 DROP FUNCTION private.brizu_em_fim_de_resgate(uuid);
 DROP FUNCTION private.brizu_auth_muda_a_conta(uuid);
 DROP FUNCTION private.brizu_sessao_provou_o_fator(uuid, uuid);

@@ -10,9 +10,11 @@
 --      - senha: a mesma chamada leva um segredo em user_metadata. Um gatilho o tira antes de gravar, certo ou errado, e o último, no fim da
 --        transação, desfaz a troca que não o trouxe. Se o Auth passar a gravar os dois em transações separadas, toda troca é recusada;
 --      - aplicativo: o segredo vai no nome, também tirado antes de gravar. Depois só aquele fator pode passar a valer, por 10 minutos;
---      - telefone: só o número pedido, no pedido do código e na confirmação, que tem 1 hora;
+--      - telefone: só o número pedido, no pedido do código e na confirmação, que tem 1 hora. O Auth manda o SMS antes de gravar, então o
+--        envio pergunta antes (brizu_sms_da_troca): sem liberação não sai SMS, e cada uma manda um só;
 --      - Google e Apple: só o login com o e-mail verificado da própria conta, por 10 minutos.
 --   3. Primeiro e-mail e fim do resgate: a liberação nasce no servidor, com o e-mail e o segredo. Ali a pessoa não tem segundo fator.
+--      Nos 30 segundos seguintes nenhuma outra transação do Auth muda credencial: um pedido já em andamento chegaria por último e ganharia.
 --   4. Conta sem segundo fator não muda, a não ser nesses dois casos e no telefone de quem tem o corte por aparelho.
 --   5. Desligar o código por e-mail sem o aplicativo no lugar pede a conferência da própria sessão.
 --   6. As funções do banco (resgate, exclusão, número provado) passam: só rodam pelo servidor, que já conferiu.
@@ -44,6 +46,8 @@ CREATE TABLE private.brizu_liberacoes (
   segredo_hash bytea,
   vale_ate timestamptz NOT NULL,
   usada_em timestamptz,
+  -- cada liberação de telefone manda um SMS só
+  sms_em timestamptz,
   transacao xid8,
   UNIQUE NULLS NOT DISTINCT (user_id, sessao, tipo)
 );
@@ -64,7 +68,8 @@ BEGIN
   INSERT INTO private.brizu_liberacoes AS l (user_id, sessao, tipo, valor, segredo_hash, vale_ate)
   VALUES (_usuario, _sessao, _tipo, _valor, sha256(convert_to(v_segredo, 'UTF8')), clock_timestamp() + _prazo)
   ON CONFLICT (user_id, sessao, tipo) DO UPDATE
-    SET valor = EXCLUDED.valor, segredo_hash = EXCLUDED.segredo_hash, vale_ate = EXCLUDED.vale_ate, usada_em = NULL, transacao = NULL;
+    SET valor = EXCLUDED.valor, segredo_hash = EXCLUDED.segredo_hash, vale_ate = EXCLUDED.vale_ate,
+        usada_em = NULL, sms_em = NULL, transacao = NULL;
   RETURN v_segredo;
 END;
 $$;
@@ -77,6 +82,21 @@ SECURITY DEFINER
 SET search_path = pg_catalog
 AS $$
   SELECT EXISTS (SELECT 1 FROM private.brizu_resgates r WHERE r.user_id = _usuario AND r.estado = 'liberado' AND r.liberacao_ate > now());
+$$;
+
+-- O primeiro e-mail ou o resgate acabou de ser concluído por outra transação. Um pedido de quem tinha sessão, já em andamento no Auth,
+-- chega logo depois, quando a conta deixou de pedir liberação: sem isto, a senha dele ficava no lugar da nova
+-- 30 segundos: três vezes o tempo máximo de um pedido no Auth (GOTRUE_API_MAX_REQUEST_DURATION, 10 s de fábrica na 2.197)
+CREATE FUNCTION private.brizu_acabou_de_concluir(_usuario uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+  SELECT EXISTS (SELECT 1 FROM private.brizu_liberacoes l
+                  WHERE l.user_id = _usuario AND l.tipo = 'email' AND l.usada_em > clock_timestamp() - interval '30 seconds'
+                    AND l.transacao IS DISTINCT FROM pg_current_xact_id());
 $$;
 
 -- as que ainda servem para esta conta e este tipo. Encerrada a sessão, a liberação dela acaba
@@ -109,6 +129,43 @@ BEGIN
   RETURN FOUND;
 END;
 $$;
+
+-- a conta só troca de telefone com liberação. É a mesma pergunta para o gatilho e para o envio do SMS
+CREATE FUNCTION private.brizu_telefone_pede_liberacao(_usuario uuid)
+RETURNS boolean
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+  SELECT public.brizu_segundo_fator_da_conta(_usuario) <> 'nenhum' OR private.brizu_em_fim_de_resgate(_usuario)
+      OR private.brizu_acabou_de_concluir(_usuario)
+      OR private.brizu_conta_so_de_whatsapp(_usuario)
+      OR EXISTS (SELECT 1 FROM private.brizu_contas_por_aparelho c WHERE c.user_id = _usuario);
+$$;
+
+-- O Auth manda o SMS antes de gravar o pedido: a recusa do gatilho chega depois do envio, e desfaz até a espera de 60 segundos dele. Quem
+-- repetisse o pedido gastaria o limite de SMS da pessoa. Por isso o envio pergunta aqui antes de contar e de mandar:
+-- "livre": a conta não pede liberação; "pode": gastou a vez de uma liberação deste número; "ja_enviado": a liberação deste número já mandou
+-- o dela, e outro código apagaria o que a pessoa vai digitar; "sem_liberacao": o banco recusaria a troca
+CREATE FUNCTION public.brizu_sms_da_troca(_usuario uuid, _numero text)
+RETURNS text
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = ''
+AS $$
+BEGIN
+  IF NOT private.brizu_telefone_pede_liberacao(_usuario) THEN RETURN 'livre'; END IF;
+  UPDATE private.brizu_liberacoes l SET sms_em = pg_catalog.clock_timestamp()
+   WHERE l.sms_em IS NULL AND l.usada_em IS NULL
+     AND l.id = (SELECT a.id FROM private.brizu_liberacoes_abertas(_usuario, 'telefone') a WHERE a.valor = _numero AND a.sms_em IS NULL LIMIT 1);
+  IF FOUND THEN RETURN 'pode'; END IF;
+  IF EXISTS (SELECT 1 FROM private.brizu_liberacoes_abertas(_usuario, 'telefone') a WHERE a.valor = _numero) THEN RETURN 'ja_enviado'; END IF;
+  RETURN 'sem_liberacao';
+END;
+$$;
+COMMENT ON FUNCTION public.brizu_sms_da_troca(uuid, text) IS
+  'Brizu 3572: o envio do SMS da troca de telefone pergunta antes de contar e de mandar. livre, pode, ja_enviado ou sem_liberacao. Só o servidor.';
 
 -- a sessão provou o segundo fator da conta há até 15 minutos
 CREATE FUNCTION private.brizu_sessao_provou_o_fator(_usuario uuid, _sessao uuid)
@@ -171,6 +228,10 @@ BEGIN
   IF v_tem_fator AND NOT private.brizu_sessao_provou_o_fator(v_conta, v_sessao) THEN
     RETURN pg_catalog.jsonb_build_object('situacao', 'confirmar');
   END IF;
+  -- o banco recusaria: a tela diz para esperar, em vez de um erro sem explicação
+  IF NOT v_tem_fator AND private.brizu_acabou_de_concluir(v_conta) THEN
+    RETURN pg_catalog.jsonb_build_object('situacao', 'aguarde');
+  END IF;
   IF NOT v_tem_fator AND NOT v_por_aparelho THEN
     RETURN pg_catalog.jsonb_build_object('situacao', 'livre');
   END IF;
@@ -189,7 +250,7 @@ BEGIN
 END;
 $$;
 COMMENT ON FUNCTION public.brizu_liberar_credencial(text, text) IS
-  'Brizu 3572: libera UMA mudança de credencial para a sessão que chama. situacao: livre, liberada, confirmar ou aparelho.';
+  'Brizu 3572: libera UMA mudança de credencial para a sessão que chama. situacao: livre, liberada, confirmar, aparelho ou aguarde.';
 
 CREATE FUNCTION public.brizu_liberar_primeiro_email(_user_id uuid, _email text)
 RETURNS text
@@ -269,7 +330,8 @@ DECLARE
   v_pedido constant boolean := coalesce(NEW.phone_change, '') <> '' AND NEW.phone_change IS DISTINCT FROM OLD.phone_change;
 BEGIN
   IF NOT private.brizu_auth_muda_a_conta(OLD.id) THEN RETURN NEW; END IF;
-  v_fechada := public.brizu_segundo_fator_da_conta(OLD.id) <> 'nenhum' OR private.brizu_em_fim_de_resgate(OLD.id);
+  v_fechada := public.brizu_segundo_fator_da_conta(OLD.id) <> 'nenhum' OR private.brizu_em_fim_de_resgate(OLD.id)
+               OR private.brizu_acabou_de_concluir(OLD.id);
 
   IF v_fechada OR private.brizu_conta_so_de_whatsapp(OLD.id) THEN
     -- sem liberação aberta, para já aqui. Com ela, quem decide é o segredo, no fim da transação
@@ -286,9 +348,7 @@ BEGIN
     END IF;
   END IF;
 
-  IF (NEW.phone IS DISTINCT FROM OLD.phone OR v_pedido)
-     AND (v_fechada OR private.brizu_conta_so_de_whatsapp(OLD.id)
-          OR EXISTS (SELECT 1 FROM private.brizu_contas_por_aparelho c WHERE c.user_id = OLD.id)) THEN
+  IF (NEW.phone IS DISTINCT FROM OLD.phone OR v_pedido) AND private.brizu_telefone_pede_liberacao(OLD.id) THEN
     IF NEW.phone IS DISTINCT FROM OLD.phone THEN
       IF NOT private.brizu_usar_liberacao(OLD.id, 'telefone', coalesce(NEW.phone, '')) THEN PERFORM private.brizu_recusar_mudanca(); END IF;
     ELSE
@@ -344,7 +404,8 @@ BEGIN
   IF NOT private.brizu_auth_muda_a_conta(v_conta)
      -- a conta que está saindo inteira leva os logins junto
      OR NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = v_conta)
-     OR (public.brizu_segundo_fator_da_conta(v_conta) = 'nenhum' AND NOT private.brizu_em_fim_de_resgate(v_conta)) THEN
+     OR (public.brizu_segundo_fator_da_conta(v_conta) = 'nenhum' AND NOT private.brizu_em_fim_de_resgate(v_conta)
+         AND NOT private.brizu_acabou_de_concluir(v_conta)) THEN
     RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
   END IF;
   -- o e-mail e o telefone da própria conta, que o Auth registra ao gravar a senha ou o número: quem decide é o gatilho de auth.users
@@ -375,7 +436,7 @@ BEGIN
   END IF;
   IF NOT private.brizu_auth_muda_a_conta(v_conta)
      OR NOT EXISTS (SELECT 1 FROM auth.users u WHERE u.id = v_conta)
-     OR public.brizu_segundo_fator_da_conta(v_conta) = 'nenhum' THEN
+     OR (public.brizu_segundo_fator_da_conta(v_conta) = 'nenhum' AND NOT private.brizu_acabou_de_concluir(v_conta)) THEN
     RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
   END IF;
 
@@ -474,6 +535,7 @@ REVOKE ALL ON FUNCTION private.brizu_liberacoes_abertas(uuid, text) FROM PUBLIC,
 REVOKE ALL ON FUNCTION private.brizu_usar_liberacao(uuid, text, text) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.brizu_sessao_provou_o_fator(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.brizu_auth_muda_a_conta(uuid) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION private.brizu_acabou_de_concluir(uuid) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.brizu_em_fim_de_resgate(uuid) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.brizu_recusar_mudanca() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION private.brizu_tira_o_segredo() FROM PUBLIC, anon, authenticated, service_role;
@@ -483,6 +545,9 @@ REVOKE ALL ON FUNCTION private.brizu_exige_liberacao_do_login() FROM PUBLIC, ano
 REVOKE ALL ON FUNCTION private.brizu_exige_liberacao_do_fator() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE ALL ON FUNCTION public.brizu_liberar_credencial(text, text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.brizu_liberar_credencial(text, text) TO authenticated;
+REVOKE ALL ON FUNCTION private.brizu_telefone_pede_liberacao(uuid) FROM PUBLIC, anon, authenticated, service_role;
+REVOKE ALL ON FUNCTION public.brizu_sms_da_troca(uuid, text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.brizu_sms_da_troca(uuid, text) TO service_role;
 REVOKE ALL ON FUNCTION public.brizu_liberar_primeiro_email(uuid, text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.brizu_liberar_primeiro_email(uuid, text) TO service_role;
 

@@ -11,7 +11,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { supabase } from "@/integrations/supabase/client";
 import { buildAuthCallbackUrl } from "@/lib/infra/public-url";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
-import { liberarCredencial, NAO_CONFERIU } from "@/lib/conta/liberar-credencial";
+import { avisoDaLiberacao, liberarCredencial } from "@/lib/conta/liberar-credencial";
 import { saindoParaLoginExterno, type LoginExterno } from "@/lib/conta/volta-do-login-externo";
 
 const NOMES: Record<LoginExterno, string> = { google: "Google", apple: "Apple" };
@@ -36,7 +36,7 @@ export function LigarLoginExterno() {
     try {
       const { situacao } = await liberarCredencial("identidade", provedor);
       if (situacao === "confirmar") return setConfirmando(provedor);
-      if (situacao !== "pode") return setErro(NAO_CONFERIU);
+      if (situacao !== "pode") return setErro(avisoDaLiberacao(situacao));
       saindoParaLoginExterno(provedor, user.id);
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: provedor,
@@ -56,7 +56,8 @@ export function LigarLoginExterno() {
       <h3 className="text-sm font-semibold">Entrar também com Google ou Apple</h3>
       <p className="text-sm text-muted-foreground">
         Só serve o login com o mesmo e-mail desta conta, {user.email}. Se a Apple ocultar o seu
-        e-mail, continue entrando com o e-mail da conta.
+        e-mail, continue entrando com o e-mail da conta. Ainda não dá para trocar o e-mail da conta
+        nem desligar o Google ou a Apple por aqui.
       </p>
       <div className="flex flex-wrap gap-2">
         {faltam.map((p) => (

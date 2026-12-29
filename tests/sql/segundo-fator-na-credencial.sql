@@ -261,6 +261,38 @@ BEGIN
   IF private.brizu_sessao_provou_o_fator(v_id, v_s) THEN RAISE EXCEPTION 'ATAQUE: a sessão do suporte prova o fator'; END IF;
 END $$;
 
+-- ── o SMS: o envio pergunta antes de contar e de mandar ──────────────────────────────────
+DO $$
+DECLARE
+  v_id uuid := pg_temp.conta('sms3572@teste.invalid'); v_livre uuid := pg_temp.conta('semfator3572@teste.invalid', 'nenhum'); v_corte uuid := pg_temp.conta('corte3572@teste.invalid', 'nenhum');
+  v_s uuid; v_papel text; v_f text;
+BEGIN
+  v_s := pg_temp.entra(v_id, 'codigo_email');
+  PERFORM pg_temp.quer('ATAQUE: sem liberação', public.brizu_sms_da_troca(v_id, '5511911106666'), 'sem_liberacao');
+  PERFORM pg_temp.quer('ela libera', pg_temp.libera(v_id, v_s, 'telefone', '5511911101111'), 'liberada');
+  PERFORM pg_temp.quer('ATAQUE: o número dele, na vez dela', public.brizu_sms_da_troca(v_id, '5511911106666'), 'sem_liberacao');
+  PERFORM pg_temp.quer('o dela', public.brizu_sms_da_troca(v_id, '5511911101111'), 'pode');
+  PERFORM pg_temp.quer('ela pede o código', pg_temp.pede_sms(v_id, '5511911101111'), 'passou');
+  PERFORM pg_temp.quer('ATAQUE: repetir o número dela', public.brizu_sms_da_troca(v_id, '5511911101111'), 'ja_enviado');
+  PERFORM pg_temp.quer('ela reenvia', pg_temp.libera(v_id, v_s, 'telefone', '5511911101111'), 'liberada');
+  PERFORM pg_temp.quer('com a liberação nova, outro SMS', public.brizu_sms_da_troca(v_id, '5511911101111'), 'pode');
+  PERFORM pg_temp.quer('um só', public.brizu_sms_da_troca(v_id, '5511911101111'), 'ja_enviado');
+  PERFORM pg_temp.quer('ela confirma', pg_temp.confirma_sms(v_id, '5511911101111'), 'passou');
+  PERFORM pg_temp.quer('gasta a liberação, nada mais sai', public.brizu_sms_da_troca(v_id, '5511911101111'), 'sem_liberacao');
+  PERFORM pg_temp.libera(v_id, v_s, 'telefone', '5511911103333');
+  UPDATE private.brizu_liberacoes SET vale_ate = clock_timestamp() WHERE user_id = v_id AND tipo = 'telefone';
+  PERFORM pg_temp.quer('liberação vencida', public.brizu_sms_da_troca(v_id, '5511911103333'), 'sem_liberacao');
+  -- a mesma resposta do gatilho, para quem não pede liberação e para quem tem o corte por aparelho
+  PERFORM pg_temp.quer('conta sem segundo fator', public.brizu_sms_da_troca(v_livre, '5511911104444') || ' ' || pg_temp.pede_sms(v_livre, '5511911104444'), 'livre passou');
+  INSERT INTO private.brizu_contas_por_aparelho (user_id) VALUES (v_corte);
+  PERFORM pg_temp.quer('com o corte por aparelho', public.brizu_sms_da_troca(v_corte, '5511911105555'), 'sem_liberacao');
+  FOREACH v_papel IN ARRAY ARRAY['anon', 'authenticated', 'service_role', 'supabase_auth_admin'] LOOP
+    FOREACH v_f IN ARRAY ARRAY['public.brizu_sms_da_troca(uuid,text)', 'private.brizu_telefone_pede_liberacao(uuid)'] LOOP
+      IF has_function_privilege(v_papel, v_f, 'EXECUTE') <> (v_papel = 'service_role' AND v_f LIKE 'public.%') THEN RAISE EXCEPTION 'porta errada: % em %', v_papel, v_f; END IF;
+    END LOOP;
+  END LOOP;
+END $$;
+
 -- ── o segredo não fica em lugar nenhum ───────────────────────────────────────────────────
 DO $$
 DECLARE v_id uuid := gen_random_uuid();
@@ -351,6 +383,47 @@ BEGIN
   END LOOP;
   ALTER TABLE auth.users ENABLE TRIGGER ab_brizu_exige_liberacao;
   ALTER TABLE auth.users ENABLE TRIGGER zz_brizu_confere_o_segredo;
+END $$;
+
+-- ── o pedido do invasor que já estava em andamento quando o e-mail novo entrou ────────────
+-- o primeiro e-mail e o resgate, cada um sozinho; como contraprova, sem a espera de 30 segundos
+CREATE FUNCTION pg_temp.conclui(_caso text, _rotulo text) RETURNS uuid LANGUAGE plpgsql AS $f$
+DECLARE
+  v_conta uuid; v_seg text; v_r jsonb; v_link text := md5(_rotulo) || md5('l' || _rotulo); v_novo text := 'novo3572' || _rotulo || '@teste.invalid';
+BEGIN
+  IF _caso = 'primeiro e-mail' THEN
+    v_conta := gen_random_uuid();
+    INSERT INTO auth.users (id, email, email_confirmed_at, encrypted_password) VALUES (v_conta, 'wa_c3572' || _rotulo || '@dz23.local', now(), 'dela');
+    INSERT INTO private.brizu_pedidos_do_numero (user_id, acao, aparelho_hash, libera_em, liberacao_ate) VALUES (v_conta, 'email', 'h', now(), now() + interval '5 minutes');
+    v_seg := public.brizu_liberar_primeiro_email(v_conta, v_novo);
+    PERFORM pg_temp.quer(_rotulo || ': conclui', pg_temp.email(v_conta, v_novo, v_seg), 'passou');
+  ELSE
+    v_conta := pg_temp.conta('tomada3572' || _rotulo || '@teste.invalid');
+    INSERT INTO private.brizu_resgates (id, informado, estabelecimento, email_novo, contato, estado, user_id, libera_em, link_hash, link_expira)
+    VALUES (gen_random_uuid(), 'x', 'Prova', v_novo, '11987654321', 'liberado', v_conta, now() - interval '1 minute', v_link, now() + interval '1 hour');
+    v_r := public.brizu_abrir_conclusao_do_resgate(v_link);
+    PERFORM pg_temp.quer(_rotulo || ': conclui', pg_temp.email(v_conta, v_novo, v_r ->> 'segredo'), 'passou');
+    PERFORM pg_temp.quer(_rotulo || ': fecha', public.brizu_fechar_resgate((v_r ->> 'id')::uuid)::text, 'true');
+  END IF;
+  RETURN v_conta;
+END $f$;
+DO $$
+DECLARE
+  v_conta uuid; v_caso text; v_n int := 0; v_def text := pg_get_functiondef('private.brizu_acabou_de_concluir(uuid)'::regprocedure);
+BEGIN
+  FOREACH v_caso IN ARRAY ARRAY['primeiro e-mail', 'resgate'] LOOP
+    v_n := v_n + 1;
+    v_conta := pg_temp.conclui(v_caso, 'com' || v_n);
+    IF pg_temp.invasor(v_conta) ~ 'passou' THEN RAISE EXCEPTION '%, ATAQUE: passou o pedido que já estava em andamento', v_caso; END IF;
+    PERFORM pg_temp.quer(v_caso || ': a tela manda esperar', pg_temp.libera(v_conta, pg_temp.entra(v_conta), 'senha'), 'aguarde');
+    UPDATE private.brizu_liberacoes SET usada_em = usada_em - interval '31 seconds' WHERE user_id = v_conta;
+    PERFORM pg_temp.quer(v_caso || ': depois, troca a senha como sempre', pg_temp.senha(v_conta, 'outra-dela'), 'passou');
+
+    EXECUTE replace(v_def, 'SELECT EXISTS (', 'SELECT false AND EXISTS (');
+    v_conta := pg_temp.conclui(v_caso, 'sem' || v_n);
+    PERFORM pg_temp.quer(v_caso || ', contraprova: sem a espera, a senha dele entra', pg_temp.senha(v_conta, 'do-invasor'), 'passou');
+    EXECUTE v_def;
+  END LOOP;
 END $$;
 
 -- ── o que continua como era ──────────────────────────────────────────────────────────────

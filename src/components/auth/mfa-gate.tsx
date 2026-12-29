@@ -35,7 +35,7 @@ import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
 import { ConfirmarSegundoFator } from "@/components/auth/confirmar-segundo-fator";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
-import { liberarCredencial, NAO_CONFERIU } from "@/lib/conta/liberar-credencial";
+import { avisoDaLiberacao, liberarCredencial } from "@/lib/conta/liberar-credencial";
 
 type Estado =
   | { fase: "carregando" }
@@ -55,6 +55,13 @@ type Estado =
   | { fase: "cadastro"; qr: string; segredo: string; factorId: string }
   | { fase: "verificar"; factorId: string }
   | { fase: "erro"; mensagem: string };
+
+/** O segredo da liberação vai no nome, e o banco o tira antes de gravar. Conta sem segundo fator não recebe segredo. */
+const cadastrarAplicativo = (segredo?: string) =>
+  supabase.auth.mfa.enroll({
+    factorType: "totp",
+    ...(segredo && { friendlyName: `Aplicativo #${segredo}` }),
+  });
 
 export function MfaGate({ children }: { children: React.ReactNode }) {
   const [estado, setEstado] = useState<Estado>({ fase: "carregando" });
@@ -131,15 +138,11 @@ export function MfaGate({ children }: { children: React.ReactNode }) {
       setEstado(
         liberacao.situacao === "confirmar"
           ? { fase: "confirmar" }
-          : { fase: "erro", mensagem: NAO_CONFERIU },
+          : { fase: "erro", mensagem: avisoDaLiberacao(liberacao.situacao) },
       );
       return;
     }
-    const { data, error } = await supabase.auth.mfa.enroll({
-      factorType: "totp",
-      // o banco tira o segredo do nome antes de gravar
-      ...(liberacao.segredo && { friendlyName: `Aplicativo #${liberacao.segredo}` }),
-    });
+    const { data, error } = await cadastrarAplicativo(liberacao.segredo);
 
     if (error) {
       if (/already exists/i.test(error.message ?? "")) {
@@ -150,9 +153,13 @@ export function MfaGate({ children }: { children: React.ReactNode }) {
         for (const f of pendentes) {
           await supabase.auth.mfa.unenroll({ factorId: f.id });
         }
-        const { data: novo, error: erroNovo } = await supabase.auth.mfa.enroll({
-          factorType: "totp",
-        });
+        // a liberação vale uma vez: a segunda tentativa leva a dela
+        const outra = await liberarCredencial("aplicativo");
+        if (outra.situacao !== "pode") {
+          setEstado({ fase: "erro", mensagem: avisoDaLiberacao(outra.situacao) });
+          return;
+        }
+        const { data: novo, error: erroNovo } = await cadastrarAplicativo(outra.segredo);
         if (erroNovo || !novo) {
           setEstado({
             fase: "erro",

@@ -68,6 +68,11 @@ export const SH_PERMITIDOS = new Map([
     "tests/sql/resgate-concorrencia.sh",
     "ok: cancelar e trocar nunca passam os dois; duas confirmações juntas valem uma",
   ],
+  // a senha do invasor que já estava no Auth quando o e-mail novo entrou (20261124003572)
+  [
+    "tests/sql/conclusao-do-email-concorrencia.sh",
+    "ok: a senha que já estava em andamento é recusada depois do primeiro e-mail e do resgate",
+  ],
   // o pedido para entrar sem o aplicativo, e a senha, o e-mail ou o telefone no mesmo instante (20261124003538)
   [
     "tests/sql/saida-do-fator-concorrencia.sh",

@@ -48,7 +48,7 @@ const liberar = vi.hoisted(() =>
   ),
 );
 vi.mock("@/lib/conta/liberar-credencial", () => ({
-  NAO_CONFERIU: "não conferiu",
+  avisoDaLiberacao: (s: string) => (s === "aguarde" ? "aguarde" : "não conferiu"),
   liberarCredencial: liberar,
 }));
 vi.mock("@/components/auth/confirmar-segundo-fator", () => ({
@@ -288,11 +288,14 @@ describe("ligar o Google ou a Apple", () => {
     expect(m.entrarCom.mock.calls[0]![0]).toMatchObject({ provider: "google" });
   });
 
-  it("banco sem resposta: não sai da tela, e diz", async () => {
-    liberar.mockResolvedValueOnce({ situacao: "sem-resposta" });
+  it.each([
+    ["sem resposta do banco", "sem-resposta", "não conferiu"],
+    ["o e-mail acabou de ser concluído", "aguarde", "aguarde"],
+  ])("%s: não sai da tela, e diz", async (_n, situacao, aviso) => {
+    liberar.mockResolvedValueOnce({ situacao });
     render(<LigarLoginExterno />);
     clicar("Ligar Google");
-    expect((await screen.findByRole("alert")).textContent).toBe("não conferiu");
+    expect((await screen.findByRole("alert")).textContent).toBe(aviso);
     expect(m.entrarCom).not.toHaveBeenCalled();
   });
 
