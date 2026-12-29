@@ -2,6 +2,7 @@ import { z } from "zod";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { formaDoComunicado } from "@/lib/comum/comunicado";
 import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 
 const formaDoAviso = z.array(formaDoComunicado.omit({ tipo: true }));
 export type AvisoAoCliente = {
@@ -52,7 +53,7 @@ export async function lerAvisoAoCliente(slug: string | null): Promise<AvisoAoCli
     guardados.set(chave, { ate: Date.now() + VALIDADE_MS, aviso });
     return aviso;
   } catch (e) {
-    logger.warn("[aviso-ao-cliente] leitura falhou", { erro: (e as Error).message });
+    logger.warn("[aviso-ao-cliente] leitura falhou", { erro: resumoDoErro(e) });
     return NADA;
   }
 }

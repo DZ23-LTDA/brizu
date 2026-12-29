@@ -13,6 +13,7 @@ import { gerarLinkDoServidor } from "@/lib/conta/link-do-servidor.server";
 import { conteudoDoToken } from "@/lib/conta/login-recente";
 import { sendEmail } from "@/lib/email/send.server";
 import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { origemDoPedido } from "@/lib/plataforma/origem-do-pedido.server";
 
 type Admin = SupabaseClient<Database>;
@@ -68,7 +69,9 @@ export async function abrirSuporte(
   });
   const feito = preparo as { id?: string; email?: string } | null;
   if (error || !feito?.id || !feito.email) {
-    logger.warn("[suporte] entrada recusada", { causa: error?.message ?? "sem resposta" });
+    logger.warn("[suporte] entrada recusada", {
+      causa: error ? resumoDoErro(error) : "sem resposta",
+    });
     throw new Error(mensagemDaRecusa(error?.message));
   }
 

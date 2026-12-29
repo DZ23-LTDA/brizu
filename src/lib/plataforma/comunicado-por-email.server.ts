@@ -15,6 +15,7 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { escapeHtml, layoutDoEmail } from "@/lib/email/layout";
 import { sendEmail } from "@/lib/email/send.server";
 import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { nomeDoFuso } from "@/lib/loja/fuso-da-loja";
 import { EMAILS_POR_MINUTO } from "@/lib/plataforma/comunicado-formulario";
 
@@ -176,7 +177,7 @@ async function enviarPagina(
         },
         (erro: unknown) => {
           // um item com problema não segura os outros; volta quando a reserva vencer
-          logger.error("[comunicado-email] item falhou", { erro: (erro as Error).message });
+          logger.error("[comunicado-email] item falhou", { erro: resumoDoErro(erro) });
           resumo.depois++;
         },
       ),

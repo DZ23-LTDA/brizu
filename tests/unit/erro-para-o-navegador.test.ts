@@ -102,7 +102,8 @@ describe("erro de server function na resposta de rede", () => {
   it("o original fica no log do servidor, sem o dado da pessoa", async () => {
     await pelaRede(doBanco);
     expect(registrado()).toContain("clients_shop_fone_nacional_uniq");
-    expect(registrado()).toContain("Key (phone)=(•••)");
+    // o middleware esconde o valor e o registrador, que limpa de novo, escreve a marca dele
+    expect(registrado()).toContain("Key (phone)=([valor])");
     expect(registrado()).not.toContain(FONE);
     expect(registrado()).not.toContain(EMAIL);
   });

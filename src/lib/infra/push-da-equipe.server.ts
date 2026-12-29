@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import type { PushPayload } from "@/lib/infra/push.server";
 import { corpoDoPush, TITULO_DO_PUSH_DA_EQUIPE as TITULO } from "@/lib/infra/titulos-de-push";
 import { textoDoRamo } from "@/lib/loja/ramos";
@@ -271,7 +272,7 @@ export async function avisarChegadaDoCliente(chegada: {
     await sendPushToUser(conta, escreve(doRamo(TITULO.arrived)), lojaId);
   } catch (erro) {
     logger.warn("[push] aviso de chegada não saiu", {
-      motivo: erro instanceof Error ? erro.message : "erro",
+      motivo: resumoDoErro(erro),
     });
   }
 }

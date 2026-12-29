@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { RamosDaTelaProvider } from "@/hooks/use-texto-do-ramo";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
@@ -90,3 +91,30 @@ it("diz por que não há transcrição só quando não há", () => {
   montar(true);
   expect(screen.queryByText(/Sem transcrição/)).toBeNull();
 });
+
+const PESSOAS = [
+  ["barbearia", "cliente"],
+  ["clinica", "paciente"],
+  ["academia", "aluno"],
+] as const;
+it.each(PESSOAS)(
+  "o tocador e o áudio não entregue usam a palavra do ramo (%s)",
+  async (ramo, pessoa) => {
+    const comRamo = () =>
+      render(
+        <RamosDaTelaProvider value={[ramo]}>
+          <AudioRecebido shopId="l" conversationId="c" messageId="m" transcrito={false} />
+        </RamosDaTelaProvider>,
+      );
+    comRamo();
+    fireEvent.click(screen.getByRole("button", { name: "Ouvir áudio" }));
+    expect(await screen.findByLabelText(`Áudio do ${pessoa}`)).toBeTruthy();
+    cleanup();
+    buscar.mockResolvedValue({ situacao: "nao_entregue" });
+    comRamo();
+    fireEvent.click(screen.getByRole("button", { name: "Ouvir áudio" }));
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      `peça ao ${pessoa} para mandar de novo`,
+    );
+  },
+);

@@ -7,8 +7,6 @@ import { buscarMidiaRecebida } from "@/lib/atendimento/midia-recebida.functions"
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
-const AUDIO_NAO_ENTREGUE =
-  "O WhatsApp não entregou este áudio: ele pode ter expirado ou sido apagado. Se não abrir numa nova tentativa, peça ao cliente para mandar de novo.";
 const AUDIO_INDISPONIVEL =
   "Não foi possível buscar este áudio. Ouça no WhatsApp do estabelecimento.";
 
@@ -55,7 +53,14 @@ export function AudioRecebido({
       if (!naTela.current) return;
       if (audio.situacao !== "aberta") {
         if (audio.situacao !== "nao_entregue") setErro(AUDIO_INDISPONIVEL);
-        else setErro(enviado ? "Este áudio não está mais disponível." : AUDIO_NAO_ENTREGUE);
+        else
+          setErro(
+            enviado
+              ? "Este áudio não está mais disponível."
+              : doRamo(
+                  "O WhatsApp não entregou este áudio: ele pode ter expirado ou sido apagado. Se não abrir numa nova tentativa, peça ao cliente para mandar de novo.",
+                ),
+          );
         return;
       }
       const bytes = Uint8Array.from(atob(audio.base64), (c) => c.charCodeAt(0));

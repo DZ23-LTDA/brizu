@@ -14,6 +14,7 @@ import { MOTIVO_ENVIO_BLOQUEADO } from "@/lib/atendimento/portao-do-envio.server
 import { paraEnvioWhatsApp } from "@/lib/comum/phone";
 import { origemDoSite } from "@/lib/config/publico";
 import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { enderecoDoRetorno } from "@/lib/link-de-agendamento";
 import { CAMPANHA_ENVIOS_POR_MINUTO } from "@/lib/realtime/campanha-whatsapp.server";
 import { OutboxDeliveryUncertainError } from "@/lib/realtime/delivery-uncertain.server";
@@ -124,7 +125,7 @@ export async function enviarConvitesDeRetorno() {
         try {
           desfecho = await enviarUm(convite, hub);
         } catch (erro) {
-          logger.error("[convite-de-retorno] item falhou", { erro: (erro as Error).message });
+          logger.error("[convite-de-retorno] item falhou", { erro: resumoDoErro(erro) });
         }
       }
       if (desfecho === "pare") {

@@ -73,7 +73,8 @@ export const Route = createFileRoute("/api/public/hooks/platform-cleanup")({
           .lt("created_at", cutoffIdem)
           .lt("expires_at", now)
           .not("response_status", "is", null);
-        if (e1) logger.warn("[platform-cleanup] idempotency cleanup failed", { error: e1.message });
+        if (e1)
+          logger.warn("[platform-cleanup] idempotency cleanup failed", { error: resumoDoErro(e1) });
 
         // 2) Provider events já processados (raw auditado retido 90 dias).
         const { count: evts, error: c2 } = await supabaseAdmin
@@ -87,7 +88,9 @@ export const Route = createFileRoute("/api/public/hooks/platform-cleanup")({
           .in("processing_status", ["processed", "skipped"])
           .lt("received_at", cutoffEvts);
         if (e2)
-          logger.warn("[platform-cleanup] provider events cleanup failed", { error: e2.message });
+          logger.warn("[platform-cleanup] provider events cleanup failed", {
+            error: resumoDoErro(e2),
+          });
 
         // 3) Audit logs de WhatsApp antigos.
         const { count: wal, error: c3 } = await supabaseAdmin
@@ -99,7 +102,9 @@ export const Route = createFileRoute("/api/public/hooks/platform-cleanup")({
           .delete()
           .lt("created_at", cutoffWal);
         if (e3)
-          logger.warn("[platform-cleanup] whatsapp audit cleanup failed", { error: e3.message });
+          logger.warn("[platform-cleanup] whatsapp audit cleanup failed", {
+            error: resumoDoErro(e3),
+          });
 
         // 4) Registros técnicos das mensagens: 30 dias.
         const cutoffLogs = daysAgo(30);
@@ -113,7 +118,7 @@ export const Route = createFileRoute("/api/public/hooks/platform-cleanup")({
           .lt("created_at", cutoffLogs);
         if (e4)
           logger.warn("[platform-cleanup] whatsapp message logs cleanup failed", {
-            error: e4.message,
+            error: resumoDoErro(e4),
           });
 
         // 5) Consumo de IA: 13 meses, que chegam a 397 dias, com folga.
@@ -128,7 +133,9 @@ export const Route = createFileRoute("/api/public/hooks/platform-cleanup")({
           .lt("created_at", cutoffUso);
         const falhaDoUso = c7 ?? e7;
         if (falhaDoUso)
-          logger.warn("[platform-cleanup] ai usage cleanup failed", { error: falhaDoUso.message });
+          logger.warn("[platform-cleanup] ai usage cleanup failed", {
+            error: resumoDoErro(falhaDoUso),
+          });
 
         // 6) Conversas: 12 meses contados de cada mensagem. Lotes até acabar, com teto por rodada.
         let mensagensVencidas = 0;
@@ -156,7 +163,9 @@ export const Route = createFileRoute("/api/public/hooks/platform-cleanup")({
         if (restaram)
           logger.warn("[platform-cleanup] conversation retention backlog left for next run");
         if (e5)
-          logger.warn("[platform-cleanup] conversation retention failed", { error: e5.message });
+          logger.warn("[platform-cleanup] conversation retention failed", {
+            error: resumoDoErro(e5),
+          });
 
         // telefone e texto dos envios que falharam há mais de 7 dias
         const { error: e6 } = await supabaseAdmin.rpc(
@@ -173,7 +182,7 @@ export const Route = createFileRoute("/api/public/hooks/platform-cleanup")({
           () => true,
           (e: unknown) => {
             logger.error("[platform-cleanup] ai spend alert failed", {
-              error: e instanceof Error ? e.message : String(e),
+              error: resumoDoErro(e),
             });
             return false;
           },

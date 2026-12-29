@@ -9,6 +9,7 @@ import {
   requireSupabaseAuthOuSuporte,
 } from "@/integrations/supabase/auth-middleware";
 import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
 const NAO_LEU = "Não foi possível ver os acessos do suporte agora. Tente de novo.";
@@ -93,7 +94,9 @@ export const suportesDaMinhaConta = createServerFn({ method: "GET" })
       _quem: context.userId,
     });
     if (error || !data) {
-      logger.error("[suporte] acessos não lidos", { causa: error?.message });
+      logger.error("[suporte] acessos não lidos", {
+        causa: error ? resumoDoErro(error) : "sem resposta",
+      });
       throw new Error(NAO_LEU);
     }
     return data;
@@ -109,7 +112,9 @@ export const encerrarSuporteDaMinhaConta = createServerFn({ method: "POST" })
       _quem: context.userId,
     });
     if (error || encerrou === null) {
-      logger.error("[suporte] acesso não encerrado", { causa: error?.message });
+      logger.error("[suporte] acesso não encerrado", {
+        causa: error ? resumoDoErro(error) : "sem resposta",
+      });
       throw new Error(NAO_ENCERROU);
     }
     // já tinha terminado: o que a pessoa queria está feito

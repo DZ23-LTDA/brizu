@@ -7,6 +7,7 @@ import { aiChat } from "@/lib/sofia/ai/ai-router.server";
 import { formatDateLocal } from "@/lib/comum/datetime";
 import { primeiroNomeAoProvedor, semIdentidade } from "@/lib/sofia/sofia-apresentacao";
 import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { recusaDaAnalise } from "@/lib/sofia/teto-da-ia.server";
 import { lerFusoDaLoja } from "@/lib/loja/fuso-da-loja.server";
 import { conversaDaLoja } from "@/lib/atendimento/whatsapp-conversa-da-loja";
@@ -226,7 +227,7 @@ Critérios:
         .eq("ai_last_analyzed_at", marcadaEm);
       if (erroDaVolta)
         logger.warn("[contact-ai] não devolveu a marca da análise recusada", {
-          error: erroDaVolta.message,
+          error: resumoDoErro(erroDaVolta),
         });
       return { ok: false, skipped: "limite" as const, aviso };
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { origemDoSite } from "@/lib/config/publico";
 import { assertDonaDaLoja } from "@/lib/conta/auth-api.server";
@@ -102,29 +102,50 @@ describe("AI_USAGE_STATUS — o registro de uso de IA fala a língua do banco", 
    * era recusado (CHECK aceita ok|error) e o controle de consumo de IA ficava
    * cego justamente no caminho feliz.
    */
-  it("o tipo de status do logUsage só admite valores aceitos pela CHECK", () => {
-    const src = read("src/lib/sofia/sofia-content.server.ts");
-    expect(src).toMatch(/status:\s*"ok"\s*\|\s*"error";/);
-    expect(src).not.toMatch(/status:\s*"success"\s*\|/);
+  const REGISTRO = "src/lib/sofia/registro-de-uso-de-ia.server.ts";
+
+  it("o tipo de status do registro de uso só admite valores aceitos pela CHECK", () => {
+    // vale a última definição da regra, na ordem das migrações
+    const regras = readdirSync("supabase/migrations")
+      .filter((f) => f.endsWith(".sql"))
+      .sort()
+      .flatMap((f) => [
+        ...read(`supabase/migrations/${f}`).matchAll(
+          /ai_usage_logs_status_check\s+CHECK\s*\(([^;]+)/g,
+        ),
+      ]);
+    const noBanco = [...regras.at(-1)![1]!.matchAll(/'(\w+)'/g)].map((m) => m[1]).sort();
+    const tipo = /status:\s*("\w+"(?:\s*\|\s*"\w+")*);/.exec(read(REGISTRO))![1]!;
+    expect([...tipo.matchAll(/"(\w+)"/g)].map((m) => m[1]).sort()).toEqual(noBanco);
+    expect(noBanco).toEqual(["error", "ok"]);
   });
 
   it("a capa do blog registra o erro sem o texto do provedor", () => {
     const src = read("src/lib/sofia/sofia-content.server.ts");
     const geracao = src.slice(src.indexOf("Images API"), src.indexOf("Default editorial local"));
-    expect(geracao).toContain("error: tipoDoErro(e)");
-    expect(geracao).not.toMatch(/\.text\(\)|\be\.message\b|String\(e\)/);
+    // o que vai para error_message: o tipo do erro, o código HTTP ou um motivo fixo, escrito aqui no código
+    const seguro = /^(tipoDoErro\(e\)|`http_\$\{\w+\.status\}`|"[a-z_]+")$/;
+    const motivos = [...geracao.matchAll(/openaiFailReason = ([^;]+);/g)].map((m) => m[1]!);
+    const gravados = [...geracao.matchAll(/errorMessage: ([^\n]+),/g)].map((m) => m[1]!);
+    expect(gravados).toContain("tipoDoErro(e)");
+    expect(motivos.length).toBeGreaterThan(0);
+    expect(
+      [...motivos, ...gravados.filter((g) => g !== "openaiFailReason")].filter(
+        (v) => !seguro.test(v),
+      ),
+    ).toEqual([]);
+    expect(geracao).not.toMatch(/\.text\(\)|\.message\b(?!\?\.images)|String\(/);
   });
 
   it("nenhuma escrita em ai_usage_logs usa 'success' ou 'blocked'", () => {
+    expect(read(REGISTRO)).toContain('from("ai_usage_logs")');
+    expect(read(REGISTRO)).not.toMatch(/status: "(success|blocked)"/);
+    // quem gera o uso não grava direto na tabela: passa pelo registro, cujo tipo só aceita ok ou error
     for (const arquivo of [
       "src/lib/sofia/sofia-content.server.ts",
       "src/routes/api/sofia/chat.ts",
     ]) {
-      const src = read(arquivo);
-      const i = src.indexOf('from("ai_usage_logs")');
-      if (i === -1) continue;
-      const bloco = src.slice(i, src.indexOf("});", i));
-      expect(bloco, arquivo).not.toMatch(/status: "(success|blocked)"/);
+      expect(read(arquivo), arquivo).not.toContain('from("ai_usage_logs")');
     }
   });
 });

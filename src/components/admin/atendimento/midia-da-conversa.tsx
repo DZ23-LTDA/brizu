@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { buscarMidiaRecebida } from "@/lib/atendimento/midia-recebida.functions";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import type { Message } from "./types";
 
 type Estado =
@@ -59,6 +60,7 @@ export function MidiaDaConversa({
   conversationId: string;
   mensagem: Pick<Message, "id" | "media_type" | "body" | "direction">;
 }) {
+  const doRamo = useTextoDoRamo();
   const buscar = useServerFn(buscarMidiaRecebida);
   const [estado, setEstado] = useState<Estado>({ fase: "parado" });
   const [ampliada, setAmpliada] = useState(false);
@@ -72,7 +74,7 @@ export function MidiaDaConversa({
   const ehFoto = mensagem.media_type === "image" || mensagem.media_type === "sticker";
   const nome = nomeDoPdf(mensagem.body);
   const naoMostramos = doCliente
-    ? "Não conseguimos mostrar este arquivo. Peça para o cliente enviar de outro jeito."
+    ? doRamo("Não conseguimos mostrar este arquivo. Peça para o cliente enviar de outro jeito.")
     : "Não conseguimos mostrar este arquivo. Veja no WhatsApp do estabelecimento.";
 
   useEffect(() => {
@@ -146,7 +148,7 @@ export function MidiaDaConversa({
 
   const naoAbriu = () => setEstado({ fase: "falhou", aviso: naoMostramos, repetir: false });
   const qual = mensagem.media_type === "sticker" ? "Figurinha" : "Foto";
-  const legenda = `${qual} ${doCliente ? "do cliente" : "enviada"}`;
+  const legenda = `${qual} ${doCliente ? doRamo("do cliente") : "enviada"}`;
 
   let dentro;
   if (estado.fase === "aberta" && estado.tipo === "foto") {
@@ -186,7 +188,7 @@ export function MidiaDaConversa({
         playsInline
         src={estado.endereco}
         onError={naoAbriu}
-        aria-label={doCliente ? "Vídeo do cliente" : "Vídeo enviado"}
+        aria-label={doCliente ? doRamo("Vídeo do cliente") : "Vídeo enviado"}
         className="max-h-80 w-72 max-w-full rounded-lg bg-black"
       />
     );

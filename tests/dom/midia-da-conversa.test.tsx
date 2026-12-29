@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { RamosDaTelaProvider } from "@/hooks/use-texto-do-ramo";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -190,4 +191,33 @@ describe("o texto do balão", () => {
   ])("%s (%s)", (body, media_type, arquivo, texto) => {
     expect(conteudoDaMensagem({ body, media_type })).toEqual({ arquivo, texto });
   });
+});
+
+const PESSOAS = [
+  ["barbearia", "cliente"],
+  ["clinica", "paciente"],
+  ["academia", "aluno"],
+] as const;
+it.each(PESSOAS)("foto, vídeo e aviso usam a palavra do ramo (%s)", async (ramo, pessoa) => {
+  const comRamo = (mensagem: Msg) =>
+    render(
+      <RamosDaTelaProvider value={[ramo]}>
+        <MidiaDaConversa shopId="l" conversationId="c" mensagem={mensagem} />
+      </RamosDaTelaProvider>,
+    );
+  comRamo(foto);
+  act(() => avistar.at(-1)!(true));
+  expect(await screen.findByRole("button", { name: `Ampliar: foto do ${pessoa}` })).toBeTruthy();
+  cleanup();
+  buscar.mockResolvedValue(aberta("video", "video/mp4"));
+  comRamo(video);
+  fireEvent.click(screen.getByRole("button", { name: "Ver vídeo" }));
+  expect(await screen.findByLabelText(`Vídeo do ${pessoa}`)).toBeTruthy();
+  cleanup();
+  buscar.mockResolvedValue({ situacao: "nao_mostramos" });
+  comRamo(pdf);
+  fireEvent.click(screen.getByRole("button", { name: "Baixar PDF" }));
+  expect(
+    await screen.findByText(new RegExp(`Peça para o ${pessoa} enviar de outro jeito`)),
+  ).toBeTruthy();
 });

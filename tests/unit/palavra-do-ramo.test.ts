@@ -121,6 +121,7 @@ describe("a palavra de quem é atendido", () => {
 /** Cada exceção guarda a marca dos seus textos: um texto novo, trocado ou retirado nela também reprova. */
 const RECUSA = "recusa e erro continuam dizendo cliente";
 const EXCECOES: Record<string, [marca: string, motivo: string]> = {
+  "src/components/lgpd/corrigir-pelo-pedido.tsx": ["a60b85d4", "pedido da LGPD: texto legal"],
   "src/components/comunicados/formulario-do-comunicado.tsx": [
     "fc996da3",
     "tela da plataforma: comunicado aos estabelecimentos",
@@ -147,7 +148,7 @@ const EXCECOES: Record<string, [marca: string, motivo: string]> = {
     "23a06e31",
     "título da aba, montado antes de o ramo ser lido",
   ],
-  "src/routes/_authenticated/admin/pedidos-lgpd.tsx": ["fad70690", "pedido da LGPD: texto legal"],
+  "src/routes/_authenticated/admin/pedidos-lgpd.tsx": ["2146d0ff", "pedido da LGPD: texto legal"],
   "src/components/sofia/previa-whatsapp.tsx": ["885eab92", RECUSA],
   "src/components/agenda/contestacoes-de-pagamento.tsx": [
     "6727ed50",

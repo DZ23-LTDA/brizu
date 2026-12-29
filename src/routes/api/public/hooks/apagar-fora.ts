@@ -12,6 +12,7 @@
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
@@ -42,7 +43,7 @@ export const Route = createFileRoute("/api/public/hooks/apagar-fora")({
           avisos = await avisarGestaoDasSaidas();
         } catch (erro) {
           logger.warn("[saida-da-equipe] avisos não conferidos", {
-            erro: erro instanceof Error ? erro.message : "desconhecido",
+            erro: resumoDoErro(erro),
           });
         }
         const avisosOk = avisos !== null && avisos.falhas === 0;
@@ -57,7 +58,7 @@ export const Route = createFileRoute("/api/public/hooks/apagar-fora")({
           );
         } catch (erro) {
           logger.warn("[apagar-fora] falhou", {
-            erro: erro instanceof Error ? erro.message : "desconhecido",
+            erro: resumoDoErro(erro),
           });
           return Response.json({ ok: false }, { status: 503 });
         }

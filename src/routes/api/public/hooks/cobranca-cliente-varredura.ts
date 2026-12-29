@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
 /**
@@ -23,13 +24,13 @@ export const Route = createFileRoute("/api/public/hooks/cobranca-cliente-varredu
             import("@/lib/plataforma/comunicado-por-email.server")
               .then((m) => m.enviarComunicadosPendentes())
               .catch((e: unknown) => {
-                logger.error("[comunicado-email] rotina falhou", { erro: (e as Error).message });
+                logger.error("[comunicado-email] rotina falhou", { erro: resumoDoErro(e) });
                 return null;
               }),
             import("@/lib/atendimento/convite-de-retorno.server")
               .then((m) => m.enviarConvitesDeRetorno())
               .catch((e: unknown) => {
-                logger.error("[convite-de-retorno] rotina falhou", { erro: (e as Error).message });
+                logger.error("[convite-de-retorno] rotina falhou", { erro: resumoDoErro(e) });
                 return null;
               }),
           ]);
@@ -48,7 +49,7 @@ export const Route = createFileRoute("/api/public/hooks/cobranca-cliente-varredu
           import("@/lib/financeiro/comprovante-por-email.server")
             .then((m) => m.enviarComprovantesPendentes())
             .catch((e: unknown) => {
-              logger.error("[comprovante-email] rotina falhou", { erro: (e as Error).message });
+              logger.error("[comprovante-email] rotina falhou", { erro: resumoDoErro(e) });
               return null;
             });
         try {
@@ -65,7 +66,7 @@ export const Route = createFileRoute("/api/public/hooks/cobranca-cliente-varredu
             ...avisos,
           });
         } catch (e) {
-          logger.error("[cobranca-varredura] falhou", { erro: (e as Error).message });
+          logger.error("[cobranca-varredura] falhou", { erro: resumoDoErro(e) });
           await enviarComprovantes();
           await enviarAvisos();
           return Response.json({ ok: false }, { status: 500 });
