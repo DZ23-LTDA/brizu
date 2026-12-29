@@ -275,6 +275,18 @@ async function pedeConferencia(
   return data === true;
 }
 
+/** Apagada para todos: falha de leitura é erro (a Evolution reenvia), nunca "não foi apagada". */
+async function jaApagada(admin: AdminClient, shopId: string, externalId: string) {
+  const { data, error } = await admin
+    .from("whatsapp_messages")
+    .select("apagada_em")
+    .eq("shop_id", shopId)
+    .eq("external_id", externalId)
+    .maybeSingle();
+  if (error) throw new Error("apagamento não conferido");
+  return !!data?.apagada_em;
+}
+
 async function processMessagesUpsert(
   admin: AdminClient,
   shopId: string,
@@ -305,6 +317,9 @@ async function processMessagesUpsert(
       provas.add(candidate);
       continue;
     }
+    // a apagada não é a última do lote: senão a anterior ficava sem resposta
+    const id = candidate.key?.id;
+    if (id && (await jaApagada(admin, shopId, id))) continue;
     if (candidatePhone) lastInboundByPhone.set(candidatePhone, candidate);
   }
 
@@ -321,7 +336,8 @@ async function processMessagesUpsert(
       throw new InvalidEvolutionWebhookPayloadError("inbound_message_external_id_required");
     }
 
-    let preview = (body ?? "[mídia]").slice(0, 120);
+    // reentrega, ou o aviso passou na frente: nada dela volta, nem o áudio vai ao provedor
+    if (externalId && (await jaApagada(admin, shopId, externalId))) continue;
 
     const { data: conv, error: convErr } = await admin
       .from("whatsapp_conversations")
@@ -330,7 +346,6 @@ async function processMessagesUpsert(
           shop_id: shopId,
           phone,
           contact_name: contactName || undefined,
-          last_message_preview: preview,
           last_message_at: new Date().toISOString(),
         },
         { onConflict: "shop_id,phone" },
@@ -364,15 +379,7 @@ async function processMessagesUpsert(
             shopId,
             userId: null,
           });
-          if (transcript) {
-            body = `🎙️ ${transcript}`;
-            preview = body.slice(0, 120);
-            const { error } = await admin
-              .from("whatsapp_conversations")
-              .update({ last_message_preview: preview })
-              .eq("id", conv.id);
-            if (error) logger.warn("[evolution-webhook] prévia do áudio não atualizada");
-          }
+          if (transcript) body = `🎙️ ${transcript}`;
         }
       } catch (e) {
         logger.error("[evolution-webhook] stt falhou", e);
@@ -578,13 +585,54 @@ async function processConnectionUpdate(shopId: string, payload: unknown) {
 }
 
 /** "Apagar para todos": o conteúdo sai também daqui. Falha devolve 500, e a Evolution reenvia. */
+async function marcarApagada(admin: AdminClient, shopId: string, externalId: string) {
+  const { data, error } = await admin.rpc(
+    "brizu_apagar_mensagem_para_todos" as never,
+    { _shop_id: shopId, _external_id: externalId } as never,
+  );
+  if (error) throw new Error("apagar para todos não concluído");
+  return data as unknown as number | null;
+}
+
+/**
+ * O aviso chegou antes da mensagem (ela ainda está sendo transcrita, ou vai ser reentregue): guarda o lugar dela, sem
+ * conteúdo, e marca pela mesma rotina. A chave (shop_id, external_id) impede o texto de entrar depois.
+ */
+async function guardarOLugar(
+  admin: AdminClient,
+  shopId: string,
+  externalId: string,
+  chave: MessageKey,
+) {
+  const phone = extractPhone(chave);
+  if (!phone) {
+    logger.warn("[evolution-webhook] apagamento sem número: lugar não guardado", { shopId });
+    return;
+  }
+  // contato novo também: o aviso pode passar na frente da primeira mensagem
+  const { data: conv, error: semConversa } = await admin
+    .from("whatsapp_conversations")
+    .upsert({ shop_id: shopId, phone }, { onConflict: "shop_id,phone" })
+    .select("id")
+    .single();
+  if (semConversa || !conv) throw new Error("apagar para todos não concluído");
+  const { error } = await admin.from("whatsapp_messages").insert({
+    conversation_id: conv.id,
+    shop_id: shopId,
+    direction: chave.fromMe ? "outbound" : "inbound",
+    external_id: externalId,
+    status: chave.fromMe ? "sent" : "delivered",
+  });
+  // 23505: a mensagem entrou nesse meio-tempo, e a rotina a alcança agora
+  if (error && error.code !== "23505") throw new Error("apagar para todos não concluído");
+  await marcarApagada(admin, shopId, externalId);
+}
+
 async function processMessagesDelete(admin: AdminClient, shopId: string, payload: unknown) {
   // na Evolution v2 a chave da mensagem vem solta em data ({ id, remoteJid, fromMe })
-  const list = (Array.isArray(payload) ? payload : [payload]) as Array<{
-    id?: unknown;
-    keyId?: unknown;
-    key?: { id?: unknown };
-  } | null>;
+  const list = (Array.isArray(payload) ? payload : [payload]) as Array<
+    (Omit<MessageKey, "id"> & { id?: unknown; keyId?: unknown; key?: MessageKey }) | null
+  >;
   for (const item of list) {
     const externalId = item?.key?.id ?? item?.keyId ?? item?.id;
     if (typeof externalId !== "string" || !externalId) {
@@ -592,11 +640,8 @@ async function processMessagesDelete(admin: AdminClient, shopId: string, payload
       logger.warn("[evolution-webhook] messages.delete sem id da mensagem", { shopId });
       continue;
     }
-    const { error } = await admin.rpc(
-      "brizu_apagar_mensagem_para_todos" as never,
-      { _shop_id: shopId, _external_id: externalId } as never,
-    );
-    if (error) throw new Error("apagar para todos não concluído");
+    if ((await marcarApagada(admin, shopId, externalId)) === 0)
+      await guardarOLugar(admin, shopId, externalId, (item!.key ?? item) as MessageKey);
   }
 }
 

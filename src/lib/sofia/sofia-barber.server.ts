@@ -114,6 +114,9 @@ function stripAudioPrefix(text: string): string {
   return text.replace(/^🎙️\s*/u, "").trim();
 }
 
+/** Fora dos pulos terminais: a fila tenta de novo. */
+const PULO_APAGAMENTO_NAO_CONFERIDO = "apagamento_nao_conferido";
+
 export async function sofiaBarberReply(
   shopId: string,
   conversationId: string,
@@ -197,18 +200,33 @@ export async function sofiaBarberReply(
     const reserva = await reservarEnvio();
     return reserva === "reservado" ? null : { ok: false, skipped: puloDaReserva(reserva) };
   };
-  // a reconferência logo antes de cada POST (texto e áudio): a reserva ainda é
-  // desta tentativa? Uma espera longa no portão do envio ou na conferência da
-  // instância não deixa sair uma resposta que outra tentativa já mandou para a
-  // equipe conferir (ou que outro worker assumiu)
-  const antesDoPost = reservarEnvio
-    ? async (): Promise<string | null> => {
-        const reserva = await reservarEnvio();
-        return reserva === "reservado" ? null : puloDaReserva(reserva);
-      }
-    : undefined;
+  // a mensagem que este item responde (definida depois de ler o histórico)
+  let entradaId: string | null = null;
+  // logo antes de cada POST (texto e áudio): a mensagem continua lá (apagada enquanto o modelo escrevia, a resposta não
+  // sai; a que confirma uma ação já feita sai assim mesmo) e a reserva ainda é desta tentativa: uma espera longa no portão
+  // do envio não deixa sair uma resposta que outra tentativa já mandou para a equipe conferir (ou que outro worker assumiu)
+  const antesDoPost = async (): Promise<string | null> => {
+    if (entradaId && !agiuNoPrazo) {
+      const { data: entrada, error } = await supabaseAdmin
+        .from("whatsapp_messages")
+        .select("apagada_em")
+        .eq("shop_id", shopId)
+        .eq("id", entradaId)
+        .maybeSingle();
+      if (error) return PULO_APAGAMENTO_NAO_CONFERIDO;
+      if (entrada?.apagada_em) return "mensagem_apagada";
+    }
+    if (!reservarEnvio) return null;
+    const reserva = await reservarEnvio();
+    return reserva === "reservado" ? null : puloDaReserva(reserva);
+  };
+  /** O POST foi recusado na última conferência: a resposta inteira para aqui. */
   const perdeuReserva = (envio: { sent: boolean; skipped?: string }): boolean =>
-    !envio.sent && envio.skipped !== undefined && PULOS_DA_RESERVA.has(envio.skipped);
+    !envio.sent &&
+    envio.skipped !== undefined &&
+    (PULOS_DA_RESERVA.has(envio.skipped) ||
+      envio.skipped === "mensagem_apagada" ||
+      envio.skipped === PULO_APAGAMENTO_NAO_CONFERIDO);
   // Provedor de IA agora resolvido pelo router central (OpenAI primário + fallbacks).
 
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -329,6 +347,8 @@ export async function sofiaBarberReply(
     .from("whatsapp_messages")
     .select("id, direction, body, media_type, external_id, created_at")
     .eq("conversation_id", conversationId)
+    // apagada para todos: nem o texto nem o áudio dela vão ao provedor
+    .is("apagada_em", null)
     .order("created_at", { ascending: false })
     // desempate igual ao da RPC ((created_at, id)): a mesma "mais recente"
     .order("id", { ascending: false })
@@ -362,6 +382,7 @@ export async function sofiaBarberReply(
   // núcleo também faz isso para consumidores como o DZ23 Beleza. Assim, o
   // contrato áudio→áudio não depende de duplicar o pipeline em cada produto.
   const latestInbound = msgs[msgs.length - 1];
+  entradaId = latestInbound?.id ?? null;
   // O item da fila atende UMA mensagem. Se já chegou outra mais nova, o item
   // dela responde a conversa inteira: este termina sem responder (nem reservar
   // em nome de uma mensagem que não é a dele).
@@ -397,11 +418,17 @@ export async function sofiaBarberReply(
       );
       if (transcript) {
         latestInbound.body = `🎙️ ${transcript}`;
-        await supabaseAdmin
+        const { data: gravada, error: semGravar } = await supabaseAdmin
           .from("whatsapp_messages")
           .update({ body: latestInbound.body })
           .eq("conversation_id", conversationId)
-          .eq("external_id", latestInbound.external_id);
+          .eq("external_id", latestInbound.external_id)
+          // apagada enquanto o áudio era ouvido: nem volta ao banco, nem segue para o modelo
+          .is("apagada_em", null)
+          .select("id");
+        // sem a resposta do banco não se sabe se foi apagada: a fila tenta de novo
+        if (semGravar) return { ok: false, skipped: PULO_APAGAMENTO_NAO_CONFERIDO };
+        if (gravada?.length === 0) return { ok: false, skipped: "mensagem_apagada" };
       }
     } catch (e) {
       logger.warn("[sofia] transcrição de áudio falhou", e);

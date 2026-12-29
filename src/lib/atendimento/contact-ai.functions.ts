@@ -112,6 +112,16 @@ export const analyzeContactAI = createServerFn({ method: "POST" })
       }
     }
 
+    // quantas já foram apagadas na conversa, contadas antes de ler as mensagens (o horário não diz a ordem do commit)
+    const contarApagadas = () =>
+      supabase
+        .from("whatsapp_messages")
+        .select("apagada_em", { count: "exact", head: true })
+        .eq("conversation_id", data.conversation_id)
+        .eq("shop_id", data.shop_id)
+        .not("apagada_em", "is", null);
+    const antes = await contarApagadas();
+
     // 3. Load last 20 messages
     const { data: msgs, error: msgErr } = await supabase
       .from("whatsapp_messages")
@@ -272,6 +282,19 @@ Critérios:
 
       if (updErr) throw new Error(updErr.message);
       if (gravadas.length === 0) return { ok: false, skipped: "sem_gravacao" as const };
+
+      // apagada enquanto o modelo pensava: o resumo pode repetir o que saiu,
+      // mesmo fora das 20 lidas. Conferido depois de gravar, para o apagamento no meio disso também zerar
+      const depois = await contarApagadas();
+      if (antes.error || depois.error || depois.count !== antes.count) {
+        const { error: semLimpar } = await supabaseAdmin
+          .from("whatsapp_conversations")
+          .update({ ai_memory_summary: null })
+          .eq("id", conv.id)
+          .eq("shop_id", conv.shop_id);
+        if (semLimpar) throw new Error(semLimpar.message);
+        return { ok: false, skipped: "sem_gravacao" as const };
+      }
 
       return { ok: true, ai: parsed };
     } catch (err) {

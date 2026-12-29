@@ -331,6 +331,7 @@ function sessao(papel: string) {
         return q;
       };
       q.order = () => q;
+      q.not = () => q;
       // as mensagens da conversa: uma, e nenhuma mais nova que ela
       q.limit = async () => {
         if (tabela === "comandas") {

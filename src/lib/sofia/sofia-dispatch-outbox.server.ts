@@ -187,6 +187,7 @@ const terminalLocalSkips = new Set([
   "numero_bloqueado",
   // o item é de uma mensagem que já tem outra mais nova: o item dela responde
   "mensagem_superada",
+  "mensagem_apagada",
   // loja sem agendamento: a frase neutra já saiu (ou outro item a envia), ou a
   // conversa foi reservada para a equipe sem conseguir registrar a frase
   "loja_sem_agendamento_ja_avisada",

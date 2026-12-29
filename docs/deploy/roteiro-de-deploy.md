@@ -516,7 +516,10 @@ v2.197.0):
   2. "Quero marcar às 10h com ele." Ela manda o resumo; responda "sim". O horário aparece na agenda do painel;
   3. "Preciso mudar para as 11h." Responda "sim" ao resumo. Na agenda, o das 10h some e o das 11h aparece;
   4. "Quero cancelar." Responda "sim". O horário sai da agenda;
-  5. no painel, abra o chat da Sofia e pergunte "quem está agendado amanhã?". A resposta bate com a agenda.
+  5. no painel, abra o chat da Sofia e pergunte "quem está agendado amanhã?". A resposta bate com a agenda;
+  6. pelo celular, mande "teste para apagar", espere aparecer em Atendimento e apague a mensagem **para todos**. No
+     painel, no lugar do texto fica "Mensagem apagada". O apagamento de verdade nunca foi provado sem um aparelho
+     conectado, e o motor do WhatsApp pode não avisar de mensagem que ele não guardou.
 - **Derrubar o principal de propósito, para ver a reserva assumir:**
   1. quem cuida do servidor cria `OPENAI_MODEL_FAST=modelo-de-prova` e `OPENAI_MODEL_PRIMARY=modelo-de-prova` no
      Coolify e publica de novo;
@@ -3450,7 +3453,9 @@ para todos no WhatsApp perde o texto e o arquivo também aqui.
 - **Depois do código:** em cada estabelecimento com WhatsApp já conectado, a dona abre a tela do WhatsApp e toca em
   "Status": o webhook é regravado com o aviso de mensagem apagada. Sem isso, o "apagar para todos" não chega.
 - **Depois da migração:** o passo 133 do `pos-voo-migracoes.sql` responde `ok`.
-- **Limite:** a exclusão avisada antes de a mensagem ter sido gravada é ignorada.
+- **Aviso antes da mensagem:** se o apagamento chega antes de a mensagem ser gravada (áudio ainda sendo transcrito,
+  entrega repetida), o lugar dela fica guardado como apagada e o texto não entra depois.
+- **Limite:** o que foi entregue à IA antes do apagamento não tem como ser recolhido.
 
 #### Restaurar um backup sem trazer de volta o que foi apagado
 
