@@ -27,6 +27,8 @@ delete from private.brizu_liberacoes where user_id = '$CONTA';
 delete from private.brizu_pedidos_do_numero where user_id = '$CONTA';
 delete from private.brizu_cadastro_prova_canal where user_id = '$CONTA';
 delete from private.brizu_cadastro_ligacao_pendente where user_id = '$CONTA';
+delete from private.brizu_contas_por_aparelho where user_id = '$CONTA';
+delete from public.user_roles where user_id = '$CONTA';
 delete from public.profiles where id = '$CONTA';
 delete from auth.users where id = '$CONTA';
 commit;
