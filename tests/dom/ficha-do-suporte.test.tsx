@@ -86,6 +86,8 @@ const MENSALIDADES = {
 };
 const botaoDeAbrir = () =>
   screen.findByRole<HTMLButtonElement>("button", { name: "Abrir a ficha" });
+/** Título nível 1 da tela; falha se não houver exatamente um. */
+const tituloDaTela = () => screen.getByRole("heading", { level: 1 }).textContent;
 
 beforeEach(() => {
   for (const f of [m.ler, m.abrir, m.listar, m.mensalidades]) f.mockReset();
@@ -105,6 +107,7 @@ describe("Plataforma: a ficha do estabelecimento", () => {
 
     const botao = await botaoDeAbrir();
     expect(botao.disabled).toBe(true);
+    expect(tituloDaTela()).toBe("Abrir a ficha deste estabelecimento");
     expect(screen.getByText(/quem é responsável pelo estabelecimento vê a data/)).toBeTruthy();
     expect(screen.getByText(/não mostra clientes, conversas, fichas de saúde/)).toBeTruthy();
     expect(screen.queryByText(/O tempo desta ficha acabou/)).toBeNull();
@@ -113,6 +116,7 @@ describe("Plataforma: a ficha do estabelecimento", () => {
     fireEvent.click(botao);
 
     expect(await screen.findByRole("heading", { name: "Studio Aurora" })).toBeTruthy();
+    expect(tituloDaTela()).toBe("Studio Aurora");
     expect(m.abrir).toHaveBeenCalledWith({ data: { shopId: LOJA, motivo: "falha_de_envio" } });
     expect(screen.getByText("4, a última em 25/12/2026")).toBeTruthy();
     expect(screen.getByText("Conectado em 24/12/2026")).toBeTruthy();
@@ -148,8 +152,12 @@ describe("Plataforma: a ficha do estabelecimento", () => {
   it("leitura que falhou é erro com nova tentativa, não pedido de motivo", async () => {
     m.ler.mockRejectedValue(new Error("Não foi possível ler a ficha agora."));
     mostrar(<Pagina />);
+    // o leitor de tela acha a página pelo título também enquanto carrega e quando falha
+    expect(screen.getByRole("status")).toBeTruthy();
+    expect(tituloDaTela()).toBe("Ficha do estabelecimento");
     expect(await screen.findByRole("button", { name: "Tentar de novo" })).toBeTruthy();
     expect(screen.queryByRole("radio")).toBeNull();
+    expect(tituloDaTela()).toBe("Ficha do estabelecimento");
   });
 
   it("mensalidade que não veio é erro só no bloco dela", async () => {
@@ -163,6 +171,7 @@ describe("Plataforma: a ficha do estabelecimento", () => {
   it("sem estabelecimento no endereço, diz por onde abrir", () => {
     m.busca.loja = undefined;
     mostrar(<Pagina />);
+    expect(tituloDaTela()).toBe("Ficha do estabelecimento");
     expect(screen.getByRole("alert").textContent).toContain("em Empresas");
     expect(m.ler).not.toHaveBeenCalled();
   });

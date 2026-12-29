@@ -55,11 +55,23 @@ function PaginaDoEstabelecimento() {
       {loja ? (
         <Conteudo key={loja} shopId={loja} />
       ) : (
-        <p role="alert" className="text-sm">
-          Escolha o estabelecimento em Empresas e abra a ficha por lá.
-        </p>
+        <SemFicha>
+          <p role="alert" className="text-sm">
+            Escolha o estabelecimento em Empresas e abra a ficha por lá.
+          </p>
+        </SemFicha>
       )}
     </div>
+  );
+}
+
+/** Sem a ficha na tela (nada escolhido, carregando ou erro), o título é o da página: quem usa leitor de tela navega por ele. */
+function SemFicha({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <h1 className="text-2xl font-semibold">Ficha do estabelecimento</h1>
+      {children}
+    </>
   );
 }
 
@@ -87,18 +99,22 @@ function Conteudo({ shopId }: { shopId: string }) {
 
   if (isPending) {
     return (
-      <Card className="p-6 text-sm text-muted-foreground" role="status">
-        Carregando…
-      </Card>
+      <SemFicha>
+        <Card className="p-6 text-sm text-muted-foreground" role="status">
+          Carregando…
+        </Card>
+      </SemFicha>
     );
   }
   if (error) {
     return (
-      <AvisoDeErro
-        mensagem={mensagemDeErroParaTela(error, FICHA_FALHOU)}
-        onTentar={() => void refetch()}
-        tentando={isFetching}
-      />
+      <SemFicha>
+        <AvisoDeErro
+          mensagem={mensagemDeErroParaTela(error, FICHA_FALHOU)}
+          onTentar={() => void refetch()}
+          tentando={isFetching}
+        />
+      </SemFicha>
     );
   }
   if (data === null) return <PedirAbertura shopId={shopId} venceu={abriu} />;
