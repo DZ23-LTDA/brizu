@@ -820,9 +820,9 @@ GRANT EXECUTE ON ROUTINE public.brizu_operador_da_agenda(uuid,uuid) TO service_r
 REVOKE EXECUTE ON ROUTINE public.brizu_pacote_devolvido_nao_reativa() FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_pagamento_do_pacote(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_pagamento_do_pacote(uuid) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_pagar_comissoes_com_adiantamento(uuid,uuid,bigint,bigint,bigint,bigint,timestamp with time zone,uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_pagar_comissoes(uuid,uuid,bigint,bigint,bigint,uuid,bigint,text,timestamp with time zone,uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_pagar_comissoes(uuid,uuid,bigint,bigint,bigint,uuid,bigint,text,timestamp with time zone,uuid[]) TO authenticated;
-REVOKE EXECUTE ON ROUTINE public.brizu_pagar_comissoes_com_adiantamento(uuid,uuid,bigint,bigint,bigint,bigint,timestamp with time zone,uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_pago_online_da_comanda(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_pago_online_da_comanda(uuid,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_passar_o_caixa(uuid,integer,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -1163,6 +1163,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_termos_da_loja(uuid) FROM PUBLIC, anon, a
 GRANT EXECUTE ON ROUTINE public.brizu_termos_da_loja(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_termos_situacao(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_termos_situacao(integer) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_tirar_comissao_devolvida(uuid,text,bigint,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_tirar_comissao_devolvida(uuid,text,bigint,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_tirar_do_ar(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_tirar_do_ar(uuid,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_titular_da_ficha(uuid) FROM PUBLIC, anon, authenticated, service_role;

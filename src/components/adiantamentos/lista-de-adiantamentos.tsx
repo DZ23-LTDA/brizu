@@ -2,8 +2,8 @@ import type { ReactNode } from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { formatCents, formatDateBR } from "@/lib/comum/format";
-import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 import {
+  origemDoAdiantamento,
   ROTULO_DA_BAIXA,
   situacaoDoAdiantamento,
   type BaixaDeAdiantamento,
@@ -29,7 +29,7 @@ export function ListaDeAdiantamentos<V extends Adiantamento>({
           <li key={v.id} className="flex items-start justify-between gap-3 py-3 text-sm">
             <div className="min-w-0">
               <p>
-                {formatDateBR(v.dado_em, fuso)}, {rotuloMetodoPagamento(v.forma)}
+                {formatDateBR(v.dado_em, fuso)}, {origemDoAdiantamento(v)}
               </p>
               {v.cancelado_em ? (
                 <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">

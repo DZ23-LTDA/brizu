@@ -75,7 +75,13 @@ export async function pagarComissoes(
 
 export type ComissoesPagas = {
   /** o mês corrente e o anterior, nesta ordem, pelo dia do pagamento */
-  meses: { mes: string; pago_cents: number; sem_despesa_cents: number }[];
+  meses: {
+    mes: string;
+    /** já sem o descontado de serviço devolvido */
+    pago_cents: number;
+    devolvida_cents: number;
+    sem_despesa_cents: number;
+  }[];
   /** despesas do mês com "comissão" no nome, lançadas em Entradas e saídas */
   a_mao: { quantidade: number; total_cents: number };
 };

@@ -29,6 +29,11 @@ export function PagoNoMes({
         <div key={m.mes}>
           <dt className="text-muted-foreground">Pago em {nomeDoMes(m.mes)}</dt>
           <dd className="font-semibold tabular-nums">{formatCents(m.pago_cents)}</dd>
+          {m.devolvida_cents > 0 ? (
+            <dd className="text-xs text-muted-foreground">
+              Já sem {formatCents(m.devolvida_cents)} de serviço devolvido
+            </dd>
+          ) : null}
           {m.sem_despesa_cents > 0 ? (
             <dd className="max-w-xs text-xs text-muted-foreground">
               {formatCents(m.sem_despesa_cents)} foram pagos antes de a comissão entrar sozinha nas

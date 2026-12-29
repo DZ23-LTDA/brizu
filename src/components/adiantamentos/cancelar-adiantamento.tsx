@@ -32,6 +32,7 @@ export function CancelarAdiantamento({
   onFechar: () => void;
   onMudou: () => void;
 }) {
+  const devolvida = adiantamento.forma === "comissao";
   const [motivo, setMotivo] = useState("");
   const [erro, setErro] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
@@ -46,7 +47,7 @@ export function CancelarAdiantamento({
     setEnviando(false);
     onMudou();
     if (recusa) return setErro(recusa);
-    toast.success("Adiantamento cancelado.");
+    toast.success(devolvida ? "Saldo cancelado." : "Adiantamento cancelado.");
     onFechar();
   }
 
@@ -54,12 +55,14 @@ export function CancelarAdiantamento({
     <Dialog open onOpenChange={(abrir) => !abrir && !enviando && onFechar()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Cancelar este adiantamento?</DialogTitle>
+          <DialogTitle>Cancelar este {devolvida ? "saldo" : "adiantamento"}?</DialogTitle>
           <DialogDescription>
             {formatCents(adiantamento.valor_cents)} de {nome}.{" "}
-            {adiantamento.forma === "cash"
-              ? TEXTOS_DO_ADIANTAMENTO.volta
-              : TEXTOS_DO_ADIANTAMENTO.voltaPorFora}
+            {devolvida
+              ? TEXTOS_DO_ADIANTAMENTO.comissaoFica
+              : adiantamento.forma === "cash"
+                ? TEXTOS_DO_ADIANTAMENTO.volta
+                : TEXTOS_DO_ADIANTAMENTO.voltaPorFora}
           </DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={(e) => void enviar(e)}>
@@ -86,7 +89,7 @@ export function CancelarAdiantamento({
               {enviando ? (
                 <Loader2 className="mr-1 h-4 w-4 animate-spin" aria-hidden="true" />
               ) : null}
-              Cancelar adiantamento
+              Cancelar {devolvida ? "saldo" : "adiantamento"}
             </Button>
           </DialogFooter>
         </form>

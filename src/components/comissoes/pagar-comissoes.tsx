@@ -31,12 +31,15 @@ import { descontoProposto, TEXTOS_DO_ADIANTAMENTO } from "@/lib/financeiro/adian
 export function PagarComissoes({
   pagamento: p,
   aMao,
+  temDevolvida,
   onFechar,
   onPagar,
 }: {
   pagamento: PagamentoDeComissoes;
   /** despesas de comissão já lançadas à mão no mês; nulo quando não deu para ler */
   aMao: ComissoesPagas["a_mao"] | null;
+  /** no saldo há comissão de serviço devolvido, que já foi despesa quando foi paga */
+  temDevolvida: boolean;
   onFechar: () => void;
   /** quem chama avisa e fecha quando paga; devolve a frase quando dá para tentar de novo aqui */
   onPagar: (escolha: {
@@ -87,13 +90,16 @@ export function PagarComissoes({
           <DialogDescription>
             {p.quantidade === 1 ? "1 comissão vai" : `${p.quantidade} comissões vão`} constar como
             paga{p.quantidade === 1 ? "" : "s"}, e {formatCents(p.total)} entram nas despesas de
-            hoje, em Comissões.{p.avisos}
+            hoje, em Comissões
+            {temDevolvida ? ", menos o que for descontado de serviço devolvido" : ""}.{p.avisos}
           </DialogDescription>
         </DialogHeader>
         <form className="space-y-4" onSubmit={(e) => void enviar(e)}>
           {maximo > 0 ? (
             <div className="space-y-1.5">
-              <Label htmlFor="desconto-do-adiantamento">Descontar do adiantamento (R$)</Label>
+              <Label htmlFor="desconto-do-adiantamento">
+                Descontar do {temDevolvida ? "saldo" : "adiantamento"} (R$)
+              </Label>
               <CampoDeReais
                 id="desconto-do-adiantamento"
                 value={texto}
@@ -111,7 +117,7 @@ export function PagarComissoes({
                   <dd>{formatCents(p.total)}</dd>
                 </div>
                 <div className={linha}>
-                  <dt>Desconto do adiantamento</dt>
+                  <dt>Desconto</dt>
                   <dd>{desconto === null ? "—" : formatCents(desconto)}</dd>
                 </div>
               </>
@@ -124,7 +130,7 @@ export function PagarComissoes({
             </div>
             {maximo > 0 ? (
               <div className={`${linha} text-muted-foreground`}>
-                <dt>Adiantamento que fica para a próxima</dt>
+                <dt>{temDevolvida ? "Saldo" : "Adiantamento"} que fica para a próxima</dt>
                 <dd>{desconto === null ? "—" : formatCents(saldo - desconto)}</dd>
               </div>
             ) : null}

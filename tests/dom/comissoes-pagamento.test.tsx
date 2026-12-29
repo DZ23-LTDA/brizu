@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 type Linha = {
   id: string;
   centavos: number;
-  situacao: "pending" | "paid";
+  situacao: "pending" | "paid" | "canceled";
+  devolvida?: { motivo: string; em: string };
   pacote?: unknown;
   desfeita?: boolean;
   concluido_por?: string | null;
@@ -52,6 +53,14 @@ const questionada = (l: Linha) => (l.questionamentos?.length ?? 0) > 0;
 function banco(nome: string, args: Record<string, unknown>) {
   if (nome === "brizu_adiantamentos_da_equipe") return { data: mocks.adiantamentos, error: null };
   if (nome === "brizu_comissoes_pagas") return { data: mocks.pagas, error: null };
+  if (nome === "brizu_tirar_comissao_devolvida") {
+    const { linhas: todas } = mocks.lojas["shop-b"];
+    const l = todas.find((x) => x.id === args._comissao_id)!;
+    if (l.situacao !== args._situacao) return { data: { ok: false, code: "MUDOU" }, error: null };
+    if (l.situacao === "pending") l.situacao = "canceled";
+    l.devolvida = { motivo: args._motivo as string, em: "28/12/2026" };
+    return { data: { ok: true }, error: null };
+  }
   if (nome === "brizu_sem_comissao_da_loja")
     return { data: { por_motivo: [], pedidos: [] }, error: null };
   if (nome === "brizu_servicos_sem_quem_fez") return { data: { total: 0, itens: [] }, error: null };
@@ -178,8 +187,8 @@ describe("pagamento de comissões", () => {
     mocks.chaves.clear();
     mocks.pagas = {
       meses: [
-        { mes: "2026-12-01", pago_cents: 300000, sem_despesa_cents: 0 },
-        { mes: "2026-11-01", pago_cents: 120000, sem_despesa_cents: 120000 },
+        { mes: "2026-12-01", pago_cents: 300000, devolvida_cents: 4000, sem_despesa_cents: 0 },
+        { mes: "2026-11-01", pago_cents: 120000, devolvida_cents: 0, sem_despesa_cents: 120000 },
       ],
       a_mao: { quantidade: 0, total_cents: 0 },
     };
@@ -300,7 +309,7 @@ describe("pagamento de comissões", () => {
     const Tela = mocks.componente!;
     const { unmount } = render(<Tela />);
     expect((await screen.findByText("Pago em dezembro de 2026")).parentElement).toHaveTextContent(
-      /3\.000,00$/,
+      /3\.000,00Já sem.*40,00 de serviço devolvido$/,
     );
     expect(screen.getByText("Pago em novembro de 2026").parentElement).toHaveTextContent(
       /1\.200,00.*1\.200,00 foram pagos antes de a comissão entrar sozinha/,
@@ -628,6 +637,92 @@ describe("pagamento de comissões", () => {
     const { args } = chamadas("brizu_pagar_comissoes")[0];
     expect(args).toMatchObject({ _desconto_cents: 0 });
     expect(args).not.toHaveProperty("_saldo_cents");
+  });
+
+  const devolver = async (motivo: string, botao: string) => {
+    fireEvent.change(await screen.findByLabelText("Motivo (o profissional vê)"), {
+      target: { value: motivo },
+    });
+    fireEvent.click(screen.getByRole("button", { name: botao }));
+  };
+
+  it("serviço devolvido, pendente: exige motivo, avisa que não se desfaz, e só ela sai da conta", async () => {
+    const Pagina = mocks.componente!;
+    render(<Pagina />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Serviço devolvido" }))[0]);
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      /10,00 de Ana deixam de ser pagos. Não dá para desfazer./,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Tirar comissão" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Escreva o motivo.");
+    expect(chamadas("brizu_tirar_comissao_devolvida")).toHaveLength(0);
+    await devolver(" cliente não gostou ", "Tirar comissão");
+    await waitFor(() => expect(mocks.toastOk).toHaveBeenCalledWith("Comissão tirada."));
+    expect(chamadas("brizu_tirar_comissao_devolvida").map((c) => c.args)).toEqual([
+      {
+        _comissao_id: "c1",
+        _situacao: "pending",
+        _valor_cents: 1000,
+        _motivo: "cliente não gostou",
+      },
+    ]);
+    expect(await screen.findByText("1 pendente(s)")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("serviço devolvido, paga: vira saldo, diz que nada é descontado sozinho, e não se tira duas vezes", async () => {
+    mocks.lojas["shop-b"].linhas = [{ id: "p1", centavos: 4000, situacao: "paid" }];
+    const Pagina = mocks.componente!;
+    render(<Pagina />);
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: "Pagas (1)" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Serviço devolvido" }));
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
+      /já foram pagos a Ana.*Nada é descontado sozinho/,
+    );
+    await devolver("cliente voltou", "Passar para o saldo");
+    expect(
+      await screen.findByText(
+        /Serviço devolvido, valor passou ao saldo em 28\/12\/2026: cliente voltou/,
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Serviço devolvido" })).toBeNull();
+  });
+
+  it("serviço devolvido que foi pago por outra aba: nada é feito, a janela explica e a lista é relida", async () => {
+    const Pagina = mocks.componente!;
+    render(<Pagina />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Serviço devolvido" }))[0]);
+    mocks.lojas["shop-b"].linhas[0].situacao = "paid";
+    await devolver("cliente voltou", "Tirar comissão");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Esta comissão mudou");
+    expect(mocks.toastOk).not.toHaveBeenCalled();
+    await waitFor(() => expect(chamadas("brizu_comissoes_resumo")).toHaveLength(2));
+  });
+
+  it("saldo de serviço devolvido: pagar diz que ele sai da despesa", async () => {
+    mocks.adiantamentos = [
+      {
+        ...ADIANTAMENTO_DA_ANA,
+        adiantamentos: [
+          {
+            id: "v1",
+            valor_cents: 500,
+            forma: "comissao",
+            dado_em: "2026-12-20T12:00:00Z",
+            dado_por: null,
+            baixado_cents: 0,
+            cancelado_em: null,
+            cancelado_motivo: null,
+          },
+        ],
+      },
+    ];
+    const Pagina = mocks.componente!;
+    render(<Pagina />);
+    const janela = await abrirPagarTudo();
+    expect(janela).toHaveTextContent(/menos o que for descontado de serviço devolvido/);
+    expect(within(janela).getByLabelText("Descontar do saldo (R$)")).toHaveValue("5,00");
+    expect(screen.getByText(/Comissão de serviço devolvido/)).toBeInTheDocument();
   });
 });
 

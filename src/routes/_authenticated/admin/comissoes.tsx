@@ -14,6 +14,7 @@ import { GorjetasAEntregar } from "@/components/gorjetas/gorjetas-a-entregar";
 import { HistoricoDaComissao, ResponderComissao } from "@/components/comissoes/questionamento";
 import { SemComissaoDoEstabelecimento } from "@/components/comissoes/sem-comissao";
 import { ServicosSemQuemFez } from "@/components/comissoes/servicos-sem-quem-fez";
+import { ServicoDevolvido } from "@/components/comissoes/servico-devolvido";
 import { usePaginasDeComissoes } from "@/components/comissoes/use-paginas-de-comissoes";
 import { AdiantamentosDaEquipe } from "@/components/adiantamentos/adiantamentos-da-equipe";
 import { Button } from "@/components/ui/button";
@@ -68,6 +69,7 @@ type Carga = {
 };
 /** A janela de pagar, da loja que a abriu. `tirar`: só na comissão avulsa, para as páginas abertas ficarem. */
 type APagar = { loja: string; pagamento: PagamentoDeComissoes; tirar?: () => void };
+type Devolvida = { loja: string; nome: string; comissao: Comissao };
 
 function ComissoesPage() {
   const { shop, loading: lendoLoja } = useActiveShop({ kind: "admin" });
@@ -78,6 +80,7 @@ function ComissoesPage() {
   // muda quando a lista de pendentes aberta deixa de valer (pagou tudo, ou uma foi recusada)
   const [recomeco, setRecomeco] = useState(0);
   const [aPagar, setAPagar] = useState<APagar | null>(null);
+  const [devolvida, setDevolvida] = useState<Devolvida | null>(null);
   const atual = carga?.loja === loja ? carga : null;
   const resumo = atual?.resumo ?? null;
 
@@ -110,6 +113,7 @@ function ComissoesPage() {
   useEffect(() => {
     // a janela aberta era da loja anterior: voltar a ela não pode reabri-la sozinha
     setAPagar(null);
+    setDevolvida(null);
     void reler();
   }, [reler]);
 
@@ -265,6 +269,9 @@ function ComissoesPage() {
                         loja={atual!.loja}
                         profissional={p.id}
                         filtro={filtro}
+                        onDevolvido={(comissao) =>
+                          setDevolvida({ loja: atual!.loja, nome: p.nome, comissao })
+                        }
                         onPagar={(c, tirar) =>
                           setAPagar({
                             loja: atual!.loja,
@@ -305,8 +312,27 @@ function ComissoesPage() {
         <PagarComissoes
           pagamento={aPagar.pagamento}
           aMao={atual?.pagas?.a_mao ?? null}
+          temDevolvida={
+            atual?.adiantamentos
+              ?.find((v) => v.profissional_id === aPagar.pagamento.profissional)
+              ?.adiantamentos.some(
+                (v) => v.forma === "comissao" && !v.cancelado_em && v.baixado_cents < v.valor_cents,
+              ) ?? false
+          }
           onFechar={() => setAPagar(null)}
           onPagar={(escolha) => pagar(aPagar, escolha)}
+        />
+      ) : null}
+      {devolvida && devolvida.loja === loja ? (
+        <ServicoDevolvido
+          key={devolvida.comissao.id}
+          nome={devolvida.nome}
+          comissao={devolvida.comissao}
+          onFechar={() => setDevolvida(null)}
+          onMudou={() => {
+            setRecomeco((n) => n + 1);
+            void reler();
+          }}
         />
       ) : null}
       {shop ? <GorjetasAEntregar key={shop.id} loja={shop.id} fuso={relogioDaLoja(shop)} /> : null}
@@ -336,12 +362,14 @@ function ListaDoProfissional({
   loja,
   profissional,
   filtro,
+  onDevolvido,
   onPagar,
   onMudou,
 }: {
   loja: string;
   profissional: string;
   filtro: FiltroDeComissoes;
+  onDevolvido: (comissao: Comissao) => void;
   onPagar: (comissao: Comissao, tirar: () => void) => void;
   onMudou: () => void;
 }) {
@@ -361,9 +389,14 @@ function ListaDoProfissional({
             <OrigemDaComissao comissao={c} />
             <HistoricoDaComissao comissao={c} />
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-x-3">
             <span className="font-medium">{formatCents(c.centavos)}</span>
             <ResponderComissao comissao={c} onMudou={onMudou} />
+            {c.devolvida ? null : (
+              <Button size="sm" variant="ghost" onClick={() => onDevolvido(c)}>
+                Serviço devolvido
+              </Button>
+            )}
             {filtro === "pending" ? (
               <Button size="sm" variant="ghost" onClick={() => onPagar(c, () => lista.tirar(c.id))}>
                 Pagar

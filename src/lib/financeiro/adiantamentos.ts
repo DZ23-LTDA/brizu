@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 
 /**
  * Adiantamento: comissão paga antes ao profissional (migração 20261124003547). Não é despesa. O banco decide quem vê, quem dá e
@@ -14,7 +15,8 @@ export const MAXIMO_DO_ADIANTAMENTO = 10_000_000;
 export type Adiantamento = {
   id: string;
   valor_cents: number;
-  forma: FormaDoAdiantamento;
+  /** "comissao": não foi dado; é a comissão já paga de um serviço devolvido */
+  forma: FormaDoAdiantamento | "comissao";
   dado_em: string;
   /** O que já saiu do adiantamento: desconto, devolução ou encerramento. */
   baixado_cents: number;
@@ -52,6 +54,7 @@ export const TEXTOS_DO_ADIANTAMENTO = {
   passaDaComissao: "O adiantamento passa da comissão pendente. O que sobrar fica para as próximas.",
   volta: "O valor volta para o caixa aberto agora. Confira se o dinheiro foi devolvido.",
   voltaPorFora: "Não mexe no caixa. Combine a devolução com o profissional.",
+  comissaoFica: "A comissão continua paga, e este valor deixa de ser descontado.",
 };
 
 export const SAIDAS_DO_ADIANTAMENTO = [
@@ -84,6 +87,10 @@ export const ROTULO_DA_BAIXA: Record<BaixaDeAdiantamento["tipo"], string> = {
 export function descontoProposto(saldo: number, total: number): number {
   return Math.max(0, Math.min(saldo, total));
 }
+
+/** De onde veio o saldo: a forma do adiantamento, ou a comissão devolvida. */
+export const origemDoAdiantamento = (v: Adiantamento) =>
+  v.forma === "comissao" ? "Comissão de serviço devolvido" : rotuloMetodoPagamento(v.forma);
 
 export function situacaoDoAdiantamento(v: Adiantamento): string {
   if (v.cancelado_em) return "Cancelado";

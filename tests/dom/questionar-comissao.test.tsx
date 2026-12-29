@@ -6,7 +6,11 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { OrigemDaComissao } from "@/components/comissoes/origem-da-comissao";
-import { HistoricoDaComissao, QuestionarComissao } from "@/components/comissoes/questionamento";
+import {
+  HistoricoDaComissao,
+  QuestionarComissao,
+  ResponderComissao,
+} from "@/components/comissoes/questionamento";
 import type { Comissao, Questionamento } from "@/lib/financeiro/comissoes";
 
 const pergunta = (mudar: Partial<Questionamento> = {}): Questionamento => ({
@@ -33,6 +37,7 @@ const comissao = (mudar: Partial<Comissao> = {}): Comissao => ({
   pacote: null,
   clube: null,
   servico_da_comanda: null,
+  devolvida: null,
   desfeita: false,
   cancelada_porque: null,
   devolvido_centavos: null,
@@ -70,6 +75,34 @@ describe("a comissão do serviço da comanda", () => {
     );
     expect(container).toHaveTextContent(/Barba na comanda: 40% de R\$\s50,00/);
     expect(container).toHaveTextContent(/R\$\s7,00 devolvidos ao cliente nesta comanda\./);
+  });
+});
+
+describe("serviço devolvido", () => {
+  const devolvida = { motivo: "cliente voltou", em: "28/12/2026" };
+
+  it("depois que a dona tratou, o lembrete do dinheiro devolvido sai", () => {
+    const { container } = render(
+      <OrigemDaComissao
+        comissao={comissao({ situacao: "paid", devolvida, devolvido_centavos: 700 })}
+      />,
+    );
+    expect(container).toHaveTextContent(
+      /^Serviço devolvido, valor passou ao saldo em 28\/12\/2026: cliente voltou$/,
+    );
+  });
+
+  it("não oferece corrigir, mas a pergunta aberta ainda pode ser respondida", () => {
+    const base = comissao({ situacao: "paid", devolvida });
+    const { rerender } = render(<ResponderComissao comissao={base} onMudou={vi.fn()} />);
+    expect(screen.queryByRole("button")).toBeNull();
+    rerender(
+      <ResponderComissao comissao={{ ...base, questionamentos: [pergunta()] }} onMudou={vi.fn()} />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Responder" }));
+    expect(screen.getByRole("button", { name: "Manter o valor" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Corrigir" })).toBeNull();
+    expect(screen.queryByLabelText(/Valor certo/)).toBeNull();
   });
 });
 

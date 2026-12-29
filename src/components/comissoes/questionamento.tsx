@@ -177,7 +177,8 @@ export function ResponderComissao({
   const aberto = emAberto(comissao);
   const paga = comissao.situacao === "paid";
   // a diferença já paga faz parte da conta da original: só se corrige por lá
-  const soResponde = paga && !!comissao.diferenca_de;
+  // e a do serviço devolvido já foi acertada: corrigir pagaria o mesmo valor de novo
+  const soResponde = !!comissao.devolvida || (paga && !!comissao.diferenca_de);
   const centavos = centavosDoCampo(valor);
   const valido =
     centavos !== null && !Number.isNaN(centavos) && centavos > 0 && centavos <= MAXIMO_CENTAVOS;
@@ -192,11 +193,13 @@ export function ResponderComissao({
         <Janela
           titulo={aberto ? "Responder o questionamento" : "Corrigir a comissão"}
           descricao={
-            soResponde
-              ? `Esta diferença de ${formatCents(comissao.centavos)} já foi paga. Responda aqui; para mudar o valor, corrija a comissão original.`
-              : paga
-                ? `Esta comissão foi paga por ${formatCents(comissao.centavos)}. Ponha o total certo, somando as diferenças que ela já teve. O que faltar vira uma comissão nova, a pagar. Se passou, acerte por fora.`
-                : `Hoje a comissão vale ${formatCents(comissao.centavos)}. O profissional vê o valor novo e a sua resposta.`
+            comissao.devolvida
+              ? "Este serviço foi devolvido, e a comissão já foi acertada. Responda aqui; o valor não muda."
+              : soResponde
+                ? `Esta diferença de ${formatCents(comissao.centavos)} já foi paga. Responda aqui; para mudar o valor, corrija a comissão original.`
+                : paga
+                  ? `Esta comissão foi paga por ${formatCents(comissao.centavos)}. Ponha o total certo, somando as diferenças que ela já teve. O que faltar vira uma comissão nova, a pagar. Se passou, acerte por fora.`
+                  : `Hoje a comissão vale ${formatCents(comissao.centavos)}. O profissional vê o valor novo e a sua resposta.`
           }
           erro={envio.erro}
           ocupado={envio.ocupado}

@@ -18664,6 +18664,15 @@ export type Database = {
         }[]
       }
       brizu_adiantamentos_no_caixa: { Args: { _session_id: string }; Returns: Json }
+      brizu_tirar_comissao_devolvida: {
+        Args: {
+          _comissao_id: string
+          _motivo: string
+          _situacao: string
+          _valor_cents: number
+        }
+        Returns: Json
+      }
       brizu_adiantamentos_da_equipe: { Args: { _shop_id: string }; Returns: Json }
       brizu_vender_pacote: {
         Args: {

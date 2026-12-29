@@ -2714,6 +2714,21 @@ que foi entregue, porque o adiantamento já saiu antes. Comissões mostra o tota
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003555-desfaz-pagar-comissao-vira-despesa.sql`, ANTES do da 003547. As
   despesas lançadas ficam.
 
+### 1.296 Comissão de serviço devolvido (migração 003559)
+
+Em Comissões, a dona e a sócia ganham "Serviço devolvido" em cada comissão, com motivo. A pendente vai a zero. A paga continua paga, e o valor
+vira saldo do profissional, junto dos adiantamentos: ao pagar a próxima, a dona decide quanto descontar.
+
+- **Nada é automático.** Quanto voltou ao cliente a lista já mostra (item 1.272); quem decide é a dona.
+- **A despesa não conta duas vezes.** O que for descontado por causa de serviço devolvido sai da despesa daquele pagamento. Comissão paga antes
+  da 003555 nunca foi despesa, e nesse caso a despesa do pagamento fica cheia.
+- **Limite conhecido:** se o profissional devolver em dinheiro ou Pix a comissão de um serviço devolvido, a despesa antiga não diminui.
+- **Ordem:** depois da 003516 e da 003555, a migração ANTES do app novo.
+- **Depois:** o passo 296 do pós-voo tem de dar "ok", e o 280 e o 291 também.
+- **ACL do corte:** muda (uma rotina nova). Regere na Etapa 4.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003559-desfaz-comissao-de-servico-devolvido.sql`, ANTES do da 003555.
+  Se alguma comissão já foi tirada, o arquivo recusa: volte só o app.
+
 ### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)
 
 Falha alta fechada: todo estabelecimento novo ganhava 7 dias, sem limite por pessoa. Agora a mesma conta ou o mesmo e-mail

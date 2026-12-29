@@ -212,6 +212,25 @@ describe("adiantamentos da equipe", () => {
       _motivo: "Errei o valor",
     });
   });
+
+  it("saldo de serviço devolvido: diz de onde veio, e cancelar não promete dinheiro de volta", () => {
+    render(
+      <AdiantamentosDaEquipe
+        loja="l"
+        fuso="America/Sao_Paulo"
+        equipe={[
+          { ...EQUIPE[0], adiantamentos: [adiantamento("dev", { forma: "comissao" })], baixas: [] },
+        ]}
+        onMudou={mudou}
+      />,
+    );
+    expect(screen.getByText(/Comissão de serviço devolvido/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /^Cancelar o adiantamento/, hidden: true }));
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "A comissão continua paga, e este valor deixa de ser descontado.",
+    );
+    expect(screen.getByRole("button", { name: "Cancelar saldo" })).toBeInTheDocument();
+  });
 });
 
 describe("encerrar o que falta", () => {

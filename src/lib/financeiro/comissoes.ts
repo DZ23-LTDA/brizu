@@ -84,6 +84,8 @@ export type Comissao = {
   clube: { nome: string; base_centavos: number; percentual: number } | null;
   /** só na comissão de serviço incluído na comanda; o percentual e o valor são os do fechamento */
   servico_da_comanda: { nome: string; base_centavos: number; percentual: number } | null;
+  /** o serviço foi devolvido: a pendente foi a zero, ou a paga virou saldo a descontar */
+  devolvida: { motivo: string; em: string } | null;
   /** já paga, e o atendimento deixou de estar concluído depois */
   desfeita: boolean;
   /** quem concluiu e quando, no relógio da loja. Só vêm quando a dona ou a sócia lê a lista de alguém */

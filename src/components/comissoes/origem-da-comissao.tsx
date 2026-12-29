@@ -2,14 +2,16 @@ import { formatCents } from "@/lib/comum/format";
 import type { Comissao } from "@/lib/financeiro/comissoes";
 
 /**
- * De onde veio o valor, por que foi cancelada, e os avisos: atendimento desfeito e dinheiro devolvido.
+ * De onde veio o valor, por que foi cancelada, e o que aconteceu depois: atendimento desfeito, serviço ou dinheiro devolvido.
  * Para a dona, também quem concluiu o atendimento.
  */
 export function OrigemDaComissao({ comissao }: { comissao: Comissao }) {
   const { pacote, clube, servico_da_comanda: servico, diferenca_de } = comissao;
-  const { desfeita, cancelada_porque, devolvido_centavos } = comissao;
-  const { concluido_por, concluido_em, sem_chegada } = comissao;
-  const avisos = [desfeita, cancelada_porque, devolvido_centavos, concluido_por, sem_chegada];
+  const { desfeita, cancelada_porque, devolvida, concluido_por, concluido_em, sem_chegada } =
+    comissao;
+  // a dona já tratou da devolução: o lembrete do dinheiro não serve mais
+  const devolvido = devolvida ? null : comissao.devolvido_centavos;
+  const avisos = [desfeita, cancelada_porque, devolvida, devolvido, concluido_por, sem_chegada];
   if (![pacote, clube, servico, diferenca_de, ...avisos].some(Boolean)) return null;
   return (
     <div className="text-xs text-muted-foreground">
@@ -44,9 +46,15 @@ export function OrigemDaComissao({ comissao }: { comissao: Comissao }) {
       {desfeita && (
         <p className="text-status-aviso-fg">Comissão já paga de um atendimento desfeito</p>
       )}
-      {!!devolvido_centavos && (
+      {devolvida ? (
+        <p className="[overflow-wrap:anywhere]">
+          Serviço devolvido, {comissao.situacao === "paid" ? "valor passou ao saldo" : "tirada"} em{" "}
+          {devolvida.em}: {devolvida.motivo}
+        </p>
+      ) : null}
+      {!!devolvido && (
         <p className="text-status-aviso-fg">
-          {formatCents(devolvido_centavos)} devolvidos ao cliente{" "}
+          {formatCents(devolvido)} devolvidos ao cliente{" "}
           {servico ? "nesta comanda" : "neste atendimento"}. A comissão não muda sozinha.
         </p>
       )}

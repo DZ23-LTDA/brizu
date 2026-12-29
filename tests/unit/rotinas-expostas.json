@@ -1161,6 +1161,10 @@
       "arquivo": "src/lib/sofia/sofia-faturamento.server.ts"
     }
   },
+  "brizu_tirar_comissao_devolvida": {
+    "papeis": ["authenticated"],
+    "chamador": { "tipo": "app", "arquivo": "src/lib/financeiro/comissao-devolvida.ts" }
+  },
   "brizu_titular_da_ficha": {
     "papeis": ["authenticated"],
     "chamador": {

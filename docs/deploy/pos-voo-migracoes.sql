@@ -1561,8 +1561,9 @@ select case when funcoes = 6 and tabelas_fechadas and na_gaveta and exporta and 
   ) passo280;
 
 -- 291) TRAVA: pagar comissão vira despesa (20261124003555, roteiro item 1.291). Dá ERRO se uma das duas funções das telas falta ou está
---      aberta demais, se a API ou o servidor ainda pagam por uma das antigas (constaria paga sem despesa), se a tela antiga não é avisada, se a API lê a tabela, se a gaveta não conta o
---      que saiu, se um pagamento está sem a despesa cheia, ou se o arquivo do contador ainda não separa esses pagamentos. Certo = "ok".
+--      aberta demais, se a API ou o servidor ainda pagam por uma das antigas (constaria paga sem despesa), se a tela antiga não é avisada, se a API lê a tabela, se a gaveta
+--      não conta o que saiu, se um pagamento está sem a despesa cheia (menos o serviço devolvido, 003559), ou se o arquivo do contador ainda
+--      não separa esses pagamentos. Certo = "ok".
 select case when funcoes = 2 and antigas_fechadas = 3 and portas = 2 and tabela_fechada and na_gaveta and sem_despesa = 0 and contador then 'ok: pagar comissão vira despesa'
             else ('BLOQUEADOR 003555: funcoes_certas=' || funcoes || ' (esperado 2), antigas_fechadas=' || antigas_fechadas || ' (esperado 3), portas=' || portas || ' (esperado 2), tabela_fechada=' || tabela_fechada
                   || ', na_gaveta=' || na_gaveta || ', pagamentos_sem_despesa=' || sem_despesa || ', contador=' || contador)::int::text end as resultado
@@ -1590,11 +1591,33 @@ select case when funcoes = 2 and antigas_fechadas = 3 and portas = 2 and tabela_
                       where p.oid = to_regprocedure('private.brizu_esperado_do_caixa(uuid)')), false) as na_gaveta,
            (select count(*) from private.brizu_pagamentos_de_comissao p
               left join public.finance_entries f on f.id = p.lancamento_id and f.shop_id = p.shop_id and f.kind = 'expense'
-             where p.total_cents > 0 and f.amount_cents is distinct from p.total_cents) as sem_despesa,
+             where p.total_cents > p.devolvida_cents and f.amount_cents is distinct from p.total_cents - p.devolvida_cents) as sem_despesa,
            -- sem o arquivo do contador (003495) no banco, nada a conferir
            coalesce((select p.prosrc ~ 'brizu_pagamentos_de_comissao' from pg_proc p
                       where p.oid = to_regprocedure('public.brizu_exportar_para_o_contador(uuid,date,date)')), true) as contador
   ) passo291;
+
+-- 296) TRAVA: comissão de serviço devolvido (20261124003559, roteiro item 1.296). Dá ERRO se a função da tela falta ou está aberta demais, se
+--      a API lê a tabela, se pagar não tira da despesa o que já foi despesa, se a sessão de pacote refeita traz de volta a comissão tirada,
+--      se o motivo não sai com a conta, ou se uma comissão tirada continua a pagar. Certo = "ok".
+select case when funcao and tabela_fechada and pagar and pacote and apaga and pendentes = 0 then 'ok: comissão de serviço devolvido'
+            else ('BLOQUEADOR 003559: funcao=' || funcao || ', tabela_fechada=' || tabela_fechada || ', pagar=' || pagar || ', pacote=' || pacote
+                  || ', apaga=' || apaga || ', tiradas_ainda_pendentes=' || pendentes)::int::text end as resultado
+  from (
+    select coalesce((select has_function_privilege('authenticated', f.oid, 'EXECUTE') and not has_function_privilege('anon', f.oid, 'EXECUTE')
+                        and not has_function_privilege('service_role', f.oid, 'EXECUTE')
+                       from pg_proc f where f.oid = to_regprocedure('public.brizu_tirar_comissao_devolvida(uuid,text,bigint,text)')), false) as funcao,
+           (select bool_and(coalesce(not has_table_privilege(r.papel, to_regclass('private.brizu_comissoes_devolvidas'), 'SELECT, INSERT, UPDATE, DELETE'), false))
+              from unnest(array['anon', 'authenticated', 'service_role']) as r(papel)) as tabela_fechada,
+           coalesce((select p.prosrc ~ 'brizu_comissao_devolvida_ja_descontada' from pg_proc p
+                      where p.oid = to_regprocedure('public.brizu_pagar_comissoes(uuid,uuid,bigint,bigint,bigint,uuid,bigint,text,timestamptz,uuid[])')), false) as pagar,
+           coalesce((select p.prosrc ~ 'brizu_comissao_foi_tirada' from pg_proc p
+                      where p.oid = to_regprocedure('private.brizu_comissao_da_sessao(uuid,integer,uuid,uuid,uuid)')), false) as pacote,
+           coalesce((select p.prosrc ~ 'brizu_comissoes_devolvidas' from pg_proc p
+                      where p.oid = to_regprocedure('private.brizu_tirar_dados_do_profissional(uuid,uuid)')), false) as apaga,
+           (select count(*) from private.brizu_comissoes_devolvidas d join public.commissions c on c.id = d.comissao_id
+             where d.adiantamento_id is null and c.status <> 'canceled') as pendentes
+  ) passo296;
 
 -- 109) TRAVA: o teste grátis é um só por responsável (20261124003340). Dá ERRO e mostra o que falta: gatilho, segredo que
 --      sumiu ou mudou (o resumo de controle não bate), rotina de 24 meses parada ou lista da plataforma aberta à API.
