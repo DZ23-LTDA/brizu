@@ -5684,6 +5684,16 @@ O que a troca faz com cada data e hora do banco:
 - **Voltar atrás:** `docs/deploy/rollback/20261124003582-desfaz-cartao-do-cliente-fora-da-api.sql`. Reabre a leitura; o app não
   precisa voltar. Para voltar o app, rode antes este arquivo.
 
+### 1.312 A cobrança do plano só da dona (migração 003584)
+
+- **O que muda:** a cobrança do plano por Pix deixa de abrir para a equipe toda: só a dona e a sócia leem, e o suporte segue com plano,
+  valor e situação. Os códigos (Pix, provedor e Stripe) de `pix_charges` e `stripe_subscriptions` saem da API para todos. Nenhum dado muda.
+- **Ordem:** depois da 003453. O app de antes e o de agora funcionam com o banco antigo e com o novo.
+- **Depois da migração:** o passo 312 do `pos-voo-migracoes.sql` responde "ok". Não muda a ACL das funções.
+- **Daqui para a frente:** coluna nova nas duas tabelas nasce sem leitura pela API; `tests/sql/cobranca-do-plano-so-da-dona.sql` cobra a
+  decisão.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003584-desfaz-cobranca-do-plano-so-da-dona.sql`. Reabre a leitura; o app não precisa voltar.
+
 ### 1.180 Arquivo que o cliente manda pelo WhatsApp: busca pelo servidor (sem migração)
 
 - O servidor busca foto, figurinha, vídeo e PDF na hora, como já fazia com o áudio, e não guarda nada. Tira a localização da

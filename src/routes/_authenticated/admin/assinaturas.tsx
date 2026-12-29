@@ -86,7 +86,7 @@ function AssinaturasPage() {
     queryKey: ["pix_charges", shop?.id],
     queryFn: async () => {
       if (!shop?.id) return null;
-      // pix_charges tem policy de leitura por membro da loja (pix_charges_member_read).
+      // só dona e sócia leem, e os códigos do Pix não saem do servidor (20261124003584)
       const { data } = await supabase
         .from("pix_charges")
         .select("id, plan_code, amount_cents, status, created_at")

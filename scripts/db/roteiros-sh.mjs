@@ -96,6 +96,11 @@ export const SH_PERMITIDOS = new Map([
     "tests/sql/cartao-do-cliente-conexao-nova.sh",
     "ok: ninguém lê o cartão do cliente pela API em conexão nova",
   ],
+  // a cobrança do plano pedida por cada papel, cada um numa conexão nova (20261124003584)
+  [
+    "tests/sql/cobranca-do-plano-conexao-nova.sh",
+    "ok: a cobrança do plano só abre para dona e sócia, e nenhum código sai pela API",
+  ],
   // dois "Começar a conta nova", e dois horários da conta nova no mesmo instante (20261124003565)
   [
     "tests/sql/comecar-conta-nova-concorrencia.sh",

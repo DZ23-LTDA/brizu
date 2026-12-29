@@ -3083,6 +3083,29 @@ select case
            has_table_privilege('service_role', 'public.clients', 'SELECT') as servidor
   ) passo310;
 
+-- 312) TRAVA: a cobrança do plano só da dona (20261124003584, roteiro item 1.312). Dá ERRO se um dos códigos sai pela API, se a tela
+--      da assinatura perdeu o que lê, ou se outra regra abre pix_charges. Tudo certo = uma linha "ok".
+select case
+         when expostas = 0 and da_tela = 5 and abrem = 1 and so_a_dona = 1 and servidor then 'ok: a cobrança do plano é da dona, e os códigos são do servidor'
+         else ('BLOQUEADOR cobrança do plano: expostas=' || expostas || ' da_tela=' || da_tela || ' abrem=' || abrem || ' so_a_dona=' || so_a_dona
+               || ' servidor=' || servidor)::int::text
+       end as resultado
+  from (
+    select (select count(*)
+              from unnest(array['anon', 'authenticated']) as r(papel)
+              cross join (values ('public.pix_charges', 'correlation_id'), ('public.pix_charges', 'gateway_charge_id'), ('public.pix_charges', 'br_code'),
+                                 ('public.pix_charges', 'qr_code_image'), ('public.stripe_subscriptions', 'stripe_customer_id'),
+                                 ('public.stripe_subscriptions', 'stripe_subscription_id')) as c(tabela, coluna)
+             where has_column_privilege(r.papel, c.tabela, c.coluna, 'SELECT')) as expostas,
+           (select count(*) from unnest(array['id', 'plan_code', 'amount_cents', 'status', 'created_at']) as t(coluna)
+             where has_column_privilege('authenticated', 'public.pix_charges', t.coluna, 'SELECT')) as da_tela,
+           count(*) filter (where p.polpermissive and p.polcmd in ('r', '*')) as abrem,
+           count(*) filter (where p.polpermissive and p.polcmd = 'r'
+                            and regexp_replace(pg_get_expr(p.polqual, p.polrelid), '(public|auth)[.]', '', 'g') = 'brizu_dona_da_loja(shop_id, uid())') as so_a_dona,
+           has_table_privilege('service_role', 'public.pix_charges', 'SELECT') and has_table_privilege('service_role', 'public.stripe_subscriptions', 'SELECT') as servidor
+      from pg_policy p where p.polrelid = 'public.pix_charges'::regclass
+  ) passo312;
+
 -- 208) TRAVA: a soma do uso de IA é só do servidor (20261124003468, roteiro item 1.208). Dá ERRO se faltar medida, se o
 -- navegador puder somar ou ler, ou se o servidor não puder somar.
 select case when medidas = 3 and servidor and not aberto then 'ok: custo de IA'
