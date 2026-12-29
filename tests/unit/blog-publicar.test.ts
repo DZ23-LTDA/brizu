@@ -18,6 +18,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 
+import { instanteDoDia, primeiroDiaPossivel } from "@/lib/conteudo/agendamento-do-post";
 import { publishScheduledPosts } from "@/lib/conteudo/blog.server";
 import { publicarNoBanco } from "@/lib/conteudo/publicar-post.server";
 import { avisoDoQueFalta, motivoDaFalha } from "@/lib/conteudo/texto-do-post";
@@ -76,5 +77,16 @@ describe("publicar artigo", () => {
       "Para publicar, falta: escolher a categoria; enviar a capa.",
     );
     expect(avisoDoQueFalta({ ...rascunho, category_id: "c1", temCapa: true })).toBeNull();
+  });
+
+  it("hoje só pode ser escolhido antes das 8h de Brasília, que são 11:00 UTC o ano inteiro", () => {
+    for (const mes of ["01", "07", "11"]) {
+      expect(new Date(instanteDoDia(`2027-${mes}-15`)!).toISOString()).toBe(
+        `2027-${mes}-15T11:00:00.000Z`,
+      );
+    }
+    expect(primeiroDiaPossivel(Date.parse("2027-03-10T10:58:00Z"))).toBe("2027-03-10");
+    expect(primeiroDiaPossivel(Date.parse("2027-03-10T11:00:00Z"))).toBe("2027-03-11");
+    expect(primeiroDiaPossivel(Date.parse("2027-03-11T02:00:00Z"))).toBe("2027-03-11");
   });
 });

@@ -6,6 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { aindaDaParaAgendar, instanteDoDia } from "@/lib/conteudo/agendamento-do-post";
 import { IMAGEM_DE_FORA, temImagemDeForaNova } from "@/lib/conteudo/imagens-do-post";
 import { publicarNoBanco } from "@/lib/conteudo/publicar-post.server";
 import { minutosDeLeitura, oQueFaltaNoPublicado } from "@/lib/conteudo/texto-do-post";
@@ -26,6 +27,10 @@ const artigo = z.object({
   category_id: z.string().uuid().nullable(),
   author_name: z.string().max(200).nullable(),
   status: z.enum(["draft", "published", "scheduled", "failed", "archived"]),
+  agendar_para: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .optional(),
   seo_title: z.string().max(200).nullable(),
   seo_description: z.string().max(400).nullable(),
 });
@@ -35,6 +40,9 @@ function falhou(onde: string, erro: { code?: string; message: string }): never {
   // artigo publicado ou agendado não pode ficar incompleto: o gatilho do banco recusa e diz o que falta
   const falta = /blog_quality_gate_failed:(\S+)/.exec(erro.message)?.[1];
   if (falta) throw new Error(oQueFaltaNoPublicado(falta.split(",")));
+  if (erro.message.includes("invalid_scheduled_blog_state")) {
+    throw new Error("O dia agendado já passou. Escolha um novo dia ou publique agora.");
+  }
   logger.error(`[blog] ${onde}`, { erro: resumoDoErro(erro) });
   throw new Error(NAO_SALVOU);
 }
@@ -56,32 +64,54 @@ export const salvarPostDoBlog = createServerFn({ method: "POST" })
   .validator((d: unknown) => artigo.parse(d))
   .handler(async ({ data, context }): Promise<{ id: string; falhas: string[] }> => {
     await assertSuperAdmin(context);
-    const { id, status, ...campos } = data;
+    const { id, status, agendar_para, ...campos } = data;
     const gravado = id ? await lerGravado(id) : null;
     if (temImagemDeForaNova(campos, gravado)) throw new Error(IMAGEM_DE_FORA);
+    const agendar = status === "scheduled" && agendar_para ? agendar_para : null;
+    if (status === "scheduled" && !agendar && gravado?.status !== "scheduled") {
+      throw new Error("Escolha o dia em que o artigo sai.");
+    }
+    if (agendar && gravado?.status === "published") {
+      throw new Error("O artigo já está no ar: despublique antes de agendar.");
+    }
+    if (agendar && !aindaDaParaAgendar(agendar)) {
+      throw new Error("Escolha um dia em que as 8h (horário de Brasília) ainda não passaram.");
+    }
 
     const linha = {
       ...campos,
       author_id: context.userId,
       reading_minutes: minutosDeLeitura(campos.content_md),
     };
-    // publicar vai pela função do banco, depois de gravar; o que não muda de situação não toca no relógio
+    // publicar e agendar vão pela função do banco, depois de gravar como rascunho (o banco não aceita editar um
+    // agendado cujo dia passou); o que não muda de situação não toca no relógio
     const publicar = status === "published" && gravado?.status !== "published";
-    const situacao =
-      publicar || status === gravado?.status
+    const pelaFuncao = publicar || agendar !== null;
+    const paraRascunho = {
+      status: "draft",
+      published_at: null,
+      scheduled_for: null,
+      failure_reason: null,
+    };
+    const situacao = pelaFuncao
+      ? paraRascunho
+      : status === gravado?.status
         ? {}
-        : { status, published_at: null, scheduled_for: null, failure_reason: null };
-
+        : { ...paraRascunho, status };
     const gravacao = id
       ? supabaseAdmin
           .from("blog_posts")
           .update({ ...linha, ...situacao })
           .eq("id", id)
-      : supabaseAdmin.from("blog_posts").insert({ ...linha, status: publicar ? "draft" : status });
+      : supabaseAdmin
+          .from("blog_posts")
+          .insert({ ...linha, status: pelaFuncao ? "draft" : status });
     const { data: salvo, error } = await gravacao.select("id").single();
     if (error) falhou("gravação", error);
 
-    return { id: salvo.id, falhas: publicar ? await publicarNoBanco(salvo.id) : [] };
+    if (!pelaFuncao) return { id: salvo.id, falhas: [] };
+    const quando = agendar ? new Date(instanteDoDia(agendar)!).toISOString() : undefined;
+    return { id: salvo.id, falhas: await publicarNoBanco(salvo.id, quando) };
   });
 
 export const mudarPublicacaoDoPost = createServerFn({ method: "POST" })

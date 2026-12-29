@@ -145,4 +145,35 @@ describe("artigo do blog pelo servidor", () => {
       chamar(salvarPostDoBlog, { ...artigo, id: ID, status: "published" }),
     ).rejects.toThrow("Nada foi salvo. Falta: texto com 400 letras ou mais.");
   });
+
+  it("agendar por dia grava rascunho e pede ao banco as 8h de Brasília daquele dia", async () => {
+    await chamar(salvarPostDoBlog, {
+      ...artigo,
+      status: "scheduled",
+      agendar_para: "2999-01-10",
+    });
+    expect(m.inserir).toHaveBeenCalledWith(expect.objectContaining({ status: "draft" }));
+    expect(m.rpc).toHaveBeenCalledWith("dz23_publish_blog_post", {
+      _post_id: ID,
+      _publish_at: "2999-01-10T11:00:00.000Z",
+    });
+  });
+
+  it.each([
+    ["sem dia", { status: "scheduled" }, "draft", "Escolha o dia"],
+    ["dia que passou", { status: "scheduled", agendar_para: "2020-01-10" }, "draft", "8h"],
+    ["já no ar", { status: "scheduled", agendar_para: "2999-01-10" }, "published", "despublique"],
+  ])("agendar %s não grava", async (_caso, campo, antes, recusa) => {
+    m.gravado.mockResolvedValue({ data: { status: antes, content_md: "" }, error: null });
+    await expect(chamar(salvarPostDoBlog, { ...artigo, ...campo, id: ID })).rejects.toThrow(recusa);
+    expect(m.alterar).not.toHaveBeenCalled();
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it("agendado com hora continua como está quando o dia não muda", async () => {
+    m.gravado.mockResolvedValue({ data: { status: "scheduled", content_md: "" }, error: null });
+    await chamar(salvarPostDoBlog, { ...artigo, id: ID, status: "scheduled" });
+    expect(m.alterar.mock.calls[0]![0]).not.toHaveProperty("scheduled_for");
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
 });

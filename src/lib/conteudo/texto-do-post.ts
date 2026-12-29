@@ -6,15 +6,15 @@ export function minutosDeLeitura(markdown: string): number {
 /** Os códigos de private.dz23_blog_quality_failures, no que a pessoa precisa fazer. */
 const O_QUE_FAZER: Record<string, string> = {
   title_missing_or_short: "título com 10 letras ou mais",
-  slug_invalid: "endereço só com letras minúsculas, números e hífens",
+  slug_invalid: "endereço do artigo só com letras minúsculas, números e hífens",
   excerpt_missing_or_short: "resumo com 30 letras ou mais",
   body_too_short: "texto com 400 letras ou mais",
   category_missing: "escolher a categoria",
   BLOG_IMAGE_PROVIDER_REQUIRED: "enviar a capa",
   placeholder_detected: "tirar o texto de exemplo ou pendente",
   unsafe_claim_detected: "tirar promessa de cura ou de resultado garantido",
-  seo_title_missing: "título para busca",
-  meta_description_missing: "descrição para busca",
+  seo_title_missing: "título que aparece no Google",
+  meta_description_missing: "descrição que aparece no Google",
   duplicate_similar_title: "um título diferente do de outro artigo",
 };
 

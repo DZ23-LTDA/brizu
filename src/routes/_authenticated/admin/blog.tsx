@@ -58,6 +58,11 @@ import {
   oQueFaltaParaPublicar,
 } from "@/lib/conteudo/texto-do-post";
 import { FOTO_NAO_ACEITA, prepararFotoDaLoja } from "@/lib/loja/preparar-foto-da-loja";
+import {
+  AVISO_DO_AGENDAMENTO,
+  diaEmBrasilia,
+  primeiroDiaPossivel,
+} from "@/lib/conteudo/agendamento-do-post";
 import { imagemDaCasa } from "@/lib/media/imagem-da-casa";
 
 async function prepararImagem(arquivo: File): Promise<string> {
@@ -326,6 +331,14 @@ function postMeta(p: Post) {
   };
 }
 
+function situacaoDoAgendado(quando: string) {
+  const data = new Date(quando);
+  const dia = diaEmBrasilia(data).split("-").reverse().join("/");
+  return data.getTime() < Date.now()
+    ? `Era para ter saído em ${dia} e ainda não saiu. A rotina tenta de novo às 8h.`
+    : `Agendado para ${dia}; sai na rotina das 8h (horário de Brasília).`;
+}
+
 function AdminPostRow({
   post,
   categoryName,
@@ -372,6 +385,9 @@ function AdminPostRow({
         </div>
         {status === "failed" && motivoDaFalha(post.failure_reason) ? (
           <p className="text-xs text-destructive">{motivoDaFalha(post.failure_reason)}</p>
+        ) : null}
+        {status === "scheduled" && post.scheduled_for ? (
+          <p className="text-xs text-muted-foreground">{situacaoDoAgendado(post.scheduled_for)}</p>
         ) : null}
         {status === "draft" && falta ? (
           <p className="text-xs text-muted-foreground">{falta}</p>
@@ -487,6 +503,11 @@ function PostForm({
     // "falhou" não é escolha: editar volta a rascunho
     initial?.status && initial.status !== "failed" ? initial.status : "draft",
   );
+  const diaAgendado =
+    initial?.status === "scheduled" && initial.scheduled_for
+      ? diaEmBrasilia(new Date(initial.scheduled_for))
+      : "";
+  const [dia, setDia] = useState(diaAgendado);
   const [seoTitle, setSeoTitle] = useState(initial?.seo_title ?? "");
   const [seoDesc, setSeoDesc] = useState(initial?.seo_description ?? "");
   const [compartilhar, setCompartilhar] = useState<FotoEscolhida>(undefined);
@@ -545,6 +566,8 @@ function PostForm({
           category_id: categoryId || null,
           author_name: authorName.trim() || null,
           status: normalizeBlogStatus(status),
+          // sem mudar o dia, o agendado segue como está
+          agendar_para: status === "scheduled" && dia !== diaAgendado ? dia : undefined,
           seo_title: seoTitle.trim() || null,
           seo_description: seoDesc.trim() || null,
         },
@@ -595,12 +618,28 @@ function PostForm({
             <SelectContent>
               <SelectItem value="draft">Rascunho</SelectItem>
               <SelectItem value="published">Publicado</SelectItem>
-              {initial?.status === "scheduled" ? (
+              {initial?.status !== "published" ? (
                 <SelectItem value="scheduled">Agendado</SelectItem>
               ) : null}
               <SelectItem value="archived">Arquivado</SelectItem>
             </SelectContent>
           </Select>
+          {status === "scheduled" ? (
+            <div className="mt-2">
+              <Label htmlFor="blog-dia">Dia em que sai</Label>
+              <Input
+                id="blog-dia"
+                type="date"
+                value={dia}
+                min={primeiroDiaPossivel()}
+                aria-describedby="blog-dia-ajuda"
+                onChange={(e) => setDia(e.target.value)}
+              />
+              <p id="blog-dia-ajuda" className="mt-1 text-xs text-muted-foreground">
+                {AVISO_DO_AGENDAMENTO}
+              </p>
+            </div>
+          ) : null}
         </div>
         <div>
           <Label>Categoria</Label>
