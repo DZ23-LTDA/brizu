@@ -5472,6 +5472,33 @@ três colunas de texto das faltas. Os bloqueios chegam por função, só com per
   003574, e o app anterior.
   Encerra as sessões de suporte abertas.
 
+### 1.307 A troca de e-mail só pelo servidor (migração 003579)
+
+Nenhuma tela pede a troca de e-mail ao Auth, mas quem tinha uma sessão aberta a pedia direto, e o Auth mandava a mensagem ao endereço que
+ela escolhesse, antes de o banco poder recusar. Isso gasta o limite de e-mails do projeto (0.6b), e ninguém mais recebe o "esqueci a senha".
+Agora toda conta tem em `email_change_sent_at` uma data fixa em janeiro de 2100: o Auth pede para esperar e nada sai. O código
+da troca nunca é guardado.
+
+**O que sobra:** quem pede o e-mail e uma senha nova no mesmo pedido ainda faz a mensagem sair (medido no Auth 2.197: duas por pedido, uma ao
+endereço escolhido e uma ao atual), e em conta sem segundo fator pode repetir. Se o pedido falha depois do envio, o banco desfaz tudo e não
+tem como contar. O link dessa mensagem não troca nada. O freio é o do próprio Auth para `/user`
+(`rate_limit_otp`, no padrão): 30 pedidos a cada 5 minutos por endereço de rede, com folga de 30, ou cerca de 390 na primeira hora. Com duas
+mensagens por pedido, dois endereços gastam os 1.000 e-mails por hora do 0.6b. **BLOQUEADOR antes de abrir ao público:** o item 1.317, que
+fecha o envio.
+
+- **Ordem:** depois da 003577, no mesmo lote. Não depende do app.
+- **Antes:** o passo 307 do `pre-voo-migracoes.sql` diz `APROVADO` e quantas contas têm um pedido de troca aberto: ele acaba.
+- **Trava:** regrava uma coluna de todas as contas (medido: 0,9 s com 10 mil). Enquanto isso, entrar na conta espera. Se ela parar por tempo
+  de espera (`lock timeout`), nada mudou: rode de novo.
+- **Depois:** o passo 307 do `pos-voo-migracoes.sql` responde `ok`.
+- **Painel do Supabase:** a data em 2100 é proposital. Não a apague nem desligue os dois gatilhos.
+- **A cada versão nova do Auth:** repita
+  `ENSAIO_AUTH_COM_ENVIO=1 ENSAIO_PROVA_COM_AUTH=scripts/db/prova-troca-de-email-no-auth.sh sh scripts/db/ensaio-descartavel.sh`. Se ele deixar
+  de olhar a data antes de mandar a mensagem, a porta volta a abrir sem nenhum erro.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003579-desfaz-troca-de-email-so-pelo-servidor.sql`, antes do da 003577.
+  O pedido direto ao Auth volta a mandar mensagem: só desfaça com o gancho do item 1.317 ligado. Os pedidos que a migração encerrou não voltam;
+  quem os fez pede de novo.
+
 ### 1.308 O código do QR de chegada só para a equipe (migração 003580)
 
 Quem lia o horário pela API lia também o código do QR de chegada, e com ele se marca a chegada ou se cancela sem entrar na conta. A
@@ -5519,6 +5546,9 @@ nossa página (`/auth/senha-nova` ou `/auth/entrar-pelo-link`), e só o toque em
   3. Só então toque em Continuar no B: ele entra, e o A e o C saem da conta.
 
   Se qualquer passo falhar, não abra ao público: cole os modelos de novo e refaça a conferência.
+- **Limite aceito:** entrar pelo WhatsApp ou pela chave de acesso grava um código novo na conta e mata o link de senha que ainda não foi
+  aberto: a pessoa pede outro. Segurar essa entrada enquanto houver um pedido em aberto deixaria qualquer um travar a dona, só pedindo a senha
+  dela.
 - **Links antigos no dia:** o que já estava na caixa de entrada continua funcionando até vencer (1 hora), do jeito antigo.
 - **Antes:** o passo 207 do `pre-voo-migracoes.sql` diz `APROVADO`. Sem permissão de gatilho em `auth.users` ou `auth.sessions` a migração para
   sozinha e nada muda. Não contorne.

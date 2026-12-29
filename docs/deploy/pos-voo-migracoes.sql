@@ -3649,3 +3649,16 @@ select case
       from (select array['public.brizu_entrar_na_fila(uuid, date, uuid, uuid)', 'public.brizu_minhas_esperas()',
                          'public.brizu_sair_da_fila(uuid)'] as f) as r
   ) passo158;
+
+-- 307) TRAVA: a troca de e-mail só pelo servidor (20261124003579, roteiro item 1.307). Dá ERRO se falta um dos dois gatilhos, se alguma conta ainda
+--      pode pedir a troca direto ao Auth, ou se as provas retroativas do cadastro não conhecem a data fixa.
+select case when gatilhos = 2 and abertas = 0 and provas
+            then 'ok: ninguém pede a troca de e-mail direto ao Auth'
+            else ('BLOQUEADOR 003579: gatilhos=' || gatilhos || ' contas abertas=' || abertas || ' provas=' || provas)::int::text
+       end as resultado
+  from (
+    select (select count(*) from pg_trigger where tgenabled in ('O', 'A') and (tgrelid::regclass::text, tgname) in
+             (('auth.users', 'zz_brizu_fechar_troca_de_email'), ('auth.one_time_tokens', 'zz_brizu_descartar_codigo_da_troca'))) as gatilhos,
+           (select count(*) from auth.users where email_change_sent_at is null or email_change_sent_at not in ('2100-01-01 00:00:00+00', '2100-01-02 00:00:00+00')) as abertas,
+           coalesce(pg_get_functiondef(to_regprocedure('private.brizu_cadastro_provas_retroativas()')) like '%brizu_troca_de_email_fechada%', false) as provas
+  ) passo307;

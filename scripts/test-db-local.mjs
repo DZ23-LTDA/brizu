@@ -480,6 +480,9 @@ const USUARIO = new Map([
   ["tests/sql/horarios-para-resolver.sql", "supabase_admin"],
   // custo-de-ia: soma do uso por estabelecimento e mês, e só pelo servidor (20261124003468), via authenticator
   ["tests/sql/custo-de-ia.sql", "supabase_admin"],
+
+  // troca-de-email-so-pelo-servidor: grava como o Auth (supabase_auth_admin) (20261124003579)
+  ["tests/sql/troca-de-email-so-pelo-servidor.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,
   // R24), a matriz em tests/fixtures/matriz-de-papeis.json, via authenticator
   ["tests/sql/matriz-de-papeis.sql", "supabase_admin"],

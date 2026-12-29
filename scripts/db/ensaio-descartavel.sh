@@ -253,13 +253,14 @@ if [ -n "$PROVA_COM_AUTH" ]; then
   # ambiente a linha deixaria trocar o telefone sem código (tests/unit/ensaio-descartavel.test.ts cobra que não exista)
   NOME_AUTH="$NOME-auth"
   # ENSAIO_AUTH_COM_ENVIO=1: o Auth pede código por SMS e manda e-mail, como em produção, mas para os servidores falsos que a prova
-  # sobe dentro do contêiner (portas 9998, 2525 e 9997, com os modelos de supabase/templates). Nada sai dele. Os limites de envio do projeto são os do roteiro de deploy (0.6b); com
-  # ENSAIO_AUTH_LIMITE_SMS e ENSAIO_AUTH_LIMITE_EMAIL a prova mede outros (os padrões do Auth são 30 por hora)
-  SMS_SEM_CODIGO=true; SMTP_FALSO=""; COM_ENVIO=""
+  # sobe dentro do contêiner (portas 9998, 2525 e 9997, com os modelos de supabase/templates). Nada sai dele. O cadastro fica aberto. Os
+  # limites de envio do projeto são os do roteiro de deploy (0.6b); com ENSAIO_AUTH_LIMITE_SMS e ENSAIO_AUTH_LIMITE_EMAIL a prova mede
+  # outros (os padrões do Auth são 30 por hora)
+  SMS_SEM_CODIGO=true; SMTP_FALSO=""; COM_ENVIO=""; SEM_CADASTRO=true
   if [ "${ENSAIO_AUTH_COM_ENVIO:-}" = "1" ]; then
     LIMITE_SMS=${ENSAIO_AUTH_LIMITE_SMS:-30000}; LIMITE_EMAIL=${ENSAIO_AUTH_LIMITE_EMAIL:-30000}
     case "$LIMITE_SMS$LIMITE_EMAIL" in *[!0-9]*) echo "FALHA: os limites do Auth são números por hora"; exit 2 ;; esac
-    SMS_SEM_CODIGO=false; SMTP_FALSO=127.0.0.1
+    SMS_SEM_CODIGO=false; SMTP_FALSO=127.0.0.1; SEM_CADASTRO=false
     COM_ENVIO="-e GOTRUE_EXTERNAL_PHONE_ENABLED=true -e GOTRUE_HOOK_SEND_SMS_ENABLED=true
       -e GOTRUE_HOOK_SEND_SMS_URI=http://127.0.0.1:9998/hook -e GOTRUE_HOOK_SEND_SMS_SECRETS -e GOTRUE_SMS_OTP_EXP=600
       -e GOTRUE_MAILER_TEMPLATES_RECOVERY=http://127.0.0.1:9997/recuperar-senha.html
@@ -277,7 +278,7 @@ if [ -n "$PROVA_COM_AUTH" ]; then
     -e API_EXTERNAL_URL=http://localhost:9999 -e GOTRUE_SITE_URL=http://localhost \
     -e GOTRUE_API_HOST=127.0.0.1 -e GOTRUE_API_PORT=9999 \
     -e GOTRUE_JWT_EXP=600 -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated \
-    -e GOTRUE_JWT_ADMIN_ROLES=service_role -e GOTRUE_DISABLE_SIGNUP=true \
+    -e GOTRUE_JWT_ADMIN_ROLES=service_role -e "GOTRUE_DISABLE_SIGNUP=$SEM_CADASTRO" \
     -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true -e GOTRUE_MAILER_AUTOCONFIRM=false -e "GOTRUE_SMTP_HOST=$SMTP_FALSO" \
     -e "GOTRUE_SMS_AUTOCONFIRM=$SMS_SEM_CODIGO" $COM_ENVIO \
     "$IMAGEM_AUTH" >/dev/null || { echo "FALHA: o Auth do ensaio não subiu"; exit 2; }

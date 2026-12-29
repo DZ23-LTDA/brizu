@@ -93,7 +93,8 @@ desligar_email() { echo "select public.brizu_desligar_codigo_por_email('$CONTA',
 # contraprova: sem os gatilhos, quem só tem a senha troca os cinco. É o que prova que quem recusa são eles
 gatilhos() { # <disable|enable>
   echo "alter table auth.users $1 trigger ab_brizu_exige_liberacao; alter table auth.users $1 trigger zz_brizu_confere_o_segredo;
-        alter table auth.identities $1 trigger ab_brizu_exige_liberacao; alter table auth.mfa_factors $1 trigger ab_brizu_exige_liberacao" | db
+        alter table auth.identities $1 trigger ab_brizu_exige_liberacao; alter table auth.mfa_factors $1 trigger ab_brizu_exige_liberacao;
+        alter table auth.users $1 trigger zz_brizu_fechar_troca_de_email; update auth.users set email_change_sent_at = null where id = '$CONTA'" | db
 }
 criar sem-a-regra; entrar; codigo_por_email true; envelhecer; entrar
 gatilhos disable

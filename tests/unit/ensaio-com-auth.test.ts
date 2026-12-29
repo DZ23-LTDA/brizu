@@ -96,6 +96,7 @@ describe("com ENSAIO_PROVA_COM_AUTH", () => {
       const etiqueta = /brizu\.ensaio=[0-9a-f]{24}/;
       expect(etiqueta.exec(doAuth!)![0]).toBe(etiqueta.exec(doBanco!)![0]);
       expect(doAuth).toContain("-e GOTRUE_SMTP_HOST= ");
+      expect(doAuth).toContain("-e GOTRUE_DISABLE_SIGNUP=true ");
       // o segredo e a senha são sorteados com 48 e 64 dígitos: nenhum passa por argumento
       expect(chamadas().join("\n")).not.toMatch(/[0-9a-f]{48}/);
       expect(chamadas()).not.toContain("node scripts/test-db-local.mjs");
@@ -112,6 +113,7 @@ describe("com ENSAIO_PROVA_COM_AUTH", () => {
       const doAuth = chamadas().filter((l) => l.startsWith("run -d "))[1]!;
       expect(doAuth).toContain("-e GOTRUE_SMS_AUTOCONFIRM=false ");
       expect(doAuth).toContain("-e GOTRUE_SMTP_HOST=127.0.0.1 ");
+      expect(doAuth).toContain("-e GOTRUE_DISABLE_SIGNUP=false ");
       expect(doAuth).toContain("-e GOTRUE_HOOK_SEND_SMS_URI=http://127.0.0.1:9998/hook ");
       expect(doAuth).not.toMatch(/ (-p|-P|--publish\S*) /);
       // o segredo do hook vai só pelo ambiente
