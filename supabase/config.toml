@@ -12,7 +12,7 @@ enroll_enabled = true
 verify_enabled = true
 
 # E-mails do Auth no Supabase local e no banco descartável do CI (fonte:
-# scripts/email/modelos-do-auth.ts). Em produção, colar no painel:
+# src/lib/email/modelos-do-auth.ts). Em produção, colar no painel:
 # docs/deploy/modelos-de-email-do-auth.md
 # content_path é relativo à RAIZ do projeto (a pasta que contém supabase/), como na
 # documentação do Supabase; conferido com a CLI 2.122.1.

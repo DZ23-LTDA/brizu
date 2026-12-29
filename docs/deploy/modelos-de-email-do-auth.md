@@ -31,7 +31,12 @@ O **Reset password** e o **Magic Link** levam à nossa página, e só o toque da
 O **Magic Link** é obrigatório para o cadastro da chave de acesso (traz o código):
 ver a etapa 0.7 do `roteiro-de-deploy.md`.
 
+**Com o gancho de e-mail ligado** (item 1.317 do `roteiro-de-deploy.md`), quem manda é o app, com estes mesmos modelos, e o painel não é
+usado. Eles continuam colados lá como reserva: valem no dia em que o gancho for desligado.
+
 ## Como conferir depois de colar
+
+Com o gancho de e-mail desligado: ligado, o e-mail que chega não é o do painel.
 
 Pedir um e-mail de cada tipo para uma conta de teste (cadastro, "esqueci a
 senha", "entrar por link") e conferir: assunto em português, o botão abre o
@@ -40,7 +45,7 @@ link, e o e-mail de acesso traz o código. Para voltar ao padrão, o painel tem
 
 ## Como mudar um texto
 
-A fonte é `scripts/email/modelos-do-auth.ts`. Depois de editar:
+A fonte é `src/lib/email/modelos-do-auth.ts`. Depois de editar:
 
 ```bash
 GERAR_MODELOS=1 npx vitest run tests/unit/modelos-do-auth.test.ts

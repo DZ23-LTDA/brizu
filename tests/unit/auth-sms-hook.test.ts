@@ -45,9 +45,9 @@ const {
   MENSAGEM_SMS_INDISPONIVEL,
   MENSAGEM_SMS_FORA_DO_BRASIL,
   LIMITES_SMS,
-  ORCAMENTO_MS,
   MINIMO_PARA_ENVIAR_MS,
 } = hook;
+const { ORCAMENTO_MS } = await import("@/lib/infra/hook-do-auth.server");
 const { MENSAGEM_SMS_JA_PEDIDO, MENSAGEM_SMS_TENTE_DE_NOVO, mensagemDeEspera } =
   await import("@/lib/sms/mensagens");
 const { URL_SMSDEV, PRAZO_SMSDEV_MS } = await import("@/lib/sms/smsdev.server");

@@ -63,8 +63,13 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/infra/logger";
 import { soDigitos, telefoneNacional } from "@/lib/comum/phone";
+import {
+  erroParaATela,
+  lerPedidoDoAuth,
+  ORCAMENTO_MS,
+  recusa,
+} from "@/lib/infra/hook-do-auth.server";
 import { checkRateLimit, type RateLimitResult } from "@/lib/infra/rate-limit.server";
-import { conferirAssinaturaStandardWebhooks } from "@/lib/seguranca/assinatura.server";
 import { enviarSmsDev, PRAZO_SMSDEV_MS, type ResultadoSmsDev } from "@/lib/sms/smsdev.server";
 
 import {
@@ -89,8 +94,6 @@ export const LIMITES_SMS = {
   globalDia: { limite: 600, janelaS: 86_400 },
 } as const;
 
-/** Orçamento do hook inteiro: o Auth desiste em 5 s. */
-export const ORCAMENTO_MS = 4500;
 /** Abaixo disto o SMS não começa (o Auth desistiria no meio do envio). */
 export const MINIMO_PARA_ENVIAR_MS = 1500;
 /** Tempo guardado depois do envio para gravar o desfecho e responder ao Auth. */
@@ -101,7 +104,6 @@ export function resumoEstavel(valor: string): string {
   return createHash("sha256").update(`brizu:auth-sms:${valor}`, "utf8").digest("hex");
 }
 
-const TAMANHO_MAXIMO_CORPO = 64 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Texto do SMS: sem acento de propósito (alfabeto GSM, 1 crédito por mensagem). */
@@ -177,65 +179,6 @@ type Corpo = {
   ip: string | null;
 };
 
-/** Erro que o Auth repassa à tela: 200 com o corpo de erro do hook. */
-function erroParaATela(httpCode: number, mensagem: string): Response {
-  return Response.json({ error: { http_code: httpCode, message: mensagem } }, { status: 200 });
-}
-
-/** Recusa do próprio pedido (só um atacante ou um defeito vê). */
-function recusa(status: number): Response {
-  return Response.json({ error: { http_code: status, message: "pedido recusado" } }, { status });
-}
-
-/**
- * Lê o corpo em pedaços e para assim que passa do máximo (sem Content-Length,
- * como no envio em pedaços, o corpo inteiro nunca fica na memória). UTF-8
- * inválido devolve "invalido". Conta bytes, não caracteres.
- */
-async function lerCorpoLimitado(
-  request: Request,
-  restante: () => number,
-): Promise<string | "grande" | "invalido" | "lento"> {
-  const declarado = Number(request.headers.get("content-length") ?? "0");
-  if (declarado > TAMANHO_MAXIMO_CORPO) return "grande";
-  if (!request.body) return "";
-  const leitor = request.body.getReader();
-  const pedacos: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    // cada pedaço dentro do orçamento: quem manda o corpo devagar não prende o servidor
-    let cronometro: ReturnType<typeof setTimeout> | undefined;
-    const esgotou = new Promise<"lento">((fim) => {
-      cronometro = setTimeout(() => fim("lento"), Math.max(0, restante()));
-    });
-    let lido: ReadableStreamReadResult<Uint8Array> | "lento";
-    try {
-      lido = await Promise.race([leitor.read(), esgotou]).finally(() => clearTimeout(cronometro));
-    } catch {
-      // conexão cortada no meio do corpo: pedido inválido, não erro do servidor
-      await leitor.cancel().catch(() => undefined);
-      return "invalido";
-    }
-    if (lido === "lento") {
-      await leitor.cancel().catch(() => undefined);
-      return "lento";
-    }
-    const { done, value } = lido;
-    if (done) break;
-    total += value.byteLength;
-    if (total > TAMANHO_MAXIMO_CORPO) {
-      await leitor.cancel().catch(() => undefined);
-      return "grande";
-    }
-    pedacos.push(value);
-  }
-  try {
-    return new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(pedacos));
-  } catch {
-    return "invalido";
-  }
-}
-
 function lerCorpo(texto: string): Corpo | null {
   let bruto: unknown;
   try {
@@ -300,26 +243,13 @@ export async function tratarHookSms(
     return erroParaATela(503, MENSAGEM_SMS_INDISPONIVEL);
   }
 
-  const texto = await lerCorpoLimitado(request, restante);
-  if (texto === "grande") return recusa(413);
-  if (texto === "lento") return recusa(408);
-  if (texto === "invalido") return recusa(400);
-
-  const assinatura = conferirAssinaturaStandardWebhooks(
-    texto,
-    {
-      id: request.headers.get("webhook-id"),
-      timestamp: request.headers.get("webhook-timestamp"),
-      assinatura: request.headers.get("webhook-signature"),
-    },
-    segredo,
-    deps.agoraMs,
-  );
-  if (assinatura === "sem_segredo") {
+  const pedido = await lerPedidoDoAuth(request, segredo, restante, deps.agoraMs);
+  if (pedido === "sem_segredo") {
     registrar("segredo_do_hook_invalido", "-");
     return erroParaATela(503, MENSAGEM_SMS_INDISPONIVEL);
   }
-  if (assinatura !== "ok") return recusa(401);
+  if ("resposta" in pedido) return pedido.resposta;
+  const { texto } = pedido;
 
   const corpo = lerCorpo(texto);
   if (!corpo) return recusa(400);

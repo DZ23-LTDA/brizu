@@ -119,7 +119,21 @@ describe("com ENSAIO_PROVA_COM_AUTH", () => {
       // o segredo do hook vai só pelo ambiente
       expect(doAuth).toContain("-e GOTRUE_HOOK_SEND_SMS_SECRETS ");
       expect(chamadas().join("\n")).not.toContain("whsec_");
+      expect(doAuth).not.toContain("GOTRUE_HOOK_SEND_EMAIL");
       expect(rodar({ ...envio, ENSAIO_AUTH_LIMITE_SMS: "5 -p 80:80" }).codigo).toBe(2);
+    },
+    PRAZO,
+  );
+
+  it(
+    "com ENSAIO_AUTH_COM_GANCHO, o e-mail também vai para o servidor falso, com o segredo só pelo ambiente",
+    () => {
+      const gancho = { ENSAIO_AUTH_COM_ENVIO: "1", ENSAIO_AUTH_COM_GANCHO: "1" };
+      expect(rodar({ ENSAIO_PROVA_COM_AUTH: PROVA, ...gancho }).codigo).toBe(0);
+      const doAuth = chamadas().filter((l) => l.startsWith("run -d "))[1]!;
+      expect(doAuth).toContain("-e GOTRUE_HOOK_SEND_EMAIL_URI=http://127.0.0.1:9996/hook ");
+      expect(doAuth).toContain("-e GOTRUE_HOOK_SEND_EMAIL_SECRETS ");
+      expect(chamadas().join("\n")).not.toContain("whsec_");
     },
     PRAZO,
   );

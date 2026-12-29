@@ -1,0 +1,355 @@
+[
+  {
+    "metadata": {
+      "uuid": "df21a457-e3c9-4f5b-821b-07cf2fb313ff",
+      "time": "2026-12-29T09:17:15.22301782Z",
+      "name": "send-email",
+      "ip_address": "127.0.0.1"
+    },
+    "user": {
+      "id": "82f8f21e-f63d-46fd-a7cd-2fb91c909fd8",
+      "aud": "authenticated",
+      "role": "authenticated",
+      "email": "gancho1317@prova.invalid",
+      "phone": "",
+      "email_change_sent_at": "2100-01-01T00:00:00Z",
+      "app_metadata": {
+        "provider": "email",
+        "providers": ["email"]
+      },
+      "user_metadata": {
+        "email": "gancho1317@prova.invalid",
+        "email_verified": false,
+        "phone_verified": false,
+        "sub": "82f8f21e-f63d-46fd-a7cd-2fb91c909fd8"
+      },
+      "identities": [
+        {
+          "identity_id": "56fa91f1-e352-45c3-8da0-dd681ffa7d04",
+          "id": "82f8f21e-f63d-46fd-a7cd-2fb91c909fd8",
+          "user_id": "82f8f21e-f63d-46fd-a7cd-2fb91c909fd8",
+          "identity_data": {
+            "email": "gancho1317@prova.invalid",
+            "email_verified": false,
+            "phone_verified": false,
+            "sub": "82f8f21e-f63d-46fd-a7cd-2fb91c909fd8"
+          },
+          "provider": "email",
+          "last_sign_in_at": "2026-12-29T09:17:15.171308822Z",
+          "created_at": "2026-12-29T09:17:15.171352Z",
+          "updated_at": "2026-12-29T09:17:15.171352Z",
+          "email": "gancho1317@prova.invalid"
+        }
+      ],
+      "created_at": "2026-12-29T09:17:15.149958Z",
+      "updated_at": "2026-12-29T09:17:15.220269Z",
+      "is_anonymous": false
+    },
+    "email_data": {
+      "token": "192517",
+      "token_hash": "d4c9f8b49d4ff9fb0aea97dbe372c13bd6c53afff3bf42315dc2f603",
+      "redirect_to": "http://localhost",
+      "email_action_type": "signup",
+      "site_url": "http://localhost:9999",
+      "token_new": "",
+      "token_hash_new": "",
+      "old_email": "",
+      "old_phone": "",
+      "provider": "",
+      "factor_type": ""
+    }
+  },
+  {
+    "metadata": {
+      "uuid": "814fe684-d0a0-473e-b48e-1fd97334fe99",
+      "time": "2026-12-29T09:19:30.742372543Z",
+      "name": "send-email",
+      "ip_address": "127.0.0.1"
+    },
+    "user": {
+      "id": "3c664dd1-67c6-4b0d-84b7-9da6eece546e",
+      "aud": "authenticated",
+      "role": "authenticated",
+      "email": "caido1317.s3572@prova.invalid",
+      "email_confirmed_at": "2026-12-29T09:19:13.684393Z",
+      "phone": "",
+      "confirmed_at": "2026-12-29T09:19:13.684393Z",
+      "email_change_sent_at": "2100-01-01T00:00:00Z",
+      "app_metadata": {
+        "provider": "email",
+        "providers": ["email"]
+      },
+      "user_metadata": {
+        "email_verified": true
+      },
+      "identities": [
+        {
+          "identity_id": "00d8e41d-4a9e-49dc-9580-ae7fbe21c2c3",
+          "id": "3c664dd1-67c6-4b0d-84b7-9da6eece546e",
+          "user_id": "3c664dd1-67c6-4b0d-84b7-9da6eece546e",
+          "identity_data": {
+            "email": "caido1317.s3572@prova.invalid",
+            "email_verified": false,
+            "phone_verified": false,
+            "sub": "3c664dd1-67c6-4b0d-84b7-9da6eece546e"
+          },
+          "provider": "email",
+          "last_sign_in_at": "2026-12-29T09:19:13.652807Z",
+          "created_at": "2026-12-29T09:19:13.652855Z",
+          "updated_at": "2026-12-29T09:19:13.652855Z",
+          "email": "caido1317.s3572@prova.invalid"
+        }
+      ],
+      "created_at": "2026-12-29T09:19:13.631937Z",
+      "updated_at": "2026-12-29T09:19:13.697934Z",
+      "is_anonymous": false
+    },
+    "email_data": {
+      "token": "597836",
+      "token_hash": "ffae7e920aa03d0f84240c0503661b4957c7ecd87bde04682a64aa81",
+      "redirect_to": "http://localhost",
+      "email_action_type": "recovery",
+      "site_url": "http://localhost:9999",
+      "token_new": "",
+      "token_hash_new": "",
+      "old_email": "",
+      "old_phone": "",
+      "provider": "",
+      "factor_type": ""
+    }
+  },
+  {
+    "metadata": {
+      "uuid": "62c7f7fa-b0ad-41c5-b4ae-adb6c5b3e0dc",
+      "time": "2026-12-29T09:19:06.534396037Z",
+      "name": "send-email",
+      "ip_address": "127.0.0.1"
+    },
+    "user": {
+      "id": "047753b2-9b8b-40f5-b81c-3fcb29d538e5",
+      "aud": "authenticated",
+      "role": "authenticated",
+      "email": "ataque1317.s3572@prova.invalid",
+      "email_confirmed_at": "2026-12-29T09:18:50.024157Z",
+      "phone": "",
+      "confirmed_at": "2026-12-29T09:18:50.024157Z",
+      "new_email": "alvo-2-047753b2-9b8b-40f5-b81c-3fcb29d538e5@prova.invalid",
+      "last_sign_in_at": "2026-12-29T09:18:53.756946Z",
+      "app_metadata": {
+        "provider": "email",
+        "providers": ["email"]
+      },
+      "user_metadata": {
+        "email_verified": true
+      },
+      "identities": [
+        {
+          "identity_id": "6d020fd7-cc80-4021-b1ee-1e5b73aa4512",
+          "id": "047753b2-9b8b-40f5-b81c-3fcb29d538e5",
+          "user_id": "047753b2-9b8b-40f5-b81c-3fcb29d538e5",
+          "identity_data": {
+            "email": "ataque1317.s3572@prova.invalid",
+            "email_verified": false,
+            "phone_verified": false,
+            "sub": "047753b2-9b8b-40f5-b81c-3fcb29d538e5"
+          },
+          "provider": "email",
+          "last_sign_in_at": "2026-12-29T09:18:50.000025Z",
+          "created_at": "2026-12-29T09:18:50.00024Z",
+          "updated_at": "2026-12-29T09:18:50.00024Z",
+          "email": "ataque1317.s3572@prova.invalid"
+        }
+      ],
+      "created_at": "2026-12-29T09:18:49.982336Z",
+      "updated_at": "2026-12-29T09:19:06.476094Z",
+      "is_anonymous": false
+    },
+    "email_data": {
+      "token": "",
+      "token_hash": "",
+      "redirect_to": "http://localhost",
+      "email_action_type": "password_changed_notification",
+      "site_url": "http://localhost:9999",
+      "token_new": "",
+      "token_hash_new": "",
+      "old_email": "",
+      "old_phone": "",
+      "provider": "",
+      "factor_type": ""
+    }
+  },
+  {
+    "metadata": {
+      "uuid": "6b5b774e-cf8e-4e3c-a617-0f7be75c1984",
+      "time": "2026-12-29T09:18:25.412740013Z",
+      "name": "send-email",
+      "ip_address": "127.0.0.1"
+    },
+    "user": {
+      "id": "3754e8e8-a424-4811-a0c7-f2895e78df25",
+      "aud": "authenticated",
+      "role": "authenticated",
+      "email": "entrada1317.s3572@prova.invalid",
+      "email_confirmed_at": "2026-12-29T09:18:20.289735Z",
+      "phone": "",
+      "confirmed_at": "2026-12-29T09:18:20.289735Z",
+      "email_change_sent_at": "2100-01-01T00:00:00Z",
+      "app_metadata": {
+        "provider": "email",
+        "providers": ["email"]
+      },
+      "user_metadata": {
+        "email_verified": true
+      },
+      "identities": [
+        {
+          "identity_id": "ef8b563e-d7fe-426e-8424-2e165f685939",
+          "id": "3754e8e8-a424-4811-a0c7-f2895e78df25",
+          "user_id": "3754e8e8-a424-4811-a0c7-f2895e78df25",
+          "identity_data": {
+            "email": "entrada1317.s3572@prova.invalid",
+            "email_verified": false,
+            "phone_verified": false,
+            "sub": "3754e8e8-a424-4811-a0c7-f2895e78df25"
+          },
+          "provider": "email",
+          "last_sign_in_at": "2026-12-29T09:18:20.268498Z",
+          "created_at": "2026-12-29T09:18:20.268552Z",
+          "updated_at": "2026-12-29T09:18:20.268552Z",
+          "email": "entrada1317.s3572@prova.invalid"
+        }
+      ],
+      "created_at": "2026-12-29T09:18:20.247753Z",
+      "updated_at": "2026-12-29T09:18:20.296913Z",
+      "is_anonymous": false
+    },
+    "email_data": {
+      "token": "418229",
+      "token_hash": "2fed74cef19ac5d322165a478a43f88d43f3a861aa2ea84399ef2c65",
+      "redirect_to": "http://localhost",
+      "email_action_type": "magiclink",
+      "site_url": "http://localhost:9999",
+      "token_new": "",
+      "token_hash_new": "",
+      "old_email": "",
+      "old_phone": "",
+      "provider": "",
+      "factor_type": ""
+    }
+  },
+  {
+    "metadata": {
+      "uuid": "96b5dffa-ae28-4de3-9c3c-b8d0e88eaac8",
+      "time": "2026-12-29T09:18:40.946014126Z",
+      "name": "send-email",
+      "ip_address": "127.0.0.1"
+    },
+    "user": {
+      "id": "d85f7207-30e8-4981-9bd9-1a4a01807b07",
+      "aud": "authenticated",
+      "role": "authenticated",
+      "email": "convite1317@prova.invalid",
+      "phone": "",
+      "email_change_sent_at": "2100-01-01T00:00:00Z",
+      "app_metadata": {
+        "provider": "email",
+        "providers": ["email"]
+      },
+      "user_metadata": {},
+      "identities": [
+        {
+          "identity_id": "59cfe718-a9fe-4a5c-964e-7f3428b15791",
+          "id": "d85f7207-30e8-4981-9bd9-1a4a01807b07",
+          "user_id": "d85f7207-30e8-4981-9bd9-1a4a01807b07",
+          "identity_data": {
+            "email": "convite1317@prova.invalid",
+            "email_verified": false,
+            "phone_verified": false,
+            "sub": "d85f7207-30e8-4981-9bd9-1a4a01807b07"
+          },
+          "provider": "email",
+          "last_sign_in_at": "2026-12-29T09:18:40.901307827Z",
+          "created_at": "2026-12-29T09:18:40.901351Z",
+          "updated_at": "2026-12-29T09:18:40.901351Z",
+          "email": "convite1317@prova.invalid"
+        }
+      ],
+      "created_at": "2026-12-29T09:18:40.8653Z",
+      "updated_at": "2026-12-29T09:18:40.88579Z",
+      "is_anonymous": false
+    },
+    "email_data": {
+      "token": "005298",
+      "token_hash": "07d922b54e06a396adbd2fc96171a23391b7fe7bd26bff82805a1a33",
+      "redirect_to": "http://localhost",
+      "email_action_type": "invite",
+      "site_url": "http://localhost:9999",
+      "token_new": "",
+      "token_hash_new": "",
+      "old_email": "",
+      "old_phone": "",
+      "provider": "",
+      "factor_type": ""
+    }
+  },
+  {
+    "metadata": {
+      "uuid": "d96561da-c4a9-4f9a-9cc5-fec843d12379",
+      "time": "2026-12-29T09:19:06.651363842Z",
+      "name": "send-email",
+      "ip_address": "127.0.0.1"
+    },
+    "user": {
+      "id": "047753b2-9b8b-40f5-b81c-3fcb29d538e5",
+      "aud": "authenticated",
+      "role": "authenticated",
+      "email": "ataque1317.s3572@prova.invalid",
+      "email_confirmed_at": "2026-12-29T09:18:50.024157Z",
+      "phone": "",
+      "confirmed_at": "2026-12-29T09:18:50.024157Z",
+      "new_email": "alvo-3-047753b2-9b8b-40f5-b81c-3fcb29d538e5@prova.invalid",
+      "last_sign_in_at": "2026-12-29T09:18:53.756946Z",
+      "app_metadata": {
+        "provider": "email",
+        "providers": ["email"]
+      },
+      "user_metadata": {
+        "email_verified": true
+      },
+      "identities": [
+        {
+          "identity_id": "6d020fd7-cc80-4021-b1ee-1e5b73aa4512",
+          "id": "047753b2-9b8b-40f5-b81c-3fcb29d538e5",
+          "user_id": "047753b2-9b8b-40f5-b81c-3fcb29d538e5",
+          "identity_data": {
+            "email": "ataque1317.s3572@prova.invalid",
+            "email_verified": false,
+            "phone_verified": false,
+            "sub": "047753b2-9b8b-40f5-b81c-3fcb29d538e5"
+          },
+          "provider": "email",
+          "last_sign_in_at": "2026-12-29T09:18:50.000025Z",
+          "created_at": "2026-12-29T09:18:50.00024Z",
+          "updated_at": "2026-12-29T09:18:50.00024Z",
+          "email": "ataque1317.s3572@prova.invalid"
+        }
+      ],
+      "created_at": "2026-12-29T09:18:49.982336Z",
+      "updated_at": "2026-12-29T09:19:06.476094Z",
+      "is_anonymous": false
+    },
+    "email_data": {
+      "token": "238844",
+      "token_hash": "868b0b4d30e83ff777dbe8b4636b02ad998981ba10d1af0819d19a79",
+      "redirect_to": "http://localhost",
+      "email_action_type": "email_change",
+      "site_url": "http://localhost:9999",
+      "token_new": "286064",
+      "token_hash_new": "23c2edd349a39a2f0ba18651de2c62d2e279650f15fe6d34d587476e",
+      "old_email": "",
+      "old_phone": "",
+      "provider": "",
+      "factor_type": ""
+    }
+  }
+]

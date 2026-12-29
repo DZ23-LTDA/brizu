@@ -397,8 +397,8 @@ descartável do ensaio.
   2. Limites por hora do projeto inteiro (Authentication > Rate Limits; o padrão é 30). Confirme se o Supabase hospedado aceita os valores:
      - SMS (`rate_limit_sms_sent`) = 30000. O Auth gasta esse limite mesmo quando o hook recusa. O teto de custo é o do hook: 120 por hora e
        600 por dia.
-     - e-mails (`rate_limit_email_sent`) = 1000, nunca acima do que o provedor de e-mail aceita por hora. Aqui não há hook: o limite é o único
-       teto do que sai do nosso domínio.
+     - e-mails (`rate_limit_email_sent`) = 1000 enquanto o gancho de e-mail (1.317) estiver desligado, nunca acima do que o provedor aceita por
+       hora: sem o gancho, é o único teto do que sai do nosso domínio. Com o gancho ligado, 30000.
 - **NÃO PROVADO por script:** o `settings` não mostra esses três; o `conferir-auth.mjs` só os lembra.
 - **Limite:** quem tem uma sessão ainda pode esgotar o limite de SMS do projeto, com cerca de 9 pedidos por segundo durante uma hora. Nenhum
   SMS sai, mas a troca de telefone de todos para até a hora virar.
@@ -5492,8 +5492,8 @@ da troca nunca é guardado.
 endereço escolhido e uma ao atual), e em conta sem segundo fator pode repetir. Se o pedido falha depois do envio, o banco desfaz tudo e não
 tem como contar. O link dessa mensagem não troca nada. O freio é o do próprio Auth para `/user`
 (`rate_limit_otp`, no padrão): 30 pedidos a cada 5 minutos por endereço de rede, com folga de 30, ou cerca de 390 na primeira hora. Com duas
-mensagens por pedido, dois endereços gastam os 1.000 e-mails por hora do 0.6b. **BLOQUEADOR antes de abrir ao público:** o item 1.317, que
-fecha o envio.
+mensagens por pedido, dois endereços gastam os 1.000 e-mails por hora do 0.6b. **BLOQUEADOR antes de abrir ao público:** o gancho do item
+1.317, que fecha o envio.
 
 - **Ordem:** depois da 003577, no mesmo lote. Não depende do app.
 - **Antes:** o passo 307 do `pre-voo-migracoes.sql` diz `APROVADO` e quantas contas têm um pedido de troca aberto: ele acaba.
@@ -5507,6 +5507,44 @@ fecha o envio.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003579-desfaz-troca-de-email-so-pelo-servidor.sql`, antes do da 003577.
   O pedido direto ao Auth volta a mandar mensagem: só desfaça com o gancho do item 1.317 ligado. Os pedidos que a migração encerrou não voltam;
   quem os fez pede de novo.
+
+### 1.317 Os e-mails do Auth passam pelo app (gancho de e-mail)
+
+Com o gancho ligado, o Auth não manda e-mail: entrega o pedido ao app, que manda pelo Resend com os modelos do repositório. O pedido de troca
+de e-mail feito direto ao Auth (1.307) para aqui, também quando vem junto com uma senha nova: nada sai para o endereço pedido, e a plataforma
+recebe um aviso com a conta, sem o endereço. A troca de senha em si ainda avisa o e-mail da própria conta, até 20 vezes por dia. Sem migração.
+**BLOQUEADOR antes de abrir ao público.**
+
+- **BLOQUEADOR, o plano do Resend:** o teto é de 1.000 e-mails por hora e 5.000 por dia (`EMAIL_DO_AUTH_POR_HORA` e `EMAIL_DO_AUTH_POR_DIA`).
+  Ele nunca pode passar do que o plano contratado permite, e a mesma cota serve os lembretes e os comunicados. Em 29/12/2026 a página do
+  Resend dizia: gratuito, 100 por dia e 3.000 por mês; Pro, sem limite por dia e a partir de 50.000 por mês. O teto cheio todos os dias daria
+  150.000 por mês. Confira o plano na conta e, se for menor, baixe as duas variáveis.
+- **Reserva:** cadastro, convite e avisos param em 70% do teto. Os outros 30% ficam para a senha nova e o link de entrada. A plataforma é
+  avisada quando a parte comum passa de 80%, quando um teto enche e quando o Resend recusa, no máximo uma vez por hora cada um.
+- **Antes:** `RESEND_API_KEY` e `EMAIL_FROM` já no Coolify, e um e-mail do app (um lembrete, por exemplo) chegando. Sem eles, ligar o gancho
+  para a senha nova, o link de entrada e o cadastro.
+- **Fazer (a dona), com o app novo no ar e os modelos já colados e conferidos (1.207):**
+  1. No painel do Supabase: Authentication > Hooks > Send Email > HTTPS, URL `https://<domínio do app>/api/public/hooks/auth-email`. Gere o
+     segredo e ainda não ligue.
+  2. No Coolify, o mesmo valor (`v1,whsec_...`) em `SUPABASE_SEND_EMAIL_HOOK_SECRET`, e reinicie. Nunca no repositório, no chat ou em log.
+  3. Ligue o gancho.
+  4. Só então suba o limite de e-mails por hora do Auth (`rate_limit_email_sent`, 0.6b) para 30000: ele é gasto até pelo pedido que o app
+     descarta, e com 1.000 dois endereços de rede ainda parariam o e-mail de todos.
+- **Conferir:** a prática do 1.207 inteira, com o gancho ligado, mais um cadastro e uma troca de senha (chega o aviso "A senha do Brizu foi
+  alterada"). Em Resend > Emails, cada um aparece uma vez só.
+- **Se der diferente:** "Não conseguimos enviar o e-mail agora" na tela, com `[auth-email]` no log. `SUPABASE_SEND_EMAIL_HOOK_SECRET ausente`:
+  falta a variável. `resend_...` ou `sem_configuracao`: `RESEND_API_KEY`, `EMAIL_FROM` ou a cota. `banco_fora`: o banco não respondeu.
+  Resposta 401: o segredo do Coolify não é o do painel.
+- **Conta do limite por endereço de rede (`rate_limit_otp`):** fica no padrão, 30 pedidos a cada 5 minutos com folga de 30, ou cerca de 390 na
+  primeira hora. Para gastar os 30.000 em uma hora são precisos perto de 40 endereços trocando e-mail e senha sem parar, com duas mensagens
+  por pedido.
+- **Limites:** quem tiver tantos endereços ainda para os e-mails até a hora virar. Se o Resend não responder em cerca de 3 segundos, ou responder com erro dele, o app
+  responde sucesso sem saber se o e-mail saiu, para o link que chegar não estar morto; quem não receber pede outro depois de um minuto. O
+  gancho hospedado da Supabase só é provado na conferência acima.
+- **A cada versão nova do Auth:** repita `ENSAIO_AUTH_COM_ENVIO=1 ENSAIO_AUTH_COM_GANCHO=1
+  ENSAIO_PROVA_COM_AUTH=scripts/db/prova-gancho-de-email-no-auth.sh sh scripts/db/ensaio-descartavel.sh`.
+- **Voltar atrás, nesta ordem:** desça o limite de e-mails por hora para 1.000 e só depois desligue o gancho no painel. O Auth volta a mandar
+  pelo SMTP dele, com os modelos colados. Com o limite em 30.000 e sem o gancho, não há teto para o que sai do nosso domínio.
 
 ### 1.308 O código do QR de chegada só para a equipe (migração 003580)
 
@@ -5547,7 +5585,8 @@ nossa página (`/auth/senha-nova` ou `/auth/entrar-pelo-link`), e só o toque em
   e-mail. Colar os modelos antes do app novo leva a uma página que não existe.
 - **Endereço do site:** em URL Configuration, "Site URL" é o endereço do Brizu, sem barra no fim: o link do e-mail começa por ele. Quem pediu o
   link em outro endereço (com `www`, por exemplo) entra igual, mas cai no início, e não na página de onde vinha.
-- **BLOQUEADOR, a conferência dos modelos:** o Auth não mostra os modelos a quem olha de fora, e o `conferir-auth.mjs` só lembra. Com uma conta de
+- **BLOQUEADOR, a conferência dos modelos:** faça duas vezes. Com o gancho de e-mail (1.317) desligado, ela prova os modelos colados; com ele
+  ligado, prova o gancho. O Auth não mostra os modelos a quem olha de fora, e o `conferir-auth.mjs` só lembra. Com uma conta de
   teste que tenha segundo fator, aberta num navegador A, faça uma vez com "Esqueci minha senha" e outra com o link de entrada:
   1. Peça o e-mail num navegador B. O endereço por extenso, depois do domínio do Brizu, tem de ser `/auth/senha-nova#` na senha e
      `/auth/entrar-pelo-link#` na entrada. Se aparecer `/auth/v1/verify`, o modelo é o antigo.

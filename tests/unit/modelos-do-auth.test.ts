@@ -2,7 +2,7 @@ import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { MODELOS_DO_AUTH } from "../../scripts/email/modelos-do-auth";
+import { MODELOS_DO_AUTH } from "@/lib/email/modelos-do-auth";
 import { CORES_CLARAS, CORES_ESCURAS } from "@/lib/email/layout";
 
 /*

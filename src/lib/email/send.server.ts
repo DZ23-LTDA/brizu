@@ -24,13 +24,15 @@ interface SendEmailInput {
   headers?: Record<string, string>;
   /** o provedor não repete o envio com a mesma chave (Resend: vale 24 h; o corpo tem de ser o mesmo) */
   chaveDeIdempotencia?: string;
+  /** só com a chave acima: quanto esperar pelo provedor (padrão 10 s) */
+  prazoMs?: number;
 }
 
 interface SendEmailResult {
   ok: boolean;
   id?: string;
   error?: string;
-  /** resposta HTTP do provedor quando ele recusou */
+  /** resposta HTTP do provedor quando ele recusou; falha sem ela nem `semEnvio`: não dá para saber se saiu */
   status?: number;
   /** nome do erro do provedor: distingue recusas com o mesmo status */
   codigo?: string;
@@ -105,7 +107,9 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
       },
       body: JSON.stringify(body),
       // com chave de repetição dá para desistir de esperar: a próxima tentativa não duplica
-      ...(input.chaveDeIdempotencia ? { signal: AbortSignal.timeout(10_000) } : {}),
+      ...(input.chaveDeIdempotencia
+        ? { signal: AbortSignal.timeout(input.prazoMs ?? 10_000) }
+        : {}),
     });
     const data = (await res.json().catch(() => ({}))) as {
       id?: string;

@@ -82,6 +82,7 @@ const SO_NO_PAINEL = [
   "SMTP próprio, com o remetente do domínio do Brizu",
   "validade do código por SMS de 600 s (0.6b)",
   "limites por hora de SMS e de e-mails do projeto (0.6b)",
+  "gancho de e-mail ligado, e o limite de e-mails em 30000 só com ele (1.317)",
 ];
 
 async function principal() {

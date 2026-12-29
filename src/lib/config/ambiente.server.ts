@@ -30,6 +30,10 @@ const url = z.string().refine((v) => {
   }
 }, "use uma URL http(s) completa");
 
+const segredosDoGancho = z
+  .string()
+  .regex(/^v1,whsec_[A-Za-z0-9+/=]+(\|v1,whsec_[A-Za-z0-9+/=]+)*$/, "use v1,whsec_…");
+
 type Regra = { dominio: string; formato: z.ZodType<string>; build?: true };
 
 const r = (dominio: string, formato: z.ZodType<string> = texto): Regra => ({ dominio, formato });
@@ -116,14 +120,14 @@ export const ESQUEMA = {
   WEBAUTHN_ORIGIN: r("passkeys", url),
   // SMS (código do Auth pelo Send SMS Hook; sem as duas, nenhum SMS sai)
   SMSDEV_API_KEY: r("sms"),
-  SUPABASE_SEND_SMS_HOOK_SECRET: r(
-    "sms",
-    z.string().regex(/^v1,whsec_[A-Za-z0-9+/=]+(\|v1,whsec_[A-Za-z0-9+/=]+)*$/, "use v1,whsec_…"),
-  ),
+  SUPABASE_SEND_SMS_HOOK_SECRET: r("sms", segredosDoGancho),
   // E-mail
   RESEND_API_KEY: r("email"),
   EMAIL_FROM: r("email"),
   EMAIL_REPLY_TO: r("email"),
+  SUPABASE_SEND_EMAIL_HOOK_SECRET: r("email", segredosDoGancho),
+  EMAIL_DO_AUTH_POR_HORA: r("email", inteiro),
+  EMAIL_DO_AUTH_POR_DIA: r("email", inteiro),
   // IA
   OPENAI_API_KEY: r("ia"),
   LOVABLE_API_KEY: r("ia"),

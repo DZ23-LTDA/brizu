@@ -15,7 +15,7 @@
  * (supabase/auth, internal/mailer/mailmeclient: SetBody("text/html")), por isso
  * não há versão em texto puro destes modelos.
  */
-import { blocoDeLink, CORES_CLARAS, layoutDoEmail } from "../../src/lib/email/layout";
+import { blocoDeLink, CORES_CLARAS, layoutDoEmail } from "@/lib/email/layout";
 
 const LINK = "{{ .ConfirmationURL }}";
 /**
@@ -26,7 +26,7 @@ const LINK_DA_SENHA = "{{ .SiteURL }}/auth/senha-nova#{{ .TokenHash }}";
 const LINK_DA_ENTRADA = "{{ .SiteURL }}/auth/entrar-pelo-link#{{ .TokenHash }}";
 const CODIGO = "{{ .Token }}";
 
-type ModeloDoAuth = {
+export type ModeloDoAuth = {
   /** tipo no config.toml e no painel do Supabase */
   tipo:
     | "confirmation"

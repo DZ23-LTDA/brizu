@@ -24,6 +24,7 @@
 #              Os dois contêineres são apagados ao final. Sem a variável, nada disso roda.
 #            ENSAIO_AUTH_COM_ENVIO=1 (com a anterior): o Auth pede código por SMS e manda e-mail, só para os
 #              servidores falsos que a prova sobe dentro do contêiner (scripts/db/envio-falso-do-ensaio.sh).
+#            ENSAIO_AUTH_COM_GANCHO=1 (com as duas): o Auth entrega o e-mail ao Send Email Hook, porta 9996, e não ao SMTP.
 #
 # Roda também os .sh de concorrência de tests/sql: o nome do contêiner chega a eles por
 # BRIZU_DB_CONTAINER (o test-db-local o repassa), então gravam no descartável e nunca
@@ -266,12 +267,16 @@ if [ -n "$PROVA_COM_AUTH" ]; then
       -e GOTRUE_MAILER_TEMPLATES_RECOVERY=http://127.0.0.1:9997/recuperar-senha.html
       -e GOTRUE_MAILER_TEMPLATES_MAGIC_LINK=http://127.0.0.1:9997/link-magico.html -e GOTRUE_SMTP_PORT=2525 -e GOTRUE_SMTP_ADMIN_EMAIL=auth@prova.invalid -e GOTRUE_SMTP_SENDER_NAME=ensaio
       -e GOTRUE_RATE_LIMIT_SMS_SENT=$LIMITE_SMS -e GOTRUE_RATE_LIMIT_EMAIL_SENT=$LIMITE_EMAIL"
+    [ "${ENSAIO_AUTH_COM_GANCHO:-}" != "1" ] || COM_ENVIO="$COM_ENVIO -e GOTRUE_HOOK_SEND_EMAIL_ENABLED=true
+      -e GOTRUE_HOOK_SEND_EMAIL_URI=http://127.0.0.1:9996/hook -e GOTRUE_HOOK_SEND_EMAIL_SECRETS
+      -e GOTRUE_MAILER_NOTIFICATIONS_PASSWORD_CHANGED_ENABLED=true"
   fi
   # COM_ENVIO sem aspas: são vários argumentos, todos escritos aqui
   # shellcheck disable=SC2086
   GOTRUE_DB_DATABASE_URL="postgres://supabase_auth_admin:$SENHA@127.0.0.1:5432/postgres" \
   GOTRUE_JWT_SECRET="$SEGREDO_JWT" \
   GOTRUE_HOOK_SEND_SMS_SECRETS="v1,whsec_$(head -c 32 /dev/urandom | base64 | tr -d '\n')" \
+  GOTRUE_HOOK_SEND_EMAIL_SECRETS="v1,whsec_$(head -c 32 /dev/urandom | base64 | tr -d '\n')" \
   docker run -d --name "$NOME_AUTH" --pull=never --network "container:$NOME" --no-healthcheck \
     --label "brizu.ensaio=$TOKEN" -e GOTRUE_DB_DATABASE_URL -e GOTRUE_JWT_SECRET \
     -e GOTRUE_DB_DRIVER=postgres -e GOTRUE_DB_MIGRATIONS_PATH=/usr/local/etc/auth/migrations \

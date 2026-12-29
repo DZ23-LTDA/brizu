@@ -92,6 +92,20 @@ export async function checkRateLimit(
   }
 }
 
+/** Zera um contador, para quem o usa como marca de "já passou por aqui" e precisa desfazer. Não lança: o contador vence sozinho. */
+export async function esquecerLimite(key: string, sinal: AbortSignal): Promise<void> {
+  try {
+    const { error } = await supabaseAdmin
+      .from("rate_limit_buckets")
+      .delete()
+      .eq("key", key)
+      .abortSignal(sinal);
+    if (error) throw new Error(error.message);
+  } catch (e) {
+    logger.error("[limite] contador não zerado", e);
+  }
+}
+
 export function tooManyRequests(retryAfter: number): Response {
   return new Response(JSON.stringify({ error: "rate_limit_exceeded", retry_after: retryAfter }), {
     status: 429,
