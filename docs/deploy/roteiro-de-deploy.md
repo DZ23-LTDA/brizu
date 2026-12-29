@@ -5680,7 +5680,7 @@ O que a troca faz com cada data e hora do banco:
 - Tetos: foto 10 MB, vídeo e PDF 16 MB; por pessoa, 60 arquivos e 30 áudios por minuto. No servidor todo, 3 arquivos ou áudios por vez (2 por
   pessoa); os outros esperam. Um vídeo de 16 MB passa de 100 MB de memória enquanto é limpo: acompanhar nos primeiros dias.
 
-### 1.181 Foto, vídeo e PDF na conversa do atendimento (sem migração)
+### 1.303 Foto, vídeo e PDF na conversa do atendimento (sem migração)
 
 - Foto e figurinha aparecem na conversa e ampliam ao toque; vídeo toca ali; PDF só é baixado, nunca abre na página. Vale para o que o
   cliente mandou e para o que o estabelecimento enviou. O enviado pelo painel some no prazo de guarda (14 a 90 dias).

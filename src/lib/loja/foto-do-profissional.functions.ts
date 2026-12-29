@@ -64,6 +64,9 @@ export const salvarFotoDoProfissional = createServerFn({ method: "POST" })
 
     let novo: string | null = null;
     if (data.webpBase64 !== null) {
+      // o envio passa por cima da trava de plano do balde; tirar a foto segue livre
+      const { exigirPlanoEmDia } = await import("@/lib/loja/plano-em-dia.server");
+      await exigirPlanoEmDia(data.shopId);
       const bytes = bytesDoBase64(data.webpBase64);
       const validacao = bytes && validarWebpDaFoto(bytes);
       if (!bytes || !validacao || !validacao.ok) {

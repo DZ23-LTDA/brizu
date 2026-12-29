@@ -7,6 +7,7 @@ const ANTIGA = `${FICHA}/${"a".repeat(32)}.webp`;
 
 const m = vi.hoisted(() => ({
   papel: "owner" as string | null,
+  plano: true,
   plataforma: true,
   limite: true,
   assina: true,
@@ -33,6 +34,11 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/lib/loja/plano-em-dia.server", () => ({
+  exigirPlanoEmDia: async () => {
+    if (!m.plano) throw new Error("somente leitura");
+  },
+}));
 vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: async () => ({ allowed: m.limite }),
 }));
@@ -110,6 +116,7 @@ const salvar = (webpBase64: string | null = webp()) =>
 
 beforeEach(() => {
   Object.assign(m, {
+    plano: true,
     papel: "owner",
     plataforma: true,
     limite: true,
@@ -187,6 +194,16 @@ describe("foto do profissional posta pela dona ou pela sócia", () => {
     m.gravadas = [];
     await expect(salvar()).rejects.toThrow("Tente de novo");
     expect(m.apagados).toEqual([m.enviados[0]!.caminho]);
+  });
+});
+
+describe("foto do profissional com o plano vencido", () => {
+  it("não envia foto nova, mas ainda tira a que está", async () => {
+    m.plano = false;
+    await expect(salvar()).rejects.toThrow("somente leitura");
+    expect(m.enviados).toEqual([]);
+    await salvar(null);
+    expect(m.atualizacoes).toHaveLength(1);
   });
 });
 

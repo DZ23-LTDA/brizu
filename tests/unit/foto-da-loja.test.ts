@@ -5,6 +5,7 @@ const LOJA = "3a674076-695b-4c1c-8350-96920ad25824";
 const FOTO = "5e922af7-e7c2-4ec3-a2e9-8a6a881e79cb";
 
 const m = vi.hoisted(() => ({
+  plano: true,
   gestao: true as boolean | null,
   enviados: [] as Array<{ balde: string; caminho: string; bytes: Uint8Array; opcoes: unknown }>,
   apagados: [] as string[],
@@ -34,6 +35,11 @@ vi.mock("@tanstack/react-start", () => ({
   },
 }));
 vi.mock("@/integrations/supabase/auth-middleware", () => ({ requireSupabaseAuth: {} }));
+vi.mock("@/lib/loja/plano-em-dia.server", () => ({
+  exigirPlanoEmDia: async () => {
+    if (!m.plano) throw new Error("somente leitura");
+  },
+}));
 vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: async () => ({ allowed: m.limite }),
 }));
@@ -87,6 +93,7 @@ const remover = () => removerFotoDaGaleria({ data: { shopId: LOJA, fotoId: FOTO 
 
 beforeEach(() => {
   Object.assign(m, {
+    plano: true,
     gestao: true,
     enviados: [],
     apagados: [],
@@ -146,6 +153,14 @@ describe("enviar foto do estabelecimento", () => {
     m.erroDaLinha = { code: "42501" };
     await expect(enviar("galeria")).rejects.toThrow("Não conseguimos salvar a foto");
     expect(m.apagados).toEqual([m.enviados[0]!.caminho]);
+  });
+});
+
+describe("enviar foto com o plano vencido", () => {
+  it.each(["logo", "cover", "galeria"] as const)("%s: nada é guardado", async (destino) => {
+    m.plano = false;
+    await expect(enviar(destino)).rejects.toThrow("somente leitura");
+    expect(m.enviados).toEqual([]);
   });
 });
 

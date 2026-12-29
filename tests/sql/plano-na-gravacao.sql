@@ -85,6 +85,7 @@ BEGIN
     'role', CASE WHEN _quem = 'servidor' THEN 'service_role' ELSE 'authenticated' END))::text, true);
   EXECUTE 'SET LOCAL ROLE ' || CASE WHEN _quem = 'servidor' THEN 'service_role' ELSE 'authenticated' END;
 END $f$;
+-- enviar e trocar foto é só do servidor (20261124003438), que confere o plano: tests/unit/foto-da-loja.test.ts
 -- cada tentativa é desfeita; {nome} vira o id daquele estabelecimento
 CREATE FUNCTION pg_temp.tenta(_loja text, _grupo text, _quem text, _acao text, _sql text) RETURNS void LANGUAGE plpgsql AS $f$
 DECLARE v text; n bigint;
@@ -110,8 +111,6 @@ DO $$ DECLARE l text; BEGIN FOR l IN SELECT x.l FROM lojas x LOOP
   PERFORM pg_temp.tenta(l, 'novo', 'servidor', 'trocar o serviço do prêmio', 'UPDATE public.loyalty_rewards SET service_id={serv} WHERE id={premio}');
   PERFORM pg_temp.tenta(l, 'novo', 'servidor', 'tirar o serviço do prêmio à mão', 'UPDATE public.loyalty_rewards SET service_id=NULL WHERE id={premio}');
   PERFORM pg_temp.tenta(l, 'novo', 'dona', 'mandar arquivo no WhatsApp', 'SELECT novo::text FROM public.abrir_pedido_de_midia_whatsapp({conv},''foto.png'',''image/png'',''image'',repeat(''a'',64))');
-  PERFORM pg_temp.tenta(l, 'novo', 'dona', 'enviar foto', 'INSERT INTO storage.objects(bucket_id,name) VALUES(''shop-assets'',''gallery/''||{loja}||''/nova.webp'')');
-  PERFORM pg_temp.tenta(l, 'novo', 'dona', 'trocar foto', 'UPDATE storage.objects SET metadata=''{"a":1}'' WHERE bucket_id=''shop-assets'' AND name=''gallery/''||{loja}||''/antiga.webp''');
   PERFORM pg_temp.tenta(l, 'novo', 'dona', 'escrever a quem não tem horário', 'SELECT (message_id IS NOT NULL)::text FROM public.enqueue_whatsapp_reply({conv2},gen_random_uuid(),''oi'')');
   PERFORM pg_temp.tenta(l, 'novo', 'servidor', 'gravar mensagem direto a quem não tem horário', 'INSERT INTO public.whatsapp_messages(conversation_id,shop_id,direction,body,sent_by) VALUES({conv2},{loja},''outbound'',''oi'',{dona})');
   PERFORM pg_temp.tenta(l, 'novo', 'servidor', 'arquivo a quem tem horário', 'INSERT INTO public.whatsapp_messages(conversation_id,shop_id,direction,media_type,sent_by) VALUES({conv},{loja},''outbound'',''image'',{dona})');
@@ -171,7 +170,7 @@ BEGIN
      AND (r.veio ~ '^PASSOU (devolveu true$|[1-9][0-9]* linha)')
          <> CASE r.grupo WHEN 'novo' THEN x.grava WHEN 'encerra' THEN x.encerra ELSE true END;
   IF v IS NOT NULL THEN RAISE EXCEPTION E'FALHOU:\n%', v; END IF;
-  IF (SELECT count(*) FROM res WHERE grupo <> 'dinheiro') <> 7 * 29 THEN
+  IF (SELECT count(*) FROM res WHERE grupo <> 'dinheiro') <> 7 * 27 THEN
     RAISE EXCEPTION 'FALHOU: faltou caso, vieram %', (SELECT count(*) FROM res WHERE grupo <> 'dinheiro'); END IF;
   -- a recusa é a do plano, e não um erro qualquer que também barraria
   SELECT string_agg(format('%s em %s: %s', r.acao, r.loja, r.veio), E'\n' ORDER BY r.ord) INTO v

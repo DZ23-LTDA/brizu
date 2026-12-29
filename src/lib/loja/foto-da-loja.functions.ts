@@ -58,6 +58,9 @@ export const enviarFotoDaLoja = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<{ caminho: string }> => {
     const { supabase, userId } = context;
     await exigirGestao(supabase, userId, data.shopId);
+    // o envio é pela chave de serviço, que passa por cima da trava de plano do balde (20261124003409)
+    const { exigirPlanoEmDia } = await import("@/lib/loja/plano-em-dia.server");
+    await exigirPlanoEmDia(data.shopId);
     const { checkRateLimit } = await import("@/lib/infra/rate-limit.server");
     const limite = await checkRateLimit(`foto-da-loja:${data.shopId}`, 120, 3600);
     if (!limite.allowed)
