@@ -97,7 +97,6 @@ INSERT INTO decisoes VALUES
   ('public', 'domain_events_arquivo_b9', '{published_at}', 'nao', 'arquivo da fila antiga (001440): instante do servidor, não anda com o fuso'),
   ('public', 'evolution_instance_operation_leases', '{lease_expires_at}', 'nao', 'fila, reserva e rotina do servidor: instante de máquina'),
   ('public', 'evolution_instances', '{connected_at,last_qr_at}', 'nao', 'registro: o instante em que algo aconteceu'),
-  ('public', 'ficha_acessos', '{desfeita_em}', 'nao', 'registro: o instante em que algo aconteceu'),
   ('public', 'ficha_saude_retiradas', '{reautorizada_em}', 'nao', 'registro: o instante em que algo aconteceu'),
   ('public', 'google_busy_intervals', '{ends_at,starts_at}', 'nao', 'instante dado por fora (Google, provedor de pagamento ou de mensagem)'),
   ('public', 'google_calendar_connections', '{gcal_expiration,last_sync_at}', 'nao', 'instante dado por fora (Google, provedor de pagamento ou de mensagem)'),
