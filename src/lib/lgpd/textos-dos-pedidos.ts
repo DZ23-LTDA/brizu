@@ -47,7 +47,7 @@ export function textoDoPedido(
         ? `A loja não respondeu até ${dataCurta(p.prazo_em)}. Fale com a loja ou escreva para ${MARCA.emailContato}.`
         : `Pedido recebido. A loja tem até ${dataCurta(p.prazo_em)} para responder.`;
     case "recusado":
-      return `${p.pela_plataforma ? "O Brizu" : "A loja"} recusou em ${dataCurta(p.respondido_em ?? p.prazo_em)}${p.motivo_recusa ? `: ${p.motivo_recusa}` : "."}`;
+      return `${p.pela_plataforma ? "O Brizu recusou em " : "A loja recusou em "}${dataCurta(p.respondido_em ?? p.prazo_em)}${p.motivo_recusa ? `: ${p.motivo_recusa}` : "."}`;
     case "cancelado":
       return `Você cancelou o pedido em ${dataCurta(p.respondido_em ?? p.pedido_em)}.`;
     case "anonimizado":
