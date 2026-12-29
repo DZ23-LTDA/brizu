@@ -35,7 +35,14 @@ export const MENSAGEM_DECLARACAO_MUDOU =
  * será atendido, na regra do banco (src/lib/comum/apelido.ts); a declaração do
  * responsável só é exigida quando a dona a definir com caixa de marcar.
  */
-export function criarBookingClientSchema(opcoes: { exigeDeclaracao: boolean }) {
+/** D1: depois de uma reserva, o novo agendamento não supõe "para mim": a pessoa escolhe. */
+export const MENSAGEM_PARA_QUEM = "Diga para quem é este horário.";
+
+export function criarBookingClientSchema(opcoes: {
+  exigeDeclaracao: boolean;
+  /** D1: "Para mim" ou "Para outra pessoa" precisa ser escolhido (nenhum vem marcado) */
+  exigeParaQuem?: boolean;
+}) {
   return z
     .object({
       name: z.string().trim().min(2, "Informe seu nome").max(80),
@@ -60,6 +67,10 @@ export function criarBookingClientSchema(opcoes: { exigeDeclaracao: boolean }) {
       path: ["password"],
     })
     .superRefine((v, ctx) => {
+      if (opcoes.exigeParaQuem && v.paraOutraPessoa === undefined) {
+        ctx.addIssue({ code: "custom", message: MENSAGEM_PARA_QUEM, path: ["paraOutraPessoa"] });
+        return;
+      }
       if (!v.paraOutraPessoa) return;
       const apelido = normalizarApelido(v.atendidoNome);
       if (apelido === null) {

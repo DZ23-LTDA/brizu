@@ -80,6 +80,10 @@ import {
   type EnvioEmCurso,
   type RespostaDeHorarios,
 } from "@/components/booking-wizard/BookingWizardSteps";
+import {
+  dadosDoNovoAgendamento,
+  type ContatoGuardado,
+} from "@/components/booking-wizard/contato-da-reserva";
 import { useServerFn } from "@tanstack/react-start";
 import { getPublicAvailability } from "@/lib/availability.functions";
 import {
@@ -396,6 +400,16 @@ function BookingWizard() {
   // a pessoa escolher outro; o que ela digitou volta preenchido (só na memória).
   const [horarioOcupado, setHorarioOcupado] = useState(false);
   const [dadosDigitados, setDadosDigitados] = useState<DadosDigitados | null>(null);
+  // D1: o contato da reserva que acabou de sair, para "Fazer novo agendamento" não pedir
+  // tudo de novo. Só na memória da página: nada no endereço nem guardado no aparelho.
+  const [contatoDaReserva, setContatoDaReserva] = useState<ContatoGuardado | null>(null);
+  // só o botão "Fazer novo agendamento" usa o contato; outro caminho começa do zero
+  const [novoDepoisDaReserva, setNovoDepoisDaReserva] = useState(false);
+  // outro estabelecimento na mesma página: o contato da reserva anterior some
+  useEffect(() => {
+    setContatoDaReserva(null);
+    setNovoDepoisDaReserva(false);
+  }, [shopSlug]);
   // "sem preferência" de profissional: escolher o horário fixa um profissional;
   // se esse horário for ocupado, a volta mostra de novo os horários de todos
   const [semPreferencia, setSemPreferencia] = useState(false);
@@ -1320,6 +1334,7 @@ function BookingWizard() {
           fuso={fusoValido(shop.timezone)}
           voltarAoWhatsApp={veioDeLa ? (contatoDaLoja.whatsapp?.split("?")[0] ?? null) : null}
           onNewBooking={() => {
+            setNovoDepoisDaReserva(true);
             setConfirmation(null);
             setService(null);
             setProfessional(null);
@@ -1579,11 +1594,24 @@ function BookingWizard() {
             professional={professional!}
             slot={slot}
             authedUser={authedUser}
-            dadosIniciais={dadosDigitados}
+            dadosIniciais={
+              dadosDigitados ??
+              dadosDoNovoAgendamento(contatoDaReserva, {
+                novoDepoisDaReserva,
+                lojaId: shop.id,
+                usuarioId: authedUser?.id ?? null,
+              })
+            }
             onEnvio={iniciarEnvio}
-            onBooked={(c) => {
+            onBooked={(c, contato) => {
               clearBookingDraft();
               setDadosDigitados(null);
+              setContatoDaReserva(
+                contato
+                  ? { contato, lojaId: shop.id, usuarioId: authedUser?.id ?? null }
+                  : null,
+              );
+              setNovoDepoisDaReserva(false);
               setConfirmation(c);
             }}
             onHorarioOcupado={(dados) =>

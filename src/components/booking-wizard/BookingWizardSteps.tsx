@@ -620,6 +620,11 @@ export type DadosDigitados = {
   /** R61: o horário era para outra pessoa, e o nome dela */
   paraOutraPessoa?: boolean;
   atendidoNome?: string;
+  /**
+   * D1: vem do "Fazer novo agendamento": o contato é o da reserva anterior, e "para
+   * quem" volta sem escolha, para a pessoa dizer de novo (o horário pode ser de outra).
+   */
+  perguntarParaQuem?: boolean;
 };
 
 /** Um envio em curso, visto por quem controla as etapas (TEC-23). */

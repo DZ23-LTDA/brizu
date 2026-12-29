@@ -44,12 +44,17 @@ export function textoDoLembrete(entrada: {
   pedirConfirmacao?: boolean;
   /** linha de "Agendar de novo" (linhaDeAgendarDeNovo), quando houver */
   deNovo?: string | null;
+  /** R61: o primeiro nome de quem vai ser atendido, quando não é o dono da ficha (atendidoNoAviso) */
+  atendido?: string | null;
 }): string {
   // só o primeiro nome: o número pode ter mudado de dono sem ninguém saber
   const cliente = entrada.aConferir ? null : primeiroNome(entrada.cliente);
+  const atendido = entrada.aConferir ? null : entrada.atendido;
   const origem = entrada.origem?.replace(/\/+$/, "") || null;
+  // dois horários no mesmo dia (a mãe e o filho): cada lembrete diz de quem é
+  const quem = atendido ? `${atendido} tem` : "você tem";
   const linhas = [
-    `${cliente ? `Olá ${cliente}!` : "Olá!"} Lembrete: você tem horário ${noLugar(entrada.loja?.name)} ${entrada.quando} (${entrada.dataHora}).`,
+    `${cliente ? `Olá ${cliente}!` : "Olá!"} Lembrete: ${quem} horário ${noLugar(entrada.loja?.name)} ${entrada.quando} (${entrada.dataHora}).`,
   ];
   // a conferir, o "1" não diz quem respondeu: a resposta vai para a equipe
   if (entrada.pedirConfirmacao && !entrada.aConferir)
@@ -61,7 +66,9 @@ export function textoDoLembrete(entrada: {
   if (entrada.aConferir) {
     linhas.push("Para confirmar, remarcar ou cancelar, responda esta mensagem.");
   } else if (entrada.linkDoHorario) {
-    linhas.push(`Ver, remarcar ou cancelar seu horário: ${entrada.linkDoHorario}`);
+    linhas.push(
+      `Ver, remarcar ou cancelar ${atendido ? `o horário de ${atendido}` : "seu horário"}: ${entrada.linkDoHorario}`,
+    );
     linhas.push(
       entrada.temConta && origem
         ? `Pelo app: ${origem}/app, ou responda esta mensagem.`

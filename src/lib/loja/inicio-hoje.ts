@@ -13,6 +13,8 @@ export type AtendimentoDeHoje = {
   price: number | string | null;
   professional_id: string | null;
   client: { name: string } | null;
+  /** R61: quem é atendido, quando não é o dono da ficha */
+  atendido_nome?: string | null;
   professional: { name: string } | null;
   service: { name: string } | null;
 };
@@ -34,7 +36,7 @@ export async function lerAtendimentosDoDia(
     let q = cliente
       .from("appointments")
       .select(
-        "id, starts_at, status, checked_in_at, price, professional_id, client:clients(name), professional:professionals(name), service:services(name)",
+        "id, starts_at, status, checked_in_at, price, professional_id, client_id, atendido_nome, client:clients(name), professional:professionals(name), service:services(name)",
       )
       .eq("shop_id", shopId)
       .gte("starts_at", desde)

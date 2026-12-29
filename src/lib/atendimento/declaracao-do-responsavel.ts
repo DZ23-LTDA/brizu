@@ -63,6 +63,8 @@ export function escolherParaQuem(
   paraOutra: boolean,
 ) {
   form.setValue("paraOutraPessoa", paraOutra);
+  // escolheu: o aviso "diga para quem é" (D1) já foi respondido
+  form.clearErrors("paraOutraPessoa");
   if (!paraOutra) {
     form.clearErrors(["atendidoNome", "declaracaoAceita"]);
     form.setValue("declaracaoAceita", false);

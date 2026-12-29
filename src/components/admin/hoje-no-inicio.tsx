@@ -1,3 +1,4 @@
+import { quemNoHorario } from "@/components/agenda/quem-no-horario";
 import { Fragment, useId } from "react";
 import { Link } from "@tanstack/react-router";
 import { CalendarDays, ChevronRight, Clock } from "lucide-react";
@@ -134,7 +135,14 @@ function Linha({ atendimento: a, fuso }: { atendimento: AtendimentoDeHoje; fuso:
       <span className="shrink-0 font-bold tabular-nums">{horarioNaLoja(a.starts_at, fuso)}</span>
       <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-x-3 gap-y-1">
         <div className="min-w-0">
-          <p className="font-semibold break-words">{a.client?.name ?? doRamo("Cliente")}</p>
+          <p className="font-semibold break-words">
+            {quemNoHorario(a, doRamo("Cliente")).principal}
+          </p>
+          {quemNoHorario(a, doRamo("Cliente")).por && (
+            <p className="text-xs break-words text-muted-foreground">
+              por {quemNoHorario(a, doRamo("Cliente")).por}
+            </p>
+          )}
           <p className="text-xs break-words text-muted-foreground">
             {a.service?.name ?? "Serviço"}
           </p>

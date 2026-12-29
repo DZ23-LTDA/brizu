@@ -750,3 +750,72 @@ describe("outbox channel delivery acknowledgements", () => {
     expect(state.contatos).toHaveBeenCalledWith("client-a", "prof-a", "shop-a");
   });
 });
+
+describe("R61: a confirmação e o cancelamento pela equipe dizem de quem é o horário", () => {
+  const enviar = async (status: string, atendido: string | null, aConferir: string[] = []) => {
+    montar(
+      { rpc: { brizu_horarios_a_conferir: () => ({ data: aConferir, error: null }) } },
+      (t) => {
+        Object.assign(t.appointments[0]!, { atendido_nome: atendido });
+      },
+    );
+    await deliver("whatsapp", {
+      ...event,
+      event_type: "APPOINTMENT_STATUS_CHANGED",
+      payload: { ...event.payload, status, starts_at: "2099-01-10T12:00:00Z" },
+    });
+    return String(state.sendText.mock.calls.at(-1)?.[0]?.text);
+  };
+
+  it("confirmação do filho: 'O horário de Pedro', só o primeiro nome", async () => {
+    const texto = await enviar("confirmed", "Pedro Henrique");
+    expect(texto).toContain("Olá Ana! O horário de Pedro em Loja A está confirmado");
+    expect(texto).not.toContain("Henrique");
+  });
+
+  it("cancelamento do filho: 'o agendamento de Pedro'", async () => {
+    expect(await enviar("canceled", "Pedro")).toContain(
+      "Olá Ana, o agendamento de Pedro em Loja A",
+    );
+  });
+
+  it("horário da própria ficha: igual a antes", async () => {
+    expect(await enviar("confirmed", null)).toContain("Olá Ana! Seu horário em Loja A");
+  });
+
+  it("horário a conferir (número trocado): nem o nome da ficha nem o do atendido", async () => {
+    const texto = await enviar("confirmed", "Pedro", ["appointment-a"]);
+    expect(texto).toContain("Olá! Seu horário em Loja A");
+    expect(texto).not.toContain("Ana");
+    expect(texto).not.toContain("Pedro");
+  });
+
+  it("sem ler o horário: nada é enviado e a fila tenta de novo", async () => {
+    montar({
+      erros: { "appointments.select": { message: "unavailable" } },
+      rpc: { brizu_horarios_a_conferir: () => ({ data: [], error: null }) },
+    });
+    await expect(
+      deliver("whatsapp", {
+        ...event,
+        event_type: "APPOINTMENT_STATUS_CHANGED",
+        payload: { ...event.payload, status: "confirmed", starts_at: "2099-01-10T12:00:00Z" },
+      }),
+    ).rejects.toThrow("whatsapp_appointment_read_failed");
+    expect(state.sendText).not.toHaveBeenCalled();
+  });
+
+  it("status que não avisa não lê o horário: a falha na leitura não segura a fila", async () => {
+    montar({
+      erros: { "appointments.select": { message: "unavailable" } },
+      rpc: { brizu_horarios_a_conferir: () => ({ data: [], error: null }) },
+    });
+    // sem lançar: a fila não tenta de novo
+    await deliver("whatsapp", {
+      ...event,
+      event_type: "APPOINTMENT_STATUS_CHANGED",
+      payload: { ...event.payload, status: "completed", starts_at: "2099-01-10T12:00:00Z" },
+    });
+    expect(state.sendText).not.toHaveBeenCalled();
+  });
+});

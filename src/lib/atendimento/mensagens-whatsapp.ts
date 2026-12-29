@@ -41,14 +41,19 @@ export function confirmacaoDeHorario(entrada: {
   linkDoHorario?: string | null;
   /** o número é de outra pessoa cadastrada (3411): quem lê pode não ter marcado. Sem nome e sem link */
   aConferir?: boolean;
+  /** R61: o primeiro nome de quem vai ser atendido, quando não é o dono da ficha (atendidoNoAviso) */
+  atendido?: string | null;
 }): string {
   if (entrada.aConferir) {
     return `${saudacao(null)} Um horário ${noLugar(entrada.loja)} foi marcado com este número para ${entrada.quando}. Se não foi você, ou para remarcar ou cancelar, responda esta mensagem.`;
   }
-  const texto = `${saudacao(entrada.nome)} Seu horário ${noLugar(entrada.loja)} está confirmado para ${entrada.quando}. Até lá!`;
+  const deQuem = entrada.atendido ? `O horário de ${entrada.atendido}` : "Seu horário";
+  const texto = `${saudacao(entrada.nome)} ${deQuem} ${noLugar(entrada.loja)} está confirmado para ${entrada.quando}. Até lá!`;
   const linhas = [texto];
   if (entrada.linkDoHorario) {
-    linhas.push(`Ver, remarcar ou cancelar seu horário: ${entrada.linkDoHorario}`);
+    linhas.push(
+      `Ver, remarcar ou cancelar ${entrada.atendido ? `o horário de ${entrada.atendido}` : "seu horário"}: ${entrada.linkDoHorario}`,
+    );
   }
   if (entrada.deNovo) linhas.push(entrada.deNovo);
   return linhas.join("\n");
@@ -56,6 +61,8 @@ export function confirmacaoDeHorario(entrada: {
 
 export function confirmacaoDeSerie(entrada: {
   nome?: string | null;
+  /** R61: primeiro nome de quem será atendido, quando a série é de outra pessoa */
+  atendido?: string | null;
   loja?: string | null;
   datas: string[];
   /** link de remarcar ou cancelar do PRIMEIRO horário da série (os demais trazem o seu no lembrete) */
@@ -68,13 +75,19 @@ export function confirmacaoDeSerie(entrada: {
     : entrada.datas.length <= 1
       ? `\nPara remarcar ou cancelar este horário: ${entrada.linkDoPrimeiro}.`
       : `\nPara remarcar ou cancelar o primeiro horário: ${entrada.linkDoPrimeiro}. Cada lembrete traz o link do seu horário.`;
+  const de = entrada.atendido ? ` de ${entrada.atendido}` : "";
   if (entrada.datas.length === 0) {
-    return `${saudacao(entrada.nome)} Seus horários ${lugar} estão confirmados. Até lá!${linha}`;
+    const quais = de ? `Os horários${de}` : "Seus horários";
+    return `${saudacao(entrada.nome)} ${quais} ${lugar} estão confirmados. Até lá!${linha}`;
   }
   if (entrada.datas.length === 1) {
-    return `${saudacao(entrada.nome)} Seu horário ${lugar} está confirmado para ${entrada.datas[0]}. Até lá!${linha}`;
+    const qual = de ? `O horário${de}` : "Seu horário";
+    return `${saudacao(entrada.nome)} ${qual} ${lugar} está confirmado para ${entrada.datas[0]}. Até lá!${linha}`;
   }
-  return `${saudacao(entrada.nome)} Seus ${entrada.datas.length} horários ${lugar} estão confirmados: ${entrada.datas.join("; ")}. Até lá!${linha}`;
+  const quais = de
+    ? `Os ${entrada.datas.length} horários${de}`
+    : `Seus ${entrada.datas.length} horários`;
+  return `${saudacao(entrada.nome)} ${quais} ${lugar} estão confirmados: ${entrada.datas.join("; ")}. Até lá!${linha}`;
 }
 
 export function cancelamentoDeHorario(entrada: {
@@ -85,10 +98,13 @@ export function cancelamentoDeHorario(entrada: {
   devolucao?: { telefone: string | null };
   /** false no e-mail, que não chega ao atendimento do estabelecimento */
   aceitaResposta?: boolean;
+  /** R61: o primeiro nome de quem ia ser atendido, quando não é o dono da ficha (atendidoNoAviso) */
+  atendido?: string | null;
 }): string {
   const quando = entrada.quando ? ` para ${entrada.quando}` : "";
+  const deQuem = entrada.atendido ? `o agendamento de ${entrada.atendido}` : "seu agendamento";
   const frases = [
-    `${saudacao(entrada.nome, ",")} seu agendamento ${noLugar(entrada.loja)}${quando} foi cancelado.`,
+    `${saudacao(entrada.nome, ",")} ${deQuem} ${noLugar(entrada.loja)}${quando} foi cancelado.`,
   ];
   if (entrada.devolucao) {
     frases.push("O estabelecimento precisa devolver o valor que você pagou.");

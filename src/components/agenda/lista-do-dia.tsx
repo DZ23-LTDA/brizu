@@ -1,6 +1,7 @@
 import { StickyNote } from "lucide-react";
 import { precoDoAtendimento } from "@/lib/agenda/valor-do-servico";
 
+import { quemNoHorario } from "@/components/agenda/quem-no-horario";
 import { ROTULO_SELO } from "@/components/agenda/selos-agendamento";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,8 @@ export type AtendimentoDaLista = {
   professional?: { name: string } | null;
   service?: { name: string } | null;
   client?: { name: string; phone?: string | null; observacao?: { texto: string } | null } | null;
+  /** R61: quem é atendido, quando não é o dono da ficha */
+  atendido_nome?: string | null;
 };
 
 /**
@@ -47,7 +50,7 @@ export function CartaoDeAtendimento({
 }) {
   const doRamo = useTextoDoRamo();
   const situacao = getStatusDef(toUiStatus(a.status, a.checked_in_at));
-  const nome = a.client?.name ?? doRamo("Cliente");
+  const quem = quemNoHorario(a, doRamo("Cliente"));
   const encerrado = situacao.status === "canceled" || situacao.status === "no_show";
   return (
     <button
@@ -72,8 +75,11 @@ export function CartaoDeAtendimento({
           {formatTimeBR(a.starts_at, fuso)} às {formatTimeBR(a.ends_at, fuso)}
         </span>
         <span className={cn("block truncate font-medium", encerrado && "line-through")}>
-          {nome}
+          {quem.principal}
         </span>
+        {quem.por && (
+          <span className="block truncate text-xs text-muted-foreground">por {quem.por}</span>
+        )}
         <span className="block truncate text-sm text-muted-foreground">
           {a.service?.name ?? "Serviço"}
           {mostrarProfissional && a.professional?.name ? ` · ${a.professional.name}` : ""}

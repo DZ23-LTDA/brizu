@@ -1,6 +1,7 @@
 // Sprint 3 — Week view with drag-and-drop reschedule (dnd-kit).
 // Slot-based grid: 15-minute slots, 8h–22h, columns = days of the week.
 
+import { quemNoHorario } from "@/components/agenda/quem-no-horario";
 import { useArrastoNaAgenda } from "@/hooks/use-arrasto-na-agenda";
 import { precoDoAtendimento } from "@/lib/agenda/valor-do-servico";
 import { diaNaLoja, instanteNaLojaMinutos, rotuloDia, somarDias } from "@/lib/shop-clock";
@@ -65,6 +66,8 @@ export type WeekAppt = {
   professional_id: string | null;
   service: { name: string } | null;
   client: { name: string; observacao?: { texto: string } | null } | null;
+  /** R61: quem é atendido, quando não é o dono da ficha */
+  atendido_nome?: string | null;
 };
 
 function horaDoSlot(startHour: number, slotIdx: number): string {
@@ -84,6 +87,8 @@ const ALTURA_DA_LINHA_NORMAL = 26;
 const ALTURA_DE_DUAS_LINHAS = 42;
 /** A partir disto cabem cliente, serviço e situação com valor. */
 const ALTURA_DE_TRES_LINHAS = 60;
+/** R61: com a linha "por Ana", o cartão inteiro tem quatro linhas */
+const ALTURA_COM_QUEM_AGENDOU = 76;
 
 export function WeekView({
   appointments,
@@ -451,6 +456,7 @@ function ApptBlock({
   const durationMin = Math.max(SLOT_MINUTES, (end.getTime() - start.getTime()) / 60_000);
   const top = (offsetMin / SLOT_MINUTES) * SLOT_PX;
   const height = (durationMin / SLOT_MINUTES) * SLOT_PX;
+  const quem = quemNoHorario(appt, doRamo("Cliente"));
 
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: appt.id,
@@ -498,9 +504,17 @@ function ApptBlock({
             height < ALTURA_DE_DUAS_LINHAS ? "min-w-0" : "block",
           )}
         >
-          {appt.client?.name ?? doRamo("Cliente")}
+          {quem.principal}
           <span className="sr-only">,</span>
         </span>{" "}
+        {quem.por && (
+          <span
+            className={height >= ALTURA_COM_QUEM_AGENDOU ? "block truncate text-[11px]" : "sr-only"}
+          >
+            por {quem.por}
+            <span className="sr-only">,</span>
+          </span>
+        )}
         {height >= ALTURA_DE_TRES_LINHAS && (
           <>
             <span className="block truncate">

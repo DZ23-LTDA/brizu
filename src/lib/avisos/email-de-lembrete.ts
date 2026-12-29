@@ -29,6 +29,8 @@ export type DadosDoLembrete = {
   linkSair: string;
   /** onde ver, remarcar ou cancelar; sem link disponível a frase fala só do estabelecimento */
   linkGerir?: string | null;
+  /** R61: o primeiro nome de quem vai ser atendido, quando não é o dono da ficha (atendidoNoAviso) */
+  atendido?: string | null;
 };
 
 export type EmailMontado = { subject: string; html: string; text: string };
@@ -149,17 +151,21 @@ export function montarEmailDeLembrete(d: DadosDoLembrete): EmailMontado {
   const fuso = fusoValido(d.fuso);
   const q = calcularQuando(new Date(d.inicio), d.agora, fuso);
 
-  // o assunto aparece na tela bloqueada: nunca traz o serviço (pode ser íntimo)
+  // o assunto aparece na tela bloqueada: nunca traz o serviço (pode ser íntimo). O primeiro
+  // nome de quem vai ser atendido entra: dois horários no mesmo dia não ficam iguais
+  const atendido = doCadastro(d.atendido, 20);
+  const deQuem = atendido ? `o horário de ${atendido}` : "seu horário";
   const subject =
     d.tipo === "reminder_2h"
-      ? `Daqui a pouco: seu horário às ${q.hora} em ${loja}`
+      ? `Daqui a pouco: ${deQuem} às ${q.hora} em ${loja}`
       : q.amanha
-        ? `Lembrete: seu horário amanhã às ${q.hora} em ${loja}`
-        : `Lembrete: seu horário em ${q.dia} às ${q.hora} em ${loja}`;
+        ? `Lembrete: ${deQuem} amanhã às ${q.hora} em ${loja}`
+        : `Lembrete: ${deQuem} em ${q.dia} às ${q.hora} em ${loja}`;
 
   const nome = primeiroNome(d.nome);
   const abertura = nome ? `Olá, ${semLink(curto(nome, 40))}.` : "Olá.";
   const linhas: Array<[string, string]> = [
+    ...(atendido ? ([["Para", atendido]] as Array<[string, string]>) : []),
     ["Estabelecimento", loja],
     ["Serviço", servico],
   ];
@@ -179,7 +185,7 @@ export function montarEmailDeLembrete(d: DadosDoLembrete): EmailMontado {
 
   const text = [
     abertura,
-    "Este é um lembrete do seu horário.",
+    `Este é um lembrete d${atendido ? `o horário de ${atendido}` : "o seu horário"}.`,
     "",
     ...linhas.map(([rotulo, valor]) => `${rotulo}: ${valor}`),
     "",
@@ -203,7 +209,7 @@ export function montarEmailDeLembrete(d: DadosDoLembrete): EmailMontado {
   const html = `<!doctype html><html lang="pt-BR"><body style="margin:0;padding:24px;background:#f6f5f8;font-family:system-ui,Arial,sans-serif;color:#1d1b22">
 <div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:12px;padding:24px;line-height:1.5">
 <p style="margin:0 0 8px">${esc(abertura)}</p>
-<p style="margin:0 0 16px">Este é um lembrete do seu horário.</p>
+<p style="margin:0 0 16px">${esc(`Este é um lembrete d${atendido ? `o horário de ${atendido}` : "o seu horário"}.`)}</p>
 <table role="presentation" style="border-collapse:collapse;margin:0 0 16px">${linhasHtml}</table>
 <p style="margin:0 0 16px">${mudarHtml}</p>
 <p style="margin:0 0 4px;font-size:13px;color:#5b5666">${esc(motivo)}</p>

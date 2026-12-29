@@ -892,3 +892,158 @@ describe("confirmação da série (uma mensagem só)", () => {
     expect(textos.filter((t) => t.includes("Seu horário em QA está confirmado"))).toHaveLength(1);
   });
 });
+
+describe("R61: o aviso diz de quem é o horário", () => {
+  const confirmacaoDoFilho = () => ({
+    ...appointment("reminder"),
+    atendido_nome: "Pedro Henrique",
+  });
+  const lembreteDoFilho = () => ({
+    ...appointment("reminder", "appointment-b"),
+    starts_at: new Date(Date.now() + 24 * 3600000).toISOString(),
+    confirmation_sent_at: "2026-01-01T10:00:00Z",
+    atendido_nome: "Pedro Henrique",
+  });
+  const textos = () => state.send.mock.calls.map((c) => String(c[2]));
+
+  it("confirmação e lembrete de 24 h do filho: 'Pedro', só o primeiro nome", async () => {
+    montar([confirmacaoDoFilho(), lembreteDoFilho()]);
+    await routes.reminder(request());
+    expect(
+      textos().some((t) => t.includes("Olá Sintético! O horário de Pedro em QA está confirmado")),
+    ).toBe(true);
+    expect(
+      textos().some((t) => t.includes("Olá Sintético! Lembrete: Pedro tem horário em QA amanhã")),
+    ).toBe(true);
+    expect(textos().join("\n")).not.toContain("Henrique");
+  });
+
+  it("horário a conferir (número trocado): nem o nome da ficha, nem o do atendido, nem o link", async () => {
+    vi.stubEnv("PUBLIC_SITE_URL", "https://brizu.example.com");
+    montar([confirmacaoDoFilho(), lembreteDoFilho()]);
+    const avisoPadrao = {
+      usuario_id: null,
+      email_destino: null,
+      nome: null,
+      modos: { whatsapp: "padrao", push: "padrao", email: "padrao" },
+    };
+    state.sb!.rpc = vi.fn(async (nome: string) => {
+      if (nome === "brizu_horarios_a_conferir")
+        return { data: ["appointment-a", "appointment-b"], error: null };
+      return { data: nome === "brizu_aviso_do_atendimento" ? avisoPadrao : true, error: null };
+    }) as never;
+    await routes.reminder(request());
+    expect(textos().length).toBeGreaterThan(0);
+    for (const t of textos()) {
+      expect(t).not.toContain("Pedro");
+      expect(t).not.toContain("Sintético");
+      expect(t).not.toContain("/horario");
+    }
+  });
+
+  it("série do filho: a mensagem única diz de quem são os horários, só o primeiro nome", async () => {
+    const origem = {
+      ...appointment("reminder", "origem"),
+      recurrence_rule: "FREQ=WEEKLY",
+      recurrence_parent_id: null,
+      atendido_nome: "Pedro Henrique",
+    };
+    const repeticao = {
+      ...appointment("reminder", "repeticao"),
+      starts_at: new Date(Date.now() + 8 * 3600000 + 7 * 24 * 3600000).toISOString(),
+      recurrence_parent_id: "origem",
+      atendido_nome: "Pedro Henrique",
+    };
+    montar([origem, repeticao]);
+    await routes.reminder(request());
+    const serie = textos().find((t) => /horários de Pedro .* estão confirmados/.test(t));
+    expect(serie).toBeDefined();
+    expect(serie).not.toContain("Henrique");
+    expect(serie).not.toMatch(/Seus \d horários/);
+  });
+
+  it("série de quem herdou o número: sem o nome da ficha e sem o link (3278)", async () => {
+    vi.stubEnv("PUBLIC_SITE_URL", "https://brizu.example.com");
+    const origem = {
+      ...appointment("reminder", "origem"),
+      recurrence_rule: "FREQ=WEEKLY",
+      recurrence_parent_id: null,
+      atendido_nome: "Pedro Henrique",
+    };
+    const repeticao = {
+      ...appointment("reminder", "repeticao"),
+      starts_at: new Date(Date.now() + 8 * 3600000 + 7 * 24 * 3600000).toISOString(),
+      recurrence_parent_id: "origem",
+      atendido_nome: "Pedro Henrique",
+    };
+    montar([origem, repeticao]);
+    const avisoPadrao = {
+      usuario_id: null,
+      email_destino: null,
+      nome: null,
+      modos: { whatsapp: "padrao", push: "padrao", email: "padrao" },
+    };
+    state.sb!.rpc = vi.fn(async (nome: string) => {
+      if (nome === "brizu_horarios_a_conferir")
+        return { data: ["origem", "repeticao"], error: null };
+      return { data: nome === "brizu_aviso_do_atendimento" ? avisoPadrao : true, error: null };
+    }) as never;
+    await routes.reminder(request());
+    const serie = textos().find((t) => t.includes("horários em QA estão confirmados"));
+    expect(serie).toBeDefined();
+    expect(serie).not.toContain("Sintético");
+    expect(serie).not.toContain("Pedro");
+    expect(serie).not.toContain("/horario");
+  });
+
+  it("série com o número em conciliação: nem nome da ficha, nem do atendido, nem link", async () => {
+    vi.stubEnv("PUBLIC_SITE_URL", "https://brizu.example.com");
+    const base = appointment("reminder", "origem");
+    const origem = {
+      ...base,
+      clients: { ...base.clients, telefone_em_conciliacao: true },
+      recurrence_rule: "FREQ=WEEKLY",
+      recurrence_parent_id: null,
+      atendido_nome: "Pedro Henrique",
+    };
+    const repeticao = {
+      ...origem,
+      id: "repeticao",
+      starts_at: new Date(Date.now() + 8 * 3600000 + 7 * 24 * 3600000).toISOString(),
+      recurrence_rule: null,
+      recurrence_parent_id: "origem",
+    };
+    montar([origem, repeticao]);
+    await routes.reminder(request());
+    const serie = textos().find((t) => t.includes("horários em QA estão confirmados"));
+    expect(serie).toBeDefined();
+    expect(serie).not.toContain("Sintético");
+    expect(serie).not.toContain("Pedro");
+    expect(serie).not.toContain("/horario");
+  });
+
+  it("lembrete personalizado da loja ganha a linha de quem é o horário", async () => {
+    const lembrete = {
+      ...appointment("reminder"),
+      starts_at: new Date(Date.now() + 60 * 60_000).toISOString(),
+      confirmation_sent_at: "2026-01-01T10:00:00Z",
+      atendido_nome: "Lia Souza",
+    };
+    montar(
+      [lembrete],
+      [
+        {
+          id: "rem-a",
+          shop_id: "shop-a",
+          active: true,
+          channel: "whatsapp",
+          offset_minutes: 60,
+          template: "Olá {cliente}, até {hora}!",
+        },
+      ],
+    );
+    await routes.reminder(request());
+    const personalizado = textos().find((t) => t.startsWith("Olá Sintético, até"));
+    expect(personalizado).toContain("\nEste horário é de Lia.");
+  });
+});

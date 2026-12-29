@@ -28,7 +28,8 @@ export function ParaQuemEOHorario({
   declaracao,
   atendidoPreenchido,
 }: {
-  paraOutraPessoa: boolean;
+  /** null: nenhuma escolhida ainda (novo agendamento depois de uma reserva, D1) */
+  paraOutraPessoa: boolean | null;
   aoEscolher: (paraOutra: boolean) => void;
   register: UseFormRegister<BookingClientInput>;
   errors: FieldErrors<BookingClientInput>;
@@ -44,8 +45,13 @@ export function ParaQuemEOHorario({
   ]
     .filter(Boolean)
     .join(" ");
+  const erroParaQuem = errors.paraOutraPessoa?.message;
   return (
-    <fieldset className="grid gap-2">
+    <fieldset
+      className="grid gap-2"
+      aria-invalid={erroParaQuem ? true : undefined}
+      aria-describedby={erroParaQuem ? "para-quem-erro" : undefined}
+    >
       <legend className="mb-1 text-sm font-medium">Para quem é o horário?</legend>
       <div className="grid grid-cols-2 gap-2">
         {OPCOES.map((opcao) => {
@@ -69,6 +75,11 @@ export function ParaQuemEOHorario({
           );
         })}
       </div>
+      {erroParaQuem && (
+        <p id="para-quem-erro" role="alert" className="text-xs text-destructive">
+          {erroParaQuem}
+        </p>
+      )}
       {paraOutraPessoa ? (
         <div className="grid gap-1.5" data-testid="campo-do-atendido">
           <Label htmlFor="atendido-nome">Nome de quem será atendido</Label>

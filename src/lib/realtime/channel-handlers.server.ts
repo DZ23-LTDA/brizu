@@ -39,6 +39,8 @@ import {
   cancelamentoDeVarios,
   confirmacaoDeHorario,
 } from "@/lib/atendimento/mensagens-whatsapp";
+import { atendidoNoAviso } from "@/lib/atendimento/atendido-no-aviso";
+import { horariosAConferir } from "@/lib/horario/horario-a-conferir.server";
 
 // ─── Realtime Channel Handler ──────────────────────────────────────────────
 //
@@ -696,14 +698,36 @@ registerChannelHandler("whatsapp", async (event) => {
   // mudança de status pela equipe (enfileirada pelo gatilho, migração 001510):
   // texto completo com o nome do cliente e da loja; os demais eventos usam o modelo curto
   let text = WHATSAPP_MESSAGES[event.event_type]?.(quando, payload.status);
-  if (event.event_type === "APPOINTMENT_STATUS_CHANGED") {
+  // só a confirmação e o cancelamento levam nome: os outros status não leem o horário
+  const avisaComNome = payload.status === "confirmed" || payload.status === "canceled";
+  if (event.event_type === "APPOINTMENT_STATUS_CHANGED" && avisaComNome) {
     const nomeLoja = loja.name ?? "empresa";
-    // a conferir (3411): o nome foi digitado por quem marcou, e o número pode ser de outra pessoa
+    const daFicha = client?.name ?? "";
+    // R61: o horário de outra pessoa diz de quem é. Nada saiu ainda: sem a leitura, a fila
+    // tenta de novo
+    const id = payload.appointment_id;
+    const { data: doAtendido, error: erroDoAtendido } = id
+      ? await supabaseAdmin
+          .from("appointments")
+          .select("atendido_nome")
+          .eq("id", id)
+          .eq("shop_id", event.tenant_id)
+          .maybeSingle()
+      : { data: null, error: null };
+    if (erroDoAtendido) throw new Error("whatsapp_appointment_read_failed");
+    // sem nome nenhum: o número pode ser de outra pessoa (3411, o nome foi digitado por quem
+    // marcou) ou o horário pode ser de quem usava o número antes (3278)
     const aConferir = client?.telefone_em_conciliacao === true;
-    const nome = aConferir ? "" : (client?.name ?? "");
+    const semNome = aConferir || (id ? (await horariosAConferir([id])).has(id) : false);
+    const nome = semNome ? "" : daFicha;
+    const atendido = atendidoNoAviso({
+      atendido: (doAtendido as { atendido_nome?: string | null } | null)?.atendido_nome,
+      dono: daFicha,
+      aConferir: semNome,
+    });
     if (payload.status === "confirmed") {
       const deNovo = await linhaDeNovoDoAgendamento(event.tenant_id, payload.appointment_id);
-      text = confirmacaoDeHorario({ nome, aConferir, loja: nomeLoja, quando, deNovo });
+      text = confirmacaoDeHorario({ nome, aConferir, loja: nomeLoja, quando, deNovo, atendido });
     } else if (payload.status === "canceled") {
       // cancelado pelo sistema, sem pagamento: conta no limite do número, senão marcar e não pagar mandaria
       // mensagem à vontade para outra pessoa (3411). O cancelamento feito pela equipe sempre sai
@@ -730,10 +754,10 @@ registerChannelHandler("whatsapp", async (event) => {
                 (h) => formatDateTimeLocal(h, loja.timezone) + avisoDoFuso(h, loja.timezone),
               ),
             })
-          : cancelamentoDeHorario({ nome, loja: nomeLoja, quando, devolucao });
+          : cancelamentoDeHorario({ nome, loja: nomeLoja, quando, devolucao, atendido });
     }
-    // outro status mantém o modelo curto (que devolve null quando não se avisa)
   }
+  // outro status mantém o modelo curto (que devolve null quando não se avisa)
   if (!text) {
     logEvent("whatsapp_skipped_no_template", { event_type: event.event_type });
     return;

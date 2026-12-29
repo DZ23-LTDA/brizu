@@ -1,3 +1,4 @@
+import { quemNoHorario } from "@/components/agenda/quem-no-horario";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { precoDoAtendimento } from "@/lib/agenda/valor-do-servico";
 import { useServerFn } from "@tanstack/react-start";
@@ -69,7 +70,7 @@ type Appt = {
   preco_a_confirmar: boolean;
   client_id: string | null;
   service_id: string | null;
-  /** quem chegou sem ficha */
+  /** quem chegou sem ficha, ou quem é atendido quando não é o dono da ficha (R61) */
   atendido_nome: string | null;
 };
 
@@ -433,10 +434,17 @@ function ProAgenda() {
     return `${nomeDoCliente(a)} às ${horarioNaLoja(a.starts_at, relogioDaLoja(shop))}${servico ? ` (${servico})` : ""}`;
   }
 
+  /** R61: quem senta na cadeira primeiro ("Pedro, por Ana"); sem atendido, o nome da ficha */
   function nomeDoCliente(a: Appt): string {
-    return a.client_id
-      ? (names[`c:${a.client_id}`] ?? doRamo("Cliente"))
-      : (a.atendido_nome ?? doRamo("Cliente"));
+    const daFicha = a.client_id ? names[`c:${a.client_id}`] : undefined;
+    return quemNoHorario(
+      {
+        atendido_nome: a.atendido_nome,
+        client_id: a.client_id,
+        client: a.client_id ? { name: daFicha } : null,
+      },
+      doRamo("Cliente"),
+    ).rotulo;
   }
 
   // o dia e a hora são os da loja, em qualquer fuso do aparelho

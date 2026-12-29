@@ -1,3 +1,4 @@
+import { quemNoHorario } from "@/components/agenda/quem-no-horario";
 import { useArrastoNaAgenda } from "@/hooks/use-arrasto-na-agenda";
 import { precoDoAtendimento } from "@/lib/agenda/valor-do-servico";
 import {
@@ -36,6 +37,8 @@ export type TimelineAppt = {
   professional: { name: string } | null;
   service: { name: string } | null;
   client: ({ name: string; phone: string } & NonNullable<ClienteDoCartao>) | null;
+  /** R61: quem é atendido, quando não é o dono da ficha */
+  atendido_nome?: string | null;
 };
 
 type TimelineBlock = {
@@ -358,7 +361,7 @@ export function TimelineDay({
                       const ocupado = cobre !== null;
                       const ehAtiva = ativa.col === prof.id && ativa.i === i;
                       const nome = ocupado
-                        ? `${prof.name}, ${t}, ocupado: ${cobre.client?.name ?? doRamo("Cliente")}${
+                        ? `${prof.name}, ${t}, ocupado: ${quemNoHorario(cobre, doRamo("Cliente")).rotulo}${
                             cobre.service?.name ? ` (${cobre.service.name})` : ""
                           }`
                         : `${prof.name}, ${t}, livre`;
@@ -513,6 +516,8 @@ export function TimelineDay({
 
 /** Três linhas (16 + 16 + 18 px) com a folga e a borda. */
 const ALTURA_DO_CARTAO_INTEIRO = 60;
+/** R61: a linha "por Ana" é a quarta do cartão inteiro (nome, por, serviço, situação) */
+const ALTURA_COM_QUEM_AGENDOU = 76;
 /** Duas linhas (cliente; situação, duração e valor). */
 const ALTURA_DO_CARTAO_COMPACTO = 40;
 
@@ -536,12 +541,11 @@ function CartaoConteudo({
   const selos = selosDoCliente(a.client, dia, clubeLigado, new Date(), lojaId);
   const duracao = rotuloDuracao(a.starts_at, a.ends_at);
   const texto = STATUS_TEXT[a.status];
+  const quem = quemNoHorario(a, doRamo("Cliente"));
   return (
     <>
       <div className="flex items-center gap-1">
-        <span className={cn("truncate font-semibold", texto)}>
-          {a.client?.name ?? doRamo("Cliente")}
-        </span>
+        <span className={cn("truncate font-semibold", texto)}>{quem.principal}</span>
         {selos.map((s) => {
           const Icone = ICONE_SELO[s];
           return (
@@ -557,6 +561,16 @@ function CartaoConteudo({
           );
         })}
       </div>
+      {quem.por && (
+        // cartão baixo: a quarta linha não cabe e fica só para o leitor de tela, como na semana
+        <div
+          className={
+            altura >= ALTURA_COM_QUEM_AGENDOU ? cn("truncate text-[11px]", texto) : "sr-only"
+          }
+        >
+          por {quem.por}
+        </div>
+      )}
       {altura >= ALTURA_DO_CARTAO_INTEIRO && (
         <div className={cn("truncate font-medium", texto)}>{a.service?.name ?? "Serviço"}</div>
       )}

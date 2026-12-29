@@ -120,6 +120,7 @@ import { AtendidoDoHorario } from "@/components/agenda/atendido-do-horario";
 import { AbrirComanda } from "@/components/comandas/abrir-comanda";
 import { useRegistrarChegada } from "@/hooks/use-registrar-chegada";
 import { WeekView, type WeekAppt } from "@/components/agenda/week-view";
+import { quemNoHorario } from "@/components/agenda/quem-no-horario";
 import { useWeekStart } from "@/components/agenda/use-week-start";
 import { ListaDoDia } from "@/components/agenda/lista-do-dia";
 import { MonthView } from "@/components/agenda/month-view";
@@ -663,7 +664,7 @@ function AgendaPage() {
         end = new Date(instanteNaLoja(somarDias(diaExibido, 1), "00:00", fuso).getTime() - 1);
       }
       const BASE =
-        "id, starts_at, ends_at, status, price, preco_a_confirmar, professional_id, checked_in_at, client_confirmed_at, survey_sent_at, reminder_24h_sent_at, reminder_2h_sent_at, cancelled_at, cancellation_reason, rescheduled_at, rescheduled_by, recurrence_rule, atendido_nome, atendido_declaracao_em, professional:professionals(name), service:services(id, name)";
+        "id, starts_at, ends_at, status, price, preco_a_confirmar, professional_id, checked_in_at, client_confirmed_at, survey_sent_at, reminder_24h_sent_at, reminder_2h_sent_at, cancelled_at, cancellation_reason, rescheduled_at, rescheduled_by, recurrence_rule, client_id, atendido_nome, atendido_declaracao_em, professional:professionals(name), service:services(id, name)";
       const OBSERVACAO = "observacao:brizu_observacoes_da_ficha(texto)";
       const consultar = (cliente: string) =>
         supabase
@@ -1960,13 +1961,19 @@ function KanbanView({
                   key={a.id}
                   className="p-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   role="group"
-                  aria-label={`${formatTimeBR(a.starts_at, fuso)}, ${a.client?.name ?? doRamo("Cliente")}, ${col.label}`}
+                  aria-label={`${formatTimeBR(a.starts_at, fuso)}, ${quemNoHorario(a, doRamo("Cliente")).rotulo}, ${col.label}`}
                   data-atendimento={a.id}
                   tabIndex={-1}
                 >
                   <div className="font-medium">
-                    {formatTimeBR(a.starts_at, fuso)}, {a.client?.name ?? doRamo("Cliente")}
+                    {formatTimeBR(a.starts_at, fuso)},{" "}
+                    {quemNoHorario(a, doRamo("Cliente")).principal}
                   </div>
+                  {quemNoHorario(a, doRamo("Cliente")).por && (
+                    <div className="text-xs text-muted-foreground">
+                      por {quemNoHorario(a, doRamo("Cliente")).por}
+                    </div>
+                  )}
                   <div className="text-xs text-muted-foreground">
                     {a.service?.name}, {precoDoAtendimento(a)}
                   </div>

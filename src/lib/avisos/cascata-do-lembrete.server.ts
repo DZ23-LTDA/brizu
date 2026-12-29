@@ -85,6 +85,8 @@ export type DadosDoEstabelecimento = {
   fuso: string;
   endereco: string | null;
   telefone: string | null;
+  /** R61: o primeiro nome de quem vai ser atendido, quando não é o dono da ficha (atendidoNoAviso) */
+  atendido?: string | null;
 };
 
 export type EntradaDoLembrete = {
@@ -119,7 +121,9 @@ async function enviarPush(e: EntradaDoLembrete, usuarioId: string): Promise<Resu
       try {
         // sem o serviço: o aviso aparece na tela bloqueada
         const r = await sendPushToUser(usuarioId, {
-          title: "Lembrete do seu horário",
+          title: e.dados.atendido
+            ? `Lembrete do horário de ${curto(umaLinha(e.dados.atendido), 20)}`
+            : "Lembrete do seu horário",
           body: `${dia} às ${q.hora}${q.aviso} em ${curto(umaLinha(e.dados.estabelecimento), 60)}`,
           url: "/app",
           tag: `lembrete-${e.appointmentId}`,

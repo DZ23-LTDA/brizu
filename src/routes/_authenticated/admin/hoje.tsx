@@ -1,3 +1,4 @@
+import { quemNoHorario } from "@/components/agenda/quem-no-horario";
 import { emAberto, encerrado } from "@/lib/estados-agendamento";
 import { precoDoAtendimento } from "@/lib/agenda/valor-do-servico";
 import { createFileRoute } from "@tanstack/react-router";
@@ -76,6 +77,8 @@ type ApptRow = {
   price: number;
   preco_a_confirmar: boolean;
   client: { name: string; phone: string } | null;
+  /** R61: quem é atendido, quando não é o dono da ficha */
+  atendido_nome?: string | null;
   professional: { name: string } | null;
   service: { name: string } | null;
 };
@@ -148,7 +151,7 @@ function TodayOperationalPage() {
     const { data, error } = await supabase
       .from("appointments")
       .select(
-        "id, starts_at, ends_at, status, checked_in_at, price, preco_a_confirmar, client:clients(name, phone), professional:professionals(name), service:services(name)",
+        "id, starts_at, ends_at, status, checked_in_at, price, preco_a_confirmar, client_id, atendido_nome, client:clients(name, phone), professional:professionals(name), service:services(name)",
       )
       .eq("shop_id", shop.id)
       .gte("starts_at", instanteNaLoja(dia, "00:00", shop.timezone).toISOString())
@@ -487,6 +490,8 @@ function ApptOperationalCard({
   const doRamo = useTextoDoRamo();
   const uiStatus = toUiStatus(appt.status, appt.checked_in_at);
   const statusDef = getStatusDef(uiStatus);
+  // R61: quem senta na cadeira primeiro; quem agendou embaixo
+  const quem = quemNoHorario(appt, doRamo("Cliente"));
   const StatusIcon = statusDef.icon;
 
   return (
@@ -511,9 +516,12 @@ function ApptOperationalCard({
           {/* Main Info */}
           <div className="flex-1 p-4 flex flex-col justify-center min-w-0">
             <div className="flex items-start justify-between gap-2 mb-1">
-              <h3 className="font-bold text-lg truncate">
-                {appt.client?.name || doRamo("Cliente")}
-              </h3>
+              <div className="min-w-0">
+                <h3 className="font-bold text-lg truncate">{quem.principal}</h3>
+                {quem.por && (
+                  <p className="text-xs text-muted-foreground truncate">por {quem.por}</p>
+                )}
+              </div>
               <div
                 className={cn(
                   "flex items-center gap-1.5 px-2 py-0.5 rounded-full text-xs font-bold border",

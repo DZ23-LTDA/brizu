@@ -9,7 +9,7 @@ import type { BookingConfirmationData } from "./BookingConfirmation";
 import { useState, useEffect, useRef } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "@/lib/aviso";
-import { useForm } from "react-hook-form";
+import { useForm, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { ServicoComValor } from "@/lib/agenda/precos-publicos";
 import { Professional, Shop } from "@/integrations/supabase/types-helpers";
@@ -27,6 +27,7 @@ import {
   atendidoDoEnvio,
   declaracaoDoEnvio,
   bookingClientSchema,
+  criarBookingClientSchema,
   MENSAGEM_DECLARACAO,
   MENSAGEM_DECLARACAO_MUDOU,
   type BookingClientInput,
@@ -67,6 +68,7 @@ import {
 import { formatQuando, fusoValido } from "@/lib/comum/datetime";
 import { criarTentativa, enderecoDoLogin, LIMITE_DO_ENVIO_MS } from "./tentativa";
 import type { DadosDigitados, EnvioEmCurso } from "./BookingWizardSteps";
+import type { ContatoDaReserva } from "./contato-da-reserva";
 import { logger } from "@/lib/infra/logger";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { enderecoEscrito } from "@/lib/loja/contato-loja";
@@ -104,7 +106,8 @@ export function StepClientInfo({
   authedUser: { id: string; email: string | null } | null;
   /** O que a pessoa já tinha digitado antes de o horário ser ocupado. */
   dadosIniciais?: DadosDigitados | null;
-  onBooked: (c: BookingConfirmationData) => void;
+  /** `contato`: nome, telefone e e-mail desta reserva, para um novo agendamento na mesma página */
+  onBooked: (c: BookingConfirmationData, contato?: ContatoDaReserva) => void;
   /**
    * F16: o horário foi ocupado por outra pessoa entre a escolha e o envio. Antes
    * só aparecia um toast e a pessoa ficava presa na tela de dados com o horário
@@ -178,17 +181,32 @@ export function StepClientInfo({
     setError,
     formState: { errors, isSubmitting },
   } = useForm<BookingClientInput>({
-    resolver: zodResolver(bookingClientSchema),
+    resolver: zodResolver(
+      dadosIniciais?.perguntarParaQuem
+        ? criarBookingClientSchema({
+            exigeDeclaracao: DECLARACAO_DO_RESPONSAVEL.exigeConfirmacao,
+            exigeParaQuem: true,
+          })
+        : bookingClientSchema,
+    ),
     defaultValues: {
       name: dadosIniciais?.name,
       phone: dadosIniciais?.phone,
       email: dadosIniciais?.email || authedUser?.email || undefined,
       paymentMethod: "LOCAL",
-      paraOutraPessoa: dadosIniciais?.paraOutraPessoa ?? false,
+      // D1: no novo agendamento depois de uma reserva, nenhuma das duas vem marcada
+      paraOutraPessoa: dadosIniciais?.perguntarParaQuem
+        ? undefined
+        : (dadosIniciais?.paraOutraPessoa ?? false),
       atendidoNome: dadosIniciais?.atendidoNome ?? "",
     },
   });
-  const paraOutraPessoa = watch("paraOutraPessoa") === true;
+  const escolhaParaQuem = watch("paraOutraPessoa");
+  // D1: "para quem" sem escolha não tem campo registrado: o foco vai à primeira opção
+  const focarParaQuem = (erros: FieldErrors<BookingClientInput>) => {
+    if (erros.paraOutraPessoa) document.getElementById("para-mim")?.focus();
+  };
+  const paraOutraPessoa = escolhaParaQuem === true;
   const atendidoAtual = normalizarApelido(watch("atendidoNome"));
   const atendidoPreenchido = atendidoAtual !== null;
   // a confirmação é sobre a pessoa digitada: trocado ou apagado o nome, ela volta
@@ -556,6 +574,11 @@ export function StepClientInfo({
         },
         linkDoHorario: booked.link_do_horario ?? null,
       };
+      const contato: ContatoDaReserva = {
+        name: values.name,
+        phone: values.phone,
+        email: values.email,
+      };
       // Sucesso atrasado não se descarta (a reserva existe) nem se atribui à
       // escolha nova: avisa qual foi, sem trocar de tela nem apagar o rascunho dela.
       if (!naTela()) {
@@ -600,7 +623,7 @@ export function StepClientInfo({
         }
         guardarToken(booked.token, pag.pagamentoId);
         // limpa o rascunho do assistente antes de sair (voltar não reabre o passo final)
-        onBooked({ ...agendado, paymentMethod: "CARD" });
+        onBooked({ ...agendado, paymentMethod: "CARD" }, contato);
         window.location.assign(pag.url);
         return;
       }
@@ -610,7 +633,7 @@ export function StepClientInfo({
         toast.message("Pagamento online indisponível", {
           description: `${mensagemDoMotivo(pag.motivo)} O agendamento foi feito; o pagamento será no local.`,
         });
-        onBooked({ ...agendado, paymentMethod: "LOCAL" });
+        onBooked({ ...agendado, paymentMethod: "LOCAL" }, contato);
         return;
       }
       if (pag?.tipo === "indisponivel" && booked.token) {
@@ -630,7 +653,7 @@ export function StepClientInfo({
         return;
       }
 
-      onBooked(agendado);
+      onBooked(agendado, contato);
     } catch (err) {
       captchaRef.current?.reset();
       if (naTela()) {
@@ -680,9 +703,13 @@ export function StepClientInfo({
             </a>
           </p>
         )}
-        <form onSubmit={handleSubmit(onSubmit)} className="grid gap-4" aria-busy={isSubmitting}>
+        <form
+          onSubmit={handleSubmit(onSubmit, focarParaQuem)}
+          className="grid gap-4"
+          aria-busy={isSubmitting}
+        >
           <ParaQuemEOHorario
-            paraOutraPessoa={paraOutraPessoa}
+            paraOutraPessoa={escolhaParaQuem ?? null}
             aoEscolher={(paraOutra) => escolherParaQuem({ setValue, clearErrors }, paraOutra)}
             register={register}
             errors={errors}
