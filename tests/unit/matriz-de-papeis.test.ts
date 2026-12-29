@@ -130,6 +130,7 @@ describe("matriz de papéis", () => {
       "cancelar_atendimento_do_colega",
       "cancelar_e_devolver",
       "cancelar_o_proprio_atendimento",
+      "cancelar_pacote_pago",
       "cancelar_pacote_vendido",
       "conceder_plano_direto",
       "concluir_atendimento_de_colega",

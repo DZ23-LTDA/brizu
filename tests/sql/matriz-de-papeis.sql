@@ -47,6 +47,7 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('ler_eventos_de_falta', 12, ARRAY['dona', 'dona_socia']),
     ('vender_pacote', 13, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
     ('cancelar_pacote_vendido', 13, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
+    ('cancelar_pacote_pago', 13, ARRAY['dona', 'dona_socia']),
     ('alterar_sessoes_usadas_direto', 13, ARRAY[]::text[]),
     ('apagar_pacote_vendido', 13, ARRAY[]::text[]),
     ('editar_catalogo_de_pacotes', 13, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
@@ -122,7 +123,7 @@ DECLARE
   v_dona_b uuid := gen_random_uuid(); v_prof_b uuid := gen_random_uuid();
   v_solto uuid := gen_random_uuid(); v_ex uuid := gen_random_uuid();
   v_loja uuid; v_loja_b uuid; v_srv uuid; v_cli uuid; v_ficha_prof uuid; v_ficha_colega uuid;
-  v_ontem uuid; v_hoje uuid; v_pacote uuid; v_vendido uuid; v_caixa uuid; v_comissao uuid; v_ini timestamptz;
+  v_ontem uuid; v_hoje uuid; v_pacote uuid; v_vendido uuid; v_vendido_pago uuid; v_caixa uuid; v_comissao uuid; v_ini timestamptz;
   v_bloqueio uuid; v_serie uuid; v_do_colega uuid; v_do_prof uuid; v_do_atendido uuid;
 BEGIN
   SET LOCAL session_replication_role = replica;
@@ -181,6 +182,8 @@ BEGIN
   INSERT INTO public.service_packages (shop_id, name, price_cents) VALUES (v_loja, 'Pacote Prova', 20000) RETURNING id INTO v_pacote;
   INSERT INTO public.client_packages (shop_id, client_id, package_id, total_sessions)
   VALUES (v_loja, v_cli, v_pacote, 5) RETURNING id INTO v_vendido;
+  INSERT INTO public.client_packages (shop_id, client_id, package_id, total_sessions, price_paid_cents)
+  VALUES (v_loja, v_cli, v_pacote, 5, 5000) RETURNING id INTO v_vendido_pago;
   -- caixa aberto: abertura 1000, venda em dinheiro 500, suprimento 200 = esperado
   -- 1700 (a venda no pix, 900, fica fora dos dois cálculos)
   INSERT INTO public.cash_register_sessions (shop_id, opened_by, opening_amount_cents, status)
@@ -218,7 +221,7 @@ BEGIN
     ('bloqueio', v_bloqueio), ('serie', v_serie), ('dona', v_dona), ('dona_socia', v_socia), ('admin', v_admin), ('gerente', v_gerente), ('recepcao', v_recep),
     ('profissional', v_prof), ('profissional_outra_loja', v_prof_b), ('ex_dona', v_ex), ('sem_papel', v_solto),
     ('loja', v_loja), ('ontem', v_ontem), ('hoje', v_hoje), ('pacote', v_pacote),
-    ('vendido', v_vendido), ('caixa', v_caixa), ('ficha_colega', v_ficha_colega), ('comissao', v_comissao), ('cliente', v_cli),
+    ('vendido', v_vendido), ('vendido_pago', v_vendido_pago), ('caixa', v_caixa), ('ficha_colega', v_ficha_colega), ('comissao', v_comissao), ('cliente', v_cli),
     ('ficha_prof', v_ficha_prof), ('do_colega', v_do_colega), ('do_prof', v_do_prof), ('do_atendido', v_do_atendido);
   INSERT INTO public.user_roles (user_id, role) VALUES (v_ex, 'owner') ON CONFLICT DO NOTHING;
   SET LOCAL session_replication_role = origin;
@@ -238,7 +241,7 @@ BEGIN
       AND has_column_privilege('authenticated', 'public.cash_register_sessions', 'difference_cents', 'SELECT')
       AND has_table_privilege('authenticated', 'public.client_packages', 'SELECT')
       AND has_table_privilege('authenticated', 'public.service_packages', 'SELECT')
-      AND has_column_privilege('authenticated', 'public.client_packages', 'status', 'UPDATE')
+      AND has_function_privilege('authenticated', 'public.brizu_cancelar_pacote(uuid, text)', 'EXECUTE')
       AND has_table_privilege('authenticated', 'public.service_packages', 'UPDATE')
       AND has_function_privilege('authenticated', 'public.brizu_vender_pacote(uuid, uuid, uuid, text, uuid, integer, jsonb)', 'EXECUTE')
       AND has_function_privilege('authenticated', 'public.dz23_close_cash_session(uuid, integer, text)', 'EXECUTE')
@@ -785,29 +788,14 @@ BEGIN
       RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
     EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
     END;
-  WHEN 'cancelar_pacote_vendido' THEN
-    -- o Cancelar da tela (cancelClientPackage, packages.functions.ts): o mesmo UPDATE com
-    -- RETURNING id, que a tela confere (a linha só volta se a leitura também a deixa ver);
-    -- conferido relendo e desfeito
+  WHEN 'cancelar_pacote_vendido', 'cancelar_pacote_pago' THEN
+    -- o Cancelar da tela (brizu_cancelar_pacote, 20261124003583), conferido relendo e desfeito
     BEGIN
-      UPDATE public.client_packages SET status = 'canceled' WHERE id = pg_temp.id('vendido')
-      RETURNING id INTO novo;
-      n := CASE WHEN novo IS NOT NULL THEN 1 ELSE 0 END;
-      SELECT count(*) INTO depois FROM public.client_packages
-       WHERE id = pg_temp.id('vendido') AND status = 'canceled';
+      novo := pg_temp.id(CASE _acao WHEN 'cancelar_pacote_pago' THEN 'vendido_pago' ELSE 'vendido' END);
+      n := CASE WHEN (public.brizu_cancelar_pacote(novo, 'prova da matriz') ->> 'ok')::boolean THEN 1 ELSE 0 END;
+      SELECT count(*) INTO depois FROM public.client_packages WHERE id = novo AND status = 'canceled';
       IF n > 0 AND depois IS DISTINCT FROM 1 THEN
         RAISE EXCEPTION 'FALHOU: o cancelamento do pacote vendido não ficou gravado';
-      END IF;
-      -- quem cancela não reativa: a política só aceita gravar status = 'canceled'
-      IF n > 0 THEN
-        BEGIN
-          UPDATE public.client_packages SET status = 'active' WHERE id = pg_temp.id('vendido');
-          GET DIAGNOSTICS depois = ROW_COUNT;
-          IF depois > 0 THEN
-            RAISE EXCEPTION 'FALHOU: quem cancela conseguiu reativar o pacote vendido';
-          END IF;
-        EXCEPTION WHEN insufficient_privilege THEN NULL;
-        END;
       END IF;
       RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
     EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;

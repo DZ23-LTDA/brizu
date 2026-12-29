@@ -59,13 +59,13 @@ INSERT INTO public.coupons (id, shop_id, code, kind, value, max_uses, used_count
 SELECT pg_temp.confere((SELECT used_count = 0 FROM public.coupons WHERE id = '00000000-0000-4000-8000-0000003371f1'),
   'o cupom nasceu com usos escolhidos por quem o criou');
 
--- e depois de criados: no cupom o uso não muda pela API; no pacote só a situação é gravável, e só para cancelar
+-- e depois de criados: no cupom o uso não muda pela API; o pacote não é gravável (cancelar é brizu_cancelar_pacote, 20261124003583)
 SELECT pg_temp.confere(pg_temp.tenta(t.comando) LIKE t.esperado, t.comando)
   FROM (VALUES
     ('UPDATE public.client_packages SET total_sessions = 999', 'permission denied for table%'),
     ('UPDATE public.client_packages SET sessions_used = 0', 'permission denied for table%'),
     ('UPDATE public.client_packages SET expires_at = NULL', 'permission denied for table%'),
-    ('UPDATE public.client_packages SET status = ''depleted''', '%row-level security%'),
+    ('UPDATE public.client_packages SET status = ''canceled''', 'permission denied for table%'),
     ('UPDATE public.coupons SET used_count = -100', 'coupon_audit_fields_are_immutable')
   ) AS t(comando, esperado);
 

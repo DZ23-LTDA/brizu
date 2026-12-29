@@ -4,6 +4,14 @@
 #   2. a dona marca um horário com o pacote (brizu_agendar_com_pacote) e ainda não confirmou: a devolução ESPERA, e é
 #      recusada (HORARIO_MARCADO);
 #   3. a dona e a sócia devolvem o sugerido ao mesmo tempo: a segunda ESPERA e não devolve outra vez.
+# E cancelar sem devolver (migração 20261124003583), que trava o mesmo pacote:
+#   4. a dona e a sócia cancelam ao mesmo tempo: a segunda ESPERA e é recusada (JA_CANCELADO), com um registro só;
+#   5. cancelando, quem marca um horário com o pacote ESPERA e é recusado (PACOTE_INATIVO);
+#   6. marcando, quem cancela ESPERA e é recusado (HORARIO_MARCADO);
+#   7. cancelando, quem devolve ESPERA e devolve: o pacote continua cancelado, e o dinheiro sai uma vez;
+#   8. devolvendo, quem cancela ESPERA e é recusado (JA_CANCELADO);
+#   9. a ficha sendo anonimizada, quem cancela ESPERA e não grava o motivo;
+#  10. cada papel numa conexão nova: quem não pode cancelar é recusado, também direto na tabela.
 # Rodar: sh tests/sql/devolver-o-pacote-concorrencia.sh   (apaga os dados no fim)
 set -eu
 . "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
@@ -44,6 +52,7 @@ apagar_sobras() {
   [ "$ALHEIO" = "0" ] || { echo "AVISO: um id desta prova é de outro dono; nada apagado"; return 1; }
   apagar_e_conferir "delete from public.outbox_events where tenant_id='$LOJA';
     SET session_replication_role = replica;
+    delete from private.brizu_cancelamentos_do_pacote where shop_id='$LOJA';
     delete from private.brizu_devolucoes_do_pacote where shop_id='$LOJA';
     delete from private.brizu_devolucoes_de_balcao where shop_id='$LOJA';
     delete from public.finance_entries where shop_id='$LOJA';
@@ -59,7 +68,8 @@ apagar_sobras() {
     delete from public.shop_members where shop_id='$LOJA' and exists (select 1 from public.shops s where s.id='$LOJA' and s.slug='$SLUG');
     SET session_replication_role = origin;
     delete from public.shops where id='$LOJA' and slug='$SLUG';
-    delete from auth.users where id in ('$DONA','$ADM','$PROF') and email in ($EMAILS);" \
+    delete from auth.users where id in ('$DONA','$ADM','$PROF') and email in ($EMAILS);
+    delete from public.platform_audit_log where target_shop_id='$LOJA';" \
     "$CONTAR_MARCADOR + (select count(*) from pg_stat_activity
        where $SESSOES_DA_PROVA and not $(registrada_desta) and pid <> pg_backend_pid())"
 }
@@ -157,6 +167,10 @@ como() {
 }
 COMO_SERVIDOR="SET ROLE service_role; SELECT set_config('request.jwt.claims','{\"role\":\"service_role\"}',false) \\g /dev/null"
 devolver() { printf "public.brizu_devolver_do_pacote('%s', 7000, 'pix', NULL, gen_random_uuid()) ->> '%s'" "$PAC" "$1"; }
+cancelar() { printf "public.brizu_cancelar_pacote('%s', 'mudou de cidade') ->> '%s'" "$PAC" "$1"; }
+marcar() { printf "public.brizu_agendar_com_pacote('%s', '%s', '%s', '%s', %s, %s + interval '30 minutes', '%s', true, true) ->> '%s'" "$LOJA" "$F1" "$SERV" "$CLI" "$H" "$H" "$PAC" "$1"; }
+# registros:com motivo
+registros() { $DB -c "select count(*) || ':' || count(motivo) from private.brizu_cancelamentos_do_pacote where shop_id = '$LOJA'"; }
 pacote() { $DB -c "select status || ':' || sessions_used from public.client_packages where id = '$PAC'"; }
 saiu() { $DB -c "select coalesce(sum(amount_cents), 0) from public.finance_entries where shop_id = '$LOJA' and kind = 'expense'"; }
 
@@ -172,7 +186,7 @@ echo "  ok: devolver e usar (a sessão esperou ${ESPEROU} ms e foi recusada)"
 
 # ── 2. o horário marcado com o pacote segura a devolução ──────────────────────
 montar
-segurar "$(como "$DONA")" "public.brizu_agendar_com_pacote('$LOJA', '$F1', '$SERV', '$CLI', $H, $H + interval '30 minutes', '$PAC', true, true) ->> 'ok'"
+segurar "$(como "$DONA")" "$(marcar ok)"
 NO_MEIO_EXIGE_SUCESSO=1 no_meio "$(como "$DONA")" "SELECT $(devolver code);" "marcar e devolver"
 [ "$RA" = "true" ] && [ "$R" = "HORARIO_MARCADO" ] && [ "$(pacote)" = "active:4" ] && [ "$(saiu)" = "0" ] \
   || { echo "FALHOU (marcar e devolver): '$RA' e '$R', pacote $(pacote), saiu $(saiu)"; exit 1; }
@@ -185,5 +199,83 @@ NO_MEIO_EXIGE_SUCESSO=1 no_meio "$(como "$ADM")" "SELECT $(devolver code);" "dua
 [ "$RA" = "true" ] && [ "$R" = "MOTIVO_OBRIGATORIO" ] && [ "$(saiu)" = "7000" ] \
   || { echo "FALHOU (duas devoluções): '$RA' e '$R', saiu $(saiu)"; exit 1; }
 echo "  ok: duas devoluções (a segunda esperou ${ESPEROU} ms, e o dinheiro saiu uma vez)"
+
+# ── 4. duas pessoas cancelam ───────────────────────────────────────────────────
+montar
+segurar "$(como "$DONA")" "$(cancelar ok)"
+NO_MEIO_EXIGE_SUCESSO=1 no_meio "$(como "$ADM")" "SELECT $(cancelar code);" "dois cancelamentos"
+[ "$RA" = "true" ] && [ "$R" = "JA_CANCELADO" ] && [ "$(pacote)" = "canceled:3" ] && [ "$(registros)" = "1:1" ] && [ "$(saiu)" = "0" ] \
+  || { echo "FALHOU (dois cancelamentos): '$RA' e '$R', pacote $(pacote), registros $(registros), saiu $(saiu)"; exit 1; }
+echo "  ok: dois cancelamentos (o segundo esperou ${ESPEROU} ms e foi recusado)"
+
+# ── 5. cancelando, quem marca espera ───────────────────────────────────────────
+montar
+segurar "$(como "$DONA")" "$(cancelar ok)"
+NO_MEIO_EXIGE_SUCESSO=1 no_meio "$(como "$ADM")" "SELECT $(marcar code);" "cancelar e marcar"
+[ "$RA" = "true" ] && [ "$R" = "PACOTE_INATIVO" ] && [ "$(pacote)" = "canceled:3" ] \
+  || { echo "FALHOU (cancelar e marcar): '$RA' e '$R', pacote $(pacote), registros $(registros), saiu $(saiu)"; exit 1; }
+echo "  ok: cancelar e marcar (o horário esperou ${ESPEROU} ms e foi recusado)"
+
+# ── 6. marcando, quem cancela espera ───────────────────────────────────────────
+montar
+segurar "$(como "$DONA")" "$(marcar ok)"
+NO_MEIO_EXIGE_SUCESSO=1 no_meio "$(como "$ADM")" "SELECT $(cancelar code);" "marcar e cancelar"
+[ "$RA" = "true" ] && [ "$R" = "HORARIO_MARCADO" ] && [ "$(pacote)" = "active:4" ] && [ "$(registros)" = "0:0" ] \
+  || { echo "FALHOU (marcar e cancelar): '$RA' e '$R', pacote $(pacote), registros $(registros), saiu $(saiu)"; exit 1; }
+echo "  ok: marcar e cancelar (o cancelamento esperou ${ESPEROU} ms e viu o horário)"
+
+# ── 7. cancelando, quem devolve espera ─────────────────────────────────────────
+montar
+segurar "$(como "$DONA")" "$(cancelar ok)"
+NO_MEIO_EXIGE_SUCESSO=1 no_meio "$(como "$ADM")" "SELECT $(devolver ok);" "cancelar e devolver"
+[ "$RA" = "true" ] && [ "$R" = "true" ] && [ "$(pacote)" = "canceled:3" ] && [ "$(registros)" = "1:1" ] && [ "$(saiu)" = "7000" ] \
+  || { echo "FALHOU (cancelar e devolver): '$RA' e '$R', pacote $(pacote), registros $(registros), saiu $(saiu)"; exit 1; }
+echo "  ok: cancelar e devolver (a devolução esperou ${ESPEROU} ms e saiu uma vez)"
+
+# ── 8. devolvendo, quem cancela espera ─────────────────────────────────────────
+montar
+segurar "$(como "$DONA")" "$(devolver ok)"
+NO_MEIO_EXIGE_SUCESSO=1 no_meio "$(como "$ADM")" "SELECT $(cancelar code);" "devolver e cancelar"
+[ "$RA" = "true" ] && [ "$R" = "JA_CANCELADO" ] && [ "$(pacote)" = "canceled:3" ] && [ "$(registros)" = "0:0" ] && [ "$(saiu)" = "7000" ] \
+  || { echo "FALHOU (devolver e cancelar): '$RA' e '$R', pacote $(pacote), registros $(registros), saiu $(saiu)"; exit 1; }
+echo "  ok: devolver e cancelar (o cancelamento esperou ${ESPEROU} ms e foi recusado)"
+
+# ── 9. a ficha é anonimizada no meio ───────────────────────────────────────────
+montar
+segurar "" "UPDATE public.clients SET anonimizada_em = now() WHERE id = '$CLI'" instrucao
+NO_MEIO_EXIGE_SUCESSO=1 no_meio "$(como "$DONA")" "SELECT $(cancelar ok);" "anonimizar e cancelar"
+[ "$RA" = "ok" ] && [ "$R" = "true" ] && [ "$(pacote)" = "canceled:3" ] && [ "$(registros)" = "1:0" ] \
+  || { echo "FALHOU (anonimizar e cancelar): '$RA' e '$R', pacote $(pacote), registros $(registros), saiu $(saiu)"; exit 1; }
+echo "  ok: anonimizar e cancelar (o cancelamento esperou ${ESPEROU} ms e não guardou o motivo)"
+
+# ── 10. cada papel numa conexão nova ─────────────────────────────────────────
+montar
+# o que a pessoa da prova consegue, sozinha numa conexão: "true", ou "negado" quando o banco recusa por permissão
+nova_conexao() {
+  printf "%s\nSELECT %s;\n" "$(como "$PROF")" "$1" | $DB -q 2>&1 | sed -n 's/.*\(forbidden\|permission denied\).*/negado/p; /^true$/p' | head -1
+}
+papel() {
+  $DB -q -c "delete from public.shop_members where shop_id = '$LOJA' and user_id = '$PROF'" >/dev/null
+  case "$1" in
+    estranho | ex-membro) ;;
+    cliente) $DB -q -c "update public.clients set user_id = '$PROF' where id = '$CLI'" >/dev/null ;;
+    *) $DB -q -c "set session_replication_role = replica; insert into public.shop_members (shop_id, user_id, role) values ('$LOJA', '$PROF', '$1')" >/dev/null ;;
+  esac
+}
+for CASO in estranho:negado:negado admin:negado:true manager:negado:true reception:negado:negado professional:negado:negado \
+  ex-membro:negado:negado cliente:negado:negado owner:true:true; do
+  QUEM=${CASO%%:*}; RESTO=${CASO#*:}
+  for PRECO in 10000 0; do
+    [ "$PRECO" = "0" ] && ESPERADO=${RESTO#*:} || ESPERADO=${RESTO%%:*}
+    $DB -q -c "delete from private.brizu_cancelamentos_do_pacote where shop_id = '$LOJA';
+      update public.client_packages set status = 'active', price_paid_cents = $PRECO where id = '$PAC'" >/dev/null
+    papel "$QUEM"
+    R=$(printf "%s\nUPDATE public.client_packages SET status = 'canceled' WHERE id = '%s';\n" "$(como "$PROF")" "$PAC" | $DB -q 2>&1) || true
+    case "$R" in *"permission denied"*) ;; *) echo "FALHOU (papéis): $QUEM gravou o status direto ('$R')"; exit 1 ;; esac
+    R=$(nova_conexao "$(cancelar ok)")
+    [ "$R" = "$ESPERADO" ] || { echo "FALHOU (papéis): $QUEM, pacote de $PRECO: veio '$R', era '$ESPERADO'"; exit 1; }
+  done
+done
+echo "  ok: papéis, cada um numa conexão nova"
 
 OK=1

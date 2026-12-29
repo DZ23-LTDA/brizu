@@ -260,6 +260,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_cadastro_da_stripe_nao_gravado(uuid,uuid,
 GRANT EXECUTE ON ROUTINE public.brizu_cadastro_da_stripe_nao_gravado(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_campanha_devolver_a_fila(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_campanha_devolver_a_fila(uuid,uuid,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_cancelamentos_dos_pacotes(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_cancelamentos_dos_pacotes(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_cancelar_adiantamento(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_cancelar_adiantamento(uuid,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_cancelar_convite_de_equipe(uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -272,6 +274,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_cancelar_e_devolver(uuid,uuid,integer) FR
 GRANT EXECUTE ON ROUTINE public.brizu_cancelar_e_devolver(uuid,uuid,integer) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_cancelar_lancamento(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_cancelar_lancamento(uuid,text) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_cancelar_pacote(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_cancelar_pacote(uuid,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_cancelar_pelo_checkin(text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_cancelar_pelo_checkin(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_cancelar_resgate_da_conta(uuid) FROM PUBLIC, anon, authenticated, service_role;

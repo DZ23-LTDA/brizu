@@ -299,31 +299,6 @@ export function mensagemDaBaixaDePacote(code: string): string {
   }
 }
 
-export const cancelClientPackage = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
-  .validator((d: { clientPackageId: string }) =>
-    z.object({ clientPackageId: z.string().uuid() }).parse(d),
-  )
-  .handler(async ({ data, context }) => {
-    // Só a gestão cancela (política "ClientPkg: gestao cancela", migração 20261124003125). Sem
-    // a política, a RLS não dá erro: o UPDATE só não acha a linha. Por isso a linha gravada
-    // volta e é conferida, para nunca responder "Pacote cancelado" sem ter cancelado.
-    const { data: gravados, error } = await context.supabase
-      .from("client_packages")
-      .update({ status: "canceled" })
-      .eq("id", data.clientPackageId)
-      // já cancelado (à mão ou por uma devolução): a segunda chamada não acha linha, e é recusada
-      .neq("status", "canceled")
-      .select("id");
-    if (error) throw error;
-    if (!gravados || gravados.length === 0) {
-      throw new Error(
-        "Não foi possível cancelar: o pacote já estava cancelado, não foi encontrado ou só a gestão do estabelecimento pode cancelar.",
-      );
-    }
-    return { ok: true };
-  });
-
 // Para a aba do cliente (app/pacotes.tsx): os pacotes do usuário autenticado em
 // todas as lojas, pela RPC só de leitura brizu_meus_pacotes (migração
 // 20261124002720). Antes lia client_packages pela RLS, que só tem política para

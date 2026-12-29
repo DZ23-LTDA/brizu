@@ -49,8 +49,14 @@
     {
       "acao": "cancelar_pacote_vendido",
       "item": 13,
-      "regra": "Cancelar em pacotes vendidos (a recepção abre a tela desde o item 1.215, sem este botão) muda o status para canceled com a sessão de quem clica (src/lib/financeiro/packages.functions.ts, cancelClientPackage). No banco: política \"ClientPkg: gestao cancela\" (is_shop_manager, só status = 'canceled'), migração 20261124003125.",
+      "regra": "Cancelar um pacote SEM valor recebido (cortesia), em pacotes vendidos: a gestão, com motivo (public.brizu_cancelar_pacote, is_shop_manager, migração 20261124003583). O UPDATE direto de status saiu, para todo papel e para o servidor. Com valor recebido, a ação é cancelar_pacote_pago.",
       "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "cancelar_pacote_pago",
+      "item": 13,
+      "regra": "Cancelar sem devolver um pacote com valor recebido (public.brizu_cancelar_pacote, brizu_dona_da_loja, migração 20261124003583): as mesmas duas que devolvem o valor. A administração e a gerência leem na tela que só a dona ou a sócia cancela.",
+      "permitido": ["dona", "dona_socia"]
     },
     {
       "acao": "alterar_sessoes_usadas_direto",

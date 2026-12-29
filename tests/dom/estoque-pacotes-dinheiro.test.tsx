@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
+import { Children, isValidElement, useState, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VendaDePacotes } from "@/lib/financeiro/packages.functions";
 
@@ -9,6 +9,7 @@ import type { VendaDePacotes } from "@/lib/financeiro/packages.functions";
 // perdia o centavo; os pacotes liam "1.234,56" como 1,234 → R$ 1,23.
 
 const mocks = vi.hoisted(() => ({
+  papel: "owner",
   componentes: [] as Array<() => ReactNode>,
   upsert: vi.fn(),
   purchase: vi.fn(),
@@ -46,6 +47,11 @@ vi.mock("@tanstack/react-router", () => ({
   },
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (fn: unknown) => fn }));
+vi.mock("@/hooks/use-contexts", () => ({
+  useUserContexts: () => ({
+    contexts: [{ kind: "admin", shopId: mocks.loja.id, role: mocks.papel }],
+  }),
+}));
 vi.mock("@/hooks/use-active-shop", () => ({
   // objeto ESTÁVEL, como o do hook real: um novo a cada render reexecutaria o reload sem fim
   useActiveShop: () => ({ shop: mocks.loja, shopId: "shop-a", loading: false }),
@@ -78,7 +84,6 @@ vi.mock("@/lib/financeiro/packages.functions", () => ({
   purchaseClientPackage: (arg: unknown) => mocks.purchase(arg),
   consumePackageSession: (arg: unknown) => mocks.consume(arg),
   listSessionOptions: () => mocks.opcoes(),
-  cancelClientPackage: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -142,7 +147,15 @@ vi.mock("@/components/ui/select", () => {
 
 await import("@/routes/_authenticated/admin/estoque");
 await import("@/routes/_authenticated/admin/pacotes-vendidos");
-const [Estoque, PacotesVendidos] = mocks.componentes as [() => ReactNode, () => ReactNode];
+const [Estoque, TelaDePacotes] = mocks.componentes as [() => ReactNode, () => ReactNode];
+function PacotesVendidos(): ReactNode {
+  const [cliente] = useState(() => new QueryClient());
+  return (
+    <QueryClientProvider client={cliente}>
+      <TelaDePacotes />
+    </QueryClientProvider>
+  );
+}
 
 function comQuery(Tela: () => ReactNode) {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -154,6 +167,7 @@ function comQuery(Tela: () => ReactNode) {
 }
 
 beforeEach(() => {
+  mocks.papel = "owner";
   // a busca de cliente (cmdk) precisa destes dois no jsdom
   globalThis.ResizeObserver ??= class {
     observe() {}
@@ -555,6 +569,9 @@ describe("Pacotes vendidos: a lista", () => {
 });
 
 describe("Pacotes vendidos: a recepção", () => {
+  beforeEach(() => {
+    mocks.papel = "reception";
+  });
   const RECEPCAO: VendaDePacotes = {
     ...VENDA_DA_GESTAO,
     preco_livre: false,
@@ -640,9 +657,13 @@ describe("Pacotes vendidos: a recepção", () => {
     await screen.findByText("Cortesia");
     expect(screen.queryByRole("button", { name: "Pagamento" })).toBeNull();
     unmount();
+    mocks.papel = "manager";
     mocks.venda = VENDA_DA_GESTAO;
     render(<PacotesVendidos />);
     expect(await screen.findByRole("button", { name: "Pagamento" })).toBeTruthy();
+    // cancelar o pago não: quem cancela é a dona ou a sócia
+    expect(screen.queryByRole("button", { name: "Cancelar" })).toBeNull();
+    expect(screen.getByText("Só a dona ou a sócia cancela pacote pago.")).toBeInTheDocument();
   });
 
   it("a dona desliga; se falhar, a chave fica como estava e o erro é dito", async () => {

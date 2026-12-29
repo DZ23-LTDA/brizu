@@ -3,9 +3,10 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
-import { Loader2, Package, Plus, CheckCircle2, XCircle } from "lucide-react";
+import { Loader2, Package, Plus, CheckCircle2 } from "lucide-react";
 import { EditorDeFormas } from "@/components/comandas/editor-de-formas";
 import { RecebidoEmDinheiro } from "@/components/comandas/recebido-em-dinheiro";
+import { CancelarOPacote, RegistroDoCancelamento } from "@/components/pacotes/cancelar-o-pacote";
 import { PagamentoDoPacote } from "@/components/pacotes/pagamento-do-pacote";
 import { RecepcaoVendePacote } from "@/components/pacotes/recepcao-vende-pacote";
 import { UsarSessao } from "@/components/pacotes/usar-sessao";
@@ -31,7 +32,6 @@ import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -53,7 +53,6 @@ import {
   definirRecepcaoVendePacote,
   listClientPackages,
   purchaseClientPackage,
-  cancelClientPackage,
   type VendaDePacotes,
 } from "@/lib/financeiro/packages.functions";
 import { chaveDoEnvioGuardada, esquecerChaveDoEnvio } from "@/lib/comum/chave-de-idempotencia";
@@ -126,7 +125,6 @@ function PacotesVendidosPage() {
   const lerVenda = useServerFn(lerVendaDePacotes);
   const definirRecepcao = useServerFn(definirRecepcaoVendePacote);
   const purchase = useServerFn(purchaseClientPackage);
-  const cancel = useServerFn(cancelClientPackage);
 
   // vendidos, pacotes e clientes presos à loja que os carregou
   const {
@@ -148,7 +146,6 @@ function PacotesVendidosPage() {
   const [falhou, setFalhou] = useState(false);
   const [paraUsar, setParaUsar] = useState<Sold | null>(null);
   const [paraVerPagamento, setParaVerPagamento] = useState<Sold | null>(null);
-  const [paraCancelar, setParaCancelar] = useState<Sold | null>(null);
 
   // troca de loja: fecha a venda em andamento (cliente e pacote eram da anterior)
   const [lojaDoForm, setLojaDoForm] = useState(shop?.id ?? null);
@@ -275,13 +272,6 @@ function PacotesVendidosPage() {
     if (!shop) return;
     await definirRecepcao({ data: { shopId: shop.id, ligada } });
     if (emVigor(shop.id)) await reload();
-  }
-
-  // quem chama é o ConfirmarAcao: a falha sobe e aparece dentro do diálogo
-  async function handleCancel(id: string) {
-    await cancel({ data: { clientPackageId: id } });
-    toast.success("Pacote cancelado");
-    reload();
   }
 
   return (
@@ -489,6 +479,13 @@ function PacotesVendidosPage() {
                       Sem valor registrado: não gera comissão.
                     </div>
                   )}
+                  {shop && s.status === "canceled" && (
+                    <RegistroDoCancelamento
+                      loja={shop.id}
+                      pacoteId={s.id}
+                      fuso={relogioDaLoja(shop)}
+                    />
+                  )}
                 </div>
                 <div className="flex items-center gap-3">
                   <Badge variant={active ? "default" : "secondary"}>
@@ -505,10 +502,20 @@ function PacotesVendidosPage() {
                       Pagamento
                     </Button>
                   )}
-                  {active && venda.preco_livre && (
-                    <Button size="sm" variant="ghost" onClick={() => setParaCancelar(s)}>
-                      <XCircle className="h-4 w-4 mr-1" /> Cancelar
-                    </Button>
+                  {shop && active && (
+                    <CancelarOPacote
+                      loja={shop.id}
+                      pacote={{
+                        id: s.id,
+                        nome: nomeDoPacote(s),
+                        cliente: s.clients?.name ?? doRamo("um cliente"),
+                        pago: s.price_paid_cents,
+                        usadas: s.sessions_used,
+                        total: s.total_sessions,
+                      }}
+                      onDevolver={() => setParaVerPagamento(s)}
+                      aoMudar={() => void reload()}
+                    />
                   )}
                 </div>
               </Card>
@@ -546,18 +553,6 @@ function PacotesVendidosPage() {
           aoMudar={() => void reload()}
         />
       )}
-      <ConfirmarAcao
-        aberto={paraCancelar !== null}
-        onFechar={() => setParaCancelar(null)}
-        titulo="Cancelar este pacote?"
-        descricao={
-          paraCancelar &&
-          `O pacote “${nomeDoPacote(paraCancelar)}” de ${paraCancelar.clients?.name ?? doRamo("um cliente")} será cancelado. Sobram ${paraCancelar.total_sessions - paraCancelar.sessions_used} de ${paraCancelar.total_sessions} sessões, que deixam de poder ser usadas.${paraCancelar.price_paid_cents > 0 ? " Cancelar não devolve o valor: para devolver, use “Pagamento”." : ""}`
-        }
-        rotuloConfirmar="Cancelar pacote"
-        rotuloCancelar="Voltar"
-        onConfirmar={() => (paraCancelar ? handleCancel(paraCancelar.id) : undefined)}
-      />
     </div>
   );
 }

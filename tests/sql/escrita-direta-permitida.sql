@@ -33,7 +33,6 @@ INSERT INTO permitida VALUES
   ('brizu_observacoes_da_ficha', 'IUD', 'função com o papel de quem chama (20261124003143)'),
   ('shop_reviews', 'U', 'resposta da gestão à avaliação'),
   -- vendas, caixa e estoque
-  ('client_packages', 'U', 'Pacotes: só a coluna status, para cancelar; a venda é por brizu_vender_pacote (20261124003157)'),
   ('service_packages', 'IUD', 'cadastro genérico: catálogo de pacotes, gestão'),
   ('subscription_plans', 'IU', 'cadastro genérico: planos de assinatura, gestão'),
   ('coupons', 'IU', 'cadastro genérico: cupons, gestão; nasce sem uso'),

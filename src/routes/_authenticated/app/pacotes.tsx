@@ -126,6 +126,11 @@ function MyPackagesPage() {
                     {formatCents(r.devolvido_cents)}.
                   </p>
                 )}
+                {r.cancelado_em && (
+                  <p className="text-sm text-muted-foreground">
+                    Cancelado em {formatDateBR(r.cancelado_em, r.loja_fuso)}
+                  </p>
+                )}
                 {r.vence_em && (
                   <div className="text-xs text-muted-foreground">
                     {jaVenceu(r) ? "Venceu em" : "Vence em"} {formatDateBR(r.vence_em, r.loja_fuso)}

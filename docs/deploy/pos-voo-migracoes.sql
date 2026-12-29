@@ -3381,6 +3381,26 @@ select case
            has_table_privilege('service_role', 'public.clients', 'SELECT') as servidor
   ) passo310;
 
+-- 311) TRAVA: cancelar pacote sem devolver (20261124003583, roteiro item 1.311). Dá ERRO se a tela não alcança as duas funções, se
+--      alguém além dela alcança, se a API lê a tabela, se o status do pacote ainda se grava direto, ou se há cancelamento gravado
+--      com o pacote ainda valendo. Tudo certo = uma linha "ok".
+select case when funcoes = 2 and fechada and not direto and valendo = 0 then 'ok: cancelar pacote sem devolver'
+            else ('BLOQUEADOR 003583: funcoes=' || funcoes || ' (esperado 2), fechada=' || fechada || ', direto=' || direto
+                  || ', valendo=' || valendo)::int::text end as resultado
+  from (
+    select (select count(*) from unnest(array['public.brizu_cancelar_pacote(uuid,text)',
+                                              'public.brizu_cancelamentos_dos_pacotes(uuid)']) as f(nome)
+             where has_function_privilege('authenticated', to_regprocedure(f.nome), 'EXECUTE')
+               and not has_function_privilege('anon', to_regprocedure(f.nome), 'EXECUTE')
+               and not has_function_privilege('service_role', to_regprocedure(f.nome), 'EXECUTE')) as funcoes,
+           (select bool_and(coalesce(not has_table_privilege(r.papel, to_regclass('private.brizu_cancelamentos_do_pacote'), 'SELECT, INSERT, UPDATE, DELETE'), false))
+              from unnest(array['anon', 'authenticated', 'service_role']) as r(papel)) as fechada,
+           (select bool_or(has_any_column_privilege(r.papel, 'public.client_packages', 'UPDATE'))
+              from unnest(array['anon', 'authenticated', 'service_role']) as r(papel)) as direto,
+           (select count(*) from private.brizu_cancelamentos_do_pacote x
+              join public.client_packages cp on cp.id = x.client_package_id and cp.status <> 'canceled') as valendo
+  ) passo311;
+
 -- 312) TRAVA: a cobrança do plano só da dona (20261124003584, roteiro item 1.312). Dá ERRO se um dos códigos sai pela API, se a tela
 --      da assinatura perdeu o que lê, ou se outra regra abre pix_charges. Tudo certo = uma linha "ok".
 select case

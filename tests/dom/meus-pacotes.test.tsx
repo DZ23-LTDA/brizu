@@ -39,6 +39,7 @@ const PACOTE = {
   loja_slug: "prova",
   loja_fuso: "America/Manaus",
   devolvido_cents: 0,
+  cancelado_em: null as string | null,
 };
 
 afterEach(() => {
@@ -63,6 +64,16 @@ describe("/app/pacotes", () => {
     render(<Pagina />);
     expect((await screen.findByText(/com devolução de/)).textContent).toMatch(/R\$\s70,00/);
     expect(screen.queryByText(/sessões restantes/)).toBeNull();
+  });
+
+  it("cancelado sem devolução: diz o dia no estabelecimento, e não fala em valor", async () => {
+    mocks.listar.mockResolvedValue([
+      // 23:30 de 28/12 em Manaus
+      { ...PACOTE, status: "canceled", cancelado_em: "2026-12-29T03:30:00Z" },
+    ]);
+    render(<Pagina />);
+    expect(await screen.findByText("Cancelado em 28/12/2026")).toBeTruthy();
+    expect(screen.queryByText(/[Dd]evolução/)).toBeNull();
   });
 
   it("ativo com a validade passada aparece como Vencido", async () => {

@@ -42,7 +42,6 @@ vi.mock("@/lib/financeiro/packages.functions", () => ({
   purchaseClientPackage: (a: unknown) => mundo.purchase(a),
   consumePackageSession: vi.fn(),
   listSessionOptions: vi.fn(),
-  cancelClientPackage: vi.fn(),
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {

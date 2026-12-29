@@ -17587,6 +17587,15 @@ export type Database = {
         Args: { _shop_id: string }
         Returns: number
       }
+      brizu_cancelamentos_dos_pacotes: {
+        Args: { _shop_id: string }
+        Returns: {
+          cancelado_em: string
+          cancelado_por: string | null
+          client_package_id: string
+          motivo: string | null
+        }[]
+      }
       brizu_cancelar_convite_de_equipe: {
         Args: { _ator: string; _convite_id: string; _shop_id: string }
         Returns: boolean
@@ -17608,6 +17617,10 @@ export type Database = {
           _lancamento_id: string
           _motivo: string
         }
+        Returns: Json
+      }
+      brizu_cancelar_pacote: {
+        Args: { _client_package_id: string; _motivo: string }
         Returns: Json
       }
       brizu_cancelar_pelo_checkin: {
@@ -18273,6 +18286,7 @@ export type Database = {
       brizu_meus_pacotes: {
         Args: Record<PropertyKey, never>
         Returns: {
+          cancelado_em: string | null
           comprado_em: string
           descricao: string | null
           devolvido_cents: number

@@ -181,7 +181,7 @@ END $$;
 DO $$
 DECLARE c uuid := gen_random_uuid(); d uuid := gen_random_uuid(); e uuid := gen_random_uuid(); g uuid := gen_random_uuid();
   s text := 'SELECT public.brizu_desfazer_devolucao(%L) ->> ''ok''';
-  -- a chamada direta à tabela, sem passar pela tela
+  -- a chamada direta à tabela, sem passar pela tela: fechada pela 20261124003583
   direto text := format('UPDATE public.client_packages SET status = %%L WHERE id = %L RETURNING status', pg_temp.id('tres'));
 BEGIN
   PERFORM pg_temp.devolve('dona', 'tres', 6667, 'pix', NULL, c);
@@ -191,19 +191,17 @@ BEGIN
   PERFORM pg_temp.igual('5) com a outra de pé, segue cancelado', pg_temp.situacao('tres'), 'canceled:1000');
   PERFORM pg_temp.igual('5) desfaz a última', pg_temp.como('dona', format(s, d)), 'true');
   PERFORM pg_temp.igual('5) volta ao que era', pg_temp.situacao('tres'), 'active:0');
-  -- devolver, cancelar de novo direto na tabela (duas vezes) e desfazer: estava ativo antes, volta a ativo
+  -- devolver, tentar mexer direto na tabela e desfazer: estava ativo antes, volta a ativo
   PERFORM pg_temp.devolve('dona', 'tres', 6667, 'pix', NULL, g);
-  PERFORM pg_temp.igual('5) cancelar o cancelado não muda nada', pg_temp.como('gerente', format(direto, 'canceled')), 'canceled');
-  PERFORM pg_temp.igual('5) nem na segunda vez', pg_temp.como('gerente', format(direto, 'canceled')), 'canceled');
+  PERFORM pg_temp.igual('5) a gerente não cancela direto', pg_temp.como('gerente', format(direto, 'canceled')), 'ERRO 42501');
   PERFORM pg_temp.igual('5) o banco guarda como estava antes', (SELECT x.status_antes::text FROM private.brizu_devolucoes_do_pacote x WHERE x.devolucao_id = g), 'active');
   PERFORM pg_temp.igual('5) ATAQUE: reativar direto, com o valor devolvido', pg_temp.como('dona', format(direto, 'active')), 'ERRO 42501');
   PERFORM pg_temp.igual('5) segue cancelado e devolvido', pg_temp.situacao('tres'), 'canceled:6667');
   PERFORM pg_temp.como('dona', format(s, g));
   PERFORM pg_temp.igual('5) desfeita, volta a ativo', pg_temp.situacao('tres'), 'active:0');
-  -- a gestão cancelou por conta própria; a devolução veio depois, e alguém cancelou de novo
-  UPDATE public.client_packages SET status = 'canceled' WHERE id = pg_temp.id('tres');
+  -- a dona cancelou sem devolver; a devolução veio depois, e foi desfeita
+  PERFORM pg_temp.como('dona', format('SELECT public.brizu_cancelar_pacote(%L, ''mudou de cidade'')::text', pg_temp.id('tres')));
   PERFORM pg_temp.devolve('dona', 'tres', 6667, 'pix', NULL, e);
-  PERFORM pg_temp.como('gerente', format(direto, 'canceled'));
   PERFORM pg_temp.como('dona', format(s, e));
   PERFORM pg_temp.igual('5) o cancelado antes continua cancelado', pg_temp.situacao('tres'), 'canceled:0');
   PERFORM pg_temp.igual('5) o rastro fica', (SELECT count(*)::text FROM private.brizu_devolucoes_do_pacote WHERE client_package_id = pg_temp.id('tres')), '4');

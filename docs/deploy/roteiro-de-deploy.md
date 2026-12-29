@@ -5912,6 +5912,18 @@ O que a troca faz com cada data e hora do banco:
 - **Voltar atrás:** `docs/deploy/rollback/20261124003582-desfaz-cartao-do-cliente-fora-da-api.sql`. Reabre a leitura; o app não
   precisa voltar. Para voltar o app, rode antes este arquivo.
 
+### 1.311 Cancelar pacote sem devolver (migração 003583)
+
+- **O que muda:** com qualquer valor recebido, só a dona e a sócia cancelam. A gerência e a administração cancelam só o pacote sem
+  valor, e no pago leem que a dona ou a sócia é quem cancela. O motivo é obrigatório, e fica quem cancelou e quando. Horário em aberto
+  marcado com o pacote segura o cancelamento. O cliente vê a data em Meus pacotes, sem o motivo.
+- **Ordem:** depois da 003519. Migração e app NA MESMA JANELA: o app antigo cancela direto na tabela, o que a migração fecha, e o app
+  novo chama rotinas que só existem depois dela. Entre um e outro, cancelar pacote é recusado, sem gravar nada.
+- **Depois:** o passo 311 do pós-voo tem de dar "ok".
+- **ACL do corte:** muda (duas rotinas novas). Regere na Etapa 4.
+- **Cancelados antes dela:** continuam sem data nem autor, e a tela não inventa.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003583-desfaz-cancelar-pacote-sem-devolver.sql`, ANTES do da 003519. Os cancelados continuam cancelados, e o registro de quem cancelou fica guardado.
+
 ### 1.312 A cobrança do plano só da dona (migração 003584)
 
 - **O que muda:** a cobrança do plano por Pix deixa de abrir para a equipe toda: só a dona e a sócia leem, e o suporte segue com plano,

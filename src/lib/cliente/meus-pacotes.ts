@@ -22,6 +22,8 @@ export type MeuPacote = {
   loja_fuso: string;
   /** o que o estabelecimento já devolveu deste pacote (migração 20261124003519) */
   devolvido_cents: number;
+  /** quando foi cancelado; nulo: não foi, ou foi antes de a data ser guardada (migração 20261124003583) */
+  cancelado_em: string | null;
 };
 
 /** Sessões que sobram (nunca negativo). */
