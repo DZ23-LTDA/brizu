@@ -25,6 +25,8 @@ export async function publicarNoBanco(id: string, quando?: string): Promise<stri
         failure_reason: `quality_gate:${falha}`,
       })
       .eq("id", id)
+      // só a capa que foi recusada: se alguém a trocou no meio, nada muda
+      .eq("cover_url", post.cover_url)
       .neq("status", "published");
     if (erroDaMarca) throw new Error(`post_publish_failed:${erroDaMarca.message}`);
     return [falha];

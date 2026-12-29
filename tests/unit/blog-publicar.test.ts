@@ -7,7 +7,11 @@ vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     rpc: m.rpc,
     from: () => ({
-      update: (linha: unknown) => ({ eq: () => ({ neq: () => m.marca(linha) }) }),
+      update: (linha: unknown) => ({
+        eq: () => ({
+          eq: (coluna: string, valor: string) => ({ neq: () => m.marca(linha, coluna, valor) }),
+        }),
+      }),
       select: () => ({
         eq: (coluna: string) =>
           coluna === "id"
@@ -51,6 +55,8 @@ describe("publicar artigo", () => {
         scheduled_for: null,
         failure_reason: "quality_gate:BLOG_IMAGE_PROVIDER_REQUIRED",
       }),
+      "cover_url",
+      "https://outro-site.invalid/a.jpg",
     );
   });
 
