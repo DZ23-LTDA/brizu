@@ -1,4 +1,4 @@
-import { EM_ABERTO } from "@/lib/estados-agendamento";
+import { EM_ABERTO, FILTRO_LIBERA_HORARIO } from "@/lib/estados-agendamento";
 import { createFileRoute } from "@tanstack/react-router";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -111,7 +111,9 @@ function ProDashboard() {
             .select("id", { count: "exact", head: true })
             .eq("professional_id", profId)
             .gte("starts_at", todayStart)
-            .lt("starts_at", todayEnd),
+            .lt("starts_at", todayEnd)
+            // o que ainda vai atender ou já atendeu: cancelado e falta não entram
+            .not("status", "in", FILTRO_LIBERA_HORARIO),
           // o mesmo número da tela Minhas comissões e da Sofia (lança se a leitura falhar)
           lerMinhasComissoes(loja),
         ]);

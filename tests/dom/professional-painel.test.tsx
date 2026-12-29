@@ -93,10 +93,12 @@ vi.mock("@/integrations/supabase/client", () => ({
     from: () => {
       let pro = "";
       let futuros = false;
+      let semLiberados = false;
       const resposta = (): Resposta => {
         const n = pro === "pro-a" ? 1 : 2;
-        // "próximos" filtra por status em aberto; "hoje" filtra pelo fim do dia
-        return { count: futuros ? n * 7 : n * 3, error: null };
+        // "próximos" filtra por status em aberto; "hoje" filtra pelo fim do dia e, sem tirar
+        // cancelado e falta, o banco contaria dois horários a mais
+        return { count: futuros ? n * 7 : n * 3 + (semLiberados ? 0 : 2), error: null };
       };
       const q = {
         select: () => q,
@@ -108,6 +110,10 @@ vi.mock("@/integrations/supabase/client", () => ({
         lt: () => q,
         in: () => {
           futuros = true;
+          return q;
+        },
+        not: (coluna: string, operador: string, valor: string) => {
+          semLiberados = coluna === "status" && operador === "in" && valor === "(canceled,no_show)";
           return q;
         },
         then: (ok: (r: Resposta) => unknown, erro?: (e: unknown) => unknown) => {

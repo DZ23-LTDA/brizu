@@ -110,7 +110,8 @@ vi.mock("@/integrations/supabase/client", () => {
       from: (tabela: string) => {
         const resposta = { data: LINHAS[tabela] ?? [], count: 1, error: null };
         const q: Record<string, unknown> = {};
-        for (const m of ["select", "eq", "in", "order", "limit", "maybeSingle"]) q[m] = () => q;
+        for (const m of ["select", "eq", "in", "not", "order", "limit", "maybeSingle"])
+          q[m] = () => q;
         for (const m of ["gte", "lt"])
           q[m] = (coluna: string, valor: string) => {
             mocks.filtros.push(`${tabela} ${coluna} ${m} ${valor}`);
