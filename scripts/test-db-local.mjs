@@ -138,6 +138,8 @@ const VOLATEIS = new Set([
 // fila-espera-equipe faz o mesmo pela mesma razão: is_shop_staff libera session_user
 // = postgres, então a prova por papel só vale numa sessão authenticator.
 const USUARIO = new Map([
+  // faltas-e-cancelar-do-numero: por papel e com o plano em somente leitura (20261124003591), via authenticator
+  ["tests/sql/faltas-e-cancelar-do-numero.sql", "supabase_admin"],
   ["supabase/verificacoes/estado-assinatura-atomico.sql", "supabase_admin"],
   ["supabase/verificacoes/fila-espera-equipe.sql", "supabase_admin"],
   // vitrine-publica-da-loja: prova como anon e como logado sem vínculo, via authenticator

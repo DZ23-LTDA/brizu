@@ -4,6 +4,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { BloqueioDoNumero } from "@/components/admin/bloqueio-do-numero";
+import { FaltasEHorariosDoNumero } from "@/components/admin/marcacao-da-ficha";
 import { ConfirmacaoDoNumero } from "@/components/admin/confirmacao-do-numero";
 import { ConfirmacaoPeloCodigo } from "@/components/admin/confirmacao-pelo-codigo";
 import { emSuporte, OBSERVACAO_OCULTA } from "@/lib/conta/aba-do-suporte";
@@ -455,6 +456,7 @@ export function FichaDoClienteDialog({
               <ConfirmacaoDoTitular fichaId={dados.id} fuso={fuso} />
               <ConfirmacaoPeloCodigo fichaId={dados.id} />
               <ConfirmacaoDoNumero fichaId={dados.id} />
+              <FaltasEHorariosDoNumero key={dados.id} fichaId={dados.id} fuso={fuso} />
               <BloqueioDoNumero fichaId={dados.id} fuso={fuso} />
               {gerencia && <PedidoNoBalcao key={dados.id} fichaId={dados.id} />}
             </TabsContent>

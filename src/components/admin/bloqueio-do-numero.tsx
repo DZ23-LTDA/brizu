@@ -8,6 +8,7 @@ import {
   type MotivoDoBloqueio,
   mudarBloqueio,
 } from "@/lib/clientes/bloqueio-da-ficha";
+import { chaveDaMarcacao } from "@/lib/clientes/marcacao-da-ficha";
 import { diaNaLoja } from "@/lib/shop-clock";
 
 const dia = (instante: string, fuso: string) =>
@@ -38,6 +39,8 @@ export function BloqueioDoNumero({ fichaId, fuso }: { fichaId: string; fuso: str
     try {
       qc.setQueryData(chave, await mudarBloqueio(fichaId, novo));
       setMotivo("");
+      // o registro de quem mudou fica no quadro ao lado
+      void qc.invalidateQueries({ queryKey: chaveDaMarcacao(fichaId) });
     } catch {
       setFalhou(true);
     } finally {

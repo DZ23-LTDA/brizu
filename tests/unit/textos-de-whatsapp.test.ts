@@ -8,6 +8,7 @@ import {
   conviteParaAvaliar,
   INSTABILIDADE_DA_SOFIA,
   cancelamentoDeHorario,
+  cancelamentoDeVarios,
   confirmacaoDeHorario,
   confirmacaoDeSerie,
   dinheiroBR,
@@ -46,6 +47,11 @@ describe("mensagens de WhatsApp ao cliente", () => {
       datas: ["10/12 às 14:30", "17/12 às 14:30"],
     }),
     cancelamento: cancelamentoDeHorario({ nome, loja: "Studio Bela", quando: "10/12 às 14:30" }),
+    cancelamentoDeVarios: cancelamentoDeVarios({
+      nome,
+      loja: "Studio Bela",
+      quando: ["10/12 às 14:30", "17/12 às 14:30"],
+    }),
     vaga: ofertaDeVaga({ nome, servico: "Corte", quando: "10/12 às 14:30" }),
     vagaComLink: ofertaDeVaga({
       nome,

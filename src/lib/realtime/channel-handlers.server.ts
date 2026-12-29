@@ -34,7 +34,11 @@ import type { PushPayload } from "@/lib/infra/push.server";
 import { avisosDaEquipe, type AgendamentoDoAviso } from "@/lib/infra/push-da-equipe.server";
 import { enviarUmaVez } from "@/lib/infra/push-uma-vez.server";
 import { TITULO_DO_PUSH_DO_CLIENTE, TITULO_DO_PUSH_PADRAO } from "@/lib/infra/titulos-de-push";
-import { cancelamentoDeHorario, confirmacaoDeHorario } from "@/lib/atendimento/mensagens-whatsapp";
+import {
+  cancelamentoDeHorario,
+  cancelamentoDeVarios,
+  confirmacaoDeHorario,
+} from "@/lib/atendimento/mensagens-whatsapp";
 
 // ─── Realtime Channel Handler ──────────────────────────────────────────────
 //
@@ -539,6 +543,8 @@ registerChannelHandler("whatsapp", async (event) => {
     /** 20261124003521: o horário caiu porque o profissional saiu, e o valor pago ficou para o estabelecimento devolver */
     saida_da_equipe?: boolean;
     devolucao_com_a_loja?: boolean;
+    /** Cancelados de uma vez (brizu_cancelar_do_numero): todos os inícios, o de `starts_at` incluído. */
+    horarios?: string[];
     conversation_id?: string;
     message_id?: string;
     text?: string;
@@ -714,7 +720,17 @@ registerChannelHandler("whatsapp", async (event) => {
           if (!(await avisoDaReservaLiberado(payload.appointment_id, "sem_pagamento"))) return;
         }
       }
-      text = cancelamentoDeHorario({ nome, loja: nomeLoja, quando, devolucao });
+      const varios = payload.horarios ?? [];
+      text =
+        varios.length > 1
+          ? cancelamentoDeVarios({
+              nome,
+              loja: nomeLoja,
+              quando: varios.map(
+                (h) => formatDateTimeLocal(h, loja.timezone) + avisoDoFuso(h, loja.timezone),
+              ),
+            })
+          : cancelamentoDeHorario({ nome, loja: nomeLoja, quando, devolucao });
     }
     // outro status mantém o modelo curto (que devolve null quando não se avisa)
   }

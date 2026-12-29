@@ -5652,6 +5652,28 @@ Depende da 003411. Fecha o caso de quem enche a agenda sem intenção de ir.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003436-desfaz-freios-da-reserva.sql`, que APAGA os
   bloqueios e reabre a brecha. Guarde antes uma cópia: `\copy private.brizu_bloqueio_da_ficha to 'bloqueios-3436.csv' csv header`.
 
+### 1.207 Falta repetida e cancelar todos deste telefone (migração 003591)
+
+Depende da 003436. Nada muda para quem não ligar a regra.
+
+- **Falta repetida, desligada de fábrica:** em Proteção, dona e sócia ligam e escolhem de 1 a 5 faltas (sugestão: 2). Contam as
+  dos últimos 6 meses naquele estabelecimento; falta desfeita pela equipe não conta. Quem passou só marca sozinho pagando
+  on-line. Se o estabelecimento não cobra, a página manda falar com ele, com a mesma frase do bloqueio, e a Sofia passa a
+  conversa para a equipe. A equipe marca pela agenda sem limite.
+- **Liberar esta pessoa**, na ficha: a conta recomeça naquele momento.
+- **Cancelar todos os horários deste telefone**, na ficha: mostra a lista antes; o que tem pagamento on-line fica. Avisar pelo
+  WhatsApp é escolha e vai numa mensagem só. Por 24 horas dá para marcar de novo o que ainda tiver a vaga livre.
+- **Quem pode:** dona, sócia, administração e gerência. A recepção só vê as faltas. O registro de quem fez fica 12 meses.
+- **O que não segura:** vários telefones inventados ao mesmo tempo. Para isso, cobrar sinal de todos.
+- **Rever os números** com um mês de uso: 2 faltas, 6 meses e 24 horas estão em `private.brizu_faltas_padrao()`.
+  Mudou lá os meses ou as horas, mude também a frase em `marcacao-da-ficha.tsx` e `regra-de-faltas.tsx`.
+- **Ordem:** a migração ANTES do app.
+- **Depois:** o passo 207 do pós-voo tem de dar "ok".
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003591-desfaz-faltas-e-cancelar-do-numero.sql`, que APAGA as
+  regras, o registro e o "marcar de novo" das últimas 24 horas. Guarde antes uma cópia das duas primeiras: `\copy private.brizu_regra_de_faltas to 'regras-3467.csv' csv header` e
+  `\copy private.brizu_registro_da_ficha to 'registro-3467.csv' csv header`.
+  Depois, regere a ACL do corte.
+
 ### 1.209 Comunicado da plataforma (migração 003469)
 
 A super administração, com segundo fator, avisa os estabelecimentos em `/platform/comunicados`.

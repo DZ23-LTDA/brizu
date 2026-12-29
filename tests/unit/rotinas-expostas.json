@@ -143,6 +143,13 @@
       "arquivo": "src/lib/clientes/bloqueio-da-ficha.ts"
     }
   },
+  "brizu_cancelar_do_numero": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/marcacao-da-ficha.ts"
+    }
+  },
   "brizu_cancelar_e_devolver": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -860,6 +867,13 @@
       "arquivo": "src/routes/_authenticated/comecar.tsx"
     }
   },
+  "brizu_liberar_faltas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/marcacao-da-ficha.ts"
+    }
+  },
   "brizu_limpar_reserva_ao_sair_de_pendente": {
     "papeis": ["PUBLIC"],
     "chamador": {
@@ -867,6 +881,20 @@
       "arquivo": "supabase/migrations/20261124001560_brizu_reserva_aguardando_pagamento.sql",
       "objeto": "TRIGGER",
       "nome": "brizu_reserva_ao_sair_de_pendente"
+    }
+  },
+  "brizu_marcacao_da_ficha": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/marcacao-da-ficha.ts"
+    }
+  },
+  "brizu_marcar_de_novo": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/marcacao-da-ficha.ts"
     }
   },
   "brizu_medicao_de_retorno": {
@@ -992,6 +1020,13 @@
       "arquivo": "src/lib/clientes/horarios-a-conferir.ts"
     }
   },
+  "brizu_mudar_regra_de_faltas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/marcacao-da-ficha.ts"
+    }
+  },
   "brizu_mudar_status_atendimento": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -1064,6 +1099,13 @@
       "arquivo": "supabase/migrations/20261124003115_brizu_busca_sem_acento.sql",
       "objeto": "FUNCTION",
       "nome": "search_barber_catalog"
+    }
+  },
+  "brizu_regra_de_faltas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/marcacao-da-ficha.ts"
     }
   },
   "brizu_sair_da_equipe": {

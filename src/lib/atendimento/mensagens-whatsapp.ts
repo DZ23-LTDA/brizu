@@ -156,6 +156,17 @@ export function profissionalAusente(entrada: {
   return `${nome ? `Olá, ${nome}!` : "Olá!"} ${entrada.ausente} não poderá atender ${quando} ${noLugar(entrada.loja)}.\n${entrada.itens.join("\n")}`;
 }
 
+/** Vários horários cancelados de uma vez pela equipe (3467): uma mensagem só. */
+export function cancelamentoDeVarios(entrada: {
+  nome?: string | null;
+  loja?: string | null;
+  quando: string[];
+}): string {
+  return `${saudacao(entrada.nome, ",")} estes agendamentos ${noLugar(entrada.loja)} foram cancelados:\n${entrada.quando
+    .map((q) => `• ${q}`)
+    .join("\n")}\nPara marcar outro horário, responda esta mensagem.`;
+}
+
 export function ofertaDeVaga(entrada: {
   nome?: string | null;
   servico?: string | null;

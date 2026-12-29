@@ -2885,6 +2885,32 @@ select case
        and p.proname in ('book_appointment_guest', 'book_appointment_customer', 'sofia_reservar_por_mensagem')
   ) passo176;
 
+-- 207) TRAVA: a falta repetida é conferida nas três portas e o cancelamento em lote é só da equipe (20261124003591, roteiro
+--      item 1.207). Dá ERRO se uma porta não confere, se o visitante alcança uma função ou se uma tabela está aberta.
+select case
+         when portas = 3 and funcoes = 6 and tabelas = 3 and not aberta then 'ok: falta repetida e cancelar do número'
+         else ('BLOQUEADOR faltas: portas=' || portas || ' funcoes=' || funcoes || ' tabelas=' || tabelas || ' aberta=' || aberta)::int::text
+       end as resultado
+  from (
+    select (select count(distinct p.proname) from pg_proc p
+             where p.pronamespace = 'public'::regnamespace and p.prosrc like '%brizu_faltou_demais%'
+               and p.proname in ('book_appointment_guest', 'book_appointment_customer', 'sofia_reservar_por_mensagem')) as portas,
+           (select count(*) from pg_proc p
+             where p.pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', p.oid, 'EXECUTE')
+               and p.proname in ('brizu_regra_de_faltas', 'brizu_mudar_regra_de_faltas', 'brizu_marcacao_da_ficha',
+                                 'brizu_liberar_faltas', 'brizu_cancelar_do_numero', 'brizu_marcar_de_novo')) as funcoes,
+           (select count(to_regclass(t)) from unnest(array['private.brizu_registro_da_ficha', 'private.brizu_regra_de_faltas',
+                                                           'private.brizu_cancelados_juntos']) t) as tabelas,
+           exists (select 1 from pg_proc p
+                    where p.pronamespace = 'public'::regnamespace and has_function_privilege('anon', p.oid, 'EXECUTE')
+                      and p.proname in ('brizu_regra_de_faltas', 'brizu_mudar_regra_de_faltas', 'brizu_marcacao_da_ficha',
+                                        'brizu_liberar_faltas', 'brizu_cancelar_do_numero', 'brizu_marcar_de_novo'))
+             or coalesce((select bool_or(has_table_privilege(r, to_regclass(t), 'SELECT'))
+                            from unnest(array['anon', 'authenticated']) r,
+                                 unnest(array['private.brizu_registro_da_ficha', 'private.brizu_regra_de_faltas',
+                                              'private.brizu_cancelados_juntos']) t), true) as aberta
+  ) passo207;
+
 -- 209) TRAVA: o comunicado da plataforma está fechado (20261124003469, roteiro item 1.209).
 --      Dá ERRO se falta função, se escrever dispensa o segundo fator, se "Li" vale para quem não é dona ou se algo está aberto.
 select case

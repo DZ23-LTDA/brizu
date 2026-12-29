@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
+import { RegraDeFaltasCard } from "@/components/admin/regra-de-faltas";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -289,6 +290,8 @@ function ProtectionPage() {
           </div>
         </Card>
       )}
+
+      {shop && <RegraDeFaltasCard key={shop.id} shopId={shop.id} />}
 
       <Card className="p-6">
         <h2 className="font-semibold mb-3">Lista de espera</h2>

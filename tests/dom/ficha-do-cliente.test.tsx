@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
 
 // tem prova própria em bloqueio-do-numero.test.tsx
 vi.mock("@/components/admin/bloqueio-do-numero", () => ({ BloqueioDoNumero: () => null }));
+vi.mock("@/components/admin/marcacao-da-ficha", () => ({ FaltasEHorariosDoNumero: () => null }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { marca: "banco" } }));
 // ninguém a confirmar nesta ficha (3497)
 vi.mock("@/lib/clientes/titular-da-ficha", async (original) => ({

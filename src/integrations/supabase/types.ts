@@ -18373,6 +18373,26 @@ export type Database = {
       }
       brizu_numero_da_ficha: { Args: { _client: string }; Returns: Json }
       brizu_bloqueio_da_ficha: { Args: { _client: string }; Returns: Json }
+      brizu_cancelar_do_numero: {
+        Args: {
+          _avisar: boolean
+          _client: string
+          _horarios: string[]
+          _motivo_do_bloqueio?: string
+        }
+        Returns: Json
+      }
+      brizu_liberar_faltas: { Args: { _client: string }; Returns: Json }
+      brizu_marcacao_da_ficha: { Args: { _client: string }; Returns: Json }
+      brizu_marcar_de_novo: {
+        Args: { _client: string; _lote: string }
+        Returns: Json
+      }
+      brizu_mudar_regra_de_faltas: {
+        Args: { _ligada: boolean; _limite: number; _shop_id: string }
+        Returns: Json
+      }
+      brizu_regra_de_faltas: { Args: { _shop_id: string }; Returns: Json }
       brizu_avisos_do_sino: {
         Args: { _shop_id: string }
         Returns: { criado_em: string; tipo: string }[]

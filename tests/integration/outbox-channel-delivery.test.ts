@@ -405,6 +405,24 @@ describe("outbox channel delivery acknowledgements", () => {
     expect(await cancelar(null, false)).toBe(1);
   });
 
+  it("vários cancelados de uma vez: uma mensagem só, com todos os horários no relógio da loja", async () => {
+    montar();
+    state.sendText.mockClear();
+    const horarios = ["2099-01-10T12:00:00Z", "2099-01-11T02:00:00Z"];
+    const cancelar = (lista: string[]) =>
+      deliver("whatsapp", {
+        ...event,
+        event_type: "APPOINTMENT_STATUS_CHANGED",
+        payload: { ...event.payload, status: "canceled", starts_at: lista[0], horarios: lista },
+      });
+    await cancelar(horarios);
+    expect(state.sendText).toHaveBeenCalledTimes(1);
+    const texto = String(state.sendText.mock.calls[0]?.[0]?.text);
+    expect(texto).toContain("• 10/01/2099, 09:00\n• 10/01/2099, 23:00");
+    await cancelar(horarios.slice(0, 1));
+    expect(String(state.sendText.mock.calls[1]?.[0]?.text)).toContain("seu agendamento em Loja A");
+  });
+
   it.each(["confirmed", "canceled"])(
     "%s de ficha a conferir: a mensagem não leva o nome que um estranho digitou",
     async (status) => {

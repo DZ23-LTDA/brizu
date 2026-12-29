@@ -57,6 +57,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: mocks.shop, loading: false }),
 }));
+vi.mock("@/components/admin/regra-de-faltas", () => ({ RegraDeFaltasCard: () => null }));
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn() }));
 vi.mock("sonner", () => ({ toast }));
 vi.mock("@tanstack/react-start", () => ({
