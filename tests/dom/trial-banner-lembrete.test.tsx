@@ -1,4 +1,5 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { textoDoRamo } from "@/lib/loja/ramos";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 /*
@@ -128,7 +129,14 @@ describe("aviso de teste: lembrete com folga, urgente no fim", () => {
         : titulo.endsWith("amanhã")
           ? "teste_em_1_dia"
           : "teste_em_3_dias";
-      const { assunto } = textoDoTeste(tipo, new Date(fim), new Date(), fuso, null);
+      const { assunto } = textoDoTeste(
+        tipo,
+        new Date(fim),
+        new Date(),
+        fuso,
+        null,
+        textoDoRamo(null),
+      );
       expect(assunto.replace(" do Brizu", "")).toBe(titulo);
     } finally {
       vi.useRealTimers();

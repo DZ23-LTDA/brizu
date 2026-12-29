@@ -1,3 +1,4 @@
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import { useQuery } from "@tanstack/react-query";
 import { UserMinus } from "lucide-react";
 
@@ -33,6 +34,7 @@ function Prazo({ prazo }: { prazo: string }) {
  * porque depois dele a plataforma pode cancelá-los (20261124003521). O banco decide quem lê; sem ninguém, não aparece.
  */
 export function SaidasPedidas({ shopId, fuso }: { shopId: string; fuso: string }) {
+  const doRamo = useTextoDoRamo();
   const saidas = useQuery({
     queryKey: ["saidas-pedidas", shopId],
     queryFn: async () => {
@@ -75,7 +77,7 @@ export function SaidasPedidas({ shopId, fuso }: { shopId: string; fuso: string }
                 {s.horarios.length === 1
                   ? `Passe este horário para outro profissional, ou cancele-o, até ${formatDateBR(s.prazo, fuso)}. Depois dessa data ele pode ser cancelado`
                   : `Passe estes horários para outro profissional, ou cancele-os, até ${formatDateBR(s.prazo, fuso)}. Depois dessa data eles podem ser cancelados`}
-                , com aviso ao cliente e devolução do que foi pago pelo app.
+                {doRamo(", com aviso ao cliente e devolução do que foi pago pelo app.")}
               </p>
               <ul className="max-h-48 space-y-1 overflow-y-auto text-sm">
                 {s.horarios.map((h) => (

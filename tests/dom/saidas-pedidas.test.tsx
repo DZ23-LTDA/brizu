@@ -1,5 +1,6 @@
+import { RamosDaTelaProvider } from "@/hooks/use-texto-do-ramo";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /* 1.260: a gestão descobre que alguém pediu para excluir a conta, e quais horários precisa remanejar. */
@@ -74,4 +75,25 @@ describe("quem pediu para excluir a conta", () => {
     mostrar();
     expect(await screen.findByText(/Não foi possível conferir/)).toBeTruthy();
   });
+});
+
+const PESSOAS = [
+  ["barbearia", "cliente"],
+  ["clinica", "paciente"],
+  ["academia", "aluno"],
+] as const;
+
+it.each(PESSOAS)("o aviso usa a palavra do ramo (%s)", async (ramo, pessoa) => {
+  m.rpc.mockReset().mockResolvedValue({ data: [saida(10, ["2027-01-05T12:00:00Z"])], error: null });
+  const { container } = render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <RamosDaTelaProvider value={[ramo]}>
+        <SaidasPedidas shopId="loja-1" fuso="America/Sao_Paulo" />
+      </RamosDaTelaProvider>
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(container.textContent).toContain(`com aviso ao ${pessoa}`));
+  cleanup();
 });

@@ -293,7 +293,8 @@ function sessao(papel: string) {
         if (estado.reservaAntiga)
           return { data: { ok: false, code: "DEVOLUCAO_JA_PEDIDA" }, error: null };
         const pago = estado.pagamentos.find((p) => p.id === args._payment_id) as
-          typeof PAGO | undefined;
+          | typeof PAGO
+          | undefined;
         if (!pago || pago.amount_cents - pago.refunded_cents !== args._saldo_cents)
           return { data: { ok: false, code: "VALOR_MUDOU" }, error: null };
         estado.jaCancelado = true;
@@ -411,7 +412,8 @@ const PAGO = {
   created_at: "2031-01-01T09:00:00Z",
 };
 type RespostaDoPago =
-  { ok: true; pago: { saldoCentavos: number; pagamentoId: string | null } | null } | { ok: false };
+  | { ok: true; pago: { saldoCentavos: number; pagamentoId: string | null } | null }
+  | { ok: false };
 const verPago = async (appointmentId: string, papel: string) => {
   estado.pagamentos = [PAGO];
   const r = (await chamar(

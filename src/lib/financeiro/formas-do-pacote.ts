@@ -6,7 +6,7 @@ import { lerCorrecao, type CorrecaoFeita, type Formas } from "@/lib/financeiro/f
 
 export const POR_QUE_NAO_CORRIGE_PACOTE: Record<string, string> = {
   SEM_RECEITA: "Esta venda não teve cobrança.",
-  TEM_DEVOLUCAO: "Esta venda já teve devolução ao cliente.",
+  TEM_DEVOLUCAO: "Esta venda já teve devolução.",
   CAIXA_FECHADO: "O caixa desta venda já fechou: não é mais possível corrigir a forma.",
   OUTRO_DIA: "Só é possível corrigir a forma no dia da venda.",
   SEM_CAIXA_DA_VENDA:

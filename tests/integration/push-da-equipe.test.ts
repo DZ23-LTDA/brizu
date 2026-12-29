@@ -572,6 +572,16 @@ describe("chegada do cliente", () => {
     expect(m.push.mock.calls[0]![1].body).toMatch(/^Eva, Corte, /);
   });
 
+  it.each([
+    ["barbearia", "Cliente chegou"],
+    ["clinica", "Paciente chegou"],
+    ["academia", "Aluno chegou"],
+  ])("o título usa a palavra do ramo (%s)", async (ramo, titulo) => {
+    tabelas.shops![0]!.ramos = [ramo];
+    await chega("recepcao");
+    expect(recebidos()).toEqual({ ana: titulo });
+  });
+
   it("a própria profissional registrou, ou já saiu da equipe: ninguém recebe", async () => {
     await chega("ana");
     tabelas.appointments![0]!.professional_id = "ficha-saiu";

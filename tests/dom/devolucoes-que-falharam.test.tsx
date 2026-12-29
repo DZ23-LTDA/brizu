@@ -1,3 +1,4 @@
+import { RamosDaTelaProvider } from "@/hooks/use-texto-do-ramo";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -191,4 +192,24 @@ describe("aviso de devolução que falhou", () => {
       expect(m.rpcs).toContainEqual(["brizu_devolucoes_que_falharam", { _shop_id: "loja-b" }]),
     );
   });
+});
+
+const PESSOAS = [
+  ["barbearia", "cliente"],
+  ["clinica", "paciente"],
+  ["academia", "aluno"],
+] as const;
+
+it.each(PESSOAS)("o aviso usa a palavra do ramo (%s)", async (ramo, pessoa) => {
+  m.falhas = { data: [falha({ precisa_voltar: true })], error: null };
+  render(
+    <RamosDaTelaProvider value={[ramo]}>
+      <DevolucoesQueFalharam shopId="loja-a" fuso="America/Sao_Paulo" />
+    </RamosDaTelaProvider>,
+  );
+  expect(
+    await screen.findByText(
+      `O ${pessoa} não cancelou este horário: o valor precisa ser devolvido.`,
+    ),
+  ).toBeTruthy();
 });

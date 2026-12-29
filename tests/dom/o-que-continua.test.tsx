@@ -1,3 +1,4 @@
+import { RamosDaTelaProvider } from "@/hooks/use-texto-do-ramo";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { OQueContinua } from "@/components/admin/o-que-continua";
@@ -35,4 +36,20 @@ describe("o que continua funcionando sem um plano", () => {
       cleanup();
     }
   });
+});
+
+const PESSOAS = [
+  ["barbearia", "cliente"],
+  ["clinica", "paciente"],
+  ["academia", "aluno"],
+] as const;
+
+it.each(PESSOAS)("a lista usa a palavra do ramo (%s)", (ramo, pessoa) => {
+  m.situacao = null;
+  render(
+    <RamosDaTelaProvider value={[ramo]}>
+      <OQueContinua shopId="loja-1" emTeste={false} />
+    </RamosDaTelaProvider>,
+  );
+  expect(screen.getByText(`Devolver valores aos ${pessoa}s e movimentar o caixa`)).toBeTruthy();
 });

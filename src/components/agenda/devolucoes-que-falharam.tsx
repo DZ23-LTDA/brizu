@@ -124,7 +124,9 @@ export function DevolucoesQueFalharam({
                   )}
                   {f.precisa_voltar ? (
                     <p className="w-full">
-                      O cliente não cancelou este horário: o valor precisa ser devolvido.
+                      {doRamo(
+                        "O cliente não cancelou este horário: o valor precisa ser devolvido.",
+                      )}
                     </p>
                   ) : (
                     <Button

@@ -2,6 +2,7 @@
  * R64 (20261124003399): fim do teste grátis. Roda enviarLembretesDoTeste com o banco simulado: cada aviso sai uma vez, no
  * dia e na hora do estabelecimento, e quem assinou não recebe nada.
  */
+import { textoDoRamo } from "@/lib/loja/ramos";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSupabaseMock } from "../setup/supabase-mock";
 
@@ -227,11 +228,11 @@ describe("o dia e a hora são os do estabelecimento", () => {
     const fim = new Date(FIM);
     const dia11 = new Date("2026-12-11T12:00:00Z");
     expect(avisoDoTeste(fim, dia11, SP)).toBe("teste_em_3_dias");
-    expect(textoDoTeste("teste_em_3_dias", fim, dia11, SP, null).assunto).toBe(
+    expect(textoDoTeste("teste_em_3_dias", fim, dia11, SP, null, textoDoRamo(null)).assunto).toBe(
       "Seu teste do Brizu termina em 2 dias",
     );
     const dia14 = new Date("2026-12-14T12:00:00Z");
-    expect(textoDoTeste("teste_terminou", fim, dia14, SP, null).assunto).toBe(
+    expect(textoDoTeste("teste_terminou", fim, dia14, SP, null, textoDoRamo(null)).assunto).toBe(
       "Seu teste do Brizu terminou ontem",
     );
     expect(avisoDoTeste(fim, new Date("2026-12-15T12:00:00Z"), SP)).toBeNull();
@@ -241,7 +242,7 @@ describe("o dia e a hora são os do estabelecimento", () => {
 describe("texto", () => {
   const fim = new Date(FIM);
   const tudo = (tipo: Parameters<typeof textoDoTeste>[0], quando: string) => {
-    const t = textoDoTeste(tipo, fim, new Date(quando), SP, "Studio X");
+    const t = textoDoTeste(tipo, fim, new Date(quando), SP, "Studio X", textoDoRamo(null));
     return [t.assunto, ...t.paragrafos].join("\n");
   };
 
@@ -273,4 +274,16 @@ describe("texto", () => {
       expect(corpo).toContain("/planos");
     }
   });
+});
+
+const PESSOAS_DO_RAMO = [
+  ["barbearia", "cliente"],
+  ["clinica", "paciente"],
+  ["academia", "aluno"],
+] as const;
+
+it.each(PESSOAS_DO_RAMO)("o e-mail usa a palavra do ramo (%s)", (ramo, pessoa) => {
+  const agora = new Date("2026-12-12T12:00:00Z");
+  const t = textoDoTeste("teste_em_1_dia", new Date(FIM), agora, SP, null, textoDoRamo([ramo]));
+  expect(t.paragrafos.join(" ")).toContain(`seus ${pessoa}s deixam de agendar online`);
 });

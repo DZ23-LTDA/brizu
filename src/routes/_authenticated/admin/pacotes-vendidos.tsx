@@ -503,7 +503,7 @@ function PacotesVendidosPage() {
           pacote={{
             id: paraVerPagamento.id,
             nome: paraVerPagamento.service_packages?.name ?? "Pacote",
-            cliente: paraVerPagamento.clients?.name ?? "cliente",
+            cliente: paraVerPagamento.clients?.name ?? doRamo("cliente"),
             // o da lista relida: devolver e desfazer mudam o status com a janela aberta
             cancelado: sold.find((s) => s.id === paraVerPagamento.id)?.status === "canceled",
           }}

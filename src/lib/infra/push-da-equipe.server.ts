@@ -3,6 +3,7 @@ import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { logger } from "@/lib/infra/logger";
 import type { PushPayload } from "@/lib/infra/push.server";
 import { corpoDoPush, TITULO_DO_PUSH_DA_EQUIPE as TITULO } from "@/lib/infra/titulos-de-push";
+import { textoDoRamo } from "@/lib/loja/ramos";
 import { linkParaATelaDaLoja, telaDoHorario } from "@/lib/loja/link-para-a-tela";
 
 /*
@@ -73,7 +74,7 @@ function oQueMudou(tipo: string, depois: Estado, antes: Estado | null): Fato | n
 /** As contas da equipe hoje, com o papel; quem saiu não está aqui. */
 async function equipeDeHoje(lojaId: string) {
   const [loja, membros] = await Promise.all([
-    supabaseAdmin.from("shops").select("owner_id, timezone").eq("id", lojaId).maybeSingle(),
+    supabaseAdmin.from("shops").select("owner_id, timezone, ramos").eq("id", lojaId).maybeSingle(),
     supabaseAdmin.from("shop_members").select("user_id, role").eq("shop_id", lojaId),
   ]);
   const aLoja = ler(loja, "shop");
@@ -88,7 +89,7 @@ async function equipeDeHoje(lojaId: string) {
     vinculados.add(m.user_id);
     if (PAPEIS_QUE_RECEBEM_TODOS.has(m.role)) todos.add(m.user_id);
   }
-  return { fuso: aLoja.timezone, vinculados, todos };
+  return { fuso: aLoja.timezone, doRamo: textoDoRamo(aLoja.ramos), vinculados, todos };
 }
 
 /** A conta de cada ficha de profissional, só das que ainda têm vínculo. */
@@ -260,14 +261,14 @@ export async function avisarChegadaDoCliente(chegada: {
       "appointment",
     );
     if (!horario) return;
-    const { fuso, vinculados } = await equipeDeHoje(lojaId);
+    const { fuso, doRamo, vinculados } = await equipeDeHoje(lojaId);
     const [conta] = (
       await contasDosProfissionais(lojaId, [horario.professional_id], vinculados)
     ).values();
     if (!conta || conta === autor || (await quemDesligou([conta])).has(conta)) return;
     const escreve = await escrever(chegada, horario, fuso);
     const { sendPushToUser } = await import("@/lib/infra/push.server");
-    await sendPushToUser(conta, escreve(TITULO.arrived), lojaId);
+    await sendPushToUser(conta, escreve(doRamo(TITULO.arrived)), lojaId);
   } catch (erro) {
     logger.warn("[push] aviso de chegada não saiu", {
       motivo: erro instanceof Error ? erro.message : "erro",

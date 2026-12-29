@@ -1,3 +1,4 @@
+import { RamosDaTelaProvider } from "@/hooks/use-texto-do-ramo";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
@@ -217,4 +218,31 @@ describe("Devolver o valor do pacote", () => {
     await waitFor(() => expect(mocks.rpcs).toHaveLength(1));
     expect(screen.queryByRole("region", { name: "Devoluções ao cliente" })).toBeNull();
   });
+});
+
+const PESSOAS = [
+  ["barbearia", "cliente"],
+  ["clinica", "paciente"],
+  ["academia", "aluno"],
+] as const;
+
+it.each(PESSOAS)("o pacote usa a palavra do ramo (%s)", async (ramo, pessoa) => {
+  mocks.respostas.brizu_devolucoes_do_pacote = le({ devolucoes: [{ ...FEITA, motivo: null }] });
+  render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <RamosDaTelaProvider value={[ramo]}>
+        <DevolverOPacote
+          pacoteId="pac-1"
+          cancelado={false}
+          fuso="America/Sao_Paulo"
+          aoMudar={aoMudar}
+        />
+      </RamosDaTelaProvider>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole("button", { name: `Devolver ao ${pessoa}` })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: `Devoluções ao ${pessoa}` })).toBeTruthy();
+  expect(screen.getByText(`Motivo removido a pedido do ${pessoa}`)).toBeTruthy();
 });

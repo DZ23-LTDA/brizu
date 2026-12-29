@@ -5,6 +5,7 @@ import { toast } from "sonner";
 
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { CampoDeReais } from "@/components/campo-de-reais";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import { ListaDeDevolucoes } from "@/components/comandas/lista-de-devolucoes";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,6 +46,7 @@ export function DevolverOPacote({
   /** devolveu ou desfez: o status do pacote e a forma que se corrige mudaram */
   aoMudar: () => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const qc = useQueryClient();
   const chaveDoCache = ["devolucoes-do-pacote", pacoteId];
   const leitura = useQuery({
@@ -136,7 +138,7 @@ export function DevolverOPacote({
   }
 
   return (
-    <section aria-label="Devoluções ao cliente" className="space-y-3 border-t pt-4">
+    <section aria-label={doRamo("Devoluções ao cliente")} className="space-y-3 border-t pt-4">
       <ListaDeDevolucoes
         devolucoes={devolucoes}
         podeDevolver={podeDevolver}
@@ -158,11 +160,11 @@ export function DevolverOPacote({
         </div>
       ) : temSaldo && !aberto ? (
         <Button variant="outline" onClick={abrir}>
-          <Undo2 className="mr-1 h-4 w-4" aria-hidden="true" /> Devolver ao cliente
+          <Undo2 className="mr-1 h-4 w-4" aria-hidden="true" /> {doRamo("Devolver ao cliente")}
         </Button>
       ) : temSaldo ? (
         <form className="space-y-4" onSubmit={(e) => void devolver(e)} noValidate>
-          <h3 className="text-sm font-medium">Devolver ao cliente</h3>
+          <h3 className="text-sm font-medium">{doRamo("Devolver ao cliente")}</h3>
           <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm">
             <dt>Pago</dt>
             <dd className="text-right">{formatCents(conta.pago)}</dd>

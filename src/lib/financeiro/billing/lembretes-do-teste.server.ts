@@ -13,6 +13,7 @@ import {
   enviarUmaVez,
   type ResultadoDosLembretes,
 } from "@/lib/financeiro/billing/envio-de-lembrete.server";
+import { textoDoRamo, type TextoDoRamo } from "@/lib/loja/ramos";
 
 type TipoDoTeste = "teste_em_3_dias" | "teste_em_1_dia" | "teste_terminou";
 
@@ -37,11 +38,15 @@ export function avisoDoTeste(fim: Date, agora: Date, fuso: string): TipoDoTeste 
   return dias === 0 || dias === -1 ? "teste_terminou" : null;
 }
 
-const CONTINUA =
-  "Você ainda pode ver tudo, atender os horários já marcados, devolver valores aos clientes e exportar.";
-const GUARDADO = "Clientes, agenda e histórico continuam guardados. Nada é apagado.";
-const MUDA =
-  "Sem um plano, seus clientes deixam de agendar online e você não cria horários, clientes nem vendas novas.";
+const textos = (doRamo: TextoDoRamo) => ({
+  continua: doRamo(
+    "Você ainda pode ver tudo, atender os horários já marcados, devolver valores aos clientes e exportar.",
+  ),
+  guardado: doRamo("Clientes, agenda e histórico continuam guardados. Nada é apagado."),
+  muda: doRamo(
+    "Sem um plano, seus clientes deixam de agendar online e você não cria horários, clientes nem vendas novas.",
+  ),
+});
 
 /** Assunto e parágrafos do e-mail; o assunto também é o título do push. */
 export function textoDoTeste(
@@ -50,7 +55,9 @@ export function textoDoTeste(
   agora: Date,
   fuso: string,
   nome: string | null,
+  doRamo: TextoDoRamo,
 ): { assunto: string; paragrafos: string[] } {
+  const { continua, guardado, muda } = textos(doRamo);
   const dias = diasCivis(agora, fim, fuso);
   const data = fim.toLocaleDateString("pt-BR", { timeZone: fuso });
   const hora = fim.toLocaleTimeString("pt-BR", {
@@ -66,7 +73,7 @@ export function textoDoTeste(
       assunto: `Seu teste do Brizu ${quando}`,
       paragrafos: [
         `O teste grátis${de} ${acabou ? "terminou" : "termina"} em ${data}, às ${hora}.`,
-        `${acabou ? "O que continua funcionando" : "O que continua funcionando depois disso"}: ${CONTINUA.charAt(0).toLowerCase()}${CONTINUA.slice(1)} ${GUARDADO}`,
+        `${acabou ? "O que continua funcionando" : "O que continua funcionando depois disso"}: ${continua.charAt(0).toLowerCase()}${continua.slice(1)} ${guardado}`,
       ],
     };
   }
@@ -75,7 +82,7 @@ export function textoDoTeste(
   if (tipo === "teste_em_1_dia") {
     return {
       assunto: `Seu teste do Brizu termina ${quando}`,
-      paragrafos: [abertura, MUDA, GUARDADO],
+      paragrafos: [abertura, muda, guardado],
     };
   }
   const planos = PLANS.map(
@@ -85,8 +92,8 @@ export function textoDoTeste(
     assunto: `Seu teste do Brizu termina ${quando}`,
     paragrafos: [
       abertura,
-      `O que muda: ${MUDA.charAt(0).toLowerCase()}${MUDA.slice(1)}`,
-      `O que fica: ${CONTINUA.charAt(0).toLowerCase()}${CONTINUA.slice(1)} ${GUARDADO}`,
+      `O que muda: ${muda.charAt(0).toLowerCase()}${muda.slice(1)}`,
+      `O que fica: ${continua.charAt(0).toLowerCase()}${continua.slice(1)} ${guardado}`,
       `Planos: ${planos}. Todos têm as mesmas funções; muda a quantidade de profissionais.`,
     ],
   };
@@ -113,11 +120,12 @@ export async function enviarLembretesDoTeste(agora = new Date()): Promise<Result
     owner_id: string | null;
     timezone: string | null;
     trial_ends_at: string | null;
+    ramos: string[] | null;
   }> = [];
   for (let pagina = 0; ; pagina++) {
     const { data, error } = await supabaseAdmin
       .from("shops")
-      .select("id, name, owner_id, timezone, trial_ends_at")
+      .select("id, name, owner_id, timezone, trial_ends_at, ramos")
       .not("owner_id", "is", null)
       .gt("trial_ends_at", new Date(agora.getTime() - 2 * DIA_MS).toISOString())
       .lte("trial_ends_at", new Date(agora.getTime() + 4 * DIA_MS).toISOString())
@@ -143,7 +151,14 @@ export async function enviarLembretesDoTeste(agora = new Date()): Promise<Result
       { shopId: loja.id, tipo, vencimento: loja.trial_ends_at! },
       () => testeVale(loja.id, loja.trial_ends_at!),
       () => {
-        const { assunto, paragrafos } = textoDoTeste(tipo, fim, agora, fuso, loja.name);
+        const { assunto, paragrafos } = textoDoTeste(
+          tipo,
+          fim,
+          agora,
+          fuso,
+          loja.name,
+          textoDoRamo(loja.ramos),
+        );
         const { html, text } = renderTemplate("trial-notice", {
           title: assunto,
           message: paragrafos.join("\n\n"),
