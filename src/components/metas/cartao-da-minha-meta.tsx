@@ -18,7 +18,8 @@ export function CartaoDaMinhaMeta({ minha }: { minha: MinhaMeta | null }) {
       <AndamentoDaMeta meta={minha.meta} realizado={minha.realizado} />
       <p className="max-w-prose text-sm text-muted-foreground">
         A meta é só acompanhamento: não muda a comissão nem gera pagamento. Ela conta o dia do
-        atendimento; a comissão, o dia em que ele foi concluído.
+        atendimento; a comissão, o dia em que ele foi concluído. O serviço incluído na comanda, fora
+        do agendamento, não conta aqui.
       </p>
     </Card>
   );

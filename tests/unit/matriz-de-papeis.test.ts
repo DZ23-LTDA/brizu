@@ -143,6 +143,7 @@ describe("matriz de papéis", () => {
       "devolver_no_balcao_e_desfazer",
       "devolver_o_pacote",
       "devolver_valor_pago_online",
+      "dizer_quem_fez_depois",
       "editar_catalogo_de_pacotes",
       "encerrar_bloqueio_semanal",
       "encerrar_clube_e_devolver",
@@ -183,6 +184,7 @@ describe("matriz de papéis", () => {
       "marcar_conversa_como_lida",
       "marcar_falta_de_colega",
       "marcar_falta_do_proprio",
+      "marcar_quem_fez_o_servico",
       "pagar_comissoes",
       "passar_e_conferir_o_caixa",
       "pedir_avaliacao_de_colega",
@@ -258,6 +260,8 @@ describe("matriz de papéis", () => {
       "ver_devolucao_que_falhou",
       "ficar_com_o_valor_que_falhou",
       "ver_pagamento_contestado",
+      "marcar_quem_fez_o_servico",
+      "dizer_quem_fez_depois",
     ]);
   });
 

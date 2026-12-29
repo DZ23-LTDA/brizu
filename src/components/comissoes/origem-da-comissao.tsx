@@ -6,10 +6,11 @@ import type { Comissao } from "@/lib/financeiro/comissoes";
  * Para a dona, também quem concluiu o atendimento.
  */
 export function OrigemDaComissao({ comissao }: { comissao: Comissao }) {
-  const { pacote, clube, desfeita, diferenca_de, cancelada_porque, devolvido_centavos } = comissao;
+  const { pacote, clube, servico_da_comanda: servico, diferenca_de } = comissao;
+  const { desfeita, cancelada_porque, devolvido_centavos } = comissao;
   const { concluido_por, concluido_em, sem_chegada } = comissao;
   const avisos = [desfeita, cancelada_porque, devolvido_centavos, concluido_por, sem_chegada];
-  if (![pacote, clube, diferenca_de, ...avisos].some(Boolean)) return null;
+  if (![pacote, clube, servico, diferenca_de, ...avisos].some(Boolean)) return null;
   return (
     <div className="text-xs text-muted-foreground">
       {pacote && (
@@ -32,6 +33,12 @@ export function OrigemDaComissao({ comissao }: { comissao: Comissao }) {
         </p>
       )}
       {sem_chegada && <p>Sem chegada registrada</p>}
+      {servico && (
+        <p>
+          {servico.nome} na comanda: {servico.percentual.toLocaleString("pt-BR")}% de{" "}
+          {formatCents(servico.base_centavos)}
+        </p>
+      )}
       {diferenca_de && <p>Diferença da comissão de {diferenca_de}</p>}
       {cancelada_porque && <p>O atendimento foi desfeito.</p>}
       {desfeita && (
@@ -39,8 +46,8 @@ export function OrigemDaComissao({ comissao }: { comissao: Comissao }) {
       )}
       {!!devolvido_centavos && (
         <p className="text-status-aviso-fg">
-          {formatCents(devolvido_centavos)} devolvidos ao cliente neste atendimento. A comissão não
-          muda sozinha.
+          {formatCents(devolvido_centavos)} devolvidos ao cliente{" "}
+          {servico ? "nesta comanda" : "neste atendimento"}. A comissão não muda sozinha.
         </p>
       )}
     </div>

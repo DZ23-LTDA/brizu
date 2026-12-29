@@ -32,6 +32,7 @@ import { caixaEstaFechado, DINHEIRO_FORA_DO_CAIXA } from "@/lib/financeiro/turno
 import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 import { mensagemDoErro, mensagemDoMotivo } from "@/lib/financeiro/comanda-acoes";
 import { contaComOnline, lerPagoOnline } from "@/lib/financeiro/pago-online-na-comanda";
+import { pedeQuemFez, quantosSemQuemFez, repeteOAgendado } from "@/lib/financeiro/quem-fez";
 import { TEXTOS_DO_ONLINE } from "@/lib/financeiro/textos-do-pago-online";
 import {
   AVISO_SUSPENSO_NAO_FECHA_COMANDA,
@@ -60,6 +61,7 @@ import { EditorDeFormas } from "@/components/comandas/editor-de-formas";
 import { RecebidoEmDinheiro } from "@/components/comandas/recebido-em-dinheiro";
 import { EditorDeGorjeta } from "@/components/gorjetas/editor-de-gorjeta";
 import { FormasDaComanda } from "@/components/comandas/formas-da-comanda";
+import { QuemFez } from "@/components/comandas/quem-fez";
 import { PrecosDiferentes } from "@/components/comandas/precos-diferentes";
 import { JaCobertoPeloClube } from "@/components/clube/ja-coberto-pelo-clube";
 import { CampoDeReais } from "@/components/campo-de-reais";
@@ -124,6 +126,11 @@ type Item = {
   product_id: string | null;
   /** o preço do cadastro quando a equipe incluiu; nulo no avulso e no que veio do agendamento */
   preco_cadastro_cents: number | null;
+  service_id: string | null;
+  /** quem da equipe incluiu; nulo no que veio do agendamento */
+  incluido_por: string | null;
+  /** quem fez o serviço incluído; nulo enquanto ninguém disse */
+  professional_id: string | null;
 };
 
 type Service = { id: string; name: string; price: number | null; preco_tipo: string };
@@ -650,7 +657,11 @@ function ComandaDetail({
   const somaDosItens = items.reduce((soma, i) => soma + i.total_cents, 0);
   useEffect(() => setContaDoBanco(null), [comandaId, couponCode, discount, somaDosItens]);
 
-  async function closeComanda(sabeQueOCaixaEstaFechado = false) {
+  const semQuemFez = quantosSemQuemFez(items);
+  const [confirmandoSemQuemFez, setConfirmandoSemQuemFez] = useState(false);
+
+  // o que quem fecha já respondeu: cada pergunta aparece uma vez só, e responder uma não pula a outra
+  async function closeComanda(jaSabe: { semQuemFez?: true; caixaFechado?: true } = {}) {
     const dividida = partes && !semFalta ? formasDasPartes(partes, falta) : null;
     if (dividida && "erro" in dividida) return toast.error(dividida.erro);
     if (!payment && !semFalta && !dividida) return toast.error("Selecione a forma de pagamento");
@@ -663,8 +674,9 @@ function ComandaDetail({
     // Com cupom o campo fica travado e quem calcula o desconto é o servidor.
     const lido = coberta ? 0 : (centavosDoCampo(discount) ?? 0);
     if (!code && Number.isNaN(lido)) return toast.error(`Desconto: ${AVISO_FORMATO_REAIS}`);
+    if (semQuemFez > 0 && !jaSabe.semQuemFez) return setConfirmandoSemQuemFez(true);
     setClosing(true);
-    if (recebeDinheiro && !sabeQueOCaixaEstaFechado && (await caixaEstaFechado(shopId))) {
+    if (recebeDinheiro && !jaSabe.caixaFechado && (await caixaEstaFechado(shopId))) {
       setClosing(false);
       return setCaixaFechado("aviso");
     }
@@ -768,7 +780,7 @@ function ComandaDetail({
     // o caixa fechou no meio, ou não deu para saber antes. Com o cupom cobrindo tudo, não houve dinheiro
     if (
       recebeDinheiro &&
-      !sabeQueOCaixaEstaFechado &&
+      !jaSabe.caixaFechado &&
       res.total_cents > 0 &&
       res.cash_linked === false
     ) {
@@ -881,6 +893,19 @@ function ComandaDetail({
                   )}
                   . Dá para fechar assim mesmo: a gestão confere a diferença em Produtos / Estoque.
                 </p>
+              ) : null}
+              {!cancelada && pedeQuemFez(it) ? (
+                <QuemFez
+                  shopId={shopId}
+                  item={it}
+                  nome={it.name}
+                  sugerido={comanda.professional_id}
+                  aberta={isOpen}
+                  repetido={repeteOAgendado(it, items)}
+                  onMudou={() =>
+                    void qc.invalidateQueries({ queryKey: ["comanda-items", shopId, comandaId] })
+                  }
+                />
               ) : null}
             </div>
             <div className="flex items-center gap-2">
@@ -1198,7 +1223,7 @@ function ComandaDetail({
           onAbrir={() => setCaixaFechado("abrindo")}
           onSeguir={() => {
             setCaixaFechado(null);
-            void closeComanda(true);
+            void closeComanda({ semQuemFez: true, caixaFechado: true });
           }}
         />
       ) : null}
@@ -1210,6 +1235,16 @@ function ComandaDetail({
           onSaved={() => setCaixaFechado(null)}
         />
       ) : null}
+      <ConfirmarAcao
+        aberto={confirmandoSemQuemFez}
+        onFechar={() => setConfirmandoSemQuemFez(false)}
+        titulo={`${semQuemFez} ${semQuemFez === 1 ? "serviço" : "serviços"} sem dizer quem fez. Fechar assim?`}
+        descricao="Sem isso, não há comissão. A dona ou a sócia pode dizer depois, em Comissões, por 90 dias."
+        rotuloConfirmar="Fechar assim"
+        rotuloCancelar="Voltar"
+        destrutiva={false}
+        onConfirmar={() => closeComanda({ semQuemFez: true })}
+      />
       <ConfirmarAcao
         aberto={confirmandoCancelar}
         onFechar={() => setConfirmandoCancelar(false)}

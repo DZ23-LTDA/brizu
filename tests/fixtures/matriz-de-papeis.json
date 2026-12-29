@@ -450,6 +450,22 @@
       "permitido": ["dona", "dona_socia"]
     },
     {
+      "acao": "marcar_quem_fez_o_servico",
+      "item": 1295,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/quem-fez-o-servico-da-comanda.sql"],
+      "regra": "Dizer quem fez o serviço incluído, com a comanda aberta (brizu_marcar_quem_fez, is_shop_staff): quem mexe na comanda. A resposta não fala de comissão nem de percentual. Migração 20261124003558.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "dizer_quem_fez_depois",
+      "item": 1295,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/quem-fez-o-servico-da-comanda.sql"],
+      "regra": "Com a comanda fechada, ver os serviços sem quem fez e dizer quem fez, o que cria a comissão (brizu_servicos_sem_quem_fez e brizu_dizer_quem_fez, brizu_dona_da_loja): quem lê e paga comissões. Migração 20261124003558.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
       "acao": "marcar_conversa_como_lida",
       "item": 10,
       "rodada": 2,

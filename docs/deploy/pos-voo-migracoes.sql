@@ -1506,6 +1506,31 @@ select case when p.prosrc ~ 'clube_periodo_id' and p.prosrc ~ 'client_package_id
               and not has_function_privilege('anon', p.oid, 'EXECUTE')
             then 'ok: quadro com pacote e clube' else ('BLOQUEADOR 003520: ' || p.proname || ' não é a esperada')::int::text end as resultado
   from pg_proc p where p.oid = 'public.brizu_financeiro_pagamentos(uuid,timestamptz,timestamptz)'::regprocedure;
+-- 295) TRAVA: quem fez o serviço da comanda (20261124003558, roteiro item 1.295). Dá ERRO se falta o índice que impede duas comissões do mesmo
+--      serviço, se fechar a comanda não cria as comissões ou cria duas vezes, se quem está logado não executa uma das três rotinas, se
+--      visitante ou servidor executa, ou se a API alcança uma das de dentro. Tudo certo = "ok".
+select case
+         when indice and fechamento = 1 and logada = 3 and outros = 0 and dentro = 0 then 'ok: quem fez o serviço da comanda'
+         else ('BLOQUEADOR 003558: indice=' || indice || ' fechamento=' || fechamento || ' logada=' || logada || ' outros=' || outros
+               || ' dentro=' || dentro)::int::text
+       end as resultado
+  from (
+    select exists (select 1 from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = i.indkey[0]
+                    where i.indrelid = 'public.commissions'::regclass and i.indisunique and i.indisvalid and i.indnatts = 1
+                      and i.indpred is null and a.attname = 'comanda_item_id') as indice,
+           (select coalesce(sum(regexp_count(p.prosrc, 'PERFORM private\.brizu_comissoes_da_comanda\(')), 0) from pg_proc p
+             where p.pronamespace = 'public'::regnamespace and p.proname = 'dz23_close_comanda') as fechamento,
+           count(*) filter (where has_function_privilege('authenticated', r, 'EXECUTE')) as logada,
+           count(*) filter (where has_function_privilege('anon', r, 'EXECUTE')
+                               or has_function_privilege('service_role', r, 'EXECUTE')) as outros,
+           (select count(*) from unnest(array['anon', 'authenticated', 'service_role']) papel,
+                   unnest(array['private.brizu_criar_comissao_do_item(uuid,uuid)', 'private.brizu_comissoes_da_comanda(uuid)',
+                                'private.brizu_servicos_sem_dono(uuid,uuid)', 'private.brizu_faz_servico_aqui(uuid,uuid)',
+                                'private.brizu_devolvido_da_comissao_do_item(uuid,uuid)']) d
+             where has_function_privilege(papel, d, 'EXECUTE')) as dentro
+      from unnest(array['public.brizu_marcar_quem_fez(uuid,uuid)', 'public.brizu_servicos_sem_quem_fez(uuid)',
+                        'public.brizu_dizer_quem_fez(uuid,uuid)']) r
+  ) passo295;
 
 -- 109) TRAVA: o teste grátis é um só por responsável (20261124003340). Dá ERRO e mostra o que falta: gatilho, segredo que
 --      sumiu ou mudou (o resumo de controle não bate), rotina de 24 meses parada ou lista da plataforma aberta à API.

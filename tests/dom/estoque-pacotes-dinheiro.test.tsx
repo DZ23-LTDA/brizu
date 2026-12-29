@@ -633,6 +633,18 @@ describe("Pacotes vendidos: a recepção", () => {
     expect(screen.queryByRole("button", { name: /vender pacote/i })).toBeNull();
   });
 
+  it("o botão Pagamento é só da gestão: o banco recusa a recepção", async () => {
+    mocks.vendidos = [vendido];
+    mocks.venda = RECEPCAO;
+    const { unmount } = render(<PacotesVendidos />);
+    await screen.findByText("Cortesia");
+    expect(screen.queryByRole("button", { name: "Pagamento" })).toBeNull();
+    unmount();
+    mocks.venda = VENDA_DA_GESTAO;
+    render(<PacotesVendidos />);
+    expect(await screen.findByRole("button", { name: "Pagamento" })).toBeTruthy();
+  });
+
   it("a dona desliga; se falhar, a chave fica como estava e o erro é dito", async () => {
     mocks.venda = { ...VENDA_DA_GESTAO, pode_mudar: true };
     mocks.definirRecepcao.mockRejectedValueOnce(new Error("Tente de novo."));

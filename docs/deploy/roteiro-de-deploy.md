@@ -4251,6 +4251,19 @@ A dona e as sócias veem quem entrou, saiu ou mudou de papel, quando e por quem.
 - **ACL do corte:** entram duas rotinas, só para `authenticated`.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003540-desfaz-desfazer-conclusao.sql`, ANTES do da 003532. O que já foi desfeito continua desfeito. Depois, regere a ACL do corte.
 
+### 1.295 Quem fez o serviço da comanda (migração 003558)
+
+- **Muda no dia:** o serviço que a equipe inclui na comanda pode dizer quem fez. Ao fechar, a comissão dele nasce pendente, uma por
+  serviço, pelo preço cobrado e sem o desconto da conta. O serviço do agendamento segue como era. Produto não entra.
+- **Sem dizer quem fez:** a comanda fecha assim mesmo, com aviso. A dona e a sócia dizem depois, em Comissões, por 90 dias.
+- **Comandas já fechadas:** nada nasce sozinho. As dos últimos 90 dias aparecem em Comissões para a dona dizer quem fez, se quiser.
+- **Metas:** não mudam. O serviço incluído na comanda não conta, e as telas de metas dizem isso.
+- **Ordem:** depois da 003485 e da 003532 e ANTES do app. Vale antes ou depois da 003525. Com a 003559, esta vem primeiro.
+- **Depois da migração:** o passo 295 do `pos-voo-migracoes.sql` responde "ok".
+- **ACL do corte:** entram três rotinas, só para `authenticated`.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003558-desfaz-quem-fez-o-servico-da-comanda.sql`, ANTES do da 003532. As comissões criadas ficam, sem dizer de onde vieram; as duas consultas do cabeçalho guardam a origem. Havendo serviço
+  marcado, o arquivo só roda com `SET brizu.historico_guardado = 'sim';` antes, na mesma sessão. Depois, regere a ACL do corte.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

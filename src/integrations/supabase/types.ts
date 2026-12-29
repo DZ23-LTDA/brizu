@@ -4723,6 +4723,7 @@ export type Database = {
           name: string
           preco_cadastro_cents: number | null
           product_id: string | null
+          professional_id: string | null
           quantity: number
           service_id: string | null
           shop_id: string
@@ -4739,6 +4740,7 @@ export type Database = {
           name: string
           preco_cadastro_cents?: number | null
           product_id?: string | null
+          professional_id?: string | null
           quantity?: number
           service_id?: string | null
           shop_id: string
@@ -4754,6 +4756,7 @@ export type Database = {
           name?: string
           preco_cadastro_cents?: number | null
           product_id?: string | null
+          professional_id?: string | null
           quantity?: number
           service_id?: string | null
           shop_id?: string
@@ -4780,6 +4783,20 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "v_low_stock"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comanda_items_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_professionals"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "comanda_items_professional_id_fkey"
+            columns: ["professional_id"]
+            isOneToOne: false
+            referencedRelation: "professionals"
             referencedColumns: ["id"]
           },
           {
@@ -4975,6 +4992,7 @@ export type Database = {
           appointment_id: string | null
           base_centavos: number | null
           client_package_id: string | null
+          comanda_item_id: string | null
           created_at: string
           desfeita_em: string | null
           diferenca_de: string | null
@@ -4995,6 +5013,7 @@ export type Database = {
           appointment_id?: string | null
           base_centavos?: number | null
           client_package_id?: string | null
+          comanda_item_id?: string | null
           created_at?: string
           desfeita_em?: string | null
           diferenca_de?: string | null
@@ -5014,6 +5033,7 @@ export type Database = {
           appointment_id?: string | null
           base_centavos?: number | null
           client_package_id?: string | null
+          comanda_item_id?: string | null
           created_at?: string
           desfeita_em?: string | null
           diferenca_de?: string | null
@@ -5048,6 +5068,13 @@ export type Database = {
             columns: ["client_package_id"]
             isOneToOne: false
             referencedRelation: "client_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commissions_comanda_item_id_fkey"
+            columns: ["comanda_item_id"]
+            isOneToOne: true
+            referencedRelation: "comanda_items"
             referencedColumns: ["id"]
           },
           {
@@ -17726,6 +17753,15 @@ export type Database = {
         Returns: Json
       }
       brizu_conferir_venda_sem_estoque: { Args: { _id: number }; Returns: undefined }
+      brizu_marcar_quem_fez: {
+        Args: { _item_id: string; _professional_id: string }
+        Returns: Json
+      }
+      brizu_servicos_sem_quem_fez: { Args: { _shop_id: string }; Returns: Json }
+      brizu_dizer_quem_fez: {
+        Args: { _item_id: string; _professional_id: string }
+        Returns: Json
+      }
       brizu_vendas_sem_estoque: { Args: { _shop_id: string }; Returns: Json }
       brizu_gorjetas_da_loja: { Args: { _shop_id: string }; Returns: Json }
       brizu_gorjetas_do_caixa: {

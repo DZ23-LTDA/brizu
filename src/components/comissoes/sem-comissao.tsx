@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { Janela, LIMITE_DO_TEXTO, MAXIMO_CENTAVOS } from "@/components/comissoes/janela";
 import { useAcao } from "@/components/comissoes/use-acao";
+import { useLeitura } from "@/components/comissoes/use-leitura";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -21,38 +22,13 @@ import {
   type PedidoDeComissao,
   type PedidoParaResponder,
 } from "@/lib/financeiro/sem-comissao";
-import { logger } from "@/lib/infra/logger";
-import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 
-/** Lê ao abrir e a cada `reler`. Quem usa troca a `key` quando a loja muda. */
-function useLeitura<T>(ler: (loja: string) => Promise<T>, loja: string) {
-  const [dados, setDados] = useState<T | null>(null);
-  const [falhou, setFalhou] = useState(false);
-  const [vez, setVez] = useState(0);
-  useEffect(() => {
-    let saiu = false;
-    setFalhou(false);
-    ler(loja).then(
-      (lido) => {
-        if (!saiu) setDados(lido);
-      },
-      (e) => {
-        logger.error("Comissões: falha ao ler os atendimentos sem comissão", resumoDoErro(e));
-        if (!saiu) setFalhou(true);
-      },
-    );
-    return () => {
-      saiu = true;
-    };
-  }, [ler, loja, vez]);
-  return { dados, falhou, reler: () => setVez((n) => n + 1) };
-}
-
+const O_QUE = "os atendimentos sem comissão";
 const FALHA = "Não foi possível ver os atendimentos sem comissão.";
 
 /** Em Minhas comissões: os próprios atendimentos sem comissão, com o motivo e o pedido. */
 export function MeusAtendimentosSemComissao({ loja }: { loja: string }) {
-  const { dados, falhou, reler } = useLeitura(lerMeusSemComissao, loja);
+  const { dados, falhou, reler } = useLeitura(lerMeusSemComissao, loja, O_QUE);
   if (falhou) return <AvisoDeErro mensagem={FALHA} onTentar={reler} />;
   if (!dados || dados.total === 0) return null;
   return (
@@ -205,7 +181,7 @@ export function SemComissaoDoEstabelecimento({
   loja: string;
   onMudou: () => void;
 }) {
-  const { dados, falhou, reler } = useLeitura(lerSemComissaoDaLoja, loja);
+  const { dados, falhou, reler } = useLeitura(lerSemComissaoDaLoja, loja, O_QUE);
   const [aberto, setAberto] = useState(false);
   if (falhou) return <AvisoDeErro mensagem={FALHA} onTentar={reler} />;
   if (!dados || (dados.por_motivo.length === 0 && dados.pedidos.length === 0)) return null;

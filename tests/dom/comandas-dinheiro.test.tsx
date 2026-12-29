@@ -38,6 +38,8 @@ const mocks = vi.hoisted(() => ({
   // produtos do estoque; e o produto do item da comanda (nulo = serviço)
   produtos: [] as Array<Record<string, unknown>>,
   produtoDoItem: null as string | null,
+  // o serviço que a equipe incluiu, além do "Corte" do agendamento
+  incluido: null as Record<string, unknown> | null,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -175,7 +177,11 @@ vi.mock("@/integrations/supabase/client", () => ({
                 total_cents: 5000,
                 preco_cadastro_cents: mocks.precoDeCadastro,
                 product_id: mocks.produtoDoItem,
+                service_id: "corte",
+                incluido_por: null,
+                professional_id: null,
               },
+              ...(mocks.incluido ? [mocks.incluido] : []),
             ],
             error: null,
           };
@@ -263,6 +269,7 @@ beforeEach(() => {
   mocks.aviso.mockReset();
   mocks.produtos = [];
   mocks.produtoDoItem = null;
+  mocks.incluido = null;
   mocks.sucesso.mockReset();
 });
 afterEach(() => {
@@ -271,6 +278,70 @@ afterEach(() => {
   expect(mocks.escritasDiretas).toEqual([]);
 });
 afterEach(cleanup);
+
+describe("Comandas: quem fez o serviço incluído", () => {
+  const BARBA = {
+    id: "item-2",
+    kind: "service",
+    name: "Barba",
+    unit_price_cents: 3000,
+    quantity: 1,
+    total_cents: 3000,
+    service_id: "barba",
+    incluido_por: "dona",
+    professional_id: null as string | null,
+  };
+  const fechar = async () => {
+    renderizar();
+    await screen.findByText("Barba");
+    fireEvent.change(selectDePagamento(), { target: { value: "pix" } });
+    fireEvent.click(screen.getByRole("button", { name: /^fechar comanda/i }));
+  };
+  const fechamentos = () => mocks.rpcs.filter((r) => r.nome === "dz23_close_comanda");
+
+  it("sem dizer quem fez, pergunta antes; voltar não fecha, e fechar assim fecha", async () => {
+    mocks.incluido = BARBA;
+    await fechar();
+    const aviso = await screen.findByRole("alertdialog", {
+      name: "1 serviço sem dizer quem fez. Fechar assim?",
+    });
+    expect(fechamentos()).toHaveLength(0);
+    fireEvent.click(within(aviso).getByRole("button", { name: "Voltar" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(fechamentos()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: /^fechar comanda/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Fechar assim" }));
+    await waitFor(() => expect(fechamentos()).toHaveLength(1));
+  });
+
+  it("em dinheiro com o caixa fechado, as duas perguntas aparecem, uma depois da outra", async () => {
+    mocks.incluido = BARBA;
+    mocks.caixas = ["fechado"];
+    renderizar();
+    await screen.findByText("Barba");
+    fireEvent.change(selectDePagamento(), { target: { value: "cash" } });
+    fireEvent.click(screen.getByRole("button", { name: /^fechar comanda/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Fechar assim" }));
+    await screen.findByRole("dialog", { name: "O caixa está fechado" });
+    expect(fechamentos()).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Fechar assim mesmo" }));
+    await waitFor(() => expect(fechamentos()).toHaveLength(1));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("dito quem fez, fecha sem perguntar", async () => {
+    mocks.incluido = { ...BARBA, professional_id: "bia" };
+    await fechar();
+    await waitFor(() => expect(fechamentos()).toHaveLength(1));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("o mesmo serviço do agendamento, incluído de novo, leva o aviso de remover", async () => {
+    mocks.incluido = { ...BARBA, service_id: "corte" };
+    renderizar();
+    expect(await screen.findByText(/Este serviço já veio do agendamento/)).toBeTruthy();
+  });
+});
 
 describe("Comandas: dinheiro digitado", () => {
   it.each([

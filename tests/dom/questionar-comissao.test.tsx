@@ -32,6 +32,7 @@ const comissao = (mudar: Partial<Comissao> = {}): Comissao => ({
   paga_em: null,
   pacote: null,
   clube: null,
+  servico_da_comanda: null,
   desfeita: false,
   cancelada_porque: null,
   devolvido_centavos: null,
@@ -54,6 +55,21 @@ describe("o motivo do cancelamento", () => {
       />,
     );
     expect(container).toHaveTextContent(/^O atendimento foi desfeito\.$/);
+  });
+});
+
+describe("a comissão do serviço da comanda", () => {
+  it("diz o serviço, o percentual e o valor cobrado, e fala da comanda na devolução", () => {
+    const { container } = render(
+      <OrigemDaComissao
+        comissao={comissao({
+          servico_da_comanda: { nome: "Barba", base_centavos: 5000, percentual: 40 },
+          devolvido_centavos: 700,
+        })}
+      />,
+    );
+    expect(container).toHaveTextContent(/Barba na comanda: 40% de R\$\s50,00/);
+    expect(container).toHaveTextContent(/R\$\s7,00 devolvidos ao cliente nesta comanda\./);
   });
 });
 

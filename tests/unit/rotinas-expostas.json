@@ -2093,5 +2093,26 @@
       "arquivo": "src/lib/loja/venda-de-produto.ts"
     },
     "papeis": ["authenticated"]
+  },
+  "brizu_dizer_quem_fez": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/quem-fez.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_marcar_quem_fez": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/quem-fez.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_servicos_sem_quem_fez": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/quem-fez.ts"
+    },
+    "papeis": ["authenticated"]
   }
 }

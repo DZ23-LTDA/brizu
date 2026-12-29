@@ -12,6 +12,7 @@ import { OrigemDaComissao } from "@/components/comissoes/origem-da-comissao";
 import { GorjetasAEntregar } from "@/components/gorjetas/gorjetas-a-entregar";
 import { HistoricoDaComissao, ResponderComissao } from "@/components/comissoes/questionamento";
 import { SemComissaoDoEstabelecimento } from "@/components/comissoes/sem-comissao";
+import { ServicosSemQuemFez } from "@/components/comissoes/servicos-sem-quem-fez";
 import { usePaginasDeComissoes } from "@/components/comissoes/use-paginas-de-comissoes";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -167,6 +168,17 @@ function ComissoesPage() {
       {loja && (
         <SemComissaoDoEstabelecimento
           key={`sem-${loja}`}
+          loja={loja}
+          onMudou={() => {
+            setRecomeco((n) => n + 1);
+            void reler();
+          }}
+        />
+      )}
+
+      {loja && (
+        <ServicosSemQuemFez
+          key={`quem-fez-${loja}`}
           loja={loja}
           onMudou={() => {
             setRecomeco((n) => n + 1);

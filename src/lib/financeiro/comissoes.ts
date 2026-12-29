@@ -82,6 +82,8 @@ export type Comissao = {
   } | null;
   /** só na comissão de atendimento coberto pelo clube de assinatura */
   clube: { nome: string; base_centavos: number; percentual: number } | null;
+  /** só na comissão de serviço incluído na comanda; o percentual e o valor são os do fechamento */
+  servico_da_comanda: { nome: string; base_centavos: number; percentual: number } | null;
   /** já paga, e o atendimento deixou de estar concluído depois */
   desfeita: boolean;
   /** quem concluiu e quando, no relógio da loja. Só vêm quando a dona ou a sócia lê a lista de alguém */
