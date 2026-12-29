@@ -31,7 +31,7 @@ export function AjudaDaTela({ shopId }: { shopId?: string }) {
         {texto.map((frase) => (
           <p key={frase}>{doRamo(frase)}</p>
         ))}
-        <Link to="/ajuda" className="inline-block py-2 text-primary underline">
+        <Link to="/ajuda" className="inline-flex min-h-11 items-center py-2 text-primary underline">
           Falar com o suporte e ver outras ajudas
         </Link>
       </div>
