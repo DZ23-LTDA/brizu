@@ -119,6 +119,11 @@ export const SH_PERMITIDOS = new Map([
     "tests/sql/cobranca-do-plano-conexao-nova.sh",
     "ok: a cobrança do plano só abre para dona e sócia, e nenhum código sai pela API",
   ],
+  // só o suporte deixa rastro, cada papel numa conexão nova; sem rastro ele não grava (20261124003596)
+  [
+    "tests/sql/rastro-do-suporte-conexao-nova.sh",
+    "ok: só o suporte deixa rastro, e sem rastro ele não grava",
+  ],
   // o estabelecimento lido por cada papel, cada um numa conexão nova (20261124003595)
   [
     "tests/sql/dados-internos-conexao-nova.sh",

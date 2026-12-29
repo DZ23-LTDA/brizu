@@ -1179,6 +1179,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_soltar_trava(text,uuid) FROM PUBLIC, anon
 GRANT EXECUTE ON ROUTINE public.brizu_soltar_trava(text,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_suporte_abrir(uuid,uuid,text,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_suporte_abrir(uuid,uuid,text,text,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_suporte_consultou_cobranca(uuid,uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_suporte_consultou_cobranca(uuid,uuid,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_suporte_da_conta(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_suporte_da_conta(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_suporte_encerrar(uuid,uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;

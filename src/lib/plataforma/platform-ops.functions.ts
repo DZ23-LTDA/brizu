@@ -543,11 +543,11 @@ export const platformSecurityOverview = createServerFn({ method: "GET" })
 
     const [totalR, auditR, sensiveisR, users] = await Promise.all([
       supabaseAdmin.from("platform_audit_log").select("id", { count: "exact", head: true }),
-      // atender é abrir muitas fichas: a abertura fica registrada, mas não conta para os IPs com muitas ações
+      // atender é abrir muitas fichas e mudar muitas linhas: fica registrado, mas não conta para os IPs com muitas ações
       supabaseAdmin
         .from("platform_audit_log")
         .select("ip_address")
-        .neq("action", "shop.support_open")
+        .not("action", "in", "(shop.support_open,shop.billing_viewed,support.change)")
         .order("created_at", { ascending: false })
         .limit(300),
       // consulta própria: um evento sensível não some atrás de 300 eventos comuns

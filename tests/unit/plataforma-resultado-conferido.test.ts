@@ -219,21 +219,24 @@ describe("a auditoria e a segurança mostram o que aconteceu", () => {
     );
   });
 
-  it("ATAQUE: 400 fichas abertas pelo suporte não escondem o IP com muitas ações, nem viram suspeita", async () => {
-    const doIp = (n: number, action: string, ip_address: string) => ({
-      ...evento(n, action),
-      ip_address,
-    });
-    banco({
-      platform_audit_log: [
-        ...Array.from({ length: 12 }, (_, i) => doIp(i, "whatsapp.reset_status", "203.0.113.9")),
-        ...Array.from({ length: 400 }, (_, i) => doIp(20 + i, "shop.support_open", "203.0.113.5")),
-      ],
-    });
-    const r = await chamar(ops.platformSecurityOverview);
-    expect(r.suspicious_ips).toEqual([{ ip: "203.0.113.9", count: 12 }]);
-    expect(r.totals.events).toBe(412);
-  });
+  it.each(["shop.support_open", "shop.billing_viewed", "support.change"])(
+    "ATAQUE: 400 registros de %s não escondem o IP com muitas ações, nem viram suspeita",
+    async (acao) => {
+      const doIp = (n: number, action: string, ip_address: string) => ({
+        ...evento(n, action),
+        ip_address,
+      });
+      banco({
+        platform_audit_log: [
+          ...Array.from({ length: 12 }, (_, i) => doIp(i, "whatsapp.reset_status", "203.0.113.9")),
+          ...Array.from({ length: 400 }, (_, i) => doIp(20 + i, acao, "203.0.113.5")),
+        ],
+      });
+      const r = await chamar(ops.platformSecurityOverview);
+      expect(r.suspicious_ips).toEqual([{ ip: "203.0.113.9", count: 12 }]);
+      expect(r.totals.events).toBe(412);
+    },
+  );
 
   it("conta bloqueada além das 1.000 primeiras também aparece", async () => {
     banco({ platform_audit_log: [] });

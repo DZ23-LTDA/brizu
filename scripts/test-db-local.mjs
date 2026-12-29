@@ -329,6 +329,8 @@ const USUARIO = new Map([
   ["tests/sql/sessao-de-conta-bloqueada.sql", "supabase_admin"],
   // sessao-de-suporte: a equipe do Brizu na conta de outra pessoa só alcança o que foi liberado (3453)
   ["tests/sql/sessao-de-suporte.sql", "supabase_admin"],
+  // rastro-do-suporte: cada mudança do suporte deixa uma linha na auditoria, e sem ela não há mudança (3596)
+  ["tests/sql/rastro-do-suporte.sql", "supabase_admin"],
   // ficha-do-suporte: só com abertura registrada, só os campos combinados, e a pessoa responsável vê (3401)
   ["tests/sql/ficha-do-suporte.sql", "supabase_admin"],
   // whatsapp-prova-telefone: o código do WhatsApp prova o número; ficha parada não liga (2870)

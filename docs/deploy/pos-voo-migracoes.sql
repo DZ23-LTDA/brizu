@@ -3767,3 +3767,20 @@ begin
   end if;
   raise notice 'ok: a conta que muda de mãos fica fechada por 30 s';
 end $$;
+
+-- 390) TRAVA: cada mudança do suporte deixa rastro (20261124003596, roteiro item 1.390). Dá ERRO se uma tabela ou função que o suporte grava
+--      ficou sem rastro, se a entrada dele deixou de exigir isso, se o gatilho engole a falha do registro ou se a consulta às mensalidades não
+--      é só do servidor. Tudo certo = uma linha "ok".
+select case
+         when sem_rastro = '{}' and exige and nao_engole and servidor and not api then 'ok: cada mudança do suporte deixa rastro'
+         else ('BLOQUEADOR rastro do suporte: sem rastro=' || sem_rastro::text || ' exige=' || exige
+               || ' não engole=' || nao_engole || ' servidor=' || servidor || ' api=' || api)::int::text
+       end as resultado
+  from (
+    select private.brizu_suporte_sem_rastro() as sem_rastro,
+           pg_get_functiondef('private.brizu_suporte_protegido()'::regprocedure) like '%AND private.brizu_suporte_sem_rastro() = ''{}''%' as exige,
+           pg_get_functiondef('private.brizu_rastro_do_suporte()'::regprocedure) !~* 'exception\s+when' as nao_engole,
+           has_function_privilege('service_role', 'public.brizu_suporte_consultou_cobranca(uuid,uuid,text,text)', 'EXECUTE') as servidor,
+           has_function_privilege('authenticated', 'public.brizu_suporte_consultou_cobranca(uuid,uuid,text,text)', 'EXECUTE')
+             or has_function_privilege('anon', 'public.brizu_suporte_consultou_cobranca(uuid,uuid,text,text)', 'EXECUTE') as api
+  ) passo390;

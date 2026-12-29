@@ -18671,6 +18671,15 @@ export type Database = {
         }
         Returns: string
       }
+      brizu_suporte_consultou_cobranca: {
+        Args: {
+          _ator: string
+          _ip: string | null
+          _navegador: string | null
+          _shop_id: string
+        }
+        Returns: undefined
+      }
       brizu_suporte_ficha: {
         Args: { _ator: string; _shop_id: string }
         Returns: Json

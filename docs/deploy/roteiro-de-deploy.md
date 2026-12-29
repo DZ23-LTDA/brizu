@@ -6046,6 +6046,22 @@ O que a troca faz com cada data e hora do banco:
 - **Voltar atrás:** `docs/deploy/rollback/20261124003595-desfaz-dados-internos-do-estabelecimento.sql`. Reabre a leitura; o app não
   precisa voltar.
 
+### 1.390 Cada mudança do suporte deixa rastro (migração 003596)
+
+- **O que muda:** com o suporte aberto na conta de alguém, cada linha criada, mudada ou apagada em serviços, expediente, serviços por
+  profissional, modelos e respostas automáticas grava `support.change` em `platform_audit_log`: tabela, linha, ação, quem, em quem,
+  estabelecimento, instante e o nome dos campos. O texto escrito não vai para o registro. Se o registro falha, a mudança não acontece.
+  Ler as mensalidades de um estabelecimento grava `shop.billing_viewed`, uma linha por leitura.
+- **Para quem não é suporte:** nada muda, e nada é registrado.
+- **Ordem:** depois da 003401 e da 003453. **O banco primeiro, o app depois:** sem a rotina nova, o app não lê as mensalidades.
+- **Depois da migração:** os passos 165 e 390 do `pos-voo-migracoes.sql` respondem "ok".
+- **ACL do corte:** muda (uma rotina nova, só `service_role`).
+- **Daqui para a frente:** tabela nova que o suporte possa gravar precisa do gatilho `zz_brizu_rastro_do_suporte`, e mudar
+  `salvar_expediente_cas` pede conferir onde ela grava e trocar o resumo dela na rotina. Sem isso a entrada do suporte não abre, e
+  `private.brizu_suporte_sem_rastro()` diz o que falta.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003596-desfaz-rastro-do-suporte.sql`. O suporte volta a mudar sem
+  rastro; o que já foi registrado fica.
+
 ### 1.315 A sócia lê o dado fiscal (migração 003585)
 
 - **O que muda:** em Configurações a sócia passa a ver o CNPJ e a razão social, sem editar, com o aviso de que só a dona principal

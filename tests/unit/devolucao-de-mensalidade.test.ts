@@ -28,6 +28,8 @@ const estado = vi.hoisted(() => ({
   situacaoDoEstorno: "succeeded",
   erroAoDevolver: null as null | (() => void),
   cancelarFalha: false,
+  registroFora: false,
+  lidasNoRegistro: -1,
   consultaFalha: null as null | "estornos" | "pagamento",
   aoReservar: null as null | (() => unknown),
   emails: [] as { to: string; subject: string; text: string }[],
@@ -252,6 +254,8 @@ beforeEach(() => {
     situacaoDoEstorno: "succeeded",
     erroAoDevolver: null,
     cancelarFalha: false,
+    registroFora: false,
+    lidasNoRegistro: -1,
     consultaFalha: null,
     aoReservar: null,
     emails: [],
@@ -323,6 +327,12 @@ beforeEach(() => {
       padroes: { payment_provider_events: { received_at: new Date().toISOString() } },
       rpc: {
         has_role: () => estado.papel,
+        brizu_suporte_consultou_cobranca: () => {
+          estado.lidasNoRegistro = vi.mocked(lerMensalidades).mock.calls.length;
+          return estado.registroFora
+            ? { data: null, error: { code: "P0001", message: "registro fora" } }
+            : null;
+        },
         // o banco não acha a cobrança do plano entre as do cliente final
         brizu_registrar_estorno_do_painel: () => [],
         brizu_reservar_devolucao_do_plano: (a) => reservar(a as Linha),
@@ -407,6 +417,7 @@ const envelhecer = (minutos: number) =>
 
 await import("@/routes/webhook/stripe");
 await import("@/lib/plataforma/devolucao-do-plano.functions");
+const { lerMensalidades } = await import("@/lib/financeiro/billing/devolucao-do-plano.server");
 
 describe("quem pode devolver", () => {
   it("sem o papel, sem segundo fator ou com entrada antiga: nada sai", async () => {
@@ -754,6 +765,27 @@ describe("sem resposta e falha", () => {
 });
 
 describe("a tela lê", () => {
+  it("a consulta é registrada antes da leitura, com quem e onde", async () => {
+    vi.mocked(lerMensalidades).mockClear();
+    await ler();
+    const consultas = () =>
+      estado.sb!.chamadasRpc.filter((c) => c.nome === "brizu_suporte_consultou_cobranca");
+    expect(consultas()).toMatchObject([{ args: { _shop_id: LOJA, _ator: "equipe" } }]);
+    expect(lerMensalidades).toHaveBeenCalledTimes(1);
+    expect(estado.lidasNoRegistro).toBe(0);
+    // quem não é da plataforma não lê, nem deixa registro de consulta
+    estado.papel = false;
+    await expect(ler()).rejects.toThrow("Forbidden");
+    expect(consultas()).toHaveLength(1);
+  });
+
+  it("ATAQUE: sem o registro da consulta, nada é lido", async () => {
+    vi.mocked(lerMensalidades).mockClear();
+    estado.registroFora = true;
+    await expect(ler()).rejects.toThrow("não foram lidas");
+    expect(lerMensalidades).not.toHaveBeenCalled();
+  });
+
   it("horários futuros que valem, período de agora, escolhas de cada fatura e saldo", async () => {
     await parte();
     const r = await ler();
