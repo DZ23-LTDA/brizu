@@ -5814,3 +5814,19 @@ O que a troca faz com cada data e hora do banco:
 - **Testar com WhatsApp e aparelho de verdade** (o formato que a Evolution manda nestes casos é hipótese): PDF com legenda; mensagem
   temporária; foto de visualização única; vídeo redondo; figurinha animada; vídeo gravado em iPhone; baixar o PDF no app Android e no iPhone;
   arquivo de contato que chega com identificador anônimo (`@lid`): a busca usa o id da mensagem e o telefone, não o `@lid`.
+
+### 1.226 Vender produto do estoque na comanda (migração 003485, primeira parte)
+
+Na comanda dá para incluir um produto do cadastro, com quantidade e preço, vendo o estoque ao lado. Ao fechar, ele sai do estoque.
+Se o estoque não cobre a venda, a comanda fecha, o estoque para em zero e a gestão vê a diferença em Produtos / Estoque.
+
+- **Ordem:** depois da 003483, e a migração ANTES do app novo.
+- **Antes:** o passo 226 do pré-voo conta as comandas abertas que já têm produto do cadastro. Não bloqueia.
+- **Depois:** o passo 226 do pós-voo tem de dar "ok".
+- **ACL do corte:** muda (duas rotinas novas). Regere na Etapa 4.
+- **Nada retroativo:** comanda já fechada não dá baixa. Quem baixava à mão na tela de estoque deve parar de fazer isso para o que
+  for vendido na comanda pelo cadastro, senão a saída conta duas vezes. Avise a equipe.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003485-desfaz-vender-produto-com-baixa.sql`, ANTES do da 003483. As saídas já lançadas ficam no histórico do estoque.
+  Se houver venda acima do estoque por conferir, a tabela `private.brizu_vendas_sem_estoque` fica no banco, com os dados.
+  Sem o app novo, só se lê por SQL: `select * from private.brizu_vendas_sem_estoque where conferida_em is null;`.
+  Depois, regere a ACL do corte.

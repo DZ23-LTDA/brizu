@@ -2290,6 +2290,23 @@ select case when politica and ficha and email and entrada and not aberta then 'o
            has_function_privilege('anon', 'public.brizu_sessao_ve_desde()', 'EXECUTE') as aberta
   ) passo220;
 
+-- 226) TRAVA: vender produto com baixa (20261124003485, roteiro item 1.226). Dá ERRO se fechar a comanda não baixa o estoque, se
+--      falta uma das duas rotinas da gestão, se visitante ou servidor chama alguma ou se a API lê a
+--      tabela. Tudo certo = "ok".
+select case when baixa and logada = 2 and outros = 0 and not tabela then 'ok: produto vendido sai do estoque'
+            else ('BLOQUEADOR 003485: baixa=' || baixa || ', logada=' || logada || ' (esperado 2), outros=' || outros
+                  || ', tabela=' || tabela)::int::text end as resultado
+  from (
+    select coalesce((select bool_and(p.prosrc ~ 'brizu_baixar_produtos_da_comanda') from pg_proc p
+                      where p.pronamespace = 'public'::regnamespace and p.proname = 'dz23_close_comanda'), false) as baixa,
+           (select bool_or(has_table_privilege(papel, 'private.brizu_vendas_sem_estoque', 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE'))
+              from unnest(array['anon', 'authenticated', 'service_role']) papel) as tabela,
+           count(*) filter (where has_function_privilege('authenticated', r, 'EXECUTE')) as logada,
+           count(*) filter (where has_function_privilege('anon', r, 'EXECUTE')
+                               or has_function_privilege('service_role', r, 'EXECUTE')) as outros
+      from unnest(array['public.brizu_vendas_sem_estoque(uuid)', 'public.brizu_conferir_venda_sem_estoque(bigint)']) r
+  ) passo226;
+
 -- 238) TRAVA: leituras do aparelho a confirmar (20261124003496). Dá ERRO se alguma leitura do cliente ficou sem o corte, ou se a exportação
 --      deste aparelho ficou aberta a quem não é o servidor.
 select case when funcoes = 0 and visoes = 3 and politicas = 5 and not aberta then 'ok: nenhuma leitura do cliente escapa do corte'

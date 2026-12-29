@@ -17725,6 +17725,8 @@ export type Database = {
         Args: { _forma: string; _ids: string[]; _shop_id: string }
         Returns: Json
       }
+      brizu_conferir_venda_sem_estoque: { Args: { _id: number }; Returns: undefined }
+      brizu_vendas_sem_estoque: { Args: { _shop_id: string }; Returns: Json }
       brizu_gorjetas_da_loja: { Args: { _shop_id: string }; Returns: Json }
       brizu_gorjetas_do_caixa: {
         Args: { _session_id: string }

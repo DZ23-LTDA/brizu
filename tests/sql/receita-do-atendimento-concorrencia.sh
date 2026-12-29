@@ -12,6 +12,7 @@
 # Repasse da contestação perdida confirmado junto com a mesma confirmação, a devolução no balcão, ficar com o valor, o banco
 # mudando de ideia, estornar e outra passada da varredura (20261124003396).
 # Corrigir a forma de pagamento junto com o fechamento do caixa e com a mesma correção (20261124003465).
+# Duas comandas com as últimas unidades dos mesmos produtos, em ordem trocada (20261124003485).
 # Rodar: sh tests/sql/receita-do-atendimento-concorrencia.sh   (apaga os dados no fim)
 set -eu
 . "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
@@ -647,6 +648,27 @@ segurar "" "WITH s AS (SELECT id FROM public.cash_register_sessions WHERE id = '
   SELECT count(*) FROM s, p" instrucao
 fechar_com_gorjeta "comanda com gorjeta de quem teve o cadastro apagado" "$P23" gorjeta_invalida
 printf '%s\n%s;\n' "$DONA" "$(fechar_caixa)" | $DB -q >/dev/null
+
+# 24) as duas últimas unidades em duas comandas ao mesmo tempo, com os produtos incluídos em ordem trocada (20261124003485): a
+#     segunda espera, as duas fecham, o estoque para em zero e só a segunda fica com a diferença
+PROD_A=$($DB -q -c "INSERT INTO public.products (shop_id, name, price_cents, stock_qty) VALUES ('$LOJA', 'Pomada', 3000, 1) RETURNING id")
+PROD_B=$($DB -q -c "INSERT INTO public.products (shop_id, name, price_cents, stock_qty) VALUES ('$LOJA', 'Óleo', 3000, 1) RETURNING id")
+com_produtos() {
+  $DB -q -c "WITH c AS (INSERT INTO public.comandas (shop_id) VALUES ('$LOJA') RETURNING id),
+    i AS (INSERT INTO public.comanda_items (comanda_id, shop_id, kind, product_id, name, unit_price_cents, quantity, total_cents)
+          SELECT c.id, '$LOJA', 'product', p.id::uuid, 'Produto', 3000, 1, 3000 FROM c, unnest(ARRAY['$1', '$2']) AS p(id))
+    SELECT id FROM c"
+}
+fechar_24() { printf "SELECT ok || ':' || total_cents FROM public.dz23_close_comanda('%s', '%s', 'pix')" "$LOJA" "$1"; }
+C24A=$(com_produtos "$PROD_A" "$PROD_B")
+C24B=$(com_produtos "$PROD_B" "$PROD_A")
+segurar "$DONA" "$(fechar_24 "$C24A")" instrucao
+no_meio "$DONA" "$(fechar_24 "$C24B");" "duas comandas com as últimas unidades"
+espera_r true:6000 "duas comandas com as últimas unidades"
+L=$($DB -c "select (select string_agg(trim_scale(stock_qty)::text, ',') from public.products where id in ('$PROD_A', '$PROD_B'))
+  || ':' || (select count(*) from public.stock_movements where comanda_id = '$C24A') || ':' || (select count(*) from public.stock_movements where comanda_id = '$C24B')
+  || ':' || (select count(*) from private.brizu_vendas_sem_estoque where comanda_id = '$C24A') || ':' || (select count(*) from private.brizu_vendas_sem_estoque where comanda_id = '$C24B')")
+[ "$L" = "0,0:2:0:0:2" ] || { echo "FALHOU (duas comandas com as últimas unidades): devia ser 0,0:2:0:0:2; tem $L"; exit 1; }
 
 # o "ok" sai no limpar, depois de conferida a limpeza
 OK=1

@@ -42,6 +42,13 @@ import {
   atendimentosDeHojeSemComanda,
   type AtendimentoSemComanda,
 } from "@/lib/financeiro/abrir-comanda";
+import {
+  chaveDosProdutosAVenda,
+  faltaNoEstoque,
+  produtosAVenda,
+  quantidade,
+} from "@/lib/loja/venda-de-produto";
+import { AdicionarProduto, type ProdutoEscolhido } from "@/components/comandas/adicionar-produto";
 import { EscolherAtendimento } from "@/components/comandas/escolher-atendimento";
 import { ComprovanteDaEquipe } from "@/components/agenda/comprovante-da-equipe";
 import { DevolucoesDaComanda } from "@/components/comandas/devolucoes-da-comanda";
@@ -113,6 +120,8 @@ type Item = {
   unit_price_cents: number;
   quantity: number;
   total_cents: number;
+  /** o produto do estoque; nulo no serviço e no avulso */
+  product_id: string | null;
   /** o preço do cadastro quando a equipe incluiu; nulo no avulso e no que veio do agendamento */
   preco_cadastro_cents: number | null;
 };
@@ -128,6 +137,7 @@ const CUPOM_RECUSADO: Record<string, string> = {
   ja_resgatado_nesta_comanda: "esse cupom já tinha sido aplicado nesta comanda",
   forbidden: "você não tem permissão para aplicar cupom nesta comanda",
 };
+const SEM_FALTA: ReturnType<typeof faltaNoEstoque> = new Map();
 
 const fmt = (cents: number) =>
   (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -429,6 +439,14 @@ function ComandaDetail({
     },
   });
 
+  const produtos = useQuery({
+    enabled: comanda?.status === "open",
+    queryKey: chaveDosProdutosAVenda(shopId),
+    queryFn: () => produtosAVenda(shopId),
+  });
+  const semEstoque =
+    comanda?.status === "open" ? faltaNoEstoque(items, produtos.data ?? []) : SEM_FALTA;
+
   // o que o atendimento já tem pago online: quem cobra pede só o que falta
   const temAtendimento = comanda?.status === "open" && !!comanda.appointment_id;
   const online = useQuery({
@@ -552,6 +570,28 @@ function ComandaDetail({
     qc.invalidateQueries({ queryKey: ["comanda-items", shopId, comandaId] });
     qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
     onChanged();
+  }
+
+  async function addProduto({ produto, precoCents, quantos }: ProdutoEscolhido) {
+    const { error } = await supabase.from("comanda_items").insert({
+      comanda_id: comandaId,
+      shop_id: shopId,
+      kind: "product",
+      product_id: produto.id,
+      name: produto.name,
+      unit_price_cents: precoCents,
+      quantity: quantos,
+      total_cents: precoCents * quantos,
+    });
+    if (error) {
+      console.error("[comandas] incluir item falhou", { shop_id: shopId, motivo: error.message });
+      toast.error(mensagemDoErro("incluir_item", error));
+      return false;
+    }
+    qc.invalidateQueries({ queryKey: ["comanda-items", shopId, comandaId] });
+    qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
+    onChanged();
+    return true;
   }
 
   async function removeItem(id: string) {
@@ -734,6 +774,9 @@ function ComandaDetail({
     ) {
       toast.warning(DINHEIRO_FORA_DO_CAIXA);
     }
+    // a venda saiu do estoque: a próxima comanda e a tela de estoque leem o número novo
+    void qc.invalidateQueries({ queryKey: chaveDosProdutosAVenda(shopId) });
+    void qc.invalidateQueries({ queryKey: ["products", shopId] });
 
     qc.invalidateQueries({ queryKey: ["comanda", shopId, comandaId] });
     onChanged();
@@ -829,6 +872,16 @@ function ComandaDetail({
                   ? ` (no cadastro: ${fmt(it.preco_cadastro_cents)})`
                   : ""}
               </div>
+              {it.product_id && semEstoque.has(it.product_id) ? (
+                <p className="text-xs text-status-aviso-fg">
+                  No estoque só há{" "}
+                  {quantidade(
+                    semEstoque.get(it.product_id)!.stock_qty,
+                    semEstoque.get(it.product_id)!.unit,
+                  )}
+                  . Dá para fechar assim mesmo: a gestão confere a diferença em Produtos / Estoque.
+                </p>
+              ) : null}
             </div>
             <div className="flex items-center gap-2">
               {!cancelada && <span className="font-medium">{fmt(it.total_cents)}</span>}
@@ -925,6 +978,19 @@ function ComandaDetail({
               cliente={comanda.client?.name}
               acesso={acesso}
             />
+          ) : null}
+
+          {produtos.isError ? (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <p role="alert" className="text-destructive">
+                Não foi possível ver os produtos do estoque.
+              </p>
+              <Button variant="outline" size="sm" onClick={() => void produtos.refetch()}>
+                Tentar de novo
+              </Button>
+            </div>
+          ) : produtos.data?.length ? (
+            <AdicionarProduto key={comandaId} produtos={produtos.data} onAdicionar={addProduto} />
           ) : null}
 
           <div className="grid grid-cols-1 gap-2 md:grid-cols-[1fr_140px_auto]">

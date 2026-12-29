@@ -35,6 +35,9 @@ const mocks = vi.hoisted(() => ({
   // a situação do caixa, uma por leitura; a última vale para as seguintes
   caixas: [] as Array<"aberto" | "fechado" | "falha" | "sem resposta">,
   aviso: vi.fn(),
+  // produtos do estoque; e o produto do item da comanda (nulo = serviço)
+  produtos: [] as Array<Record<string, unknown>>,
+  produtoDoItem: null as string | null,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -171,11 +174,13 @@ vi.mock("@/integrations/supabase/client", () => ({
                 quantity: 1,
                 total_cents: 5000,
                 preco_cadastro_cents: mocks.precoDeCadastro,
+                product_id: mocks.produtoDoItem,
               },
             ],
             error: null,
           };
         }
+        if (tabela === "products") return { data: mocks.produtos, error: null };
         if (tabela === "services") return { data: mocks.servicos, error: null };
         if (tabela === "professionals") return { data: mocks.profissionais, error: null };
         return { data: [], error: null };
@@ -256,6 +261,8 @@ beforeEach(() => {
   mocks.profissionais = [];
   mocks.caixas = ["aberto"];
   mocks.aviso.mockReset();
+  mocks.produtos = [];
+  mocks.produtoDoItem = null;
   mocks.sucesso.mockReset();
 });
 afterEach(() => {
@@ -454,6 +461,38 @@ describe("Comandas: dinheiro com o caixa fechado (item 1.293)", () => {
     await fecharEm("cash");
     await waitFor(() => expect(mocks.sucesso).toHaveBeenCalled());
     expect(mocks.aviso).not.toHaveBeenCalled();
+  });
+});
+
+describe("Comandas: produto do estoque (20261124003485)", () => {
+  const POMADA = { id: "p1", name: "Pomada", price_cents: 3000, stock_qty: 0, unit: "un" };
+
+  it("inclui com o vínculo do cadastro, a quantidade e o total", async () => {
+    mocks.produtos = [POMADA, { ...POMADA, id: "p0", name: "Pomada de uso", price_cents: 0 }];
+    renderizar();
+    fireEvent.change(await screen.findByLabelText("Buscar produto do estoque"), {
+      target: { value: "pomada" },
+    });
+    // preço zero é de uso, não de venda
+    expect(screen.queryByText("Pomada de uso")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Pomada/ }));
+    fireEvent.change(screen.getByLabelText("Quantidade"), { target: { value: "2" } });
+    fireEvent.click(screen.getAllByRole("button", { name: "Adicionar" })[1]);
+    await waitFor(() => expect(mocks.inserts).toHaveLength(1));
+    expect(mocks.inserts[0]).toMatchObject({
+      tabela: "comanda_items",
+      linha: { product_id: "p1", quantity: 2, unit_price_cents: 3000, total_cents: 6000 },
+    });
+  });
+
+  it("sem estoque: avisa no item, fecha assim mesmo e diz que a gestão confere", async () => {
+    mocks.produtos = [POMADA];
+    mocks.produtoDoItem = "p1";
+    renderizar();
+    expect(await screen.findByText(/No estoque só há 0 un.*a gestão confere/)).toBeTruthy();
+    fireEvent.change(selectDePagamento(), { target: { value: "pix" } });
+    fireEvent.click(screen.getByRole("button", { name: /fechar/i }));
+    await waitFor(() => expect(mocks.rpcs[0]?.nome).toBe("dz23_close_comanda"));
   });
 });
 

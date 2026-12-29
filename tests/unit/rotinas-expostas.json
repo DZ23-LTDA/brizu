@@ -2079,5 +2079,19 @@
       "arquivo": "src/lib/financeiro/sem-comissao.ts"
     },
     "papeis": ["authenticated"]
+  },
+  "brizu_conferir_venda_sem_estoque": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/venda-de-produto.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_vendas_sem_estoque": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/venda-de-produto.ts"
+    },
+    "papeis": ["authenticated"]
   }
 }

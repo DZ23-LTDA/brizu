@@ -32,7 +32,9 @@ import {
   recordStockMovement,
   upsertInventoryItem,
 } from "@/lib/loja/inventory-core.functions";
+import { VendasSemEstoque } from "@/components/estoque/vendas-sem-estoque";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { relogioDaLoja } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/estoque")({
   head: () => ({ meta: [{ title: "Estoque & Produtos — Brizu" }] }),
@@ -126,6 +128,8 @@ function EstoquePage() {
           <span>{lowStock.length} produto(s) abaixo do estoque mínimo.</span>
         </Card>
       )}
+
+      <VendasSemEstoque shopId={shop.id} fuso={relogioDaLoja(shop)} />
 
       <Card className="overflow-hidden">
         {isLoading ? (

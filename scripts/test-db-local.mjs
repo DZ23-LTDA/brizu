@@ -362,6 +362,8 @@ const USUARIO = new Map([
   ["tests/sql/teste-gratis-por-responsavel.sql", "supabase_admin"],
   // gorjeta: registrada no fechamento, fora da receita, entregue uma vez, vista só por quem deve (20261124003483)
   ["tests/sql/gorjeta.sql", "supabase_admin"],
+  // venda-de-produto: baixa ao fechar, para em zero, a diferença vai para a gestão conferir (20261124003485)
+  ["tests/sql/venda-de-produto.sql", "supabase_admin"],
   // formas-da-comanda: várias formas na mesma comanda, corrigir a forma e devolver por forma (20261124003465)
   ["tests/sql/formas-da-comanda.sql", "supabase_admin"],
   // suspenso-nao-fecha-comanda: suspenso e bloqueado não fecham comanda, vencido fecha, e o caixa fecha sempre (20261124003458)
