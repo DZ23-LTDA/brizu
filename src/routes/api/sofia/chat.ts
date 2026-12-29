@@ -59,7 +59,11 @@ import {
   emitEvaluationTrace,
   estimateTokens,
 } from "@/lib/sofia/sofia-evaluation.server";
-import { recusaDoSuporte, sessaoDoBearer } from "@/lib/conta/sessao-do-bearer.server";
+import {
+  recusaDoSegundoFator,
+  recusaDoSuporte,
+  sessaoDoBearer,
+} from "@/lib/conta/sessao-do-bearer.server";
 
 type SofiaContext = "customer" | "professional" | "reception" | "owner" | "platform_admin";
 
@@ -158,6 +162,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
         const userId = userData.user.id;
         const sessao = await sessaoDoBearer(authHeader.slice(7));
         if (sessao === "suporte") return recusaDoSuporte();
+        if (sessao === "falta_fator") return recusaDoSegundoFator();
         if (sessao !== "livre") {
           return new Response("Unavailable", { status: sessao === "encerrada" ? 401 : 503 });
         }

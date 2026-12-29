@@ -83,6 +83,7 @@ import {
   type ProvaDoNumero,
 } from "@/lib/atendimento/prova-do-numero";
 import { ConfirmarNumero } from "./ConfirmarNumero";
+import { irParaSegundoFator } from "@/lib/conta/segundo-fator-na-entrada";
 
 function semRespostaDoServidor(err: unknown): boolean {
   return err instanceof TypeError || (err as { name?: string } | null)?.name === "AbortError";
@@ -451,6 +452,11 @@ export function StepClientInfo({
             message: vigente ? MENSAGEM_DECLARACAO_MUDOU : MENSAGEM_DECLARACAO,
           });
           setFocarDeclaracao((n) => n + 1);
+          return;
+        }
+        if (booked?.code === "SECOND_FACTOR_REQUIRED") {
+          toast.error("Falta o código da segunda etapa para marcar com a sua conta.");
+          irParaSegundoFator();
           return;
         }
         if (booked?.code === "SUPORTE_NAO_PODE") {

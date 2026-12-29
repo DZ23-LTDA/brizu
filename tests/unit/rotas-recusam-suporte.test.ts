@@ -1,6 +1,6 @@
 /**
- * Item 1.165: o suporte vê, não age pela pessoa. Rota HTTP que confere o token por conta própria (sem requireApiAuth) pergunta
- * a sessaoDoBearer antes de gravar.
+ * Rota HTTP que confere o token por conta própria (sem requireApiAuth) pergunta a sessaoDoBearer antes de agir pela pessoa:
+ * a sessão do suporte vê, não age (item 1.165), e a que ainda deve o segundo fator é recusada pedindo o código.
  */
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,7 +11,7 @@ type Handler = (c: { request: Request }) => Promise<Response>;
 const m = vi.hoisted(() => ({
   rotas: {} as Record<string, Record<string, Handler>>,
   estado: "suporte" as string,
-  falhaDoEstado: null as { code: string } | null,
+  falhaDoEstado: null as { code: string; message?: string } | null,
   rpc: vi.fn(),
   desativar: vi.fn(async () => true),
 }));
@@ -111,6 +111,26 @@ describe("rotas com conferência própria do token", () => {
     expect(r.status).toBe(503);
     expect(m.rpc).not.toHaveBeenCalled();
     expect(m.desativar).not.toHaveBeenCalled();
+  });
+
+  it.each(CHAMADAS)("$rota: quem só tem a senha é recusado e não age pela pessoa", async (c) => {
+    // o banco diz o estado na resposta; com o gancho ligado, ele recusa com o motivo
+    for (const gancho of [false, true]) {
+      m.estado = "falta_fator";
+      m.falhaDoEstado = gancho ? { code: "PT401", message: "falta_segundo_fator" } : null;
+      const r = await chamar(c);
+      expect(r.status).toBe(401);
+      expect(await r.json()).toEqual({ ok: false, code: "SECOND_FACTOR_REQUIRED" });
+    }
+    expect(m.rpc).not.toHaveBeenCalled();
+    expect(m.desativar).not.toHaveBeenCalled();
+  });
+
+  it("com a sessão confirmada, a pessoa segue: o aparelho dela é desativado", async () => {
+    m.estado = "viva";
+    const r = await chamar(CHAMADAS[1]!);
+    expect(r.status).toBe(200);
+    expect(m.desativar).toHaveBeenCalledWith("aparelho-0123456789", "pessoa");
   });
 
   it("toda rota que confere o token por conta própria pergunta se é suporte", () => {

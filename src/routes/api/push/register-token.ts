@@ -7,7 +7,11 @@
 
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { recusaDoSuporte, sessaoDoBearer } from "@/lib/conta/sessao-do-bearer.server";
+import {
+  recusaDoSegundoFator,
+  recusaDoSuporte,
+  sessaoDoBearer,
+} from "@/lib/conta/sessao-do-bearer.server";
 const CorpoRemocao = z.object({ token: z.string().min(16).max(512) });
 
 export const Route = createFileRoute("/api/push/register-token")({
@@ -55,6 +59,7 @@ export const Route = createFileRoute("/api/push/register-token")({
         }
         const sessao = await sessaoDoBearer(authHeader.slice(7));
         if (sessao === "suporte") return recusaDoSuporte();
+        if (sessao === "falta_fator") return recusaDoSegundoFator();
         if (sessao !== "livre") {
           return new Response(JSON.stringify({ ok: false, error: "unauthorized" }), {
             status: sessao === "encerrada" ? 401 : 503,

@@ -19,7 +19,11 @@ import { belongsToVertical } from "@/lib/marketplace/verticals";
 import { origemDoSite } from "@/lib/config/publico";
 import { DECLARACAO_DO_RESPONSAVEL } from "@/lib/atendimento/declaracao-do-responsavel";
 import { CABECALHO_DA_PROVA, provaDoCabecalho } from "@/lib/atendimento/prova-do-numero";
-import { recusaDoSuporte, sessaoDoBearer } from "@/lib/conta/sessao-do-bearer.server";
+import {
+  recusaDoSegundoFator,
+  recusaDoSuporte,
+  sessaoDoBearer,
+} from "@/lib/conta/sessao-do-bearer.server";
 
 const Body = z.object({
   shop_id: z.string().uuid(),
@@ -144,6 +148,8 @@ export const Route = createFileRoute("/api/public/booking")({
           if (contaLogada) {
             const sessao = await sessaoDoBearer(bearer.trim());
             if (sessao === "suporte") return recusaDoSuporte();
+            // nunca segue calado como convidado com os dados da conta
+            if (sessao === "falta_fator") return recusaDoSegundoFator();
             if (sessao === "indisponivel") {
               return new Response(JSON.stringify({ ok: false, code: "TRY_AGAIN" }), {
                 status: 503,
