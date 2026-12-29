@@ -227,7 +227,7 @@ function AdminDashboard() {
         fuso={relogioDaLoja(shop)}
         slug={shop?.slug}
         nome={shop?.name ?? undefined}
-        publicado={shop?.marketplace_visible === true && shop.plan_status === "active"}
+        publicado={shop?.marketplace_visible === true}
       />
       <ConfirmarRamo shopId={shop?.id} />
 
