@@ -23,6 +23,11 @@
 #         2. os rollbacks em ordem reversa: depois de cada um, o dump tem de ser o
 #            de antes daquela migração;
 #         3. a reaplicação: depois de cada migração, o dump tem de ser o mesmo.
+# Coluna que o rollback deixa de propósito: o próprio arquivo dele declara, uma por linha,
+#   -- FICA: public.tabela.coluna tipo como o pg_dump escreve
+# e só essa linha, nessa tabela, sai da comparação, até a migração ser reaplicada.
+# Qualquer outra diferença reprova, e a coluna declarada que não ficou também.
+# Declarar é decisão do orquestrador, registrada no commit.
 # As versões vêm em ordem crescente (14 dígitos, como no nome do arquivo).
 # Códigos: 0 tudo certo; 1 achado (falta rollback, rollback ou migração que não
 # roda, esquema diferente); 2 uso ou ambiente.
@@ -45,6 +50,42 @@ uso() {
 MODO=$1
 shift
 [ "$MODO" = "--normalizar" ] || [ "$#" -ge 1 ] || uso
+# --tirar-o-que-fica <rollback>: só a tolerância, de stdin para stdout (para os testes)
+
+# as colunas que um rollback declara que ficam, uma por linha: "tabela coluna tipo"
+o_que_fica() {
+  tr -d '\r' < "$1" | sed -n 's/^-- FICA: \([^ .]*\.[^ .]*\)\.\([^ .]* .*\)$/\1 \2/p'
+}
+# tira do dump (stdin) as colunas da lista $1, só dentro do CREATE TABLE de cada uma e só
+# se a linha é idêntica. Sai com 1 se alguma da lista não estava lá
+tirar_o_que_fica() {
+  awk -v lista="$1" '
+    BEGIN {
+      while ((getline l < lista) > 0) { i = index(l, " "); n++; tabela[n] = substr(l, 1, i - 1); coluna[n] = "    " substr(l, i + 1) }
+    }
+    /^CREATE TABLE / { atual = $3 }
+    /^\)/ { atual = "" }
+    {
+      for (j = 1; j <= n; j++)
+        if (!(j in vista) && atual == tabela[j] && ($0 == coluna[j] || $0 == coluna[j] ",")) {
+          vista[j] = 1
+          # era a última da tabela: a vírgula da linha de cima só existia por causa dela
+          if ($0 == coluna[j]) sub(/,$/, "", anterior)
+          next
+        }
+      if (tem) print anterior
+      anterior = $0
+      tem = 1
+    }
+    END { if (tem) print anterior; for (j = 1; j <= n; j++) if (!(j in vista)) falta = 1; exit falta }'
+}
+if [ "$MODO" = "--tirar-o-que-fica" ]; then
+  LISTA=$(mktemp) || exit 2
+  trap 'rm -f "$LISTA"' EXIT
+  o_que_fica "$1" > "$LISTA"
+  tirar_o_que_fica "$LISTA"
+  exit $?
+fi
 
 # as versões: 14 dígitos, em ordem estritamente crescente
 ANTERIOR=0
@@ -141,6 +182,14 @@ rollbacks_de() {
 # modo --conferir (e primeira etapa do modo com contêiner): só os arquivos
 conferir() {
   _achados=0
+  # uma declaração fora do formato seria ignorada em silêncio
+  _tortas=$(grep -E '^-- *FICA([^A-Za-z]|$)' "$ROLLBACKS"/*.sql /dev/null 2> /dev/null | tr -d '\r' \
+    | grep -vE ':-- FICA: [a-z0-9_]+\.[a-z0-9_]+\.[a-z0-9_]+ [a-z][^;]*[^ ,;]$')
+  if [ -n "$_tortas" ]; then
+    echo "ACHADO: declaração de coluna que fica fora do formato (-- FICA: esquema.tabela.coluna tipo):"
+    echo "$_tortas"
+    _achados=1
+  fi
   for v in "$@"; do
     if ! migracao_de "$v" > /dev/null; then
       echo "ACHADO: $v não tem exatamente uma migração em supabase/migrations"
@@ -283,6 +332,14 @@ diferente() { # $1 esperado, $2 obtido, $3 mensagem
   sed -n '3,203p' "$TMP/diff.txt"
   return 0
 }
+# o dump de agora sem as colunas que os rollbacks já rodados declararam que ficam
+tolerar_o_que_fica() {
+  cat "$TMP"/fica-* 2> /dev/null > "$TMP/ficam.txt"
+  [ -s "$TMP/ficam.txt" ] || return 0
+  # a que já saiu com a tabela dela não é erro aqui: a presença é conferida no rollback que a declara
+  tirar_o_que_fica "$TMP/ficam.txt" < "$TMP/agora.sql" > "$TMP/tolerado.sql"
+  mv "$TMP/tolerado.sql" "$TMP/agora.sql"
+}
 provar_segmento() {
   [ "$#" -gt 0 ] || return 0
   _k=0
@@ -306,9 +363,19 @@ provar_segmento() {
   for _v in $(printf '%s\n' "$@" | sort -r); do
     for _r in $(rollbacks_de "$_v"); do
       aplicar "$_r" || { echo "ACHADO: o rollback $(basename "$_r") não rodou"; mostrar_erro; exit 1; }
+      o_que_fica "$_r" >> "$TMP/fica-$_v"
     done
     _i=$((_i - 1))
     despejar "$TMP/agora.sql"
+    if [ -s "$TMP/fica-$_v" ]; then
+      tirar_o_que_fica "$TMP/fica-$_v" < "$TMP/agora.sql" > /dev/null || {
+        echo "ACHADO: o rollback de $_v declara uma coluna que fica, e ela não está no banco assim:"
+        cat "$TMP/fica-$_v"
+        exit 1
+      }
+      echo "fica, como o rollback de $_v declara: $(cat "$TMP/fica-$_v")"
+    fi
+    tolerar_o_que_fica
     diferente "$TMP/s$_i.sql" "$TMP/agora.sql" \
       "depois do rollback de $_v o esquema não é o de antes dela" && exit 1
   done
@@ -316,8 +383,11 @@ provar_segmento() {
   _i=0
   for _v in "$@"; do
     aplicar "$(migracao_de "$_v")" || { echo "ACHADO: a migração $_v não reaplicou depois do rollback"; mostrar_erro; exit 1; }
+    # a coluna volta a ser da migração: daqui em diante nada é tolerado por causa dela
+    rm -f "$TMP/fica-$_v"
     _i=$((_i + 1))
     despejar "$TMP/agora.sql"
+    tolerar_o_que_fica
     diferente "$TMP/s$_i.sql" "$TMP/agora.sql" \
       "reaplicada depois do rollback, $_v não chega ao mesmo esquema" && exit 1
   done

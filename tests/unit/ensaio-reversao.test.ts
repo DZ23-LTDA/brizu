@@ -822,3 +822,106 @@ describe("ensaio da reversão: a normalização do dump (--normalizar)", () => {
     );
   });
 });
+
+describe("ensaio da reversão: a coluna que o rollback declara que fica", () => {
+  const DECLARA = "-- FICA: public.mensagens.apagada_em timestamp with time zone\n";
+  function tirar(dump: string, rollback = DECLARA): { codigo: number; saida: string } {
+    const r = raizDeExemplo({ migracoes: [] });
+    const arquivo = join(r, "volta.sql");
+    writeFileSync(arquivo, rollback);
+    const { status, stdout } = spawnSync("sh", [ROTEIRO, "--tirar-o-que-fica", arquivo], {
+      input: dump,
+      encoding: "utf8",
+    });
+    return { codigo: status!, saida: stdout };
+  }
+  const tabela = (nome: string, ...linhas: string[]) =>
+    `CREATE TABLE public.${nome} (\n    id uuid NOT NULL,\n${linhas.map((l) => `    ${l}\n`).join("")}    fim integer\n);\n`;
+  const COLUNA = "apagada_em timestamp with time zone,";
+
+  it("tira só a linha declarada, na tabela declarada", () => {
+    expect(tirar(tabela("mensagens", COLUNA) + tabela("outra", COLUNA))).toEqual({
+      codigo: 0,
+      saida: tabela("mensagens") + tabela("outra", COLUNA),
+    });
+  });
+
+  it("a última coluna da tabela sai com a vírgula da linha de cima", () => {
+    const dump = (fim: string) =>
+      `CREATE TABLE public.mensagens (\n    id uuid NOT NULL${fim}\n);\n`;
+    expect(tirar(dump(",\n    apagada_em timestamp with time zone"))).toEqual({
+      codigo: 0,
+      saida: dump(""),
+    });
+  });
+
+  it("qualquer outra sobra continua no dump: outra coluna, índice, comentário", () => {
+    const sobras =
+      "CREATE INDEX i ON public.mensagens USING btree (apagada_em);\nCOMMENT ON COLUMN public.mensagens.apagada_em IS 'x';\n";
+    expect(tirar(tabela("mensagens", COLUNA, "outra text,") + sobras).saida).toBe(
+      tabela("mensagens", "outra text,") + sobras,
+    );
+  });
+
+  it("a mesma linha depois do fim da tabela, no corpo de uma função, não sai", () => {
+    const funcao = `CREATE FUNCTION f() RETURNS void AS $$\n    ${COLUNA}\n$$;\n`;
+    expect(tirar(tabela("mensagens") + funcao)).toEqual({
+      codigo: 1,
+      saida: tabela("mensagens") + funcao,
+    });
+  });
+
+  it.each([
+    ["outro tipo", tabela("mensagens", "apagada_em text,")],
+    ["com valor padrão", tabela("mensagens", "apagada_em timestamp with time zone DEFAULT now(),")],
+    ["só em outra tabela", tabela("outra", COLUNA)],
+    ["não ficou", tabela("mensagens")],
+  ])("declarada e diferente no banco (%s): nada sai, e o código é 1", (_caso, dump) => {
+    expect(tirar(dump)).toEqual({ codigo: 1, saida: dump });
+  });
+
+  it("sem declaração, nada sai", () => {
+    const dump = tabela("mensagens", COLUNA);
+    expect(tirar(dump, "-- A coluna apagada_em fica.\nSELECT 1;\n")).toEqual({
+      codigo: 0,
+      saida: dump,
+    });
+  });
+
+  it.each([
+    "-- FICA public.mensagens.apagada_em text",
+    "-- FICA: mensagens.apagada_em text",
+    "-- FICA: public.mensagens.apagada_em",
+    "-- FICA: public.mensagens.apagada_em text,",
+  ])("--conferir reprova a declaração fora do formato: %s", (linha) => {
+    const r = raizDeExemplo({
+      migracoes: ["20270101000010_a.sql"],
+      rollbacks: ["20270101000010-desfaz-a.sql"],
+    });
+    const arquivo = join(r, "docs/deploy/rollback/20270101000010-desfaz-a.sql");
+    writeFileSync(arquivo, `${linha}\nSELECT 1;\n`);
+    const torta = rodar(["--conferir", "20270101000010"], r);
+    expect(torta.codigo, torta.saida).toBe(1);
+    expect(torta.saida).toContain("fora do formato");
+    writeFileSync(arquivo, `${DECLARA}SELECT 1;\n`);
+    expect(rodar(["--conferir", "20270101000010"], r).codigo).toBe(0);
+  });
+
+  it("no repositório, só a volta da 003369 declara, e a versão não está entre as sem rollback", () => {
+    const pasta = join(raiz, "docs/deploy/rollback");
+    const declaradas = readdirSync(pasta)
+      .filter((n) => n.endsWith(".sql"))
+      .flatMap((n) =>
+        [...readFileSync(join(pasta, n), "utf8").matchAll(/^-- *FICA\b.*$/gm)].map((m) => [
+          n.slice(0, 14),
+          m[0].trim(),
+        ]),
+      );
+    expect(declaradas).toEqual([
+      ["20261124003369", "-- FICA: public.whatsapp_messages.apagada_em timestamp with time zone"],
+    ]);
+    expect(readFileSync(join(pasta, "sem-rollback-por-desenho.txt"), "utf8")).not.toMatch(
+      /^20261124003369/m,
+    );
+  });
+});

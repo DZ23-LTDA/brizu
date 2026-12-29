@@ -1,6 +1,8 @@
 -- Desfaz a 20261124003369. Voltar antes o código do app (webhook e rotina diária chamam as funções).
 -- O que já foi apagado (telefone e texto das filas, mensagens apagadas para todos) NÃO volta.
--- A coluna whatsapp_messages.apagada_em fica: é inofensiva e guarda quais mensagens foram apagadas.
+-- A coluna whatsapp_messages.apagada_em fica: é inofensiva e guarda quais mensagens foram apagadas. O comentário dela sai com a
+-- migração. O ensaio-reversao.sh aceita só a linha declarada aqui:
+-- FICA: public.whatsapp_messages.apagada_em timestamp with time zone
 -- Depois disto, as filas voltam a guardar telefone e texto para sempre.
 BEGIN;
 SET LOCAL lock_timeout = '10s';
@@ -21,6 +23,7 @@ DROP FUNCTION IF EXISTS private.brizu_apagada_nao_volta();
 DROP FUNCTION IF EXISTS private.brizu_copias_do_pedido();
 DROP FUNCTION IF EXISTS private.brizu_tirar_conteudo(uuid[]);
 DROP INDEX IF EXISTS public.outbox_events_aggregate_idx;
+COMMENT ON COLUMN public.whatsapp_messages.apagada_em IS NULL;
 -- o índice das mortas também é da 003535: com ela em vigor, fica
 DO $$
 BEGIN
