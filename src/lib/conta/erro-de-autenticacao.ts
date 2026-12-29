@@ -21,12 +21,30 @@ const MENSAGENS: Record<string, string> = {
   mfa_challenge_expired: "O código expirou. Gere um novo no aplicativo e tente de novo.",
 };
 
+/** Enquanto alguém recupera a conta pelo link do e-mail, só outro link abre uma sessão (20261124003577). */
+export const AVISO_RECUPERACAO =
+  "Há uma recuperação de senha em andamento nesta conta. Conclua por lá ou tente de novo em 30 minutos.";
+
+/** O texto muda com o tipo de token de renovação do projeto: o primeiro é o de hoje (medido no Auth 2.197). */
+const NAO_GRAVOU_A_SESSAO = new Set([
+  "Database error granting user",
+  "Database error creating new session",
+]);
+/**
+ * A recusa do banco ao gravar a sessão. O Auth não dá um código a ela, só o texto, e só depois de a senha ou o Google terem
+ * conferido: não conta nada a um estranho. Se a versão nova dele mudar o texto, a tela volta à frase geral.
+ */
+export function recusaPorRecuperacao(mensagem: string | null | undefined): boolean {
+  return !!mensagem && NAO_GRAVOU_A_SESSAO.has(mensagem);
+}
+
 /** A frase do código do Supabase Auth, só quando o código é conhecido. */
 export function mensagemConhecidaDeAuth(code: string | undefined): string | undefined {
   return code && Object.hasOwn(MENSAGENS, code) ? MENSAGENS[code] : undefined;
 }
 
-export function mensagemDeErroDeAuth(erro: { code?: string }): string {
+export function mensagemDeErroDeAuth(erro: { code?: string; message?: string }): string {
+  if (recusaPorRecuperacao(erro.message)) return AVISO_RECUPERACAO;
   return (
     (erro.code && Object.hasOwn(MENSAGENS, erro.code) ? MENSAGENS[erro.code] : undefined) ??
     "Não foi possível autenticar agora. Confira os dados e a conexão e tente de novo."

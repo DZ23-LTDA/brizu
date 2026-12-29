@@ -16,9 +16,10 @@ const auth = vi.hoisted(() => ({
   vazada: vi.fn(),
   navegar: vi.fn(),
   erro: vi.fn(),
+  busca: {} as { nova?: true },
 }));
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (opcoes: unknown) => ({ options: opcoes }),
+  createFileRoute: () => (opcoes: object) => ({ options: opcoes, useSearch: () => auth.busca }),
   useNavigate: () => auth.navegar,
   Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
 }));
@@ -106,6 +107,7 @@ async function digitarEEnviar(senhaAtual?: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   auth.sessao = null;
+  auth.busca = {};
   auth.captcha = false;
   auth.pedirLink.mockResolvedValue({ error: null });
   auth.updateUser.mockResolvedValue({ error: null });
@@ -161,6 +163,25 @@ describe("trocar a senha com a sessão aberta", () => {
     auth.evento?.("PASSWORD_RECOVERY", auth.sessao);
     await digitarEEnviar();
     await waitFor(() => expect(auth.updateUser).toHaveBeenCalledWith({ password: "Senha-nova-1" }));
+  });
+
+  it("o segundo fator saiu na recuperação: a senha antiga não vale mais, e a tela não a pede (3577)", async () => {
+    auth.busca = { nova: true };
+    auth.sessao = tokenDeLogin(1);
+    render(<Pagina />);
+    expect(await screen.findByText(/Quem tiver a antiga não entra mais/)).toBeTruthy();
+    await digitarEEnviar();
+    await waitFor(() => expect(auth.updateUser).toHaveBeenCalledWith({ password: "Senha-nova-1" }));
+  });
+
+  it("ataque: abrir a tela com esse endereço não dispensa a senha atual, que o Auth cobra", async () => {
+    auth.busca = { nova: true };
+    auth.sessao = tokenDeLogin(1);
+    auth.updateUser.mockResolvedValue({ error: { code: "current_password_required" } });
+    render(<Pagina />);
+    await digitarEEnviar();
+    expect(await screen.findByLabelText("Senha atual")).toBeTruthy();
+    expect(screen.queryByText("Senha alterada com sucesso!")).toBeNull();
   });
 
   it("ataque: aparelho com a conta aberta há pouco. Sem a senha atual, ou com ela errada, não troca", async () => {

@@ -222,6 +222,7 @@ function montar(passkeys?: Record<string, unknown>[], extra: Extra = {}) {
         // a regra é provada em tests/sql/fator-so-de-quem-provou.sql
         brizu_recusa_do_segundo_fator: () => ({ data: null, error: null }),
         brizu_registrar_link_do_servidor: () => ({ data: true, error: null }),
+        brizu_sessao_em_recuperacao: () => ({ data: null, error: null }),
         ...extra?.rpc,
       },
     },

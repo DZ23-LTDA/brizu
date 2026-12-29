@@ -20,6 +20,11 @@ describe("volta do Google ou da Apple com erro (20261124003572)", () => {
     );
   });
 
+  it("conta em recuperação: diz isso, e não manda ligar o login (3577)", () => {
+    const hash = "#error=server_error&error_description=Database+error+granting+user";
+    expect(recusaDoLoginExterno({ search: "", hash })).toMatch(/^Há uma recuperação de senha/);
+  });
+
   it("a Apple é chamada pelo nome, uma vez só", () => {
     saindoParaLoginExterno("apple");
     expect(recusaDoLoginExterno({ search: `?${FALHA}`, hash: "" })).toContain("ligue a Apple");

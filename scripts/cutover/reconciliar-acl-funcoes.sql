@@ -791,6 +791,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_referencia_externa_so_servidor() FROM PUB
 GRANT EXECUTE ON ROUTINE public.brizu_referencia_externa_so_servidor() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_registra_historico_status() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_registra_historico_status() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_registrar_codigo_do_servidor(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_registrar_codigo_do_servidor(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_registrar_contestacao(text,text,text,integer,text,timestamp with time zone,timestamp with time zone,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_registrar_contestacao(text,text,text,integer,text,timestamp with time zone,timestamp with time zone,timestamp with time zone) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_registrar_envio_do_aviso(uuid,text,jsonb,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -913,6 +915,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_sessao_da_comanda(uuid) FROM PUBLIC, anon
 GRANT EXECUTE ON ROUTINE public.brizu_sessao_da_comanda(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sessao_da_conferencia(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_sessao_da_conferencia(uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_sessao_em_recuperacao(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_sessao_em_recuperacao(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sessao_pela_equipe(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_sessao_pela_equipe(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sessao_por_chave(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;

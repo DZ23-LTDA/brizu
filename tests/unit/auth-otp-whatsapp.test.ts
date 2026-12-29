@@ -27,6 +27,7 @@ const m = vi.hoisted(() => ({
   links: [] as string[],
   pedidos: [] as { _segredo: string; _codigo_hash: string; _pedido: string }[],
   codigoGuardado: null as string | null,
+  recuperando: { data: null, error: null } as { data: unknown; error: unknown },
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -121,6 +122,7 @@ vi.mock("@/integrations/supabase/client.server", () => {
           m.chamadas.push("aparelho");
           return m.aparelhoNovo;
         }
+        if (nome === "brizu_sessao_em_recuperacao") return m.recuperando;
         if (nome === "brizu_registrar_link_do_servidor") {
           m.chamadas.push("registro-do-link");
           return m.registro;
@@ -187,6 +189,7 @@ beforeEach(() => {
   m.tabelas.length = 0;
   m.links.length = 0;
   m.codigoGuardado = null;
+  m.recuperando = { data: null, error: null };
 });
 
 describe("entrada por código do WhatsApp", () => {
@@ -199,6 +202,17 @@ describe("entrada por código do WhatsApp", () => {
 
   it("ATAQUE: o link sem registro contaria como e-mail provado: sem sessão (3577)", async () => {
     m.registro = { data: null, error: { code: "57014" } };
+    await expect(verificar()).resolves.toEqual({ ok: false, error: "falha ao criar sessão" });
+    expect(m.chamadas).not.toContain("sessao");
+  });
+
+  it("conta em recuperação: diz quando tentar; sem saber, não abre (3577)", async () => {
+    m.recuperando = { data: "sessao-dela", error: null };
+    await expect(verificar()).resolves.toEqual({
+      ok: false,
+      error: expect.stringContaining("recuperação de senha em andamento"),
+    });
+    m.recuperando = { data: null, error: { code: "57014" } };
     await expect(verificar()).resolves.toEqual({ ok: false, error: "falha ao criar sessão" });
     expect(m.chamadas).not.toContain("sessao");
   });

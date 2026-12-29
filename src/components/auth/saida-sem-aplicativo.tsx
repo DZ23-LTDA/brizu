@@ -27,7 +27,7 @@ function explicar(s: SaidaDoFator): { titulo: string; texto: string } {
     return {
       titulo: "A espera acabou",
       texto:
-        "Confirme o e-mail mais uma vez para entrar. O aplicativo antigo e os outros aparelhos saem da conta.",
+        "Confirme o e-mail mais uma vez para entrar e crie uma senha nova. O aplicativo antigo, a senha antiga e os outros aparelhos saem da conta.",
     };
   }
   if (s.pedido) {
@@ -39,7 +39,7 @@ function explicar(s: SaidaDoFator): { titulo: string; texto: string } {
   return {
     titulo: "Entrar sem o aplicativo",
     texto:
-      "Mandamos um código ao e-mail da conta. Depois dele, a conta espera 7 dias, para dar tempo de cancelar se não for você. No fim, você confirma o e-mail de novo e entra.",
+      "Mandamos um código ao e-mail da conta. Depois dele, a conta espera 7 dias, para dar tempo de cancelar se não for você. No fim, você confirma o e-mail de novo, entra e cria uma senha nova.",
   };
 }
 

@@ -14,10 +14,13 @@ const m = vi.hoisted(() => ({
   pedidosOtp: [] as unknown[],
   saidas: [] as Array<[string, string]>,
   avisos: [] as unknown[],
+  registros: [] as unknown[],
   emails: [] as Array<Record<string, unknown>>,
   emailOk: true,
   saidaFalha: false,
   registro: true,
+  codigo: { data: true, error: null } as { data: unknown; error: null | { code: string } },
+  conferidos: 0,
 }));
 
 vi.mock("@supabase/supabase-js", () => ({
@@ -30,7 +33,10 @@ vi.mock("@supabase/supabase-js", () => ({
           m.pedidosOtp.push(a);
           return { data: {}, error: m.otp.error };
         },
-        verifyOtp: async () => m.verificar,
+        verifyOtp: async () => {
+          m.conferidos += 1;
+          return m.verificar;
+        },
       },
     };
   },
@@ -43,6 +49,10 @@ vi.mock("@/lib/infra/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn(), 
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     rpc: async (nome: string, args: unknown) => {
+      if (nome === "brizu_registrar_codigo_do_servidor") {
+        m.registros.push([args, m.conferidos]);
+        return m.codigo;
+      }
       m.avisos.push([nome, args]);
       return { data: m.registro, error: null };
     },
@@ -77,6 +87,9 @@ beforeEach(() => {
   m.pedidosOtp = [];
   m.saidas = [];
   m.avisos = [];
+  m.registros = [];
+  m.codigo = { data: true, error: null };
+  m.conferidos = 0;
   m.emails = [];
   m.emailOk = true;
   m.saidaFalha = false;
@@ -110,6 +123,18 @@ describe("conferir o código", () => {
   it("código desta conta: vale, e a sessão criada pela conferência é encerrada", async () => {
     expect(await conferirCodigoDaPasskey("dona@exemplo.com.br", "123456", "user-1")).toBe("valido");
     expect(m.saidas).toEqual([["jwt-da-conferencia", "local"]]);
+  });
+
+  it("ATAQUE: sem registrar antes, a conferência tiraria a própria dona da conta (3577)", async () => {
+    await conferirCodigoDaPasskey("dona@exemplo.com.br", "123456", "user-1");
+    expect(m.registros).toEqual([[{ _user_id: "user-1", _codigo: "123456" }, 0]]);
+    m.codigo = { data: null, error: { code: "57014" } };
+    expect(await conferirCodigoDaPasskey("dona@exemplo.com.br", "123456", "user-1")).toBe("falha");
+    m.codigo = { data: false, error: null };
+    expect(await conferirCodigoDaPasskey("dona@exemplo.com.br", "000000", "user-1")).toBe(
+      "invalido",
+    );
+    expect(m.conferidos).toBe(1);
   });
 
   it("a sessão da conferência não vira aviso de aparelho novo", async () => {

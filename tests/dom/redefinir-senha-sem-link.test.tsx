@@ -13,7 +13,7 @@ const auth = vi.hoisted(() => ({
 }));
 
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (opcoes: unknown) => ({ options: opcoes }),
+  createFileRoute: () => (opcoes: object) => ({ options: opcoes, useSearch: () => ({}) }),
   useNavigate: () => () => {},
   Link: ({ children, to }: { children: ReactNode; to: string }) => <a href={to}>{children}</a>,
 }));

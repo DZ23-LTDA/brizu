@@ -319,7 +319,7 @@ descartável do ensaio.
   `ok: confirmação automática desligada; SAML e chaves de acesso do Auth desligados`,
   e o JWT em 600 s.
 - **Só no painel:** "Allow manual linking" (vínculo manual de identidades) DESLIGADO, que é o padrão. O Brizu não o usa, e ligado ele
-  deixaria uma sessão aberta juntar um Google à conta. O `settings` não o mostra: o script lista o item em "NÃO PROVADO".
+  deixaria uma sessão aberta juntar um Google à conta. **BLOQUEADOR** da espera de 30 segundos do item 1.202. O `settings` não o mostra: o script lista o item em "NÃO PROVADO".
 - **Chaves de acesso do próprio Auth DESLIGADAS** (Authentication > Passkeys). A chave de acesso do Brizu é outra; a do Auth abriria uma
   porta fora das travas do segundo fator (1.202).
 - **Se der diferente:** saída 1 é BLOQUEADOR: desligar a confirmação automática (ou as chaves de acesso do Auth)
@@ -4843,8 +4843,10 @@ conferiu o segundo fator há até 15 minutos, para uma mudança e um valor só. 
 - **Teste:** numa conta de teste com o código por e-mail, entre só com a senha, sem o código, e chame `PUT /auth/v1/user` com uma senha
   nova: tem de falhar, também logo depois de conferir o código em outro aparelho. Troque a senha pela tela, com o código: tem de passar.
 - **A cada versão nova do Auth:** repita `scripts/db/prova-segundo-fator-no-auth.sh`. Se ele passar a gravar a senha e os dados da pessoa em
-  duas transações, toda troca de senha dessas contas é recusada: ninguém invade, mas ninguém troca. Confira também o tempo máximo de um
-  pedido (`GOTRUE_API_MAX_REQUEST_DURATION`, 10 s de fábrica na 2.197): os 30 segundos do ponto abaixo têm de ser maiores que ele.
+  duas transações, toda troca de senha dessas contas é recusada: ninguém invade, mas ninguém troca.
+- **BLOQUEADORES da espera de 30 segundos** (ponto abaixo, e a do item 1.207): o tempo máximo de um pedido no Auth
+  (`GOTRUE_API_MAX_REQUEST_DURATION`, 10 s de fábrica na 2.197) tem de ser menor que ela, e "Allow manual linking" tem de estar DESLIGADO no
+  painel. Confira os dois antes de publicar e a cada versão nova do Auth.
 - **Nos 30 segundos depois do primeiro e-mail ou do resgate**, a senha, o telefone, o login externo e o aplicativo da conta não mudam. Sem
   isso, um pedido do invasor que já estava em andamento no Auth entrava logo depois e deixava a senha dele. A tela diz "Aguarde meio minuto
   e tente de novo.". Se o tempo máximo do Auth subir, aumente a espera em `private.brizu_acabou_de_concluir` antes.
@@ -4895,19 +4897,30 @@ sessão de suporte, que só lê, conseguia gravar assim. Agora a tabela não ent
 
 As tentativas do segundo fator eram contadas por conta, e a sessão que só passou pela senha também conta. Quem roubou a senha repetia os
 pedidos em laço: a dona não recebia o código, não o conferia nem usava o código de recuperação, e a senha vazada continuava valendo. Agora o
-limite conta por sessão e por IP e, por conta, em separado: a comum, a de quem abriu o link do próprio e-mail e a de quem entrou pelo Google
+limite conta por sessão e, por IP e por conta, em separado: a comum, a de quem abriu o link do próprio e-mail e a de quem entrou pelo Google
 ou pela Apple. Quem decide a origem é o banco, na hora em que o Auth aceita o link; o navegador não informa nada.
 
+A senha também deixava entrar e sair de todos os aparelhos em laço, e a sessão da dona caía antes do código. Agora, em conta com segundo
+fator, abrir o link do e-mail tira as outras sessões, e só outro link do e-mail abre a conta até ela criar a senha nova ou sair, por no
+máximo 30 minutos. E a saída de 7 dias tirava o fator e deixava valendo a senha roubada: agora a senha antiga cai junto.
+
 - **Ordem:** depois da 003572, no mesmo lote e na mesma janela do app. O app novo não entra sem ela: a entrada pelo WhatsApp, pela chave de
-  acesso e pelo suporte registra o link antes de usar.
+  acesso e pelo suporte registra o link antes de usar. **BLOQUEADOR:** o app antigo fica parado durante a migração. O link que ele gera não
+  tem registro: contaria como link do e-mail aberto e tiraria os outros aparelhos da conta.
 - **Antes:** o passo 207 do `pre-voo-migracoes.sql` diz `APROVADO`. Sem permissão de gatilho em `auth.users` ou `auth.sessions` a migração para
   sozinha e nada muda. Não contorne.
 - **Depois:** o passo 207 do `pos-voo-migracoes.sql` responde `ok`.
 - **Teste:** numa conta de teste com o código por e-mail, erre o código até a tela mandar para o e-mail. Peça "Esqueci minha senha", abra o link
-  e confira o código: tem de passar.
+  e confira o código: tem de passar. Antes de trocar a senha, entre em outro navegador com a antiga: a tela diz "Há uma recuperação de senha
+  em andamento nesta conta. Conclua por lá ou tente de novo em 30 minutos.". Troque a senha: a nova entra na hora nos dois.
 - **A cada versão nova do Auth:** repita
   `ENSAIO_AUTH_COM_ENVIO=1 ENSAIO_PROVA_COM_AUTH=scripts/db/prova-saida-da-dona-no-auth.sh sh scripts/db/ensaio-descartavel.sh`. Se ele passar a
-  criar a sessão em outra transação, a marca não sai, e a dona volta a dividir o limite com quem tem a senha.
+  criar a sessão em outra transação, a marca não sai, e a dona volta a dividir o limite com quem tem a senha. A prova também cobra o
+  resumo do código do e-mail e o texto da recusa: se mudarem, o código da saída de 7 dias e o da chave de acesso passam a "errado", e a tela
+  volta à frase geral.
+- **Limites do que o link faz:** entrar pelo link do e-mail em conta com segundo fator tira os outros aparelhos dela. Antivírus de e-mail que
+  abre o link sozinho gasta o link e segura as entradas por até 30 minutos. Quem tem a caixa de e-mail pode repetir isso. Nesse tempo também
+  esperam o Google, o WhatsApp, a chave de acesso e o suporte. Quem sai da conta nos primeiros 30 segundos espera o prazo.
 - **Fluxo do link:** o app usa o implícito, na web e no aplicativo. No PKCE a sessão nasce em outra transação e não ganha a marca: não ligue
   `flowType: "pkce"` sem refazer esta parte.
 - **ACL do corte:** `scripts/cutover/reconciliar-acl-funcoes.sql` já está regerado.

@@ -347,6 +347,8 @@ BEGIN
   UPDATE private.brizu_saidas_do_segundo_fator SET libera_em = now() WHERE user_id = v_cli;
   IF NOT public.brizu_concluir_saida_do_segundo_fator(v_cli, s_cli) THEN RAISE EXCEPTION 'passada a espera, não concluiu'; END IF;
   PERFORM pg_temp.quer('entrou', pg_temp.viva(v_cli, s_cli), 'true');
+  PERFORM pg_temp.quer('ATAQUE: a senha de quem a fez pedir', (SELECT 'senha=' || encrypted_password FROM auth.users WHERE id = v_cli), 'senha=');
+  PERFORM pg_temp.quer('até criar outra, só o e-mail abre a conta', public.brizu_sessao_em_recuperacao(v_cli)::text, s_cli::text);
   IF EXISTS (SELECT 1 FROM auth.sessions WHERE id = s_ladrao) OR EXISTS (SELECT 1 FROM auth.mfa_factors WHERE user_id = v_cli)
      OR EXISTS (SELECT 1 FROM private.brizu_saidas_do_segundo_fator WHERE user_id = v_cli) THEN
     RAISE EXCEPTION 'sobrou o aplicativo, o pedido ou o outro aparelho';

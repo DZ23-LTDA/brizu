@@ -447,6 +447,28 @@ describe("entrar sem o aplicativo (20261124003538)", () => {
   });
 });
 
+it("senha nova só se esta sessão recupera a conta e o fator já saiu (3577)", async () => {
+  const falta = () =>
+    (fator.faltaSenhaNova as unknown as (a: unknown) => unknown)({ context: ctx() });
+  m.rpc.brizu_segundo_fator_da_conta = { data: "nenhum" };
+  for (const [sessao, espera] of [
+    ["sessao-1", true],
+    ["outra", false],
+    [null, false],
+  ]) {
+    m.rpc.brizu_sessao_em_recuperacao = { data: sessao };
+    expect(await falta()).toBe(espera);
+  }
+  m.rpc.brizu_sessao_em_recuperacao = { data: "sessao-1" };
+  m.rpc.brizu_segundo_fator_da_conta = { data: "email" };
+  expect(await falta()).toBe(false);
+  m.rpc.brizu_sessao_em_recuperacao = { error: { code: "57014" } };
+  await expect(falta()).rejects.toThrow("Tente de novo");
+  expect((fator.faltaSenhaNova as unknown as { middlewares: unknown[] }).middlewares).toEqual([
+    "completa",
+  ]);
+});
+
 it("a recusa do banco vira a frase da tela", async () => {
   m.rpc.brizu_segundo_fator_da_conta = { data: "nenhum" };
   m.rpc.brizu_recusa_do_segundo_fator = { data: "email_nao_confirmado" };

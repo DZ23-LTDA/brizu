@@ -6,6 +6,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { montarTexto } from "@/lib/avisos/texto-de-aviso";
 import { AVISO_ENTRE_COM_EMAIL } from "@/lib/conta/email-verdadeiro";
 import { novoCodigo, resumoDoCodigo } from "@/lib/conta/codigo-com-segredo.server";
+import { AVISO_RECUPERACAO } from "@/lib/conta/erro-de-autenticacao";
 import { gerarLinkDoServidor } from "@/lib/conta/link-do-servidor.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { sendEmail } from "@/lib/email/send.server";
@@ -176,6 +177,7 @@ async function abrirSessaoDoWhatsapp(phone: string, email: string): Promise<Entr
 
   const link = await gerarLinkDoServidor(supabaseAdmin, email);
   if (!link) return SEM_SESSAO;
+  if (link === "recuperando") return { ok: false, error: AVISO_RECUPERACAO };
 
   // O código provou o número: grava a prova e liga a ficha ANTES de existir
   // sessão (na 1ª vez, o que outra pessoa tenha deixado na conta cai). Sem

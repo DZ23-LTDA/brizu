@@ -1,5 +1,6 @@
 #!/bin/sh
-# Item 1.207 no Auth de verdade: quem tem só a senha não tranca a dona fora, e quem adivinha o código continua barrado. Roda por
+# Item 1.207 no Auth de verdade: quem tem só a senha não tranca a dona fora nem derruba a sessão dela, e quem adivinha o código continua
+# barrado. Roda por
 #   ENSAIO_AUTH_COM_ENVIO=1 ENSAIO_PROVA_COM_AUTH=scripts/db/prova-saida-da-dona-no-auth.sh sh scripts/db/ensaio-descartavel.sh
 # Contas sintéticas; os e-mails ficam no servidor falso, dentro do contêiner que o ensaio apaga.
 # O login do Google não tem provedor aqui: a transação dele é repetida no banco com o usuário do Auth.
@@ -27,6 +28,7 @@ pelo_link() { # a sessão que o link do e-mail abre no navegador, no fluxo que o
   [ -n "$TOKEN" ] && SESSAO=$(claim "$TOKEN" session_id) || falha "o link não abriu a sessão"
 }
 
+IMPASSES=$(echo "select deadlocks from pg_stat_database where datname = 'postgres'" | db)
 echo "── de onde a sessão nasceu ──"
 criar senha; entrar; confere "senha: comum" "$(origem)" comum
 auth POST "/token?grant_type=refresh_token" "" "{\"refresh_token\":\"$RENOVA\"}"; sessao_aberta; confere "renovada: continua comum" "$(origem)" comum
@@ -106,6 +108,101 @@ confere "só a sessão dela ficou" "$(echo "select string_agg(id::text, ',') fro
 entrar; [ -z "$TOKEN" ] && ok "a senha vazada não entra mais" || falha "a senha vazada ainda entra"
 SENHA_DA_CONTA=Dela$SENHA; entrar; confere "a senha nova entra" "$CODIGO" 200
 
+echo "── o invasor entra e sai de todos os aparelhos em laço, e a dona recupera a conta ──"
+# <tokens que ele já tinha>: quatro entradas ao mesmo tempo, cada uma saindo de todos, e os tokens antigos tentando o mesmo
+invadir() {
+  docker exec "$BRIZU_DB_CONTAINER" sh -c 'rm -f /tmp/invasor-pare /tmp/invasor.txt'
+  docker exec -i -e EMAIL="$EMAIL" -e SENHA="$SENHA" -e TOKENS="$1" "$BRIZU_DB_CONTAINER" sh -s > /dev/null 2>&1 <<'DENTRO' &
+    sair() { curl -s -m 20 -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer $1" 'http://127.0.0.1:9999/logout?scope=global'; }
+    volta() { while [ ! -e /tmp/invasor-pare ]; do
+      t=$(curl -s -m 20 -H 'Content-Type: application/json' -d "{\"email\":\"$EMAIL\",\"password\":\"$SENHA\"}" 'http://127.0.0.1:9999/token?grant_type=password' | sed -n 's/.*"access_token":"\([^"]*\)".*/\1/p')
+      if [ -n "$t" ]; then echo "entrou e saiu $(sair "$t")"; else echo recusado; fi >> /tmp/invasor.txt
+    done; }
+    antigos() { while [ ! -e /tmp/invasor-pare ]; do for t in $TOKENS; do echo "antigo $(sair "$t")" >> /tmp/invasor.txt; done; done; }
+    for i in 1 2 3 4; do volta & done; antigos & wait
+DENTRO
+  INVASOR=$!; sleep 2
+}
+parar() { docker exec "$BRIZU_DB_CONTAINER" touch /tmp/invasor-pare; wait "$INVASOR"; INVASOR=""; docker exec "$BRIZU_DB_CONTAINER" sh -c 'sort /tmp/invasor.txt | uniq -c'; }
+com_invasor() { # <apelido>: conta com o código por e-mail, e ele com cinco sessões abertas
+  criar "$1"; entrar; codigo_por_email true; TOKENS=""
+  for i in 1 2 3 4 5; do entrar; TOKENS="$TOKENS $TOKEN"; done
+}
+codigo_do_email() { # o modelo de e-mail do ensaio só traz o link: acha os 6 números pelo resumo que o Auth guardou
+  echo "select lpad(n::text, 6, '0') from auth.users u, generate_series(0, 999999) n
+    where u.id = '$CONTA' and u.recovery_token = encode(sha224(convert_to(u.email || lpad(n::text, 6, '0'), 'UTF8')), 'hex')" | db
+}
+# o Auth manda um e-mail por minuto a cada conta
+passou_um_minuto() { echo "update auth.users set recovery_sent_at = now() - interval '2 minutes' where id = '$CONTA'" | db; }
+for vez in 1 2 3; do
+  com_invasor "laco-$vez"; invadir "$TOKENS"
+  auth POST /recover "" "{\"email\":\"$EMAIL\"}"; pelo_link
+  confere "volta $vez: ela pede o código" "$(porta pedir 10.0.0.9 482913)" enviar; sleep 2
+  confere "volta $vez: ela confere o código" "$(porta conferir 10.0.0.9 482913)" true
+  libera senha; sleep 2
+  auth PUT /user "$TOKEN" "{\"password\":\"Dela$SENHA\",\"data\":{\"brizu_liberacao\":\"$LIBERADO\"}}"
+  confere "volta $vez: ela troca a senha, sem repetir nada" "$CODIGO" 200; parar
+  entrar; confere "volta $vez: a senha vazada não entra" "$CODIGO" 400
+  SENHA_DA_CONTA=Dela$SENHA; entrar; confere "volta $vez: a nova entra na hora" "$CODIGO" 200
+done
+
+for vez in 1 2 3; do
+  criar "sete-dias-$vez"; TOKENS=""; for i in 1 2 3; do entrar; TOKENS="$TOKENS $TOKEN"; done
+  echo "insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, created_at, updated_at, secret)
+    values (gen_random_uuid(), '$CONTA', 'x', 'totp', 'verified', now() - interval '60 days', now(), 'x');
+    insert into private.brizu_saidas_do_segundo_fator (user_id, pedido_em, libera_em, fator_recente) values ('$CONTA', now() - interval '8 days', now() - interval '1 day', false)" | db
+  invadir "$TOKENS"; auth POST /recover "" "{\"email\":\"$EMAIL\"}"; pelo_link; DELA=$TOKEN
+  passou_um_minuto
+  auth POST /otp "" "{\"email\":\"$EMAIL\",\"create_user\":false}"; DIGITADO=$(codigo_do_email)
+  # src/lib/conta/passkeys-codigo.server.ts: registra, confere no Auth e encerra a sessão da conferência
+  confere "7 dias, volta $vez: o código certo é registrado" "$(echo "select public.brizu_registrar_codigo_do_servidor('$CONTA', '$DIGITADO')" | db)" t
+  auth POST /verify "" "{\"type\":\"email\",\"email\":\"$EMAIL\",\"token\":\"$DIGITADO\"}"; confere "7 dias, volta $vez: o Auth o aceita no meio da recuperação" "$CODIGO" 200
+  auth POST "/logout?scope=local" "$(campo access_token)" '{}'; confere "7 dias, volta $vez: a sessão da conferência sai" "$CODIGO" 204
+  confere "7 dias, volta $vez: ela conclui" "$(echo "select public.brizu_concluir_saida_do_segundo_fator('$CONTA', '$SESSAO')" | db)" t
+  sleep 2; parar; entrar; confere "7 dias, volta $vez: sem o fator, a senha vazada não entra" "$CODIGO" 400
+  auth PUT /user "$DELA" "{\"password\":\"Dela$SENHA\"}"; confere "7 dias, volta $vez: ela cria a senha nova" "$CODIGO" 200
+  SENHA_DA_CONTA=Dela$SENHA; entrar; confere "7 dias, volta $vez: e entra com ela" "$CODIGO" 200
+done
+
+echo "── a conta em recuperação, por quem mais entra ──"
+com_invasor janela; ANTES=$(echo "select count(*) from auth.sessions where user_id = '$CONTA'" | db)
+link_do_servidor() {
+  auth POST /admin/generate_link "$SERVICO" "{\"type\":\"magiclink\",\"email\":\"$EMAIL\"}"; LINK=$(campo hashed_token)
+  echo "select public.brizu_registrar_link_do_servidor('$LINK')" | db >/dev/null; auth POST /verify "" "{\"type\":\"magiclink\",\"token_hash\":\"$LINK\"}"
+}
+em_recuperacao() { echo "select public.brizu_sessao_em_recuperacao('$CONTA') is not null" | db; }
+link_do_servidor; confere "o link do servidor abre a sessão" "$CODIGO" 200
+confere "e não tira ninguém" "$(echo "select count(*) from auth.sessions where user_id = '$CONTA'" | db)" $((ANTES + 1))
+confere "nem começa uma recuperação" "$(em_recuperacao)" f; passou_um_minuto
+auth POST /recover "" "{\"email\":\"$EMAIL\"}"; pelo_link; DELA=$TOKEN
+confere "o link do e-mail começa" "$(em_recuperacao)" t
+confere "só a sessão dela ficou" "$(echo "select string_agg(id::text, ',') from auth.sessions where user_id = '$CONTA'" | db)" "$SESSAO"
+for t in $TOKENS; do auth POST "/logout?scope=global" "$t" '{}'; confere "o token antigo dele não sai de todos" "$CODIGO $(campo error_code)" "403 session_not_found"; done
+# com o cabeçalho que a biblioteca do app manda, sem o qual a resposta é outra. O texto está em src/lib/conta/erro-de-autenticacao.ts
+confere "com a senha certa, a recusa que a tela traduz" "$(docker exec "$BRIZU_DB_CONTAINER" curl -s -m 20 -H 'X-Supabase-Api-Version: 2024-01-01' -H 'Content-Type: application/json' \
+  -d "{\"email\":\"$EMAIL\",\"password\":\"$SENHA\"}" 'http://127.0.0.1:9999/token?grant_type=password')" '{"code":"unexpected_failure","message":"Database error granting user"}'
+auth POST "/token?grant_type=password" "" "{\"email\":\"$EMAIL\",\"password\":\"errada$SENHA\"}"
+confere "com a senha errada, a resposta de sempre" "$CODIGO $(campo error_code)" "400 invalid_credentials"
+link_do_servidor; confere "WhatsApp, chave e suporte também esperam" "$CODIGO" 500
+auth GET /user "$DELA" ''; confere "a sessão dela continua" "$CODIGO" 200
+echo "update private.brizu_sessoes_do_email set recupera_desde = now() - interval '30 minutes' where session_id = (select public.brizu_sessao_em_recuperacao('$CONTA'))" | db
+entrar; confere "quem desistiu entra depois do prazo" "$CODIGO" 200
+
+echo "── entradas normais ao mesmo tempo ──"
+com_invasor juntas
+SAIDAS=$(docker exec -i -e EMAIL="$EMAIL" -e SENHA="$SENHA" "$BRIZU_DB_CONTAINER" sh -s <<'DENTRO'
+  for i in $(seq 1 30); do curl -s -m 20 -o /dev/null -w '%{http_code}\n' -H 'Content-Type: application/json' -d "{\"email\":\"$EMAIL\",\"password\":\"$SENHA\"}" 'http://127.0.0.1:9999/token?grant_type=password' & done; wait
+DENTRO
+)
+confere "30 entradas da mesma conta: todas entram" "$(printf '%s\n' "$SAIDAS" | grep -c '^200$')" 30
+confere "sem impasse no banco" "$(echo "select deadlocks from pg_stat_database where datname = 'postgres'" | db)" "$IMPASSES"
+
+echo "── contraprova: sem o gatilho da recuperação, ele derruba a dona ──"
+echo "alter table auth.sessions disable trigger aa_brizu_recusar_entrada_na_recuperacao, disable trigger aa_brizu_segurar_sessao_da_recuperacao" | db
+com_invasor derrubada; invadir ""; auth POST /recover "" "{\"email\":\"$EMAIL\"}"; pelo_link; sleep 3
+auth GET /user "$TOKEN" ''; confere "contraprova: a sessão dela caiu" "$CODIGO $(campo error_code)" "403 session_not_found"; parar
+echo "alter table auth.sessions enable trigger aa_brizu_recusar_entrada_na_recuperacao, enable trigger aa_brizu_segurar_sessao_da_recuperacao" | db
+
 echo "── contraprova: sem a origem, o invasor tranca a dona ──"
 criar trancada; entrar; codigo_por_email true; entrar
 GUARDADA=$(echo "select pg_get_functiondef('private.brizu_origem_da_sessao(uuid,uuid)'::regprocedure)" | db)
@@ -136,6 +233,8 @@ confere "a sessão do e-mail também tem teto: 10 por sessão" "$(adivinhar "$SE
 confere "e a recusa dela não manda para o e-mail de novo" "$(porta conferir 10.9.9.9)" aguarde
 
 echo "── a marca morre com a sessão ──"
+# nos primeiros 30 segundos a saída não tira a sessão que recupera a conta (senão a saída do invasor, já em andamento, tiraria)
+echo "update private.brizu_sessoes_do_email set recupera_desde = now() - interval '31 seconds' where session_id = '$SESSAO'" | db
 auth POST "/logout?scope=local" "$TOKEN" '{}'; confere "ela sai" "$CODIGO" 204
 confere "a marca foi junto" "$(echo "select count(*) from private.brizu_sessoes_do_email where session_id = '$SESSAO'" | db)" 0
 

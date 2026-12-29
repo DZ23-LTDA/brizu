@@ -22,12 +22,17 @@ import { MENSAGEM_SENHA_VAZADA, senhaVazada } from "@/lib/conta/senha-vazada";
 
 export const Route = createFileRoute("/reset-password")({
   ssr: false,
+  // nova: o segundo fator saiu durante a recuperação da conta, e a senha antiga não serve mais
+  validateSearch: (busca: Record<string, unknown>): { nova?: true } => ({
+    nova: busca.nova ? true : undefined,
+  }),
   head: () => privatePageMeta("Redefinir senha — Brizu"),
   component: ResetPasswordPage,
 });
 
 function ResetPasswordPage() {
   const navigate = useNavigate();
+  const { nova } = Route.useSearch();
   const [ready, setReady] = useState(false);
   const [atual, setAtual] = useState("");
   // quem entrou com senha ou pelo Google prova que sabe a senha atual; quem confere é o Auth
@@ -85,7 +90,7 @@ function ResetPasswordPage() {
           setUserId(data.session.user?.id ?? null);
           const endereco = data.session.user?.email;
           setEmail(endereco && !endereco.endsWith("@dz23.local") ? endereco : null);
-          setPedeAtual(!entrouPorLinkOuCodigo(conteudoDoToken(data.session.access_token)));
+          setPedeAtual(!nova && !entrouPorLinkOuCodigo(conteudoDoToken(data.session.access_token)));
           setReady(true);
         })
         // sem conseguir ler a sessão, vale o que o evento disser; senão, o aviso do prazo
@@ -100,7 +105,7 @@ function ResetPasswordPage() {
       clearTimeout(prazo);
       parar?.();
     };
-  }, []);
+  }, [nova]);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -202,7 +207,9 @@ function ResetPasswordPage() {
         <Card className="p-8">
           <h1 className="text-2xl font-bold tracking-tight">Redefinir senha</h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Escolha uma senha forte para proteger sua conta.
+            {nova
+              ? "Para terminar, crie uma senha nova. Quem tiver a antiga não entra mais."
+              : "Escolha uma senha forte para proteger sua conta."}
           </p>
 
           {done ? (

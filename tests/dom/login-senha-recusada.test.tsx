@@ -65,8 +65,8 @@ vi.stubGlobal(
 
 const AVISO = /Confirmou o cadastro em outro aparelho/;
 
-async function tentarEntrar(code: string) {
-  auth.signInWithPassword.mockResolvedValueOnce({ data: {}, error: { code, message: code } });
+async function tentarEntrar(code: string, message = code) {
+  auth.signInWithPassword.mockResolvedValueOnce({ data: {}, error: { code, message } });
   const pessoa = userEvent.setup();
   render(<Pagina />);
   await pessoa.type(screen.getByLabelText("E-mail"), "ana@exemplo.test");
@@ -136,6 +136,16 @@ describe("login: senha recusada", () => {
     const pessoa = await tentarEntrar("invalid_credentials");
     await pessoa.type(screen.getByLabelText("Senha"), "x");
     expect(screen.queryByText(AVISO)).not.toBeNull();
+  });
+
+  it("conta em recuperação: diz o que houve e quando tentar, sem o texto do Auth (3577)", async () => {
+    await tentarEntrar("unexpected_failure", "Database error granting user");
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        "Há uma recuperação de senha em andamento nesta conta. Conclua por lá ou tente de novo em 30 minutos.",
+      ),
+    );
+    expect(screen.queryByText(AVISO)).toBeNull();
   });
 
   it("outro erro de login não mostra o aviso", async () => {

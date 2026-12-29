@@ -101,7 +101,9 @@ export async function enviarCodigoDaPasskey(
  * Confere o código com o GoTrue. Só vale se o código for desta conta (o
  * usuário devolvido é o mesmo de quem chama). "limite" = o GoTrue recusou por
  * excesso de tentativas (429); "invalido" = código errado, vencido, já usado
- * ou de outra conta; "falha" = o GoTrue não respondeu (5xx, rede). A sessão que a conferência cria é revogada na hora
+ * ou de outra conta; "falha" = o GoTrue ou o banco não respondeu (5xx, rede). O código certo é registrado antes: sem isso, a
+ * conferência contaria como link do e-mail aberto e tiraria da conta a própria pessoa que está digitando (20261124003577).
+ * A sessão que a conferência cria é revogada na hora
  * (signOut local = esta sessão; o JWT de acesso nunca sai do servidor e
  * expira sozinho).
  */
@@ -111,6 +113,18 @@ export async function conferirCodigoDaPasskey(
   userId: string,
 ): Promise<"valido" | "invalido" | "limite" | "falha"> {
   try {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const registro = await supabaseAdmin.rpc("brizu_registrar_codigo_do_servidor", {
+      _user_id: userId,
+      _codigo: codigo,
+    });
+    if (registro.error) {
+      logger.error("[passkeys] o código ficou sem registro e não foi usado", {
+        codigo: registro.error.code,
+      });
+      return "falha";
+    }
+    if (!registro.data) return "invalido";
     const { data, error } = await clienteDeAuthDescartavel().auth.verifyOtp({
       email,
       token: codigo,
@@ -124,7 +138,6 @@ export async function conferirCodigoDaPasskey(
     }
     if (error || !data.user) return "invalido";
     if (data.session?.access_token) {
-      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       // signOut do admin devolve { error } (não lança) quando o Auth recusa
       const saida = await supabaseAdmin.auth.admin
         .signOut(data.session.access_token, "local")

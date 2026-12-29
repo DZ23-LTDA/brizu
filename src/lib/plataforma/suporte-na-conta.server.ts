@@ -40,6 +40,9 @@ const MENSAGENS: Array<[string, string]> = [
 ];
 const NAO_ABRIU = "Não foi possível entrar na conta. Nenhum acesso ficou aberto. Tente de novo.";
 
+const RECUPERANDO =
+  "A pessoa está recuperando a senha agora. Nenhum acesso ficou aberto. Tente de novo em 30 minutos.";
+
 const mensagemDaRecusa = (causa: string | undefined) =>
   MENSAGENS.find(([codigo]) => causa?.includes(codigo))?.[1] ?? NAO_ABRIU;
 
@@ -76,9 +79,11 @@ export async function abrirSuporte(
       auth: { persistSession: false, autoRefreshToken: false },
     },
   ).auth;
+  let recuperando = false;
   try {
     const link = await gerarLinkDoServidor(admin, feito.email);
-    if (!link) throw new Error("sem link");
+    recuperando = link === "recuperando";
+    if (!link || link === "recuperando") throw new Error("sem link");
     const entrada = await auth.verifyOtp({ type: "magiclink", token_hash: link.token });
     const sessao = entrada.data.session;
     if (entrada.error || !sessao) throw new Error(entrada.error?.message ?? "sem sessão");
@@ -104,7 +109,7 @@ export async function abrirSuporte(
       _quem: pedido.ator,
     });
     if (aberto) logger.error("[suporte] registro ficou aberto até vencer", { suporte: feito.id });
-    throw new Error(NAO_ABRIU);
+    throw new Error(recuperando ? RECUPERANDO : NAO_ABRIU);
   }
 }
 

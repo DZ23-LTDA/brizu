@@ -17646,6 +17646,10 @@ export type Database = {
         Args: { _user_id: string; _email: string }
         Returns: string | null
       }
+      brizu_registrar_codigo_do_servidor: {
+        Args: { _codigo: string; _user_id: string }
+        Returns: boolean
+      }
       brizu_registrar_link_do_servidor: { Args: { _token: string }; Returns: boolean }
       brizu_tentativa_do_fator: {
         Args: { _user_id: string; _sessao: string; _acao: string; _ip: string }
@@ -17729,6 +17733,7 @@ export type Database = {
       brizu_link_do_resgate_enviado: { Args: { _id: string; _link_hash: string }; Returns: undefined }
       brizu_segundo_fator_pendente: { Args: never; Returns: boolean }
       brizu_segundo_fator_da_conta: { Args: { _user_id: string }; Returns: string }
+      brizu_sessao_em_recuperacao: { Args: { _user_id: string }; Returns: string | null }
       brizu_sessao_por_chave: { Args: { _user_id: string; _sessao: string }; Returns: boolean }
       brizu_pedir_codigo_do_segundo_fator: {
         Args: { _user_id: string; _sessao: string; _codigo_hash: string }

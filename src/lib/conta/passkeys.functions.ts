@@ -23,6 +23,7 @@ import type {
 } from "@simplewebauthn/server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { logger } from "@/lib/infra/logger";
+import { AVISO_RECUPERACAO } from "@/lib/conta/erro-de-autenticacao";
 import { configuracaoPasskey } from "@/lib/conta/passkeys-config";
 
 /**
@@ -615,6 +616,7 @@ export const finishPasskeyAuthentication = createServerFn({ method: "POST" })
     const { gerarLinkDoServidor } = await import("@/lib/conta/link-do-servidor.server");
     const link = await gerarLinkDoServidor(supabaseAdmin, u.user.email);
     if (!link) return { ok: false as const, error: MSG_LOGIN_INDISPONIVEL };
+    if (link === "recuperando") return { ok: false as const, error: AVISO_RECUPERACAO };
     // a sessão nasce aqui, e não no navegador: só o servidor sabe que ela veio de uma chave confirmada
     const { abrirSessaoDaChave } = await import("@/lib/conta/passkeys-codigo.server");
     const sessao = await abrirSessaoDaChave(link.token, passkey.user_id);

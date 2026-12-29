@@ -376,6 +376,17 @@ export const minhaSaidaDoFator = createServerFn({ method: "GET" })
   .middleware([requireSessaoNaEntrada])
   .handler(async ({ context }): Promise<SaidaDoFator> => saidaDaConta(context.userId));
 
+/** A conta foi aberta pelo link do e-mail, ou pela espera de 7 dias, e ficou sem o fator: falta trocar a senha, que outra pessoa pode ter. */
+export const faltaSenhaNova = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<boolean> => {
+    const { data, error } = await (
+      await admin()
+    ).rpc("brizu_sessao_em_recuperacao", { _user_id: context.userId });
+    if (error) throw new Error("Não foi possível conferir a conta. Tente de novo.");
+    return data === sessaoDe(context) && (await fatorDaConta(context.userId)) === "nenhum";
+  });
+
 /** O e-mail da conta, do Auth e não do token, e só o que recebe mensagem. */
 async function emailDaConta(userId: string): Promise<string | null> {
   const { temEmailVerdadeiro } = await import("@/lib/conta/email-verdadeiro");

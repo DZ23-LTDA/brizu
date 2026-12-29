@@ -10,6 +10,7 @@ const m = vi.hoisted(() => ({
   ligar: null as { message: string } | null,
   verificar: null as { message: string } | null,
   registra: true,
+  recuperando: null as string | null,
   email: true,
   textoDoEmail: "",
 }));
@@ -54,6 +55,7 @@ const admin = {
         ? { data: null, error: m.ligar }
         : { data: "2026-12-26T12:30:00Z", error: null };
     }
+    if (nome === "brizu_sessao_em_recuperacao") return { data: m.recuperando, error: null };
     if (nome === "brizu_registrar_link_do_servidor")
       return { data: m.registra, error: m.registra ? null : { code: "57014" } };
     return { data: true, error: null };
@@ -91,6 +93,7 @@ beforeEach(() => {
     ligar: null,
     verificar: null,
     registra: true,
+    recuperando: null,
     email: true,
   });
 });
@@ -100,6 +103,7 @@ describe("entrar na conta como suporte", () => {
     const r = await abrir();
     expect(m.passos).toEqual([
       "brizu_suporte_preparar",
+      "brizu_sessao_em_recuperacao",
       "brizu_registrar_link_do_servidor",
       "consumir:h",
       "brizu_suporte_ligar",
@@ -112,6 +116,17 @@ describe("entrar na conta como suporte", () => {
       avisada: true,
     });
     expect(JSON.stringify(r)).not.toContain("link.invalid");
+  });
+
+  it("a pessoa está recuperando a senha: não entra, fecha o registro e diz quando tentar (3577)", async () => {
+    m.recuperando = "sessao-dela";
+    await expect(abrir()).rejects.toThrow("Tente de novo em 30 minutos");
+    expect(m.passos).toEqual([
+      "brizu_suporte_preparar",
+      "brizu_sessao_em_recuperacao",
+      "sair:local",
+      "brizu_suporte_encerrar",
+    ]);
   });
 
   it("ATAQUE: recusada pelo banco, nenhuma sessão nasce", async () => {

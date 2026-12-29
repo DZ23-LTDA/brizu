@@ -27,6 +27,7 @@ delete from public.platform_audit_log where target_user_id = '$CONTA';
 delete from private.brizu_cadastro_prova_canal where user_id = '$CONTA';
 delete from private.brizu_cadastro_ligacao_pendente where user_id = '$CONTA';
 delete from auth.mfa_factors where user_id = '$CONTA';
+delete from private.brizu_sessoes_do_email where session_id = '$SESSAO';
 delete from auth.sessions where user_id = '$CONTA';
 delete from public.profiles where id = '$CONTA';
 delete from auth.users where id = '$CONTA';

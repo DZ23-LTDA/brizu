@@ -73,6 +73,11 @@ export const SH_PERMITIDOS = new Map([
     "tests/sql/conclusao-do-email-concorrencia.sh",
     "ok: a senha que já estava em andamento é recusada depois do primeiro e-mail e do resgate",
   ],
+  // a entrada com a senha roubada no instante em que a dona abre o link do e-mail (20261124003577)
+  [
+    "tests/sql/recuperacao-pelo-email-concorrencia.sh",
+    "ok: a entrada com a senha no instante do link do e-mail não fica na conta, nas duas ordens",
+  ],
   // o pedido para entrar sem o aplicativo, e a senha, o e-mail ou o telefone no mesmo instante (20261124003538)
   [
     "tests/sql/saida-do-fator-concorrencia.sh",

@@ -10,6 +10,7 @@ import { toast } from "sonner";
 
 import { ConfirmarSegundoFator } from "@/components/auth/confirmar-segundo-fator";
 import { CodigosDeRecuperacao } from "@/components/conta/codigos-de-recuperacao";
+import { useExigirSenhaNova } from "@/hooks/use-exigir-senha-nova";
 import { LigarLoginExterno } from "@/components/conta/ligar-login-externo";
 import {
   AlertDialog,
@@ -72,6 +73,7 @@ function Cartao() {
   const pedir = useServerFn(pedirCodigoDoSegundoFator);
   const ligar = useServerFn(ligarCodigoPorEmail);
   const desligarEmail = useServerFn(desligarCodigoPorEmail);
+  const exigirSenhaNova = useExigirSenhaNova();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const tituloId = useId();
@@ -162,6 +164,7 @@ function Cartao() {
         }
       }
       toast.success("Segundo fator desligado.");
+      if (await exigirSenhaNova()) return;
       await carregar();
     });
 

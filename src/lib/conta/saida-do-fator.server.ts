@@ -32,7 +32,7 @@ export function textoDaSaida(p: PassoDaSaida): { titulo: string; texto: string }
   return {
     titulo: "O aplicativo autenticador saiu da sua conta",
     texto:
-      "A espera de 7 dias terminou, e a sua conta do Brizu abriu sem o aplicativo autenticador. Os outros aparelhos saíram. Se não foi você, fale com o Brizu agora.",
+      "A espera de 7 dias terminou, e a sua conta do Brizu abriu sem o aplicativo autenticador. A senha antiga não vale mais, e os outros aparelhos saíram. Se não foi você, fale com o Brizu agora.",
   };
 }
 

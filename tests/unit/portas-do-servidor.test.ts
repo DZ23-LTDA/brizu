@@ -189,6 +189,7 @@ const CHAVE_SEM_LOJA_NEM_PAPEL: Record<string, string> = {
     "conta/trocar-telefone.functions.ts#numeroServeParaTroca":
       "só a conta da sessão; limite por conta e por IP, contado no banco",
     "conta/segundo-fator.functions.ts#situacaoDaEntrada": "só a conta da sessão",
+    "conta/segundo-fator.functions.ts#faltaSenhaNova": "só a conta da sessão",
     "conta/segundo-fator.functions.ts#minhaSaidaDoFator": "só a conta da sessão",
     "conta/segundo-fator.functions.ts#pedirCodigoDaSaida":
       "só a conta da sessão; o código vai para o e-mail dela; limite por conta",

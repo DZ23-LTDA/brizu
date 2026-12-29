@@ -107,8 +107,8 @@ function avisoDaSaidaDoFator(dados: unknown): TextoDeAviso | null {
     return montarTexto(
       "O aplicativo autenticador saiu da sua conta",
       [
-        "A espera de 7 dias terminou, e a sua conta do Brizu abriu sem o aplicativo autenticador. Os outros aparelhos saíram.",
-        "Se foi você, ligue um aplicativo novo em Perfil e guarde os códigos de recuperação.",
+        "A espera de 7 dias terminou, e a sua conta do Brizu abriu sem o aplicativo autenticador. A senha antiga não vale mais, e os outros aparelhos saíram.",
+        "Se foi você, crie uma senha nova na tela que abriu, ligue um aplicativo novo em Perfil e guarde os códigos de recuperação.",
         "Se não foi você, fale com o Brizu agora.",
       ],
       `${PUBLIC_APP_URL}/contato`,

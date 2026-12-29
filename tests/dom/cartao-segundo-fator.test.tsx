@@ -20,6 +20,7 @@ const m = vi.hoisted(() => ({
   entrarCom: vi.fn(),
   signOut: vi.fn(async () => ({})),
   navegar: vi.fn(),
+  exigirSenhaNova: vi.fn(async () => false),
   usuario: null as unknown,
 }));
 vi.mock("@tanstack/react-router", () => ({
@@ -63,6 +64,7 @@ vi.mock("@/hooks/use-passkey", () => ({
   usePasskey: () => ({ register: vi.fn() }),
   usePasskeySupport: () => ({ supported: true, platform: true }),
 }));
+vi.mock("@/hooks/use-exigir-senha-nova", () => ({ useExigirSenhaNova: () => m.exigirSenhaNova }));
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: m.usuario }) }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -142,6 +144,18 @@ describe("cartão Segundo fator", () => {
     expect(within(lista).getAllByRole("listitem")).toHaveLength(2);
     clicar("Já guardei");
     await waitFor(() => expect(screen.queryByText("AAAA-BBBB-CCCC")).toBeNull());
+  });
+
+  it("ATAQUE: tirou o fator no meio da recuperação: só segue com a senha nova (3577)", async () => {
+    m.meu.mockResolvedValue({ fator: "aplicativo", codigosRestantes: 3 });
+    m.unenroll.mockResolvedValue({ error: null });
+    m.exigirSenhaNova.mockResolvedValueOnce(true);
+    render(<CartaoSegundoFator />);
+    fireEvent.click(await screen.findByRole("button", { name: "Desligar" }));
+    const caixa = await screen.findByRole("alertdialog");
+    fireEvent.click(within(caixa).getByRole("button", { name: "Desligar" }));
+    await waitFor(() => expect(m.exigirSenhaNova).toHaveBeenCalledTimes(1));
+    expect(m.meu).toHaveBeenCalledTimes(1);
   });
 
   it("desligar pede confirmação; o aplicativo de sessão sem código manda entrar de novo", async () => {
