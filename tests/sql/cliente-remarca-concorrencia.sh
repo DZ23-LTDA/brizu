@@ -37,6 +37,7 @@ apagar_sobras() {
   apagar_e_conferir "delete from public.appointment_status_history where shop_id in $LOJA_SQL;
     delete from public.appointments where shop_id in $LOJA_SQL;
     delete from public.clients where shop_id in $LOJA_SQL;
+    delete from public.platform_audit_log where target_user_id='$DONO' and target_shop_id in $LOJA_SQL;
     delete from public.shops where slug='$SLUG' and owner_id='$DONO';
     delete from auth.users where (id='$DONO' and email='$EMAIL'
         and not exists (select 1 from public.shops s where s.owner_id = auth.users.id))
