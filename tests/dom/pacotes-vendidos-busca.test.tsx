@@ -28,8 +28,17 @@ vi.mock("@/hooks/use-active-shop", () => ({
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock("@/lib/financeiro/packages.functions", () => ({
   listClientPackages: () => Promise.resolve([]),
-  listShopPackages: () =>
-    Promise.resolve([{ id: "pkg-1", name: "10 cortes", total_sessions: 10, price_cents: 50000 }]),
+  lerVendaDePacotes: () =>
+    Promise.resolve({
+      recepcao_vende: true,
+      pode_mudar: false,
+      pode_vender: true,
+      preco_livre: true,
+      pacotes: [
+        { id: "pkg-1", name: "10 cortes", total_sessions: 10, price_cents: 50000, a_venda: true },
+      ],
+    }),
+  definirRecepcaoVendePacote: vi.fn(),
   purchaseClientPackage: (a: unknown) => mundo.purchase(a),
   consumePackageSession: vi.fn(),
   listSessionOptions: vi.fn(),

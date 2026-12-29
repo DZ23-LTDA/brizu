@@ -12595,6 +12595,7 @@ export type Database = {
           ramos: string[]
           ramos_a_confirmar: boolean
           rating: number | null
+          recepcao_vende_pacote: boolean
           seo_indexable: boolean
           slug: string
           source: string | null
@@ -12687,6 +12688,7 @@ export type Database = {
           ramos: string[]
           ramos_a_confirmar?: boolean
           rating?: number | null
+          recepcao_vende_pacote?: boolean
           seo_indexable?: boolean
           slug: string
           source?: string | null
@@ -12778,6 +12780,7 @@ export type Database = {
           ramos?: string[]
           ramos_a_confirmar?: boolean
           rating?: number | null
+          recepcao_vende_pacote?: boolean
           seo_indexable?: boolean
           slug?: string
           source?: string | null
@@ -17929,6 +17932,11 @@ export type Database = {
         }
         Returns: Json
       }
+      brizu_definir_recepcao_vende_pacote: {
+        Args: { _ligada: boolean; _shop_id: string }
+        Returns: boolean
+      }
+      brizu_venda_de_pacotes: { Args: { _shop_id: string }; Returns: Json }
       brizu_whatsapp_de_quem_administra: { Args: { _fone: string }; Returns: boolean }
       brizu_avisos_a_enviar: { Args: { _limite: number }; Returns: Json }
       brizu_reconhecer_aparelho: { Args: { _segredo: string }; Returns: undefined }

@@ -319,7 +319,6 @@ describe("matriz de papéis", () => {
     const telas = matriz.acoes.filter((x) => x.rota);
     // piso: tirar a rota de uma ação não pode calar a comparação dela
     expect(telas.map((x) => x.acao).sort()).toEqual([
-      "cancelar_pacote_vendido",
       "editar_catalogo_de_pacotes",
       "fechar_caixa",
       "incluir_e_receber_no_clube",

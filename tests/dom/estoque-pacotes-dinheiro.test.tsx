@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { VendaDePacotes } from "@/lib/financeiro/packages.functions";
 
 // Estoque (preço e custo) e pacotes vendidos (preço pago): dinheiro lido só com inteiros.
 // Antes, o estoque lia "1.234" (sem vírgula) como 1,234 → R$ 1,23, e Math.round(1.005 * 100)
@@ -17,7 +18,26 @@ const mocks = vi.hoisted(() => ({
   sucesso: vi.fn(),
   loja: { id: "shop-a", timezone: "America/Sao_Paulo" },
   vendidos: [] as unknown[],
+  venda: {} as VendaDePacotes,
+  definirRecepcao: vi.fn(),
 }));
+const VENDA_DA_GESTAO: VendaDePacotes = {
+  recepcao_vende: true,
+  pode_mudar: false,
+  pode_vender: true,
+  preco_livre: true,
+  pacotes: [
+    {
+      id: "pkg-1",
+      name: "10 cortes",
+      price_cents: 50000,
+      validity_days: null,
+      total_sessions: 10,
+      service_ids: [],
+      a_venda: true,
+    },
+  ],
+};
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: { component: () => ReactNode }) => {
@@ -53,8 +73,8 @@ vi.mock("@/lib/loja/inventory-core.functions", () => ({
 }));
 vi.mock("@/lib/financeiro/packages.functions", () => ({
   listClientPackages: () => Promise.resolve(mocks.vendidos),
-  listShopPackages: () =>
-    Promise.resolve([{ id: "pkg-1", name: "10 cortes", total_sessions: 10, price_cents: 50000 }]),
+  lerVendaDePacotes: () => Promise.resolve(mocks.venda),
+  definirRecepcaoVendePacote: (arg: unknown) => mocks.definirRecepcao(arg),
   purchaseClientPackage: (arg: unknown) => mocks.purchase(arg),
   consumePackageSession: (arg: unknown) => mocks.consume(arg),
   listSessionOptions: () => mocks.opcoes(),
@@ -147,6 +167,8 @@ beforeEach(() => {
   mocks.erro.mockReset();
   mocks.sucesso.mockReset();
   mocks.vendidos = [];
+  mocks.venda = VENDA_DA_GESTAO;
+  mocks.definirRecepcao.mockReset().mockResolvedValue({ ok: true });
 });
 afterEach(() => {
   cleanup();
@@ -482,9 +504,14 @@ describe("Pacotes vendidos: preço pago", () => {
 describe("Pacotes vendidos: a lista", () => {
   it("'Usar sessão' abre a pergunta e não gasta nada; sem valor registrado, diz que não gera comissão", async () => {
     mocks.opcoes.mockResolvedValue({ profissionais: [], servicos: [] });
+    mocks.venda = {
+      ...VENDA_DA_GESTAO,
+      pacotes: [{ ...VENDA_DA_GESTAO.pacotes[0]!, id: "pkg-5", name: "5 cortes", a_venda: false }],
+    };
     mocks.vendidos = [
       {
         id: "cp-1",
+        package_id: "pkg-5",
         status: "active",
         total_sessions: 5,
         sessions_used: 0,
@@ -492,7 +519,6 @@ describe("Pacotes vendidos: a lista", () => {
         purchased_at: "2026-12-01T12:00:00Z",
         expires_at: null,
         clients: { name: "Ana" },
-        service_packages: { name: "5 cortes", service_ids: [] },
       },
     ];
     render(<PacotesVendidos />);
@@ -515,7 +541,7 @@ describe("Pacotes vendidos: a lista", () => {
         purchased_at: "2026-12-02T03:30:00Z",
         expires_at: "2027-01-01T03:30:00Z",
         clients: { name: "Ana" },
-        service_packages: { name: "10 cortes" },
+        package_id: "pkg-1",
       },
     ];
     try {
@@ -525,5 +551,103 @@ describe("Pacotes vendidos: a lista", () => {
       mocks.loja = { id: "shop-a", timezone: "America/Sao_Paulo" };
       mocks.vendidos = [];
     }
+  });
+});
+
+describe("Pacotes vendidos: a recepção", () => {
+  const RECEPCAO: VendaDePacotes = {
+    ...VENDA_DA_GESTAO,
+    preco_livre: false,
+    pacotes: [
+      ...VENDA_DA_GESTAO.pacotes,
+      { ...VENDA_DA_GESTAO.pacotes[0]!, id: "pkg-0", name: "Cortesia", a_venda: false },
+    ],
+  };
+  const vendido = {
+    id: "cp-1",
+    package_id: "pkg-0",
+    status: "active",
+    total_sessions: 5,
+    sessions_used: 0,
+    price_paid_cents: 5000,
+    purchased_at: "2026-12-01T12:00:00Z",
+    expires_at: null,
+    clients: { name: "Ana" },
+  };
+  const abrirVenda = async () => {
+    fireEvent.click(await screen.findByRole("button", { name: /vender pacote/i }));
+    const dialogo = await screen.findByRole("dialog");
+    fireEvent.click(await within(dialogo).findByText("Ana"));
+    const [pacote, forma] = within(dialogo)
+      .getAllByRole("combobox")
+      .filter((c) => c.tagName === "SELECT") as HTMLSelectElement[];
+    fireEvent.change(pacote!, { target: { value: "pkg-1" } });
+    fireEvent.change(forma!, { target: { value: "pix" } });
+    return { dialogo, pacote: pacote! };
+  };
+
+  it("vende pelo preço que a tela mostrou, sem campo de preço e sem a cortesia na lista", async () => {
+    mocks.venda = RECEPCAO;
+    render(<PacotesVendidos />);
+    const { dialogo, pacote } = await abrirVenda();
+    expect(within(dialogo).queryByLabelText(/preço pago/i)).toBeNull();
+    expect(dialogo).toHaveTextContent(/Valor da venda: R\$\s?500,00/);
+    expect([...pacote.options].map((o) => o.value)).toEqual(["", "pkg-1"]);
+    fireEvent.click(within(dialogo).getByRole("button", { name: /confirmar venda/i }));
+    await waitFor(() => expect(mocks.purchase).toHaveBeenCalledTimes(1));
+    expect(mocks.purchase.mock.calls[0]![0].data.pricePaidCents).toBe(50000);
+  });
+
+  it("o preço mudou no meio: a venda fica aberta e mostra o valor novo", async () => {
+    mocks.venda = RECEPCAO;
+    render(<PacotesVendidos />);
+    const { dialogo } = await abrirVenda();
+    mocks.venda = {
+      ...RECEPCAO,
+      pacotes: [{ ...VENDA_DA_GESTAO.pacotes[0]!, price_cents: 60000 }],
+    };
+    mocks.purchase.mockRejectedValueOnce(new Error("O preço deste pacote mudou."));
+    fireEvent.click(within(dialogo).getByRole("button", { name: /confirmar venda/i }));
+    await waitFor(() =>
+      expect(screen.getByRole("dialog")).toHaveTextContent(/Valor da venda: R\$\s?600,00/),
+    );
+    expect(mocks.sucesso).not.toHaveBeenCalled();
+  });
+
+  it("usa sessão, com o nome do pacote, mas não cancela nem muda a chave", async () => {
+    mocks.venda = RECEPCAO;
+    mocks.vendidos = [vendido];
+    render(<PacotesVendidos />);
+    expect(await screen.findByText("Cortesia")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Usar sessão" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Cancelar" })).toBeNull();
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.getByText(/peça a quem é responsável/)).toBeInTheDocument();
+  });
+
+  it("com a chave desligada não aparece Vender pacote", async () => {
+    mocks.venda = { ...RECEPCAO, recepcao_vende: false, pode_vender: false };
+    mocks.vendidos = [vendido];
+    render(<PacotesVendidos />);
+    await screen.findByText("Cortesia");
+    expect(screen.queryByRole("button", { name: /vender pacote/i })).toBeNull();
+  });
+
+  it("a dona desliga; se falhar, a chave fica como estava e o erro é dito", async () => {
+    mocks.venda = { ...VENDA_DA_GESTAO, pode_mudar: true };
+    mocks.definirRecepcao.mockRejectedValueOnce(new Error("Tente de novo."));
+    render(<PacotesVendidos />);
+    const chave = await screen.findByRole("switch");
+    fireEvent.click(chave);
+    await waitFor(() => expect(mocks.erro).toHaveBeenCalled());
+    expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "true");
+    mocks.venda = { ...mocks.venda, recepcao_vende: false };
+    fireEvent.click(screen.getByRole("switch"));
+    await waitFor(() =>
+      expect(screen.getByRole("switch")).toHaveAttribute("aria-checked", "false"),
+    );
+    expect(mocks.definirRecepcao).toHaveBeenLastCalledWith({
+      data: { shopId: "shop-a", ligada: false },
+    });
   });
 });

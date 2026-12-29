@@ -450,6 +450,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_definir_meta(uuid,uuid,date,integer,integ
 GRANT EXECUTE ON ROUTINE public.brizu_definir_meta(uuid,uuid,date,integer,integer) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_definir_meu_consentimento(uuid,boolean,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_definir_meu_consentimento(uuid,boolean,text) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_definir_recepcao_vende_pacote(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_definir_recepcao_vende_pacote(uuid,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_denuncia_agir(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_denuncia_agir(uuid,text,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_denunciar_perfil(text,text,text,text,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -1138,6 +1140,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_uso_das_licencas(timestamp with time zone
 GRANT EXECUTE ON ROUTINE public.brizu_uso_das_licencas(timestamp with time zone) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_valor_da_falta(numeric,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_valor_da_falta(numeric,integer) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_venda_de_pacotes(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_venda_de_pacotes(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_venda_online_liberada(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_venda_online_liberada(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_vender_pacote(uuid,uuid,uuid,text,uuid,integer,jsonb) FROM PUBLIC, anon, authenticated, service_role;

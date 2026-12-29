@@ -10,20 +10,55 @@ import {
 } from "@/lib/financeiro/metodo-pagamento";
 import type { MeuPacote } from "@/lib/cliente/meus-pacotes";
 
-export const listShopPackages = createServerFn({ method: "POST" })
+export type PacoteDoCatalogo = {
+  id: string;
+  name: string;
+  price_cents: number;
+  validity_days: number | null;
+  total_sessions: number;
+  service_ids: string[];
+  /** quem pediu pode vender este: está no catálogo e, para a recepção, tem preço */
+  a_venda: boolean;
+};
+export type VendaDePacotes = {
+  recepcao_vende: boolean;
+  pode_mudar: boolean;
+  pode_vender: boolean;
+  preco_livre: boolean;
+  pacotes: PacoteDoCatalogo[];
+};
+
+/** O catálogo e o que quem está na tela pode fazer (brizu_venda_de_pacotes, migração 20261124003475). */
+export const lerVendaDePacotes = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
-  .handler(async ({ data, context }) => {
-    const { data: rows, error } = await context.supabase
-      .from("service_packages")
-      .select(
-        "id, name, description, price_cents, validity_days, total_sessions, service_ids, active",
-      )
-      .eq("shop_id", data.shopId)
-      .eq("active", true)
-      .order("name", { ascending: true });
+  .handler(async ({ data, context }): Promise<VendaDePacotes> => {
+    const { data: venda, error } = await context.supabase.rpc("brizu_venda_de_pacotes", {
+      _shop_id: data.shopId,
+    });
     if (error) throw error;
-    return rows ?? [];
+    return venda as unknown as VendaDePacotes;
+  });
+
+/** Só a dona e a sócia. */
+export const definirRecepcaoVendePacote = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { shopId: string; ligada: boolean }) =>
+    z.object({ shopId: z.string().uuid(), ligada: z.boolean() }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { error } = await context.supabase.rpc("brizu_definir_recepcao_vende_pacote", {
+      _shop_id: data.shopId,
+      _ligada: data.ligada,
+    });
+    if (error) {
+      throw new Error(
+        error.message.includes("shop_read_only")
+          ? AVISO_CONTA_SO_LEITURA
+          : "Não foi possível mudar quem vende pacotes. Tente de novo.",
+      );
+    }
+    return { ok: true as const };
   });
 
 export const listClientPackages = createServerFn({ method: "POST" })
@@ -41,7 +76,7 @@ export const listClientPackages = createServerFn({ method: "POST" })
     let q = context.supabase
       .from("client_packages")
       .select(
-        "id, shop_id, client_id, package_id, total_sessions, sessions_used, purchased_at, expires_at, status, price_paid_cents, service_packages(name, service_ids), clients(name)",
+        "id, shop_id, client_id, package_id, total_sessions, sessions_used, purchased_at, expires_at, status, price_paid_cents, clients(name)",
       )
       .eq("shop_id", data.shopId)
       .order("purchased_at", { ascending: false });
@@ -113,7 +148,8 @@ export const purchaseClientPackage = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     /*
      * A venda e a receita numa transação só (brizu_vender_pacote, migração
-     * 20261124003157): só a gestão vende, a receita leva a forma de pagamento,
+     * 20261124003157): a gestão vende e, com a chave ligada, a recepção pelo
+     * preço do catálogo (20261124003475); a receita leva a forma de pagamento,
      * quem vendeu e o dia da loja, e o mesmo pedidoId não vende duas vezes.
      */
     const { data: rows, error } = await context.supabase.rpc("brizu_vender_pacote", {
@@ -150,7 +186,13 @@ export const purchaseClientPackage = createServerFn({ method: "POST" })
 export function mensagemDaVendaDePacote(code: string): string {
   switch (code) {
     case "forbidden":
-      return "Só a dona ou a gerência pode vender pacote.";
+      return "Seu acesso não permite vender pacote.";
+    case "recepcao_nao_vende":
+      return "Neste estabelecimento, quem vende pacote é a gestão.";
+    case "preco_so_da_gestao":
+      return "O preço deste pacote mudou. Confira o valor novo e confirme de novo.";
+    case "cortesia_so_da_gestao":
+      return "Pacote sem preço é cortesia. Peça a quem é responsável.";
     case "read_only":
       return "O estabelecimento está em modo leitura (plano vencido): não dá para vender agora.";
     case "caixa_fechado":

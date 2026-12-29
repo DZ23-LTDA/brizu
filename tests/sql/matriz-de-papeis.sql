@@ -45,7 +45,7 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('ver_preco_de_outro_dia', 11, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
     ('ver_preco_de_hoje', 11, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
     ('ler_eventos_de_falta', 12, ARRAY['dona', 'dona_socia']),
-    ('vender_pacote', 13, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
+    ('vender_pacote', 13, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
     ('cancelar_pacote_vendido', 13, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
     ('alterar_sessoes_usadas_direto', 13, ARRAY[]::text[]),
     ('apagar_pacote_vendido', 13, ARRAY[]::text[]),
@@ -175,7 +175,7 @@ BEGIN
   INSERT INTO public.barber_no_show_events (shop_id, appointment_id, scheduled_at, client_id, professional_id, charge_status)
   VALUES (v_loja, v_ontem, v_ini - interval '3 days' + interval '10 hours', v_cli, v_ficha_colega, 'pending');
   -- catálogo e pacote vendido
-  INSERT INTO public.service_packages (shop_id, name) VALUES (v_loja, 'Pacote Prova') RETURNING id INTO v_pacote;
+  INSERT INTO public.service_packages (shop_id, name, price_cents) VALUES (v_loja, 'Pacote Prova', 20000) RETURNING id INTO v_pacote;
   INSERT INTO public.client_packages (shop_id, client_id, package_id, total_sessions)
   VALUES (v_loja, v_cli, v_pacote, 5) RETURNING id INTO v_vendido;
   -- caixa aberto: abertura 1000, venda em dinheiro 500, suprimento 200 = esperado
@@ -756,7 +756,7 @@ BEGIN
     BEGIN
       SELECT v.client_package_id INTO novo
         FROM public.brizu_vender_pacote(pg_temp.id('loja'), pg_temp.id('cliente'), pg_temp.id('pacote'),
-                                        'pix', gen_random_uuid(), 0) AS v;
+                                        'pix', gen_random_uuid(), 20000) AS v;
       SELECT count(*) INTO n FROM public.client_packages WHERE id = novo AND status = 'active';
       IF novo IS NOT NULL AND n IS DISTINCT FROM 1 THEN
         RAISE EXCEPTION 'FALHOU: a venda do pacote não ficou gravada como ativa';

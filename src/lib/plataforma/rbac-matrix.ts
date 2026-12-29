@@ -53,6 +53,8 @@ const RECEPTION_ALLOWED = new Set<string>([
   "/admin/preferencias",
   // Prefixo, não rota: libera /admin/checkin-qr/$appointmentId
   "/admin/checkin-qr",
+  // vende pelo preço do catálogo, com a chave da dona, e usa sessão; não cancela (20261124003475, item 1.215)
+  "/admin/pacotes-vendidos",
   // /admin/sofia/$threadId (a conversa da Sofia) saiu daqui em 17/12/2026 (I1, decisão do
   // orquestrador): fechada até o I1 fechar; ver src/lib/sofia/sofia-telas-internas.ts.
 ]);

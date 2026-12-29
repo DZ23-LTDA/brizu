@@ -128,17 +128,33 @@ describe("matriz de acesso das rotas do admin", () => {
     }
   });
 
-  // Decisões anteriores: Metas só da dona e da sócia (26/12/2026) no commit 9e9b65375; R59 item 15 (24/12/2026, Comissões e Relatórios só da dona) no commit 8a7ee8a8; I1 F2 (17/12/2026, a recepção perde a conversa da Sofia no painel) no
-  // commit 6a28af03; LGPD fase 2 (15/12/2026) no 87b2f1d1; recepção (02/12/2026) no a3b3ae7.
-  it("Clube de assinatura (27/12/2026): a recepção abre Clubes, e mais nada", () => {
+  // Decisões anteriores: Metas (26/12/2026, só da dona e da sócia) no commit 9e9b65375; R59 item 15 (24/12/2026, Comissões e Relatórios
+  // só da dona) no 8a7ee8a8; I1 F2 (17/12/2026, a recepção perde a conversa da Sofia no painel) no 6a28af03; LGPD fase 2
+  // (15/12/2026) no 87b2f1d1; recepção (02/12/2026) no a3b3ae7.
+  it("Clube de assinatura e Pacotes vendidos (27/12/2026): abrem para a recepção, e mais nada", () => {
     expect(ARQUIVO.origem.mudancas).toEqual([
       { rota: "/admin/clubes", papel: "reception", antes: "->/admin", depois: "ok" },
+      { rota: "/admin/pacotes-vendidos", papel: "reception", antes: "->/admin", depois: "ok" },
     ]);
-    expect(FOTO["/admin/clubes"]).toMatchObject({
+    for (const { rota } of ARQUIVO.origem.mudancas) {
+      expect(FOTO[rota], rota).toMatchObject({
+        owner: "ok",
+        admin: "ok",
+        manager: "ok",
+        reception: "ok",
+        professional: "->/app",
+      });
+    }
+  });
+
+  // a mesma régua de Comissões, sem precisar da lista de mudanças
+  it("Metas da equipe continua só da dona e da sócia", () => {
+    expect(FOTO["/admin/metas"]).toEqual(FOTO["/admin/comissoes"]);
+    expect(FOTO["/admin/metas"]).toMatchObject({
       owner: "ok",
-      admin: "ok",
-      manager: "ok",
-      reception: "ok",
+      admin: "->/admin",
+      manager: "->/admin",
+      reception: "->/admin",
       professional: "->/app",
     });
   });

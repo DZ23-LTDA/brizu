@@ -7,6 +7,7 @@ import { Loader2, Package, Plus, CheckCircle2, XCircle } from "lucide-react";
 import { EditorDeFormas } from "@/components/comandas/editor-de-formas";
 import { RecebidoEmDinheiro } from "@/components/comandas/recebido-em-dinheiro";
 import { PagamentoDoPacote } from "@/components/pacotes/pagamento-do-pacote";
+import { RecepcaoVendePacote } from "@/components/pacotes/recepcao-vende-pacote";
 import { UsarSessao } from "@/components/pacotes/usar-sessao";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { useDadosDaLoja } from "@/hooks/use-dados-da-loja";
@@ -48,10 +49,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  listShopPackages,
+  lerVendaDePacotes,
+  definirRecepcaoVendePacote,
   listClientPackages,
   purchaseClientPackage,
   cancelClientPackage,
+  type VendaDePacotes,
 } from "@/lib/financeiro/packages.functions";
 import { chaveDoEnvioGuardada, esquecerChaveDoEnvio } from "@/lib/comum/chave-de-idempotencia";
 import { rotulo, PACOTE_VENDIDO } from "@/lib/comum/rotulos";
@@ -89,42 +92,45 @@ export const Route = createFileRoute("/_authenticated/admin/pacotes-vendidos")({
   component: PacotesVendidosPage,
 });
 
-type Pkg = {
-  id: string;
-  name: string;
-  price_cents: number;
-  validity_days: number | null;
-  total_sessions: number;
-};
 type Sold = {
   id: string;
   client_id: string;
+  package_id: string;
   total_sessions: number;
   sessions_used: number;
   purchased_at: string;
   expires_at: string | null;
   status: string;
   price_paid_cents: number;
-  service_packages: { name: string; service_ids: string[] | null } | null;
   clients: { name: string } | null;
 };
 
 const money = (c: number) => formatCents(c);
 
-type DadosDosPacotes = { sold: Sold[]; packages: Pkg[] };
-const SEM_PACOTES: DadosDosPacotes = { sold: [], packages: [] };
+type DadosDosPacotes = { sold: Sold[]; venda: VendaDePacotes };
+const SEM_PACOTES: DadosDosPacotes = {
+  sold: [],
+  venda: {
+    recepcao_vende: false,
+    pode_mudar: false,
+    pode_vender: false,
+    preco_livre: false,
+    pacotes: [],
+  },
+};
 
 function PacotesVendidosPage() {
   const doRamo = useTextoDoRamo();
   const { shop } = useActiveShop({ kind: "admin" });
   const list = useServerFn(listClientPackages);
-  const listPkgs = useServerFn(listShopPackages);
+  const lerVenda = useServerFn(lerVendaDePacotes);
+  const definirRecepcao = useServerFn(definirRecepcaoVendePacote);
   const purchase = useServerFn(purchaseClientPackage);
   const cancel = useServerFn(cancelClientPackage);
 
   // vendidos, pacotes e clientes presos à loja que os carregou
   const {
-    dados: { sold, packages },
+    dados: { sold, venda },
     carregado,
     iniciar,
     emVigor,
@@ -164,24 +170,24 @@ function PacotesVendidosPage() {
     const carga = iniciar(shop.id);
     setFalhou(false);
     try {
-      const [s, p] = await Promise.all([
+      const [s, v] = await Promise.all([
         list({ data: { shopId: shop.id } }),
-        listPkgs({ data: { shopId: shop.id } }),
+        lerVenda({ data: { shopId: shop.id } }),
       ]);
-      carga.gravar({ sold: s as Sold[], packages: p as Pkg[] });
+      carga.gravar({ sold: s as Sold[], venda: v });
     } catch (e) {
       if (!carga.vale()) return;
       setFalhou(true);
       toast.error(mensagemDeErroParaTela(e, "Erro ao carregar pacotes"));
     }
-  }, [shop, list, listPkgs, iniciar, emVigor]);
+  }, [shop, list, lerVenda, iniciar, emVigor]);
   useEffect(() => {
     void reload();
   }, [reload]);
-  const selectedPkg = useMemo(
-    () => packages.find((p) => p.id === form.packageId),
-    [packages, form.packageId],
-  );
+  // a recepção não lê service_packages: nome e serviços do que já foi vendido também vêm do catálogo
+  const catalogo = useMemo(() => new Map(venda.pacotes.map((p) => [p.id, p])), [venda]);
+  const selectedPkg = catalogo.get(form.packageId);
+  const nomeDoPacote = (s: Sold) => catalogo.get(s.package_id)?.name ?? "Pacote";
 
   // o valor da venda que esta tela mostra; nulo enquanto não dá para saber
   const digitado = centavosDoCampo(form.priceReais);
@@ -223,8 +229,9 @@ function PacotesVendidosPage() {
     const lojaDaVenda = shop.id;
     setSaving(true);
     try {
-      // dividida, vai o preço que a tela mostrou: foi sobre ele que as formas somaram
-      const priceCents = lido ?? (dividida ? (valorDaVenda ?? undefined) : undefined);
+      // sem mudar o preço, a recepção e a venda dividida mandam o que a tela mostrou: se ele mudou no meio, a venda é recusada
+      const mostrado = dividida || !venda.preco_livre ? (valorDaVenda ?? undefined) : undefined;
+      const priceCents = lido ?? mostrado;
       const r = await purchase({
         data: {
           shopId: lojaDaVenda,
@@ -257,9 +264,17 @@ function PacotesVendidosPage() {
       }
     } catch (e) {
       toast.error(mensagemDeErroParaTela(e));
+      // a recusa pode ser por preço ou permissão que mudou: mostra o que vale agora
+      if (!venda.preco_livre && emVigor(lojaDaVenda)) void reload();
     } finally {
       setSaving(false);
     }
+  }
+
+  async function mudarRecepcao(ligada: boolean) {
+    if (!shop) return;
+    await definirRecepcao({ data: { shopId: shop.id, ligada } });
+    if (emVigor(shop.id)) await reload();
   }
 
   // quem chama é o ConfirmarAcao: a falha sobe e aparece dentro do diálogo
@@ -282,14 +297,21 @@ function PacotesVendidosPage() {
           <p className="text-muted-foreground text-sm">
             A sessão usada gera comissão para quem atendeu, com a regra que está em Comissões.
           </p>
+          {carregado && !venda.preco_livre && (
+            <p className="text-muted-foreground text-sm">
+              Para cancelar um pacote ou vender por outro preço, peça a quem é responsável.
+            </p>
+          )}
         </div>
         <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button>
-              <Plus className="h-4 w-4 mr-2" />
-              Vender pacote
-            </Button>
-          </DialogTrigger>
+          {venda.pode_vender && (
+            <DialogTrigger asChild>
+              <Button>
+                <Plus className="h-4 w-4 mr-2" />
+                Vender pacote
+              </Button>
+            </DialogTrigger>
+          )}
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Registrar venda de pacote</DialogTitle>
@@ -323,29 +345,37 @@ function PacotesVendidosPage() {
                     <SelectValue placeholder="Selecione" />
                   </SelectTrigger>
                   <SelectContent>
-                    {packages.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.name} ({p.total_sessions} sessões, {money(p.price_cents)})
-                      </SelectItem>
-                    ))}
+                    {venda.pacotes
+                      .filter((p) => p.a_venda)
+                      .map((p) => (
+                        <SelectItem key={p.id} value={p.id}>
+                          {p.name} ({p.total_sessions} sessões, {money(p.price_cents)})
+                        </SelectItem>
+                      ))}
                   </SelectContent>
                 </Select>
               </div>
-              <div>
-                <Label htmlFor="pacote-preco-pago">
-                  Preço pago (R$){" "}
-                  <span className="text-xs text-muted-foreground">
-                    deixe vazio para usar{" "}
-                    {selectedPkg ? money(selectedPkg.price_cents) : "o padrão"}
-                  </span>
-                </Label>
-                <CampoDeReais
-                  id="pacote-preco-pago"
-                  value={form.priceReais}
-                  onValueChange={(texto) => setForm((f) => ({ ...f, priceReais: texto }))}
-                  placeholder="Ex: 200,00"
-                />
-              </div>
+              {venda.preco_livre ? (
+                <div>
+                  <Label htmlFor="pacote-preco-pago">
+                    Preço pago (R$){" "}
+                    <span className="text-xs text-muted-foreground">
+                      deixe vazio para usar{" "}
+                      {selectedPkg ? money(selectedPkg.price_cents) : "o padrão"}
+                    </span>
+                  </Label>
+                  <CampoDeReais
+                    id="pacote-preco-pago"
+                    value={form.priceReais}
+                    onValueChange={(texto) => setForm((f) => ({ ...f, priceReais: texto }))}
+                    placeholder="Ex: 200,00"
+                  />
+                </div>
+              ) : selectedPkg ? (
+                <p className="text-sm">
+                  Valor da venda: <strong>{money(selectedPkg.price_cents)}</strong>
+                </p>
+              ) : null}
               {form.partes ? (
                 <EditorDeFormas
                   id="pacote-partes"
@@ -422,6 +452,10 @@ function PacotesVendidosPage() {
         </Dialog>
       </div>
 
+      {venda.pode_mudar && (
+        <RecepcaoVendePacote ligada={venda.recepcao_vende} onMudar={mudarRecepcao} />
+      )}
+
       {!carregado && falhou ? (
         <Card className="p-8 text-center text-sm" role="alert">
           Não foi possível carregar os pacotes deste estabelecimento.{" "}
@@ -443,7 +477,7 @@ function PacotesVendidosPage() {
             return (
               <Card key={s.id} className="p-4 flex flex-wrap items-center gap-3 justify-between">
                 <div className="space-y-1">
-                  <div className="font-medium">{s.service_packages?.name ?? "Pacote"}</div>
+                  <div className="font-medium">{nomeDoPacote(s)}</div>
                   <div className="text-sm text-muted-foreground">
                     {doRamo("Cliente: ")}
                     {s.clients?.name ?? "-"}, Comprado em{" "}
@@ -466,12 +500,12 @@ function PacotesVendidosPage() {
                       <CheckCircle2 className="h-4 w-4 mr-1" /> Usar sessão
                     </Button>
                   )}
-                  {s.price_paid_cents > 0 && (
+                  {s.price_paid_cents > 0 && venda.preco_livre && (
                     <Button size="sm" variant="ghost" onClick={() => setParaVerPagamento(s)}>
                       Pagamento
                     </Button>
                   )}
-                  {active && (
+                  {active && venda.preco_livre && (
                     <Button size="sm" variant="ghost" onClick={() => setParaCancelar(s)}>
                       <XCircle className="h-4 w-4 mr-1" /> Cancelar
                     </Button>
@@ -488,9 +522,9 @@ function PacotesVendidosPage() {
           loja={shop.id}
           pacote={{
             id: paraUsar.id,
-            nome: paraUsar.service_packages?.name ?? "Pacote",
+            nome: nomeDoPacote(paraUsar),
             cliente: paraUsar.clients?.name ?? doRamo("cliente"),
-            servicos: paraUsar.service_packages?.service_ids ?? [],
+            servicos: catalogo.get(paraUsar.package_id)?.service_ids ?? [],
             semValor: paraUsar.price_paid_cents === 0,
           }}
           onFechar={() => setParaUsar(null)}
@@ -502,7 +536,7 @@ function PacotesVendidosPage() {
           key={paraVerPagamento.id}
           pacote={{
             id: paraVerPagamento.id,
-            nome: paraVerPagamento.service_packages?.name ?? "Pacote",
+            nome: nomeDoPacote(paraVerPagamento),
             cliente: paraVerPagamento.clients?.name ?? doRamo("cliente"),
             // o da lista relida: devolver e desfazer mudam o status com a janela aberta
             cancelado: sold.find((s) => s.id === paraVerPagamento.id)?.status === "canceled",
@@ -518,7 +552,7 @@ function PacotesVendidosPage() {
         titulo="Cancelar este pacote?"
         descricao={
           paraCancelar &&
-          `O pacote “${paraCancelar.service_packages?.name ?? "Pacote"}” de ${paraCancelar.clients?.name ?? doRamo("um cliente")} será cancelado. Sobram ${paraCancelar.total_sessions - paraCancelar.sessions_used} de ${paraCancelar.total_sessions} sessões, que deixam de poder ser usadas.${paraCancelar.price_paid_cents > 0 ? " Cancelar não devolve o valor: para devolver, use “Pagamento”." : ""}`
+          `O pacote “${nomeDoPacote(paraCancelar)}” de ${paraCancelar.clients?.name ?? doRamo("um cliente")} será cancelado. Sobram ${paraCancelar.total_sessions - paraCancelar.sessions_used} de ${paraCancelar.total_sessions} sessões, que deixam de poder ser usadas.${paraCancelar.price_paid_cents > 0 ? " Cancelar não devolve o valor: para devolver, use “Pagamento”." : ""}`
         }
         rotuloConfirmar="Cancelar pacote"
         rotuloCancelar="Voltar"

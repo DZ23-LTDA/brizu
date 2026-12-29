@@ -43,14 +43,13 @@
       "acao": "vender_pacote",
       "item": 13,
       "rota": "/admin/pacotes-vendidos",
-      "regra": "Decisão do orquestrador (24/12, R59 item 13): pacotes vendidos são da gestão (a tela fica fora de RECEPTION_ALLOWED, src/lib/plataforma/rbac-matrix.ts). Vender chama public.brizu_vender_pacote (purchaseClientPackage, src/lib/financeiro/packages.functions.ts), que grava o pacote e a receita juntos e exige is_shop_manager (migração 20261124003157); o INSERT direto em client_packages saiu, para todo papel. A recepção sai.",
-      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+      "regra": "Item 1.215 (27/12), no lugar da decisão de 24/12 (R59 item 13): a recepção também vende, só pelo preço do catálogo, nunca cortesia, e só com shops.recepcao_vende_pacote ligada (a dona e a sócia desligam). Vender chama public.brizu_vender_pacote (purchaseClientPackage, src/lib/financeiro/packages.functions.ts), que grava o pacote e a receita juntos (migrações 20261124003157 e 20261124003475); o INSERT direto em client_packages saiu, para todo papel.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
     },
     {
       "acao": "cancelar_pacote_vendido",
       "item": 13,
-      "rota": "/admin/pacotes-vendidos",
-      "regra": "Cancelar em pacotes vendidos, tela da gestão (fora de RECEPTION_ALLOWED, src/lib/plataforma/rbac-matrix.ts), muda o status para canceled com a sessão de quem clica (src/lib/financeiro/packages.functions.ts, cancelClientPackage). No banco: política \"ClientPkg: gestao cancela\" (is_shop_manager, só status = 'canceled'), migração 20261124003125.",
+      "regra": "Cancelar em pacotes vendidos (a recepção abre a tela desde o item 1.215, sem este botão) muda o status para canceled com a sessão de quem clica (src/lib/financeiro/packages.functions.ts, cancelClientPackage). No banco: política \"ClientPkg: gestao cancela\" (is_shop_manager, só status = 'canceled'), migração 20261124003125.",
       "permitido": ["dona", "dona_socia", "admin", "gerente"]
     },
     {

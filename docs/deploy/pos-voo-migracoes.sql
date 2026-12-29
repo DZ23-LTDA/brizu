@@ -2224,6 +2224,25 @@ select case when versao = 1 and travas = 4 and contestacao and abertas = 0
                and has_function_privilege(r.papel, p.oid, 'EXECUTE')) as abertas
   ) passo189;
 
+-- 215) TRAVA: a recepção vende pacote só pelo catálogo (20261124003475, roteiro item 1.215). Dá ERRO se a venda perdeu a
+--      conferência da chave, da cortesia ou do preço, se a API grava a chave ou se visitante alcança uma das rotinas.
+select case
+         when regras and rotinas = 3 and not api and not visitante then 'ok: recepção vende pacote pelo catálogo'
+         else ('BLOQUEADOR venda de pacote: regras=' || regras || ' rotinas=' || rotinas || ' api=' || api || ' visitante=' || visitante)::int::text
+       end as resultado
+  from (
+    select (select bool_and(p.prosrc like '%' || c || '%') from pg_proc p,
+                   unnest(array['recepcao_vende_pacote', 'cortesia_so_da_gestao', 'preco_so_da_gestao']) c
+             where p.oid = 'public.brizu_vender_pacote(uuid, uuid, uuid, text, uuid, integer)'::regprocedure) as regras,
+           count(*) filter (where has_function_privilege('authenticated', r, 'EXECUTE')) as rotinas,
+           bool_or(has_function_privilege('anon', r, 'EXECUTE')) as visitante,
+           (select bool_or(has_column_privilege(papel, 'public.shops', 'recepcao_vende_pacote', 'UPDATE'))
+              from unnest(array['anon', 'authenticated']) papel) as api
+      from unnest(array['public.brizu_vender_pacote(uuid, uuid, uuid, text, uuid, integer)',
+                        'public.brizu_venda_de_pacotes(uuid)',
+                        'public.brizu_definir_recepcao_vende_pacote(uuid, boolean)']) r
+  ) passo215;
+
 -- 218) TRAVA: telas dos termos (20261124003477). Dá ERRO se o app não puder perguntar, aceitar ou publicar, ou se a pergunta ainda é a antiga.
 select case when abertas = 3 and pergunta then 'ok: o app pede o aceite dos termos'
             else ('BLOQUEADOR telas dos termos: abertas=' || abertas || ' pergunta=' || pergunta)::int::text end as resultado

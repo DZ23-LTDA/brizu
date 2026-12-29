@@ -36,10 +36,7 @@
   },
   "brizu_abrir_caixa": {
     "papeis": ["authenticated"],
-    "chamador": {
-      "tipo": "app",
-      "arquivo": "src/lib/financeiro/caixa-acoes.ts"
-    }
+    "chamador": { "tipo": "app", "arquivo": "src/lib/financeiro/caixa-acoes.ts" }
   },
   "brizu_abrir_comanda_do_atendimento": {
     "papeis": ["authenticated"],
@@ -512,6 +509,13 @@
       "arquivo": "src/components/conta/cartao-avisos-e-ofertas.tsx"
     }
   },
+  "brizu_definir_recepcao_vende_pacote": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/packages.functions.ts"
+    }
+  },
   "brizu_desfazer_chegada": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -930,10 +934,7 @@
   },
   "brizu_movimentar_caixa": {
     "papeis": ["authenticated"],
-    "chamador": {
-      "tipo": "app",
-      "arquivo": "src/lib/financeiro/caixa-acoes.ts"
-    }
+    "chamador": { "tipo": "app", "arquivo": "src/lib/financeiro/caixa-acoes.ts" }
   },
   "brizu_mover_atendimento": {
     "papeis": ["authenticated"],
@@ -1168,6 +1169,13 @@
     }
   },
   "brizu_usar_sessao_do_pacote": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/packages.functions.ts"
+    }
+  },
+  "brizu_venda_de_pacotes": {
     "papeis": ["authenticated"],
     "chamador": {
       "tipo": "app",

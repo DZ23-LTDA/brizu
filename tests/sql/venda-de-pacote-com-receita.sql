@@ -14,7 +14,7 @@
 --      venda e a repetição, continua sendo a mesma venda;
 --   6) CAIR NO MEIO: uma falha ao gravar a receita desfaz também o pacote;
 --   7) preço zero: vende sem receita; validade 0 é "sem validade";
---   8) recepção, profissional e quem não é da loja: 42501; loja em modo leitura:
+--   8) profissional e quem não é da loja: 42501 (a recepção está em recepcao-vende-pacote.sql); loja em modo leitura:
 --      read_only; pacote de outra loja: pacote_indisponivel;
 --   9) INSERT direto em client_packages pela sessão da gerente ou da dona (a API sem
 --      a função): recusado, senão a venda sairia sem receita e sem caixa; nem o
@@ -225,8 +225,8 @@ BEGIN
   END IF;
   v_passos := v_passos + 1;
 
-  -- 8) quem não é da gestão não vende; loja em leitura; pacote de outra loja
-  FOREACH v_ped IN ARRAY ARRAY[v_recep, v_prof_u, v_fora] LOOP
+  -- 8) quem não é da gestão nem da recepção não vende; loja em leitura; pacote de outra loja
+  FOREACH v_ped IN ARRAY ARRAY[v_prof_u, v_fora] LOOP
     PERFORM set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'sub', v_ped)::text, true);
     v_ok := false;
     BEGIN

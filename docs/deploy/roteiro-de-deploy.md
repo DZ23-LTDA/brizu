@@ -3875,6 +3875,19 @@ profissional. A dona e a sócia desligam em Comissões.
   e quem atendeu cada sessão:
   `\copy (select client_package_id, numero, appointment_id, professional_id from private.sessoes_atendidas_do_pacote) to 'sessoes-de-pacote.csv' csv header`
 
+### 1.215 A recepção vende pacote pelo preço do catálogo (migração 003475)
+
+- **Muda no dia:** a recepção passa a abrir Pacotes vendidos, vender pelo preço do catálogo e usar sessão. Vem ligado para
+  todos. A dona e a sócia desligam na própria tela. Avise os estabelecimentos que já usam o app.
+- **Continua só com a gestão:** preço diferente, pacote sem preço (cortesia) e cancelar.
+- **Ordem:** a migração ANTES do app: a tela nova lê `brizu_venda_de_pacotes`. O app antigo funciona com ela.
+- **Antes do push:** nada a conferir.
+- **Depois da migração:** o passo 215 do `pos-voo-migracoes.sql` responde "ok".
+- **ACL do corte:** entram `brizu_venda_de_pacotes` e `brizu_definir_recepcao_vende_pacote`, só para `authenticated`.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003475-desfaz-recepcao-vende-pacote.sql`. A escolha de
+  quem desligou se perde. Guarde antes: `\copy (select id from public.shops where not recepcao_vende_pacote) to 'sem-venda-3475.csv' csv header`.
+  Depois, regere a ACL do corte.
+
 ### 1.181 Metas do mês por profissional (migração 003441)
 
 A dona e a sócia definem, por mês, uma meta de valor atendido e uma de atendimentos concluídos para cada profissional, e
