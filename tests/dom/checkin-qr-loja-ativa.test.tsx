@@ -2,7 +2,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-// QR de check-in (agora aberto à recepção): só agendamento da loja do CONTEXTO ATIVO. Quem
+// QR de chegada (agora aberto à recepção): só agendamento da loja do CONTEXTO ATIVO. Quem
 // é da equipe de duas lojas, ativo na B, não vê pelo id um agendamento da loja A.
 
 const mocks = vi.hoisted(() => ({
@@ -79,7 +79,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("QR de check-in restrito à loja ativa", () => {
+describe("QR de chegada restrito à loja ativa", () => {
   it("ativo na loja B, o id de um agendamento da loja A não mostra nada da A", async () => {
     mocks.idDaRota = "ag-a";
     const Tela = mocks.componente!;
@@ -110,7 +110,7 @@ describe("QR de check-in restrito à loja ativa", () => {
     const Tela = mocks.componente!;
     render(<Tela />);
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Não foi possível carregar o QR de check-in. Tente de novo.",
+      "Não foi possível carregar o QR de chegada. Tente de novo.",
     );
   });
 

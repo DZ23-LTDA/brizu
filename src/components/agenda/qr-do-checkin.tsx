@@ -23,8 +23,8 @@ export function QrDoCheckin({ appointmentId }: { appointmentId: string }) {
         <Button
           size="sm"
           variant="outline"
-          title="QR de check-in"
-          aria-label="QR de check-in"
+          title="QR de chegada"
+          aria-label="QR de chegada"
           className="any-pointer-coarse:min-w-11"
         >
           <QrCode className="h-4 w-4" />
@@ -32,7 +32,7 @@ export function QrDoCheckin({ appointmentId }: { appointmentId: string }) {
       </DialogTrigger>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Check-in via QR Code</DialogTitle>
+          <DialogTitle>QR de chegada</DialogTitle>
         </DialogHeader>
         <Codigo key={appointmentId} appointmentId={appointmentId} />
       </DialogContent>
@@ -69,7 +69,7 @@ function Codigo({ appointmentId }: { appointmentId: string }) {
     return (
       <div
         role="status"
-        aria-label="Carregando o QR de check-in"
+        aria-label="Carregando o QR de chegada"
         className="flex justify-center p-8"
       >
         <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -78,7 +78,7 @@ function Codigo({ appointmentId }: { appointmentId: string }) {
   if (!lido.url) return <p className="p-4 text-center text-muted-foreground">{SEM_CODIGO}</p>;
   return (
     <div className="flex flex-col items-center gap-3 p-4">
-      <QRCodeSVG value={lido.url} size={220} />
+      <QRCodeSVG value={lido.url} size={220} title="QR de chegada do horário" />
       <p className="text-xs text-muted-foreground break-all text-center">{lido.url}</p>
     </div>
   );

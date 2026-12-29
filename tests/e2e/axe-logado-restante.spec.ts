@@ -46,7 +46,7 @@ for (const l of LARGURAS)
         }
       });
 
-    test(`axe logado: cartaz do QR de check-in, ${l.nome}, ${tema}`, async ({
+    test(`axe logado: cartaz do QR de chegada, ${l.nome}, ${tema}`, async ({
       browser,
       sessaoDaDona,
     }) => {
@@ -60,7 +60,7 @@ for (const l of LARGURAS)
         await expect(
           page.getByText("Aponte a câmera do celular para confirmar sua chegada."),
         ).toBeVisible();
-        await expect(page.getByRole("img", { name: /QR Code de check-in/ })).toBeVisible();
+        await expect(page.getByRole("img", { name: "QR de chegada do horário" })).toBeVisible();
         await conferirAxe(page, `checkin-qr ${l.nome} ${tema}`);
       } finally {
         await ctx.close();
