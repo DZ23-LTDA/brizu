@@ -21,6 +21,8 @@ const PERMITIDOS = [
   "src/lib/clientes/registro-atendimento-rpc.ts",
   "src/lib/clientes/registro-atendimento.ts",
   "src/lib/loja/ficha-blocos.ts",
+  // só pergunta se uma foto ainda é usada (before_after_photos.storage_path), sem ler a ficha
+  "src/lib/loja/onde-ha-foto.ts",
 ];
 
 /** Gerado do banco: só tipos, sem código que rode. */

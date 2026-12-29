@@ -3391,6 +3391,7 @@ ou Sofia.
 - **Ordem:** qualquer (o app não usa a política).
 - **Depois da migração:** o passo 142 do `pos-voo-migracoes.sql` responde `ok`.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003404-desfaz-ficha-so-pelo-servidor.sql`.
+
 ### 1.133 Cópias da mensagem e "apagar para todos" (migração 003369, R64-C)
 
 O telefone e o texto saem das filas de envio quando o envio conclui (falha definitiva: 7 dias), e a mensagem apagada
@@ -3879,6 +3880,7 @@ importações. Agora o ramo é obrigatório em todos os caminhos, e a busca não
 - **Criação pela plataforma começada antes e não terminada:** a intenção gravada não tem ramo. Comece de novo pela tela.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003451-desfaz-ramo-sem-chute.sql`. Volta o padrão
   "barbearia"; os ramos que as donas escolheram ficam.
+
 ### 1.177 Lista de apagamentos fora do banco (migração 003437, R64-C)
 
 De hora em hora o app grava num arquivo do servidor o que foi apagado nos últimos 35 dias (conta, ficha,
@@ -5578,27 +5580,27 @@ A migração 003265, que os documentos do projeto citavam para isto, foi aposent
 
 O que a troca faz com cada data e hora do banco:
 
-| O que é | Coluna | Na troca |
-| --- | --- | --- |
-| Horário aberto e futuro (série, visita com vários serviços e Pix em aberto são horários iguais) | `appointments.starts_at`, `ends_at` | mesma hora no relógio novo |
-| Horário segurado durante a reserva | `appointment_holds.starts_at`, `ends_at` | mesma hora |
-| Folga, feriado, dia fechado, bloqueio | `barber_schedule_blocks.starts_at`, `ends_at` | mesma hora; se já começou, só o fim |
-| Lista de espera aberta | `barber_waiting_list.window_start`, `window_end` | mesma hora |
-| Validade do cupom | `coupons.expires_at` | mesma hora |
-| Novidade | `shop_news.published_at`, `expires_at` | mesma hora no que ainda não chegou |
-| Aviso esperando na fila | `outbox_events.payload` | mesma hora |
-| Ausência e folga pedida ou aprovada (003581) | `brizu_ausencias.inicio`, `fim` | como o bloqueio dela: se já começou, só o fim |
-| Atraso já avisado (003581) | `brizu_atrasos_do_horario.inicio_original`, `inicio_avisado` | mesma hora; os 30 minutos seguem contados dela |
-| Horário que a Sofia marcou por mensagem | `sofia_reserva_da_mensagem.starts_at` | mesma hora |
-| Proposta da Sofia e pedido do painel sem resposta | `sofia_propostas_whatsapp`, `sofia_confirmacoes_acao` | cancelados: ela pergunta de novo |
-| "Marcar de novo" (003467, ainda fora do repositório) | `brizu_cancelados_juntos.cancelado_em` | quando entrar, tem de encerrar (T12 de `troca-de-fuso.sql`) |
-| Compromisso do Google | `google_busy_intervals`, `calendar_busy_blocks` e bloqueio `gcal:` | não muda: é um instante de verdade |
-| Prazo que já está correndo | `payment_hold_until`, `appointment_holds.expires_at`, `pix_charges`, prazos de prova, de bloqueio e de pausa da Sofia, `client_packages.expires_at` | não muda |
-| O que já passou | atendimentos encerrados, caixa, comissões, notas, faltas, `domain_events`, `*_at` de registro | não muda |
-| Expediente do estabelecimento e horário próprio do profissional (003419) | `business_hours`, `professional_regular_schedule` | não muda: é hora do relógio, e vale no fuso novo |
-| Data sem hora | `finance_entries`, `recommended_returns.recommended_for`, `brizu_bloqueios_semanais` (guarda a hora do relógio) | não muda |
-| Texto já escrito | `whatsapp_delivery_outbox`, `user_messages` | não muda: já diz a hora combinada |
-| Sem tela que grave | `campaigns.scheduled_at`, `whatsapp_campaigns.scheduled_at`, `nail_service_records.maintenance_due_at` | não muda; rever se ganharem tela |
+| O que é                                                                                         | Coluna                                                                                                                                              | Na troca                                                    |
+| ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Horário aberto e futuro (série, visita com vários serviços e Pix em aberto são horários iguais) | `appointments.starts_at`, `ends_at`                                                                                                                 | mesma hora no relógio novo                                  |
+| Horário segurado durante a reserva                                                              | `appointment_holds.starts_at`, `ends_at`                                                                                                            | mesma hora                                                  |
+| Folga, feriado, dia fechado, bloqueio                                                           | `barber_schedule_blocks.starts_at`, `ends_at`                                                                                                       | mesma hora; se já começou, só o fim                         |
+| Lista de espera aberta                                                                          | `barber_waiting_list.window_start`, `window_end`                                                                                                    | mesma hora                                                  |
+| Validade do cupom                                                                               | `coupons.expires_at`                                                                                                                                | mesma hora                                                  |
+| Novidade                                                                                        | `shop_news.published_at`, `expires_at`                                                                                                              | mesma hora no que ainda não chegou                          |
+| Aviso esperando na fila                                                                         | `outbox_events.payload`                                                                                                                             | mesma hora                                                  |
+| Ausência e folga pedida ou aprovada (003581)                                                    | `brizu_ausencias.inicio`, `fim`                                                                                                                     | como o bloqueio dela: se já começou, só o fim               |
+| Atraso já avisado (003581)                                                                      | `brizu_atrasos_do_horario.inicio_original`, `inicio_avisado`                                                                                        | mesma hora; os 30 minutos seguem contados dela              |
+| Horário que a Sofia marcou por mensagem                                                         | `sofia_reserva_da_mensagem.starts_at`                                                                                                               | mesma hora                                                  |
+| Proposta da Sofia e pedido do painel sem resposta                                               | `sofia_propostas_whatsapp`, `sofia_confirmacoes_acao`                                                                                               | cancelados: ela pergunta de novo                            |
+| "Marcar de novo" (003467, ainda fora do repositório)                                            | `brizu_cancelados_juntos.cancelado_em`                                                                                                              | quando entrar, tem de encerrar (T12 de `troca-de-fuso.sql`) |
+| Compromisso do Google                                                                           | `google_busy_intervals`, `calendar_busy_blocks` e bloqueio `gcal:`                                                                                  | não muda: é um instante de verdade                          |
+| Prazo que já está correndo                                                                      | `payment_hold_until`, `appointment_holds.expires_at`, `pix_charges`, prazos de prova, de bloqueio e de pausa da Sofia, `client_packages.expires_at` | não muda                                                    |
+| O que já passou                                                                                 | atendimentos encerrados, caixa, comissões, notas, faltas, `domain_events`, `*_at` de registro                                                       | não muda                                                    |
+| Expediente do estabelecimento e horário próprio do profissional (003419)                        | `business_hours`, `professional_regular_schedule`                                                                                                   | não muda: é hora do relógio, e vale no fuso novo            |
+| Data sem hora                                                                                   | `finance_entries`, `recommended_returns.recommended_for`, `brizu_bloqueios_semanais` (guarda a hora do relógio)                                     | não muda                                                    |
+| Texto já escrito                                                                                | `whatsapp_delivery_outbox`, `user_messages`                                                                                                         | não muda: já diz a hora combinada                           |
+| Sem tela que grave                                                                              | `campaigns.scheduled_at`, `whatsapp_campaigns.scheduled_at`, `nail_service_records.maintenance_due_at`                                              | não muda; rever se ganharem tela                            |
 
 - **Ordem:** a migração ANTES do app.
 - **Depois:** o passo 110 do pós-voo tem de dar "ok".

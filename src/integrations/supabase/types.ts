@@ -20803,6 +20803,7 @@ export type Database = {
           fuso: string
           id: string
           loja: string
+          loja_id: string
           marco: number
           prazo_em: string
           reserva: string

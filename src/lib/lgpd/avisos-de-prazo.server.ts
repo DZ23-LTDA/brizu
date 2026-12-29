@@ -7,6 +7,8 @@ import { formatDateLocal, fusoValido } from "@/lib/comum/datetime";
 import { origemDoSite } from "@/lib/config/publico";
 import { blocoDeLink, escapeHtml, layoutDoEmail, linhaDeLinkEmTexto } from "@/lib/email/layout";
 import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
+import { linkParaATelaDaLoja } from "@/lib/loja/link-para-a-tela";
 
 type Rpc = (
   fn: string,
@@ -23,6 +25,7 @@ type Aviso = {
   prazo_em: string;
   loja: string;
   fuso: string;
+  loja_id: string;
 };
 
 export type ResultadoDosAvisos = { entregues: number; sem_entrega: number; falhou: boolean };
@@ -31,7 +34,7 @@ export type ResultadoDosAvisos = { entregues: number; sem_entrega: number; falho
 const POR_RODADA = 20;
 const CHEGOU = 0;
 const VENCEU = 2;
-const PAGINA = "/admin/pedidos-lgpd";
+const paginaDosPedidos = (shopId: string) => linkParaATelaDaLoja(shopId, "pedidos-lgpd");
 const DIA_MS = 24 * 3600 * 1000;
 
 /** Meia-noite (UTC) do dia do calendário no fuso do estabelecimento. */
@@ -88,6 +91,7 @@ function lerAviso(data: unknown): Aviso | null {
     typeof a.marco !== "number" ||
     typeof a.loja !== "string" ||
     typeof a.fuso !== "string" ||
+    typeof a.loja_id !== "string" ||
     typeof a.prazo_em !== "string" ||
     Number.isNaN(Date.parse(a.prazo_em))
   )
@@ -97,7 +101,7 @@ function lerAviso(data: unknown): Aviso | null {
 
 async function porEmail(aviso: Aviso, email: string, agora: Date): Promise<boolean> {
   const { titulo, mensagem } = textoDoAviso(aviso, agora);
-  const link = `${origemDoSite()}${PAGINA}`;
+  const link = `${origemDoSite()}${paginaDosPedidos(aviso.loja_id)}`;
   const { sendEmail } = await import("@/lib/email/send.server");
   const envio = await sendEmail({
     to: email,
@@ -120,7 +124,7 @@ async function noAparelho(aviso: Aviso, agora: Date): Promise<boolean> {
   const push = await sendPushToUser(aviso.user_id, {
     title: titulo,
     body: mensagem,
-    url: PAGINA,
+    url: paginaDosPedidos(aviso.loja_id),
     // repetido, substitui o anterior no aparelho
     tag: `lgpd-aviso-${aviso.id}`,
   });
@@ -175,7 +179,7 @@ export async function enviarAvisosDePrazo(
   } catch (e) {
     r.falhou = true;
     logger.error("[lgpd-avisos] rodada interrompida", {
-      motivo: e instanceof Error ? e.message : "desconhecido",
+      erro: resumoDoErro(e),
     });
   }
   return r;

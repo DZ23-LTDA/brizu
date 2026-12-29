@@ -408,6 +408,15 @@ describe("foto, figurinha, vídeo e documento", () => {
     expect(estado.provedor).not.toHaveBeenCalled();
   });
 
+  it("enviada pelo painel e apagada: o arquivo guardado não é servido", async () => {
+    for (const banco of [estado.sb!, estado.sessao!])
+      banco.tabelas.whatsapp_messages!.find((m) => m.id === ENVIADO)!.apagada_em =
+        "2031-01-01T00:00:00Z";
+    await expect(pedir({ messageId: ENVIADO })).rejects.toThrow(MIDIA_INDISPONIVEL);
+    expect(baixar).not.toHaveBeenCalled();
+    expect(estado.provedor).not.toHaveBeenCalled();
+  });
+
   it("com dois abrindo, o terceiro da mesma pessoa é recusado sem ir ao WhatsApp", async () => {
     let soltar = () => {};
     const espera = new Promise<void>((r) => (soltar = r));

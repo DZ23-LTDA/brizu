@@ -7,6 +7,7 @@ import { VISUALIZACAO_UNICA } from "@/lib/atendimento/evolution-message-parse";
 import { WHATSAPP_MEDIA_MIME_TYPES } from "@/lib/atendimento/whatsapp-media-content";
 import { parseWhatsAppMediaReference } from "@/lib/atendimento/whatsapp-media-reference";
 import { conversaDaLoja } from "@/lib/atendimento/whatsapp-conversa-da-loja";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 
 const MB = 1024 * 1024;
 /** O arquivo vem em base64, um terço maior, dentro de um JSON. A leitura para no teto: o grande não chega inteiro à memória. */
@@ -38,7 +39,7 @@ async function abrirGuardado(caminho: string): Promise<MidiaRecebida> {
   const { data, error } = await supabaseAdmin.storage.from("whatsapp-media").download(caminho);
   if (error || !data) {
     if (/object not found/i.test(error?.message ?? "")) return { situacao: "nao_entregue" };
-    logger.error("[midia-recebida] arquivo enviado não lido", { motivo: error?.message });
+    logger.error("[midia-recebida] arquivo enviado não lido", { erro: resumoDoErro(error) });
     throw new Error(MIDIA_INDISPONIVEL);
   }
   const mimeType = WHATSAPP_MEDIA_MIME_TYPES.find((m) => m === data.type);
@@ -118,18 +119,20 @@ export const buscarMidiaRecebida = createServerFn({ method: "POST" })
       });
       throw new Error(MIDIA_INDISPONIVEL);
     }
-    // apagada para todos: o arquivo não volta, mesmo que o WhatsApp ainda o entregue
     if (mensagem.data?.body === VISUALIZACAO_UNICA) return { situacao: "nao_mostramos" };
-    const chave = mensagem.data?.apagada_em ? null : mensagem.data?.external_id;
+    // apagada para todos: o arquivo não volta, nem o guardado aqui nem o que o WhatsApp ainda entregue
+    const apagada = !!mensagem.data?.apagada_em;
+    const chave = apagada ? null : mensagem.data?.external_id;
     const dizSer = mensagem.data?.media_type ?? "";
     const bytes = TETO.get(dizSer);
     // só a conexão do próprio estabelecimento: o nome gravado sozinho não autoriza nada
     const { instanciaDaLoja } = await import("@/lib/atendimento/instancia-da-loja.server");
     const conexao = instanciaDaLoja(conversa.shop_id, loja.data?.whatsapp_instance_name);
     const enviado = mensagem.data?.direction === "outbound";
-    const guardado = enviado
-      ? arquivoGuardado(mensagem.data?.media_url, conversa.shop_id, conversa.id)
-      : null;
+    const guardado =
+      enviado && !apagada
+        ? arquivoGuardado(mensagem.data?.media_url, conversa.shop_id, conversa.id)
+        : null;
     if (!bytes || !(guardado || (chave && conexao))) throw new Error(MIDIA_INDISPONIVEL);
 
     // conta separada: uma conversa cheia de fotos não tira a vez de quem quer ouvir um áudio

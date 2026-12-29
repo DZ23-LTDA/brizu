@@ -24,6 +24,7 @@ vi.mock("@tanstack/react-start", () => ({
 vi.mock("@tanstack/react-start/server", () => ({ getRequest: () => new Request("http://x") }));
 vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock("@/lib/config/ambiente.server", () => ({
+  ehProducao: () => false,
   lerAmbiente: (n: string) =>
     ({ OTP_HMAC_SECRET: "segredo-de-teste-com-32-caracteres", OTP_WA_INSTANCE: "plataforma" })[n],
 }));

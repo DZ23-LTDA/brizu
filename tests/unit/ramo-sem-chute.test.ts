@@ -26,7 +26,7 @@ const insercoesSemRamo = (sql: string) =>
   [
     ...sql
       .replace(/--[^\n]*/g, "")
-      .matchAll(/insert\s+into\s+(?:public\.)?shops\b(?:\s+as\s+\w+)?\s*(\([^)]*\))?/gi),
+      .matchAll(/insert\s+into\s+(?:public\.)?shops\b(?!')(?:\s+as\s+\w+)?\s*(\([^)]*\))?/gi),
   ].filter((m) => !/\bramos\b/.test(m[1] ?? ""));
 
 /** .from("shops").insert/upsert de um objeto sem ramos. */
@@ -96,6 +96,10 @@ describe("nenhum estabelecimento nasce sem dizer o ramo", () => {
     expect(insercoesSemRamo("insert into shops select * from x;")).toHaveLength(1);
     expect(insercoesSemRamo("INSERT INTO public.shops(name,ramos) VALUES ('x', r);")).toEqual([]);
     expect(insercoesSemRamo("INSERT INTO public.shop_members (shop_id) VALUES (1);")).toEqual([]);
+    // trecho de troca por texto numa migração, fechado em aspas: não é uma inserção
+    expect(insercoesSemRamo("SELECT pg_temp.trocar(f, 'INSERT INTO public.shops', 'x');")).toEqual(
+      [],
+    );
     expect(gravacoesSemRamo('db.from("shops").insert({ name }).select("id");')).toHaveLength(1);
     expect(gravacoesSemRamo('db.from("shops").insert({ name, ramos }).select("id");')).toEqual([]);
   });

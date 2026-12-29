@@ -47,7 +47,7 @@ REVOKE ALL ON FUNCTION private.lgpd_hora_de_avisar(text, timestamptz) FROM PUBLI
 -- ── reservar o próximo aviso ──────────────────────────────────────────────────
 -- Um por vez: quem recebe e a situação do pedido são conferidos na hora de cada envio.
 CREATE FUNCTION public.lgpd_reservar_aviso_de_prazo()
-RETURNS TABLE (id uuid, reserva uuid, user_id uuid, email text, marco integer, prazo_em timestamptz, loja text, fuso text)
+RETURNS TABLE (id uuid, reserva uuid, user_id uuid, email text, marco integer, prazo_em timestamptz, loja text, fuso text, loja_id uuid)
 LANGUAGE plpgsql
 VOLATILE
 SECURITY DEFINER
@@ -61,7 +61,7 @@ DECLARE
 BEGIN
   -- duas rodadas ao mesmo tempo não pegam o mesmo aviso
   PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('lgpd.avisos_de_prazo', 0));
-  SELECT p.id AS pedido, p.prazo_em AS prazo, m.marco, u.id AS pessoa, s.name AS loja, f.fuso,
+  SELECT p.id AS pedido, p.prazo_em AS prazo, m.marco, u.id AS pessoa, s.name AS loja, f.fuso, s.id AS loja_id,
          -- o endereço interno da conta do WhatsApp não recebe nada
          CASE WHEN u.email_confirmed_at IS NOT NULL AND u.email NOT ILIKE '%@dz23.local' THEN u.email::text END AS endereco
     INTO v
@@ -111,7 +111,7 @@ BEGIN
          proxima_em = pg_catalog.now()
            + LEAST(interval '10 minutes' * pg_catalog.power(2, LEAST(a.tentativas, 10)), interval '1 day')
   RETURNING a.id INTO v_id;
-  RETURN QUERY SELECT v_id, v_reserva, v.pessoa, v.endereco, v.marco, v.prazo, v.loja, v.fuso;
+  RETURN QUERY SELECT v_id, v_reserva, v.pessoa, v.endereco, v.marco, v.prazo, v.loja, v.fuso, v.loja_id;
 END;
 $$;
 

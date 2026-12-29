@@ -15,6 +15,7 @@ import { fotoEmUso } from "@/lib/loja/onde-ha-foto";
 import { fotoLimpa } from "@/lib/media/foto-limpa";
 import { MEDIA_BUCKET_UPLOAD_LIMIT_BYTES } from "@/lib/media/image-upload-boundary";
 import type { TypedSupabase } from "@/lib/plataforma/platform-auth.server";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 
 const BUCKET = "shop-assets";
 const MAX_BYTES = MEDIA_BUCKET_UPLOAD_LIMIT_BYTES[BUCKET];
@@ -48,7 +49,7 @@ async function exigirGestao(supabase: TypedSupabase, userId: string, shopId: str
 
 async function apagarArquivo(caminho: string): Promise<boolean> {
   const { error } = await supabaseAdmin.storage.from(BUCKET).remove([caminho]);
-  if (error) logger.error("[foto-da-loja] arquivo não foi apagado", { erro: error.message });
+  if (error) logger.error("[foto-da-loja] arquivo não foi apagado", { erro: resumoDoErro(error) });
   return !error;
 }
 
@@ -72,7 +73,7 @@ export const enviarFotoDaLoja = createServerFn({ method: "POST" })
       .from(BUCKET)
       .upload(caminho, foto, { contentType: mime, upsert: false, cacheControl: "3600" });
     if (error) {
-      logger.error("[foto-da-loja] falha ao gravar", { erro: error.message });
+      logger.error("[foto-da-loja] falha ao gravar", { erro: resumoDoErro(error) });
       throw new Error(NAO_SALVOU);
     }
     if (data.destino === "galeria") {

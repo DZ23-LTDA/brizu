@@ -23,6 +23,7 @@ const aviso = (extra: Record<string, unknown> = {}) => ({
   marco: 0,
   prazo_em: "2026-12-30T12:00:00Z",
   loja: "Salão Exemplo",
+  loja_id: "l1",
   fuso: "America/Sao_Paulo",
   ...extra,
 });
@@ -65,12 +66,13 @@ describe("avisos de prazo dos Pedidos LGPD", () => {
       expect(corpo).toContain(
         "Responda até 30/12 em Pedidos LGPD. Estabelecimento: Salão Exemplo.",
       );
-      expect(corpo).toContain("https://brizu.com.br/admin/pedidos-lgpd");
+      expect(corpo).toContain("https://brizu.com.br/escolher-contexto?loja=l1");
+      expect(corpo).toContain("tela=pedidos-lgpd");
     }
     expect(m.push).toHaveBeenCalledWith("u1", {
       title: "Um cliente fez um pedido sobre os dados dele",
       body: "Responda até 30/12 em Pedidos LGPD. Estabelecimento: Salão Exemplo.",
-      url: "/admin/pedidos-lgpd",
+      url: "/escolher-contexto?loja=l1&tela=pedidos-lgpd",
       tag: "lgpd-aviso-a1",
     });
     expect(entregues).toEqual([{ _id: "a1", _reserva: "r1", _canais: ["email", "push"] }]);

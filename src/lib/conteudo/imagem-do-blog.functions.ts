@@ -10,6 +10,7 @@ import { fotoLimpa } from "@/lib/media/foto-limpa";
 import { MEDIA_BUCKET_UPLOAD_LIMIT_BYTES } from "@/lib/media/image-upload-boundary";
 import { createOptimizedSignedImageUrl } from "@/lib/media/storage-image-delivery";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 
 const BUCKET = "blog-covers";
 const MAX_BYTES = MEDIA_BUCKET_UPLOAD_LIMIT_BYTES[BUCKET];
@@ -37,7 +38,7 @@ export const enviarImagemDoBlog = createServerFn({ method: "POST" })
       .from(BUCKET)
       .upload(caminho, foto, { contentType: mime, upsert: false, cacheControl: "31536000" });
     if (error) {
-      logger.error("[imagem-do-blog] falha ao gravar", { erro: error.message });
+      logger.error("[imagem-do-blog] falha ao gravar", { erro: resumoDoErro(error) });
       throw new Error(NAO_SALVOU);
     }
     const url = await createOptimizedSignedImageUrl({

@@ -25,6 +25,10 @@ const comPasta = (pasta: string, lista: Record<string, string>) =>
 
 /** Server functions que qualquer visitante chama. */
 const FUNCAO_SEM_SESSAO = comPasta(LIB, {
+  "lgpd/pedido-sem-conta.functions.ts#enviarCodigoDeExclusao":
+    "quem não tem conta pede o código; robô e limite por telefone e IP, e nada volta do cadastro",
+  "lgpd/pedido-sem-conta.functions.ts#pedirExclusaoPeloTelefone":
+    "o código enviado ao celular é a credencial; limite, e resposta igual com ou sem cadastro",
   "agenda-v2.functions.ts#checkInByToken": "o token do atendimento é a credencial; limite por IP",
   "agenda-v2.functions.ts#cancelByToken": "o token do atendimento é a credencial; limite por IP",
   "agenda/expediente/dias-fechados.functions.ts#buscarEstadoDiasFechados":
@@ -256,6 +260,14 @@ const CHAVE_SEM_LOJA_NEM_PAPEL: Record<string, string> = {
     "lgpd/pedidos.functions.ts#listarPedidosLgpdDaLoja": "o banco exige a gestão da loja",
     "lgpd/pedidos.functions.ts#recusarPedidoLgpd": "o banco exige a gestão da loja do pedido",
     "lgpd/pedidos.functions.ts#anonimizarFichaLgpd": "o banco exige a gestão da loja do pedido",
+    "lgpd/pedidos.functions.ts#registrarPedidoNoBalcao": "o banco exige a gestão da loja da ficha",
+    "lgpd/pedidos.functions.ts#abrirCorrecaoLgpd": "o banco exige a gestão da loja do pedido",
+    "lgpd/pedidos.functions.ts#atenderCorrecaoLgpd": "o banco exige a gestão da loja do pedido",
+    "lgpd/pedido-sem-conta.functions.ts#enviarCodigoDeExclusao":
+      "quem não tem conta: robô e limite antes; nada do cadastro volta",
+    "lgpd/pedido-sem-conta.functions.ts#pedirExclusaoPeloTelefone":
+      "o código é conferido antes de gravar; a função do banco não conta nada ao servidor",
+    "loja/historico-da-equipe.functions.ts#historicoDaEquipe": "o banco exige a dona ou a sócia",
     "sofia/sofia-acao-agenda.functions.ts#confirmarAcaoSofia":
       "a conversa e a prévia são da pessoa; a agenda muda com a sessão dela",
     "sofia/sofia-acao-agenda.functions.ts#cancelarAcaoSofiaFn":
@@ -368,6 +380,8 @@ const NAO_CONFERE_QUEM_PEDE: Record<string, string> = {
     "conta/aparelho-a-confirmar.server.ts#exigirAparelhoProvado":
       "confere se o aparelho da sessão foi provado, não o que a pessoa pode",
     "atendimento/portao-do-envio.server.ts#exigirPortao": "confere se o cliente aceita a mensagem",
+    "atendimento/whatsapp-media-reference.ts#assertSafeReference":
+      "confere o formato do caminho do arquivo, não quem pede",
     "atendimento/whatsapp-media-content.ts#assertWhatsAppMediaContent":
       "confere o conteúdo do arquivo",
     "clientes/loyalty.functions.ts#exigirGestaoDaLoja":

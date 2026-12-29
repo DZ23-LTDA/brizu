@@ -2,6 +2,7 @@ import { logger } from "@/lib/infra/logger";
 import { validateImageUploadBytes } from "@/lib/media/image-upload-boundary";
 import { limparMetadados } from "@/lib/media/limpar-metadados";
 import { limparVideo } from "@/lib/media/limpar-video";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 
 export type ArquivoRecebido = {
   tipo: "foto" | "video" | "pdf";
@@ -43,7 +44,7 @@ export function limparAudioRecebido(original: Uint8Array): Uint8Array | null {
     return limparVideo(audio);
   } catch (e) {
     logger.warn("[midia-recebida] áudio recusado", {
-      motivo: e instanceof Error ? e.message : "",
+      erro: resumoDoErro(e),
       bytes: original.length,
     });
     return null;
@@ -77,7 +78,7 @@ export function abrirArquivoRecebido(original: Uint8Array): ArquivoRecebido | nu
     return { tipo: "foto", mimeType: mime, bytes: limparMetadados(original) };
   } catch (e) {
     logger.warn("[midia-recebida] arquivo recusado", {
-      motivo: e instanceof Error ? e.message : "",
+      erro: resumoDoErro(e),
       bytes: original.length,
     });
     return null;

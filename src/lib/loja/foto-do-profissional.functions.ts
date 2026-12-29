@@ -17,6 +17,7 @@ import {
 } from "@/lib/conta/foto-de-perfil";
 import { apagarCaminhos } from "@/lib/conta/foto-de-perfil.server";
 import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 
 const BUCKET = BUCKET_DA_FOTO.profissional;
 const NAO_SALVOU = "Não conseguimos salvar a foto agora. Tente de novo.";
@@ -80,7 +81,7 @@ export const salvarFotoDoProfissional = createServerFn({ method: "POST" })
         .from(BUCKET)
         .upload(novo, bytes, { contentType: "image/webp", upsert: false, cacheControl: "3600" });
       if (error) {
-        logger.error("[foto-do-profissional] falha ao gravar", { erro: error.message });
+        logger.error("[foto-do-profissional] falha ao gravar", { erro: resumoDoErro(error) });
         throw new Error(NAO_SALVOU);
       }
     }
