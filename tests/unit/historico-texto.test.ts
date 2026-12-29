@@ -65,6 +65,13 @@ describe("textoDoHistorico", () => {
         HOJE,
       ),
     ).toBe("Falta desfeita por Ana, 14:32");
+    expect(
+      textoDoHistorico(
+        linha({ origem: "desfazer_conclusao", para: "confirmed", motivo: "atendimento errado" }),
+        FUSO_PLATAFORMA,
+        HOJE,
+      ),
+    ).toBe("Conclusão desfeita por Ana, 14:32 — atendimento errado");
   });
 
   it("situações e eventos conhecidos; desconhecido não quebra", () => {

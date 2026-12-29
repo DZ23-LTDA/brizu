@@ -18890,6 +18890,10 @@ export type Database = {
         Args: { _appointment_id: string; _motivo: string }
         Returns: Json
       }
+      brizu_desfazer_conclusao: {
+        Args: { _appointment_id: string; _motivo: string }
+        Returns: Json
+      }
       brizu_desfazer_devolucao: {
         Args: { _devolucao_id: string }
         Returns: Json
@@ -19826,6 +19830,10 @@ export type Database = {
           _valor?: string
           _visto?: Json
         }
+        Returns: Json
+      }
+      brizu_ver_desfazer_conclusao: {
+        Args: { _appointment_id: string }
         Returns: Json
       }
       brizu_vitrine_da_loja: {

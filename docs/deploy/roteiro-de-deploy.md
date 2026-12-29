@@ -4240,6 +4240,17 @@ A dona e as sócias veem quem entrou, saiu ou mudou de papel, quando e por quem.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003532-desfaz-comissao-de-atendimento-desfeito.sql`, ANTES
   do da 003516. Some o motivo escrito nas canceladas.
 
+### 1.279 Desfazer conclusão (migração 003540)
+
+- **Muda no dia:** num atendimento concluído, a dona, a sócia, a administração e a gerência podem desfazer, com motivo, no dia da
+  conclusão ou até 3 horas depois. Voltam a receita, os pontos, o material e a comissão. O cliente não é avisado.
+- **Recusa** quando o dinheiro já andou: comanda fechada, devolução ao cliente, comissão paga ou pontos já usados. A tela diz o
+  que fazer no lugar.
+- **Ordem:** depois da 003532 e ANTES do app: o botão chama as duas rotinas daqui.
+- **Depois da migração:** o passo 279 do `pos-voo-migracoes.sql` responde "ok".
+- **ACL do corte:** entram duas rotinas, só para `authenticated`.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003540-desfaz-desfazer-conclusao.sql`, ANTES do da 003532. O que já foi desfeito continua desfeito. Depois, regere a ACL do corte.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

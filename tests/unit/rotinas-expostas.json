@@ -523,6 +523,13 @@
       "arquivo": "src/lib/agenda-v2.functions.ts"
     }
   },
+  "brizu_desfazer_conclusao": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda/desfazer-conclusao.ts"
+    }
+  },
   "brizu_desfazer_confirmacao_do_titular": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -1187,6 +1194,13 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/financeiro/packages.functions.ts"
+    }
+  },
+  "brizu_ver_desfazer_conclusao": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda/desfazer-conclusao.ts"
     }
   },
   "brizu_vitrine_da_loja": {

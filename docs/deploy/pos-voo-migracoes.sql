@@ -3365,3 +3365,26 @@ select case
               from unnest(array['public.lgpd_registrar_pedido_no_balcao(uuid,uuid,text,text,text[])', 'public.lgpd_pedir_pelo_telefone(text,text,text,text[])',
                                 'public.lgpd_abrir_correcao(uuid,uuid)', 'public.lgpd_atender_correcao(uuid,uuid,jsonb,text)']) n) x
   ) passo219;
+
+-- 279) TRAVA: desfazer conclusão (20261124003540, roteiro item 1.279). Dá ERRO se quem está logado não executa as duas rotinas,
+--      se visitante ou servidor executa, se a API alcança as internas ou se o livro não aceita o motivo. "ok" = certo.
+select case
+         when logada = 2 and outros = 0 and internas = 0 and regra then 'ok: desfazer conclusão'
+         else ('BLOQUEADOR desfazer conclusão: logada=' || logada || ' outros=' || outros || ' internas=' || internas
+               || ' regra=' || coalesce(regra::text, 'ausente'))::int::text
+       end as resultado
+  from (
+    select count(*) filter (where has_function_privilege('authenticated', r, 'EXECUTE')) as logada,
+           count(*) filter (where has_function_privilege('anon', r, 'EXECUTE')
+                               or has_function_privilege('service_role', r, 'EXECUTE')) as outros,
+           (select count(*)
+              from unnest(array['private.brizu_concluido_em(uuid)', 'private.brizu_pontos_do_atendimento(uuid)',
+                                'private.brizu_por_que_nao_desfaz_conclusao(uuid)',
+                                'private.brizu_recusa_de_desfazer(text, boolean)']) i,
+                   unnest(array['anon', 'authenticated', 'service_role']) papel
+             where has_function_privilege(papel, i, 'EXECUTE')) as internas,
+           (select convalidated and pg_get_constraintdef(oid) like '%conclusao_desfeita%devolucao_de_balcao_desfeita%'
+              from pg_constraint where conname = 'brizu_historico_do_livro_motivo_check'
+               and conrelid = 'public.brizu_historico_do_livro'::regclass) as regra
+      from unnest(array['public.brizu_ver_desfazer_conclusao(uuid)', 'public.brizu_desfazer_conclusao(uuid, text)']) r
+  ) passo279;

@@ -470,6 +470,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_desfazer_ausencia(uuid) FROM PUBLIC, anon
 GRANT EXECUTE ON ROUTINE public.brizu_desfazer_ausencia(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_desfazer_chegada(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_desfazer_chegada(uuid,text) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_desfazer_conclusao(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_desfazer_conclusao(uuid,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_desfazer_confirmacao_do_titular(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_desfazer_confirmacao_do_titular(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_desfazer_devolucao(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -1164,6 +1166,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_venda_online_liberada(uuid) FROM PUBLIC, 
 GRANT EXECUTE ON ROUTINE public.brizu_venda_online_liberada(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_vender_pacote(uuid,uuid,uuid,text,uuid,integer,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_vender_pacote(uuid,uuid,uuid,text,uuid,integer,jsonb) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_ver_desfazer_conclusao(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_ver_desfazer_conclusao(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_vitrine_da_loja(text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_vitrine_da_loja(text,uuid) TO anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_whatsapp_cancelar(uuid,text,uuid,text) FROM PUBLIC, anon, authenticated, service_role;

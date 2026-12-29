@@ -59,6 +59,7 @@ function oQueAconteceu(l: LinhaDoHistorico, doRamo: TextoDoRamo): string {
       return "Repetição criada";
     case "status":
       if (l.origem === "desfazer_falta") return "Falta desfeita";
+      if (l.origem === "desfazer_conclusao") return "Conclusão desfeita";
       return (l.para && SITUACAO[l.para]) || "Situação alterada";
     default:
       return "Atendimento alterado";
