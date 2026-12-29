@@ -59,6 +59,21 @@ const entrada = z.object({
     .regex(/^[0-9a-f]{64}$/)
     .optional(),
 });
+const doAparelho = entrada.pick({ aparelho: true });
+
+/** Conta só de WhatsApp em aparelho que não basta: nada dela é pedido, mostrado nem cancelado. */
+export type NumeroQueImpede = "a_confirmar" | "aparelho_desconhecido";
+
+/** Nulo: liberado. Sem conseguir conferir, lança. */
+async function numeroQueImpede(
+  userId: string,
+  aparelho: string | undefined,
+): Promise<NumeroQueImpede | null> {
+  const { situacao } = await liberarPeloNumero(userId, aparelho, "exclusao");
+  if (situacao === "liberado") return null;
+  if (situacao === "falha") throw new Error(TENTE_DE_NOVO);
+  return situacao;
+}
 
 /**
  * Vínculos que tiram a conta do caminho imediato. Apagar na hora deixaria loja
@@ -163,19 +178,27 @@ export const excluirMinhaConta = createServerFn({ method: "POST" })
     return resultado;
   });
 
-/** O pedido ainda aberto da própria conta, para a tela oferecer a desistência. */
+/**
+ * O pedido ainda aberto da própria conta, para a tela oferecer a desistência. Ver e desistir exigem o mesmo que pedir: quem
+ * herdou o número não fica sabendo se há pedido, nem desfaz a vontade da dona da conta.
+ */
 export const meuPedidoDeExclusao = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ pendente: boolean }> => {
-    const { data, error } = await pedidosDeExclusao()
-      .select("id")
-      .eq("user_id", context.userId)
-      .eq("status", "pendente")
-      .limit(1)
-      .maybeSingle();
-    if (error) throw new Error(TENTE_DE_NOVO);
-    return { pendente: data !== null };
-  });
+  .validator((d: unknown) => doAparelho.parse(d))
+  .handler(
+    async ({ data: pedida, context }): Promise<{ pendente: boolean; numero?: NumeroQueImpede }> => {
+      const numero = await numeroQueImpede(context.userId, pedida.aparelho);
+      if (numero) return { pendente: false, numero };
+      const { data, error } = await pedidosDeExclusao()
+        .select("id")
+        .eq("user_id", context.userId)
+        .eq("status", "pendente")
+        .limit(1)
+        .maybeSingle();
+      if (error) throw new Error(TENTE_DE_NOVO);
+      return { pendente: data !== null };
+    },
+  );
 
 /**
  * Desistir: só a própria pessoa, só pedido ainda pendente, na mesma escrita que
@@ -183,24 +206,29 @@ export const meuPedidoDeExclusao = createServerFn({ method: "POST" })
  */
 export const desistirDaExclusao = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }): Promise<{ desistiu: boolean }> => {
-    const { data, error } = await pedidosDeExclusao()
-      .update({
-        status: "cancelada",
-        desistencia: "Desistência pela própria pessoa, no aplicativo.",
-        email: null,
-        motivo: null,
-      })
-      .eq("user_id", context.userId)
-      .eq("status", "pendente")
-      .select("id")
-      .maybeSingle();
-    if (error) {
-      logger.error("[exclusao-de-conta] desistência não gravada", { code: error.code });
-      throw new Error("Não conseguimos cancelar o pedido agora. Tente de novo em instantes.");
-    }
-    return { desistiu: data !== null };
-  });
+  .validator((d: unknown) => doAparelho.parse(d))
+  .handler(
+    async ({ data: pedida, context }): Promise<{ desistiu: boolean; numero?: NumeroQueImpede }> => {
+      const numero = await numeroQueImpede(context.userId, pedida.aparelho);
+      if (numero) return { desistiu: false, numero };
+      const { data, error } = await pedidosDeExclusao()
+        .update({
+          status: "cancelada",
+          desistencia: "Desistência pela própria pessoa, no aplicativo.",
+          email: null,
+          motivo: null,
+        })
+        .eq("user_id", context.userId)
+        .eq("status", "pendente")
+        .select("id")
+        .maybeSingle();
+      if (error) {
+        logger.error("[exclusao-de-conta] desistência não gravada", { code: error.code });
+        throw new Error("Não conseguimos cancelar o pedido agora. Tente de novo em instantes.");
+      }
+      return { desistiu: data !== null };
+    },
+  );
 
 /** Apaga na hora ou deixa o pedido para a equipe. */
 async function excluirOuRegistrar(
@@ -220,10 +248,8 @@ async function excluirOuRegistrar(
   }
 
   // quem herdou o número não apaga a conta da pessoa de antes, nem deixa pedido para a equipe apagar: só aparelho confirmado
-  const numero = await liberarPeloNumero(userId, aparelho, "exclusao");
-  if (numero.situacao === "aparelho_desconhecido") return { resultado: "aparelho_desconhecido" };
-  if (numero.situacao === "a_confirmar") return { resultado: "a_confirmar" };
-  if (numero.situacao !== "liberado") throw new Error(TENTE_DE_NOVO);
+  const numero = await numeroQueImpede(userId, aparelho);
+  if (numero) return { resultado: numero };
 
   // vínculo (loja, equipe, profissional, assinatura, papel): pedido pendente
   if (await temVinculo(userId)) {

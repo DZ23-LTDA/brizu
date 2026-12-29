@@ -16,6 +16,8 @@ const m = vi.hoisted(() => ({
   pacotes: [] as object[],
   contas: [] as object[],
   desistir: vi.fn(),
+  numero: undefined as "a_confirmar" | "aparelho_desconhecido" | undefined,
+  consultas: [] as unknown[],
   confirmado: null as string | null,
 }));
 vi.mock("@tanstack/react-router", () => ({
@@ -48,7 +50,10 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 vi.mock("@/lib/plataforma/exclusao-de-conta.functions", () => {
-  const consultar = async () => ({ pendente: m.pendente });
+  const consultar = async (pedido: unknown) => {
+    m.consultas.push(pedido);
+    return { pendente: m.pendente, numero: m.numero };
+  };
   return {
     excluirMinhaConta: vi.fn(),
     meuPedidoDeExclusao: consultar,
@@ -64,6 +69,8 @@ describe("Excluir minha conta", () => {
     m.email = "pessoa@exemplo.com.br";
     m.confirmado = "2026-01-01T00:00:00Z";
     m.pendente = false;
+    m.numero = undefined;
+    m.consultas = [];
     m.horarios.rows = [];
     m.horarios.erro = false;
     m.pacotes = [];
@@ -118,6 +125,37 @@ describe("Excluir minha conta", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Desistir da exclusão" }));
     expect(await screen.findByRole("heading", { name: "Excluir minha conta" })).toBeTruthy();
     expect(m.desistir).toHaveBeenCalledTimes(1);
+  });
+
+  it("a dona no aparelho confirmado vê e cancela, mandando o segredo do navegador", async () => {
+    m.pendente = true;
+    render(<Tela />);
+    fireEvent.click(await screen.findByRole("button", { name: "Desistir da exclusão" }));
+    await screen.findByRole("heading", { name: "Excluir minha conta" });
+    const comSegredo = { data: { aparelho: expect.stringMatching(/^[0-9a-f]{64}$/) } };
+    expect(m.consultas).toEqual([comSegredo]);
+    expect(m.desistir).toHaveBeenCalledWith(comSegredo);
+  });
+
+  it.each([
+    ["a_confirmar", /este aparelho precisa ser confirmado/],
+    ["aparelho_desconhecido", /não guarda os dados do Brizu/],
+  ] as const)(
+    "aparelho que não basta (%s): diz o que fazer e não oferece cancelar",
+    async (numero, aviso) => {
+      m.numero = numero;
+      render(<Tela />);
+      expect(await screen.findByText(aviso)).toBeTruthy();
+      expect(screen.queryByRole("button", { name: "Desistir da exclusão" })).toBeNull();
+    },
+  );
+
+  it("o aparelho deixou de bastar na hora de cancelar: nada é cancelado e a tela explica", async () => {
+    m.pendente = true;
+    m.desistir.mockResolvedValue({ desistiu: false, numero: "a_confirmar" });
+    render(<Tela />);
+    fireEvent.click(await screen.findByRole("button", { name: "Desistir da exclusão" }));
+    expect(await screen.findByText(/este aparelho precisa ser confirmado/)).toBeTruthy();
   });
 
   it("conta sem e-mail: a tela é a confirmação", async () => {

@@ -12,6 +12,7 @@ import {
   desistirDaExclusao,
   excluirMinhaConta,
   meuPedidoDeExclusao,
+  type NumeroQueImpede,
   type ResultadoExclusao,
 } from "@/lib/plataforma/exclusao-de-conta.functions";
 import { AcessosDoSuporte } from "@/components/conta/acessos-do-suporte";
@@ -52,12 +53,16 @@ function ExcluirContaPage() {
   const { user } = useAuth();
   const [conferindo, setConferindo] = useState(true);
   const [desistindo, setDesistindo] = useState(false);
+  // aparelho que não basta: a tela não sabe, nem diz, se há pedido aberto
+  const [numero, setNumero] = useState<NumeroQueImpede | null>(null);
 
   useEffect(() => {
     let saiu = false;
-    consultar()
+    consultar({ data: { aparelho: segredoSePuder() } })
       .then((r) => {
-        if (!saiu && r.pendente) setPendente("aberto");
+        if (saiu) return;
+        if (r.pendente) setPendente("aberto");
+        setNumero(r.numero ?? null);
       })
       // sem a resposta, a exclusão continua disponível: o servidor reaproveita o pedido aberto
       .catch(() => undefined)
@@ -72,8 +77,9 @@ function ExcluirContaPage() {
   async function cancelarPedido() {
     setDesistindo(true);
     try {
-      const r = await desistir();
-      if (r.desistiu) toast.success("Pedido cancelado. Sua conta segue ativa.");
+      const r = await desistir({ data: { aparelho: segredoSePuder() } });
+      if (r.numero) setNumero(r.numero);
+      else if (r.desistiu) toast.success("Pedido cancelado. Sua conta segue ativa.");
       else toast.error("Este pedido já tinha sido decidido pela nossa equipe.");
       setPendente(null);
       setConfirmacao("");
@@ -220,6 +226,13 @@ function ExcluirContaPage() {
       <Card className="space-y-5 p-6">
         <div className="space-y-2">
           <h1 className="text-xl font-bold">Excluir minha conta</h1>
+          {numero && (
+            <p role="status" className="rounded-md border p-3 text-sm">
+              {numero === "a_confirmar"
+                ? `Para ver ou cancelar um pedido de exclusão, este aparelho precisa ser confirmado. ${COMO_CONFIRMAR}`
+                : SEM_APARELHO}
+            </p>
+          )}
           <p className="text-sm text-muted-foreground">
             A exclusão apaga sua conta, seu perfil, suas preferências e suas notificações. Os
             estabelecimentos onde você foi atendido podem manter o registro do atendimento (data,

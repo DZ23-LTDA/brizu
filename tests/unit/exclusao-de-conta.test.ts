@@ -491,10 +491,11 @@ describe("confirmação por e-mail e desistência", () => {
     },
   });
   const comoUser1 = (fn: unknown) =>
-    (fn as Chamada)({ data: undefined, context: { userId: "user-1", claims: {} } });
+    (fn as Chamada)({ data: {}, context: { userId: "user-1", claims: {} } });
   const comDona = (t: Tabelas) => t.shops!.push({ owner_id: "user-1" });
 
   beforeEach(() => {
+    m.numero = { situacao: "liberado" };
     m.respostaRpc = "excluida";
     m.respostaConferencia = "livre";
     m.reservaOk = true;
@@ -538,6 +539,43 @@ describe("confirmação por e-mail e desistência", () => {
     expect(pedidos()).toEqual([
       expect.objectContaining({ id: "pedido-antigo", status: "concluida" }),
     ]);
+  });
+
+  const comPedidoAberto = () =>
+    montar((t) =>
+      t.account_deletion_requests!.push({
+        id: "pedido-da-dona",
+        user_id: "user-1",
+        status: "pendente",
+        tipo: "pendente",
+      }),
+    );
+
+  it.each(["a_confirmar", "aparelho_desconhecido"])(
+    "quem herdou o número (%s) não vê nem cancela o pedido da dona da conta",
+    async (situacao) => {
+      comPedidoAberto();
+      m.numero = { situacao };
+      expect(await comoUser1(meuPedidoDeExclusao)).toEqual({ pendente: false, numero: situacao });
+      expect(await comoUser1(desistirDaExclusao)).toEqual({ desistiu: false, numero: situacao });
+      expect(pedidos()).toEqual([expect.objectContaining({ status: "pendente" })]);
+    },
+  );
+
+  it("sem pedido aberto, quem herdou o número recebe a mesma resposta: nada revela se existe", async () => {
+    m.numero = { situacao: "a_confirmar" };
+    expect(await comoUser1(meuPedidoDeExclusao)).toEqual({
+      pendente: false,
+      numero: "a_confirmar",
+    });
+  });
+
+  it("não conferiu o número: não mostra nem cancela", async () => {
+    comPedidoAberto();
+    m.numero = { situacao: "falha" };
+    await expect(comoUser1(meuPedidoDeExclusao)).rejects.toThrow(/Tente de novo/);
+    await expect(comoUser1(desistirDaExclusao)).rejects.toThrow(/Tente de novo/);
+    expect(pedidos()).toEqual([expect.objectContaining({ status: "pendente" })]);
   });
 
   it("sem pedido pendente não há o que desistir, e o de outra conta fica", async () => {
