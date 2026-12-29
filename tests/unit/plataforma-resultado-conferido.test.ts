@@ -63,6 +63,7 @@ type Resposta = {
   items: Linha[];
   sensitive: Linha[];
   banned_users: Linha[];
+  suspicious_ips: Linha[];
   totals: Linha;
 };
 const semNada = () => makeSupabaseMock({ platform_audit_log: [], shops: [] }, { gravar: true });

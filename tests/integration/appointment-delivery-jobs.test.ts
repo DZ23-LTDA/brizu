@@ -1001,7 +1001,7 @@ describe("R61: o aviso diz de quem é o horário", () => {
     const base = appointment("reminder", "origem");
     const origem = {
       ...base,
-      clients: { ...base.clients, telefone_em_conciliacao: true },
+      clients: { ...(base.clients as Row), telefone_em_conciliacao: true },
       recurrence_rule: "FREQ=WEEKLY",
       recurrence_parent_id: null,
       atendido_nome: "Pedro Henrique",
