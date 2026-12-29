@@ -6,6 +6,7 @@ import { useAcao } from "@/components/comissoes/use-acao";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import { formatCents } from "@/lib/comum/format";
 import {
   corrigirComissao,
@@ -63,6 +64,7 @@ export function QuestionarComissao({
   comissao: Comissao;
   onMudou: () => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const [aberta, setAberta] = useState(false);
   const [motivo, setMotivo] = useState<MotivoDoQuestionamento>("valor");
   const [texto, setTexto] = useState("");
@@ -150,7 +152,7 @@ export function QuestionarComissao({
               onChange={(e) => setTexto(e.target.value)}
             />
             <p id="texto-do-questionamento-ajuda" className="mt-1 text-xs text-muted-foreground">
-              Não escreva dados de clientes.
+              {doRamo("Não escreva dados de clientes.")}
             </p>
           </div>
         </Janela>
@@ -167,6 +169,7 @@ export function ResponderComissao({
   comissao: Comissao;
   onMudou: () => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const [aberta, setAberta] = useState(false);
   const [valor, setValor] = useState("");
   const [resposta, setResposta] = useState("");
@@ -261,7 +264,7 @@ export function ResponderComissao({
               onChange={(e) => setResposta(e.target.value)}
             />
             <p id="resposta-da-comissao-ajuda" className="mt-1 text-xs text-muted-foreground">
-              O profissional lê este texto. Não escreva dados de clientes.
+              {doRamo("O profissional lê este texto. Não escreva dados de clientes.")}
             </p>
           </div>
         </Janela>

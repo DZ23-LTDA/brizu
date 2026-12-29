@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { logger } from "@/lib/infra/logger";
 import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { useActiveShop } from "@/hooks/use-active-shop";
@@ -90,95 +90,97 @@ function ProComissoes() {
   const vazio = falhou ? "—" : "…";
 
   return (
-    <div className="space-y-6">
-      {precisaEscolher && (
-        // você atende em mais de uma loja e nenhuma está escolhida: a tela não adivinha
-        <Card className="flex flex-wrap items-center gap-3 p-4 text-sm">
-          <span role="status">
-            Você atende em mais de um estabelecimento. Escolha qual para continuar:
-          </span>
-          <ContextSwitcher compact />
-        </Card>
-      )}
-      {semLoja && (
-        <Card role="status" className="p-4 text-sm">
-          Nenhum estabelecimento encontrado para o seu perfil de profissional.
-        </Card>
-      )}
-      <div>
-        <h1 className="text-2xl font-bold">Minhas comissões</h1>
-        <p className="text-sm text-muted-foreground">Visualize valores pendentes e pagos.</p>
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {minhas?.hoje_centavos !== undefined && (
-          <Card className="p-5 md:col-span-2">
-            <div className="text-sm text-muted-foreground">Comissão de hoje</div>
-            <div className="mt-2 text-2xl font-bold">{formatCents(minhas.hoje_centavos)}</div>
-            {minhas.hoje_centavos === 0 && (
-              <p className="mt-1 text-xs text-muted-foreground">
-                Aparece aqui quando você conclui um atendimento com comissão.
-              </p>
-            )}
+    <RamosDaTelaProvider value={shop?.ramos}>
+      <div className="space-y-6">
+        {precisaEscolher && (
+          // você atende em mais de uma loja e nenhuma está escolhida: a tela não adivinha
+          <Card className="flex flex-wrap items-center gap-3 p-4 text-sm">
+            <span role="status">
+              Você atende em mais de um estabelecimento. Escolha qual para continuar:
+            </span>
+            <ContextSwitcher compact />
           </Card>
         )}
-        <Card className="p-5">
-          <div className="text-sm text-muted-foreground">Pendente</div>
-          <div className="mt-2 text-2xl font-bold text-status-aviso-fg">
-            {minhas ? formatCents(minhas.pendente_centavos) : vazio}
-          </div>
-          <div className="text-xs text-muted-foreground mt-1">
-            {minhas ? `${minhas.pendentes} lançamento(s)` : vazio}
-          </div>
-        </Card>
-        <Card className="p-5">
-          <div className="text-sm text-muted-foreground">Pago</div>
-          <div className="mt-2 text-2xl font-bold text-status-sucesso-fg">
-            {minhas ? formatCents(minhas.pago_centavos) : vazio}
-          </div>
-          <div className="text-xs text-muted-foreground mt-1">
-            {minhas ? `${minhas.pagas} lançamento(s)` : vazio}
-          </div>
-        </Card>
-      </div>
-
-      <Card className="p-0 overflow-hidden">
-        <div className="px-5 py-3 border-b text-sm font-medium">Histórico</div>
-        {precisaEscolher || semLoja ? null : falhou ? (
-          <div role="alert" className="flex flex-wrap items-center gap-3 p-6 text-sm">
-            <span>Não foi possível carregar as suas comissões. Confira a conexão.</span>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                // o alerta (e o botão) somem já: duplo clique não dispara duas cargas
-                setLojaComFalha(null);
-                setLoading(true);
-                setTentativa((t) => t + 1);
-              }}
-            >
-              Tentar de novo
-            </Button>
-          </div>
-        ) : !minhas || !shop ? (
-          <div className="p-6 text-sm text-muted-foreground">Carregando…</div>
-        ) : (
-          // outra loja ou nova tentativa: a lista recomeça junto com as somas
-          <Historico
-            key={`${shop.id}|${tentativa}|${mudancas}`}
-            loja={shop.id}
-            onMudou={() => setMudancas((n) => n + 1)}
-          />
+        {semLoja && (
+          <Card role="status" className="p-4 text-sm">
+            Nenhum estabelecimento encontrado para o seu perfil de profissional.
+          </Card>
         )}
-      </Card>
-      {shop?.id ? (
-        <RamosDaTelaProvider key={shop.id} value={shop.ramos}>
-          <MeusAtendimentosSemComissao loja={shop.id} />
-          <MeusAdiantamentos loja={shop.id} fuso={relogioDaLoja(shop)} />
-          <MinhasGorjetas loja={shop.id} fuso={relogioDaLoja(shop)} />
-        </RamosDaTelaProvider>
-      ) : null}
-    </div>
+        <div>
+          <h1 className="text-2xl font-bold">Minhas comissões</h1>
+          <p className="text-sm text-muted-foreground">Visualize valores pendentes e pagos.</p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {minhas?.hoje_centavos !== undefined && (
+            <Card className="p-5 md:col-span-2">
+              <div className="text-sm text-muted-foreground">Comissão de hoje</div>
+              <div className="mt-2 text-2xl font-bold">{formatCents(minhas.hoje_centavos)}</div>
+              {minhas.hoje_centavos === 0 && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Aparece aqui quando você conclui um atendimento com comissão.
+                </p>
+              )}
+            </Card>
+          )}
+          <Card className="p-5">
+            <div className="text-sm text-muted-foreground">Pendente</div>
+            <div className="mt-2 text-2xl font-bold text-status-aviso-fg">
+              {minhas ? formatCents(minhas.pendente_centavos) : vazio}
+            </div>
+            <div className="text-xs text-muted-foreground mt-1">
+              {minhas ? `${minhas.pendentes} lançamento(s)` : vazio}
+            </div>
+          </Card>
+          <Card className="p-5">
+            <div className="text-sm text-muted-foreground">Pago</div>
+            <div className="mt-2 text-2xl font-bold text-status-sucesso-fg">
+              {minhas ? formatCents(minhas.pago_centavos) : vazio}
+            </div>
+            <div className="text-xs text-muted-foreground mt-1">
+              {minhas ? `${minhas.pagas} lançamento(s)` : vazio}
+            </div>
+          </Card>
+        </div>
+
+        <Card className="p-0 overflow-hidden">
+          <div className="px-5 py-3 border-b text-sm font-medium">Histórico</div>
+          {precisaEscolher || semLoja ? null : falhou ? (
+            <div role="alert" className="flex flex-wrap items-center gap-3 p-6 text-sm">
+              <span>Não foi possível carregar as suas comissões. Confira a conexão.</span>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  // o alerta (e o botão) somem já: duplo clique não dispara duas cargas
+                  setLojaComFalha(null);
+                  setLoading(true);
+                  setTentativa((t) => t + 1);
+                }}
+              >
+                Tentar de novo
+              </Button>
+            </div>
+          ) : !minhas || !shop ? (
+            <div className="p-6 text-sm text-muted-foreground">Carregando…</div>
+          ) : (
+            // outra loja ou nova tentativa: a lista recomeça junto com as somas
+            <Historico
+              key={`${shop.id}|${tentativa}|${mudancas}`}
+              loja={shop.id}
+              onMudou={() => setMudancas((n) => n + 1)}
+            />
+          )}
+        </Card>
+        {shop?.id ? (
+          <Fragment key={shop.id}>
+            <MeusAtendimentosSemComissao loja={shop.id} />
+            <MeusAdiantamentos loja={shop.id} fuso={relogioDaLoja(shop)} />
+            <MinhasGorjetas loja={shop.id} fuso={relogioDaLoja(shop)} />
+          </Fragment>
+        ) : null}
+      </div>
+    </RamosDaTelaProvider>
   );
 }
 

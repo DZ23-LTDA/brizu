@@ -4,6 +4,7 @@ import { Loader2, CheckCheck, Percent } from "lucide-react";
 import { toast } from "sonner";
 
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { ChaveDoPacote } from "@/components/comissoes/chave-do-pacote";
 import { FimDaLista } from "@/components/comissoes/fim-da-lista";
@@ -72,6 +73,7 @@ type APagar = { loja: string; pagamento: PagamentoDeComissoes; tirar?: () => voi
 type Devolvida = { loja: string; nome: string; comissao: Comissao };
 
 function ComissoesPage() {
+  const doRamo = useTextoDoRamo();
   const { shop, loading: lendoLoja } = useActiveShop({ kind: "admin" });
   const loja = shop?.id ?? null;
   // o resumo fica junto da loja que o carregou: na troca A→B nada da A é exibido nem
@@ -238,7 +240,7 @@ function ComissoesPage() {
                           total: p.pendente_centavos,
                           saldo: saldoDe(p.id),
                           ate: resumo.ate,
-                          avisos: avisosDasPendentes(p),
+                          avisos: avisosDasPendentes(p, doRamo),
                         },
                       })
                     }
@@ -341,8 +343,12 @@ function ComissoesPage() {
 }
 
 /** O que a dona precisa saber antes de pagar tudo. */
-const avisosDasPendentes = (p: ResumoDoProfissional): string =>
-  avisoDasQuestionadas(p.pendentes_questionadas) + avisoDasDevolucoes(p.pendentes_com_devolucao);
+const avisosDasPendentes = (
+  p: ResumoDoProfissional,
+  doRamo: ReturnType<typeof useTextoDoRamo>,
+): string =>
+  avisoDasQuestionadas(p.pendentes_questionadas) +
+  avisoDasDevolucoes(p.pendentes_com_devolucao, doRamo);
 
 function avisoDasQuestionadas(quantas: number): string {
   if (quantas === 0) return "";
@@ -351,11 +357,11 @@ function avisoDasQuestionadas(quantas: number): string {
     : ` ${quantas} destas comissões estão questionadas e ainda sem resposta.`;
 }
 
-function avisoDasDevolucoes(quantas: number): string {
+function avisoDasDevolucoes(quantas: number, doRamo: ReturnType<typeof useTextoDoRamo>): string {
   if (!quantas) return "";
   return quantas === 1
-    ? " 1 destas comissões é de atendimento com dinheiro devolvido ao cliente."
-    : ` ${quantas} destas comissões são de atendimentos com dinheiro devolvido ao cliente.`;
+    ? doRamo(" 1 destas comissões é de atendimento com dinheiro devolvido ao cliente.")
+    : doRamo(` ${quantas} destas comissões são de atendimentos com dinheiro devolvido ao cliente.`);
 }
 
 function ListaDoProfissional({

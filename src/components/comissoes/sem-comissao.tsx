@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import { formatCents } from "@/lib/comum/format";
 import { centavosDoCampo, centavosParaTexto } from "@/lib/financeiro/dinheiro";
 import {
@@ -92,6 +93,7 @@ function PedirComissao({
   atendimento: AtendimentoSemComissao;
   onMudou: () => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const [aberta, setAberta] = useState(false);
   const [texto, setTexto] = useState("");
   const envio = useAcao(() => {
@@ -164,7 +166,7 @@ function PedirComissao({
               onChange={(e) => setTexto(e.target.value)}
             />
             <p id="texto-do-pedido-ajuda" className="mt-1 text-xs text-muted-foreground">
-              Não escreva dados de clientes.
+              {doRamo("Não escreva dados de clientes.")}
             </p>
           </div>
         </Janela>

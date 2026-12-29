@@ -1,3 +1,4 @@
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import { formatCents } from "@/lib/comum/format";
 import type { Comissao } from "@/lib/financeiro/comissoes";
 
@@ -6,6 +7,7 @@ import type { Comissao } from "@/lib/financeiro/comissoes";
  * Para a dona, também quem concluiu o atendimento.
  */
 export function OrigemDaComissao({ comissao }: { comissao: Comissao }) {
+  const doRamo = useTextoDoRamo();
   const { pacote, clube, servico_da_comanda: servico, diferenca_de } = comissao;
   const { desfeita, cancelada_porque, devolvida, concluido_por, concluido_em, sem_chegada } =
     comissao;
@@ -54,7 +56,7 @@ export function OrigemDaComissao({ comissao }: { comissao: Comissao }) {
       ) : null}
       {!!devolvido && (
         <p className="text-status-aviso-fg">
-          {formatCents(devolvido)} devolvidos ao cliente{" "}
+          {formatCents(devolvido)} {doRamo("devolvidos ao cliente")}{" "}
           {servico ? "nesta comanda" : "neste atendimento"}. A comissão não muda sozinha.
         </p>
       )}

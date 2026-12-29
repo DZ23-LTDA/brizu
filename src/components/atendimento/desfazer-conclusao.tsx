@@ -23,6 +23,7 @@ import {
   verDesfazerConclusao,
   type PreviaDoDesfazer,
 } from "@/lib/agenda/desfazer-conclusao";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import { logger } from "@/lib/infra/logger";
 import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 
@@ -44,6 +45,7 @@ export function DesfazerConclusao({
   descricao: string;
   onDesfeita?: () => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const campo = useId();
   const [aberto, setAberto] = useState(false);
   const [previa, setPrevia] = useState<PreviaDoDesfazer | null>(null);
@@ -135,8 +137,10 @@ export function DesfazerConclusao({
               </ul>
               <p className="text-muted-foreground">
                 {previa.pesquisa_enviada
-                  ? "A pesquisa de satisfação já foi enviada ao cliente. Ele não recebe aviso desta mudança."
-                  : "O cliente não recebe aviso desta mudança."}
+                  ? doRamo(
+                      "A pesquisa de satisfação já foi enviada ao cliente. Ele não recebe aviso desta mudança.",
+                    )
+                  : doRamo("O cliente não recebe aviso desta mudança.")}
               </p>
               <div className="grid gap-1.5">
                 <Label htmlFor={campo}>Motivo (obrigatório)</Label>

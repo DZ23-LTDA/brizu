@@ -37,19 +37,40 @@ vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), 
 vi.mock("@/components/context-switcher", () => ({
   ContextSwitcher: () => <button type="button">trocar loja</button>,
 }));
-// no lugar das gorjetas, só a palavra que elas receberiam da tela
+// no lugar dos três blocos do fim da tela, a loja em que cada um abriu; as gorjetas dizem também a palavra que receberiam
 vi.mock("@/components/gorjetas/minhas-gorjetas", async () => {
+  const { useState } = await import("react");
   const { useTextoDoRamo } = await import("@/hooks/use-texto-do-ramo");
-  return { MinhasGorjetas: () => <output>{useTextoDoRamo()("cliente")}</output> };
+  return {
+    MinhasGorjetas: ({ loja }: { loja: string }) => (
+      <>
+        <output>{useTextoDoRamo()("cliente")}</output>
+        <output>gorjetas: {useState(loja)[0]}</output>
+      </>
+    ),
+  };
 });
-vi.mock("@/components/adiantamentos/meus-adiantamentos", () => ({ MeusAdiantamentos: () => null }));
+vi.mock("@/components/adiantamentos/meus-adiantamentos", async () => {
+  const { useState } = await import("react");
+  return {
+    MeusAdiantamentos: ({ loja }: { loja: string }) => (
+      <output>adiantamentos: {useState(loja)[0]}</output>
+    ),
+  };
+});
+vi.mock("@/components/comissoes/sem-comissao", async () => {
+  const { useState } = await import("react");
+  return {
+    MeusAtendimentosSemComissao: ({ loja }: { loja: string }) => (
+      <output>sem comissão: {useState(loja)[0]}</output>
+    ),
+  };
+});
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (nome: string, args: { _shop_id: string; _antes_id?: string }) => {
       const pro = args._shop_id === "shop-a" ? "pro-a" : "pro-b";
       const centavos = pro === "pro-a" ? 11100 : 22200;
-      if (nome === "brizu_sem_comissao_minhas")
-        return Promise.resolve({ data: { total: 0, itens: [] }, error: null });
       if (nome === "brizu_comissoes_lista") {
         // o histórico vem em páginas: a primeira diz que há outra
         const item = (id: string, situacao: string) => ({
@@ -60,6 +81,7 @@ vi.mock("@/integrations/supabase/client", () => ({
           criada_em: "01/12/2026 09:00",
           paga_em: null,
           questionamentos: [],
+          devolvido_centavos: 500,
         });
         return Promise.resolve({
           data: args._antes_id
@@ -108,12 +130,26 @@ afterEach(() => {
 });
 
 describe("Comissões do profissional na troca de loja", () => {
-  it("as gorjetas recebem a palavra do ramo do estabelecimento", async () => {
+  it("a tela inteira usa a palavra do ramo do estabelecimento", async () => {
     mocks.shop = { id: "shop-a", ramos: ["clinica"] } as { id: string };
     const Tela = mocks.componente!;
     render(<Tela />);
     expect(await screen.findByText("paciente")).toBeInTheDocument();
+    expect(await screen.findByText(/R\$\s5,00 devolvidos ao paciente/)).toBeInTheDocument();
   });
+  it.each(["sem comissão", "adiantamentos", "gorjetas"])(
+    "%s: trocar de estabelecimento começa de novo, sem nada do anterior",
+    async (bloco) => {
+      mocks.shop = { id: "shop-a" };
+      const Tela = mocks.componente!;
+      const r = render(<Tela />);
+      expect(await screen.findByText(`${bloco}: shop-a`)).toBeInTheDocument();
+      mocks.shop = { id: "shop-b" };
+      r.rerender(<Tela />);
+      expect(await screen.findByText(`${bloco}: shop-b`)).toBeInTheDocument();
+      expect(screen.queryByText(`${bloco}: shop-a`)).toBeNull();
+    },
+  );
   it("a contagem vem do banco, o histórico continua em páginas e a cancelada não aparece como pendente", async () => {
     mocks.shop = { id: "shop-a" };
     const Tela = mocks.componente!;
