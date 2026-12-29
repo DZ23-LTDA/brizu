@@ -3161,8 +3161,15 @@ select case when reserva and faixa and gatilho and servidor and not aberta and p
             else ('BLOQUEADOR prazo dos termos: reserva=' || reserva || ' faixa=' || faixa || ' gatilho=' || gatilho || ' servidor=' || servidor || ' aberta=' || aberta || ' paradas=' || paradas)::int::text
        end as resultado
   from (
-    select (select coalesce(bool_and(pg_get_functiondef(p.oid) like '%brizu_venda_online_liberada(%'), false) from pg_proc p
-             where p.pronamespace = 'public'::regnamespace and p.proname = 'book_appointment_guest_com_reserva') as reserva,
+    -- 20261124003591: a reserva deixou de consultar a liberação direto; agora passa por
+    -- private.brizu_cobranca_da_reserva, a única consumidora. O caminho continua provado:
+    -- book_appointment_guest_com_reserva chama a cobrança, e a cobrança olha a regra.
+    select ((select coalesce(bool_and(pg_get_functiondef(p.oid) like '%brizu_cobranca_da_reserva(%'), false) from pg_proc p
+              where p.pronamespace = 'public'::regnamespace and p.proname = 'book_appointment_guest_com_reserva')
+            and coalesce(pg_get_functiondef(to_regprocedure('private.brizu_cobranca_da_reserva(uuid,numeric)')) like '%brizu_venda_online_liberada(%', false)
+            and (select count(*) from pg_proc p
+                  where p.prokind = 'f' and p.oid <> 'public.brizu_venda_online_liberada(uuid)'::regprocedure
+                    and pg_get_functiondef(p.oid) like '%brizu_venda_online_liberada(%') = 1) as reserva,
            coalesce(pg_get_functiondef(to_regprocedure('public.brizu_meus_termos()')) like '%venda_para_em%', false) as faixa,
            exists (select 1 from pg_trigger where tgrelid = 'public.shops'::regclass and tgname = 'zz_brizu_termos_dona_mudou' and tgenabled in ('O', 'A')) as gatilho,
            has_function_privilege('service_role', 'public.brizu_venda_online_liberada(uuid)', 'EXECUTE')
