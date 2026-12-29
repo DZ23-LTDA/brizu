@@ -24,9 +24,20 @@ BEGIN
 END;
 $$;
 
-ALTER TABLE public.comandas DROP CONSTRAINT comandas_payment_method_check;
-ALTER TABLE public.comandas ADD CONSTRAINT comandas_payment_method_check
-  CHECK (payment_method = ANY (ARRAY['cash'::text, 'pix'::text, 'credit'::text, 'debit'::text, 'other'::text, 'online'::text, 'varias'::text, 'clube'::text, 'pacote'::text]));
+-- soma as duas formas à regra em vigor: reescrever a lista apagaria a forma de outra migração
+DO $$
+DECLARE
+  v_regra text := (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint AS c
+                    WHERE c.conrelid = 'public.comandas'::regclass AND c.conname = 'comandas_payment_method_check');
+BEGIN
+  IF v_regra IS NULL OR v_regra !~ '^CHECK \(\(payment_method = ANY \(ARRAY\[(''[a-z_]+''::text(, )?)+\]\)\)\)$'
+     OR v_regra ~ '''(clube|pacote)''' THEN
+    RAISE EXCEPTION '3560: a regra das formas da comanda não é a esperada: %', coalesce(v_regra, 'ausente');
+  END IF;
+  ALTER TABLE public.comandas DROP CONSTRAINT comandas_payment_method_check;
+  EXECUTE 'ALTER TABLE public.comandas ADD CONSTRAINT comandas_payment_method_check '
+    || replace(v_regra, '])))', ', ''clube''::text, ''pacote''::text])))');
+END $$;
 -- separada: a lista de formas segue numa regra de uma coluna só, que é como tests/sql/suporte-texto-livre-tem-decisao.sql reconhece valor fixo
 ALTER TABLE public.comandas ADD CONSTRAINT comandas_sem_cobranca_vale_zero
   CHECK (payment_method NOT IN ('clube', 'pacote') OR total_cents = 0);

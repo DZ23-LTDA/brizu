@@ -67,9 +67,19 @@ ALTER TABLE public.comandas DISABLE TRIGGER brizu_comanda_fechada_imutavel;
 UPDATE public.comandas SET payment_method = NULL WHERE payment_method IN ('clube', 'pacote');
 ALTER TABLE public.comandas ENABLE TRIGGER brizu_comanda_fechada_imutavel;
 ALTER TABLE public.comandas DROP CONSTRAINT comandas_sem_cobranca_vale_zero;
-ALTER TABLE public.comandas DROP CONSTRAINT comandas_payment_method_check;
-ALTER TABLE public.comandas ADD CONSTRAINT comandas_payment_method_check
-  CHECK (payment_method = ANY (ARRAY['cash'::text, 'pix'::text, 'credit'::text, 'debit'::text, 'other'::text, 'online'::text, 'varias'::text]));
+-- tira só as duas formas da regra em vigor: a de outra migração fica
+DO $$
+DECLARE
+  v_regra text := (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint AS c
+                    WHERE c.conrelid = 'public.comandas'::regclass AND c.conname = 'comandas_payment_method_check');
+BEGIN
+  IF strpos(v_regra, ', ''clube''::text, ''pacote''::text') = 0 OR v_regra IS NULL THEN
+    RAISE EXCEPTION '3560: a regra das formas da comanda não é a esperada: %', coalesce(v_regra, 'ausente');
+  END IF;
+  ALTER TABLE public.comandas DROP CONSTRAINT comandas_payment_method_check;
+  EXECUTE 'ALTER TABLE public.comandas ADD CONSTRAINT comandas_payment_method_check '
+    || replace(v_regra, ', ''clube''::text, ''pacote''::text', '');
+END $$;
 
 DROP FUNCTION pg_temp.trocar(regprocedure, text, text);
 COMMIT;
