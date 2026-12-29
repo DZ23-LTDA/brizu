@@ -204,7 +204,7 @@ type Post = (c: { request: Request; params: { instanceId: string } }) => Promise
 const post = (Route.options as unknown as { server: { handlers: { POST: Post } } }).server.handlers
   .POST;
 
-async function avisar(event: string, data: unknown) {
+async function avisar(event: string, data: unknown, esperado = 200) {
   const resposta = await post({
     request: new Request(`http://localhost/api/public/evolution-webhook/${INSTANCIA}`, {
       method: "POST",
@@ -213,7 +213,7 @@ async function avisar(event: string, data: unknown) {
     }),
     params: { instanceId: INSTANCIA },
   });
-  expect(resposta.status).toBe(200);
+  expect(resposta.status).toBe(esperado);
 }
 
 const chave = (id: string, fromMe = false) => ({ id, remoteJid: `${FONE}@s.whatsapp.net`, fromMe });
@@ -267,6 +267,24 @@ describe("o aviso de apagamento passa na frente da mensagem", () => {
     await entregar("wamid-1", texto, true);
     expect(tudoGravado()).not.toContain(SEGREDOS_DO_CLIENTE);
     expect(mensagens()).toMatchObject([{ direction: "outbound", status: "sent" }]);
+  });
+
+  it("@lid sem o número no aviso: pede o reenvio, e o reenvio apaga a que chegou no intervalo", async () => {
+    const lid = { id: "wamid-1", remoteJid: "123456789012345@lid", fromMe: false };
+    await avisar("messages.delete", { ...lid, status: "DELETED" }, 503);
+    await avisar("messages.upsert", {
+      messages: [{ key: { ...lid, remoteJidAlt: `${FONE}@s.whatsapp.net` }, message: texto }],
+    });
+    await avisar("messages.delete", { ...lid, status: "DELETED" });
+    expect(mensagens()).toMatchObject([{ external_id: "wamid-1", body: null }]);
+    expect(tudoGravado()).not.toContain(SEGREDOS_DO_CLIENTE);
+    // o aviso repetido de uma já apagada não volta a pedir reenvio
+    await avisar("messages.delete", { ...lid, status: "DELETED" });
+  });
+
+  it("de grupo, que nunca é gravado: responde 200, sem pedir reenvio", async () => {
+    await avisar("messages.delete", { id: "g-1", remoteJid: "1203@g.us", fromMe: false });
+    expect(mensagens()).toEqual([]);
   });
 
   it("apagada no mesmo lote: a mensagem anterior continua indo para a Sofia", async () => {

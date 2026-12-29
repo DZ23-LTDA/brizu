@@ -3455,6 +3455,8 @@ para todos no WhatsApp perde o texto e o arquivo também aqui.
 - **Depois da migração:** o passo 133 do `pos-voo-migracoes.sql` responde `ok`.
 - **Aviso antes da mensagem:** se o apagamento chega antes de a mensagem ser gravada (áudio ainda sendo transcrito,
   entrega repetida), o lugar dela fica guardado como apagada e o texto não entra depois.
+- **Motor:** não defina `WEBHOOK_RETRY_*` na Evolution. O padrão dela (10 tentativas, uns 20 minutos, e 503 repete) é o
+  que apaga a mensagem cujo aviso chegou antes dela sem o número.
 - **Limite:** o que foi entregue à IA antes do apagamento não tem como ser recolhido.
 
 #### Restaurar um backup sem trazer de volta o que foi apagado

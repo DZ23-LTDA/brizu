@@ -67,6 +67,8 @@ class EvolutionWebhookBodyTooLargeError extends Error {
 }
 
 class InvalidEvolutionWebhookPayloadError extends Error {}
+/** Ainda não dá para atender: o motor reenvia (503). Não é falha nossa, então não vira alerta. */
+class ReenviarMaisTarde extends Error {}
 
 async function readEvolutionWebhookBody(request: Request): Promise<string> {
   const corpo = await lerCorpoAte(request, EVOLUTION_WEBHOOK_MAX_BYTES);
@@ -603,11 +605,13 @@ async function guardarOLugar(
   shopId: string,
   externalId: string,
   chave: MessageKey,
-) {
+): Promise<boolean> {
   const phone = extractPhone(chave);
   if (!phone) {
-    logger.warn("[evolution-webhook] apagamento sem número: lugar não guardado", { shopId });
-    return;
+    // grupo e transmissão nunca são gravados. O `@lid` sem o número alternativo pode ser: a mensagem chega com ele,
+    // e o reenvio do aviso a encontra
+    const jid = chave.remoteJid ?? "";
+    return !!jid && !jid.includes("@lid") ? true : jaApagada(admin, shopId, externalId);
   }
   // contato novo também: o aviso pode passar na frente da primeira mensagem
   const { data: conv, error: semConversa } = await admin
@@ -626,6 +630,7 @@ async function guardarOLugar(
   // 23505: a mensagem entrou nesse meio-tempo, e a rotina a alcança agora
   if (error && error.code !== "23505") throw new Error("apagar para todos não concluído");
   await marcarApagada(admin, shopId, externalId);
+  return true;
 }
 
 async function processMessagesDelete(admin: AdminClient, shopId: string, payload: unknown) {
@@ -633,6 +638,7 @@ async function processMessagesDelete(admin: AdminClient, shopId: string, payload
   const list = (Array.isArray(payload) ? payload : [payload]) as Array<
     (Omit<MessageKey, "id"> & { id?: unknown; keyId?: unknown; key?: MessageKey }) | null
   >;
+  let semLugar = false;
   for (const item of list) {
     const externalId = item?.key?.id ?? item?.keyId ?? item?.id;
     if (typeof externalId !== "string" || !externalId) {
@@ -640,9 +646,14 @@ async function processMessagesDelete(admin: AdminClient, shopId: string, payload
       logger.warn("[evolution-webhook] messages.delete sem id da mensagem", { shopId });
       continue;
     }
-    if ((await marcarApagada(admin, shopId, externalId)) === 0)
-      await guardarOLugar(admin, shopId, externalId, (item!.key ?? item) as MessageKey);
+    if (
+      (await marcarApagada(admin, shopId, externalId)) === 0 &&
+      !(await guardarOLugar(admin, shopId, externalId, (item!.key ?? item) as MessageKey))
+    )
+      semLugar = true;
   }
+  // só depois do lote inteiro: o resto já saiu, e repetir não muda nada nele. O motor desiste na 10ª tentativa
+  if (semLugar) throw new ReenviarMaisTarde();
 }
 
 async function processMessagesUpdate(admin: AdminClient, shopId: string, payload: unknown) {
@@ -859,6 +870,12 @@ export const Route = createFileRoute("/api/public/evolution-webhook/$instanceId"
           }
           if (e instanceof SyntaxError || e instanceof InvalidEvolutionWebhookPayloadError) {
             return new Response("Bad Request", { status: 400 });
+          }
+          if (e instanceof ReenviarMaisTarde) {
+            logger.warn("[evolution-webhook] apagamento antes da mensagem: aguardando o reenvio", {
+              instanceId,
+            });
+            return new Response("Service Unavailable", { status: 503 });
           }
           const { reportError } = await import("@/lib/infra/observability.server");
           await reportError("evolution-webhook", e, { extra: { instanceId } });
