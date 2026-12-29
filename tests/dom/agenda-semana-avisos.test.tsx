@@ -151,6 +151,9 @@ describe("Semana: arrastar com os avisos da equipe", () => {
       _starts_at: instanteNaLoja(SEGUNDA, "09:00", "America/Sao_Paulo").toISOString(),
       _confirmar_google: false,
       _confirmar_expediente: false,
+      // o que a grade mostrava ao soltar: se outra pessoa já mudou, o banco recusa
+      _profissional_visto: "p1",
+      _inicio_visto: "2026-12-07T13:00:00.000Z",
     });
     expect(segunda).toEqual({ ...primeira, _confirmar_expediente: true });
     expect(terceira).toEqual({ ...primeira, _confirmar_expediente: true, _confirmar_google: true });

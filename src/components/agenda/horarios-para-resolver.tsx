@@ -25,15 +25,17 @@ import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 type Props = {
   ausenciaId: string;
+  /** quem não vem: se o horário já é de outra pessoa, o banco recusa */
+  profissionalId: string;
   nome: string;
   fuso: string;
   aoFechar: () => void;
   onMudou?: () => void;
 };
 
-function acaoDe(h: HorarioParaResolver, escolha: string): AcaoNoHorario | null {
+function acaoDe(h: HorarioParaResolver, escolha: string, de: string): AcaoNoHorario | null {
   if (escolha === "oferecer" || escolha === "cancelar") return { acao: escolha, id: h.id };
-  return escolha ? { acao: "passar", id: h.id, para: escolha, inicio: h.inicio } : null;
+  return escolha ? { acao: "passar", id: h.id, de, para: escolha, inicio: h.inicio } : null;
 }
 
 function rotuloDaEscolha(h: HorarioParaResolver, escolha: string): string {
@@ -43,7 +45,14 @@ function rotuloDaEscolha(h: HorarioParaResolver, escolha: string): string {
 }
 
 /** Os horários de quem não vem: escolhe por cliente, confere tudo e só então confirma. */
-export function HorariosParaResolver({ ausenciaId, nome, fuso, aoFechar, onMudou }: Props) {
+export function HorariosParaResolver({
+  ausenciaId,
+  profissionalId,
+  nome,
+  fuso,
+  aoFechar,
+  onMudou,
+}: Props) {
   const doRamo = useTextoDoRamo();
   const listarFn = useServerFn(listarHorariosDaAusencia);
   const resolverFn = useServerFn(resolverHorario);
@@ -68,7 +77,7 @@ export function HorariosParaResolver({ ausenciaId, nome, fuso, aoFechar, onMudou
       const erros: Record<string, string> = {};
       // em ordem, um por um: cada horário é uma gravação
       for (const h of escolhidos) {
-        const acao = acaoDe(h, escolhas[h.id]);
+        const acao = acaoDe(h, escolhas[h.id], profissionalId);
         if (!acao) continue;
         const recusa = await resolverFn({ data: acao }).catch(mensagemDeErroParaTela);
         if (recusa) erros[h.id] = recusa;

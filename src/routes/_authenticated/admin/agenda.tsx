@@ -19,11 +19,13 @@ import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import {
   MENSAGEM_SESSAO_EXPIRADA,
   MENSAGEM_TENTE_DE_NOVO,
+  argumentosDoVisto,
   ehConflitoGoogle,
   ehForaDoExpediente,
   erroDeImpasse,
   mensagemDoMover,
   type RespostaMover,
+  type VistoNaTela,
 } from "@/lib/agenda-acoes";
 import {
   ConfirmarConflitoGoogle,
@@ -173,6 +175,7 @@ type PedidoDeMover = {
   confirmados: Record<MotivoDoAviso, boolean>;
   /** o valor que a equipe escolheu, quando o novo profissional cobra ou demora diferente */
   valor?: Escolha;
+  visto: VistoNaTela;
 };
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -1159,6 +1162,7 @@ function AgendaPage() {
         _confirmar_google: p.confirmados.google,
         _confirmar_expediente: p.confirmados.expediente,
         ...argumentosDaEscolha(p.valor),
+        ...argumentosDoVisto(p.visto),
       });
       if (error || !data) throw error ?? new Error("resposta vazia");
       r = data as RespostaMover;
@@ -1709,6 +1713,7 @@ function AgendaPage() {
                       loja: lojaDoMovimento,
                       tentativa: tentativaDeMoverRef.current,
                       confirmados: { google: false, expediente: false },
+                      visto: { profissional: appt.professional_id, inicio: appt.starts_at },
                     });
                   }}
                 />
@@ -2146,7 +2151,7 @@ function ApptCard({
                   </>
                 ) : null;
               if (acao === "trocar-servico")
-                return onRemarcado && lojaId && a.professional_id ? (
+                return onRemarcado && lojaId && a.professional_id && a.service?.id ? (
                   <TrocarServico
                     fuso={fuso}
                     appointmentId={a.id}
@@ -2155,7 +2160,7 @@ function ApptCard({
                       id: a.professional_id,
                       name: a.professional?.name ?? "Este profissional",
                     }}
-                    servicoAtual={a.service?.id}
+                    servicoAtual={a.service.id}
                     descricao={descricao}
                     onTrocado={onRemarcado}
                     onReler={onIncerto}

@@ -15,7 +15,7 @@ it("passar para quem cobra ou demora diferente não escolhe o valor e diz onde t
   const rpc = vi.fn(async () => ({ data: { ok: false, code: "VALOR_DIFERENTE" }, error: null }));
   const chamar = resolverHorario as unknown as (a: unknown) => Promise<string | null>;
   const recusa = await chamar({
-    data: { acao: "passar", id: "h1", para: "p2", inicio: "2027-01-10T12:00:00Z" },
+    data: { acao: "passar", id: "h1", de: "p1", para: "p2", inicio: "2027-01-10T12:00:00Z" },
     context: { supabase: { rpc } },
   });
   expect(recusa).toBe(
@@ -25,5 +25,7 @@ it("passar para quem cobra ou demora diferente não escolhe o valor e diz onde t
     _appointment_id: "h1",
     _professional_id: "p2",
     _starts_at: "2027-01-10T12:00:00Z",
+    _profissional_visto: "p1",
+    _inicio_visto: "2027-01-10T12:00:00Z",
   });
 });

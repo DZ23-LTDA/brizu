@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { argumentosDoVisto, MENSAGEM_OUTRA_PESSOA_MUDOU } from "@/lib/agenda-acoes";
 import { logger } from "@/lib/infra/logger";
 
 const RECUSA: Record<string, string> = {
@@ -165,6 +166,7 @@ const RECUSA_DO_HORARIO: Record<string, string> = {
   FORA_DO_EXPEDIENTE: "Está fora do horário de funcionamento. Mova pela agenda.",
   CONFLITO_GOOGLE: "A agenda do Google desse profissional está ocupada. Mova pela agenda.",
   PROFISSIONAL_NAO_ATENDE: "Esse profissional não faz o serviço.",
+  OUTRA_PESSOA_MUDOU: MENSAGEM_OUTRA_PESSOA_MUDOU,
   VALOR_DIFERENTE: "Esse profissional atende com outro valor ou outra duração. Mova pela agenda.",
   LOJA_SOMENTE_LEITURA: "Os lançamentos estão pausados neste estabelecimento.",
   SEM_COMO_AVISAR: "Não há como avisar por aqui. Avise por telefone.",
@@ -175,7 +177,7 @@ const naoFeito = (codigo?: string | null) =>
   RECUSA_DO_HORARIO[codigo ?? ""] ?? "Não deu para concluir. Confira a agenda.";
 
 const ACAO = z.discriminatedUnion("acao", [
-  z.object({ acao: z.literal("passar"), id: uuid, para: uuid, inicio: z.string() }),
+  z.object({ acao: z.literal("passar"), id: uuid, de: uuid, para: uuid, inicio: z.string() }),
   z.object({ acao: z.literal("oferecer"), id: uuid }),
   z.object({ acao: z.literal("cancelar"), id: uuid }),
 ]);
@@ -202,6 +204,7 @@ export const resolverHorario = createServerFn({ method: "POST" })
             _appointment_id: data.id,
             _professional_id: data.para,
             _starts_at: data.inicio,
+            ...argumentosDoVisto({ profissional: data.de, inicio: data.inicio }),
           });
     if (error) throw error;
     const r = raw as { ok: boolean; code?: string };

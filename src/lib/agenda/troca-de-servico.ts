@@ -56,7 +56,12 @@ const RECUSA: Record<string, string> = {
     "Esse atendimento não é mais deste estabelecimento, ou você não pode mudar o serviço dele.",
 };
 // a mesma frase de mover o atendimento
-const COMO_NO_MOVER = ["HORARIO_RESERVADO_PAGAMENTO", "LOJA_SOMENTE_LEITURA", "SEM_SESSAO"];
+const COMO_NO_MOVER = [
+  "HORARIO_RESERVADO_PAGAMENTO",
+  "LOJA_SOMENTE_LEITURA",
+  "OUTRA_PESSOA_MUDOU",
+  "SEM_SESSAO",
+];
 
 export function mensagemDaTrocaDeServico(
   r: Extract<RespostaDaTroca, { ok: false }>,

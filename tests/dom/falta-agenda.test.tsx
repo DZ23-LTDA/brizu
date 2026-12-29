@@ -274,10 +274,17 @@ describe("Agenda: arrastar (mover) pela função do banco", () => {
       "_appointment_id",
       "_confirmar_expediente",
       "_confirmar_google",
+      "_inicio_visto",
       "_professional_id",
+      "_profissional_visto",
       "_starts_at",
     ]);
     expect(chamada[1]).toMatchObject({ _confirmar_expediente: false, _confirmar_google: false });
+    // o que a grade mostrava ao soltar: se outra pessoa já mudou, o banco recusa
+    expect(chamada[1]).toMatchObject({
+      _profissional_visto: "prof-1",
+      _inicio_visto: inicio.toISOString(),
+    });
     expect(mocks.updates).toBe(0);
   });
 

@@ -3,7 +3,7 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
 
-DROP FUNCTION public.brizu_trocar_servico(uuid, uuid, boolean, boolean, text, jsonb);
+DROP FUNCTION public.brizu_trocar_servico(uuid, uuid, uuid, boolean, boolean, text, jsonb);
 DROP FUNCTION private.brizu_dinheiro_em_aberto(uuid);
 DROP FUNCTION private.brizu_item_do_atendimento(uuid, uuid, numeric);
 

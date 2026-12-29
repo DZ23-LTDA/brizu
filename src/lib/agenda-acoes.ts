@@ -93,6 +93,15 @@ export function ehForaDoExpediente(code: string | null | undefined): boolean {
   return code === "fora_do_expediente" || code === "FORA_DO_EXPEDIENTE";
 }
 
+/** O que a tela mostrava quando a pessoa decidiu. Se já é outro, o banco recusa em vez de desfazer o que outra pessoa fez. */
+export type VistoNaTela = { profissional: string | null; inicio: string };
+export const argumentosDoVisto = (visto: VistoNaTela) => ({
+  _profissional_visto: visto.profissional ?? undefined,
+  _inicio_visto: visto.inicio,
+});
+export const MENSAGEM_OUTRA_PESSOA_MUDOU =
+  "Outra pessoa já mudou este atendimento. Confira e tente de novo.";
+
 /** Texto para cada recusa de brizu_mover_atendimento. */
 export function mensagemDoMover(
   code: string,
@@ -107,6 +116,8 @@ export function mensagemDoMover(
   switch (code) {
     case "HORARIO_RESERVADO_PAGAMENTO":
       return mensagemDeReservaDePagamento(fuso, ate);
+    case "OUTRA_PESSOA_MUDOU":
+      return MENSAGEM_OUTRA_PESSOA_MUDOU;
     case "JA_TROCADO":
       return "Outra pessoa já fez essa troca, com outro valor. Confira o valor no atendimento.";
     case "CONFLITO_GOOGLE":

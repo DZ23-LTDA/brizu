@@ -12,7 +12,8 @@
 --   7) o histórico diz quem trocou e o valor; um aviso por troca, nenhum na recusa;
 --   8) o cliente já chegou: a comanda aberta cobra só o serviço novo, o sinal pago segue valendo, e o concluído recusa;
 --   9) coberto pelo clube e já concluído: desfeita a conclusão (20261124003540), trocar o serviço e concluir de novo deixa uma
---      comissão só, a do serviço que ficou, com e sem o clube.
+--      comissão só, a do serviço que ficou, com e sem o clube;
+--  10) duas pessoas: repetir um pedido que já valeu não grava nem avisa, e nunca desfaz a troca feita por outra pessoa no meio.
 -- Roda numa transação e DESFAZ tudo, como supabase_admin. Só em banco local/de teste: npm run test:db-local
 BEGIN;
 
@@ -48,10 +49,12 @@ EXCEPTION WHEN insufficient_privilege THEN
   RESET SESSION AUTHORIZATION;
   RETURN jsonb_build_object('code', '42501');
 END $f$;
-CREATE FUNCTION pg_temp.pedir(_quem text, _atendimento text, _servico text, _valor text DEFAULT NULL, _visto jsonb DEFAULT NULL)
+CREATE FUNCTION pg_temp.pedir(_quem text, _atendimento text, _servico text, _valor text DEFAULT NULL, _visto jsonb DEFAULT NULL,
+                              _viu text DEFAULT NULL)
 RETURNS jsonb LANGUAGE sql AS $f$
-  SELECT pg_temp.como(_quem, format('SELECT public.brizu_trocar_servico(%L, %L, true, true, %L, %L)',
-    pg_temp.id(_atendimento), pg_temp.id(_servico), _valor, _visto))
+  -- sem _viu, a tela está em dia: mostra o serviço de agora
+  SELECT pg_temp.como(_quem, format('SELECT public.brizu_trocar_servico(%L, %L, %L, true, true, %L, %L)', a.id, pg_temp.id(_servico),
+    coalesce(pg_temp.id(_viu), a.service_id), _valor, _visto)) FROM public.appointments AS a WHERE a.id = pg_temp.id(_atendimento)
 $f$;
 -- a troca inteira, como a tela: pede, lê a pergunta e responde
 CREATE FUNCTION pg_temp.trocar(_atendimento text, _servico text, _valor text, _quem text DEFAULT 'recepcao') RETURNS text
@@ -441,6 +444,28 @@ BEGIN
       concat_ws(' ', 'pending', round(coalesce(v_uso / 100.0, (SELECT s.price FROM public.services s WHERE s.id = pg_temp.id(x.servico))) * 0.4, 2), v_uso IS NOT NULL));
   END LOOP;
 END $refeito$;
+
+-- 10) duas pessoas no mesmo atendimento, com a comanda aberta
+DO $duas$
+DECLARE v_antes text;
+BEGIN
+  PERFORM pg_temp.marcar('g1', 'Corte');
+  PERFORM pg_temp.abrir('g1');
+  -- a recepção troca, e a resposta se perde
+  PERFORM pg_temp.igual('10) a primeira troca', pg_temp.pedir('recepcao', 'g1', 'Escova', _viu => 'Corte') ->> 'ok', 'true');
+  v_antes := pg_temp.foto('g1') || (SELECT count(*) FROM public.domain_events) || '/' || (SELECT count(*) FROM public.appointment_status_history);
+  PERFORM pg_temp.igual('10) repetir diz que está feito', pg_temp.pedir('recepcao', 'g1', 'Escova', _viu => 'Corte') ->> 'idempotente', 'true');
+  PERFORM pg_temp.igual('10) repetir não grava nem avisa',
+    pg_temp.foto('g1') || (SELECT count(*) FROM public.domain_events) || '/' || (SELECT count(*) FROM public.appointment_status_history), v_antes);
+  -- a dona troca no meio: o pedido antigo da recepção não desfaz
+  PERFORM pg_temp.igual('10) a dona troca', pg_temp.trocar('g1', 'Barba', 'usar', 'dona'), 'ok');
+  v_antes := pg_temp.foto('g1') || (SELECT count(*) FROM public.domain_events) || '/' || (SELECT count(*) FROM public.appointment_status_history);
+  PERFORM pg_temp.igual('10) o pedido antigo recusa', pg_temp.pedir('recepcao', 'g1', 'Escova', _viu => 'Corte') ->> 'code', 'OUTRA_PESSOA_MUDOU');
+  PERFORM pg_temp.igual('10) fica a troca da dona',
+    pg_temp.foto('g1') || (SELECT count(*) FROM public.domain_events) || '/' || (SELECT count(*) FROM public.appointment_status_history), v_antes);
+  -- depois de conferir como ficou, a troca vale
+  PERFORM pg_temp.igual('10) depois de conferir', pg_temp.trocar('g1', 'Escova', 'usar'), 'ok');
+END $duas$;
 
 SELECT 'ok: trocar só o serviço' AS resultado;
 ROLLBACK;

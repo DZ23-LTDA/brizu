@@ -19739,7 +19739,9 @@ export type Database = {
           _appointment_id: string
           _confirmar_expediente?: boolean
           _confirmar_google?: boolean
+          _inicio_visto?: string
           _professional_id: string
+          _profissional_visto?: string
           _starts_at: string
           _valor?: string
           _visto?: Json
@@ -20026,6 +20028,7 @@ export type Database = {
           _confirmar_expediente?: boolean
           _confirmar_google?: boolean
           _service_id: string
+          _servico_visto: string
           _valor?: string
           _visto?: Json
         }

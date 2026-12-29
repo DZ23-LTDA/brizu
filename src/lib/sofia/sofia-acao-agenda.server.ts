@@ -369,6 +369,7 @@ const CODIGO_MOVER: Record<string, string> = {
   PROFISSIONAL_NAO_ATENDE: "professional_service_mismatch",
   // ela não troca o profissional: só chega aqui se alguém trocou entre a prévia e o clique (20261124003443)
   VALOR_DIFERENTE: "try_again",
+  OUTRA_PESSOA_MUDOU: "try_again",
   SEM_SESSAO: "not_authorized",
   DADOS_INVALIDOS: "invalid_date",
 };
@@ -499,8 +500,8 @@ export async function executarAcaoSofia(
   // remarcar: o atendimento ainda está como a prévia mostrou? Se alguém mudou o
   // profissional, o horário, a duração ou a situação depois, nada é feito (uma
   // prévia velha não desfaz a mudança de outra pessoa)
+  const esperado = p.esperado as EstadoAtendimento | undefined;
   if (acao === "remarcar") {
-    const esperado = p.esperado as EstadoAtendimento | undefined;
     const { data: atual, error: erroAtual } = await supabaseAdmin
       .from("appointments")
       .select("professional_id, starts_at, ends_at, status")
@@ -561,6 +562,9 @@ export async function executarAcaoSofia(
         _appointment_id: p.appointment_id,
         _professional_id: p.professional_id,
         _starts_at: p.starts_at,
+        // o que a prévia mostrou: se mudou depois da conferência acima, o banco recusa
+        _profissional_visto: esperado?.professional_id,
+        _inicio_visto: esperado?.starts_at,
       });
       if (!resp.error) {
         // jsonb {ok, code}; aceita também a forma de linha, como as demais

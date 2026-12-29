@@ -153,6 +153,8 @@ describe("Remarcar no detalhe", () => {
         _starts_at: "2099-01-10T14:00:00.000Z",
         _confirmar_google: false,
         _confirmar_expediente: false,
+        _profissional_visto: "prof-1",
+        _inicio_visto: "2099-01-09T13:00:00.000Z",
       }),
     );
     await waitFor(() => expect(aoRemarcar).toHaveBeenCalledTimes(1));
@@ -373,20 +375,19 @@ describe("Remarcar no detalhe", () => {
 
 // A1b: o MESMO diálogo, para trocar o profissional. A lista de quem pode receber vem do servidor (ativos e que
 // atendem o serviço); os horários são os do profissional escolhido; o banco confere de novo (PROFISSIONAL_NAO_ATENDE).
-function montarTroca() {
-  return render(
-    <RemarcarAtendimento
-      fuso="America/Sao_Paulo"
-      trocar
-      appointmentId="ag-1"
-      profissionalId="prof-1"
-      lojaId="loja-1"
-      inicio="2099-01-09T13:00:00.000Z"
-      descricao="Ana às 10:00 (Corte)"
-      onRemarcado={aoRemarcar}
-    />,
-  );
-}
+const troca = (profissionalId = "prof-1", inicio = "2099-01-09T13:00:00.000Z") => (
+  <RemarcarAtendimento
+    fuso="America/Sao_Paulo"
+    trocar
+    appointmentId="ag-1"
+    profissionalId={profissionalId}
+    lojaId="loja-1"
+    inicio={inicio}
+    descricao="Ana às 10:00 (Corte)"
+    onRemarcado={aoRemarcar}
+  />
+);
+const montarTroca = () => render(troca());
 
 async function abrirTroca() {
   fireEvent.click(
@@ -453,6 +454,30 @@ describe("Trocar profissional no detalhe", () => {
     expect(mocks.toastOk).toHaveBeenCalledWith(
       expect.stringMatching(/Profissional trocado para Caio/),
     );
+  });
+
+  it("outra pessoa mudou no meio: manda o que a pessoa viu ao abrir, fecha e avisa", async () => {
+    mocks.rpc.mockResolvedValue({ data: { ok: false, code: "OUTRA_PESSOA_MUDOU" }, error: null });
+    const { rerender } = montarTroca();
+    const dialogo = await abrirTroca();
+    // a grade relida por trás já mostra o profissional e o horário que a outra pessoa pôs
+    rerender(troca("prof-9", "2099-01-09T18:00:00.000Z"));
+    fireEvent.click(await within(dialogo).findByRole("button", { name: "Caio" }));
+    fireEvent.click(await within(dialogo).findByRole("button", { name: "10:00" }));
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Trocar para Caio às 10:00" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(mocks.rpc).toHaveBeenLastCalledWith(
+      "brizu_mover_atendimento",
+      expect.objectContaining({
+        _professional_id: "prof-2",
+        _profissional_visto: "prof-1",
+        _inicio_visto: "2099-01-09T13:00:00.000Z",
+      }),
+    );
+    expect(mocks.toastErro).toHaveBeenCalledWith(
+      "Outra pessoa já mudou este atendimento. Confira e tente de novo.",
+    );
+    expect(aoRemarcar).not.toHaveBeenCalled();
   });
 
   it("o banco recusa porque o profissional não atende o serviço: frase própria, nada fecha", async () => {

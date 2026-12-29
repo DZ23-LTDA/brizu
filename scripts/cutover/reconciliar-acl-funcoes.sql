@@ -813,8 +813,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_minhas_gorjetas(uuid) FROM PUBLIC, anon, 
 GRANT EXECUTE ON ROUTINE public.brizu_minhas_gorjetas(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_minhas_sessoes(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_minhas_sessoes(uuid[]) TO authenticated, service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_mover_atendimento(uuid,uuid,timestamp with time zone,boolean,boolean,text,jsonb) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_mover_atendimento(uuid,uuid,timestamp with time zone,boolean,boolean,text,jsonb) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_mover_atendimento(uuid,uuid,timestamp with time zone,boolean,boolean,text,jsonb,uuid,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_mover_atendimento(uuid,uuid,timestamp with time zone,boolean,boolean,text,jsonb,uuid,timestamp with time zone) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_mover_horario_para_a_ficha(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_mover_horario_para_a_ficha(uuid,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_movimentar_caixa(uuid,text,integer,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -1199,8 +1199,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_tomar_criacao_checkout(uuid,integer,uuid)
 GRANT EXECUTE ON ROUTINE public.brizu_tomar_criacao_checkout(uuid,integer,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_trocar_fuso_da_loja(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_trocar_fuso_da_loja(uuid,text,text) TO authenticated;
-REVOKE EXECUTE ON ROUTINE public.brizu_trocar_servico(uuid,uuid,boolean,boolean,text,jsonb) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_trocar_servico(uuid,uuid,boolean,boolean,text,jsonb) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_trocar_servico(uuid,uuid,uuid,boolean,boolean,text,jsonb) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_trocar_servico(uuid,uuid,uuid,boolean,boolean,text,jsonb) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_turnos_do_caixa(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_turnos_do_caixa(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_usar_codigo_de_recuperacao(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;

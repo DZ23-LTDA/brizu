@@ -41,6 +41,7 @@ it.each(PESSOAS)(
         <QueryClientProvider client={new QueryClient()}>
           <HorariosParaResolver
             ausenciaId="a1"
+            profissionalId="p1"
             nome="Bia"
             fuso="America/Sao_Paulo"
             aoFechar={vi.fn()}

@@ -20,12 +20,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  argumentosDoVisto,
   ehConflitoGoogle,
   ehForaDoExpediente,
   ehConflitoDeGravacaoNaAgenda,
   MENSAGEM_AGENDA_MEXIDA,
+  MENSAGEM_OUTRA_PESSOA_MUDOU,
   mensagemDoMover,
   type RespostaMover,
+  type VistoNaTela,
 } from "@/lib/agenda-acoes";
 import {
   argumentosDaEscolha,
@@ -79,6 +82,8 @@ export function RemarcarAtendimento({
   fuso: string;
 }) {
   const [aberto, setAberto] = useState(false);
+  // o atendimento como estava ao abrir: a grade relida por trás não muda o que a pessoa viu
+  const [visto, setVisto] = useState<VistoNaTela>({ profissional: profissionalId, inicio });
   const [dia, setDia] = useState(() => diaNaLoja(inicio, fuso));
   const [slots, setSlots] = useState<SlotOut[]>([]);
   const [carregando, setCarregando] = useState(false);
@@ -141,6 +146,7 @@ export function RemarcarAtendimento({
   }, [aberto, carregar]);
 
   function abrir() {
+    setVisto({ profissional: profissionalId, inicio });
     setDia(diaNaLoja(inicio, fuso));
     setRecusa(null);
     setEscolhido(null);
@@ -182,6 +188,7 @@ export function RemarcarAtendimento({
           _confirmar_google: confirmados.google,
           _confirmar_expediente: confirmados.expediente,
           ...argumentosDaEscolha(confirmados.valor),
+          ...argumentosDoVisto(visto),
         });
         if (error || !data) throw error ?? new Error("resposta vazia");
         r = data as RespostaMover;
@@ -214,6 +221,13 @@ export function RemarcarAtendimento({
       if (motivo && !confirmados[motivo]) {
         // nada mudou: a equipe decide no aviso (mesmo componente do arraste)
         setAviso({ motivo, confirmados });
+        return;
+      }
+      if (!r.ok && r.code === "OUTRA_PESSOA_MUDOU") {
+        // fecha: para tentar de novo, a pessoa abre outra vez e vê como ficou
+        toast.error(MENSAGEM_OUTRA_PESSOA_MUDOU);
+        setAberto(false);
+        onIncerto?.();
         return;
       }
       if (!r.ok) {

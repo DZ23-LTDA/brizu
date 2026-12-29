@@ -9,9 +9,10 @@ const mocks = vi.hoisted(() => ({
   lista: vi.fn(),
   filtros: [] as unknown[],
   toast: vi.fn(),
+  toastErro: vi.fn(),
   google: vi.fn(),
 }));
-vi.mock("sonner", () => ({ toast: { success: mocks.toast, error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { success: mocks.toast, error: mocks.toastErro } }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (nome: string, args: unknown) => mocks.rpc(nome, args),
@@ -50,22 +51,21 @@ const TROCA = {
   pago: 0,
 };
 
-function montar(ramo = "barbearia") {
-  return render(
-    <RamosDaTelaProvider value={[ramo as "barbearia"]}>
-      <TrocarServico
-        fuso="America/Sao_Paulo"
-        appointmentId="ag-1"
-        lojaId="loja-1"
-        profissional={{ id: "prof-1", name: "Bia" }}
-        servicoAtual="corte"
-        descricao="Ana às 10:00 (Corte)"
-        onTrocado={aoTrocar}
-        onReler={aoReler}
-      />
-    </RamosDaTelaProvider>,
-  );
-}
+const tela = (ramo = "barbearia", servicoAtual = "corte") => (
+  <RamosDaTelaProvider value={[ramo as "barbearia"]}>
+    <TrocarServico
+      fuso="America/Sao_Paulo"
+      appointmentId="ag-1"
+      lojaId="loja-1"
+      profissional={{ id: "prof-1", name: "Bia" }}
+      servicoAtual={servicoAtual}
+      descricao="Ana às 10:00 (Corte)"
+      onTrocado={aoTrocar}
+      onReler={aoReler}
+    />
+  </RamosDaTelaProvider>
+);
+const montar = (ramo?: string) => render(tela(ramo));
 async function escolher(servico = "barba") {
   fireEvent.click(screen.getByRole("button", { name: "Trocar o serviço de Ana às 10:00 (Corte)" }));
   const dialogo = await screen.findByRole("dialog", { name: "Trocar o serviço" });
@@ -113,6 +113,7 @@ describe("Trocar o serviço", () => {
     expect(mocks.rpc).toHaveBeenCalledWith("brizu_trocar_servico", {
       _appointment_id: "ag-1",
       _service_id: "barba",
+      _servico_visto: "corte",
       _confirmar_google: false,
       _confirmar_expediente: false,
     });
@@ -184,6 +185,35 @@ describe("Trocar o serviço", () => {
     );
     expect(aoReler).toHaveBeenCalledOnce();
     expect(mocks.toast).not.toHaveBeenCalled();
+  });
+
+  it("resposta perdida e outra pessoa trocou: repetir manda o que a pessoa viu, fecha e avisa", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: "Failed to fetch" } });
+    responde({ ok: false, code: "OUTRA_PESSOA_MUDOU" });
+    const { rerender } = montar();
+    const dialogo = await escolher();
+    enviar(dialogo);
+    await within(dialogo).findByRole("alert");
+    // a grade relida por trás já mostra o serviço que a outra pessoa pôs
+    rerender(tela("barbearia", "luzes"));
+    enviar(dialogo);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(mocks.rpc).toHaveBeenLastCalledWith(
+      "brizu_trocar_servico",
+      expect.objectContaining({ _service_id: "barba", _servico_visto: "corte" }),
+    );
+    expect(mocks.toastErro).toHaveBeenCalledWith(
+      "Outra pessoa já mudou este atendimento. Confira e tente de novo.",
+    );
+    expect(aoTrocar).not.toHaveBeenCalled();
+    // ao abrir de novo, vale o que a tela mostra agora
+    await escolher();
+    enviar(screen.getByRole("dialog"));
+    await waitFor(() => expect(aoTrocar).toHaveBeenCalledOnce());
+    expect(mocks.rpc).toHaveBeenLastCalledWith(
+      "brizu_trocar_servico",
+      expect.objectContaining({ _service_id: "barba", _servico_visto: "luzes" }),
+    );
   });
 
   it("fora do expediente: avisa e repete o mesmo pedido com a escolha do valor", async () => {

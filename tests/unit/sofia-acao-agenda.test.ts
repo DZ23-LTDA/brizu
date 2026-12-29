@@ -370,6 +370,8 @@ describe("execução pelo clique", () => {
       _appointment_id: "a1",
       _professional_id: "p1",
       _starts_at: pedido.starts_at,
+      _profissional_visto: ESPERADO.professional_id,
+      _inicio_visto: ESPERADO.starts_at,
     });
   });
 
@@ -398,6 +400,8 @@ describe("execução pelo clique", () => {
         _appointment_id: "a1",
         _professional_id: "p1",
         _starts_at: pedido.starts_at,
+        _profissional_visto: ESPERADO.professional_id,
+        _inicio_visto: ESPERADO.starts_at,
       });
     },
   );

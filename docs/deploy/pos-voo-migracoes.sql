@@ -1856,7 +1856,7 @@ select case when prosrc like '%a_combinar%' and prosrc like '%v_do_profissional%
   from pg_proc where oid = 'private.brizu_item_da_comanda_registra()'::regprocedure;
 
 -- 183) TRAVA: trocar o profissional pergunta antes de mexer no preço (20261124003443, roteiro item 1.183). Tudo certo = "ok".
-select case when count(*) = 1 and bool_and(p.prosrc like '%VALOR_DIFERENTE%' and p.pronargs = 7)
+select case when count(*) = 1 and bool_and(p.prosrc like '%VALOR_DIFERENTE%' and p.pronargs = 9)
               then 'ok: a troca de profissional pergunta o valor'
             else ('BLOQUEADOR: brizu_mover_atendimento sem a pergunta, ou assinaturas demais: ' || count(*))::int::text end as resultado
   from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'brizu_mover_atendimento';

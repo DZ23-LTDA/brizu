@@ -3536,6 +3536,7 @@ Serviço "a combinar" nunca entra, porque não há valor para comparar.
 
 Quando o novo profissional cobra ou demora diferente, a agenda mostra os dois valores e pergunta "Manter" ou "Usar". O preço
 combinado só muda com a escolha, que fica no histórico. A tela avisa se o cliente já pagou mais que o novo valor; nada é devolvido.
+Se outra pessoa mudou o atendimento enquanto a tela estava aberta, a troca é recusada: repetir um pedido não desfaz o dela.
 Na lista "Horários para resolver" (003563) não há escolha: quem cobra ou demora diferente é recusado, com o caminho da agenda.
 
 - **Ordem:** depois da 003389 e antes da 003527 e da 003549, com o app parado: ela troca trechos de `brizu_mover_atendimento` e de
@@ -3547,7 +3548,8 @@ Na lista "Horários para resolver" (003563) não há escolha: quem cobra ou demo
 
 O cliente chega para Corte e pede Barba: a equipe troca o serviço no mesmo atendimento, com o mesmo profissional e o mesmo começo. Se
 o valor ou a duração muda, ela escolhe entre manter e usar. A comanda aberta fica com um item só, e o clube é conferido de novo. Nada é
-cobrado nem devolvido: se o cliente já pagou mais do que o valor que fica, a troca é recusada. Quem não troca: profissional e cliente.
+cobrado nem devolvido: se o cliente já pagou mais do que o valor que fica, a troca é recusada. Também é recusada se
+outra pessoa mudou o serviço enquanto a tela estava aberta. Quem não troca: profissional e cliente.
 
 - **Ordem:** depois da 003443 e da 003486; a migração e o app na mesma janela, com o app parado. Fora dela, com o app novo e sem a
   migração, o botão aparece e responde que não foi possível trocar.

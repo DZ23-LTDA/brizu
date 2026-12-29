@@ -1,7 +1,7 @@
 #!/bin/sh
 # Trocar só o serviço, sob concorrência (migração 20261124003549):
-#   1. duas pessoas trocam o mesmo atendimento por serviços diferentes: a segunda espera, vê que o valor mudou e pergunta de
-#      novo. A comanda fica com um item só, o da primeira;
+#   1. duas pessoas trocam o mesmo atendimento por serviços diferentes: a segunda espera, vê que o serviço já é outro e
+#      recusa. A comanda fica com um item só, o da primeira;
 #   2. a comanda fecha enquanto a troca espera: a troca recusa e o cobrado não muda;
 #   3. a troca primeiro, o fechamento depois: fecha com o serviço novo;
 #   4. a troca para um serviço mais longo e uma reserva no horário seguinte: só uma das duas entra.
@@ -163,10 +163,10 @@ SELECT * FROM public.brizu_abrir_comanda_do_atendimento('$LOJA', '$ATEND');
 SQL
 }
 visto() { # $1 = serviço: o que a tela recebe antes de confirmar
-  $DB -c "$EU SELECT public.brizu_trocar_servico('$ATEND', '$1', true, true) -> 'troca'" | tail -1
+  $DB -c "$EU SELECT public.brizu_trocar_servico('$ATEND', '$1', '$CORTE', true, true) -> 'troca'" | tail -1
 }
 trocar() { # $1 = serviço, $2 = o que foi visto
-  printf "public.brizu_trocar_servico('%s', '%s', true, true, 'usar', '%s'::jsonb)" "$ATEND" "$1" "$2"
+  printf "public.brizu_trocar_servico('%s', '%s', '$CORTE', true, true, 'usar', '%s'::jsonb)" "$ATEND" "$1" "$2"
 }
 estado() {
   $DB -c "select s.name || ' ' || a.price::int || ' ' || c.status || ' ' || coalesce((select string_agg(i.name || ' ' || i.total_cents, ',')
@@ -184,7 +184,7 @@ recomecar
 VB=$(visto "$BARBA"); VL=$(visto "$LUZES")
 segurar "$EU" "$(trocar "$BARBA" "$VB")"
 no_meio "$EU" "SELECT $(trocar "$LUZES" "$VL") ->> 'code';" "duas trocas ao mesmo tempo"
-confere "a segunda pergunta de novo" "$R" "VALOR_DIFERENTE"
+confere "a segunda não desfaz a primeira" "$R" "OUTRA_PESSOA_MUDOU"
 confere "fica a primeira, um item só" "$(estado)" "Barba 40 open Barba 4000 = 4000"
 
 # 2) o fechamento primeiro

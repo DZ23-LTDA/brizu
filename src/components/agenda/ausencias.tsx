@@ -70,7 +70,11 @@ export function Ausencias({ shopId, fuso, propria, profissionais, onMudou }: Pro
   const [de, setDe] = useState("");
   const [ate, setAte] = useState("");
   const [erro, setErro] = useState<string | null>(null);
-  const [resolvendo, setResolvendo] = useState<{ id: string; nome: string } | null>(null);
+  const [resolvendo, setResolvendo] = useState<{
+    id: string;
+    profissionalId: string;
+    nome: string;
+  } | null>(null);
 
   const acao = useMutation({
     mutationFn: (feito: () => Promise<string>) => feito(),
@@ -211,7 +215,9 @@ export function Ausencias({ shopId, fuso, propria, profissionais, onMudou }: Pro
                       className="min-h-11"
                       disabled={ocupado}
                       aria-label={`Resolver os horários de ${nome}`}
-                      onClick={() => setResolvendo({ id: a.id, nome })}
+                      onClick={() =>
+                        setResolvendo({ id: a.id, profissionalId: a.profissional_id, nome })
+                      }
                     >
                       Resolver
                     </Button>
@@ -293,6 +299,7 @@ export function Ausencias({ shopId, fuso, propria, profissionais, onMudou }: Pro
       {resolvendo && (
         <HorariosParaResolver
           ausenciaId={resolvendo.id}
+          profissionalId={resolvendo.profissionalId}
           nome={resolvendo.nome}
           fuso={fuso}
           aoFechar={() => setResolvendo(null)}

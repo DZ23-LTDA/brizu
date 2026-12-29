@@ -20,11 +20,13 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
   MENSAGEM_TENTE_DE_NOVO,
+  argumentosDoVisto,
   ehConflitoGoogle,
   ehForaDoExpediente,
   erroDeImpasse,
   mensagemDoMover,
   type RespostaMover,
+  type VistoNaTela,
 } from "@/lib/agenda-acoes";
 import {
   ConfirmarConflitoGoogle,
@@ -48,6 +50,7 @@ type PedidoDeMoverNaSemana = {
   tentativa: number;
   /** os avisos que a equipe já confirmou para ESTE movimento */
   confirmados: Record<MotivoDoAviso, boolean>;
+  visto: VistoNaTela;
 };
 
 export type WeekAppt = {
@@ -171,6 +174,7 @@ export function WeekView({
       loja: shopId,
       tentativa: tentativaRef.current,
       confirmados: { google: false, expediente: false },
+      visto: { profissional: apt.professional_id, inicio: apt.starts_at },
     });
   }
 
@@ -200,6 +204,7 @@ export function WeekView({
         _starts_at: p.inicio,
         _confirmar_google: p.confirmados.google,
         _confirmar_expediente: p.confirmados.expediente,
+        ...argumentosDoVisto(p.visto),
       });
       if (error || !data) throw error ?? new Error("resposta vazia");
       r = data as RespostaMover;

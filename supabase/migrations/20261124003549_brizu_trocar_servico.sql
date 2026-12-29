@@ -67,7 +67,8 @@ CREATE FUNCTION private.brizu_dinheiro_em_aberto(_appointment_id uuid) RETURNS t
 $$;
 REVOKE ALL ON FUNCTION private.brizu_dinheiro_em_aberto(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
-CREATE FUNCTION public.brizu_trocar_servico(_appointment_id uuid, _service_id uuid, _confirmar_google boolean DEFAULT false,
+CREATE FUNCTION public.brizu_trocar_servico(_appointment_id uuid, _service_id uuid, _servico_visto uuid,
+                                            _confirmar_google boolean DEFAULT false,
                                             _confirmar_expediente boolean DEFAULT false, _valor text DEFAULT NULL,
                                             _visto jsonb DEFAULT NULL) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
@@ -140,6 +141,10 @@ BEGIN
       RETURN jsonb_build_object('ok', false, 'code', 'JA_TROCADO');
     END IF;
     RETURN jsonb_build_object('ok', true, 'idempotente', true);
+  END IF;
+  -- a tela mostrava outro serviço: outra pessoa trocou no meio. Repetir um pedido antigo não desfaz o trabalho dela
+  IF a.service_id IS DISTINCT FROM _servico_visto THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'OUTRA_PESSOA_MUDOU');
   END IF;
 
   IF NOT EXISTS (SELECT 1 FROM public.services AS s WHERE s.id = _service_id AND s.shop_id = v_loja AND s.active) THEN
@@ -299,9 +304,9 @@ BEGIN
                      AND s.benefits_snapshot @> jsonb_build_array(jsonb_build_object('service_id', _service_id))));
 END;
 $$;
-REVOKE ALL ON FUNCTION public.brizu_trocar_servico(uuid, uuid, boolean, boolean, text, jsonb) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON FUNCTION public.brizu_trocar_servico(uuid, uuid, boolean, boolean, text, jsonb) TO authenticated;
-COMMENT ON FUNCTION public.brizu_trocar_servico(uuid, uuid, boolean, boolean, text, jsonb) IS
-  'Troca só o serviço de um atendimento em aberto, com o mesmo profissional e o mesmo começo: quem opera a agenda. Valor ou duração diferente volta VALOR_DIFERENTE, e a equipe escolhe manter ou usar. Acerta o item da comanda aberta e o clube. Não cobra nem devolve.';
+REVOKE ALL ON FUNCTION public.brizu_trocar_servico(uuid, uuid, uuid, boolean, boolean, text, jsonb) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION public.brizu_trocar_servico(uuid, uuid, uuid, boolean, boolean, text, jsonb) TO authenticated;
+COMMENT ON FUNCTION public.brizu_trocar_servico(uuid, uuid, uuid, boolean, boolean, text, jsonb) IS
+  'Troca só o serviço de um atendimento em aberto, com o mesmo profissional e o mesmo começo: quem opera a agenda. Valor ou duração diferente volta VALOR_DIFERENTE, e a equipe escolhe manter ou usar. _servico_visto é o serviço que a tela mostrava: se já é outro, recusa. Acerta o item da comanda aberta e o clube. Não cobra nem devolve.';
 
 COMMIT;

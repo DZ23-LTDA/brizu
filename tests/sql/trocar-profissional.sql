@@ -364,6 +364,51 @@ BEGIN
   PERFORM pg_temp.confere((r ->> 'ok')::boolean AND pg_temp.como_ficou('V9') = 'Beto:80:false:60', 'V9 desfeito: ' || r::text || ' ' || pg_temp.como_ficou('V9'));
 END $$;
 
+-- ===== duas pessoas no mesmo atendimento: quem repete um pedido antigo não desfaz o que a outra fez
+RESET SESSION AUTHORIZATION;
+CREATE FUNCTION pg_temp.gravado(_n text) RETURNS text LANGUAGE sql STABLE SECURITY DEFINER AS $f$
+  SELECT pg_temp.como_ficou(_n) || ' ' || a.starts_at || ' ' || (SELECT count(*) FROM public.appointment_status_history h WHERE h.appointment_id = a.id)
+         || ' ' || (SELECT count(*) FROM public.domain_events e WHERE e.aggregate_id = a.id)
+    FROM public.appointments a WHERE a.id = (SELECT id FROM ids WHERE nome = _n) $f$;
+-- o Beto atende às _em; a pessoa viu isso e pede outro profissional e outro começo
+CREATE FUNCTION pg_temp.pede(_quem text, _prof text, _inicio timestamptz, _viu_prof text, _viu_inicio timestamptz) RETURNS text
+LANGUAGE plpgsql AS $f$
+DECLARE r jsonb;
+BEGIN
+  PERFORM pg_temp.como(pg_temp.id(_quem));
+  r := public.brizu_mover_atendimento(_appointment_id => pg_temp.id('V7'), _professional_id => pg_temp.id(_prof), _starts_at => _inicio,
+    _confirmar_google => true, _confirmar_expediente => true, _profissional_visto => pg_temp.id(_viu_prof), _inicio_visto => _viu_inicio);
+  RESET ROLE;
+  RETURN coalesce(r ->> 'code', CASE WHEN (r ->> 'idempotente')::boolean THEN 'já estava' ELSE 'ok' END);
+END $f$;
+GRANT EXECUTE ON FUNCTION pg_temp.gravado(text), pg_temp.pede(text, text, timestamptz, text, timestamptz) TO PUBLIC;
+SET LOCAL SESSION AUTHORIZATION authenticator;
+DO $$
+DECLARE h timestamptz := pg_temp.inicio('V7'); meia interval := interval '30 minutes'; antes text; v text;
+BEGIN
+  -- o V7 está com a Colega. A recepção troca para o Beto, meia hora depois, e a resposta se perde
+  v := pg_temp.pede('recep', 'beto', h + meia, 'colega', h);
+  PERFORM pg_temp.confere(v = 'ok', 'a primeira troca: ' || v);
+  antes := pg_temp.gravado('V7');
+  v := pg_temp.pede('recep', 'beto', h + meia, 'colega', h);
+  PERFORM pg_temp.confere(v = 'já estava' AND pg_temp.gravado('V7') = antes, 'repetir sem ninguém no meio não grava nem avisa: ' || v);
+  -- a dona, que viu o Beto, leva para outro horário: repetir não traz de volta
+  v := pg_temp.pede('dona', 'beto', h + meia * 2, 'beto', h + meia);
+  PERFORM pg_temp.confere(v = 'ok', 'a dona muda o horário: ' || v);
+  antes := pg_temp.gravado('V7');
+  v := pg_temp.pede('recep', 'beto', h + meia, 'colega', h);
+  PERFORM pg_temp.confere(v = 'OUTRA_PESSOA_MUDOU' AND pg_temp.gravado('V7') = antes, 'repetir desfez o horário da dona: ' || v);
+  -- a dona devolve para a Colega em outro horário: repetir não troca o profissional de novo
+  v := pg_temp.pede('dona', 'colega', h + meia * 2, 'beto', h + meia * 2);
+  PERFORM pg_temp.confere(v = 'ok', 'a dona troca o profissional: ' || v);
+  antes := pg_temp.gravado('V7');
+  v := pg_temp.pede('recep', 'beto', h + meia * 2, 'beto', h + meia);
+  PERFORM pg_temp.confere(v = 'OUTRA_PESSOA_MUDOU' AND pg_temp.gravado('V7') = antes, 'repetir desfez o profissional da dona: ' || v);
+  -- depois de conferir como ficou, a troca vale
+  v := pg_temp.pede('recep', 'beto', h + meia * 2, 'colega', h + meia * 2);
+  PERFORM pg_temp.confere(v = 'ok', 'depois de conferir: ' || v);
+END $$;
+
 -- ===== quem vê os dois valores e troca, papel por papel
 RESET SESSION AUTHORIZATION;
 DO $$
@@ -453,8 +498,8 @@ END $$;
 RESET SESSION AUTHORIZATION;
 DO $$
 BEGIN
-  PERFORM pg_temp.confere(NOT has_function_privilege('anon', 'public.brizu_mover_atendimento(uuid, uuid, timestamptz, boolean, boolean, text, jsonb)', 'EXECUTE')
-    AND has_function_privilege('authenticated', 'public.brizu_mover_atendimento(uuid, uuid, timestamptz, boolean, boolean, text, jsonb)', 'EXECUTE'),
+  PERFORM pg_temp.confere(NOT has_function_privilege('anon', 'public.brizu_mover_atendimento(uuid, uuid, timestamptz, boolean, boolean, text, jsonb, uuid, timestamptz)', 'EXECUTE')
+    AND has_function_privilege('authenticated', 'public.brizu_mover_atendimento(uuid, uuid, timestamptz, boolean, boolean, text, jsonb, uuid, timestamptz)', 'EXECUTE'),
     'só authenticated executa brizu_mover_atendimento');
   RAISE NOTICE 'OK: trocar o profissional';
 END $$;

@@ -17,16 +17,16 @@ BEGIN
 END;
 $$;
 
-SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb)', $de$_uid, 'equipe', _motivo,$de$, $para$_uid, 'equipe', NULL,$para$);
-SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb)', $de$'HORARIO_OCUPADO') || _leva;
+SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb, uuid, timestamp with time zone)', $de$_uid, 'equipe', _motivo,$de$, $para$_uid, 'equipe', NULL,$para$);
+SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb, uuid, timestamp with time zone)', $de$'HORARIO_OCUPADO') || _leva;
   END;$de$, $para$'HORARIO_OCUPADO');
   END;$para$);
-SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb)', $de$professional_id = _professional_id,
+SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb, uuid, timestamp with time zone)', $de$professional_id = _professional_id,
            price = CASE WHEN _usar THEN (_troca ->> 'valor_novo')::numeric ELSE price END,
            preco_a_confirmar = CASE WHEN _usar THEN _troca ->> 'tipo_novo' <> 'fixo' ELSE preco_a_confirmar END
      WHERE id$de$, $para$professional_id = _professional_id
      WHERE id$para$);
-SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb)', $de$'BLOQUEADO') || _leva;
+SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb, uuid, timestamp with time zone)', $de$'BLOQUEADO') || _leva;
   END IF;
   -- o preço combinado não muda sozinho: a equipe escolhe, e a escolha só vale para o que ela viu na tela
   IF _troca IS NOT NULL THEN
@@ -46,11 +46,11 @@ SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with
 $de$, $para$'BLOQUEADO');
   END IF;
 $para$);
-SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb)', $de$'ate', _hold_ate) || _leva;$de$, $para$'ate', _hold_ate);$para$);
-SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb)', $de$'HORARIO_OCUPADO') || _leva;
+SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb, uuid, timestamp with time zone)', $de$'ate', _hold_ate) || _leva;$de$, $para$'ate', _hold_ate);$para$);
+SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb, uuid, timestamp with time zone)', $de$'HORARIO_OCUPADO') || _leva;
   END IF;$de$, $para$'HORARIO_OCUPADO');
   END IF;$para$);
-SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb)', $de$'PROFISSIONAL_NAO_ATENDE');
+SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb, uuid, timestamp with time zone)', $de$'PROFISSIONAL_NAO_ATENDE');
   END IF;
   IF _professional_id IS DISTINCT FROM _apt.professional_id THEN
     _troca := private.brizu_valor_na_troca(_appointment_id, _professional_id, _apt.service_id);
@@ -62,8 +62,15 @@ SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with
 $de$, $para$'PROFISSIONAL_NAO_ATENDE');
   END IF;
 $para$);
-SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb)', $de$  -- a duração é a do atendimento (não vem da tela), salvo troca de profissional com outra duração no cadastro
+SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb, uuid, timestamp with time zone)', $de$  -- a duração é a do atendimento (não vem da tela), salvo troca de profissional com outra duração no cadastro
   _ends := _starts_at + (_apt.ends_at - _apt.starts_at);
+  -- a tela mostrava outro profissional ou outro horário: alguém mudou no meio, ou é a repetição de um pedido que já valeu.
+  -- Se já está como foi pedido, segue e responde que está feito; senão, não desfaz o trabalho de outra pessoa
+  IF (_apt.professional_id, _apt.starts_at) IS DISTINCT FROM (_professional_id, _starts_at)
+     AND ((_profissional_visto IS NOT NULL AND _apt.professional_id IS DISTINCT FROM _profissional_visto)
+          OR (_inicio_visto IS NOT NULL AND _apt.starts_at IS DISTINCT FROM _inicio_visto)) THEN
+    RETURN jsonb_build_object('ok', false, 'code', 'OUTRA_PESSOA_MUDOU');
+  END IF;
   -- veio com escolha, mas o atendimento já é desse profissional: outra pessoa trocou no meio (no mesmo horário ou em outro).
   -- Só segue se ela gravou o mesmo valor; senão, quem confirmou ficaria achando que valeu a escolha dela
   IF _professional_id = _apt.professional_id
@@ -76,14 +83,14 @@ SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with
 $de$, $para$  -- a duração é a do atendimento (não vem da tela)
   _ends := _starts_at + (_apt.ends_at - _apt.starts_at);
 $para$);
-SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb)', $de$a.professional_id, a.service_id, a.price, a.preco_a_confirmar
+SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb, uuid, timestamp with time zone)', $de$a.professional_id, a.service_id, a.price, a.preco_a_confirmar
     INTO _apt$de$, $para$a.professional_id, a.service_id
     INTO _apt$para$);
-SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb)', $de$_starts_at IS NULL
+SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb, uuid, timestamp with time zone)', $de$_starts_at IS NULL
      OR _valor NOT IN ('manter', 'usar') THEN
 $de$, $para$_starts_at IS NULL THEN
 $para$);
-SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb)', $de$  _hold_ate timestamptz;
+SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb, uuid, timestamp with time zone)', $de$  _hold_ate timestamptz;
   _troca jsonb;
   _usar boolean := false;
   _motivo text;
@@ -91,8 +98,8 @@ SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with
   _leva jsonb := '{}'::jsonb;
 $de$, $para$  _hold_ate timestamptz;
 $para$);
-SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb)', '_confirmar_expediente boolean DEFAULT false, _valor text DEFAULT NULL::text, _visto jsonb DEFAULT NULL::jsonb)', '_confirmar_expediente boolean DEFAULT false)');
-DROP FUNCTION public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb);
+SELECT pg_temp.trocar('public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb, uuid, timestamp with time zone)', '_confirmar_expediente boolean DEFAULT false, _valor text DEFAULT NULL::text, _visto jsonb DEFAULT NULL::jsonb, _profissional_visto uuid DEFAULT NULL::uuid, _inicio_visto timestamp with time zone DEFAULT NULL::timestamp with time zone)', '_confirmar_expediente boolean DEFAULT false)');
+DROP FUNCTION public.brizu_mover_atendimento(uuid, uuid, timestamp with time zone, boolean, boolean, text, jsonb, uuid, timestamp with time zone);
 REVOKE ALL ON FUNCTION public.brizu_mover_atendimento(uuid, uuid, timestamptz, boolean, boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.brizu_mover_atendimento(uuid, uuid, timestamptz, boolean, boolean) TO authenticated;
 COMMENT ON FUNCTION public.brizu_mover_atendimento(uuid, uuid, timestamptz, boolean, boolean) IS

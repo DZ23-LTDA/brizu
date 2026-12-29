@@ -35,6 +35,7 @@ import {
   ehConflitoGoogle,
   ehForaDoExpediente,
   MENSAGEM_AGENDA_MEXIDA,
+  MENSAGEM_OUTRA_PESSOA_MUDOU,
 } from "@/lib/agenda-acoes";
 
 type Servico = { id: string; name: string };
@@ -58,7 +59,7 @@ export function TrocarServico({
   appointmentId: string;
   lojaId: string;
   profissional: { id: string; name: string };
-  servicoAtual: string | undefined;
+  servicoAtual: string;
   /** "Ana às 10:00 (Corte)": entra no nome do botão, que o leitor de tela lê. */
   descricao: string;
   fuso: string;
@@ -68,6 +69,8 @@ export function TrocarServico({
 }) {
   const campo = useId();
   const [aberto, setAberto] = useState(false);
+  // o serviço ao abrir: a grade relida por trás não muda o que a pessoa viu
+  const [visto, setVisto] = useState(servicoAtual);
   const [servicos, setServicos] = useState<Servico[] | null>(null);
   const [erroDaLista, setErroDaLista] = useState(false);
   const [escolhido, setEscolhido] = useState("");
@@ -102,7 +105,7 @@ export function TrocarServico({
     if (aberto) void carregar();
   }, [aberto, carregar]);
 
-  const opcoes = servicos?.filter((s) => s.id !== servicoAtual);
+  const opcoes = servicos?.filter((s) => s.id !== visto);
   const servico = opcoes?.find((s) => s.id === escolhido);
 
   async function trocar(confirmados: Confirmados) {
@@ -114,6 +117,7 @@ export function TrocarServico({
       const { data, error } = await supabase.rpc("brizu_trocar_servico", {
         _appointment_id: appointmentId,
         _service_id: servico.id,
+        _servico_visto: visto,
         _confirmar_google: confirmados.google,
         _confirmar_expediente: confirmados.expediente,
         ...argumentosDaEscolha(confirmados.valor),
@@ -143,6 +147,13 @@ export function TrocarServico({
         setPergunta({ troca: r.troca, confirmados });
         return;
       }
+      if (r.code === "OUTRA_PESSOA_MUDOU") {
+        // fecha: para tentar de novo, a pessoa abre outra vez e vê como ficou
+        toast.error(MENSAGEM_OUTRA_PESSOA_MUDOU);
+        setAberto(false);
+        onReler?.();
+        return;
+      }
       const motivo: MotivoDoAviso | null = ehForaDoExpediente(r.code)
         ? "expediente"
         : ehConflitoGoogle(r.code)
@@ -167,6 +178,7 @@ export function TrocarServico({
         variant="outline"
         aria-label={`Trocar o serviço de ${descricao}`}
         onClick={() => {
+          setVisto(servicoAtual);
           setEscolhido("");
           setRecusa(null);
           setAberto(true);
