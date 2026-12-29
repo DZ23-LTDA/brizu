@@ -8,7 +8,7 @@ BEGIN
 END $f$;
 CREATE TEMP TABLE ids (nome text PRIMARY KEY, id uuid) ON COMMIT DROP;
 CREATE FUNCTION pg_temp.id(_n text) RETURNS uuid LANGUAGE sql STABLE AS $f$ SELECT id FROM ids WHERE nome = _n $f$;
-CREATE TEMP TABLE saiu (ordem serial, id uuid, reserva uuid, nome text, email text, vencido boolean, loja text, fuso text) ON COMMIT DROP;
+CREATE TEMP TABLE saiu (ordem serial, id uuid, reserva uuid, nome text, email text, vencido boolean, loja text, fuso text, loja_id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO service_role;
 GRANT INSERT ON saiu TO service_role;
 GRANT USAGE ON SEQUENCE saiu_ordem_seq TO service_role;
@@ -22,7 +22,11 @@ BEGIN
   FOR i IN 1..50 LOOP
     SELECT * INTO r FROM public.lgpd_reservar_aviso_de_prazo();
     EXIT WHEN r.id IS NULL;
-    INSERT INTO saiu (id, reserva, nome, email, vencido, loja, fuso) VALUES (r.id, r.reserva, (SELECT nome FROM ids WHERE id = r.user_id), r.email, r.marco >= 2, r.loja, r.fuso);
+    INSERT INTO saiu (id, reserva, nome, email, vencido, loja, fuso, loja_id) VALUES (r.id, r.reserva, (SELECT nome FROM ids WHERE id = r.user_id), r.email, r.marco >= 2, r.loja, r.fuso, r.loja_id);
+    -- o aviso abre no estabelecimento do pedido
+    IF NOT EXISTS (SELECT 1 FROM public.shops AS s WHERE s.id = r.loja_id AND s.name = r.loja) THEN
+      RAISE EXCEPTION 'FALHOU: o estabelecimento do aviso não é o do pedido';
+    END IF;
     IF _entrega AND NOT public.lgpd_aviso_entregue(r.id, r.reserva, ARRAY['email']) THEN
       RAISE EXCEPTION 'FALHOU: a entrega não foi registrada';
     END IF;
