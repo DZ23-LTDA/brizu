@@ -31,6 +31,8 @@
 #
 # Variáveis: E2E_BASE_URL, E2E_SUPABASE_URL (o VITE_SUPABASE_URL do app) e
 # SUPABASE_PUBLISHABLE_KEY (o login dos specs é pela API), obrigatórias;
+# SUPABASE_SERVICE_ROLE_KEY (a do Supabase LOCAL, só pelo ambiente), obrigatória nos
+# grupos 2 (mídia) e 3 (R094);
 # SUPABASE_DB_CONTAINER (padrão brizu-supabase-db); E2E_PLAYWRIGHT (comando do
 # Playwright, padrão "npx playwright"); E2E_BANCO_DESCARTAVEL=1 só no banco
 # descartável do CI (exige GITHUB_ACTIONS=true); E2E_PROVA_TRACE=1 só roda a
@@ -62,6 +64,11 @@ case "$GRUPO" in
     exit 1
     ;;
 esac
+# antes de semear: sem a chave, o R094 (último do grupo 3) só falharia no fim da rodada
+# (a prova do trace termina antes dele)
+if [ "${E2E_PROVA_TRACE:-0}" != 1 ] && { [ "$GRUPO" = 3 ] || [ "$GRUPO" = todos ]; }; then
+  : "${SUPABASE_SERVICE_ROLE_KEY:?o e2e do R094 precisa da SUPABASE_SERVICE_ROLE_KEY do Supabase local (a imagem da prova entra pelo servidor)}"
+fi
 # uso: no_grupo N && $PW test ... (o falso não derruba o set -e; a falha do spec, sim)
 no_grupo() { [ "$GRUPO" = todos ] || [ "$GRUPO" = "$1" ]; }
 # o modo que reaproveita a semente (e não a remove) só vale no job do CI, onde o
@@ -566,6 +573,7 @@ unset E2E_ROTAS_CLS E2E_TITULO_CLS
 # R094: o token de uma sessão apagada ("sair") é recusado pela API do banco (gancho
 # pre-request da 2830) e pelo Storage (política da 3080); uma sessão nova da dona
 # segue funcionando. Só pedidos HTTP pelo fetch do Node (sem navegador), segundos.
+# A imagem da prova entra e sai pela chave de serviço (a sessão só lê o shop-assets)
 # shellcheck disable=SC2086
 no_grupo 3 && $PW test tests/e2e/sessao-revogada-api.spec.ts --project=desktop-chromium --retries=0
 

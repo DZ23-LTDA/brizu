@@ -4,10 +4,15 @@
  * gancho pre-request) e no Storage (política restritiva), e uma sessão nova da
  * mesma pessoa segue funcionando.
  *
- * A dona da semente entra pela API, lê a loja, envia uma imagem à galeria e assina
- * a URL dela; sai (POST /auth/v1/logout?scope=local, que apaga a sessão); repete
- * os mesmos pedidos com o token antigo: a API responde 401 e o Storage recusa
- * assinar, enviar e listar. Entra de novo: tudo volta. A imagem sai no fim.
+ * A dona da semente entra pela API, lê a loja e, de uma imagem da galeria, assina a
+ * URL, baixa e lista; sai (POST /auth/v1/logout?scope=local, que apaga a sessão);
+ * repete os mesmos pedidos com o token antigo: a API responde 401 e o Storage recusa
+ * assinar e baixar, e não lista. Entra de novo: tudo volta.
+ *
+ * Desde a 20261124003438 a sessão só LÊ o shop-assets; quem grava e apaga é o
+ * servidor. Por isso a imagem entra e sai pela chave de serviço do Supabase local,
+ * que nunca é usada nos pedidos que provam a proteção. Gravar com o token antigo
+ * está em tests/sql/sessao-revogada-storage.sql: aqui, sessão nenhuma grava.
  *
  * Só fetch do Node (nem page nem request do Playwright): o trace não grava tokens.
  * O Realtime fica fora (o CI sobe sem ele); a prova dele é a de banco
@@ -31,7 +36,7 @@ const BUCKET = "shop-assets";
 // recusa do Storage ou da API: nunca um 5xx (falha do serviço não prova a proteção)
 const RECUSA = [400, 401, 403];
 // cada chamada tem prazo: uma travada falha sozinha em vez de estourar o tempo do
-// teste antes da limpeza. Pior caso: 15 chamadas do cenário e 5 da limpeza
+// teste antes da limpeza. Pior caso: 20 chamadas, com a limpeza
 const PRAZO_MS = 10_000;
 const buscar: typeof fetch = (entrada, init) =>
   fetch(entrada, { ...init, signal: AbortSignal.timeout(PRAZO_MS) });
@@ -44,6 +49,7 @@ test.describe("token de sessão apagada (R094)", () => {
     assertMutableE2ETarget("sessao-revogada-api");
     const url = urlDoSupabase();
     const chave = chavePublica();
+    const chaveDoServidor = requireE2EEnv("SUPABASE_SERVICE_ROLE_KEY");
     const email = requireE2EEnv("E2E_DONA_EMAIL");
     const senha = requireE2EEnv("E2E_DONA_SENHA");
     const slug = requireE2EEnv("E2E_BOOK_SLUG");
@@ -56,11 +62,23 @@ test.describe("token de sessão apagada (R094)", () => {
       buscar(`${url}/rest/v1/shops?slug=eq.${encodeURIComponent(slug)}&select=id`, {
         headers: cabecalho(s),
       });
-    const enviar = (s: SessaoSupabase, caminho: string) =>
+    // o preparo e a limpeza, como o app faz: pelo servidor
+    const peloServidor = { apikey: chaveDoServidor, authorization: `Bearer ${chaveDoServidor}` };
+    const guardar = (caminho: string) =>
       buscar(`${url}/storage/v1/object/${BUCKET}/${caminho}`, {
         method: "POST",
-        headers: cabecalho(s, { "content-type": "image/png", "x-upsert": "false" }),
+        headers: { ...peloServidor, "content-type": "image/png", "x-upsert": "false" },
         body: PNG,
+      });
+    const apagar = (caminho: string) =>
+      buscar(`${url}/storage/v1/object/${BUCKET}`, {
+        method: "DELETE",
+        headers: { ...peloServidor, "content-type": "application/json" },
+        body: JSON.stringify({ prefixes: [caminho] }),
+      });
+    const baixar = (s: SessaoSupabase, caminho: string) =>
+      buscar(`${url}/storage/v1/object/authenticated/${BUCKET}/${caminho}`, {
+        headers: cabecalho(s),
       });
     const assinar = (s: SessaoSupabase, caminho: string) =>
       buscar(`${url}/storage/v1/object/sign/${BUCKET}/${caminho}`, {
@@ -71,13 +89,13 @@ test.describe("token de sessão apagada (R094)", () => {
     // só os arquivos desta prova (o sufixo sorteado): a resposta não depende de
     // quantos arquivos a galeria da dona tem
     const listar = async (
-      s: SessaoSupabase,
+      quem: Record<string, string>,
       pasta: string,
       busca: string,
     ): Promise<{ status: number; nomes: string[] }> => {
       const r = await buscar(`${url}/storage/v1/object/list/${BUCKET}`, {
         method: "POST",
-        headers: cabecalho(s, { "content-type": "application/json" }),
+        headers: { ...quem, "content-type": "application/json" },
         body: JSON.stringify({ prefix: pasta, search: busca, limit: 100 }),
       });
       if (!r.ok) return { status: r.status, nomes: [] };
@@ -98,18 +116,16 @@ test.describe("token de sessão apagada (R094)", () => {
       const sufixo = `r094-${crypto.randomUUID()}`;
       const nome = `${sufixo}.png`;
       const caminho = `${pasta}/${nome}`;
-      // o envio com o token antigo: se a proteção falhar, ele também sai na limpeza
-      const nome2 = `${sufixo}-revogada.png`;
-      const caminho2 = `${pasta}/${nome2}`;
 
       let falha: unknown = null;
       // a saída da sessão nova é conferida com a limpeza: falhar nela não esconde
       // a falha do cenário, nem passa em silêncio quando o cenário passou
       let saidaDaNova: number | null = null;
       try {
-        expect((await enviar(antiga, caminho)).status, "envio com a sessão viva").toBe(200);
+        expect((await guardar(caminho)).status, "o servidor guarda a imagem").toBe(200);
         expect((await assinar(antiga, caminho)).status, "URL assinada com a sessão viva").toBe(200);
-        const antes = await listar(antiga, pasta, sufixo);
+        expect((await baixar(antiga, caminho)).status, "imagem com a sessão viva").toBe(200);
+        const antes = await listar(cabecalho(antiga), pasta, sufixo);
         expect(antes.status, "listagem com a sessão viva").toBe(200);
         expect(antes.nomes, "a imagem aparece na listagem").toContain(nome);
 
@@ -119,25 +135,23 @@ test.describe("token de sessão apagada (R094)", () => {
         expect(RECUSA, "o Storage não assina mais").toContain(
           (await assinar(antiga, caminho)).status,
         );
-        expect(RECUSA, "o Storage não aceita envio").toContain(
-          (await enviar(antiga, caminho2)).status,
+        expect(RECUSA, "o Storage não entrega mais a imagem").toContain(
+          (await baixar(antiga, caminho)).status,
         );
         // a política esconde as linhas: a listagem responde sem a imagem (ou recusa)
-        const depois = await listar(antiga, pasta, sufixo);
+        const depois = await listar(cabecalho(antiga), pasta, sufixo);
         expect([200, ...RECUSA], "a listagem não falha no serviço").toContain(depois.status);
         expect(depois.nomes, "o Storage não lista mais a imagem").not.toContain(nome);
-        expect(depois.nomes, "o envio recusado não gravou").not.toContain(nome2);
 
+        // a mesma imagem, com uma sessão válida: a recusa era do token, não do arquivo
         const nova = await sessaoPelaApi(email, senha, { fetch: buscar });
         try {
           expect((await lerLoja(nova)).status, "uma sessão nova lê a loja").toBe(200);
           expect((await assinar(nova, caminho)).status, "uma sessão nova assina").toBe(200);
-          // com uma sessão válida (a listagem do token antigo pode só recusar): o
-          // envio feito com o token antigo não gravou nada
-          const comNova = await listar(nova, pasta, sufixo);
+          expect((await baixar(nova, caminho)).status, "uma sessão nova baixa").toBe(200);
+          const comNova = await listar(cabecalho(nova), pasta, sufixo);
           expect(comNova.status, "listagem com a sessão nova").toBe(200);
-          expect(comNova.nomes, "o envio com o token antigo não gravou").not.toContain(nome2);
-          expect(comNova.nomes, "a imagem legítima segue na galeria").toContain(nome);
+          expect(comNova.nomes, "a imagem segue na galeria").toContain(nome);
         } finally {
           saidaDaNova = await sair(nova).then(
             (r) => r.status,
@@ -154,39 +168,22 @@ test.describe("token de sessão apagada (R094)", () => {
       let apagou = 0;
       let sobrou = true;
       let listou = 0;
-      let saidaDaLimpeza: number | null = null;
       let erroDaLimpeza: unknown = null;
       try {
-        const limpeza = await sessaoPelaApi(email, senha, { fetch: buscar });
-        try {
-          apagou = (
-            await buscar(`${url}/storage/v1/object/${BUCKET}`, {
-              method: "DELETE",
-              headers: cabecalho(limpeza, { "content-type": "application/json" }),
-              body: JSON.stringify({ prefixes: [caminho, caminho2] }),
-            })
-          ).status;
-          // só uma listagem que respondeu 200 prova que o arquivo saiu
-          const conferida = await listar(limpeza, pasta, sufixo);
-          listou = conferida.status;
-          sobrou = conferida.nomes.includes(nome) || conferida.nomes.includes(nome2);
-        } finally {
-          saidaDaLimpeza = await sair(limpeza).then(
-            (r) => r.status,
-            () => 0,
-          );
-        }
+        apagou = (await apagar(caminho)).status;
+        // só uma listagem que respondeu 200 prova que o arquivo saiu
+        const conferida = await listar(peloServidor, pasta, sufixo);
+        listou = conferida.status;
+        sobrou = conferida.nomes.includes(nome);
       } catch (erro) {
         erroDaLimpeza = erro;
       }
-      const sessaoFicou = (saida: number | null) => saida !== null && saida !== 204;
       const limpezaIncompleta =
         erroDaLimpeza !== null ||
         apagou !== 200 ||
         listou !== 200 ||
         sobrou ||
-        sessaoFicou(saidaDaNova) ||
-        sessaoFicou(saidaDaLimpeza);
+        (saidaDaNova !== null && saidaDaNova !== 204);
       if (limpezaIncompleta) {
         // só números e a mensagem: o objeto do erro pode levar trecho da resposta
         const motivo =
@@ -196,16 +193,15 @@ test.describe("token de sessão apagada (R094)", () => {
               ? erroDaLimpeza.message
               : String(erroDaLimpeza);
         console.error(
-          `limpeza de ${BUCKET}/${pasta}/${sufixo}* incompleta: apagar ${apagou}, listar ${listou}, sobrou ${sobrou}, saída da sessão nova ${saidaDaNova}, saída da sessão de limpeza ${saidaDaLimpeza}; erro: ${motivo}`,
+          `limpeza de ${BUCKET}/${caminho} incompleta: apagar ${apagou}, listar ${listou}, sobrou ${sobrou}, saída da sessão nova ${saidaDaNova}; erro: ${motivo}`,
         );
       }
       if (falha) throw falha;
       if (erroDaLimpeza) throw erroDaLimpeza;
       expect(apagou, `apagar ${BUCKET}/${caminho}`).toBe(200);
       expect(listou, `conferir ${BUCKET}/${pasta} depois de apagar`).toBe(200);
-      expect(sobrou, `${BUCKET}/${pasta}/${sufixo}* ficou na galeria`).toBe(false);
-      if (saidaDaNova !== null) expect(saidaDaNova, "a sessão nova sai").toBe(204);
-      expect(saidaDaLimpeza, "a sessão de limpeza sai").toBe(204);
+      expect(sobrou, `${BUCKET}/${caminho} ficou na galeria`).toBe(false);
+      expect(saidaDaNova, "a sessão nova sai").toBe(204);
     } finally {
       await sair(antiga).catch(() => undefined);
     }
