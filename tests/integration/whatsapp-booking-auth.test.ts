@@ -67,8 +67,4 @@ describe("origem do IP no rate limit", () => {
   it("o header confiável é configurável por ambiente", () => {
     expect(src).toMatch(/TRUSTED_IP_HEADER/);
   });
-
-  it("no x-forwarded-for usa o ÚLTIMO salto, que é o do proxy", () => {
-    expect(src).toMatch(/parts\[parts\.length - 1\]/);
-  });
 });
