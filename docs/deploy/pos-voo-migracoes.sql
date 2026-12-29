@@ -2618,7 +2618,8 @@ select case
        end as resultado
   from (
     select count(*) filter (where n.nspname = 'public') as quantas,
-           (select count(*) from pg_trigger t where t.tgname in ('brizu_fuso_so_pela_troca', 'a0_fuso_antigo') and t.tgenabled = 'O') as gatilhos,
+           (select count(*) from pg_trigger t where t.tgname in ('brizu_fuso_so_pela_troca', 'a0_fuso_antigo') and t.tgenabled = 'O'
+              and t.tgrelid::regclass::text <> 'private.brizu_ausencias') as gatilhos,
            exists (select 1 from pg_constraint c where c.conrelid = 'public.shops'::regclass and c.conname = 'shops_fuso_chk'
                                                   and c.convalidated) as lista,
            exists (select 1 from pg_constraint c where c.conrelid = 'public.shops'::regclass and c.conname = 'shops_timezone_unico_chk')
@@ -2958,3 +2959,19 @@ select case when gatilho and sinal and isencao and not aberta then 'ok: horário
            has_function_privilege('authenticated', 'public.brizu_aviso_ao_cliente_da_ausencia(uuid,uuid[])', 'EXECUTE')
              or has_function_privilege('anon', 'public.brizu_aviso_ao_cliente_da_ausencia(uuid,uuid[])', 'EXECUTE') as aberta
   ) passo213b;
+
+-- 309) TRAVA: a troca de fuso leva a ausência e o atraso (20261124003581, roteiro item 1.309). Dá ERRO se falta o gatilho da
+--      ausência ou um dos remendos. Tudo certo = uma linha "ok".
+select case when gatilho and remendos = 5 then 'ok: o fuso leva ausência e atraso'
+            else ('BLOQUEADOR fuso: gatilho=' || gatilho || ' remendos=' || remendos)::int::text end as resultado
+  from (
+    select exists (select 1 from pg_trigger where tgname = 'a0_fuso_antigo' and tgenabled = 'O'
+                      and tgrelid = 'private.brizu_ausencias'::regclass) as gatilho,
+           (select count(*) from (values
+              ('private.brizu_fuso_o_que_muda(uuid,text,text)', 'private.brizu_ausencias'),
+              ('private.brizu_fuso_previa(uuid,text,text)', 'n.ausencias'),
+              ('public.brizu_trocar_fuso_da_loja(uuid,text,text)', 'UPDATE private.brizu_ausencias'),
+              ('private.brizu_fuso_no_aviso(jsonb,text,text,boolean)', '''horarios'', ''para'''),
+              ('private.brizu_atraso_termina()', 'private.brizu_mesma_hora')) as r(funcao, trecho)
+             where position(r.trecho in (select p.prosrc from pg_proc p where p.oid = r.funcao::regprocedure)) > 0) as remendos
+  ) passo309;

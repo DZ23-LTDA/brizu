@@ -5393,6 +5393,8 @@ O que a troca faz com cada data e hora do banco:
 | Validade do cupom | `coupons.expires_at` | mesma hora |
 | Novidade | `shop_news.published_at`, `expires_at` | mesma hora no que ainda não chegou |
 | Aviso esperando na fila | `outbox_events.payload` | mesma hora |
+| Ausência e folga pedida ou aprovada (003581) | `brizu_ausencias.inicio`, `fim` | como o bloqueio dela: se já começou, só o fim |
+| Atraso já avisado (003581) | `brizu_atrasos_do_horario.inicio_original`, `inicio_avisado` | mesma hora; os 30 minutos seguem contados dela |
 | Horário que a Sofia marcou por mensagem | `sofia_reserva_da_mensagem.starts_at` | mesma hora |
 | Proposta da Sofia e pedido do painel sem resposta | `sofia_propostas_whatsapp`, `sofia_confirmacoes_acao` | cancelados: ela pergunta de novo |
 | "Marcar de novo" (003467, ainda fora do repositório) | `brizu_cancelados_juntos.cancelado_em` | quando entrar, tem de encerrar (T12 de `troca-de-fuso.sql`) |
@@ -5461,3 +5463,15 @@ O que a troca faz com cada data e hora do banco:
 - **Dado pessoal:** a fila leva só o id do atendimento e as duas horas.
 - **Voltar atrás:** o app primeiro; depois `docs/deploy/rollback/20261124003529-desfaz-hora-nova-ao-remarcar.sql`, antes do da 003527, e
   regere a ACL. Os avisos ainda na fila são encerrados: a equipe avisa esses clientes.
+
+### 1.309 A troca de fuso leva a ausência e o atraso (migração 003581)
+
+- **O que muda:** ao trocar o fuso, a ausência do profissional fica na mesma hora do relógio, junto do bloqueio dela. O atraso já
+  dado continua contado da hora combinada, e o aviso que ainda esperava na fila sai com a hora certa. O aviso que já saiu não sai
+  de novo. A prévia da troca passa a contar as ausências.
+- **Ordem:** depois da 003548, da 003473 e da 003527. Não muda o app nem a ACL.
+- **Depois:** os passos 110 e 309 do `pos-voo-migracoes.sql` têm de dar "ok".
+- **Trocas feitas antes dela:** ausência ou atraso que já estivesse aberto numa troca anterior ficou na hora antiga e não é
+  corrigido sozinho. Antes de abrir para clientes não há nenhum.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003581-desfaz-fuso-leva-ausencia-e-atraso.sql`, antes de desfazer a 003548, a
+  003473 ou a 003527.
