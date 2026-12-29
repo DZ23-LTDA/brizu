@@ -34,6 +34,8 @@ DECLARE
     -- 003161: a devolução de balcão. Quem chama é brizu_devolver_no_balcao, que confere dona ou sócia; o limite é o da
     -- receita gravada. Desfazer passa por brizu_tirar_do_livro
     'private.brizu_devolver_da_receita(uuid,integer,text,text,uuid,boolean) ninguém',
+    -- a mensalidade do clube (3486); quem chama já conferiu papel, plano e repetição
+    'private.brizu_receber_periodo(subscriptions,text,uuid) ninguém',
     -- 003465: troca só a FORMA (e a descrição) da receita de uma comanda fechada; o valor não muda, e a soma é conferida no banco
     'public.brizu_corrigir_formas(uuid,jsonb) authenticated',
     -- 003311: só troca a DESCRIÇÃO da linha de uma devolução que falhou; o valor é de brizu_acertar_devolucoes
