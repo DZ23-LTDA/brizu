@@ -88,6 +88,9 @@ vi.mock("@/components/ui/select", () => {
     SelectValue: () => null,
   };
 });
+vi.mock("@/components/adiantamentos/adiantamentos-no-caixa", () => ({
+  AdiantamentosNoCaixa: () => null,
+}));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (nome: string, args: Record<string, unknown>) => {

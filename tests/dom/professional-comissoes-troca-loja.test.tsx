@@ -42,6 +42,7 @@ vi.mock("@/components/gorjetas/minhas-gorjetas", async () => {
   const { useTextoDoRamo } = await import("@/hooks/use-texto-do-ramo");
   return { MinhasGorjetas: () => <output>{useTextoDoRamo()("cliente")}</output> };
 });
+vi.mock("@/components/adiantamentos/meus-adiantamentos", () => ({ MeusAdiantamentos: () => null }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (nome: string, args: { _shop_id: string; _antes_id?: string }) => {

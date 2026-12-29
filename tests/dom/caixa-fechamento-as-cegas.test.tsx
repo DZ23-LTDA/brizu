@@ -40,6 +40,9 @@ vi.mock("@/components/ui/tabs", () => {
   return { Tabs: Passa, TabsList: Passa, TabsTrigger: Passa, TabsContent: Passa };
 });
 vi.mock("@/components/gorjetas/gorjetas-no-caixa", () => ({ GorjetasNoCaixa: () => null }));
+vi.mock("@/components/adiantamentos/adiantamentos-no-caixa", () => ({
+  AdiantamentosNoCaixa: () => null,
+}));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: (tabela: string) => {

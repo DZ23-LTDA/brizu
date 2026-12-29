@@ -10,11 +10,14 @@ export function AvisoDeErro({
   mensagem,
   onTentar,
   tentando = false,
+  principal = false,
   className,
 }: {
   mensagem: string;
   onTentar: () => void;
   tentando?: boolean;
+  /** Quando dá para seguir sem a leitura, mas o certo é tentar antes. */
+  principal?: boolean;
   className?: string;
 }) {
   return (
@@ -26,7 +29,12 @@ export function AvisoDeErro({
       )}
     >
       <span>{mensagem}</span>
-      <Button size="sm" variant="outline" onClick={onTentar} disabled={tentando}>
+      <Button
+        size="sm"
+        variant={principal ? "default" : "outline"}
+        onClick={onTentar}
+        disabled={tentando}
+      >
         Tentar de novo
       </Button>
     </div>

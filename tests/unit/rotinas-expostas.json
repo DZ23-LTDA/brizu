@@ -2114,5 +2114,54 @@
       "arquivo": "src/lib/financeiro/quem-fez.ts"
     },
     "papeis": ["authenticated"]
+  },
+  "brizu_cancelar_adiantamento": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/adiantamentos.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_encerrar_adiantamento": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/adiantamentos.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_dar_adiantamento": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/adiantamentos.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_meus_adiantamentos": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/adiantamentos.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_pagar_comissoes_com_adiantamento": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/adiantamentos.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_adiantamentos_no_caixa": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/adiantamentos.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_adiantamentos_da_equipe": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/adiantamentos.ts"
+    },
+    "papeis": ["authenticated"]
   }
 }

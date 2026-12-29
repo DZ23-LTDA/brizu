@@ -2681,6 +2681,22 @@ do Financeiro dizem o que cada total deixa de fora. Só leitura: nenhum dinheiro
 - **Voltar atrás:** na janela, com o app parado: `docs/deploy/rollback/20261124003520-desfaz-quadro-com-pacote-e-clube.sql`, DEPOIS do
   da 003560 e ANTES do da 003494 e do da 003486.
 
+### 1.280 Adiantamento do profissional (migração 003547)
+
+A dona ou a sócia adianta um valor ao profissional em Comissões. Ao pagar a comissão, a tela propõe descontar o adiantamento inteiro, até o
+total pago; ela pode diminuir, e o resto passa para a próxima. O que não vai sair de comissão se encerra com motivo: a pessoa devolveu,
+ou a dona escolhe "Não vou cobrar", e o total não cobrado fica à vista. O adiantamento não é despesa. Em dinheiro, sai do caixa aberto. O profissional vê
+os próprios adiantamentos; a gerência, a recepção e os colegas não veem.
+
+- **Para o contador:** o adiantamento não cobrado não entra como despesa em lugar nenhum. Pergunte como lançar.
+- **Pendência de fora do código:** o limite de desconto para quem é registrado é pergunta para o contador e o advogado. A tela não afirma
+  nada sobre a lei.
+- **Ordem:** depois da 003521 e da 003539, e a migração ANTES do app novo. A tela aberta desde antes continua pagando, sem descontar.
+- **Depois:** o passo 280 do pós-voo tem de dar "ok", e o 216 também.
+- **ACL do corte:** muda (sete rotinas novas). Regere na Etapa 4.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003547-desfaz-adiantamento.sql`, ANTES do da 003539 e do
+  da 003521. Havendo adiantamento gravado, as tabelas e a conta da gaveta ficam: guarde antes a lista do que falta descontar (está no arquivo).
+
 ### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)
 
 Falha alta fechada: todo estabelecimento novo ganhava 7 dias, sem limite por pessoa. Agora a mesma conta ou o mesmo e-mail

@@ -17578,6 +17578,7 @@ export type Database = {
         Args: { _token: string }
         Returns: string
       }
+      brizu_cancelar_adiantamento: { Args: { _motivo: string; _adiantamento_id: string }; Returns: Json }
       brizu_casos_do_teste_gratis: {
         Args: never
         Returns: {
@@ -18385,6 +18386,19 @@ export type Database = {
         Args: { _hash: string; _starts_at: string }
         Returns: string
       }
+      brizu_pagar_comissoes_com_adiantamento: {
+        Args: {
+          _ate?: string
+          _comissoes?: string[]
+          _desconto_cents: number
+          _profissional_id: string
+          _quantidade: number
+          _saldo_cents: number
+          _shop_id: string
+          _total_cents: number
+        }
+        Returns: Json
+      }
       brizu_pago_online_da_comanda: {
         Args: { _comanda_id: string; _shop_id: string }
         Returns: {
@@ -18633,6 +18647,8 @@ export type Database = {
           suspensa_em: string | null
         }[]
       }
+      brizu_adiantamentos_no_caixa: { Args: { _session_id: string }; Returns: Json }
+      brizu_adiantamentos_da_equipe: { Args: { _shop_id: string }; Returns: Json }
       brizu_vender_pacote: {
         Args: {
           _client_id: string
@@ -18823,6 +18839,16 @@ export type Database = {
         Args: { _appointment_id: string }
         Returns: Json
       }
+      brizu_dar_adiantamento: {
+        Args: {
+          _chave: string
+          _forma: string
+          _profissional_id: string
+          _shop_id: string
+          _valor_cents: number
+        }
+        Returns: Json
+      }
       brizu_definir_canal_de_aviso: {
         Args: { _canal: string; _modo: string }
         Returns: Json
@@ -18893,6 +18919,7 @@ export type Database = {
         Args: { _mes: string; _shop_id: string }
         Returns: Json
       }
+      brizu_meus_adiantamentos: { Args: { _shop_id: string }; Returns: Json }
       brizu_minha_meta: { Args: { _shop_id: string }; Returns: Json }
       brizu_repetir_metas: {
         Args: { _mes: string; _shop_id: string }
@@ -19326,6 +19353,18 @@ export type Database = {
           _charge_percent: number
           _reason?: string
           _service_value: number
+        }
+        Returns: Json
+      }
+      brizu_encerrar_adiantamento: {
+        Args: {
+          _forma?: string
+          _motivo: string
+          _profissional_id: string
+          _saldo_cents: number
+          _shop_id: string
+          _tipo: string
+          _valor_cents: number
         }
         Returns: Json
       }

@@ -4,6 +4,7 @@
 # dinheiro que o fechamento não contou. Duas aberturas juntas: um caixa só.
 # E passar o turno (migração 20261124003539) com alguém vendendo, devolvendo ou entregando gorjeta em dinheiro: quem espera a
 # troca entra no caixa novo, e nunca fica sem caixa.
+# E o adiantamento do profissional (migração 20261124003547): um caixa só, um adiantamento por pedido e um desconto por adiantamento.
 # Rodar: sh tests/sql/caixa-concorrencia.sh   (apaga os dados no fim)
 set -eu
 . "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
@@ -245,6 +246,60 @@ conferir() { printf "SELECT coalesce(r->>'code', 'ok') FROM public.brizu_conferi
 segurar "$DONA" "$(conferir)" instrucao
 no_meio "$DONA" "$(conferir);" "duas conferências"
 espera_r JA_CONFERIDO "duas conferências"
+
+# 7) o adiantamento do profissional (migração 20261124003547)
+chave() { $DB -c "select gen_random_uuid()"; }
+adiantamento() { printf "SELECT coalesce(r->>'code', 'ok') FROM public.brizu_dar_adiantamento('%s', '%s', 300, '%s', '%s') AS r" "$LOJA" "$PROF" "$1" "$2"; }
+saldo() { $DB -c "select private.brizu_saldo_de_adiantamento('$LOJA', '$PROF')"; }
+comissao() { $DB -q -c "INSERT INTO public.commissions (shop_id, professional_id, amount, status) VALUES ('$LOJA', '$PROF', 10, 'pending') RETURNING id"; }
+# paga a comissão $1 de R$ 10,00 vendo $2 de saldo e descontando $3
+pagar() { printf "SELECT r->>'a_entregar_cents' FROM public.brizu_pagar_comissoes_com_adiantamento('%s', '%s', 1, 1000, %s, %s, _comissoes => ARRAY['%s']::uuid[]) AS r" "$LOJA" "$PROF" "$2" "$3" "$1"; }
+na_troca "$(adiantamento cash "$(chave)")" "ok" "adiantamento em dinheiro" "1000:700"
+# cancelar também procura o caixa: volta ao novo
+V7=$($DB -c "select id from private.brizu_adiantamentos where shop_id = '$LOJA'")
+cancelar() { printf "SELECT coalesce(r->>'code', 'ok') FROM public.brizu_cancelar_adiantamento('%s', 'prova') AS r" "$1"; }
+na_troca "$(cancelar "$V7")" "ok" "cancelamento do adiantamento" "1000:1300"
+# o adiantamento que chega durante o fechamento espera e é recusado; o fechamento que chega durante o adiantamento o conta
+S7=$(aberto)
+segurar "$DONA" "$(fechar "$S7")" instrucao
+no_meio "$DONA" "$(adiantamento cash "$(chave)");" "adiantamento durante o fechamento"
+espera_r CAIXA_FECHADO "adiantamento durante o fechamento"
+como_dona "$(abrir)" >/dev/null
+S7=$(aberto)
+K7=$(chave)
+segurar "$DONA" "$(adiantamento cash "$K7")" instrucao
+no_meio "$DONA" "$(fechar "$S7");" "fechamento durante o adiantamento"
+espera_r "true:700:300" "fechamento durante o adiantamento"
+# dois toques: um adiantamento só
+K7=$(chave)
+segurar "$DONA" "$(adiantamento pix "$K7")" instrucao
+no_meio "$DONA" "$(adiantamento pix "$K7");" "dois toques no adiantamento"
+espera_r ok "dois toques no adiantamento"
+[ "$(saldo)" = "600" ] || { echo "FALHOU (dois toques no adiantamento): o saldo devia ser 600 e é $(saldo)"; exit 1; }
+# dois pagamentos juntos, de comissões diferentes: o mesmo adiantamento é descontado uma vez, e o segundo não paga nada
+C7=$(comissao)
+D7=$(comissao)
+segurar "$DONA" "$(pagar "$C7" 600 600)" instrucao
+NO_MEIO_EXIGE_SUCESSO=0
+no_meio "$DONA" "$(pagar "$D7" 600 600);" "dois pagamentos com o mesmo adiantamento"
+NO_MEIO_EXIGE_SUCESSO=1
+case "$TUDO" in *adiantamento_mudou*) ;; *) echo "FALHOU (dois pagamentos com o mesmo adiantamento): devia recusar adiantamento_mudou e disse: $TUDO"; exit 1 ;; esac
+C=$($DB -c "select private.brizu_saldo_de_adiantamento('$LOJA', '$PROF') || ':' || (select count(*) from private.brizu_baixas_de_adiantamento where shop_id = '$LOJA') || ':' || (select status from public.commissions where id = '$D7')")
+[ "$C" = "0:1:pending" ] || { echo "FALHOU (dois pagamentos com o mesmo adiantamento): devia ficar 0:1:pending e ficou $C"; exit 1; }
+# cancelar durante o pagamento que o desconta: espera e é recusado
+K7=$(chave)
+como_dona "$(adiantamento pix "$K7")" >/dev/null
+V7=$($DB -c "select id from private.brizu_adiantamentos where shop_id = '$LOJA' and chave = '$K7'")
+segurar "$DONA" "$(pagar "$D7" 300 100)" instrucao
+no_meio "$DONA" "$(cancelar "$V7");" "cancelamento durante o desconto"
+espera_r JA_ACERTADO "cancelamento durante o desconto"
+[ "$(saldo)" = "200" ] || { echo "FALHOU (cancelamento durante o desconto): o saldo devia ser 200 e é $(saldo)"; exit 1; }
+# encerrar durante o pagamento que desconta: espera, vê o saldo que caiu e é recusado
+E7=$(comissao)
+segurar "$DONA" "$(pagar "$E7" 200 50)" instrucao
+no_meio "$DONA" "SELECT coalesce(r->>'code', 'ok') FROM public.brizu_encerrar_adiantamento('$LOJA', '$PROF', 'sem_receber', 200, 200, 'prova') AS r;" "encerramento durante o desconto"
+espera_r SALDO_MUDOU "encerramento durante o desconto"
+[ "$(saldo)" = "150" ] || { echo "FALHOU (encerramento durante o desconto): o saldo devia ser 150 e é $(saldo)"; exit 1; }
 
 # o "ok" sai no limpar, depois de conferida a limpeza
 OK=1

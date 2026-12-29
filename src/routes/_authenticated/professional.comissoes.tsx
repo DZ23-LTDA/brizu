@@ -12,6 +12,7 @@ import { OrigemDaComissao } from "@/components/comissoes/origem-da-comissao";
 import { HistoricoDaComissao, QuestionarComissao } from "@/components/comissoes/questionamento";
 import { MeusAtendimentosSemComissao } from "@/components/comissoes/sem-comissao";
 import { MinhasGorjetas } from "@/components/gorjetas/minhas-gorjetas";
+import { MeusAdiantamentos } from "@/components/adiantamentos/meus-adiantamentos";
 import { usePaginasDeComissoes } from "@/components/comissoes/use-paginas-de-comissoes";
 import { formatCents } from "@/lib/comum/format";
 import { relogioDaLoja } from "@/lib/shop-clock";
@@ -171,9 +172,10 @@ function ProComissoes() {
         )}
       </Card>
       {shop?.id ? (
-        <RamosDaTelaProvider value={shop.ramos}>
-          <MeusAtendimentosSemComissao key={`sem-comissao-${shop.id}`} loja={shop.id} />
-          <MinhasGorjetas key={shop.id} loja={shop.id} fuso={relogioDaLoja(shop)} />
+        <RamosDaTelaProvider key={shop.id} value={shop.ramos}>
+          <MeusAtendimentosSemComissao loja={shop.id} />
+          <MeusAdiantamentos loja={shop.id} fuso={relogioDaLoja(shop)} />
+          <MinhasGorjetas loja={shop.id} fuso={relogioDaLoja(shop)} />
         </RamosDaTelaProvider>
       ) : null}
     </div>

@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   lojas: {} as Record<string, { nome: string; linhas: Linha[] }>,
   pedidos: [] as Array<{ nome: string; args: Record<string, unknown> }>,
   // troca a resposta das próximas chamadas de uma rotina
+  adiantamentos: [] as unknown[],
   responder: {} as Record<string, Array<() => unknown>>,
   from: vi.fn(),
   chave: { data: null, error: null } as { data: unknown; error: unknown },
@@ -48,6 +49,7 @@ const somar = (linhas: Linha[]) => linhas.reduce((soma, l) => soma + l.centavos,
 const questionada = (l: Linha) => (l.questionamentos?.length ?? 0) > 0;
 
 function banco(nome: string, args: Record<string, unknown>) {
+  if (nome === "brizu_adiantamentos_da_equipe") return { data: mocks.adiantamentos, error: null };
   if (nome === "dz23_pay_commissions") {
     const ids = args._commission_ids as string[];
     for (const { linhas } of Object.values(mocks.lojas))
@@ -116,6 +118,17 @@ function banco(nome: string, args: Record<string, unknown>) {
     for (const l of pendentes) l.situacao = "paid";
     return { data: { pagas: pendentes.length }, error: null };
   }
+  if (nome === "brizu_pagar_comissoes_com_adiantamento") {
+    const saldo = (mocks.adiantamentos as { saldo_cents: number }[])[0]?.saldo_cents ?? 0;
+    if (args._saldo_cents !== saldo)
+      return { data: null, error: { code: "P0001", message: "adiantamento_mudou" } };
+    const ids = args._comissoes as string[] | undefined;
+    const alvo = pendentes.filter((l) => !ids || ids.includes(l.id));
+    if (args._quantidade !== alvo.length || args._total_cents !== somar(alvo))
+      return { data: null, error: { code: "P0001", message: "comissoes_mudaram" } };
+    for (const l of alvo) l.situacao = "paid";
+    return { data: {}, error: null };
+  }
   if (nome === "brizu_definir_comissao_em_pacote") return { data: args._ligada, error: null };
   if (nome === "brizu_manter_comissao" || nome === "brizu_corrigir_comissao") {
     for (const l of linhas ?? []) l.questionamentos = [];
@@ -162,6 +175,7 @@ describe("pagamento de comissões", () => {
     mocks.shop = { id: "shop-b" };
     mocks.lojas = { "shop-b": { nome: "Ana", linhas: linhas(2) } };
     mocks.pedidos = [];
+    mocks.adiantamentos = [];
     mocks.responder = {};
     mocks.from.mockReset();
     // a única leitura direta da tela: a chave da comissão em pacote
@@ -193,13 +207,15 @@ describe("pagamento de comissões", () => {
     expect(dialogo).toHaveTextContent(reais(total));
     fireEvent.click(within(dialogo).getByRole("button", { name: "Registrar pagamento" }));
     await waitFor(() => expect(mocks.toastOk).toHaveBeenCalledTimes(1));
-    expect(chamadas("brizu_comissoes_pagar_todas").map((c) => c.args)).toEqual([
+    expect(chamadas("brizu_pagar_comissoes_com_adiantamento").map((c) => c.args)).toEqual([
       {
         _shop_id: "shop-b",
-        _professional_id: "prof-shop-b",
+        _profissional_id: "prof-shop-b",
         _ate: "2026-12-24T12:00:00+00:00",
         _quantidade: 1200,
-        _total_centavos: total,
+        _total_cents: total,
+        _saldo_cents: 0,
+        _desconto_cents: 0,
       },
     ]);
     expect(await screen.findByText("Sem pendências.")).toBeInTheDocument();
@@ -233,7 +249,7 @@ describe("pagamento de comissões", () => {
   });
 
   it("Pagar tudo que falha mantém a confirmação aberta com o aviso, e dá para tentar de novo", async () => {
-    mocks.responder = { brizu_comissoes_pagar_todas: [cair] };
+    mocks.responder = { brizu_pagar_comissoes_com_adiantamento: [cair] };
     const Tela = mocks.componente!;
     render(<Tela />);
     await confirmarPagarTudo();
@@ -241,7 +257,7 @@ describe("pagamento de comissões", () => {
     expect(screen.getByRole("alertdialog")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Registrar pagamento" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
-    expect(chamadas("brizu_comissoes_pagar_todas")).toHaveLength(2);
+    expect(chamadas("brizu_pagar_comissoes_com_adiantamento")).toHaveLength(2);
   });
 
   it("Pagar uma: só ela sai, e as páginas já abertas ficam", async () => {
@@ -252,15 +268,15 @@ describe("pagamento de comissões", () => {
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Pagar" })).toHaveLength(40));
     fireEvent.click(screen.getAllByRole("button", { name: "Pagar" })[30]);
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Pagar" })).toHaveLength(39));
-    expect(chamadas("dz23_pay_commissions").map((c) => c.args)).toEqual([
-      { _commission_ids: ["c31"] },
+    expect(chamadas("brizu_pagar_comissoes_com_adiantamento").map((c) => c.args)).toEqual([
+      expect.objectContaining({ _comissoes: ["c31"], _saldo_cents: 0, _desconto_cents: 0 }),
     ]);
     expect(screen.getByText("49 pendente(s)")).toBeInTheDocument();
   });
 
   it("recusa da RPC (ex.: comissão cancelada) vira erro, sem aviso de sucesso", async () => {
     mocks.responder = {
-      dz23_pay_commissions: [
+      brizu_pagar_comissoes_com_adiantamento: [
         () => ({ data: null, error: { message: "canceled commission cannot be paid" } }),
       ],
     };
@@ -277,7 +293,7 @@ describe("pagamento de comissões", () => {
   });
 
   it("falha de rede ao pagar uma devolve o botão e avisa", async () => {
-    mocks.responder = { dz23_pay_commissions: [cair] };
+    mocks.responder = { brizu_pagar_comissoes_com_adiantamento: [cair] };
     const Tela = mocks.componente!;
     render(<Tela />);
     fireEvent.click((await screen.findAllByRole("button", { name: "Pagar" }))[0]);
@@ -328,12 +344,14 @@ describe("pagamento de comissões", () => {
     mocks.shop = { id: "shop-a" };
     let terminar: (v: unknown) => void = () => {};
     mocks.responder = {
-      brizu_comissoes_pagar_todas: [() => new Promise((resolve) => (terminar = resolve))],
+      brizu_pagar_comissoes_com_adiantamento: [
+        () => new Promise((resolve) => (terminar = resolve)),
+      ],
     };
     const Tela = mocks.componente!;
     const { rerender } = render(<Tela />);
     await confirmarPagarTudo();
-    await waitFor(() => expect(chamadas("brizu_comissoes_pagar_todas")).toHaveLength(1));
+    await waitFor(() => expect(chamadas("brizu_pagar_comissoes_com_adiantamento")).toHaveLength(1));
 
     mocks.shop = { id: "shop-b" };
     rerender(<Tela />);
@@ -465,6 +483,103 @@ describe("pagamento de comissões", () => {
     fireEvent.click(screen.getByRole("button", { name: /Tentar/ }));
     await waitFor(() => expect(screen.getByRole("switch")).toBeEnabled());
     expect(screen.getByRole("switch")).not.toBeChecked();
+  });
+
+  const ADIANTAMENTO_DA_ANA = {
+    profissional_id: "prof-shop-b",
+    nome: "Ana",
+    na_equipe: true,
+    saldo_cents: 500,
+    pendente_cents: 2001,
+    nao_cobrado_cents: 0,
+    adiantamentos: [],
+    baixas: [],
+  };
+
+  it("com adiantamento em aberto, Pagar tudo propõe o desconto inteiro e manda a conta mostrada", async () => {
+    mocks.adiantamentos = [ADIANTAMENTO_DA_ANA];
+    const Pagina = mocks.componente!;
+    render(<Pagina />);
+    fireEvent.click(await screen.findByRole("button", { name: /Pagar tudo/ }));
+    const janela = await screen.findByRole("dialog");
+    expect(within(janela).getByLabelText(/Descontar do adiantamento/)).toHaveValue("5,00");
+    expect(janela).toHaveTextContent(/A entregar.*15,01/);
+    fireEvent.click(within(janela).getByRole("button", { name: "Registrar pagamento" }));
+    await waitFor(() => expect(mocks.toastOk).toHaveBeenCalled());
+    expect(chamadas("brizu_pagar_comissoes_com_adiantamento")[0].args).toEqual({
+      _shop_id: "shop-b",
+      _profissional_id: "prof-shop-b",
+      _quantidade: 2,
+      _total_cents: 2001,
+      _saldo_cents: 500,
+      _desconto_cents: 500,
+      _ate: "2026-12-24T12:00:00+00:00",
+    });
+    // a rotina sem desconto não é usada: seria pagar duas vezes a mesma conta
+    expect(chamadas("brizu_comissoes_pagar_todas")).toHaveLength(0);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("com adiantamento em aberto, Pagar uma também desconta, até o valor dela", async () => {
+    mocks.adiantamentos = [{ ...ADIANTAMENTO_DA_ANA, saldo_cents: 5000 }];
+    const Pagina = mocks.componente!;
+    render(<Pagina />);
+    fireEvent.click((await screen.findAllByRole("button", { name: "Pagar" }))[0]);
+    const janela = await screen.findByRole("dialog");
+    expect(within(janela).getByLabelText(/Descontar do adiantamento/)).toHaveValue("10,00");
+    fireEvent.click(within(janela).getByRole("button", { name: "Registrar pagamento" }));
+    await waitFor(() => expect(chamadas("brizu_pagar_comissoes_com_adiantamento")).toHaveLength(1));
+    expect(chamadas("brizu_pagar_comissoes_com_adiantamento")[0].args).toMatchObject({
+      _quantidade: 1,
+      _total_cents: 1000,
+      _desconto_cents: 1000,
+      _comissoes: ["c1"],
+    });
+    expect(chamadas("dz23_pay_commissions")).toHaveLength(0);
+  });
+
+  it("a conta mudou: a janela fecha, avisa que nada foi pago e a lista é relida", async () => {
+    mocks.adiantamentos = [ADIANTAMENTO_DA_ANA];
+    mocks.responder.brizu_pagar_comissoes_com_adiantamento = [
+      () => ({ data: null, error: { code: "P0001", message: "adiantamento_mudou" } }),
+    ];
+    const Pagina = mocks.componente!;
+    render(<Pagina />);
+    fireEvent.click(await screen.findByRole("button", { name: /Pagar tudo/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Registrar pagamento" }));
+    await waitFor(() =>
+      expect(mocks.toastErro).toHaveBeenCalledWith(expect.stringContaining("nada foi pago")),
+    );
+    expect(mocks.toastOk).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(chamadas("brizu_adiantamentos_da_equipe")).toHaveLength(2));
+  });
+
+  it("adiantamento dado depois da leitura: nada é pago, a confirmação fecha e a próxima propõe o desconto", async () => {
+    const Pagina = mocks.componente!;
+    render(<Pagina />);
+    fireEvent.click(await screen.findByRole("button", { name: /Pagar tudo/ }));
+    mocks.adiantamentos = [ADIANTAMENTO_DA_ANA];
+    fireEvent.click(await screen.findByRole("button", { name: "Registrar pagamento" }));
+    await waitFor(() =>
+      expect(mocks.toastErro).toHaveBeenCalledWith(expect.stringContaining("adiantamento novo")),
+    );
+    expect(mocks.toastOk).not.toHaveBeenCalled();
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(mocks.lojas["shop-b"].linhas.every((l) => l.situacao === "pending")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: /Pagar tudo/ }));
+    expect(await screen.findByLabelText(/Descontar do adiantamento/)).toHaveValue("5,00");
+  });
+
+  it("sem conseguir ler os adiantamentos, avisa que pagar não desconta, e as comissões seguem na tela", async () => {
+    mocks.responder.brizu_adiantamentos_da_equipe = [cair];
+    const Pagina = mocks.componente!;
+    render(<Pagina />);
+    expect(await screen.findByText(/Se pagar agora, nenhum será descontado/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Pagar tudo/ })).toBeEnabled();
+    expect(screen.queryByRole("region", { name: "Adiantamentos da equipe" })).toBeNull();
+    fireEvent.click(screen.getAllByRole("button", { name: "Pagar" })[0]);
+    await waitFor(() => expect(chamadas("dz23_pay_commissions")).toHaveLength(1));
   });
 });
 

@@ -137,6 +137,7 @@ describe("matriz de papéis", () => {
       "confirmar_atendimento_de_colega",
       "confirmar_atendimento_proprio",
       "criar_estabelecimento_direto",
+      "dar_cancelar_e_descontar_adiantamento",
       "desfazer_chegada",
       "desfazer_falta",
       "desfazer_suspensao_direto",
@@ -246,6 +247,7 @@ describe("matriz de papéis", () => {
       "incluir_e_receber_no_clube",
       "encerrar_clube_no_fim",
       "encerrar_clube_e_devolver",
+      "dar_cancelar_e_descontar_adiantamento",
       "ver_e_definir_metas_da_equipe",
       "ver_a_propria_meta",
       "confirmar_atendimento_proprio",
@@ -323,6 +325,7 @@ describe("matriz de papéis", () => {
     const telas = matriz.acoes.filter((x) => x.rota);
     // piso: tirar a rota de uma ação não pode calar a comparação dela
     expect(telas.map((x) => x.acao).sort()).toEqual([
+      "dar_cancelar_e_descontar_adiantamento",
       "editar_catalogo_de_pacotes",
       "fechar_caixa",
       "incluir_e_receber_no_clube",

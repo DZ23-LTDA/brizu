@@ -72,6 +72,8 @@ INSERT INTO excecao (regra, tabela, colunas, tipo, prova, motivo) VALUES
   ('apagar', 'public.brizu_historico_do_livro', '{feito_por}', 'so_id', NULL, 'histórico do caixa: quem fez'),
   ('apagar', 'public.cash_register_sessions', '{closed_by,opened_by}', 'so_id', NULL, 'caixa: quem abriu e fechou'),
   ('apagar', 'private.brizu_contagens_do_caixa', '{contado_por}', 'so_id', NULL, 'contagem do caixa: quem contou'),
+  ('apagar', 'private.brizu_adiantamentos', '{dado_por,cancelado_por}', 'so_id', NULL, 'adiantamento do profissional: quem deu e quem cancelou'),
+  ('apagar', 'private.brizu_baixas_de_adiantamento', '{feita_por}', 'so_id', NULL, 'baixa do adiantamento do profissional: quem descontou ou encerrou'),
   ('apagar', 'public.catalog_removal_requests', '{resolvido_por}', 'so_id', NULL, 'quem da plataforma resolveu; o contato do pedido vence em 6 meses'),
   ('apagar', 'public.comanda_items', '{incluido_por}', 'so_id', NULL, 'comanda: quem da equipe incluiu o item'),
   ('apagar', 'public.ficha_config_loja', '{updated_by}', 'so_id', NULL, 'configuração da ficha: quem da equipe mudou'),

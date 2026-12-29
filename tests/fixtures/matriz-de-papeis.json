@@ -161,6 +161,15 @@
       "permitido": ["dona", "dona_socia"]
     },
     {
+      "acao": "dar_cancelar_e_descontar_adiantamento",
+      "item": 1280,
+      "rota": "/admin/comissoes",
+      "prova": "declarada",
+      "provado_em": ["tests/sql/adiantamento.sql"],
+      "regra": "Decisão do orquestrador (28/12, item 1.280): só a dona e a sócia dão, cancelam, descontam, encerram e veem os adiantamentos da equipe (brizu_dar_adiantamento, brizu_cancelar_adiantamento, brizu_encerrar_adiantamento, brizu_pagar_comissoes_com_adiantamento e brizu_adiantamentos_da_equipe, public.brizu_dona_da_loja, 20261124003547).",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
       "acao": "ver_e_definir_metas_da_equipe",
       "item": 1181,
       "rota": "/admin/metas",

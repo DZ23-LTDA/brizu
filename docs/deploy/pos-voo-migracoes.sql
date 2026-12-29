@@ -1532,6 +1532,35 @@ select case
                         'public.brizu_dizer_quem_fez(uuid,uuid)']) r
   ) passo295;
 
+-- 280) TRAVA: adiantamento do profissional (20261124003547, roteiro item 1.280). Dá ERRO se uma das sete funções das telas falta ou está aberta
+--      demais, se a API lê uma das tabelas, se a gaveta não conta os adiantamentos, se a pessoa não os leva nos dados dela, se o nome não sai com a
+--      conta, ou se alguém teve mais baixa do que adiantamento. Tudo certo = uma linha "ok".
+select case when funcoes = 7 and tabelas_fechadas and na_gaveta and exporta and apaga and negativos = 0 then 'ok: adiantamento do profissional'
+            else ('BLOQUEADOR 003547: funcoes_certas=' || funcoes || ' (esperado 7), tabelas_fechadas=' || tabelas_fechadas || ', na_gaveta='
+                  || na_gaveta || ', exporta=' || exporta || ', apaga=' || apaga || ', negativos=' || negativos)::int::text end as resultado
+  from (
+    select (select count(*)
+              from unnest(array['public.brizu_dar_adiantamento(uuid,uuid,integer,text,uuid)', 'public.brizu_cancelar_adiantamento(uuid,text)',
+                                'public.brizu_pagar_comissoes_com_adiantamento(uuid,uuid,bigint,bigint,bigint,bigint,timestamptz,uuid[])',
+                                'public.brizu_adiantamentos_da_equipe(uuid)', 'public.brizu_meus_adiantamentos(uuid)', 'public.brizu_adiantamentos_no_caixa(uuid)',
+                                'public.brizu_encerrar_adiantamento(uuid,uuid,text,bigint,bigint,text,text)']) as f(assinatura)
+             where to_regprocedure(f.assinatura) is not null
+               and has_function_privilege('authenticated', to_regprocedure(f.assinatura), 'EXECUTE')
+               and not has_function_privilege('anon', to_regprocedure(f.assinatura), 'EXECUTE')
+               and not has_function_privilege('service_role', to_regprocedure(f.assinatura), 'EXECUTE')) as funcoes,
+           (select bool_and(coalesce(not has_table_privilege(r.papel, to_regclass(t.nome), 'SELECT, INSERT, UPDATE, DELETE'), false))
+              from unnest(array['anon', 'authenticated', 'service_role']) as r(papel),
+                   unnest(array['private.brizu_adiantamentos', 'private.brizu_baixas_de_adiantamento']) as t(nome)) as tabelas_fechadas,
+           coalesce((select p.prosrc ~ 'brizu_adiantamentos_na_gaveta' from pg_proc p
+                      where p.oid = to_regprocedure('private.brizu_esperado_do_caixa(uuid)')), false) as na_gaveta,
+           coalesce((select p.prosrc ~ 'brizu_adiantamentos' from pg_proc p
+                      where p.oid = to_regprocedure('public.exportar_dados_do_titular(uuid,text,text)')), false) as exporta,
+           coalesce((select p.prosrc ~ 'brizu_adiantamentos' from pg_proc p
+                      where p.oid = to_regprocedure('private.brizu_tirar_dados_do_profissional(uuid,uuid)')), false) as apaga,
+           (select count(*) from (select distinct d.shop_id, d.profissional_id from private.brizu_baixas_de_adiantamento d) d
+             where private.brizu_saldo_de_adiantamento(d.shop_id, d.profissional_id) < 0) as negativos
+  ) passo280;
+
 -- 109) TRAVA: o teste grátis é um só por responsável (20261124003340). Dá ERRO e mostra o que falta: gatilho, segredo que
 --      sumiu ou mudou (o resumo de controle não bate), rotina de 24 meses parada ou lista da plataforma aberta à API.
 --      Rode também depois de restaurar uma cópia. Tudo certo = uma linha "ok".

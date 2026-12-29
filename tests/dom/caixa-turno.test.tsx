@@ -30,6 +30,9 @@ vi.mock("sonner", () => ({
   toast: { success: mocks.sucesso, error: mocks.erro, warning: vi.fn() },
 }));
 vi.mock("@/components/gorjetas/gorjetas-no-caixa", () => ({ GorjetasNoCaixa: () => null }));
+vi.mock("@/components/adiantamentos/adiantamentos-no-caixa", () => ({
+  AdiantamentosNoCaixa: () => null,
+}));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: (tabela: string) => {
