@@ -77,7 +77,7 @@ SELECT pg_temp.trocar('public.brizu_vender_pacote(uuid, uuid, uuid, text, uuid, 
   '_price_paid_cents integer DEFAULT NULL::integer)');
 DROP FUNCTION public.brizu_vender_pacote(uuid, uuid, uuid, text, uuid, integer, jsonb);
 COMMENT ON FUNCTION public.brizu_vender_pacote(uuid, uuid, uuid, text, uuid, integer) IS
-  'Vende um pacote e lança a receita na mesma transação (forma de pagamento, quem vendeu, dia da loja; em dinheiro, só com caixa aberto). Só a gestão (is_shop_manager). O mesmo _pedido_id devolve a venda já feita.';
+  'Vende um pacote e lança a receita na mesma transação (forma de pagamento, quem vendeu, dia da loja; em dinheiro, só com caixa aberto). A gestão (is_shop_manager), a qualquer preço; a recepção, com shops.recepcao_vende_pacote ligada, só pelo preço do catálogo e nunca cortesia. O mesmo _pedido_id devolve a venda já feita.';
 REVOKE ALL ON FUNCTION public.brizu_vender_pacote(uuid, uuid, uuid, text, uuid, integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.brizu_vender_pacote(uuid, uuid, uuid, text, uuid, integer) TO authenticated;
 
