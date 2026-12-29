@@ -56,6 +56,7 @@ EMAIL=conc-atend-receita@teste.invalid
 . "$(dirname "$0")/lib/limpeza-comum.inc"
 SESSOES_DA_PROVA="application_name ~ '^conc-atendrec-[0-9a-f]{12}(-|\$)'"
 CONTAR_MARCADOR="select (select count(*) from public.shops where slug='$SLUG' and owner_id='$DONO')
+  + (select count(*) from public.platform_audit_log where target_user_id = '$DONO')
   + (select count(*) from auth.users where id='$DONO' and email='$EMAIL')
   + (select count(*) from public.outbox_events where aggregate_id in ($AGS))"
 apagar_sobras() {
@@ -70,6 +71,7 @@ apagar_sobras() {
     update public.customer_payment_disputes set situacao='encerrada', encerrada_em=now() where encerrada_em is null and payment_id in ($PAGS);
     delete from public.customer_payment_disputes where payment_id in ($PAGS);
     delete from public.shops where slug='$SLUG' and owner_id='$DONO';
+    delete from public.platform_audit_log where target_user_id = '$DONO';
     delete from auth.users where id='$DONO' and email='$EMAIL'
       and not exists (select 1 from public.shops s where s.owner_id = auth.users.id);" \
     "$CONTAR_MARCADOR + (select count(*) from pg_stat_activity

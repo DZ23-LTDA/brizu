@@ -30,11 +30,13 @@ EMAIL_R=conc-caixa-recepcao@teste.invalid
 . "$(dirname "$0")/lib/limpeza-comum.inc"
 SESSOES_DA_PROVA="application_name ~ '^conc-caixa-[0-9a-f]{12}(-|\$)'"
 CONTAR_MARCADOR="select (select count(*) from public.shops where slug='$SLUG' and owner_id='$DONO')
+  + (select count(*) from public.platform_audit_log where target_user_id in ('$DONO', '$RECEP'))
   + (select count(*) from auth.users where (id='$DONO' and email='$EMAIL') or (id='$RECEP' and email='$EMAIL_R'))"
 apagar_sobras() {
   ALHEIO=$($DB -c "select count(*) from auth.users where (id='$DONO' and coalesce(email, '') <> '$EMAIL') or (id='$RECEP' and coalesce(email, '') <> '$EMAIL_R')")
   [ "$ALHEIO" = "0" ] || { echo "AVISO: o id da dona ou da recepção desta prova é de outro usuário; nada apagado"; return 1; }
   apagar_e_conferir "delete from public.shops where slug='$SLUG' and owner_id='$DONO';
+    delete from public.platform_audit_log where target_user_id in ('$DONO', '$RECEP');
     delete from auth.users where ((id='$DONO' and email='$EMAIL') or (id='$RECEP' and email='$EMAIL_R'))
       and not exists (select 1 from public.shops s where s.owner_id = auth.users.id);" \
     "$CONTAR_MARCADOR + (select count(*) from pg_stat_activity
