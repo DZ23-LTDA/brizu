@@ -133,12 +133,15 @@ describe("rotas com conferência própria do token", () => {
     expect(m.desativar).toHaveBeenCalledWith("aparelho-0123456789", "pessoa");
   });
 
-  it("toda rota que confere o token por conta própria pergunta se é suporte", () => {
+  it("toda rota que confere o token por conta própria pergunta pela sessão e recusa o segundo fator", () => {
     const semPergunta = readdirSync("src/routes", { recursive: true, encoding: "utf8" })
       .filter((f) => /\.tsx?$/.test(f) && f.replaceAll("\\", "/").startsWith("api/"))
       .filter((f) => {
         const texto = readFileSync(join("src/routes", f), "utf8");
-        return /\.auth\s*\.(getUser|getClaims)\(/.test(texto) && !texto.includes("sessaoDoBearer(");
+        return (
+          /\.auth\s*\.(getUser|getClaims)\(/.test(texto) &&
+          !["sessaoDoBearer(", "recusaDoSegundoFator()"].every((t) => texto.includes(t))
+        );
       });
     expect(semPergunta).toEqual([]);
   });
