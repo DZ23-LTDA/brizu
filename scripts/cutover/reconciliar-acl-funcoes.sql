@@ -669,14 +669,14 @@ REVOKE EXECUTE ON ROUTINE public.brizu_inicio_do_dia_da_loja(uuid) FROM PUBLIC, 
 GRANT EXECUTE ON ROUTINE public.brizu_inicio_do_dia_da_loja(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_ja_usei_o_teste_gratis() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_ja_usei_o_teste_gratis() TO authenticated, service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_lembretes_da_troca() FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_lembretes_da_troca() TO service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_liberar_credencial(text,text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_liberar_credencial(text,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_lancamentos_mudados(uuid,timestamp with time zone,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_lancamentos_mudados(uuid,timestamp with time zone,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_lancar(uuid,text,integer,date,text,uuid,text,boolean,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_lancar(uuid,text,integer,date,text,uuid,text,boolean,uuid) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_lembretes_da_troca() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_lembretes_da_troca() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_liberar_credencial(text,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_liberar_credencial(text,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_liberar_meio(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_liberar_meio(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_liberar_pelo_numero(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
