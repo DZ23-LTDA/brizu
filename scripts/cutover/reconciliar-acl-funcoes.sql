@@ -86,8 +86,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_abrir_conclusao_do_resgate(text) FROM PUB
 GRANT EXECUTE ON ROUTINE public.brizu_abrir_conclusao_do_resgate(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_abrir_convite_pre_cadastro(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_abrir_convite_pre_cadastro(uuid) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_abrir_pedido_de_resgate(uuid,text,text,text,text,text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_abrir_pedido_de_resgate(uuid,text,text,text,text,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_abrir_pedido_de_resgate(uuid,text,text,text,text,text,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_abrir_pedido_de_resgate(uuid,text,text,text,text,text,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_abrir_retorno(text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_abrir_retorno(text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aceitar_convite_de_equipe(text,uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -152,7 +152,6 @@ REVOKE EXECUTE ON ROUTINE public.brizu_agendar_varredura_cobranca_cliente() FROM
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_varredura_cobranca_cliente() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_ajustar_retorno(uuid,date) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_ajustar_retorno(uuid,date) TO authenticated;
-
 REVOKE EXECUTE ON ROUTINE public.brizu_anotar_aviso_do_atraso(jsonb,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_anotar_aviso_do_atraso(jsonb,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_anotar_avisos(uuid,jsonb) FROM PUBLIC, anon, authenticated, service_role;
@@ -167,6 +166,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_apagar_deste_aparelho() FROM PUBLIC, anon
 GRANT EXECUTE ON ROUTINE public.brizu_apagar_deste_aparelho() TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_apagar_fora_em_uso(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_apagar_fora_em_uso(uuid,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_apagar_mensagem_para_todos(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_apagar_mensagem_para_todos(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aparelho_novo_na_conta(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_aparelho_novo_na_conta(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aplicar_bloqueio_google(uuid,uuid,uuid,uuid,timestamp with time zone,timestamp with time zone,text,text,boolean) FROM PUBLIC, anon, authenticated, service_role;
@@ -185,6 +186,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_assistente_publicar(uuid) FROM PUBLIC, an
 GRANT EXECUTE ON ROUTINE public.brizu_assistente_publicar(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_assistente_servicos(uuid,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_assistente_servicos(uuid,jsonb) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_atender_agora(uuid,uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_atender_agora(uuid,uuid,uuid,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_atendimentos_com_falta_desfeita(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_atendimentos_com_falta_desfeita(uuid[]) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_atendimentos_no_bloqueio_semanal(uuid,integer,date,uuid,time without time zone,time without time zone,date) FROM PUBLIC, anon, authenticated, service_role;
@@ -203,10 +206,14 @@ REVOKE EXECUTE ON ROUTINE public.brizu_auth_sms_reservar(text) FROM PUBLIC, anon
 GRANT EXECUTE ON ROUTINE public.brizu_auth_sms_reservar(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_avisar_atraso(uuid,integer,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_avisar_atraso(uuid,integer,jsonb) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_avisar_prazo_dos_termos() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_avisar_prazo_dos_termos() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aviso_ao_cliente_da_ausencia(uuid,uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_aviso_ao_cliente_da_ausencia(uuid,uuid[]) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aviso_atendente_sem_duplicar() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_aviso_atendente_sem_duplicar() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_aviso_da_hora_nova(uuid,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_aviso_da_hora_nova(uuid,timestamp with time zone) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aviso_da_reserva_liberado(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_aviso_da_reserva_liberado(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aviso_de_excesso(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -215,33 +222,32 @@ REVOKE EXECUTE ON ROUTINE public.brizu_aviso_de_saida_enviado(uuid,uuid,text,uui
 GRANT EXECUTE ON ROUTINE public.brizu_aviso_de_saida_enviado(uuid,uuid,text,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aviso_do_atendimento(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_aviso_do_atendimento(uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_aviso_do_atraso(jsonb) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_aviso_do_atraso(jsonb) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_aviso_do_perfil(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_aviso_do_perfil(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_avisos_a_enviar(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_avisos_a_enviar(integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_avisos_do_sino(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_avisos_do_sino(uuid) TO authenticated;
-
-REVOKE EXECUTE ON ROUTINE public.brizu_aviso_da_hora_nova(uuid,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_aviso_da_hora_nova(uuid,timestamp with time zone) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_aviso_do_atraso(jsonb) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_aviso_do_atraso(jsonb) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_barrar_sessao_revogada() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_barrar_sessao_revogada() TO anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_bloquear_ficha(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_bloquear_ficha(uuid,text) TO authenticated;
-REVOKE EXECUTE ON ROUTINE public.brizu_bloqueio_da_ficha(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_bloqueio_da_ficha(uuid) TO authenticated;
-REVOKE EXECUTE ON ROUTINE public.brizu_buscar_conta_guardada(text,text,text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_buscar_conta_guardada(text,text,text) TO authenticated;
-REVOKE EXECUTE ON ROUTINE public.brizu_cadastro_da_stripe_nao_gravado(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_cadastro_da_stripe_nao_gravado(uuid,uuid,text) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_atender_agora(uuid,uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_atender_agora(uuid,uuid,uuid,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_bloquear_minha_agenda(uuid,timestamp with time zone,timestamp with time zone,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_bloquear_minha_agenda(uuid,timestamp with time zone,timestamp with time zone,text,text) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_bloqueio_da_ficha(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_bloqueio_da_ficha(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_bloqueios_da_equipe_a_ver(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_bloqueios_da_equipe_a_ver(uuid) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_bloqueios_para_o_suporte(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_bloqueios_para_o_suporte(uuid) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_buscar_conta_guardada(text,text,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_buscar_conta_guardada(text,text,text) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_cadastrar_chave(uuid,uuid,text,text,bigint,text[],text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_cadastrar_chave(uuid,uuid,text,text,bigint,text[],text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_cadastro_da_stripe_nao_gravado(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_cadastro_da_stripe_nao_gravado(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_campanha_devolver_a_fila(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_campanha_devolver_a_fila(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_cancelar_convite_de_equipe(uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -264,6 +270,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_casos_do_teste_gratis() FROM PUBLIC, anon
 GRANT EXECUTE ON ROUTINE public.brizu_casos_do_teste_gratis() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_catalogo_atende_no_dia(uuid,date,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_catalogo_atende_no_dia(uuid,date,text) TO anon, authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_chave_pede_fator(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_chave_pede_fator(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_checkin_atendimento(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_checkin_atendimento(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_checkin_por_token(text) FROM PUBLIC, anon, authenticated, service_role;
@@ -274,6 +282,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_clientes_com_clube(uuid,uuid[]) FROM PUBL
 GRANT EXECUTE ON ROUTINE public.brizu_clientes_com_clube(uuid,uuid[]) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_clientes_que_sumiram(uuid,date,uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_clientes_que_sumiram(uuid,date,uuid,integer) TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_clubes_do_estabelecimento(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_clubes_do_estabelecimento(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_cobra_so_falta_em_aberto() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_cobra_so_falta_em_aberto() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_cobranca_pendencias(integer) FROM PUBLIC, anon, authenticated, service_role;
@@ -284,8 +294,12 @@ REVOKE EXECUTE ON ROUTINE public.brizu_cobrancas_a_encerrar_presas() FROM PUBLIC
 GRANT EXECUTE ON ROUTINE public.brizu_cobrancas_a_encerrar_presas() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_codigo_deste_aparelho() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_codigo_deste_aparelho() TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_codigo_do_checkin(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_codigo_do_checkin(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_codigos_de_recuperacao_restantes(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_codigos_de_recuperacao_restantes(uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_comecar_conta_nova(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_comecar_conta_nova(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_comecar_conta_vazia(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_comecar_conta_vazia(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_comissao_dos_profissionais(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -418,14 +432,14 @@ REVOKE EXECUTE ON ROUTINE public.brizu_decidir_folga(uuid,boolean) FROM PUBLIC, 
 GRANT EXECUTE ON ROUTINE public.brizu_decidir_folga(uuid,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_definir_canal_de_aviso(text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_definir_canal_de_aviso(text,text) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_definir_chaves_do_profissional(uuid,boolean,boolean,boolean,boolean) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_definir_chaves_do_profissional(uuid,boolean,boolean,boolean,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_definir_comissao_em_pacote(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_definir_comissao_em_pacote(uuid,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_definir_dias_fechados(uuid,boolean,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_definir_dias_fechados(uuid,boolean,jsonb) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_definir_feriados_fechados(uuid,boolean,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_definir_feriados_fechados(uuid,boolean,jsonb) TO authenticated, service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_definir_chaves_do_profissional(uuid,boolean,boolean,boolean,boolean) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_definir_chaves_do_profissional(uuid,boolean,boolean,boolean,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_definir_inicio_pelo_profissional(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_definir_inicio_pelo_profissional(uuid,boolean) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_definir_meta(uuid,uuid,date,integer,integer) FROM PUBLIC, anon, authenticated, service_role;
@@ -440,7 +454,6 @@ REVOKE EXECUTE ON ROUTINE public.brizu_denuncias_do_perfil(uuid,boolean,timestam
 GRANT EXECUTE ON ROUTINE public.brizu_denuncias_do_perfil(uuid,boolean,timestamp with time zone,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_denuncias_listar(boolean,timestamp with time zone,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_denuncias_listar(boolean,timestamp with time zone,uuid) TO authenticated;
-
 REVOKE EXECUTE ON ROUTINE public.brizu_desbloquear_minha_agenda(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_desbloquear_minha_agenda(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_desconectar_google(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -459,6 +472,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_desfazer_falta(uuid,text) FROM PUBLIC, an
 GRANT EXECUTE ON ROUTINE public.brizu_desfazer_falta(uuid,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_desfeita_so_pela_funcao() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_desfeita_so_pela_funcao() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_desistir_do_resgate_sem_envio(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_desistir_do_resgate_sem_envio(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_desligar_codigo_por_email(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_desligar_codigo_por_email(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_desligar_google_sem_acesso(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -498,6 +513,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_emitir_convite_pre_cadastro(uuid,text,tim
 GRANT EXECUTE ON ROUTINE public.brizu_emitir_convite_pre_cadastro(uuid,text,timestamp with time zone,uuid,text,integer,boolean,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_encerrar_bloqueio_semanal(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_encerrar_bloqueio_semanal(uuid) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_encerrar_clube(uuid,boolean,integer,text,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_encerrar_clube(uuid,boolean,integer,text,text,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_encerrar_resgate(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_encerrar_resgate(uuid,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_encerrar_sessoes(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -622,11 +639,10 @@ REVOKE EXECUTE ON ROUTINE public.brizu_horario_pelo_link(text) FROM PUBLIC, anon
 GRANT EXECUTE ON ROUTINE public.brizu_horario_pelo_link(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_horarios_a_conferir(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_horarios_a_conferir(uuid[]) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_horarios_da_ficha_a_conferir(uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_horarios_da_ficha_a_conferir(uuid) TO authenticated;
-
 REVOKE EXECUTE ON ROUTINE public.brizu_horarios_da_ausencia(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_horarios_da_ausencia(uuid) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_horarios_da_ficha_a_conferir(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_horarios_da_ficha_a_conferir(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_horarios_de_ausentes(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_horarios_de_ausentes(uuid[]) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_idempotencia_renovar(text,uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -635,6 +651,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_idempotencia_retomar(text,uuid,integer) F
 GRANT EXECUTE ON ROUTINE public.brizu_idempotencia_retomar(text,uuid,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_importar_contatos_pendentes(boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_importar_contatos_pendentes(boolean) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_incluir_no_clube(uuid,uuid,uuid,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_incluir_no_clube(uuid,uuid,uuid,text,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_indicar_salao(text,text,text,text,text,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_indicar_salao(text,text,text,text,text,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_iniciar_envio_google(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -665,6 +683,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_ligar_retorno_automatico(uuid,boolean) FR
 GRANT EXECUTE ON ROUTINE public.brizu_ligar_retorno_automatico(uuid,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_limpar_baldes_vencidos() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_limpar_baldes_vencidos() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_limpar_conteudo_dos_envios(integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_limpar_conteudo_dos_envios(integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_limpar_reserva_ao_sair_de_pendente() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_limpar_reserva_ao_sair_de_pendente() TO PUBLIC, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_link_cancelar(text) FROM PUBLIC, anon, authenticated, service_role;
@@ -679,6 +699,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_link_para_horarios(text) FROM PUBLIC, ano
 GRANT EXECUTE ON ROUTINE public.brizu_link_para_horarios(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_link_remarcar(text,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_link_remarcar(text,timestamp with time zone) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_lista_de_apagamentos() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_lista_de_apagamentos() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_lista_do_resgate() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_lista_do_resgate() TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_loja_em_resgate(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -701,6 +723,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_meu_recibo(uuid) FROM PUBLIC, anon, authe
 GRANT EXECUTE ON ROUTINE public.brizu_meu_recibo(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_meus_canais_de_aviso() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_meus_canais_de_aviso() TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_meus_clubes() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_meus_clubes() TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_meus_consentimentos() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_meus_consentimentos() TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_meus_marcados_no_periodo(uuid,timestamp with time zone,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
@@ -747,12 +771,10 @@ REVOKE EXECUTE ON ROUTINE public.brizu_numero_serve_para_troca(uuid,text,text) F
 GRANT EXECUTE ON ROUTINE public.brizu_numero_serve_para_troca(uuid,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_o_que_segura_a_saida(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_o_que_segura_a_saida(uuid[]) TO service_role;
-
-REVOKE EXECUTE ON ROUTINE public.brizu_ofertas_da_vaga(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_ofertas_da_vaga(uuid,uuid) TO service_role;
-
 REVOKE EXECUTE ON ROUTINE public.brizu_oferecer_novo_horario(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_oferecer_novo_horario(uuid) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_ofertas_da_vaga(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_ofertas_da_vaga(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_operador_da_agenda(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_operador_da_agenda(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_pacote_devolvido_nao_reativa() FROM PUBLIC, anon, authenticated, service_role;
@@ -770,11 +792,10 @@ REVOKE EXECUTE ON ROUTINE public.brizu_pedir_codigo_do_segundo_fator(uuid,uuid,t
 GRANT EXECUTE ON ROUTINE public.brizu_pedir_codigo_do_segundo_fator(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_pedir_email_da_conta(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_pedir_email_da_conta(uuid,text,text) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_pedir_prova_do_numero(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_pedir_prova_do_numero(uuid,text) TO service_role;
-
 REVOKE EXECUTE ON ROUTINE public.brizu_pedir_folga(uuid,timestamp with time zone,timestamp with time zone,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_pedir_folga(uuid,timestamp with time zone,timestamp with time zone,text) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_pedir_prova_do_numero(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_pedir_prova_do_numero(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_pedir_remocao_do_catalogo(text,text,text,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_pedir_remocao_do_catalogo(text,text,text,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_pedir_saida_do_segundo_fator(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -813,7 +834,6 @@ REVOKE EXECUTE ON ROUTINE public.brizu_prever_recorrencia(uuid,text,integer) FRO
 GRANT EXECUTE ON ROUTINE public.brizu_prever_recorrencia(uuid,text,integer) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_previa_da_troca_de_fuso(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_previa_da_troca_de_fuso(uuid,text) TO authenticated;
-
 REVOKE EXECUTE ON ROUTINE public.brizu_previa_do_atraso(uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_previa_do_atraso(uuid,integer) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_profissional_do_atendimento(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -828,6 +848,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_reabrir_cobranca_a_encerrar(uuid,uuid,tex
 GRANT EXECUTE ON ROUTINE public.brizu_reabrir_cobranca_a_encerrar(uuid,uuid,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_reavaliar_prontidao(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_reavaliar_prontidao(integer) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_receber_clube(uuid,text,date,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_receber_clube(uuid,text,date,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_receber_prova_do_numero(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_receber_prova_do_numero(uuid,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_reconciliar_campanhas_whatsapp(integer) FROM PUBLIC, anon, authenticated, service_role;
@@ -876,8 +898,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_relatorio_da_loja(uuid,date,date) FROM PU
 GRANT EXECUTE ON ROUTINE public.brizu_relatorio_da_loja(uuid,date,date) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_remover_bloqueios_google(uuid,uuid,uuid,uuid[],timestamp with time zone,timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_remover_bloqueios_google(uuid,uuid,uuid,uuid[],timestamp with time zone,timestamp with time zone) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_remover_chave(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_remover_chave(uuid,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_remover_chave(uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_remover_chave(uuid,uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_renovar_ativacao_pix(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_renovar_ativacao_pix(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_renovar_reserva_contato(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -924,8 +946,6 @@ REVOKE EXECUTE ON ROUTINE public.brizu_resolver_pedido_de_remocao(uuid,text,text
 GRANT EXECUTE ON ROUTINE public.brizu_resolver_pedido_de_remocao(uuid,text,text,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_responder_aparelho(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_responder_aparelho(uuid,boolean) TO authenticated;
-REVOKE EXECUTE ON ROUTINE public.brizu_responder_pedido_do_numero(text,timestamp with time zone,boolean) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_responder_pedido_do_numero(text,timestamp with time zone,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_resposta_a_conferir(uuid,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_resposta_a_conferir(uuid,text,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_reter_pagamento_tardio(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -964,6 +984,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_segundo_fator_pendente() FROM PUBLIC, ano
 GRANT EXECUTE ON ROUTINE public.brizu_segundo_fator_pendente() TO anon, authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_segurar_conversas_contestadas() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_segurar_conversas_contestadas() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_servico_do_clube_na_comanda(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_servico_do_clube_na_comanda(uuid,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_sessao_da_comanda(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_sessao_da_comanda(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_sessao_da_conferencia(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -988,8 +1010,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_situacao_apagar_fora() FROM PUBLIC, anon,
 GRANT EXECUTE ON ROUTINE public.brizu_situacao_apagar_fora() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_situacao_da_prova(uuid,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_situacao_da_prova(uuid,text,uuid) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_situacao_do_numero(text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_situacao_do_numero(text) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_situacao_do_numero() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_situacao_do_numero() TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_situacao_do_teste_gratis(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_situacao_do_teste_gratis(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_situacao_encerramento_google() FROM PUBLIC, anon, authenticated, service_role;
@@ -1074,6 +1096,10 @@ REVOKE EXECUTE ON ROUTINE public.brizu_terminar_envio_google(uuid) FROM PUBLIC, 
 GRANT EXECUTE ON ROUTINE public.brizu_terminar_envio_google(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_terminar_releitura_google(uuid,uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_terminar_releitura_google(uuid,uuid,boolean) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_termos_da_loja(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_termos_da_loja(uuid) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_termos_situacao(integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_termos_situacao(integer) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_tirar_do_ar(uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_tirar_do_ar(uuid,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_titular_da_ficha(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -1094,6 +1120,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_uso_das_licencas(timestamp with time zone
 GRANT EXECUTE ON ROUTINE public.brizu_uso_das_licencas(timestamp with time zone) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_valor_da_falta(numeric,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_valor_da_falta(numeric,integer) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_venda_online_liberada(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_venda_online_liberada(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_vender_pacote(uuid,uuid,uuid,text,uuid,integer,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_vender_pacote(uuid,uuid,uuid,text,uuid,integer,jsonb) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_vitrine_da_loja(text,uuid) FROM PUBLIC, anon, authenticated, service_role;
