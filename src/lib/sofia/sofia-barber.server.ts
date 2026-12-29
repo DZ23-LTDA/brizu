@@ -914,7 +914,7 @@ export async function sofiaBarberReply(
           .nullable()
           .optional()
           .describe(
-            "Só quando o horário pedido é para OUTRA pessoa, não para o cliente (ex.: 'meu filho', 'minha mãe'). Com ele, a ferramenta NÃO prepara nada: devolve a mensagem para o cliente marcar pela página da loja. Omita no horário do próprio cliente.",
+            "Só quando o horário pedido é para OUTRA pessoa, não para o cliente (ex.: 'meu filho', 'minha mãe'). Com ele, a ferramenta NÃO prepara nada: devolve a mensagem para o cliente marcar pela página do estabelecimento. Omita no horário do próprio cliente.",
           ),
       }),
       execute: async ({ professional_id, service_id, starts_at, client_name, outra_pessoa }) => {
