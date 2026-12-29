@@ -117,7 +117,8 @@ describe("F16: ligação na rota do agendamento", () => {
     expect(dadosEtapa).toContain("onHorarioOcupado={(dados) =>");
     expect(dadosEtapa).toContain("voltarPorHorarioOcupado(");
     expect(dadosEtapa).toContain("irParaEtapaDoHorario: () => setStep(3)");
-    expect(dadosEtapa).toContain("dadosIniciais={dadosDigitados}");
+    // os dados guardados vêm primeiro; o contato de "novo agendamento" é só a reserva
+    expect(dadosEtapa).toMatch(/dadosIniciais=\{\s*dadosDigitados \?\?/);
     // a etapa 3 é a tela de data E horário: a grade de horários renderiza nela
     expect(fonte).toMatch(/\{step === 3 && service && date && \(\s*<StepTime/);
   });
