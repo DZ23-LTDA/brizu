@@ -774,8 +774,8 @@ export async function publishScheduledPosts(): Promise<number> {
     .select("id")
     .eq("status", "scheduled")
     .not("scheduled_for", "is", null)
-    // folga para o relógio do servidor atrasado: por um segundo, o artigo esperaria um dia inteiro
-    .lte("scheduled_for", new Date(Date.now() + 5 * 60_000).toISOString())
+    // um minuto, a mesma folga da função do banco: por um segundo de relógio, o artigo esperaria um dia inteiro
+    .lte("scheduled_for", new Date(Date.now() + 60_000).toISOString())
     .limit(20);
   // sem a lista não há "nada vencido": a rotina responde erro, e amanhã tenta de novo
   if (error) throw new Error(`scheduled_read_failed:${error.message}`);
