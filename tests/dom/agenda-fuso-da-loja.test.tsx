@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   loja: null as null | { id: string; name: string; timezone: string },
   rpc: vi.fn(),
   leituras: [] as Array<{ de?: string; ate?: string }>,
+  colunas: [] as string[],
   props: {} as Record<string, Record<string, unknown>>,
 }));
 
@@ -170,14 +171,26 @@ vi.mock("@/components/agenda/remarcar-atendimento", () => ({
     return null;
   },
 }));
+/** Como o banco: o id do serviço só volta quando a consulta o pede. */
+function soOPedido(linha: typeof ATENDIMENTO, colunas: string) {
+  const pediuId = /service:services\([^)]*\bid\b/.test(colunas);
+  return pediuId ? linha : { ...linha, service: { name: linha.service.name } };
+}
+
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: (tabela: string) => {
       const leitura: { de?: string; ate?: string } = {};
       let depoisDoCursor = false;
+      let pedidas = "";
       const q: Record<string, unknown> = {};
       for (const m of ["select", "eq", "neq", "gt", "lt", "in", "is", "not", "order", "limit"])
         q[m] = () => q;
+      q.select = (colunas?: string) => {
+        pedidas = colunas ?? "";
+        if (tabela === "appointments") mocks.colunas.push(pedidas);
+        return q;
+      };
       q.gte = (_c: string, v: string) => {
         leitura.de = v;
         return q;
@@ -199,7 +212,7 @@ vi.mock("@/integrations/supabase/client", () => ({
           tabela === "appointments"
             ? depoisDoCursor
               ? []
-              : [ATENDIMENTO]
+              : [soOPedido(ATENDIMENTO, pedidas)]
             : tabela === "professionals"
               ? [
                   { id: "prof-1", name: "Bia" },
@@ -233,6 +246,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-25T03:30:00.000Z") });
   mocks.loja = MANAUS;
   mocks.leituras = [];
+  mocks.colunas = [];
   mocks.props = {};
   mocks.rpc.mockReset().mockResolvedValue({ data: { ok: true }, error: null });
 });
@@ -305,6 +319,8 @@ describe("Agenda de uma loja de Manaus, às 23:30 de lá", () => {
     render(<Tela />);
     fireEvent.click(await screen.findByRole("button", { name: "abrir Ana" }));
     await screen.findByRole("dialog", { name: "Detalhes do atendimento" });
+    // sem o id do serviço, o "Marcar retorno" não aparece
+    expect(mocks.colunas.some((c) => /service:services\([^)]*\bid\b/.test(c))).toBe(true);
     act(() => (mocks.props.retorno.onMarcar as (dia: string) => void)("2027-01-16"));
     expect(mocks.props.novo).toMatchObject({
       open: true,
