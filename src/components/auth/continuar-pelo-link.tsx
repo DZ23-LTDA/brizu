@@ -22,7 +22,8 @@ export function ContinuarPeloLink({
   texto: string;
   /** fixo em cada página: o endereço não escolhe */
   tipo: "recovery" | "magiclink";
-  aoEntrar: () => void;
+  /** recebe o token da sessão que o link abriu */
+  aoEntrar: (accessToken: string | undefined) => void;
 }) {
   const token = useTokenDoEndereco();
   // undefined enquanto não olhou: a pessoa lê que há outra conta aberta antes de poder tocar
@@ -54,8 +55,8 @@ export function ContinuarPeloLink({
     setOcupado(true);
     setErro(null);
     try {
-      const { error } = await supabase.auth.verifyOtp({ type: tipo, token_hash: token! });
-      if (!error) return aoEntrar();
+      const { data, error } = await supabase.auth.verifyOtp({ type: tipo, token_hash: token! });
+      if (!error) return aoEntrar(data.session?.access_token);
       if (error.code === "otp_expired") setLinkMorto(true);
       else setErro(mensagemDeErroDeAuth(error));
     } catch {

@@ -4915,9 +4915,17 @@ nossa página (`/auth/senha-nova` ou `/auth/entrar-pelo-link`), e só o toque em
   2. "Magic Link", assunto `Seu acesso ao Brizu`, corpo = o arquivo inteiro `supabase/templates/link-magico.html`.
 
   Nenhum dos dois pode ter `{{ .ConfirmationURL }}`: com ela, qualquer pessoa derruba os aparelhos de quem tem segundo fator e antivírus no
-  e-mail. Em URL Configuration, "Site URL" é o endereço do Brizu, sem barra no fim: o link do e-mail começa por ele. O Auth não mostra os
-  modelos a quem olha de fora, e o `conferir-auth.mjs` só lembra: confira pedindo os dois e-mails a uma conta de teste; no endereço
-  por extenso, depois do domínio, tem de vir `/auth/senha-nova#` e `/auth/entrar-pelo-link#`. Colar antes do app novo leva a uma página que não existe.
+  e-mail. Colar os modelos antes do app novo leva a uma página que não existe.
+- **Endereço do site:** em URL Configuration, "Site URL" é o endereço do Brizu, sem barra no fim: o link do e-mail começa por ele. Quem pediu o
+  link em outro endereço (com `www`, por exemplo) entra igual, mas cai no início, e não na página de onde vinha.
+- **BLOQUEADOR, a conferência dos modelos:** o Auth não mostra os modelos a quem olha de fora, e o `conferir-auth.mjs` só lembra. Com uma conta de
+  teste que tenha segundo fator, aberta num navegador A, faça uma vez com "Esqueci minha senha" e outra com o link de entrada:
+  1. Peça o e-mail num navegador B. O endereço por extenso, depois do domínio do Brizu, tem de ser `/auth/senha-nova#` na senha e
+     `/auth/entrar-pelo-link#` na entrada. Se aparecer `/auth/v1/verify`, o modelo é o antigo.
+  2. Abra o link no B e **não toque em nada**. Recarregue o A: a conta continua aberta. Num navegador C, entre com a senha de sempre: ela vale.
+  3. Só então toque em Continuar no B: ele entra, e o A e o C saem da conta.
+
+  Se qualquer passo falhar, não abra ao público: cole os modelos de novo e refaça a conferência.
 - **Links antigos no dia:** o que já estava na caixa de entrada continua funcionando até vencer (1 hora), do jeito antigo.
 - **Antes:** o passo 207 do `pre-voo-migracoes.sql` diz `APROVADO`. Sem permissão de gatilho em `auth.users` ou `auth.sessions` a migração para
   sozinha e nada muda. Não contorne.

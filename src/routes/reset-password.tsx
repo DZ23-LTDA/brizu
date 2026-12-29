@@ -18,6 +18,7 @@ import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { conteudoDoToken, entrouPorLinkOuCodigo, loginRecente } from "@/lib/conta/login-recente";
 import { avisoDaLiberacao, liberarCredencial } from "@/lib/conta/liberar-credencial";
 import { SENHA_CURTA, SENHA_NOVA_MINIMA } from "@/lib/conta/senha-nova";
+import { guardarSessaoDoLink, sessaoAbertaPeloLink } from "@/lib/conta/sessao-do-link";
 import { MENSAGEM_SENHA_VAZADA, senhaVazada } from "@/lib/conta/senha-vazada";
 
 export const Route = createFileRoute("/reset-password")({
@@ -51,7 +52,7 @@ function ResetPasswordPage() {
   const [entrarDeNovo, setEntrarDeNovo] = useState(false);
   // a sessão que o link do e-mail abriu (o link é a prova). Só ela dispensa o login recente: se outra
   // conta entrar em outra aba, a dispensa não vale para ela.
-  const sessaoDoLink = useRef<unknown>(undefined);
+  const sessaoDoLink = useRef<unknown>(sessaoAbertaPeloLink());
   const [outrosAparelhos, setOutrosAparelhos] = useState<"sairam" | "falhou">("sairam");
   // link vencido, já usado ou aberto sem o e-mail: sem isto a tela girava para sempre
   const [semLink, setSemLink] = useState(false);
@@ -102,6 +103,8 @@ function ResetPasswordPage() {
     }
     return () => {
       vivo = false;
+      // a dispensa do link vale nesta tela: quem volta a ela depois entra de novo
+      guardarSessaoDoLink(undefined);
       clearTimeout(prazo);
       parar?.();
     };

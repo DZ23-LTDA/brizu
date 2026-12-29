@@ -11,6 +11,7 @@ const NAO_INTERROMPER = [
   TELA_DO_SEGUNDO_FATOR,
   "/reset-password",
   "/auth/callback",
+  "/auth/senha-nova",
   "/auth/entrar-pelo-link",
 ];
 

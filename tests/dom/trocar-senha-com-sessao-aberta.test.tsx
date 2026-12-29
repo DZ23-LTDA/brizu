@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { ComponentType, ReactNode } from "react";
+import { StrictMode, type ComponentType, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /*
@@ -81,6 +81,8 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: auth.erro } }));
 const { Route } = await import("@/routes/reset-password");
 const Pagina = (Route as unknown as { options: { component: ComponentType } }).options.component;
 
+const { guardarSessaoDoLink } = await import("@/lib/conta/sessao-do-link");
+
 /** token como o do Auth: só o conteúdo importa para a tela */
 function tokenDeLogin(minutosAtras: number, metodo = "password", sessao = "s1") {
   const conteudo = {
@@ -108,6 +110,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   auth.sessao = null;
   auth.busca = {};
+  guardarSessaoDoLink(undefined);
   auth.captcha = false;
   auth.pedirLink.mockResolvedValue({ error: null });
   auth.updateUser.mockResolvedValue({ error: null });
@@ -132,6 +135,37 @@ describe("trocar a senha com a sessão aberta", () => {
     expect(auth.signOut).toHaveBeenCalledWith({ scope: "local" });
     expect(auth.navegar.mock.calls[0]![0].search.redirect).toBe("/reset-password");
     expect(auth.updateUser).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["", (tela: ReactNode) => tela],
+    [", com a montagem dupla do React", (tela: ReactNode) => <StrictMode>{tela}</StrictMode>],
+  ])("veio do toque no link há 20 minutos: troca, sem entrar de novo%s", async (_nome, em) => {
+    // o aviso PASSWORD_RECOVERY saiu na tela anterior, antes de esta montar
+    auth.sessao = tokenDeLogin(20, "otp", "do-link");
+    guardarSessaoDoLink(auth.sessao.access_token);
+    render(em(<Pagina />));
+    await digitarEEnviar();
+    await waitFor(() => expect(auth.updateUser).toHaveBeenCalledWith({ password: "Senha-nova-1" }));
+    expect(screen.queryByRole("button", { name: "Entrar de novo" })).toBeNull();
+  });
+
+  it("ataque: a dispensa do link acaba quando a pessoa sai da tela", async () => {
+    auth.sessao = tokenDeLogin(20, "otp", "do-link");
+    guardarSessaoDoLink(auth.sessao.access_token);
+    const tela = render(<Pagina />);
+    await screen.findByLabelText("Nova senha");
+    tela.unmount();
+    render(<Pagina />);
+    expect(await screen.findByRole("button", { name: "Entrar de novo" })).toBeTruthy();
+  });
+
+  it("ataque: a dispensa do link não vale para outra sessão neste navegador", async () => {
+    guardarSessaoDoLink(tokenDeLogin(20, "otp", "do-link").access_token);
+    auth.sessao = tokenDeLogin(20, "otp", "outra");
+    render(<Pagina />);
+    expect(await screen.findByRole("button", { name: "Entrar de novo" })).toBeTruthy();
+    expect(screen.queryByLabelText("Nova senha")).toBeNull();
   });
 
   it("ataque: tela esquecida aberta. O login venceu antes do envio: não troca", async () => {

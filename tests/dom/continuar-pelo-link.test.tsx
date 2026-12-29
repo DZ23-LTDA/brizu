@@ -23,6 +23,8 @@ const tela = (modulo: { Route: unknown }) =>
 const SenhaNova = tela(await import("@/routes/auth/senha-nova"));
 const EntrarPeloLink = tela(await import("@/routes/auth/entrar-pelo-link"));
 
+const { guardarSessaoDoLink, sessaoAbertaPeloLink } = await import("@/lib/conta/sessao-do-link");
+
 const LINK = "a".repeat(56);
 const continuar = () => screen.getByRole<HTMLButtonElement>("button", { name: "Continuar" });
 async function abrir(Pagina: ComponentType, fragmento = LINK, busca = "") {
@@ -34,7 +36,8 @@ const tocar = () => act(async () => void fireEvent.click(continuar()));
 
 beforeEach(() => {
   auth.getSession.mockReset().mockResolvedValue({ data: { session: null } });
-  auth.verifyOtp.mockReset().mockResolvedValue({ error: null });
+  guardarSessaoDoLink(undefined);
+  auth.verifyOtp.mockReset().mockResolvedValue({ data: { session: null }, error: null });
   navigate.mockReset();
   window.localStorage.clear();
 });
@@ -61,7 +64,7 @@ describe.each([
   });
 
   it("link vencido ou já usado: diz e leva a pedir outro", async () => {
-    auth.verifyOtp.mockResolvedValue({ error: { code: "otp_expired", status: 403 } });
+    auth.verifyOtp.mockResolvedValue({ data: {}, error: { code: "otp_expired", status: 403 } });
     await abrir(Pagina);
     await tocar();
     expect(screen.getByRole("heading").textContent).toBe("Este link não vale mais");
@@ -77,7 +80,7 @@ describe.each([
   });
 
   it("Auth fora ou rede caída: o link continua ali para tentar de novo", async () => {
-    auth.verifyOtp.mockResolvedValueOnce({ error: { status: 500 } });
+    auth.verifyOtp.mockResolvedValueOnce({ data: {}, error: { status: 500 } });
     auth.verifyOtp.mockRejectedValueOnce(new Error("sem rede"));
     await abrir(Pagina);
     for (let vez = 0; vez < 2; vez += 1) {
@@ -117,10 +120,18 @@ describe.each([
 
 describe("depois do toque", () => {
   it("senha nova: vai criar a senha", async () => {
+    const token = `x.${btoa(JSON.stringify({ session_id: "do-link" }))}.y`;
+    auth.verifyOtp.mockResolvedValue({ data: { session: { access_token: token } }, error: null });
     await abrir(SenhaNova);
     expect(window.location.hash).toBe("");
     await tocar();
     expect(navigate).toHaveBeenCalledWith({ to: "/reset-password", replace: true });
+    // a tela seguinte sabe que a sessão veio do link, e nada disso foi ao endereço nem ao aparelho
+    expect(sessaoAbertaPeloLink()).toBe("do-link");
+    expect(window.location.href).not.toContain("do-link");
+    expect(
+      JSON.stringify(window.localStorage) + JSON.stringify(window.sessionStorage),
+    ).not.toContain("do-link");
   });
 
   it.each([

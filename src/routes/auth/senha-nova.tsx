@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 
 import { ContinuarPeloLink } from "@/components/auth/continuar-pelo-link";
+import { guardarSessaoDoLink } from "@/lib/conta/sessao-do-link";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 
 export const Route = createFileRoute("/auth/senha-nova")({
@@ -17,7 +18,10 @@ function SenhaNovaPeloLink() {
       titulo="Recuperar a conta"
       texto="Toque em Continuar para escolher uma senha nova. Por segurança, sua conta pode sair dos outros aparelhos."
       tipo="recovery"
-      aoEntrar={() => void navigate({ to: "/reset-password", replace: true })}
+      aoEntrar={(accessToken) => {
+        guardarSessaoDoLink(accessToken);
+        void navigate({ to: "/reset-password", replace: true });
+      }}
     />
   );
 }

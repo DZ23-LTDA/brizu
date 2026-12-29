@@ -1,10 +1,11 @@
 /** O navegador leva à tela do código quem ainda deve o segundo fator, e só quem deve. */
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   destinoDepoisDoSegundoFator,
   enderecoDoSegundoFator,
   faltaSegundoFator,
+  irParaSegundoFator,
 } from "@/lib/conta/segundo-fator-na-entrada";
 
 const token = (sessao?: string) => `x.${btoa(JSON.stringify({ session_id: sessao }))}.x`;
@@ -62,4 +63,22 @@ it.each([
   ["/sem-acesso-ao-carro", "/sem-acesso-ao-carro"],
 ])("com o código certo, %s leva a %s", (redirect, destino) => {
   expect(destinoDepoisDoSegundoFator(redirect)).toBe(destino);
+});
+
+describe("quem deve o código e está numa página com link do e-mail não o perde", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it.each([
+    ["/auth/senha-nova", false],
+    ["/auth/entrar-pelo-link", false],
+    ["/reset-password", false],
+    // depois do link, a exigência continua em qualquer outra tela
+    ["/admin/agenda", true],
+    ["/escolher-contexto", true],
+    ["/login", true],
+  ])("%s", (pathname, leva) => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { pathname, search: "", assign });
+    irParaSegundoFator();
+    expect(assign).toHaveBeenCalledTimes(leva ? 1 : 0);
+  });
 });
