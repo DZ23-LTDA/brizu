@@ -11,6 +11,7 @@ type Linha = {
   concluido_por?: string | null;
   concluido_em?: string | null;
   sem_chegada?: boolean;
+  devolvido_centavos?: number;
   diferenca_de?: string;
   questionamentos?: unknown[];
 };
@@ -74,6 +75,7 @@ function banco(nome: string, args: Record<string, unknown>) {
                 pago_centavos: somar(pagas),
                 questionadas: linhas.filter(questionada).length,
                 pendentes_questionadas: pendentes.filter(questionada).length,
+                pendentes_com_devolucao: pendentes.filter((l) => l.devolvido_centavos).length,
               },
             ]
           : [],
@@ -408,9 +410,28 @@ describe("pagamento de comissões", () => {
     expect(
       await screen.findAllByText(/Sessão 2 de 4 do pacote Corte: 40% de R\$\s50,00/),
     ).toHaveLength(1);
-    expect(screen.queryByText(/Atendimento desfeito/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/atendimento desfeito/)).not.toBeInTheDocument();
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Pagas (1)" }), { button: 0 });
-    expect(await screen.findByText("Atendimento desfeito depois do pagamento")).toBeInTheDocument();
+    expect(
+      await screen.findByText("Comissão já paga de um atendimento desfeito"),
+    ).toBeInTheDocument();
+  });
+
+  it("dinheiro devolvido ao cliente aparece na linha e antes de Pagar tudo, sem travar", async () => {
+    mocks.lojas["shop-b"].linhas = [
+      { id: "c1", centavos: 2000, situacao: "pending", devolvido_centavos: 1500 },
+      { id: "c2", centavos: 3000, situacao: "pending", devolvido_centavos: 0 },
+    ];
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    expect(
+      await screen.findAllByText(/R\$\s15,00 devolvidos ao cliente neste atendimento/),
+    ).toHaveLength(1);
+    fireEvent.click(await screen.findByRole("button", { name: /Pagar tudo/ }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+      "1 destas comissões é de atendimento com dinheiro devolvido ao cliente.",
+    );
+    expect(screen.getByRole("button", { name: "Registrar pagamento" })).toBeEnabled();
   });
 
   it("a chave liga e desliga a comissão em pacote; recusada, volta ao que estava", async () => {

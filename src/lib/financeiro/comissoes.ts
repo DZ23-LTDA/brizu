@@ -15,6 +15,8 @@ export type ResumoDoProfissional = {
   /** com questionamento em aberto, e quantas dessas ainda estão pendentes */
   questionadas: number;
   pendentes_questionadas: number;
+  /** pendentes de atendimento com dinheiro já devolvido ao cliente */
+  pendentes_com_devolucao: number;
 };
 
 export type ResumoDasComissoes = {
@@ -87,6 +89,10 @@ export type Comissao = {
   concluido_em?: string | null;
   /** o atendimento foi concluído sem registro de chegada: informa, não acusa */
   sem_chegada?: boolean;
+  /** nulo quando ela vale, ou foi cancelada antes de o motivo existir */
+  cancelada_porque: "atendimento_desfeito" | null;
+  /** o que já voltou ao cliente neste atendimento; nulo na lista das próprias */
+  devolvido_centavos: number | null;
   /** diferença de uma comissão corrigida depois de paga: o dia da comissão de origem */
   diferenca_de: string | null;
   /** quem pede pode questionar esta agora (só na lista das próprias) */

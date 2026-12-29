@@ -2364,6 +2364,27 @@ select case
                         'public.brizu_responder_pedido_de_comissao(bigint, text, integer)']) r
   ) passo254;
 
+-- 272) TRAVA: comissão de atendimento desfeito (20261124003532, roteiro item 1.272). Dá ERRO se um dos dois gatilhos parou, se
+--      concluir de novo deixou de reativar a comissão, se a lista não avisa da devolução ou se a API chama a conta. "ok" = certo.
+select case
+         when gatilhos = 2 and reativa and avisa and not api then 'ok: comissão de atendimento desfeito'
+         else ('BLOQUEADOR comissão de atendimento desfeito: gatilhos=' || gatilhos || ' reativa=' || reativa || ' avisa=' || avisa
+               || ' api=' || api)::int::text
+       end as resultado
+  from (
+    select (select count(*) from pg_trigger
+             where tgenabled in ('O', 'A')
+               and ((tgname = 'zy_comissao_segue_o_atendimento' and tgrelid = 'public.appointments'::regclass)
+                 or (tgname = 'brizu_motivo_do_cancelamento_some' and tgrelid = 'public.commissions'::regclass))) as gatilhos,
+           (select prosrc like '%motivo_do_cancelamento = ''atendimento_desfeito''%' from pg_proc
+             where oid = 'public.on_appointment_completed()'::regprocedure) as reativa,
+           (select bool_and(prosrc like '%brizu_devolvido_da_comissao%') from pg_proc
+             where oid in ('public.brizu_comissoes_lista(uuid, uuid, text, timestamp with time zone, uuid, integer)'::regprocedure,
+                           'public.brizu_comissoes_resumo(uuid)'::regprocedure)) as avisa,
+           (select bool_or(has_function_privilege(papel, 'private.brizu_devolvido_da_comissao(uuid, uuid)', 'EXECUTE'))
+              from unnest(array['anon', 'authenticated', 'service_role']) papel) as api
+  ) passo272;
+
 -- 278) TRAVA: segundo fator só de quem provou (20261124003538). Dá ERRO se falta, está desligado ou mudou um dos gatilhos, se sobrou fator
 --      em conta sem e-mail verdadeiro, se o e-mail novo não derruba as sessões a confirmar, se aparelho a confirmar ainda põe e-mail,
 --      se "Não fui eu" não tira os fatores, se o resgate ainda tem limite por conta informada, se a espera de 7 dias não trava a conta, se a

@@ -5,6 +5,7 @@ const rpc = vi.hoisted(() => vi.fn());
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc } }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+import { OrigemDaComissao } from "@/components/comissoes/origem-da-comissao";
 import { HistoricoDaComissao, QuestionarComissao } from "@/components/comissoes/questionamento";
 import type { Comissao, Questionamento } from "@/lib/financeiro/comissoes";
 
@@ -32,6 +33,8 @@ const comissao = (mudar: Partial<Comissao> = {}): Comissao => ({
   pacote: null,
   clube: null,
   desfeita: false,
+  cancelada_porque: null,
+  devolvido_centavos: null,
   diferenca_de: null,
   pode_questionar: true,
   questionamentos: [],
@@ -41,6 +44,17 @@ const comissao = (mudar: Partial<Comissao> = {}): Comissao => ({
 afterEach(() => {
   cleanup();
   rpc.mockReset();
+});
+
+describe("o motivo do cancelamento", () => {
+  it("a cancelada diz por quê, sem falar em dinheiro devolvido", () => {
+    const { container } = render(
+      <OrigemDaComissao
+        comissao={comissao({ situacao: "canceled", cancelada_porque: "atendimento_desfeito" })}
+      />,
+    );
+    expect(container).toHaveTextContent(/^O atendimento foi desfeito\.$/);
+  });
 });
 
 describe("questionar a própria comissão", () => {

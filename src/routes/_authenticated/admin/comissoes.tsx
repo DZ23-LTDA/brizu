@@ -265,7 +265,7 @@ function ComissoesPage() {
         titulo="Pagar as comissões pendentes?"
         descricao={
           aPagar &&
-          `${aPagar.pendentes === 1 ? "Vai passar a constar como paga 1 comissão" : `Vão passar a constar como pagas ${aPagar.pendentes} comissões`} de ${aPagar.nome}, no total de ${formatCents(aPagar.pendente_centavos)}.${avisoDasQuestionadas(aPagar.pendentes_questionadas)}`
+          `${aPagar.pendentes === 1 ? "Vai passar a constar como paga 1 comissão" : `Vão passar a constar como pagas ${aPagar.pendentes} comissões`} de ${aPagar.nome}, no total de ${formatCents(aPagar.pendente_centavos)}.${avisoDasQuestionadas(aPagar.pendentes_questionadas)}${avisoDasDevolucoes(aPagar.pendentes_com_devolucao)}`
         }
         rotuloConfirmar="Registrar pagamento"
         destrutiva={false}
@@ -280,6 +280,13 @@ function avisoDasQuestionadas(quantas: number): string {
   return quantas === 1
     ? " 1 destas comissões está questionada e ainda sem resposta."
     : ` ${quantas} destas comissões estão questionadas e ainda sem resposta.`;
+}
+
+function avisoDasDevolucoes(quantas: number): string {
+  if (!quantas) return "";
+  return quantas === 1
+    ? " 1 destas comissões é de atendimento com dinheiro devolvido ao cliente."
+    : ` ${quantas} destas comissões são de atendimentos com dinheiro devolvido ao cliente.`;
 }
 
 function ListaDoProfissional({

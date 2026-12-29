@@ -939,6 +939,7 @@
 "desfeita_em",
 "diferenca_de",
 "id",
+"motivo_do_cancelamento",
 "paid_at",
 "percentual",
 "professional_id",

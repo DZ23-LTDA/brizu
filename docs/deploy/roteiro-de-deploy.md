@@ -4226,6 +4226,20 @@ A dona e as sócias veem quem entrou, saiu ou mudou de papel, quando e por quem.
   Havendo linhas, o arquivo só roda com `SET brizu.historico_guardado = 'sim';` antes, na mesma sessão. Depois, regere a ACL do
   corte.
 
+### 1.272 Comissão de atendimento desfeito (migração 003532)
+
+- **Muda no dia:** em Comissões, a dona e a sócia veem quanto já foi devolvido ao cliente no atendimento de cada comissão, na
+  lista e antes de "Pagar tudo". Nenhum valor muda sozinho. O profissional não vê esse aviso.
+- **Por baixo:** atendimento que deixa de estar concluído cancela a comissão pendente, com o motivo; a paga fica marcada. Concluído
+  de novo, volta a mesma linha. Hoje nenhuma tela desfaz conclusão.
+- **Ordem:** depois da 003516. O app antigo continua funcionando com ela.
+- **Antes:** conte as pendentes de atendimento que não está concluído. O esperado é zero; a migração não mexe nelas:
+  `select count(*) from public.commissions c join public.appointments a on a.id = c.appointment_id where c.status = 'pending' and a.status <> 'completed';`
+- **Depois da migração:** o passo 272 do `pos-voo-migracoes.sql` responde "ok".
+- **ACL do corte:** não muda: as três rotinas novas são internas.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003532-desfaz-comissao-de-atendimento-desfeito.sql`, ANTES
+  do da 003516. Some o motivo escrito nas canceladas.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

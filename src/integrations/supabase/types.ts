@@ -4979,6 +4979,7 @@ export type Database = {
           desfeita_em: string | null
           diferenca_de: string | null
           id: string
+          motivo_do_cancelamento: string | null
           paid_at: string | null
           percentual: number | null
           professional_id: string
@@ -4998,6 +4999,7 @@ export type Database = {
           desfeita_em?: string | null
           diferenca_de?: string | null
           id?: string
+          motivo_do_cancelamento?: string | null
           paid_at?: string | null
           percentual?: number | null
           professional_id: string
@@ -5016,6 +5018,7 @@ export type Database = {
           desfeita_em?: string | null
           diferenca_de?: string | null
           id?: string
+          motivo_do_cancelamento?: string | null
           paid_at?: string | null
           percentual?: number | null
           professional_id?: string
