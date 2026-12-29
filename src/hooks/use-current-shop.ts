@@ -4,10 +4,8 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Shop } from "@/integrations/supabase/types-helpers";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
-// Safe column list — explicitly excludes sensitive columns
-// (email, cnpj, legal_name, mp_preapproval_id, whatsapp_instance, whatsapp_instance_name)
-// revoked from `authenticated` at the column-grant level and only readable by
-// owners/admins via the `get_shop_sensitive_settings` RPC.
+// O que o painel lê do estabelecimento. Pedir uma coluna fechada (ColunaFechadaDoEstabelecimento) faz o banco recusar a
+// leitura INTEIRA (20261124003595); o dado fiscal vem de `get_shop_sensitive_settings`, só para a dona principal.
 const SHOP_SAFE_COLUMNS =
   "id, owner_id, name, slug, phone, plan, plan_status, logo_url, primary_color, address, " +
   "created_at, updated_at, cover_url, city, state, codigo_ibge, timezone, fuso_escolhido, fuso_confirmado_em, zip, instagram_url, facebook_url, " +
@@ -15,8 +13,7 @@ const SHOP_SAFE_COLUMNS =
   "latitude, longitude, whatsapp_status, ai_auto_reply_enabled, ai_paused_until, ai_resume_minutes, " +
   "business_type, ai_voice_enabled, ai_voice_id, ai_voice_provider, ai_voice_mode, ai_voice_profile, " +
   "trial_ends_at, plan_cycle, marketplace_visible, marketplace_premium, marketplace_premium_until, " +
-  "source, import_id, amenities, cashback_pct, payment_methods, source_platform, source_url, " +
-  "claim_status, claimed_at, has_real_photos, photo_status, primary_image_type, whatsapp, " +
+  "amenities, cashback_pct, payment_methods, has_real_photos, photo_status, primary_image_type, whatsapp, " +
   "description, neighborhood, rating, bookings_enabled, ramos";
 
 const EVENTO_RAMOS = "brizu:ramos-trocados";

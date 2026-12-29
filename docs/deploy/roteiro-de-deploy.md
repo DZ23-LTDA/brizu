@@ -5892,6 +5892,19 @@ O que a troca faz com cada data e hora do banco:
   decisão.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003584-desfaz-cobranca-do-plano-so-da-dona.sql`. Reabre a leitura; o app não precisa voltar.
 
+### 1.314 O dado interno do estabelecimento fora da API (migração 003595)
+
+- **O que muda:** a equipe deixa de ler pela API 17 colunas de `shops`: CNPJ, razão social, e-mail, controle da cobrança, suspensão e
+  ocultação, origem do cadastro e `whatsapp_instance`. A dona principal segue vendo e gravando o dado fiscal em Configurações, e o aviso
+  de suspenso ou oculto segue na tela. Nenhum dado muda.
+- **Ordem:** **o app primeiro, a migração depois**, na mesma janela. O app anterior pede seis dessas colunas junto com as outras e
+  deixaria de abrir o painel. Roda depois de toda migração que some coluna a `shops`; por isso o número alto.
+- **Depois da migração:** o passo 314 do `pos-voo-migracoes.sql` responde "ok". Não muda a ACL das funções.
+- **Daqui para a frente:** coluna nova em `shops` nasce sem leitura pela API. `tests/sql/dados-internos-do-estabelecimento.sql` reprova
+  a que não tiver decisão escrita e diz o que fazer.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003595-desfaz-dados-internos-do-estabelecimento.sql`. Reabre a leitura; o app não
+  precisa voltar.
+
 ### 1.180 Arquivo que o cliente manda pelo WhatsApp: busca pelo servidor (sem migração)
 
 - O servidor busca foto, figurinha, vídeo e PDF na hora, como já fazia com o áudio, e não guarda nada. Tira a localização da

@@ -102,7 +102,8 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('ficha_liberar_leitura_da_recepcao', 16, ARRAY['dona', 'dona_socia']),
     ('registro_ler', 16, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
     ('registro_gravar', 16, ARRAY['dona', 'dona_socia', 'admin']),
-    ('ler_cartao_do_cliente', 62, ARRAY[]::text[])
+    ('ler_cartao_do_cliente', 62, ARRAY[]::text[]),
+    ('ler_dado_interno_do_estabelecimento', 62, ARRAY[]::text[])
   ) AS a(acao, item, permitido)
  CROSS JOIN (VALUES ('dona'), ('dona_socia'), ('admin'), ('gerente'), ('recepcao'), ('profissional'),
                     ('profissional_outra_loja'), ('ex_dona'), ('sem_papel'), ('anonimo')) AS p(papel);
@@ -432,6 +433,14 @@ BEGIN
     FOREACH coluna IN ARRAY ARRAY['stripe_customer_id', 'default_payment_method_id', 'archived_by'] LOOP
       BEGIN
         EXECUTE format('SELECT count(%I) FROM public.clients WHERE id = $1', coluna) INTO depois USING pg_temp.id('cliente');
+        n := n + depois;
+      EXCEPTION WHEN insufficient_privilege THEN NULL;
+      END;
+    END LOOP;
+  WHEN 'ler_dado_interno_do_estabelecimento' THEN
+    FOREACH coluna IN ARRAY ARRAY['cnpj', 'legal_name', 'email', 'mp_preapproval_id', 'suspensa_em', 'source_url'] LOOP
+      BEGIN
+        EXECUTE format('SELECT count(*) FROM (SELECT %I FROM public.shops WHERE id = $1) x', coluna) INTO depois USING pg_temp.id('loja');
         n := n + depois;
       EXCEPTION WHEN insufficient_privilege THEN NULL;
       END;

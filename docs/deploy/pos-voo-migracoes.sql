@@ -3396,6 +3396,35 @@ select case
       from pg_policy p where p.polrelid = 'public.pix_charges'::regclass
   ) passo312;
 
+-- 314) TRAVA: o dado interno do estabelecimento fora da API (20261124003595, roteiro item 1.314). Dá ERRO se uma das 17 colunas sai
+--      pela API, ou se faltou uma das que as telas leem. Tudo certo = uma linha "ok".
+select case
+         when expostas is null and faltando is null and servidor then 'ok: o CNPJ e o dado interno do estabelecimento são do servidor'
+         else ('BLOQUEADOR dado interno de shops: expostas=' || coalesce(expostas, '-') || ' faltando=' || coalesce(faltando, '-')
+               || ' servidor=' || servidor)::int::text
+       end as resultado
+  from (
+    select (select string_agg(r.papel || '.' || c.coluna, ', ')
+              from unnest(array['anon', 'authenticated']) as r(papel)
+              cross join unnest(array['cnpj', 'legal_name', 'email', 'mp_preapproval_id', 'plan_origem', 'plan_estado_versao', 'excesso_avisado_em', 'suspensa_em',
+               'oculta_em', 'needs_owner_review', 'import_id', 'source', 'source_platform', 'source_url', 'claim_status', 'claimed_at',
+               'whatsapp_instance']) as c(coluna)
+             where has_column_privilege(r.papel, 'public.shops', c.coluna, 'SELECT')) as expostas,
+           (select string_agg(t.coluna, ', ')
+              from unnest(array['active_whatsapp_provider', 'address', 'ai_auto_reply_enabled', 'ai_monthly_limit', 'ai_paused_until', 'ai_plan',
+               'ai_resume_minutes', 'ai_voice_enabled', 'ai_voice_id', 'ai_voice_mode', 'ai_voice_profile', 'ai_voice_provider',
+               'amenities', 'automations', 'booking_start_with_professional', 'bookings_enabled', 'branding', 'business_hours',
+               'business_type', 'cashback_pct', 'city', 'codigo_ibge', 'comissao_em_pacote', 'cover_url', 'created_at', 'description',
+               'facebook_url', 'fuso_confirmado_em', 'fuso_escolhido', 'has_real_photos', 'id', 'instagram_url', 'latitude', 'logo_url',
+               'longitude', 'marketplace_premium', 'marketplace_premium_until', 'marketplace_visible', 'name', 'neighborhood',
+               'onboarding_completed_at', 'owner_id', 'payment_methods', 'phone', 'photo_status', 'plan', 'plan_cycle', 'plan_expires_at',
+               'plan_status', 'primary_color', 'profissional_atende_sem_hora', 'profissional_folga', 'profissional_pausa',
+               'primary_image_type', 'public_domain', 'ramos', 'ramos_a_confirmar', 'rating', 'slug', 'state', 'tiktok_url', 'timezone',
+               'trial_ends_at', 'updated_at', 'website_url', 'whatsapp', 'whatsapp_instance_name', 'whatsapp_status', 'zip']) as t(coluna)
+             where not has_column_privilege('authenticated', 'public.shops', t.coluna, 'SELECT')) as faltando,
+           has_table_privilege('service_role', 'public.shops', 'SELECT') as servidor
+  ) passo314;
+
 -- 208) TRAVA: a soma do uso de IA é só do servidor (20261124003468, roteiro item 1.208). Dá ERRO se faltar medida, se o
 -- navegador puder somar ou ler, ou se o servidor não puder somar.
 select case when medidas = 3 and servidor and not aberto then 'ok: custo de IA'

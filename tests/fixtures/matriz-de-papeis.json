@@ -723,6 +723,12 @@
       "item": 62,
       "regra": "Decisão do orquestrador (25/12, auditoria de segurança pedida pela dona, exposição de dados): ninguém lê pela API stripe_customer_id, default_payment_method_id e archived_by de clients; só o servidor (migração 20261124003582).",
       "permitido": []
+    },
+    {
+      "acao": "ler_dado_interno_do_estabelecimento",
+      "item": 62,
+      "regra": "Decisão do orquestrador (29/12): ninguém lê direto de shops o CNPJ, a razão social, o e-mail, o controle da cobrança, a suspensão nem a origem do cadastro. A dona principal lê o dado fiscal por get_shop_sensitive_settings, e o aviso de suspenso sai por brizu_fora_do_ar (migração 20261124003595).",
+      "permitido": []
     }
   ]
 }

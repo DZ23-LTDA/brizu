@@ -172,6 +172,7 @@ describe("matriz de papéis", () => {
       "ler_comissoes_de_outro_profissional",
       "ler_concessao_de_plano",
       "ler_convites_de_equipe",
+      "ler_dado_interno_do_estabelecimento",
       "ler_eventos_de_falta",
       "ler_fila_de_eventos",
       "ler_financeiro_do_mes",

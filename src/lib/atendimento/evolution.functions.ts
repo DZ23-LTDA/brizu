@@ -42,7 +42,7 @@ export async function resolveEvolutionShopAccess(
   | { ok: true; shopId: string; instanceName: string | null }
   | { ok: false; error: "forbidden" | "no_instance" }
 > {
-  // `whatsapp_instance_name` is sensitive and revoked from `authenticated`.
+  // O nome da conexão sozinho não autoriza nada (instancia-da-loja.server.ts).
   // Resolve it with service role only after the caller supplied an explicit
   // shop, then enforce membership/ownership. Provider mutations only use the
   // persisted binding returned here; the browser never chooses an instance.
