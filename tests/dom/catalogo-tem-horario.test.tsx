@@ -287,6 +287,8 @@ describe("catálogo: filtro Quando e etiqueta de horário", () => {
 
   it("voltar ao mesmo dia antes de o outro responder: esqueleto, nunca o horário de antes", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
+    // meio do dia: o teste avança 61 s, e no último minuto "hoje" viraria outro dia
+    vi.setSystemTime(new Date("2026-12-28T15:00:00Z"));
     try {
       const hoje = hojeDaPlataforma();
       mocks.consultar.mockResolvedValueOnce(
