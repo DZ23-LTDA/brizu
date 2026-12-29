@@ -127,6 +127,10 @@ const EXCECOES: Record<string, [marca: string, motivo: string]> = {
     "tela da plataforma: comunicado aos estabelecimentos",
   ],
   "src/components/conta/faixa-do-suporte.tsx": ["054cbbf3", "texto do suporte da plataforma"],
+  "src/components/conta/fichas-abertas-pelo-suporte.tsx": [
+    "b4c0f6bb",
+    "tela da conta: a pessoa pode ter estabelecimentos de ramos diferentes",
+  ],
   "src/components/admin-nav-dados.ts": ["67ec54e8", "o menu passa por menuDoRamo"],
   "src/components/agenda/repetir-atendimento.tsx": ["a0b8ebe5", RECUSA],
   "src/components/agenda/selos-agendamento.ts": [
