@@ -23,8 +23,8 @@ const ler = (caminho: string) => readFileSync(caminho, "utf8").replace(/\r\n/g, 
 const VARIAVEIS: Record<string, string[]> = {
   confirmation: ["ConfirmationURL"],
   invite: ["ConfirmationURL"],
-  recovery: ["ConfirmationURL"],
-  magic_link: ["ConfirmationURL", "Token"],
+  recovery: ["SiteURL", "TokenHash"],
+  magic_link: ["SiteURL", "Token", "TokenHash"],
   email_change: ["ConfirmationURL", "Email", "NewEmail"],
   password_changed: [],
   phone_changed: [],
@@ -32,6 +32,11 @@ const VARIAVEIS: Record<string, string[]> = {
   identity_linked: [],
   mfa_factor_enrolled: [],
   mfa_factor_unenrolled: [],
+};
+/** Os links que abrem uma conta que já existe: a nossa página, com o link depois do #. Os outros confirmam ao abrir. */
+const NOSSA_PAGINA: Record<string, string> = {
+  recovery: "{{ .SiteURL }}/auth/senha-nova#{{ .TokenHash }}",
+  magic_link: "{{ .SiteURL }}/auth/entrar-pelo-link#{{ .TokenHash }}",
 };
 /** Avisos do que já aconteceu: não têm link, e no config.toml ficam em `notification`. */
 const AVISOS = [
@@ -74,10 +79,11 @@ describe("modelos de e-mail do Auth", () => {
         const respiro = Number(/padding:(\d+)px/.exec(botao[0])![1]);
         const linha = Number(/line-height:(\d+)px/.exec(botao[0])![1]);
         expect(2 * respiro + linha).toBeGreaterThanOrEqual(44);
-        expect(botao[0]).toContain('href="{{ .ConfirmationURL }}"');
+        const link = NOSSA_PAGINA[m.tipo] ?? "{{ .ConfirmationURL }}";
+        expect(botao[0]).toContain(`href="${link}"`);
         expect(botao[1]!.length).toBeGreaterThanOrEqual(8);
         expect(botao[1]).not.toMatch(/^(clique aqui|aqui|link)$/i);
-        expect(m.html).toContain("copie este endereço no navegador: {{ .ConfirmationURL }}");
+        expect(m.html).toContain(`copie este endereço no navegador: ${link}`);
       });
 
       it("as cores de texto são só as da casca (contraste conferido nos dois modos)", () => {

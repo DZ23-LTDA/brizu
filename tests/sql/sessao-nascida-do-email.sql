@@ -54,6 +54,12 @@ BEGIN
       PERFORM pg_temp.auth(pg_temp.sql_envia(_conta, (SELECT encode(sha224(convert_to(email || '482913', 'UTF8')), 'hex') FROM auth.users WHERE id = _conta)));
       IF NOT public.brizu_registrar_codigo_do_servidor(_conta, '482913') THEN RAISE EXCEPTION 'o código certo não foi reconhecido'; END IF;
       PERFORM pg_temp.auth(pg_temp.sql_aceita(_conta), pg_temp.sql_sessao(v, _conta), pg_temp.sql_amr(v, 'otp'));
+    -- a conferência falhou depois do registro, e a pessoa abre o link do mesmo e-mail
+    WHEN 'link depois do código' THEN
+      PERFORM pg_temp.auth(pg_temp.sql_envia(_conta, (SELECT encode(sha224(convert_to(email || '482913', 'UTF8')), 'hex') FROM auth.users WHERE id = _conta)));
+      IF NOT public.brizu_registrar_codigo_do_servidor(_conta, '482913') THEN RAISE EXCEPTION 'o código certo não foi reconhecido'; END IF;
+      UPDATE private.brizu_links_do_servidor SET criado_em = now() - interval '61 seconds' WHERE so_conferencia;
+      PERFORM pg_temp.auth(pg_temp.sql_aceita(_conta), pg_temp.sql_sessao(v, _conta), pg_temp.sql_amr(v, 'otp'));
     WHEN 'google' THEN
       PERFORM pg_temp.auth(pg_temp.sql_envia(_conta, v_token));
       -- a entrada por fora limpa todos os links pendentes, com a data do envio
@@ -218,6 +224,9 @@ BEGIN
   PERFORM pg_temp.quer('nem toma o lugar dela', public.brizu_sessao_em_recuperacao(v_id)::text, v_dela::text);
   PERFORM pg_temp.quer('código errado não é registrado', public.brizu_registrar_codigo_do_servidor(v_id, '000000')::text, 'false');
 
+  v_s := v_dela; v_dela := pg_temp.entra(v_id, 'link depois do código');
+  PERFORM pg_temp.quer('se a conferência falhou, o link do mesmo e-mail ainda recupera', public.brizu_sessao_em_recuperacao(v_id)::text, v_dela::text);
+
   -- o "sair de todos" que o Auth já tinha aceitado termina agora
   PERFORM pg_temp.auth(format('DELETE FROM auth.sessions WHERE user_id = %L', v_id));
   PERFORM pg_temp.quer('ATAQUE: a saída global em andamento', pg_temp.sessoes(v_id), v_dela::text);
@@ -243,7 +252,18 @@ BEGIN
   v_dela := pg_temp.entra(v_id, 'email');
   PERFORM pg_temp.auth(format('UPDATE auth.users SET last_sign_in_at = now(), raw_user_meta_data = ''{"a":1}'' WHERE id = %L', v_id));
   PERFORM pg_temp.quer('outra mudança na conta não acaba com a recuperação', pg_temp.tenta_entrar(v_id, 'senha'), v_recusa);
-  UPDATE auth.users SET encrypted_password = 'nova' WHERE id = v_id;
+  -- o que o Auth faz numa entrada com senha quando a criptografia do banco dele está ligada: regrava só o resumo. As travas da 003572
+  -- saem para o pedido chegar ao gatilho
+  SET CONSTRAINTS ALL IMMEDIATE;
+  ALTER TABLE auth.users DISABLE TRIGGER ab_brizu_exige_liberacao;
+  ALTER TABLE auth.users DISABLE TRIGGER zz_brizu_confere_o_segredo;
+  PERFORM pg_temp.auth(format('UPDATE auth.users SET encrypted_password = ''o mesmo, regravado'' WHERE id = %L', v_id));
+  PERFORM pg_temp.quer('ATAQUE: a entrada dele regravou o resumo da senha', pg_temp.tenta_entrar(v_id, 'senha'), v_recusa);
+  -- e o que ele faz em toda troca de senha
+  PERFORM pg_temp.auth(format('UPDATE auth.users SET encrypted_password = ''nova'', recovery_token = '''', recovery_sent_at = NULL WHERE id = %L', v_id));
+  SET CONSTRAINTS ALL IMMEDIATE;
+  ALTER TABLE auth.users ENABLE TRIGGER ab_brizu_exige_liberacao;
+  ALTER TABLE auth.users ENABLE TRIGGER zz_brizu_confere_o_segredo;
   PERFORM pg_temp.quer('com a senha nova, a entrada volta na hora', pg_temp.tenta_entrar(v_id, 'senha'), 'entrou');
   v_dela := pg_temp.entra(v_id, 'email');
   PERFORM pg_temp.passaram('31 seconds');

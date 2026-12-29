@@ -32,6 +32,9 @@ const TELAS = [
   // sem o que vem no link do aviso, as duas dizem que ele não vale; os formulários têm teste próprio
   { caminho: "/auth/cancelar-resgate", titulo: /O link veio incompleto/ },
   { caminho: "/auth/concluir-resgate", titulo: /Este link não vale mais/ },
+  // com um link qualquer depois do #: a tela só pergunta ao Auth no toque
+  { caminho: "/auth/senha-nova#prova", titulo: /^Recuperar a conta$/ },
+  { caminho: "/auth/entrar-pelo-link#prova", titulo: /^Entrar no Brizu$/ },
   { caminho: "/sem-acesso", titulo: /não tem acesso a esta área/ },
 ];
 

@@ -18,6 +18,12 @@
 import { blocoDeLink, CORES_CLARAS, layoutDoEmail } from "../../src/lib/email/layout";
 
 const LINK = "{{ .ConfirmationURL }}";
+/**
+ * Os dois links que abrem uma conta que já existe vão à nossa página, e só o toque da pessoa os usa: o endereço direto do Auth seria gasto
+ * por um antivírus de e-mail, que tiraria os outros aparelhos da conta (roteiro 1.207). Depois do #, o link não vai a servidor nenhum.
+ */
+const LINK_DA_SENHA = "{{ .SiteURL }}/auth/senha-nova#{{ .TokenHash }}";
+const LINK_DA_ENTRADA = "{{ .SiteURL }}/auth/entrar-pelo-link#{{ .TokenHash }}";
 const CODIGO = "{{ .Token }}";
 
 type ModeloDoAuth = {
@@ -47,6 +53,8 @@ type Entrada = {
   antes: string;
   /** sem ele o e-mail é só um aviso, sem link: quem recebe abre o Brizu por conta própria */
   rotulo?: string;
+  /** sem ele, o endereço do próprio Auth, que confirma ao abrir */
+  link?: string;
   /** o código de uso único, depois do botão */
   comCodigo?: boolean;
   depois: string[];
@@ -66,7 +74,7 @@ function montar(m: Entrada): ModeloDoAuth {
       titulo: m.titulo,
       corpo: [
         paragrafo(m.antes),
-        m.rotulo ? blocoDeLink(LINK, m.rotulo) : "",
+        m.rotulo ? blocoDeLink(m.link ?? LINK, m.rotulo) : "",
         codigo,
         ...m.depois.map(paragrafo),
       ]
@@ -102,6 +110,7 @@ export const MODELOS_DO_AUTH: ModeloDoAuth[] = [
     titulo: "Redefinir a senha",
     antes: "Recebemos um pedido para redefinir a senha da sua conta no Brizu.",
     rotulo: "Escolher uma nova senha",
+    link: LINK_DA_SENHA,
     depois: [
       "O link vale por pouco tempo e só uma vez.",
       "Se você não pediu, ignore este e-mail: sua senha continua a mesma.",
@@ -115,6 +124,7 @@ export const MODELOS_DO_AUTH: ModeloDoAuth[] = [
     titulo: "Seu acesso ao Brizu",
     antes: "Recebemos um pedido para entrar na sua conta do Brizu.",
     rotulo: "Entrar no Brizu",
+    link: LINK_DA_ENTRADA,
     comCodigo: true,
     depois: [
       "O link e o código valem por pouco tempo e só uma vez. Não repasse nenhum dos dois: quem tiver um deles entra na sua conta.",

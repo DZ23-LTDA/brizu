@@ -25,6 +25,9 @@ o assunto e colar o **arquivo inteiro** como corpo.
 Os seis últimos são avisos: além de colar, é preciso **ligar** cada um (etapa 0.6a do
 `roteiro-de-deploy.md`). Não têm link, de propósito: quem recebe abre o Brizu por conta própria.
 
+O **Reset password** e o **Magic Link** levam à nossa página, e só o toque da pessoa usa o link. Têm de ser os do repositório, sem
+`{{ .ConfirmationURL }}`, colados com o app novo já no ar (BLOQUEADOR, item 1.207 do `roteiro-de-deploy.md`).
+
 O **Magic Link** é obrigatório para o cadastro da chave de acesso (traz o código):
 ver a etapa 0.7 do `roteiro-de-deploy.md`.
 

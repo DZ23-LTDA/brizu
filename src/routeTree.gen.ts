@@ -48,8 +48,10 @@ import { Route as AgendarShopSlugRouteImport } from './routes/agendar.$shopSlug'
 import { Route as AtivarTokenRouteImport } from './routes/ativar.$token'
 import { Route as AuthCancelarResgateRouteImport } from './routes/auth/cancelar-resgate'
 import { Route as AuthConcluirResgateRouteImport } from './routes/auth/concluir-resgate'
+import { Route as AuthEntrarPeloLinkRouteImport } from './routes/auth/entrar-pelo-link'
 import { Route as AuthRecuperarContaRouteImport } from './routes/auth/recuperar-conta'
 import { Route as AuthSegundoFatorRouteImport } from './routes/auth/segundo-fator'
+import { Route as AuthSenhaNovaRouteImport } from './routes/auth/senha-nova'
 import { Route as BShopSlugRouteImport } from './routes/b.$shopSlug'
 import { Route as BarbeariaSlugRouteImport } from './routes/barbearia.$slug'
 import { Route as BlogIndexRouteImport } from './routes/blog.index'
@@ -122,9 +124,9 @@ import { Route as AuthenticatedPlatformActivationsRouteImport } from './routes/_
 import { Route as AuthenticatedPlatformAnalyticsRouteImport } from './routes/_authenticated/platform.analytics'
 import { Route as AuthenticatedPlatformBarbershopsRouteImport } from './routes/_authenticated/platform.barbershops'
 import { Route as AuthenticatedPlatformBillingRouteImport } from './routes/_authenticated/platform.billing'
+import { Route as AuthenticatedPlatformComunicadosRouteImport } from './routes/_authenticated/platform.comunicados'
 import { Route as AuthenticatedPlatformContestacoesRouteImport } from './routes/_authenticated/platform.contestacoes'
 import { Route as AuthenticatedPlatformCreateShopRouteImport } from './routes/_authenticated/platform.create-shop'
-import { Route as AuthenticatedPlatformComunicadosRouteImport } from './routes/_authenticated/platform.comunicados'
 import { Route as AuthenticatedPlatformCustomerSuccessRouteImport } from './routes/_authenticated/platform.customer-success'
 import { Route as AuthenticatedPlatformDenunciasRouteImport } from './routes/_authenticated/platform.denuncias'
 import { Route as AuthenticatedPlatformEntrarNaContaRouteImport } from './routes/_authenticated/platform.entrar-na-conta'
@@ -449,6 +451,11 @@ const AuthConcluirResgateRoute = AuthConcluirResgateRouteImport.update({
   path: '/auth/concluir-resgate',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthEntrarPeloLinkRoute = AuthEntrarPeloLinkRouteImport.update({
+  id: '/auth/entrar-pelo-link',
+  path: '/auth/entrar-pelo-link',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthRecuperarContaRoute = AuthRecuperarContaRouteImport.update({
   id: '/auth/recuperar-conta',
   path: '/auth/recuperar-conta',
@@ -457,6 +464,11 @@ const AuthRecuperarContaRoute = AuthRecuperarContaRouteImport.update({
 const AuthSegundoFatorRoute = AuthSegundoFatorRouteImport.update({
   id: '/auth/segundo-fator',
   path: '/auth/segundo-fator',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthSenhaNovaRoute = AuthSenhaNovaRouteImport.update({
+  id: '/auth/senha-nova',
+  path: '/auth/senha-nova',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BShopSlugRoute = BShopSlugRouteImport.update({
@@ -865,6 +877,12 @@ const AuthenticatedPlatformBillingRoute =
     path: '/billing',
     getParentRoute: () => AuthenticatedPlatformRoute,
   } as any)
+const AuthenticatedPlatformComunicadosRoute =
+  AuthenticatedPlatformComunicadosRouteImport.update({
+    id: '/comunicados',
+    path: '/comunicados',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
 const AuthenticatedPlatformContestacoesRoute =
   AuthenticatedPlatformContestacoesRouteImport.update({
     id: '/contestacoes',
@@ -875,12 +893,6 @@ const AuthenticatedPlatformCreateShopRoute =
   AuthenticatedPlatformCreateShopRouteImport.update({
     id: '/create-shop',
     path: '/create-shop',
-    getParentRoute: () => AuthenticatedPlatformRoute,
-  } as any)
-const AuthenticatedPlatformComunicadosRoute =
-  AuthenticatedPlatformComunicadosRouteImport.update({
-    id: '/comunicados',
-    path: '/comunicados',
     getParentRoute: () => AuthenticatedPlatformRoute,
   } as any)
 const AuthenticatedPlatformCustomerSuccessRoute =
@@ -1654,8 +1666,10 @@ export interface FileRoutesByFullPath {
   '/ativar/$token': typeof AtivarTokenRoute
   '/auth/cancelar-resgate': typeof AuthCancelarResgateRoute
   '/auth/concluir-resgate': typeof AuthConcluirResgateRoute
+  '/auth/entrar-pelo-link': typeof AuthEntrarPeloLinkRoute
   '/auth/recuperar-conta': typeof AuthRecuperarContaRoute
   '/auth/segundo-fator': typeof AuthSegundoFatorRoute
+  '/auth/senha-nova': typeof AuthSenhaNovaRoute
   '/b/$shopSlug': typeof BShopSlugRoute
   '/barbearia/$slug': typeof BarbeariaSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -1892,8 +1906,10 @@ export interface FileRoutesByTo {
   '/ativar/$token': typeof AtivarTokenRoute
   '/auth/cancelar-resgate': typeof AuthCancelarResgateRoute
   '/auth/concluir-resgate': typeof AuthConcluirResgateRoute
+  '/auth/entrar-pelo-link': typeof AuthEntrarPeloLinkRoute
   '/auth/recuperar-conta': typeof AuthRecuperarContaRoute
   '/auth/segundo-fator': typeof AuthSegundoFatorRoute
+  '/auth/senha-nova': typeof AuthSenhaNovaRoute
   '/b/$shopSlug': typeof BShopSlugRoute
   '/barbearia/$slug': typeof BarbeariaSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -2138,8 +2154,10 @@ export interface FileRoutesById {
   '/ativar/$token': typeof AtivarTokenRoute
   '/auth/cancelar-resgate': typeof AuthCancelarResgateRoute
   '/auth/concluir-resgate': typeof AuthConcluirResgateRoute
+  '/auth/entrar-pelo-link': typeof AuthEntrarPeloLinkRoute
   '/auth/recuperar-conta': typeof AuthRecuperarContaRoute
   '/auth/segundo-fator': typeof AuthSegundoFatorRoute
+  '/auth/senha-nova': typeof AuthSenhaNovaRoute
   '/b/$shopSlug': typeof BShopSlugRoute
   '/barbearia/$slug': typeof BarbeariaSlugRoute
   '/blog/$slug': typeof BlogSlugRoute
@@ -2384,8 +2402,10 @@ export interface FileRouteTypes {
     | '/ativar/$token'
     | '/auth/cancelar-resgate'
     | '/auth/concluir-resgate'
+    | '/auth/entrar-pelo-link'
     | '/auth/recuperar-conta'
     | '/auth/segundo-fator'
+    | '/auth/senha-nova'
     | '/b/$shopSlug'
     | '/barbearia/$slug'
     | '/blog/$slug'
@@ -2622,8 +2642,10 @@ export interface FileRouteTypes {
     | '/ativar/$token'
     | '/auth/cancelar-resgate'
     | '/auth/concluir-resgate'
+    | '/auth/entrar-pelo-link'
     | '/auth/recuperar-conta'
     | '/auth/segundo-fator'
+    | '/auth/senha-nova'
     | '/b/$shopSlug'
     | '/barbearia/$slug'
     | '/blog/$slug'
@@ -2867,8 +2889,10 @@ export interface FileRouteTypes {
     | '/ativar/$token'
     | '/auth/cancelar-resgate'
     | '/auth/concluir-resgate'
+    | '/auth/entrar-pelo-link'
     | '/auth/recuperar-conta'
     | '/auth/segundo-fator'
+    | '/auth/senha-nova'
     | '/b/$shopSlug'
     | '/barbearia/$slug'
     | '/blog/$slug'
@@ -3107,8 +3131,10 @@ export interface RootRouteChildren {
   AtivarTokenRoute: typeof AtivarTokenRoute
   AuthCancelarResgateRoute: typeof AuthCancelarResgateRoute
   AuthConcluirResgateRoute: typeof AuthConcluirResgateRoute
+  AuthEntrarPeloLinkRoute: typeof AuthEntrarPeloLinkRoute
   AuthRecuperarContaRoute: typeof AuthRecuperarContaRoute
   AuthSegundoFatorRoute: typeof AuthSegundoFatorRoute
+  AuthSenhaNovaRoute: typeof AuthSenhaNovaRoute
   BShopSlugRoute: typeof BShopSlugRoute
   BarbeariaSlugRoute: typeof BarbeariaSlugRoute
   BlogSlugRoute: typeof BlogSlugRoute
@@ -3484,6 +3510,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthConcluirResgateRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth/entrar-pelo-link': {
+      id: '/auth/entrar-pelo-link'
+      path: '/auth/entrar-pelo-link'
+      fullPath: '/auth/entrar-pelo-link'
+      preLoaderRoute: typeof AuthEntrarPeloLinkRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/auth/recuperar-conta': {
       id: '/auth/recuperar-conta'
       path: '/auth/recuperar-conta'
@@ -3496,6 +3529,13 @@ declare module '@tanstack/react-router' {
       path: '/auth/segundo-fator'
       fullPath: '/auth/segundo-fator'
       preLoaderRoute: typeof AuthSegundoFatorRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/auth/senha-nova': {
+      id: '/auth/senha-nova'
+      path: '/auth/senha-nova'
+      fullPath: '/auth/senha-nova'
+      preLoaderRoute: typeof AuthSenhaNovaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/b/$shopSlug': {
@@ -4002,6 +4042,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPlatformBillingRouteImport
       parentRoute: typeof AuthenticatedPlatformRoute
     }
+    '/_authenticated/platform/comunicados': {
+      id: '/_authenticated/platform/comunicados'
+      path: '/comunicados'
+      fullPath: '/platform/comunicados'
+      preLoaderRoute: typeof AuthenticatedPlatformComunicadosRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
     '/_authenticated/platform/contestacoes': {
       id: '/_authenticated/platform/contestacoes'
       path: '/contestacoes'
@@ -4014,13 +4061,6 @@ declare module '@tanstack/react-router' {
       path: '/create-shop'
       fullPath: '/platform/create-shop'
       preLoaderRoute: typeof AuthenticatedPlatformCreateShopRouteImport
-      parentRoute: typeof AuthenticatedPlatformRoute
-    }
-    '/_authenticated/platform/comunicados': {
-      id: '/_authenticated/platform/comunicados'
-      path: '/comunicados'
-      fullPath: '/platform/comunicados'
-      preLoaderRoute: typeof AuthenticatedPlatformComunicadosRouteImport
       parentRoute: typeof AuthenticatedPlatformRoute
     }
     '/_authenticated/platform/customer-success': {
@@ -5327,8 +5367,10 @@ const rootRouteChildren: RootRouteChildren = {
   AtivarTokenRoute: AtivarTokenRoute,
   AuthCancelarResgateRoute: AuthCancelarResgateRoute,
   AuthConcluirResgateRoute: AuthConcluirResgateRoute,
+  AuthEntrarPeloLinkRoute: AuthEntrarPeloLinkRoute,
   AuthRecuperarContaRoute: AuthRecuperarContaRoute,
   AuthSegundoFatorRoute: AuthSegundoFatorRoute,
+  AuthSenhaNovaRoute: AuthSenhaNovaRoute,
   BShopSlugRoute: BShopSlugRoute,
   BarbeariaSlugRoute: BarbeariaSlugRoute,
   BlogSlugRoute: BlogSlugRoute,

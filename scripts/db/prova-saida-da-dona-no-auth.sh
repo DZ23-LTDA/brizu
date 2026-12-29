@@ -45,10 +45,13 @@ criar pkce
 VERIFICADOR=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')
 DESAFIO=$(printf %s "$VERIFICADOR" | node -e 'let t="";process.stdin.on("data",d=>t+=d).on("end",()=>process.stdout.write(require("crypto").createHash("sha256").update(t).digest("base64url")))')
 auth POST /recover "" "{\"email\":\"$EMAIL\",\"code_challenge\":\"$DESAFIO\",\"code_challenge_method\":\"s256\"}"
-abrir_link "$(link_do_email "$EMAIL")"
+LINK=$(link_do_email "$EMAIL"); abrir_sem_tocar "/verify?type=recovery&token=${LINK#*#}"
 auth POST "/token?grant_type=pkce" "" "{\"auth_code\":\"$(do_destino code)\",\"code_verifier\":\"$VERIFICADOR\"}"; sessao_aberta
 confere "PKCE, que o app não usa: abre a sessão" "$CODIGO" 200
 confere "PKCE: comum, porque a sessão nasce em outra transação" "$(origem)" comum
+# quem pede o e-mail de outra pessoa em PKCE não ganha nada, e o toque dela na nossa página entra do mesmo jeito
+criar pkce-de-fora; auth POST /recover "" "{\"email\":\"$EMAIL\",\"code_challenge\":\"$DESAFIO\",\"code_challenge_method\":\"s256\"}"
+pelo_link; confere "pedido em PKCE por outra pessoa, com o toque da dona: e-mail" "$(origem)" email
 
 for tipo in WhatsApp chave suporte; do
   criar "servidor-$(printf %s "$tipo" | tr 'A-Z' 'a-z')"
@@ -163,6 +166,26 @@ for vez in 1 2 3; do
   auth PUT /user "$DELA" "{\"password\":\"Dela$SENHA\"}"; confere "7 dias, volta $vez: ela cria a senha nova" "$CODIGO" 200
   SENHA_DA_CONTA=Dela$SENHA; entrar; confere "7 dias, volta $vez: e entra com ela" "$CODIGO" 200
 done
+
+echo "── o antivírus do e-mail abre tudo o que chega ──"
+# <e-mail>: abre cada endereço do último e-mail, sem tocar em nada. O que vem depois do # não sai do navegador
+antivirus() { enderecos_do_email "$1" | cut -d'#' -f1 | while read -r e; do case "$e" in */verify\?*) abrir_sem_tocar "$e" ;; esac; done; }
+for pedido in recover otp; do
+  com_invasor "antivirus-$pedido"; DELA=$TOKEN; ANTES=$(echo "select string_agg(id::text, ',' order by id) from auth.sessions where user_id = '$CONTA'" | db)
+  auth POST "/$pedido" "" "{\"email\":\"$EMAIL\",\"create_user\":false}"; confere "$pedido: alguém de fora pede o e-mail" "$(quantos_emails "$EMAIL")" 1
+  confere "$pedido: nenhum endereço do e-mail é o do Auth" "$(enderecos_do_email "$EMAIL" | grep -c /verify)" 0
+  antivirus "$EMAIL"
+  confere "ATAQUE, $pedido: abrir não cria sessão nem tira ninguém" "$(echo "select string_agg(id::text, ',' order by id) from auth.sessions where user_id = '$CONTA'" | db)" "$ANTES"
+  auth GET /user "$DELA" ''; confere "ATAQUE, $pedido: ela continua nos aparelhos dela" "$CODIGO" 200
+  entrar; confere "ATAQUE, $pedido: e a entrada continua livre" "$CODIGO" 200
+  LINK=$(link_do_email "$EMAIL"); abrir_link "$LINK"; confere "$pedido: o link não foi gasto, e o toque dela entra" "$CODIGO" 200
+  TOKEN=$(do_destino access_token); SESSAO=$(claim "$TOKEN" session_id); confere "$pedido: com a marca do e-mail" "$(origem)" email
+  confere "$pedido: e só ela fica" "$(echo "select string_agg(id::text, ',') from auth.sessions where user_id = '$CONTA'" | db)" "$SESSAO"
+  abrir_link "$LINK"; confere "$pedido: usado de novo, a tela diz para pedir outro" "$CODIGO $(campo error_code)" "403 otp_expired"
+done
+com_invasor antivirus-contraprova; DELA=$TOKEN; auth POST /recover "" "{\"email\":\"$EMAIL\"}"
+abrir_sem_tocar "http://localhost:9999/verify?type=recovery&token=$(link_do_email "$EMAIL" | cut -d'#' -f2)"
+auth GET /user "$DELA" ''; confere "contraprova: com o endereço direto do Auth, só abrir já a tiraria" "$CODIGO $(campo error_code)" "403 session_not_found"
 
 echo "── a conta em recuperação, por quem mais entra ──"
 com_invasor janela; ANTES=$(echo "select count(*) from auth.sessions where user_id = '$CONTA'" | db)

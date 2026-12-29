@@ -4901,25 +4901,37 @@ limite conta por sessão e, por IP e por conta, em separado: a comum, a de quem 
 ou pela Apple. Quem decide a origem é o banco, na hora em que o Auth aceita o link; o navegador não informa nada.
 
 A senha também deixava entrar e sair de todos os aparelhos em laço, e a sessão da dona caía antes do código. Agora, em conta com segundo
-fator, abrir o link do e-mail tira as outras sessões, e só outro link do e-mail abre a conta até ela criar a senha nova ou sair, por no
+fator, usar o link do e-mail tira as outras sessões, e só outro link do e-mail abre a conta até ela criar a senha nova ou sair, por no
 máximo 30 minutos. E a saída de 7 dias tirava o fator e deixava valendo a senha roubada: agora a senha antiga cai junto.
+
+Abrir o e-mail não basta: o "esqueci a senha" é público, e o antivírus de e-mail de quem o recebe abre os links sozinho. Por isso o link leva à
+nossa página (`/auth/senha-nova` ou `/auth/entrar-pelo-link`), e só o toque em Continuar o usa.
 
 - **Ordem:** depois da 003572, no mesmo lote e na mesma janela do app. O app novo não entra sem ela: a entrada pelo WhatsApp, pela chave de
   acesso e pelo suporte registra o link antes de usar. **BLOQUEADOR:** o app antigo fica parado durante a migração. O link que ele gera não
   tem registro: contaria como link do e-mail aberto e tiraria os outros aparelhos da conta.
+- **BLOQUEADOR, no painel (Authentication):** com o app novo no ar, e antes de reabrir ao público, cole de novo dois modelos em Email Templates:
+  1. "Reset password", assunto `Redefinir a senha do Brizu`, corpo = o arquivo inteiro `supabase/templates/recuperar-senha.html`;
+  2. "Magic Link", assunto `Seu acesso ao Brizu`, corpo = o arquivo inteiro `supabase/templates/link-magico.html`.
+
+  Nenhum dos dois pode ter `{{ .ConfirmationURL }}`: com ela, qualquer pessoa derruba os aparelhos de quem tem segundo fator e antivírus no
+  e-mail. Em URL Configuration, "Site URL" é o endereço do Brizu, sem barra no fim: o link do e-mail começa por ele. O Auth não mostra os
+  modelos a quem olha de fora, e o `conferir-auth.mjs` só lembra: confira pedindo os dois e-mails a uma conta de teste; no endereço
+  por extenso, depois do domínio, tem de vir `/auth/senha-nova#` e `/auth/entrar-pelo-link#`. Colar antes do app novo leva a uma página que não existe.
+- **Links antigos no dia:** o que já estava na caixa de entrada continua funcionando até vencer (1 hora), do jeito antigo.
 - **Antes:** o passo 207 do `pre-voo-migracoes.sql` diz `APROVADO`. Sem permissão de gatilho em `auth.users` ou `auth.sessions` a migração para
   sozinha e nada muda. Não contorne.
 - **Depois:** o passo 207 do `pos-voo-migracoes.sql` responde `ok`.
-- **Teste:** numa conta de teste com o código por e-mail, erre o código até a tela mandar para o e-mail. Peça "Esqueci minha senha", abra o link
-  e confira o código: tem de passar. Antes de trocar a senha, entre em outro navegador com a antiga: a tela diz "Há uma recuperação de senha
+- **Teste:** numa conta de teste com o código por e-mail, erre o código até a tela mandar para o e-mail. Peça "Esqueci minha senha", abra o link,
+  toque em Continuar e confira o código: tem de passar. Antes de trocar a senha, entre em outro navegador com a antiga: a tela diz "Há uma recuperação de senha
   em andamento nesta conta. Conclua por lá ou tente de novo em 30 minutos.". Troque a senha: a nova entra na hora nos dois.
 - **A cada versão nova do Auth:** repita
   `ENSAIO_AUTH_COM_ENVIO=1 ENSAIO_PROVA_COM_AUTH=scripts/db/prova-saida-da-dona-no-auth.sh sh scripts/db/ensaio-descartavel.sh`. Se ele passar a
   criar a sessão em outra transação, a marca não sai, e a dona volta a dividir o limite com quem tem a senha. A prova também cobra o
   resumo do código do e-mail e o texto da recusa: se mudarem, o código da saída de 7 dias e o da chave de acesso passam a "errado", e a tela
   volta à frase geral.
-- **Limites do que o link faz:** entrar pelo link do e-mail em conta com segundo fator tira os outros aparelhos dela. Antivírus de e-mail que
-  abre o link sozinho gasta o link e segura as entradas por até 30 minutos. Quem tem a caixa de e-mail pode repetir isso. Nesse tempo também
+- **Limites do que o link faz:** entrar pelo link do e-mail em conta com segundo fator tira os outros aparelhos dela. Um antivírus que, além de
+  abrir a página, toque nos botões dela ainda usaria o link. Quem tem a caixa de e-mail pode repetir isso. Nesse tempo também
   esperam o Google, o WhatsApp, a chave de acesso e o suporte. Quem sai da conta nos primeiros 30 segundos espera o prazo.
 - **Fluxo do link:** o app usa o implícito, na web e no aplicativo. No PKCE a sessão nasce em outra transação e não ganha a marca: não ligue
   `flowType: "pkce"` sem refazer esta parte.

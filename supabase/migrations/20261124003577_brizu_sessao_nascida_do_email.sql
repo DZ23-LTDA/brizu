@@ -33,7 +33,8 @@ CREATE TABLE private.brizu_sessoes_do_email (
   session_id uuid PRIMARY KEY REFERENCES auth.sessions (id) ON DELETE CASCADE,
   recupera_desde timestamptz
 );
--- so_conferencia: o código que a pessoa digitou e o servidor confere. A sessão dele sai logo em seguida e não é entrada de ninguém
+-- so_conferencia: o código que a pessoa digitou e o servidor confere. A sessão dele sai logo em seguida e não é entrada de ninguém.
+-- Vale por 1 minuto: se a conferência falhar, o link do mesmo e-mail volta a ser link
 CREATE TABLE private.brizu_links_do_servidor (
   resumo bytea PRIMARY KEY,
   so_conferencia boolean NOT NULL DEFAULT false,
@@ -74,7 +75,7 @@ BEGIN
   INSERT INTO private.brizu_links_do_servidor (resumo, so_conferencia)
   SELECT pg_catalog.sha256(pg_catalog.convert_to(u.recovery_token, 'UTF8')), true FROM auth.users u
    WHERE u.id = _user_id AND u.recovery_token = pg_catalog.encode(pg_catalog.sha224(pg_catalog.convert_to(u.email || _codigo, 'UTF8')), 'hex')
-  ON CONFLICT (resumo) DO UPDATE SET so_conferencia = true;
+  ON CONFLICT (resumo) DO UPDATE SET so_conferencia = true, criado_em = pg_catalog.now();
   RETURN FOUND;
 END;
 $$;
@@ -124,7 +125,8 @@ DECLARE
 BEGIN
   IF session_user = 'supabase_auth_admin' AND NEW.recovery_sent_at IS NOT NULL AND NEW.recovery_sent_at = OLD.recovery_sent_at THEN
     SELECT l.so_conferencia INTO v_so_conferencia FROM private.brizu_links_do_servidor l
-     WHERE l.resumo = sha256(convert_to(OLD.recovery_token, 'UTF8'));
+     WHERE l.resumo = sha256(convert_to(OLD.recovery_token, 'UTF8'))
+       AND (NOT l.so_conferencia OR l.criado_em > now() - interval '1 minute');
     IF NOT FOUND OR v_so_conferencia THEN
       -- vale só até o fim desta transação
       PERFORM set_config('brizu.link_do_email', CASE WHEN v_so_conferencia THEN 'codigo:' ELSE 'link:' END || NEW.id, true);
@@ -206,7 +208,9 @@ $$;
 CREATE TRIGGER zz_brizu_link_do_email_aceito AFTER UPDATE OF recovery_token ON auth.users
   FOR EACH ROW WHEN (OLD.recovery_token <> '' AND coalesce(NEW.recovery_token, '') = '')
   EXECUTE FUNCTION private.brizu_link_do_email_aceito();
-CREATE TRIGGER zz_brizu_terminar_recuperacao AFTER UPDATE OF encrypted_password ON auth.users
+-- toda troca de senha do Auth grava recovery_token junto. A entrada com senha pode regravar só o resumo dela (criptografia do banco do Auth),
+-- e não termina nada
+CREATE TRIGGER zz_brizu_terminar_recuperacao AFTER UPDATE OF recovery_token ON auth.users
   FOR EACH ROW WHEN (OLD.encrypted_password IS DISTINCT FROM NEW.encrypted_password)
   EXECUTE FUNCTION private.brizu_terminar_recuperacao();
 CREATE TRIGGER aa_brizu_recusar_entrada_na_recuperacao BEFORE INSERT ON auth.sessions

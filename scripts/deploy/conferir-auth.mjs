@@ -78,6 +78,7 @@ const SO_NO_PAINEL = [
   "troca de e-mail confirmada nas duas caixas (Secure email change ligado)",
   "vínculo manual de identidades (Allow manual linking) desligado",
   "tamanho mínimo da senha 8 (Minimum password length)",
+  "modelos Reset password e Magic Link colados de supabase/templates, sem {{ .ConfirmationURL }} (BLOQUEADOR, roteiro 1.207)",
   "SMTP próprio, com o remetente do domínio do Brizu",
   "validade do código por SMS de 600 s (0.6b)",
   "limites por hora de SMS e de e-mails do projeto (0.6b)",

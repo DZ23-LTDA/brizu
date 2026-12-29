@@ -7,7 +7,12 @@ import { sanitizeInternalRedirect } from "@/lib/conta/safe-redirect";
 
 export const TELA_DO_SEGUNDO_FATOR = "/auth/segundo-fator";
 /** Conferem a entrada elas mesmas, ou só falam com o Auth: sair no meio perderia o link que a pessoa abriu. */
-const NAO_INTERROMPER = [TELA_DO_SEGUNDO_FATOR, "/reset-password", "/auth/callback"];
+const NAO_INTERROMPER = [
+  TELA_DO_SEGUNDO_FATOR,
+  "/reset-password",
+  "/auth/callback",
+  "/auth/entrar-pelo-link",
+];
 
 type ClienteComRpc = {
   rpc: (

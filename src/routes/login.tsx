@@ -14,6 +14,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { supabase } from "@/integrations/supabase/client";
 import { cadastroNoLoginSchema, loginSchema, type LoginInput } from "@/lib/comum/validation";
 import { buildAuthCallbackUrl, getAuthRedirectBase } from "@/lib/infra/public-url";
+import { guardarVoltaDoLink } from "@/lib/conta/volta-do-link";
 import {
   comecarContaVazia,
   confirmarEntradaPorEmail,
@@ -451,6 +452,7 @@ function LoginPage() {
     }
     if (semCaptcha(captcha, captchaAtivo)) return;
     setMagicSending(true);
+    guardarVoltaDoLink(safeRedirect);
     try {
       const { error } = await supabase.auth.signInWithOtp({
         email,
