@@ -5973,6 +5973,17 @@ O que a troca faz com cada data e hora do banco:
 - **Depois da migração:** o passo 318 do `pos-voo-migracoes.sql` responde "ok". Não muda a ACL das funções.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003586-desfaz-blog-so-pelo-servidor.sql`. Reabre a gravação direta.
 
+### Texto das comissões some com a ficha (migração 003589)
+
+- **O que muda:** ao anonimizar a ficha do cliente, somem também o motivo da comissão tirada, a pergunta e o pedido do profissional, as
+  respostas, e o motivo de desfazer a conclusão ou a chegada. O mesmo com as perguntas e os pedidos do profissional que exclui a conta.
+  Ficam valor, data, situação e quem decidiu, e o que estava aberto continua aberto. A tela diz "texto apagado por privacidade".
+- **Quem já tinha saído:** a migração apaga, ao rodar, os textos das fichas já anonimizadas e dos profissionais que já excluíram a
+  conta. Esse texto não volta.
+- **Ordem:** depois da 003559 e da 003583. Se a 003524 for no mesmo corte, a ordem dos números resolve. O app novo funciona antes e depois.
+- **Depois:** o passo 3589 do pós-voo tem de dar "ok". Não muda a ACL do corte: as quatro rotinas novas são internas.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003589-desfaz-texto-da-comissao-some.sql`, ANTES do da 003583.
+
 ### 1.180 Arquivo que o cliente manda pelo WhatsApp: busca pelo servidor (sem migração)
 
 - O servidor busca foto, figurinha, vídeo e PDF na hora, como já fazia com o áudio, e não guarda nada. Tira a localização da

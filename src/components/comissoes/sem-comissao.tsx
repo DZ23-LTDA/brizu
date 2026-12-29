@@ -23,6 +23,7 @@ import {
   type PedidoDeComissao,
   type PedidoParaResponder,
 } from "@/lib/financeiro/sem-comissao";
+import { textoOuApagado } from "@/lib/lgpd/texto-apagado";
 
 const O_QUE = "os atendimentos sem comissão";
 const FALHA = "Não foi possível ver os atendimentos sem comissão.";
@@ -74,12 +75,13 @@ function SituacaoDoPedido({ pedido }: { pedido: PedidoDeComissao }) {
     <div className="mt-1 text-xs text-muted-foreground">
       <p className={situacao === "aberto" ? "text-status-aviso-fg" : undefined}>
         Pedida em {aberto_em}
-        {texto ? `: ${texto}` : ""}
+        {texto ? `: ${textoOuApagado(texto)}` : ""}
       </p>
       {situacao === "encerrado" && <p>O atendimento foi desfeito antes da resposta.</p>}
       {situacao === "mantido" && (
         <p>
-          Mantido sem comissão em {respondido_em}, por {respondido_por}: {resposta}
+          Mantido sem comissão em {respondido_em}, por {respondido_por}:{" "}
+          {textoOuApagado(resposta ?? "")}
         </p>
       )}
     </div>
@@ -233,7 +235,7 @@ export function SemComissaoDoEstabelecimento({
                     </p>
                     <p className="text-xs text-status-aviso-fg">
                       Pedida em {p.aberto_em}
-                      {p.texto ? `: ${p.texto}` : ""}
+                      {p.texto ? `: ${textoOuApagado(p.texto)}` : ""}
                     </p>
                   </div>
                   <ResponderPedido

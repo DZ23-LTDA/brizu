@@ -19,6 +19,7 @@ import {
   type Questionamento,
 } from "@/lib/financeiro/comissoes";
 import { centavosDoCampo } from "@/lib/financeiro/dinheiro";
+import { textoOuApagado } from "@/lib/lgpd/texto-apagado";
 
 const emAberto = (c: Comissao) => c.questionamentos.find((q) => q.situacao === "aberto") ?? null;
 
@@ -30,7 +31,7 @@ function resultado(q: Questionamento): string | null {
     q.situacao === "corrigida"
       ? `Corrigida de ${formatCents(q.antes_centavos ?? 0)} para ${formatCents(q.depois_centavos ?? 0)}`
       : "Valor mantido";
-  return `${decisao} em ${q.respondido_em}, por ${q.respondido_por}: ${q.resposta}`;
+  return `${decisao} em ${q.respondido_em}, por ${q.respondido_por}: ${textoOuApagado(q.resposta ?? "")}`;
 }
 
 /** O que foi perguntado e respondido. O profissional e a dona veem o mesmo. */
@@ -43,7 +44,7 @@ export function HistoricoDaComissao({ comissao }: { comissao: Comissao }) {
           {q.motivo && (
             <p className={q.situacao === "aberto" ? "text-status-aviso-fg" : undefined}>
               Questionada em {q.aberto_em}: {MOTIVOS_DO_QUESTIONAMENTO[q.motivo]}
-              {q.texto ? `. ${q.texto}` : ""}
+              {q.texto ? `. ${textoOuApagado(q.texto)}` : ""}
             </p>
           )}
           {resultado(q) && <p>{resultado(q)}</p>}

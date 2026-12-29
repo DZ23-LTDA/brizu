@@ -101,7 +101,7 @@ describe("atendimentos sem comissão do profissional", () => {
               {
                 id: 6,
                 situacao: "aberto",
-                texto: "não era",
+                texto: "Apagado",
                 aberto_em: "22/12/2026",
                 resposta: null,
                 respondido_em: null,
@@ -115,6 +115,10 @@ describe("atendimentos sem comissão do profissional", () => {
     render(<MeusAtendimentosSemComissao loja="loja-a" />);
     expect(
       await screen.findByText("Mantido sem comissão em 21/12/2026, por Marta: cortesia"),
+    ).toBeInTheDocument();
+    // o cadastro do cliente foi anonimizado: o pedido segue aberto, e a tela diz que o texto saiu
+    expect(
+      screen.getByText("Pedida em 22/12/2026: texto apagado por privacidade"),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retirar pedido" }));
     await waitFor(() =>

@@ -44,6 +44,8 @@ export const SH_PERMITIDOS = new Map([
     "tests/sql/comissao-de-atendimento-desfeito-concorrencia.sh",
     "ok: comissão de atendimento desfeito concorrência",
   ],
+  // questionar, responder e corrigir a comissão contra anonimizar a ficha (20261124003589)
+  ["tests/sql/texto-da-comissao-some-concorrencia.sh", "ok: texto da comissão some concorrência"],
   // desfazer a conclusão pelo botão contra fechar comanda, pagar comissão, gastar pontos e dois toques (20261124003540)
   ["tests/sql/desfazer-conclusao-concorrencia.sh", "ok: desfazer conclusão concorrência"],
   // fechar e marcar juntos, dois fechamentos, dois "dizer quem fez" (20261124003558)

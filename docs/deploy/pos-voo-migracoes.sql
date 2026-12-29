@@ -3469,6 +3469,29 @@ select case
                     where t.tgrelid = 'public.shops'::regclass and t.tgenabled in ('O', 'A') and g.proname = 'enforce_shop_sensitive_update') as gatilho
       from pg_proc p where p.oid = 'public.get_shop_sensitive_settings(uuid)'::regprocedure
   ) passo315;
+-- 3589) TRAVA: o texto das comissões some com a ficha (20261124003589). Dá ERRO se falta um gatilho, se a anonimização ou a saída do
+--       profissional perdeu a limpeza, se alguém chama as rotinas de fora, ou se sobrou texto de ficha anonimizada.
+--       Tudo certo = uma linha "ok".
+select case when gatilhos = 4 and limpezas = 3 and abertas = 0 and sobras = 0 then 'ok: o texto das comissões some com a ficha'
+            else ('BLOQUEADOR 003589: gatilhos=' || gatilhos || ' (esperado 4), limpezas=' || limpezas || ' (esperado 3), abertas='
+                  || abertas || ', sobras=' || sobras)::int::text end as resultado
+  from (
+    select (select count(*) from pg_trigger where tgname = 'brizu_texto_sem_ficha' and tgenabled = 'O') as gatilhos,
+           (select count(*) from (values ('private.brizu_motivo_da_devolucao_some()', 'brizu_tirar_textos_da_ficha'),
+                                         ('public.lgpd_anonimizar_ficha(uuid,uuid)', 'k.client_id = v_ficha.id ORDER BY k.id FOR UPDATE'),
+                                         ('private.brizu_tirar_dados_do_profissional(uuid,uuid)', 'brizu_tirar_textos_do_profissional')) as t(rotina, trecho)
+             where strpos(pg_get_functiondef(to_regprocedure(t.rotina)), t.trecho) > 0) as limpezas,
+           (select count(*) from unnest(array['anon', 'authenticated', 'service_role']) as r(papel)
+              cross join unnest(array['private.brizu_tirar_textos_da_ficha(uuid)', 'private.brizu_tirar_textos_do_profissional(uuid)', 'private.brizu_ficha_ja_anonimizada(uuid,uuid)',
+                                      'private.brizu_texto_sem_ficha()']) as f(nome)
+             where has_function_privilege(r.papel, to_regprocedure(f.nome), 'EXECUTE')) as abertas,
+           (select count(*) from private.brizu_questionamentos_de_comissao q
+             where (q.texto <> 'Apagado' or q.resposta <> 'Apagado') and private.brizu_ficha_ja_anonimizada(null, q.commission_id))
+           + (select count(*) from private.brizu_comissoes_devolvidas d
+               where d.motivo <> 'Apagado' and private.brizu_ficha_ja_anonimizada(null, d.comissao_id))
+           + (select count(*) from private.brizu_pedidos_de_comissao p
+               where (p.texto <> 'Apagado' or p.resposta <> 'Apagado') and private.brizu_ficha_ja_anonimizada(p.appointment_id)) as sobras
+  ) passo3589;
 
 -- 208) TRAVA: a soma do uso de IA é só do servidor (20261124003468, roteiro item 1.208). Dá ERRO se faltar medida, se o
 -- navegador puder somar ou ler, ou se o servidor não puder somar.

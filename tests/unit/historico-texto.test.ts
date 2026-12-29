@@ -72,6 +72,14 @@ describe("textoDoHistorico", () => {
         HOJE,
       ),
     ).toBe("Conclusão desfeita por Ana, 14:32 — atendimento errado");
+    // o cadastro foi anonimizado (20261124003589)
+    expect(
+      textoDoHistorico(
+        linha({ origem: "desfazer_conclusao", para: "confirmed", motivo: "[removido]" }),
+        FUSO_PLATAFORMA,
+        HOJE,
+      ),
+    ).toBe("Conclusão desfeita por Ana, 14:32 — texto apagado por privacidade");
   });
 
   it("situações e eventos conhecidos; desconhecido não quebra", () => {

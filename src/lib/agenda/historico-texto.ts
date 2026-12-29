@@ -1,4 +1,5 @@
 import { diaNaLoja, hojeNaLoja, horarioNaLoja } from "@/lib/shop-clock";
+import { textoOuApagado } from "@/lib/lgpd/texto-apagado";
 import { textoDoRamo, type TextoDoRamo } from "@/lib/loja/ramos";
 
 /** Uma linha do histórico como a função brizu_historico_do_atendimento a devolve (nunca traz o uuid de quem fez). */
@@ -83,6 +84,6 @@ export function textoDoHistorico(
   const [, m, d] = dia.split("-");
   const hora = horarioNaLoja(l.criado_em, fuso);
   const quando = dia === hoje ? hora : `${d}/${m} ${hora}`;
-  const motivo = l.motivo?.trim() ? ` — ${l.motivo.trim()}` : "";
+  const motivo = l.motivo?.trim() ? ` — ${textoOuApagado(l.motivo.trim())}` : "";
   return `${oQueAconteceu(l, doRamo)}${quem}, ${quando}${motivo}`;
 }

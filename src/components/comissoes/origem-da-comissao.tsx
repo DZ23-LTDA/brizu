@@ -1,6 +1,7 @@
 import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import { formatCents } from "@/lib/comum/format";
 import type { Comissao } from "@/lib/financeiro/comissoes";
+import { textoOuApagado } from "@/lib/lgpd/texto-apagado";
 
 /**
  * De onde veio o valor, por que foi cancelada, e o que aconteceu depois: atendimento desfeito, serviço ou dinheiro devolvido.
@@ -51,7 +52,7 @@ export function OrigemDaComissao({ comissao }: { comissao: Comissao }) {
       {devolvida ? (
         <p className="[overflow-wrap:anywhere]">
           Serviço devolvido, {comissao.situacao === "paid" ? "valor passou ao saldo" : "tirada"} em{" "}
-          {devolvida.em}: {devolvida.motivo}
+          {devolvida.em}: {textoOuApagado(devolvida.motivo)}
         </p>
       ) : null}
       {!!devolvido && (

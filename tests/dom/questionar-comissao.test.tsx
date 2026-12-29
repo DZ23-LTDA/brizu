@@ -174,6 +174,36 @@ describe("questionar a própria comissão", () => {
 });
 
 describe("histórico da comissão", () => {
+  it("o texto apagado pela privacidade não parece erro, e a pergunta aberta continua respondível", () => {
+    const aberta = comissao({ questionamentos: [pergunta({ motivo: "outro", texto: "Apagado" })] });
+    const respondida = pergunta({
+      situacao: "mantida",
+      texto: "Apagado",
+      resposta: "Apagado",
+      respondido_em: "21/12/2026",
+      respondido_por: "Rosa",
+    });
+    const { container } = render(
+      <>
+        <HistoricoDaComissao comissao={aberta} />
+        <HistoricoDaComissao comissao={comissao({ questionamentos: [respondida] })} />
+        <OrigemDaComissao
+          comissao={comissao({
+            situacao: "paid",
+            devolvida: { motivo: "Apagado", em: "22/12/2026" },
+          })}
+        />
+        <ResponderComissao comissao={aberta} onMudou={vi.fn()} />
+      </>,
+    );
+    const texto = container.textContent!.replace(/\s/g, " ");
+    expect(texto).toContain("Outro motivo. texto apagado por privacidade");
+    expect(texto).toContain("Valor mantido em 21/12/2026, por Rosa: texto apagado por privacidade");
+    expect(texto).toContain("em 22/12/2026: texto apagado por privacidade");
+    expect(texto).not.toContain("Apagado");
+    expect(screen.getAllByRole("button").length).toBeGreaterThan(0);
+  });
+
   it("diz a pergunta, a decisão, quem, quando e se ainda vale; texto com HTML é só texto", () => {
     const resposta = { respondido_em: "21/12/2026", respondido_por: "Rosa" };
     const { container } = render(
