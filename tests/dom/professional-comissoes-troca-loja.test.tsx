@@ -56,6 +56,7 @@ vi.mock("@/integrations/supabase/client", () => ({
           atendimento: null,
           criada_em: "01/12/2026 09:00",
           paga_em: null,
+          questionamentos: [],
         });
         return Promise.resolve({
           data: args._antes_id

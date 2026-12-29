@@ -2224,6 +2224,29 @@ select case when versao = 1 and travas = 4 and contestacao and abertas = 0
                and has_function_privilege(r.papel, p.oid, 'EXECUTE')) as abertas
   ) passo189;
 
+-- 214) TRAVA: questionar comissão (20261124003474, roteiro item 1.214). Dá ERRO se a API lê a tabela das perguntas, se quem está
+--      logado não executa uma das quatro rotinas, se visitante ou servidor executa, se o gatilho parou ou se a lista perdeu o
+--      histórico. Tudo certo = "ok".
+select case
+         when gatilho and lista and logada = 4 and outros = 0 and not tabela then 'ok: questionar comissão'
+         else ('BLOQUEADOR questionar comissão: gatilho=' || gatilho || ' lista=' || lista || ' logada=' || logada
+               || ' outros=' || outros || ' tabela=' || tabela)::int::text
+       end as resultado
+  from (
+    select exists (select 1 from pg_trigger where tgname = 'zz_questionamento_segue_a_comissao' and tgenabled in ('O', 'A')
+                      and tgrelid = 'public.commissions'::regclass) as gatilho,
+           (select p.prosrc like '%brizu_questionamentos_de_comissao%' from pg_proc p
+             where p.oid = 'public.brizu_comissoes_lista(uuid, uuid, text, timestamp with time zone, uuid, integer)'::regprocedure) as lista,
+           (select bool_or(has_table_privilege(papel, 'private.brizu_questionamentos_de_comissao',
+                                               'SELECT, INSERT, UPDATE, DELETE, TRUNCATE'))
+              from unnest(array['anon', 'authenticated', 'service_role']) papel) as tabela,
+           count(*) filter (where has_function_privilege('authenticated', r, 'EXECUTE')) as logada,
+           count(*) filter (where has_function_privilege('anon', r, 'EXECUTE')
+                               or has_function_privilege('service_role', r, 'EXECUTE')) as outros
+      from unnest(array['public.brizu_questionar_comissao(uuid, text, text)', 'public.brizu_retirar_questionamento(bigint)',
+                        'public.brizu_manter_comissao(bigint, text)', 'public.brizu_corrigir_comissao(uuid, integer, text)']) r
+  ) passo214;
+
 -- 215) TRAVA: a recepção vende pacote só pelo catálogo (20261124003475, roteiro item 1.215). Dá ERRO se a venda perdeu a
 --      conferência da chave, da cortesia ou do preço, se a API grava a chave ou se visitante alcança uma das rotinas.
 select case

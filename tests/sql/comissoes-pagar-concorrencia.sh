@@ -3,7 +3,10 @@
 #   1. dois cliques: o segundo pedido ESPERA o primeiro e, quando ele confirma, é recusado
 #      (comissoes_mudaram); cada comissão é paga uma vez, com a data do primeiro;
 #   2. "Pagar" de UMA comissão segura; "pagar todas" com a conta de antes ESPERA e é recusado inteiro;
-#   3. "pagar todas" segura; "Pagar" de uma das mesmas ESPERA e passa sem mudar a data do pagamento.
+#   3. "pagar todas" segura; "Pagar" de uma das mesmas ESPERA e passa sem mudar a data do pagamento;
+#   4. corrigir uma (20261124003474) segura; "pagar todas" com a conta de antes ESPERA e é recusado inteiro;
+#   5. "Pagar" de uma segura; corrigir a mesma ESPERA, vê que já foi paga e cria a diferença, sem tocar na paga;
+#   6. corrigir a diferença por pagar segura; corrigir a original ESPERA e conta o valor novo da diferença.
 # Rodar: sh tests/sql/comissoes-pagar-concorrencia.sh   (apaga os dados no fim)
 set -eu
 . "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
@@ -33,6 +36,8 @@ apagar_sobras() {
                  + (select count(*) from public.shops where id='$LOJA' and slug <> '$SLUG')")
   [ "$ALHEIO" = "0" ] || { echo "AVISO: um id desta prova é de outro dono; nada apagado"; return 1; }
   apagar_e_conferir "SET session_replication_role = replica;
+    delete from private.brizu_questionamentos_de_comissao where commission_id in (select c.id from public.commissions c
+      join public.shops s on s.id = c.shop_id where s.id='$LOJA' and s.slug='$SLUG');
     delete from public.commissions where shop_id='$LOJA' and exists (select 1 from public.shops s where s.id='$LOJA' and s.slug='$SLUG');
     delete from public.professionals where shop_id='$LOJA' and exists (select 1 from public.shops s where s.id='$LOJA' and s.slug='$SLUG');
     SET session_replication_role = origin;
@@ -123,6 +128,7 @@ SQL
 ATE=$($DB -c "select now()")
 COMO_DONA="SET ROLE authenticated; SELECT set_config('request.jwt.claims','{\"role\":\"authenticated\",\"sub\":\"$DONA\"}',false) \\g /dev/null"
 PAGAR_TODAS="SELECT public.brizu_comissoes_pagar_todas('$LOJA', '$F1', '$ATE', 1200, 1200000)::text"
+CORRIGIR="SELECT public.brizu_corrigir_comissao('$C1', 1500, 'prova')::text"
 PAGAR_UMA="SELECT (SELECT p.status FROM public.dz23_pay_commissions(ARRAY['$C1']::uuid[]) p)::text"
 pendentes() { $DB -c "select count(*) from public.commissions where shop_id = '$LOJA' and status = 'pending'"; }
 datas() { $DB -c "select count(distinct paid_at) from public.commissions where shop_id = '$LOJA' and status = 'paid'"; }
@@ -154,5 +160,30 @@ NO_MEIO_EXIGE_SUCESSO=1 no_meio "$COMO_DONA" "$PAGAR_UMA;" "todas e depois uma"
 [ "$(pendentes)" = "0" ] && [ "$(datas)" = "1" ] \
   || { echo "FALHOU (todas e uma): a data do pagamento não podia mudar"; exit 1; }
 echo "  ok: todas e depois uma (esperou ${ESPEROU} ms; a data do pagamento ficou)"
+zerar
+
+# ── 4. corrigir uma segura; "pagar todas" com a conta de antes espera ─────────
+segurar "$COMO_DONA" "($CORRIGIR)"
+no_meio "$COMO_DONA" "$PAGAR_TODAS;" "corrigir e depois todas"
+case "$TUDO" in *"ERROR:  comissoes_mudaram"*) ;; *) echo "FALHOU (corrigir e todas): devia ver comissoes_mudaram, veio '$R'"; exit 1 ;; esac
+[ "$(pendentes)" = "1200" ] || { echo "FALHOU (corrigir e todas): nada devia estar pago"; exit 1; }
+echo "  ok: corrigir e depois todas (esperou ${ESPEROU} ms e recusou inteiro)"
+$DB -c "update public.commissions set amount = 10 where id = '$C1'" >/dev/null
+
+# ── 5. "Pagar" de uma segura; corrigir a mesma espera ─────────────────────────
+segurar "$COMO_DONA" "($PAGAR_UMA)"
+NO_MEIO_EXIGE_SUCESSO=1 no_meio "$COMO_DONA" "$CORRIGIR;" "pagar e depois corrigir"
+V=$($DB -c "select string_agg(trim_scale(amount) || ' ' || status, ', ' order by amount desc) from public.commissions where id = '$C1' or diferenca_de = '$C1'")
+[ "$V" = "10 paid, 5 pending" ] \
+  || { echo "FALHOU (pagar e corrigir): devia ficar a paga de 10 e a diferença de 5 a pagar, ficou '$V'"; exit 1; }
+echo "  ok: pagar e depois corrigir (esperou ${ESPEROU} ms; a paga ficou e a diferença nasceu)"
+
+# ── 6. corrigir a diferença por pagar segura; corrigir a original espera e conta o valor novo ──
+DIF=$($DB -c "select id from public.commissions where diferenca_de = '$C1'")
+segurar "$COMO_DONA" "(SELECT public.brizu_corrigir_comissao('$DIF', 700, 'prova')::text)"
+NO_MEIO_EXIGE_SUCESSO=1 no_meio "$COMO_DONA" "SELECT public.brizu_corrigir_comissao('$C1', 2000, 'prova')::text;" "a diferença e a original"
+V=$($DB -c "select sum(amount)::int || ' em ' || count(*) from public.commissions where id = '$C1' or diferenca_de = '$C1'")
+[ "$V" = "20 em 3" ] || { echo "FALHOU (diferença e original): devia somar 20 em 3 linhas, ficou '$V'"; exit 1; }
+echo "  ok: a diferença e a original (esperou ${ESPEROU} ms; a soma é a que a dona pôs)"
 
 OK=1

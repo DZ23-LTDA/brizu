@@ -9,6 +9,7 @@ import { useActiveShop } from "@/hooks/use-active-shop";
 import { ContextSwitcher } from "@/components/context-switcher";
 import { FimDaLista } from "@/components/comissoes/fim-da-lista";
 import { OrigemDaComissao } from "@/components/comissoes/origem-da-comissao";
+import { HistoricoDaComissao, QuestionarComissao } from "@/components/comissoes/questionamento";
 import { MinhasGorjetas } from "@/components/gorjetas/minhas-gorjetas";
 import { usePaginasDeComissoes } from "@/components/comissoes/use-paginas-de-comissoes";
 import { formatCents } from "@/lib/comum/format";
@@ -44,6 +45,8 @@ function ProComissoes() {
   const [lojaComFalha, setLojaComFalha] = useState<string | null>(null);
   const falhou = !!shop?.id && lojaComFalha === shop.id;
   const [tentativa, setTentativa] = useState(0);
+  // questionou ou retirou: só a lista recomeça, porque os totais não mudam
+  const [mudancas, setMudancas] = useState(0);
   // troca de loja: a carga nova começa já neste render (nenhum quadro com dado da carga
   // anterior antes de o efeito rodar)
   const [lojaDaTela, setLojaDaTela] = useState<string | null>(shop?.id ?? null);
@@ -159,7 +162,11 @@ function ProComissoes() {
           <div className="p-6 text-sm text-muted-foreground">Carregando…</div>
         ) : (
           // outra loja ou nova tentativa: a lista recomeça junto com as somas
-          <Historico key={`${shop.id}|${tentativa}`} loja={shop.id} />
+          <Historico
+            key={`${shop.id}|${tentativa}|${mudancas}`}
+            loja={shop.id}
+            onMudou={() => setMudancas((n) => n + 1)}
+          />
         )}
       </Card>
 
@@ -172,7 +179,7 @@ function ProComissoes() {
   );
 }
 
-function Historico({ loja }: { loja: string }) {
+function Historico({ loja, onMudou }: { loja: string; onMudou: () => void }) {
   const lista = usePaginasDeComissoes({ loja });
   if (lista.fase === "pronto" && lista.itens.length === 0) {
     return (
@@ -192,12 +199,14 @@ function Historico({ loja }: { loja: string }) {
                 </div>
               )}
               <OrigemDaComissao comissao={c} />
+              <HistoricoDaComissao comissao={c} />
             </div>
             <div className="flex items-center gap-3">
               <span className="font-medium">{formatCents(c.centavos)}</span>
               <Badge variant={c.situacao === "paid" ? "default" : "secondary"}>
                 {SITUACAO[c.situacao]}
               </Badge>
+              <QuestionarComissao comissao={c} onMudou={onMudou} />
             </div>
           </li>
         ))}

@@ -46,6 +46,7 @@ INSERT INTO decisoes VALUES
   ('private', 'brizu_prontidao_loja', '{reavaliar_em}', 'nao', 'fila, reserva e rotina do servidor: instante de máquina'),
   ('private', 'brizu_prova_do_numero', '{confirmada_em,outro_numero_em,sem_numero_em,usada_em,vence_em}', 'nao', 'prazo correndo: vale o instante, não a hora do relógio'),
   ('private', 'brizu_prova_ligada', '{caiu_em,conferida_em}', 'nao', 'registro: o instante em que algo aconteceu'),
+  ('private', 'brizu_questionamentos_de_comissao', '{desfeito_em,respondido_em}', 'nao', 'registro: instante do servidor, não anda com o fuso'),
   ('private', 'brizu_repasses', '{enviado_em,feito_em}', 'nao', 'registro: o instante em que algo aconteceu'),
   ('private', 'brizu_saldo_do_estabelecimento', '{falhou_em,lido_em}', 'nao', 'registro: o instante em que algo aconteceu'),
   ('private', 'brizu_sessoes_de_suporte', '{encerrada_em,ultimo_acesso_antes,vale_ate}', 'nao', 'prazo correndo: vale o instante, não a hora do relógio'),

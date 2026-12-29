@@ -3,6 +3,7 @@ import {
   lerPaginaDeComissoes,
   type Comissao,
   type CursorDeComissoes,
+  type FiltroDeComissoes,
 } from "@/lib/financeiro/comissoes";
 import { logger } from "@/lib/infra/logger";
 import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
@@ -23,7 +24,7 @@ const VAZIO: Estado = { itens: [], proximo: null, fase: "carregando" };
 export function usePaginasDeComissoes(de: {
   loja: string;
   profissional?: string;
-  situacao?: "pending" | "paid";
+  situacao?: FiltroDeComissoes;
 }) {
   const { loja, profissional, situacao } = de;
   const [estado, setEstado] = useState(VAZIO);

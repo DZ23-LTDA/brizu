@@ -937,6 +937,7 @@
 "client_package_id",
 "created_at",
 "desfeita_em",
+"diferenca_de",
 "id",
 "paid_at",
 "percentual",

@@ -3875,6 +3875,24 @@ profissional. A dona e a sócia desligam em Comissões.
   e quem atendeu cada sessão:
   `\copy (select client_package_id, numero, appointment_id, professional_id from private.sessoes_atendidas_do_pacote) to 'sessoes-de-pacote.csv' csv header`
 
+### 1.214 O profissional questiona a comissão, e a dona corrige (migração 003474, primeira parte)
+
+- **Muda no dia:** em Minhas comissões aparece "Não concordo". Em Comissões, a dona e a sócia ganham a aba Questionadas e o botão
+  Corrigir em toda comissão. Nada muda sozinho em valor nenhum.
+- **Comissão paga não é reescrita:** a correção cria uma comissão nova, a pagar, só com a diferença.
+- **Ordem:** depois da 003179 e ANTES do app: as telas novas esperam os campos novos da lista. O app antigo funciona com ela.
+- **Antes do push:** nada a conferir.
+- **Depois da migração:** o passo 214 do `pos-voo-migracoes.sql` responde "ok".
+- **ACL do corte:** entram `brizu_questionar_comissao`, `brizu_retirar_questionamento`, `brizu_manter_comissao` e
+  `brizu_corrigir_comissao`, só para `authenticated`.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003474-desfaz-questionar-comissao.sql`. Os valores
+  corrigidos ficam; as perguntas e as respostas se perdem. Guarde antes:
+  `\copy private.brizu_questionamentos_de_comissao to 'questionamentos-3474.csv' csv header` e
+  `\copy (select id, diferenca_de from public.commissions where diferenca_de is not null) to 'diferencas-3474.csv' csv header`.
+  Depois, regere a ACL do corte.
+  Havendo linhas, o arquivo só roda com `SET brizu.historico_guardado = 'sim';` antes, na mesma sessão.
+- **Falta desta frente:** o profissional baixar os próprios dados. Espera a 003433 (login recente) entrar na pilha.
+
 ### 1.215 A recepção vende pacote pelo preço do catálogo (migração 003475)
 
 - **Muda no dia:** a recepção passa a abrir Pacotes vendidos, vender pelo preço do catálogo e usar sessão. Vem ligado para

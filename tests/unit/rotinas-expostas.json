@@ -2002,5 +2002,33 @@
       "tipo": "app",
       "arquivo": "src/lib/agenda-v2.functions.ts"
     }
+  },
+  "brizu_corrigir_comissao": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/comissoes.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_manter_comissao": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/comissoes.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_questionar_comissao": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/comissoes.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_retirar_questionamento": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/comissoes.ts"
+    },
+    "papeis": ["authenticated"]
   }
 }

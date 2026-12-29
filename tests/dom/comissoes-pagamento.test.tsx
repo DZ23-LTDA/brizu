@@ -11,6 +11,8 @@ type Linha = {
   concluido_por?: string | null;
   concluido_em?: string | null;
   sem_chegada?: boolean;
+  diferenca_de?: string;
+  questionamentos?: unknown[];
 };
 
 const mocks = vi.hoisted(() => ({
@@ -42,6 +44,8 @@ vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), 
 
 const somar = (linhas: Linha[]) => linhas.reduce((soma, l) => soma + l.centavos, 0);
 
+const questionada = (l: Linha) => (l.questionamentos?.length ?? 0) > 0;
+
 function banco(nome: string, args: Record<string, unknown>) {
   if (nome === "dz23_pay_commissions") {
     const ids = args._commission_ids as string[];
@@ -49,7 +53,7 @@ function banco(nome: string, args: Record<string, unknown>) {
       for (const l of linhas) if (ids.includes(l.id)) l.situacao = "paid";
     return { data: ids.map((id) => ({ id, status: "paid" })), error: null };
   }
-  const { nome: profissional, linhas } = mocks.lojas[args._shop_id as string];
+  const { nome: profissional, linhas } = mocks.lojas[(args._shop_id as string) ?? "shop-b"];
   const pendentes = linhas.filter((l) => l.situacao === "pending");
   const pagas = linhas.filter((l) => l.situacao === "paid");
   if (nome === "brizu_comissoes_resumo") {
@@ -66,6 +70,8 @@ function banco(nome: string, args: Record<string, unknown>) {
                 pendente_centavos: somar(pendentes),
                 pagas: pagas.length,
                 pago_centavos: somar(pagas),
+                questionadas: linhas.filter(questionada).length,
+                pendentes_questionadas: pendentes.filter(questionada).length,
               },
             ]
           : [],
@@ -74,12 +80,18 @@ function banco(nome: string, args: Record<string, unknown>) {
     };
   }
   if (nome === "brizu_comissoes_lista") {
-    const todas = args._situacao === "paid" ? pagas : pendentes;
+    const todas =
+      args._situacao === "questioned"
+        ? linhas.filter(questionada)
+        : args._situacao === "paid"
+          ? pagas
+          : pendentes;
     const inicio = args._antes_id ? todas.findIndex((l) => l.id === args._antes_id) + 1 : 0;
     const itens = todas.slice(inicio, inicio + (args._limite as number));
     return {
       data: {
         itens: itens.map((l) => ({
+          questionamentos: [],
           ...l,
           atendimento: null,
           criada_em: "01/12/2026 09:00",
@@ -100,6 +112,10 @@ function banco(nome: string, args: Record<string, unknown>) {
     return { data: { pagas: pendentes.length }, error: null };
   }
   if (nome === "brizu_definir_comissao_em_pacote") return { data: args._ligada, error: null };
+  if (nome === "brizu_manter_comissao" || nome === "brizu_corrigir_comissao") {
+    for (const l of linhas ?? []) l.questionamentos = [];
+    return { data: { ok: true, diferenca_centavos: null }, error: null };
+  }
   throw new Error(`rotina inesperada: ${nome}`);
 }
 
@@ -425,5 +441,127 @@ describe("pagamento de comissões", () => {
     fireEvent.click(screen.getByRole("button", { name: /Tentar/ }));
     await waitFor(() => expect(screen.getByRole("switch")).toBeEnabled());
     expect(screen.getByRole("switch")).not.toBeChecked();
+  });
+});
+
+describe("comissões questionadas", () => {
+  const pergunta = {
+    id: 7,
+    situacao: "aberto",
+    motivo: "servico",
+    texto: "Fiz corte e barba",
+    aberto_em: "20/12/2026",
+    resposta: null,
+    respondido_em: null,
+    respondido_por: null,
+    antes_centavos: null,
+    depois_centavos: null,
+    desfeito: false,
+  };
+  const abrirQuestionadas = async () => {
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: "Questionadas (1)" }), {
+      button: 0,
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Responder" }));
+    return screen.findByRole("dialog");
+  };
+
+  beforeEach(() => {
+    mocks.shop = { id: "shop-b" };
+    mocks.lojas = {
+      "shop-b": {
+        nome: "Ana",
+        linhas: [
+          { id: "c1", centavos: 2000, situacao: "pending", questionamentos: [pergunta] },
+          { id: "c2", centavos: 3000, situacao: "paid" },
+        ],
+      },
+    };
+    mocks.pedidos = [];
+    mocks.responder = {};
+    mocks.toastOk.mockReset();
+  });
+
+  it("a aba mostra a pergunta; manter exige explicação e a tira da lista", async () => {
+    const dialogo = await abrirQuestionadas();
+    expect(dialogo).toHaveTextContent(
+      "Questionada em 20/12/2026: O serviço está errado. Fiz corte e barba",
+    );
+    const manter = within(dialogo).getByRole("button", { name: "Manter o valor" });
+    expect(manter).toBeDisabled();
+    fireEvent.change(within(dialogo).getByLabelText("Explique a decisão"), {
+      target: { value: "A barba foi de outra pessoa" },
+    });
+    fireEvent.click(manter);
+    expect(await screen.findByText("Nenhuma à espera de resposta.")).toBeInTheDocument();
+    expect(chamadas("brizu_manter_comissao").map((c) => c.args)).toEqual([
+      { _questionamento_id: 7, _resposta: "A barba foi de outra pessoa" },
+    ]);
+  });
+
+  it("corrigir manda o valor certo em centavos; recusa fica no diálogo e nada se perde", async () => {
+    mocks.responder["brizu_corrigir_comissao"] = [
+      () => ({ data: { ok: false, code: "mesmo_valor" }, error: null }),
+    ];
+    const dialogo = await abrirQuestionadas();
+    const corrigir = within(dialogo).getByRole("button", { name: "Corrigir" });
+    fireEvent.change(within(dialogo).getByLabelText(/Valor certo/), { target: { value: "35,50" } });
+    expect(corrigir).toBeDisabled();
+    fireEvent.change(within(dialogo).getByLabelText("Explique a decisão"), {
+      target: { value: "Faltava a barba" },
+    });
+    fireEvent.click(corrigir);
+    expect(await within(dialogo).findByRole("alert")).toHaveTextContent(
+      "Este já é o valor da comissão.",
+    );
+    fireEvent.click(corrigir);
+    await waitFor(() => expect(mocks.toastOk).toHaveBeenCalledWith("Comissão corrigida."));
+    expect(chamadas("brizu_corrigir_comissao").at(-1)!.args).toEqual({
+      _commission_id: "c1",
+      _centavos: 3550,
+      _resposta: "Faltava a barba",
+    });
+  });
+
+  it("na paga, avisa que a linha não muda e diz a diferença criada", async () => {
+    mocks.responder["brizu_corrigir_comissao"] = [
+      () => ({ data: { ok: true, diferenca_centavos: 500 }, error: null }),
+    ];
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: "Pagas (1)" }), { button: 0 });
+    fireEvent.click(await screen.findByRole("button", { name: "Corrigir" }));
+    const dialogo = await screen.findByRole("dialog");
+    expect(dialogo).toHaveTextContent(/foi paga por R\$\s30,00.*comissão nova, a pagar/);
+    expect(within(dialogo).queryByRole("button", { name: "Manter o valor" })).toBeNull();
+    fireEvent.change(within(dialogo).getByLabelText(/Valor certo/), { target: { value: "35" } });
+    fireEvent.change(within(dialogo).getByLabelText("Explique a decisão"), {
+      target: { value: "Faltaram R$ 5" },
+    });
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Corrigir" }));
+    await waitFor(() =>
+      expect(String(mocks.toastOk.mock.calls[0]?.[0])).toMatch(/Diferença de R\$\s5,00 criada/),
+    );
+  });
+
+  it("a diferença já paga não oferece corrigir: a conta é da comissão original", async () => {
+    mocks.lojas["shop-b"].linhas[1].diferenca_de = "20/12/2026";
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: "Pagas (1)" }), { button: 0 });
+    expect(await screen.findByText("Diferença da comissão de 20/12/2026")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Corrigir" })).toBeNull();
+  });
+
+  it("Pagar tudo avisa que há questionada, e não trava", async () => {
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    fireEvent.click(await screen.findByRole("button", { name: /Pagar tudo/ }));
+    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+      "1 destas comissões está questionada e ainda sem resposta.",
+    );
+    expect(screen.getByRole("button", { name: "Registrar pagamento" })).toBeEnabled();
   });
 });

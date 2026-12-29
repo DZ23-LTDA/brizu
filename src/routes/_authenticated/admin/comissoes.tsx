@@ -10,6 +10,7 @@ import { ChaveDoPacote } from "@/components/comissoes/chave-do-pacote";
 import { FimDaLista } from "@/components/comissoes/fim-da-lista";
 import { OrigemDaComissao } from "@/components/comissoes/origem-da-comissao";
 import { GorjetasAEntregar } from "@/components/gorjetas/gorjetas-a-entregar";
+import { HistoricoDaComissao, ResponderComissao } from "@/components/comissoes/questionamento";
 import { usePaginasDeComissoes } from "@/components/comissoes/use-paginas-de-comissoes";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -24,6 +25,7 @@ import {
   ComissoesMudaram,
   lerResumoDasComissoes,
   pagarTodasAsComissoes,
+  type FiltroDeComissoes,
   type ResumoDasComissoes,
 } from "@/lib/financeiro/comissoes";
 import { logger } from "@/lib/infra/logger";
@@ -32,6 +34,18 @@ import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 export const Route = createFileRoute("/_authenticated/admin/comissoes")({
   component: ComissoesPage,
 });
+
+/** As três abas: título, quantas há e o que dizer sem nenhuma. */
+const ABAS = [
+  { filtro: "pending", titulo: "Pendentes", quantas: "pendentes", vazia: "Sem pendências." },
+  { filtro: "paid", titulo: "Pagas", quantas: "pagas", vazia: "Nenhuma paga." },
+  {
+    filtro: "questioned",
+    titulo: "Questionadas",
+    quantas: "questionadas",
+    vazia: "Nenhuma à espera de resposta.",
+  },
+] as const;
 
 type Carga = { loja: string; versao: number; resumo: ResumoDasComissoes | null };
 
@@ -175,6 +189,9 @@ function ComissoesPage() {
                   <Percent className="h-4 w-4 text-primary" />
                   <span className="font-semibold">{p.nome}</span>
                   <Badge variant="secondary">{p.pendentes} pendente(s)</Badge>
+                  {p.questionadas > 0 && (
+                    <Badge variant="outline">{p.questionadas} questionada(s)</Badge>
+                  )}
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="text-sm text-right">
@@ -198,24 +215,29 @@ function ComissoesPage() {
 
               <Tabs defaultValue="pending">
                 <TabsList>
-                  <TabsTrigger value="pending">Pendentes ({p.pendentes})</TabsTrigger>
-                  <TabsTrigger value="paid">Pagas ({p.pagas})</TabsTrigger>
+                  {ABAS.map((aba) => (
+                    <TabsTrigger key={aba.filtro} value={aba.filtro}>
+                      {aba.titulo} ({p[aba.quantas]})
+                    </TabsTrigger>
+                  ))}
                 </TabsList>
-                {(["pending", "paid"] as const).map((situacao) => (
-                  <TabsContent key={situacao} value={situacao} className="space-y-1">
-                    {(situacao === "pending" ? p.pendentes : p.pagas) === 0 ? (
-                      <p className="text-sm text-muted-foreground py-2">
-                        {situacao === "pending" ? "Sem pendências." : "Nenhuma paga."}
-                      </p>
+                {ABAS.map(({ filtro, quantas, vazia }) => (
+                  <TabsContent key={filtro} value={filtro} className="space-y-1">
+                    {p[quantas] === 0 ? (
+                      <p className="text-sm text-muted-foreground py-2">{vazia}</p>
                     ) : (
                       <ListaDoProfissional
                         // as pagas mudam a cada pagamento; as pendentes só recomeçam quando preciso
-                        key={situacao === "paid" ? `v${atual!.versao}` : `r${recomeco}`}
+                        key={filtro === "paid" ? `v${atual!.versao}` : `r${recomeco}`}
                         loja={atual!.loja}
                         profissional={p.id}
-                        situacao={situacao}
+                        filtro={filtro}
                         pagando={pagando}
                         onPagar={pagarUma}
+                        onMudou={() => {
+                          setRecomeco((n) => n + 1);
+                          void reler();
+                        }}
                       />
                     )}
                   </TabsContent>
@@ -232,7 +254,7 @@ function ComissoesPage() {
         titulo="Pagar as comissões pendentes?"
         descricao={
           aPagar &&
-          `${aPagar.pendentes === 1 ? "Vai passar a constar como paga 1 comissão" : `Vão passar a constar como pagas ${aPagar.pendentes} comissões`} de ${aPagar.nome}, no total de ${formatCents(aPagar.pendente_centavos)}.`
+          `${aPagar.pendentes === 1 ? "Vai passar a constar como paga 1 comissão" : `Vão passar a constar como pagas ${aPagar.pendentes} comissões`} de ${aPagar.nome}, no total de ${formatCents(aPagar.pendente_centavos)}.${avisoDasQuestionadas(aPagar.pendentes_questionadas)}`
         }
         rotuloConfirmar="Registrar pagamento"
         destrutiva={false}
@@ -242,20 +264,29 @@ function ComissoesPage() {
   );
 }
 
+function avisoDasQuestionadas(quantas: number): string {
+  if (quantas === 0) return "";
+  return quantas === 1
+    ? " 1 destas comissões está questionada e ainda sem resposta."
+    : ` ${quantas} destas comissões estão questionadas e ainda sem resposta.`;
+}
+
 function ListaDoProfissional({
   loja,
   profissional,
-  situacao,
+  filtro,
   pagando,
   onPagar,
+  onMudou,
 }: {
   loja: string;
   profissional: string;
-  situacao: "pending" | "paid";
+  filtro: FiltroDeComissoes;
   pagando: string | null;
   onPagar: (id: string) => Promise<boolean>;
+  onMudou: () => void;
 }) {
-  const lista = usePaginasDeComissoes({ loja, profissional, situacao });
+  const lista = usePaginasDeComissoes({ loja, profissional, situacao: filtro });
   return (
     <>
       {lista.itens.map((c) => (
@@ -266,13 +297,15 @@ function ListaDoProfissional({
           <div>
             <span className="text-muted-foreground">
               {/* só o dia: a hora vem junto, no relógio da loja */}
-              {(situacao === "paid" ? c.paga_em : c.criada_em)?.slice(0, 10) ?? "—"}
+              {(filtro === "paid" ? c.paga_em : c.criada_em)?.slice(0, 10) ?? "—"}
             </span>
             <OrigemDaComissao comissao={c} />
+            <HistoricoDaComissao comissao={c} />
           </div>
           <div className="flex items-center gap-3">
             <span className="font-medium">{formatCents(c.centavos)}</span>
-            {situacao === "pending" ? (
+            <ResponderComissao comissao={c} onMudou={onMudou} />
+            {filtro === "pending" ? (
               <Button
                 size="sm"
                 variant="ghost"

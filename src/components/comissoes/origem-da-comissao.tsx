@@ -2,12 +2,15 @@ import { formatCents } from "@/lib/comum/format";
 import type { Comissao } from "@/lib/financeiro/comissoes";
 
 /**
- * De onde veio o valor de uma sessão de pacote ou de um uso do clube, o aviso da paga cujo atendimento foi desfeito e,
+ * De onde veio o valor (sessão de pacote, uso do clube ou diferença), o aviso da paga cujo atendimento foi desfeito e,
  * para a dona, quem concluiu o atendimento.
  */
 export function OrigemDaComissao({ comissao }: { comissao: Comissao }) {
-  const { pacote, clube, desfeita, concluido_por, concluido_em, sem_chegada } = comissao;
-  if (!pacote && !clube && !desfeita && !concluido_por && !sem_chegada) return null;
+  const { pacote, clube, desfeita, concluido_por, concluido_em, sem_chegada, diferenca_de } =
+    comissao;
+  if (!pacote && !clube && !desfeita && !concluido_por && !sem_chegada && !diferenca_de) {
+    return null;
+  }
   return (
     <div className="text-xs text-muted-foreground">
       {pacote && (
@@ -30,6 +33,7 @@ export function OrigemDaComissao({ comissao }: { comissao: Comissao }) {
         </p>
       )}
       {sem_chegada && <p>Sem chegada registrada</p>}
+      {diferenca_de && <p>Diferença da comissão de {diferenca_de}</p>}
       {desfeita && <p className="text-status-aviso-fg">Atendimento desfeito depois do pagamento</p>}
     </div>
   );

@@ -4977,6 +4977,7 @@ export type Database = {
           client_package_id: string | null
           created_at: string
           desfeita_em: string | null
+          diferenca_de: string | null
           id: string
           paid_at: string | null
           percentual: number | null
@@ -4995,6 +4996,7 @@ export type Database = {
           client_package_id?: string | null
           created_at?: string
           desfeita_em?: string | null
+          diferenca_de?: string | null
           id?: string
           paid_at?: string | null
           percentual?: number | null
@@ -5012,6 +5014,7 @@ export type Database = {
           client_package_id?: string | null
           created_at?: string
           desfeita_em?: string | null
+          diferenca_de?: string | null
           id?: string
           paid_at?: string | null
           percentual?: number | null
@@ -5042,6 +5045,13 @@ export type Database = {
             columns: ["client_package_id"]
             isOneToOne: false
             referencedRelation: "client_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commissions_diferenca_de_fkey"
+            columns: ["diferenca_de"]
+            isOneToOne: false
+            referencedRelation: "commissions"
             referencedColumns: ["id"]
           },
           {
@@ -17934,6 +17944,22 @@ export type Database = {
       }
       brizu_definir_recepcao_vende_pacote: {
         Args: { _ligada: boolean; _shop_id: string }
+        Returns: boolean
+      }
+      brizu_corrigir_comissao: {
+        Args: { _centavos: number; _commission_id: string; _resposta: string }
+        Returns: Json
+      }
+      brizu_manter_comissao: {
+        Args: { _questionamento_id: number; _resposta: string }
+        Returns: Json
+      }
+      brizu_questionar_comissao: {
+        Args: { _commission_id: string; _motivo: string; _texto?: string }
+        Returns: Json
+      }
+      brizu_retirar_questionamento: {
+        Args: { _questionamento_id: number }
         Returns: boolean
       }
       brizu_venda_de_pacotes: { Args: { _shop_id: string }; Returns: Json }

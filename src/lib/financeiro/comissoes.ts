@@ -3,6 +3,7 @@
  * linhas: a API corta qualquer lista em 1.000, e o total saía menor sem aviso.
  */
 import { supabase } from "@/integrations/supabase/client";
+import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
 
 export type ResumoDoProfissional = {
   id: string;
@@ -11,6 +12,9 @@ export type ResumoDoProfissional = {
   pendente_centavos: number;
   pagas: number;
   pago_centavos: number;
+  /** com questionamento em aberto, e quantas dessas ainda estão pendentes */
+  questionadas: number;
+  pendentes_questionadas: number;
 };
 
 export type ResumoDasComissoes = {
@@ -21,11 +25,40 @@ export type ResumoDasComissoes = {
   profissionais: ResumoDoProfissional[];
 };
 
-export type MinhasComissoes = Omit<ResumoDoProfissional, "id" | "nome"> & {
+export type MinhasComissoes = Pick<
+  ResumoDoProfissional,
+  "pendentes" | "pendente_centavos" | "pagas" | "pago_centavos"
+> & {
   /** pendentes e pagas do mês corrente, no relógio da loja */
   mes_centavos: number;
   /** o mesmo, só do dia corrente. Falta enquanto o banco não tem a 20261124003464 */
   hoje_centavos?: number;
+};
+
+/** Por que o profissional não concorda. A ordem é a da lista na tela. */
+export const MOTIVOS_DO_QUESTIONAMENTO = {
+  valor: "O valor está errado",
+  percentual: "O percentual está errado",
+  servico: "O serviço está errado",
+  outro: "Outro motivo",
+} as const;
+export type MotivoDoQuestionamento = keyof typeof MOTIVOS_DO_QUESTIONAMENTO;
+
+/** Uma linha do histórico: a pergunta do profissional, a resposta, ou uma correção sem pergunta. */
+export type Questionamento = {
+  id: number;
+  /** "encerrado": a comissão foi cancelada antes da resposta */
+  situacao: "aberto" | "retirado" | "mantida" | "corrigida" | "encerrado";
+  motivo: MotivoDoQuestionamento | null;
+  texto: string | null;
+  aberto_em: string;
+  resposta: string | null;
+  respondido_em: string | null;
+  respondido_por: string | null;
+  antes_centavos: number | null;
+  depois_centavos: number | null;
+  /** o atendimento foi desfeito depois: não vale para o cálculo novo */
+  desfeito: boolean;
 };
 
 export type Comissao = {
@@ -54,7 +87,14 @@ export type Comissao = {
   concluido_em?: string | null;
   /** o atendimento foi concluído sem registro de chegada: informa, não acusa */
   sem_chegada?: boolean;
+  /** diferença de uma comissão corrigida depois de paga: o dia da comissão de origem */
+  diferenca_de: string | null;
+  /** quem pede pode questionar esta agora (só na lista das próprias) */
+  pode_questionar: boolean;
+  questionamentos: Questionamento[];
 };
+
+export type FiltroDeComissoes = "pending" | "paid" | "questioned";
 
 export type CursorDeComissoes = { antes_de: string; antes_id: string };
 export type PaginaDeComissoes = { itens: Comissao[]; proximo: CursorDeComissoes | null };
@@ -95,7 +135,7 @@ export async function definirComissaoEmPacote(loja: string, ligada: boolean): Pr
 export async function lerPaginaDeComissoes(pedido: {
   loja: string;
   profissional?: string;
-  situacao?: "pending" | "paid";
+  situacao?: FiltroDeComissoes;
   cursor?: CursorDeComissoes;
   limite: number;
 }): Promise<PaginaDeComissoes> {
@@ -129,4 +169,69 @@ export async function pagarTodasAsComissoes(
   });
   if (error?.message === "comissoes_mudaram") throw new ComissoesMudaram();
   if (error) throw error;
+}
+
+/** Texto para cada recusa de questionar, manter ou corrigir. */
+const RECUSAS: Record<string, string> = {
+  cancelada: "Esta comissão foi cancelada.",
+  prazo: "Passaram 90 dias: esta comissão não pode mais ser questionada por aqui.",
+  ja_aberto: "Esta comissão já está questionada. Aguarde a resposta.",
+  limite: "Esta comissão já foi respondida duas vezes. Fale com a dona do estabelecimento.",
+  ja_respondido: "Este questionamento já foi respondido ou retirado.",
+  mesmo_valor: "Este já é o valor da comissão.",
+  diferenca_paga: "Esta diferença já foi paga. Use a comissão original, que soma as diferenças.",
+  menor_que_o_pago:
+    "O valor já pago é maior que este. O app não desconta sozinho: mantenha o valor e acerte por fora.",
+};
+
+function conferirResposta(data: unknown) {
+  const { ok, code } = data as { ok: boolean; code?: string };
+  if (!ok) throw new ErroComMensagemPronta(RECUSAS[code ?? ""] ?? "Não foi possível registrar.");
+}
+
+export async function questionarComissao(
+  comissao: string,
+  motivo: MotivoDoQuestionamento,
+  texto: string,
+): Promise<void> {
+  const { data, error } = await supabase.rpc("brizu_questionar_comissao", {
+    _commission_id: comissao,
+    _motivo: motivo,
+    _texto: texto,
+  });
+  if (error) throw error;
+  conferirResposta(data);
+}
+
+export async function retirarQuestionamento(id: number): Promise<void> {
+  const { data, error } = await supabase.rpc("brizu_retirar_questionamento", {
+    _questionamento_id: id,
+  });
+  if (error) throw error;
+  conferirResposta({ ok: data, code: "ja_respondido" });
+}
+
+export async function manterComissao(questionamento: number, resposta: string): Promise<void> {
+  const { data, error } = await supabase.rpc("brizu_manter_comissao", {
+    _questionamento_id: questionamento,
+    _resposta: resposta,
+  });
+  if (error) throw error;
+  conferirResposta(data);
+}
+
+/** Devolve a diferença a pagar quando a comissão já estava paga; senão, o valor dela mudou. */
+export async function corrigirComissao(
+  comissao: string,
+  centavos: number,
+  resposta: string,
+): Promise<number | null> {
+  const { data, error } = await supabase.rpc("brizu_corrigir_comissao", {
+    _commission_id: comissao,
+    _centavos: centavos,
+    _resposta: resposta,
+  });
+  if (error) throw error;
+  conferirResposta(data);
+  return (data as { diferenca_centavos: number | null }).diferenca_centavos;
 }
