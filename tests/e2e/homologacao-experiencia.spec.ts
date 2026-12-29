@@ -166,7 +166,8 @@ async function beaconsDa(page: Page): Promise<string[]> {
 
 /** As leituras que o /agendar faz por POST no Supabase (o resto do POST é gravação). */
 const LEITURAS_POR_POST = [
-  /^\/rest\/v1\/rpc\/(dz23_shop_ready_for_booking|list_public_booking_professionals)$/,
+  // brizu_fila_disponivel: no dia sem horário, só pergunta (boolean, STABLE) se a loja avisa de vaga
+  /^\/rest\/v1\/rpc\/(dz23_shop_ready_for_booking|list_public_booking_professionals|brizu_fila_disponivel)$/,
 ];
 
 for (const tema of TEMAS)
