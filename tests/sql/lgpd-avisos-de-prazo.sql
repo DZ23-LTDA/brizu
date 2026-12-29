@@ -72,15 +72,15 @@ BEGIN
   UPDATE auth.users SET banned_until = now() + interval '1 year' WHERE id = pg_temp.id('bloqueada');
   UPDATE auth.users SET deleted_at = now() WHERE id = pg_temp.id('excluida');
   -- suspenso e com o plano vencido: continua recebendo
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at, suspensa_em)
-  VALUES (pg_temp.id('dona'), 'Prova 3507', 'prova-3507', now() - interval '90 days', now()) RETURNING id INTO v_loja;
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at, suspensa_em)
+  VALUES (ARRAY['barbearia'], pg_temp.id('dona'), 'Prova 3507', 'prova-3507', now() - interval '90 days', now()) RETURNING id INTO v_loja;
   INSERT INTO ids VALUES ('loja', v_loja);
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, pg_temp.id('dona'), 'owner'), (v_loja, pg_temp.id('socia'), 'owner'), (v_loja, pg_temp.id('administracao'), 'admin'),
     (v_loja, pg_temp.id('bloqueada'), 'admin'), (v_loja, pg_temp.id('excluida'), 'admin'), (v_loja, pg_temp.id('gerencia'), 'manager'),
     (v_loja, pg_temp.id('recepcao'), 'reception'), (v_loja, pg_temp.id('profissional'), 'professional'), (v_loja, pg_temp.id('ex_membro'), 'owner');
   DELETE FROM public.shop_members WHERE user_id = pg_temp.id('ex_membro');
-  INSERT INTO public.shops (owner_id, name, slug) VALUES (gen_random_uuid(), 'Prova 3507 B', 'prova-3507-b') RETURNING id INTO v_outra;
+  INSERT INTO public.shops (ramos, owner_id, name, slug) VALUES (ARRAY['barbearia'], gen_random_uuid(), 'Prova 3507 B', 'prova-3507-b') RETURNING id INTO v_outra;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_outra, pg_temp.id('de_fora'), 'admin');
   INSERT INTO public.clients (shop_id, name, phone) VALUES (v_loja, 'SEGREDO', '11977773507') RETURNING id INTO v_id;
   INSERT INTO public.lgpd_pedidos_titular (shop_id, loja_nome, client_id, prazo_em, origem)
@@ -186,8 +186,8 @@ BEGIN
     ('Fica em Manaus', NULL, 1302603),
     ('Sem município', NULL, NULL)) t(nome, escolhido, ibge)
   LOOP
-    INSERT INTO public.shops (owner_id, name, slug, fuso_escolhido, codigo_ibge)
-    VALUES (pg_temp.id('estranho'), r.nome, 'prova-3507-' || md5(r.nome), r.escolhido, r.ibge) RETURNING id INTO v_loja;
+    INSERT INTO public.shops (ramos, owner_id, name, slug, fuso_escolhido, codigo_ibge)
+    VALUES (ARRAY['barbearia'], pg_temp.id('estranho'), r.nome, 'prova-3507-' || md5(r.nome), r.escolhido, r.ibge) RETURNING id INTO v_loja;
     INSERT INTO public.clients (shop_id, name, phone) VALUES (v_loja, 'SEGREDO', '11977773508') RETURNING id INTO v_ficha;
     INSERT INTO public.lgpd_pedidos_titular (shop_id, loja_nome, client_id, prazo_em, origem)
     VALUES (v_loja, r.nome, v_ficha, now() + interval '15 days', 'telefone');

@@ -50,8 +50,8 @@ BEGIN
     INSERT INTO auth.users (id, email) VALUES (v_id, 'prova-3392-' || v_id || '@teste.invalid');
     INSERT INTO ids VALUES (x, v_id);
   END LOOP;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at) VALUES (pg_temp.id('dona'), 'Prova 3392', 'prova-3392', now() + interval '10 days') RETURNING id INTO v_loja;
-  INSERT INTO public.shops (owner_id, name, slug, trial_ends_at) VALUES (gen_random_uuid(), 'Prova 3392 B', 'prova-3392-b', now() + interval '10 days') RETURNING id INTO v_outra;
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at) VALUES (ARRAY['barbearia'], pg_temp.id('dona'), 'Prova 3392', 'prova-3392', now() + interval '10 days') RETURNING id INTO v_loja;
+  INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at) VALUES (ARRAY['barbearia'], gen_random_uuid(), 'Prova 3392 B', 'prova-3392-b', now() + interval '10 days') RETURNING id INTO v_outra;
   INSERT INTO ids VALUES ('loja', v_loja), ('outra', v_outra);
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, pg_temp.id('socia'), 'owner'), (v_loja, pg_temp.id('administracao'), 'admin'), (v_loja, pg_temp.id('gerencia'), 'manager'),

@@ -20,6 +20,8 @@ delete from public.platform_audit_log where target_shop_id = '$LOJA' or actor_id
 delete from public.shop_members where shop_id = '$LOJA';
 delete from private.lgpd_gestao_mudou where shop_id = '$LOJA';
 delete from public.shops where id = '$LOJA';
+-- a troca de dona anota desde quando valem os termos, e a linha fica depois do estabelecimento
+delete from private.brizu_termos_dona_desde where shop_id = '$LOJA';
 delete from public.user_roles where user_id::text like '$U%';
 delete from public.profiles where id::text like '$U%';
 delete from auth.users where id::text like '$U%';
@@ -39,7 +41,7 @@ begin;
 set local session_replication_role = replica;
 insert into auth.users (id, email, email_confirmed_at) select ('$U' || g)::uuid, 'c3515-' || g || '@teste.invalid', now() from generate_series(1, 5) g;
 insert into public.user_roles (user_id, role) values ('${U}1', 'super_admin');
-insert into public.shops (id, owner_id, name, slug) values ('$LOJA', '${U}2', 'Concorrência 3515', 'concorrencia-3515');
+insert into public.shops (ramos, id, owner_id, name, slug) values (ARRAY['barbearia'], '$LOJA', '${U}2', 'Concorrência 3515', 'concorrencia-3515');
 insert into public.shop_members (shop_id, user_id, role) values
   ('$LOJA', '${U}2', 'owner'), ('$LOJA', '${U}3', 'admin'), ('$LOJA', '${U}4', 'reception'), ('$LOJA', '${U}5', 'reception');
 commit;

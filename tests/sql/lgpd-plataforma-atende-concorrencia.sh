@@ -28,6 +28,8 @@ delete from public.clients where shop_id = '$LOJA';
 delete from public.shop_members where shop_id = '$LOJA';
 delete from private.lgpd_gestao_mudou where shop_id = '$LOJA';
 delete from public.shops where id = '$LOJA';
+-- a troca de dona anota desde quando valem os termos, e a linha fica depois do estabelecimento
+delete from private.brizu_termos_dona_desde where shop_id = '$LOJA';
 delete from public.user_roles where user_id::text like '$U%';
 delete from public.profiles where id::text like '$U%';
 delete from auth.users where id::text like '$U%';
@@ -50,7 +52,7 @@ update auth.users set banned_until = now() - interval '10 days' + interval '8760
 insert into public.platform_audit_log (action, actor_id, target_user_id, created_at, metadata)
 select 'user.banned', '${U}1', id, now() - interval '10 days', '{"duration": "8760h"}' from auth.users where id in ('${U}2', '${U}5');
 insert into public.user_roles (user_id, role) values ('${U}1', 'super_admin');
-insert into public.shops (id, owner_id, name, slug) values ('$LOJA', '${U}2', 'Concorrência 3480', 'concorrencia-3480');
+insert into public.shops (ramos, id, owner_id, name, slug) values (ARRAY['barbearia'], '$LOJA', '${U}2', 'Concorrência 3480', 'concorrencia-3480');
 insert into public.shop_members (shop_id, user_id, role) values ('$LOJA', '${U}2', 'owner'), ('$LOJA', '${U}3', 'professional'), ('$LOJA', '${U}5', 'admin');
 insert into private.lgpd_gestao_mudou values ('$LOJA', now() - interval '20 days');
 insert into public.clients (id, shop_id, name, phone) values ('$FICHA', '$LOJA', 'Cliente', '11973348000');

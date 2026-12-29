@@ -64,10 +64,10 @@ BEGIN
   INSERT INTO auth.users (id, email, email_confirmed_at)
   SELECT i.id, 'prova-3515-' || i.nome || '@teste.invalid', now() FROM ids i WHERE i.nome NOT LIKE 'loja%' AND i.nome <> 'ficha';
   INSERT INTO public.user_roles (user_id, role) VALUES (pg_temp.id('plataforma'), 'super_admin');
-  INSERT INTO public.shops (id, owner_id, name, slug, claim_status) VALUES
-    (pg_temp.id('loja'), pg_temp.id('dona'), 'Prova 3515', 'prova-3515-a', 'claimed'),
-    (pg_temp.id('loja_posse'), pg_temp.id('importador'), 'Prova 3515', 'prova-3515-b', 'invited'),
-    (pg_temp.id('loja_fim'), pg_temp.id('estranho'), 'Prova 3515', 'prova-3515-c', 'claimed');
+  INSERT INTO public.shops (ramos, id, owner_id, name, slug, claim_status) VALUES
+    (ARRAY['barbearia'], pg_temp.id('loja'), pg_temp.id('dona'), 'Prova 3515', 'prova-3515-a', 'claimed'),
+    (ARRAY['barbearia'], pg_temp.id('loja_posse'), pg_temp.id('importador'), 'Prova 3515', 'prova-3515-b', 'invited'),
+    (ARRAY['barbearia'], pg_temp.id('loja_fim'), pg_temp.id('estranho'), 'Prova 3515', 'prova-3515-c', 'claimed');
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (pg_temp.id('loja'), pg_temp.id('dona'), 'owner'), (pg_temp.id('loja'), pg_temp.id('socia'), 'owner'), (pg_temp.id('loja'), pg_temp.id('admin'), 'admin'),
     (pg_temp.id('loja'), pg_temp.id('gerente'), 'manager'), (pg_temp.id('loja'), pg_temp.id('recepcao'), 'reception'),
@@ -92,7 +92,7 @@ INSERT INTO passos VALUES
  (4, 'aceita o convite da ficha', NULL, format('SELECT public.brizu_aceitar_convite_de_equipe(''h-3515-caio'', %L) ->> ''ok''', pg_temp.id('caio')), 'true', 'equipe.entrou caio>caio {"papel": "professional"}'),
  (5, 'a dona solta a conta da ficha', NULL, format('SELECT public.revogar_acesso_do_profissional(%L, %L, %L, %L) ->> ''removeu_membro''', pg_temp.id('loja'), pg_temp.id('ficha'), pg_temp.id('caio'), pg_temp.id('dona')),
   'true', 'equipe.saiu dona>caio {"papel": "professional"}'),
- (6, 'assume por convite de posse', NULL, format('SELECT ok FROM public.redeem_shop_claim_invite(''posse-3515'', %L)', pg_temp.id('bia')), 'true', 'equipe.entrou bia>bia {"papel": "owner"} | equipe.posse_passou bia>bia antes=importador'),
+ (6, 'assume por convite de posse', NULL, format('SELECT ok FROM public.redeem_shop_claim_invite(''posse-3515'', %L, ARRAY[''barbearia''])', pg_temp.id('bia')), 'true', 'equipe.entrou bia>bia {"papel": "owner"} | equipe.posse_passou bia>bia antes=importador'),
  (7, 'papel mudado sem ninguém informado', NULL, format('UPDATE public.shop_members SET role = ''manager'' WHERE shop_id = %L AND user_id = %L RETURNING role', pg_temp.id('loja'), pg_temp.id('ana')),
   'manager', 'equipe.papel_mudou ->ana {"de": "reception", "para": "manager"}'),
  (8, 'gravação que não muda nada', NULL, format('UPDATE public.shop_members SET role = role WHERE shop_id = %L AND user_id = %L RETURNING role', pg_temp.id('loja'), pg_temp.id('ana')), 'manager', 'nada'),
@@ -152,8 +152,8 @@ DECLARE x text; v_antes text := pg_temp.estado();
 BEGIN
   FOREACH x IN ARRAY ARRAY['ana', 'socia', 'admin', 'gerente', 'recepcao', 'pedro', 'cliente', 'estranho', 'plataforma'] LOOP
     PERFORM pg_temp.igual(x || ' grava', left(pg_temp.como(x, format('INSERT INTO public.platform_audit_log (action, target_shop_id) VALUES (''equipe.saiu'', %L) RETURNING 1', pg_temp.id('loja'))), 10), 'ERRO:42501');
-    PERFORM pg_temp.igual(x || ' altera', pg_temp.como(x, 'WITH u AS (UPDATE public.platform_audit_log SET actor_id = NULL RETURNING 1) SELECT count(*) FROM u'), '0');
-    PERFORM pg_temp.igual(x || ' apaga', pg_temp.como(x, 'WITH d AS (DELETE FROM public.platform_audit_log RETURNING 1) SELECT count(*) FROM d'), '0');
+    PERFORM pg_temp.igual(x || ' altera', pg_temp.como(x, 'WITH u AS (UPDATE public.platform_audit_log SET actor_id = NULL RETURNING 1) SELECT count(*) FROM u'), 'ERRO:42501:permission denied for table platform_audit_log');
+    PERFORM pg_temp.igual(x || ' apaga', pg_temp.como(x, 'WITH d AS (DELETE FROM public.platform_audit_log RETURNING 1) SELECT count(*) FROM d'), 'ERRO:42501:permission denied for table platform_audit_log');
   END LOOP;
   PERFORM pg_temp.igual('nada mudou pela API', pg_temp.estado(), v_antes);
 END $$;

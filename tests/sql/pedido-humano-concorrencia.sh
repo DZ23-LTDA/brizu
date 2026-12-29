@@ -79,11 +79,13 @@ APAGAR_MARCADOR="delete from public.platform_notifications
   delete from public.whatsapp_messages where conversation_id in
     (select id from public.whatsapp_conversations where shop_id in ($LOJAS_MARCADAS));
   delete from public.whatsapp_conversations where shop_id in ($LOJAS_MARCADAS);
+  delete from public.platform_audit_log where target_user_id in ($DONAS_MARCADAS);
   delete from public.shops where id in ($LOJAS_MARCADAS);
   delete from auth.users where id in ($DONAS_MARCADAS)
     and not exists (select 1 from public.shops s where s.owner_id = auth.users.id);"
 CONTAR_MARCADOR="select (select count(*) from ($LOJAS_MARCADAS) l)
   + (select count(*) from ($DONAS_MARCADAS) d)
+  + (select count(*) from public.platform_audit_log where target_user_id in ($DONAS_MARCADAS))
   + (select count(*) from public.platform_notifications where kind = 'whatsapp.human_handoff'
        and (source_shop_id in ($LOJAS_MARCADAS)
             or (metadata->>'prova' = '$MARCA_PROVA' and source_shop_id is null
@@ -148,10 +150,13 @@ limpar() {
          where kind='whatsapp.human_handoff' and source_shop_id = (select id from public.shops where slug='$SLUG' and owner_id='$DONO');
         delete from public.whatsapp_messages where conversation_id='$CONV';
         delete from public.whatsapp_conversations where id='$CONV';
+        -- criar o estabelecimento anota a entrada da dona na equipe, e a anotação fica depois dele
+        delete from public.platform_audit_log where target_user_id='$DONO';
         delete from public.shops where slug='$SLUG' and owner_id='$DONO';
         delete from auth.users where id='$DONO' and email='$SLUG@teste.invalid';" \
         "select (select count(*) from public.shops where slug='$SLUG' and owner_id='$DONO')
           + (select count(*) from auth.users where id='$DONO' and email='$SLUG@teste.invalid')
+          + (select count(*) from public.platform_audit_log where target_user_id='$DONO')
           + (select count(*) from public.platform_notifications where kind='whatsapp.human_handoff' and metadata->>'conversation_id' in ('$CONV','$CONV2'))
           + (select count(*) from public.whatsapp_conversations where id='$CONV')
           + (select count(*) from public.whatsapp_messages where conversation_id='$CONV')

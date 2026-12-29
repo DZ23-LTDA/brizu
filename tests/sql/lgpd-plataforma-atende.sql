@@ -69,7 +69,7 @@ BEGIN
     INSERT INTO ids VALUES (x, v_id);
   END LOOP;
   INSERT INTO public.user_roles (user_id, role) VALUES (pg_temp.id('plataforma'), 'super_admin');
-  INSERT INTO public.shops (owner_id, name, slug) VALUES (pg_temp.id('dona'), 'Prova 3480', 'prova-3480') RETURNING id INTO v_id;
+  INSERT INTO public.shops (ramos, owner_id, name, slug) VALUES (ARRAY['barbearia'], pg_temp.id('dona'), 'Prova 3480', 'prova-3480') RETURNING id INTO v_id;
   INSERT INTO ids VALUES ('loja', v_id);
   -- com os gatilhos desligados nesta carga, a data entra à mão: a gestão não muda há 20 dias
   INSERT INTO private.lgpd_gestao_mudou VALUES (v_id, now() - interval '20 days');
@@ -361,7 +361,7 @@ BEGIN
   UPDATE private.lgpd_gestao_mudou SET mudou_em = now() + interval '1 day' WHERE shop_id = pg_temp.id('loja');
   DELETE FROM public.shop_members WHERE shop_id = pg_temp.id('loja') AND user_id = pg_temp.id('gerencia');
   PERFORM pg_temp.confere((SELECT mudou_em = now() + interval '1 day' FROM private.lgpd_gestao_mudou WHERE shop_id = pg_temp.id('loja')), 'a data andou para trás');
-  INSERT INTO public.shops (owner_id, name, slug) VALUES (pg_temp.id('socia'), 'Prova 3480 b', 'prova-3480-b') RETURNING id INTO v_loja;
+  INSERT INTO public.shops (ramos, owner_id, name, slug) VALUES (ARRAY['barbearia'], pg_temp.id('socia'), 'Prova 3480 b', 'prova-3480-b') RETURNING id INTO v_loja;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja, pg_temp.id('socia'), 'owner'), (v_loja, pg_temp.id('estranho'), 'manager')
   ON CONFLICT DO NOTHING;
   PERFORM pg_temp.confere((SELECT mudou_em BETWEEN now() AND clock_timestamp() FROM private.lgpd_gestao_mudou WHERE shop_id = v_loja), 'estabelecimento novo ficou sem data');

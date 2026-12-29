@@ -47,13 +47,13 @@ BEGIN
   INSERT INTO auth.users (id, email, email_confirmed_at, raw_user_meta_data)
   SELECT i.id, 'prova-3523-' || i.nome || '@teste.invalid', now(), CASE i.nome WHEN 'do_cadastro' THEN '{"full_name": "  Nome do cadastro "}'::jsonb ELSE '{}'::jsonb END
     FROM ids i WHERE i.nome NOT IN ('loja', 'fora', 'vazia', 'apagada');
-  INSERT INTO public.profiles (id, full_name) SELECT i.id, initcap(i.nome) FROM ids i
+  INSERT INTO public.profiles (id, full_name) SELECT i.id, initcap(replace(i.nome, '_', ' ')) FROM ids i
    WHERE i.nome NOT IN ('loja', 'fora', 'vazia', 'apagada', 'sem_nome', 'do_cadastro') ON CONFLICT (id) DO UPDATE SET full_name = excluded.full_name;
   INSERT INTO public.user_roles (user_id, role) VALUES (pg_temp.id('plataforma'), 'super_admin');
-  INSERT INTO public.shops (id, owner_id, name, slug, created_at) VALUES
-    (pg_temp.id('loja'), pg_temp.id('dona'), 'Prova 3523', 'prova-3523-a', now() - interval '1 year'),
-    (pg_temp.id('fora'), pg_temp.id('dona_de_fora'), 'Prova 3523', 'prova-3523-b', now() - interval '1 year'),
-    (pg_temp.id('vazia'), pg_temp.id('dona'), 'Prova 3523', 'prova-3523-c', now() + interval '1 day');
+  INSERT INTO public.shops (ramos, id, owner_id, name, slug, created_at) VALUES
+    (ARRAY['barbearia'], pg_temp.id('loja'), pg_temp.id('dona'), 'Prova 3523', 'prova-3523-a', now() - interval '1 year'),
+    (ARRAY['barbearia'], pg_temp.id('fora'), pg_temp.id('dona_de_fora'), 'Prova 3523', 'prova-3523-b', now() - interval '1 year'),
+    (ARRAY['barbearia'], pg_temp.id('vazia'), pg_temp.id('dona'), 'Prova 3523', 'prova-3523-c', now() + interval '1 day');
   -- a dona fica fora da equipe de propósito: a posse sozinha já dá a leitura
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (pg_temp.id('loja'), pg_temp.id('socia'), 'owner'), (pg_temp.id('loja'), pg_temp.id('admin'), 'admin'), (pg_temp.id('loja'), pg_temp.id('gerente'), 'manager'),
@@ -77,7 +77,7 @@ DECLARE r jsonb := pg_temp.ler(pg_temp.id('dona'), pg_temp.id('loja'));
 BEGIN
   PERFORM pg_temp.igual('linhas', pg_temp.linhas(r),
     'entrou Nome do cadastro >admin por=<brizu> | saiu <conta_excluida> reception> por=<exclusao> | entrou <sem_nome> >professional por=<sem_autor>'
-    || ' | saiu Ex_Membro manager> por=Socia | papel_mudou Ex_Membro reception> >manager por=Dona | entrou Ex_Membro >reception por=<propria>');
+    || ' | saiu Ex Membro manager> por=Socia | papel_mudou Ex Membro reception> >manager por=Dona | entrou Ex Membro >reception por=<propria>');
   PERFORM pg_temp.igual('página única', r ->> 'proximo', NULL);
   PERFORM pg_temp.igual('só os campos escolhidos', (SELECT string_agg(DISTINCT k, ',' ORDER BY k) FROM jsonb_array_elements(r -> 'itens') i, jsonb_object_keys(i) k),
     'acao,de,dona_anterior,id,para,pessoa,por,quando');
@@ -94,7 +94,7 @@ BEGIN
   END LOOP;
   PERFORM pg_temp.igual('não existe', pg_temp.ler(pg_temp.id('dona'), gen_random_uuid()) ->> 'erro', '42501:sem_permissao_na_loja');
   PERFORM pg_temp.igual('sem estabelecimento', pg_temp.ler(pg_temp.id('dona'), NULL) ->> 'erro', '42501:sem_permissao_na_loja');
-  PERFORM pg_temp.igual('a de fora só vê o dela', pg_temp.linhas(pg_temp.ler(pg_temp.id('dona_de_fora'), pg_temp.id('fora'))), 'saiu Estranho manager> por=Dona_De_Fora');
+  PERFORM pg_temp.igual('a de fora só vê o dela', pg_temp.linhas(pg_temp.ler(pg_temp.id('dona_de_fora'), pg_temp.id('fora'))), 'saiu Estranho manager> por=Dona De Fora');
   FOREACH x IN ARRAY ARRAY['anon', 'authenticated'] LOOP
     PERFORM pg_temp.igual(x || ' executa', concat_ws(' ', has_function_privilege(x, 'public.brizu_historico_da_equipe(uuid,uuid,timestamptz,uuid)', 'EXECUTE'),
       has_function_privilege(x, 'private.brizu_quem_no_historico(uuid,uuid)', 'EXECUTE')), 'f f');
