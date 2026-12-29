@@ -123,6 +123,17 @@ const VOLATEIS = new Set([
   // só a limpeza diária da Sofia grava aqui (pg_cron, 03:30 UTC): no banco novo do
   // CI a primeira passagem cria 14 linhas e reprovava o roteiro que estivesse rodando
   "private.brizu_limpeza_sofia_resultado",
+  // registros permanentes gravados como efeito correto dos fluxos exercitados,
+  // nunca apagados em produção, então uma linha a mais não é sobra de limpeza:
+  //  - platform_audit_log: rastro do suporte (gatilho que só dispara dentro de
+  //    uma sessão de suporte, 20261124003596) + ações da plataforma; INSERT/
+  //    UPDATE/DELETE/TRUNCATE revogados, logo é impossível limpar por roteiro.
+  //  - lgpd_gestao_mudou: registro LGPD de troca de gestão (20261124003480), mantido.
+  //  - brizu_conta_mudou_de_maos: marca de que a conta trocou de mãos
+  //    (20261124003593, janela de segurança do login), nunca apagada.
+  "public.platform_audit_log",
+  "private.lgpd_gestao_mudou",
+  "private.brizu_conta_mudou_de_maos",
 ]);
 
 /**

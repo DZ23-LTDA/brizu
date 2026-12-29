@@ -22,6 +22,7 @@ delete from public.clients where id = '$FICHA';
 delete from public.shop_members where shop_id = '$LOJA';
 delete from private.brizu_prontidao_loja where shop_id = '$LOJA';
 delete from private.brizu_termos_dona_desde where shop_id = '$LOJA';
+delete from private.brizu_testes_gratis where estabelecimento = '$LOJA';
 delete from public.shops where id = '$LOJA';
 delete from public.user_roles where user_id in ($CONTAS);
 delete from public.profiles where id in ($CONTAS);
