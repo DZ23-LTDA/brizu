@@ -1,6 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
-import { ComissoesMudaram } from "@/lib/financeiro/comissoes";
 
 /**
  * Adiantamento: comissão paga antes ao profissional (migração 20261124003547). Não é despesa. O banco decide quem vê, quem dá e
@@ -113,7 +112,7 @@ export async function lerAdiantamentosDoCaixa(sessao: string) {
     _session_id: sessao,
   });
   if (error) throw error;
-  return data as unknown as { saiu_cents: number; voltou_cents: number };
+  return data as unknown as { saiu_cents: number; voltou_cents: number; comissoes_cents: number };
 }
 
 const RECUSAS: Record<string, string> = {
@@ -201,67 +200,4 @@ export function encerrarAdiantamento(
     }),
     "Não foi possível confirmar. Confira a lista antes de tentar de novo: nada é registrado duas vezes.",
   );
-}
-
-/** O pagamento como a tela o mostrou. Se a conta mudou no banco, nada é pago. */
-export type PagamentoComAdiantamento = {
-  profissional: string;
-  nome: string;
-  quantidade: number;
-  total: number;
-  saldo: number;
-  /** questionadas e com dinheiro devolvido, já em frase */
-  avisos?: string;
-} & ({ ate: string } | { comissoes: string[] });
-
-function pedirPagamento(loja: string, p: PagamentoComAdiantamento, desconto: number) {
-  return supabase.rpc("brizu_pagar_comissoes_com_adiantamento", {
-    _shop_id: loja,
-    _profissional_id: p.profissional,
-    _quantidade: p.quantidade,
-    _total_cents: p.total,
-    _saldo_cents: p.saldo,
-    _desconto_cents: desconto,
-    ...("ate" in p ? { _ate: p.ate } : { _comissoes: p.comissoes }),
-  });
-}
-
-/** Alguém deu um adiantamento depois de a tela ler que não havia nenhum: nada foi pago. */
-export class AdiantamentoNovo extends Error {
-  constructor() {
-    super(
-      "Há um adiantamento novo e nada foi pago. A lista foi atualizada: pague de novo para descontar.",
-    );
-  }
-}
-
-/** Paga a quem não tem adiantamento em aberto. O banco confere: adiantamento dado nesse meio-tempo recusa com `AdiantamentoNovo`. */
-export async function pagarSemAdiantamento(
-  loja: string,
-  p: Omit<PagamentoComAdiantamento, "saldo"> & ({ ate: string } | { comissoes: string[] }),
-): Promise<void> {
-  const { error } = await pedirPagamento(loja, { ...p, saldo: 0 }, 0);
-  if (error?.message === "adiantamento_mudou") throw new AdiantamentoNovo();
-  if (error?.message === "comissoes_mudaram") throw new ComissoesMudaram();
-  if (error) throw error;
-}
-
-/** A frase da recusa, ou nulo quando pagou. */
-export async function pagarComissoesComAdiantamento(
-  loja: string,
-  p: PagamentoComAdiantamento,
-  desconto: number,
-): Promise<string | null> {
-  const falhou =
-    "Não foi possível confirmar o pagamento. Confira a lista antes de tentar de novo: nada é pago duas vezes.";
-  try {
-    const { error } = await pedirPagamento(loja, p, desconto);
-    if (!error) return null;
-    if (error.message === "adiantamento_mudou" || error.message === "comissoes_mudaram") {
-      return "A conta mudou e nada foi pago agora. A lista foi atualizada: confira e tente de novo.";
-    }
-    return mensagemDeErroParaTela(error, falhou);
-  } catch {
-    return falhou;
-  }
 }

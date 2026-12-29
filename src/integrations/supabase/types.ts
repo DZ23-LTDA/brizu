@@ -18386,6 +18386,22 @@ export type Database = {
         Args: { _hash: string; _starts_at: string }
         Returns: string
       }
+      brizu_comissoes_pagas: { Args: { _shop_id: string }; Returns: Json }
+      brizu_pagar_comissoes: {
+        Args: {
+          _ate?: string
+          _chave: string
+          _comissoes?: string[]
+          _desconto_cents: number
+          _forma?: string
+          _profissional_id: string
+          _quantidade: number
+          _saldo_cents?: number
+          _shop_id: string
+          _total_cents: number
+        }
+        Returns: Json
+      }
       brizu_pagar_comissoes_com_adiantamento: {
         Args: {
           _ate?: string

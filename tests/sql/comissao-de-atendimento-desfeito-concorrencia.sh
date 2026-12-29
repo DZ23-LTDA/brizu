@@ -1,5 +1,5 @@
 #!/bin/sh
-# Concorrência REAL da comissão de atendimento desfeito (migração 20261124003532), com duas conexões:
+# Concorrência REAL da comissão de atendimento desfeito (migração 20261124003532; pagar é a 003555), com duas conexões:
 #   1. pagar segura; desfazer ESPERA e marca a paga em vez de cancelar;
 #   2. desfazer segura; pagar ESPERA e é recusado: a comissão foi cancelada;
 #   3. corrigir uma paga, com diferença por pagar, segura; desfazer ESPERA, sem impasse, e a diferença nova sai junto.
@@ -145,7 +145,8 @@ SQL
 [ "$R" = "montado" ] || { echo "FALHOU: não montei a loja da prova ('$R')"; exit 1; }
 SERVIDOR="SELECT set_config('request.jwt.claims','{\"role\":\"service_role\"}',false) \\g /dev/null"
 COMO_DONA="SET ROLE authenticated; SELECT set_config('request.jwt.claims','{\"role\":\"authenticated\",\"sub\":\"$DONA\"}',false) \\g /dev/null"
-pagar() { echo "SELECT p.status FROM public.dz23_pay_commissions(ARRAY['$1']::uuid[]) p"; }
+# a comissão de cada atendimento é de R$ 20
+pagar() { echo "SELECT public.brizu_pagar_comissoes('$LOJA', '$F1', 1, 2000, 0, gen_random_uuid(), 0, 'pix', NULL, ARRAY['$1']::uuid[]) ->> 'ok'"; }
 desfazer() { echo "WITH u AS (UPDATE public.appointments SET status = 'confirmed' WHERE id = '$1' RETURNING 1) SELECT count(*)::text FROM u"; }
 # "situação valor motivo marcada", a comissão e as diferenças
 comissoes() { $DB -c "select string_agg(concat_ws(' ', status, trim_scale(amount), motivo_do_cancelamento, case when desfeita_em is not null then 'marcada' end), ', ' order by amount)
@@ -157,14 +158,14 @@ comissoes() { $DB -c "select string_agg(concat_ws(' ', status, trim_scale(amount
 segurar "$COMO_DONA" "($(pagar "$C1"))"
 NO_MEIO_EXIGE_SUCESSO=1 no_meio "$SERVIDOR" "$(desfazer "$A1");" "pagar e desfazer"
 V=$(comissoes "$A1" "$C1")
-[ "$RA $R $V" = "paid 1 paid 20 marcada" ] || { echo "FALHOU (pagar e desfazer): veio '$RA', '$R' e '$V'"; exit 1; }
+[ "$RA $R $V" = "true 1 paid 20 marcada" ] || { echo "FALHOU (pagar e desfazer): veio '$RA', '$R' e '$V'"; exit 1; }
 echo "  ok: pagar e desfazer (desfazer esperou ${ESPEROU} ms; a paga ficou paga e marcada)"
 
 # ── 2. desfazer segura; pagar espera e é recusado ─────────────────────────────
 segurar "$SERVIDOR" "$(desfazer "$A2")" instrucao
 NO_MEIO_EXIGE_SUCESSO=0 no_meio "$COMO_DONA" "$(pagar "$C2");" "desfazer e pagar"
 V=$(comissoes "$A2" "$C2")
-[ "$RCB" != "0" ] && printf '%s\n' "$TUDO" | grep -q 'canceled commission cannot be paid' \
+[ "$RCB" != "0" ] && printf '%s\n' "$TUDO" | grep -q 'ERROR:  comissoes_mudaram' \
   || { echo "FALHOU (desfazer e pagar): o pagamento devia ser recusado, veio '$R'"; exit 1; }
 [ "$V" = "canceled 20 atendimento_desfeito" ] || { echo "FALHOU (desfazer e pagar): veio '$V'"; exit 1; }
 echo "  ok: desfazer e pagar (pagar esperou ${ESPEROU} ms e foi recusado)"

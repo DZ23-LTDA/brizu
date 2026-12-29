@@ -188,8 +188,8 @@ BEGIN
   UPDATE public.customer_payment_refunds SET status = 'FAILED' WHERE payment_id = v_pag;
   PERFORM pg_temp.igual('4) devolução que falhou não impede', pg_temp.ver('dona', 'a_caminho') ->> 'ok', 'true');
 
-  PERFORM pg_temp.igual('4) pagar', pg_temp.como('dona', format('SELECT p.status FROM public.dz23_pay_commissions(ARRAY[%L]::uuid[]) p',
-    (SELECT id FROM public.commissions WHERE appointment_id = pg_temp.id('a_paga')))), 'paid');
+  PERFORM pg_temp.igual('4) pagar', pg_temp.como('dona', format('SELECT public.brizu_pagar_comissoes(c.shop_id, c.professional_id, 1, round(c.amount * 100)::bigint, 0,
+    gen_random_uuid(), 0, ''pix'', NULL, ARRAY[c.id]) ->> ''ok'' FROM public.commissions c WHERE c.appointment_id = %L', pg_temp.id('a_paga'))), 'true');
   PERFORM pg_temp.recusa('dona', 'a_paga', 'COMISSAO_PAGA');
   PERFORM pg_temp.recusa('manager', 'a_paga', 'FALE_COM_A_DONA');
 

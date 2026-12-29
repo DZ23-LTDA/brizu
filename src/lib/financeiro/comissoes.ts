@@ -1,5 +1,5 @@
 /**
- * Comissões lidas e pagas por rotinas do banco (R63, migração 20261124003146). Nenhuma tela soma
+ * Comissões lidas por rotinas do banco (R63, migração 20261124003146). Nenhuma tela soma
  * linhas: a API corta qualquer lista em 1.000, e o total saía menor sem aviso.
  */
 import { supabase } from "@/integrations/supabase/client";
@@ -157,26 +157,6 @@ export async function lerPaginaDeComissoes(pedido: {
   });
   if (error) throw error;
   return data as unknown as PaginaDeComissoes;
-}
-
-/** A conta que a dona confirmou não é mais a do banco: nada foi pago. */
-export class ComissoesMudaram extends Error {}
-
-/** Paga todas as pendentes do profissional que estavam no resumo, ou nenhuma. */
-export async function pagarTodasAsComissoes(
-  loja: string,
-  ate: string,
-  { id, pendentes, pendente_centavos }: ResumoDoProfissional,
-): Promise<void> {
-  const { error } = await supabase.rpc("brizu_comissoes_pagar_todas", {
-    _shop_id: loja,
-    _professional_id: id,
-    _ate: ate,
-    _quantidade: pendentes,
-    _total_centavos: pendente_centavos,
-  });
-  if (error?.message === "comissoes_mudaram") throw new ComissoesMudaram();
-  if (error) throw error;
 }
 
 /** Texto para cada recusa de questionar, manter ou corrigir. */

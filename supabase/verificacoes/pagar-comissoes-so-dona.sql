@@ -82,6 +82,9 @@ INSERT INTO public.commissions (id, shop_id, professional_id, amount, status, pa
   ('00000000-0000-4000-8000-0000000179c5', '00000000-0000-4000-8000-0000000179a2', '00000000-0000-4000-8000-0000000179b2', 50, 'pending', NULL),
   ('00000000-0000-4000-8000-0000000179c6', '00000000-0000-4000-8000-0000000179a3', '00000000-0000-4000-8000-0000000179b3', 60, 'pending', NULL);
 
+-- desde a 20261124003555 ela só roda por dentro de brizu_pagar_comissoes. Aqui ganha permissão, até o ROLLBACK, para provar as regras dela
+GRANT EXECUTE ON FUNCTION private.dz23_pay_commissions(uuid[]) TO authenticated;
+
 -- sessão como a da API
 SET SESSION AUTHORIZATION authenticator;
 SET LOCAL ROLE authenticated;
@@ -91,47 +94,47 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims',
   '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000179e2"}', true);
 SELECT pg_temp.deve_recusar(
-  $q$SELECT * FROM public.dz23_pay_commissions(ARRAY['00000000-0000-4000-8000-0000000179c1']::uuid[])$q$);
+  $q$SELECT * FROM private.dz23_pay_commissions(ARRAY['00000000-0000-4000-8000-0000000179c1']::uuid[])$q$);
 -- gerente da própria A (pagar comissão é da dona, como na RLS de commissions)
 SELECT set_config('request.jwt.claims',
   '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000179e3"}', true);
 SELECT pg_temp.deve_recusar(
-  $q$SELECT * FROM public.dz23_pay_commissions(ARRAY['00000000-0000-4000-8000-0000000179c1']::uuid[])$q$);
+  $q$SELECT * FROM private.dz23_pay_commissions(ARRAY['00000000-0000-4000-8000-0000000179c1']::uuid[])$q$);
 -- super_admin da plataforma, sem vínculo com a loja
 SELECT set_config('request.jwt.claims',
   '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000179e4"}', true);
 SELECT pg_temp.deve_recusar(
-  $q$SELECT * FROM public.dz23_pay_commissions(ARRAY['00000000-0000-4000-8000-0000000179c1']::uuid[])$q$);
+  $q$SELECT * FROM private.dz23_pay_commissions(ARRAY['00000000-0000-4000-8000-0000000179c1']::uuid[])$q$);
 SELECT pg_temp.deve_recusar(
-  $q$SELECT * FROM public.dz23_pay_commissions(ARRAY['00000000-0000-4000-8000-0000000179c5']::uuid[])$q$);
+  $q$SELECT * FROM private.dz23_pay_commissions(ARRAY['00000000-0000-4000-8000-0000000179c5']::uuid[])$q$);
 -- usuário sem vínculo
 SELECT set_config('request.jwt.claims',
   '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000179e5"}', true);
 SELECT pg_temp.deve_recusar(
-  $q$SELECT * FROM public.dz23_pay_commissions(ARRAY['00000000-0000-4000-8000-0000000179c1']::uuid[])$q$);
+  $q$SELECT * FROM private.dz23_pay_commissions(ARRAY['00000000-0000-4000-8000-0000000179c1']::uuid[])$q$);
 
 -- 2) dona da A e da C: misturar as duas lojas numa chamada recusa tudo;
 --    id de outra dona no meio (c5) também; id que não existe também
 SELECT set_config('request.jwt.claims',
   '{"role":"authenticated","sub":"00000000-0000-4000-8000-0000000179e1"}', true);
 SELECT pg_temp.deve_recusar(
-  $q$SELECT * FROM public.dz23_pay_commissions(ARRAY['00000000-0000-4000-8000-0000000179c1','00000000-0000-4000-8000-0000000179c6']::uuid[])$q$);
+  $q$SELECT * FROM private.dz23_pay_commissions(ARRAY['00000000-0000-4000-8000-0000000179c1','00000000-0000-4000-8000-0000000179c6']::uuid[])$q$);
 SELECT pg_temp.deve_recusar(
-  $q$SELECT * FROM public.dz23_pay_commissions(ARRAY['00000000-0000-4000-8000-0000000179c1','00000000-0000-4000-8000-0000000179c5']::uuid[])$q$);
+  $q$SELECT * FROM private.dz23_pay_commissions(ARRAY['00000000-0000-4000-8000-0000000179c1','00000000-0000-4000-8000-0000000179c5']::uuid[])$q$);
 SELECT pg_temp.deve_recusar(
-  $q$SELECT * FROM public.dz23_pay_commissions(ARRAY['00000000-0000-4000-8000-0000000179c1','00000000-0000-4000-8000-00000000dead']::uuid[])$q$);
+  $q$SELECT * FROM private.dz23_pay_commissions(ARRAY['00000000-0000-4000-8000-0000000179c1','00000000-0000-4000-8000-00000000dead']::uuid[])$q$);
 -- cancelada no meio: recusa tudo
 SELECT pg_temp.deve_falhar(
-  $q$SELECT * FROM public.dz23_pay_commissions(ARRAY['00000000-0000-4000-8000-0000000179c1','00000000-0000-4000-8000-0000000179c4']::uuid[])$q$, '22023');
+  $q$SELECT * FROM private.dz23_pay_commissions(ARRAY['00000000-0000-4000-8000-0000000179c1','00000000-0000-4000-8000-0000000179c4']::uuid[])$q$, '22023');
 -- lista vazia
 SELECT pg_temp.deve_falhar(
-  $q$SELECT * FROM public.dz23_pay_commissions(ARRAY[]::uuid[])$q$, '22023');
+  $q$SELECT * FROM private.dz23_pay_commissions(ARRAY[]::uuid[])$q$, '22023');
 
 -- 3) caso feliz: a dona da A paga c1, c2 e c3 (c3 já paga mantém o paid_at)
 DO $feliz$
 DECLARE n int; preservado timestamptz;
 BEGIN
-  SELECT count(*) INTO n FROM public.dz23_pay_commissions(ARRAY[
+  SELECT count(*) INTO n FROM private.dz23_pay_commissions(ARRAY[
     '00000000-0000-4000-8000-0000000179c1','00000000-0000-4000-8000-0000000179c2',
     '00000000-0000-4000-8000-0000000179c3']::uuid[]) r WHERE r.status = 'paid';
   IF n <> 3 THEN RAISE EXCEPTION 'FALHOU: dona pagou % (esperado 3)', n; END IF;
@@ -147,7 +150,7 @@ END $feliz$;
 RESET ROLE;
 SET LOCAL ROLE anon;
 SELECT pg_temp.deve_falhar(
-  $q$SELECT * FROM public.dz23_pay_commissions(ARRAY['00000000-0000-4000-8000-0000000179c5']::uuid[])$q$, '42501');
+  $q$SELECT * FROM private.dz23_pay_commissions(ARRAY['00000000-0000-4000-8000-0000000179c5']::uuid[])$q$, '42501');
 
 -- 5) estado final (como o dono do banco): só c1 e c2 mudaram; B e C seguem pendentes,
 --    a cancelada segue cancelada

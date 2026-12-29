@@ -66,11 +66,11 @@ CREATE FUNCTION pg_temp.comissao(_prof text, _reais numeric) RETURNS uuid LANGUA
   INSERT INTO public.commissions (shop_id, professional_id, amount, status, created_at)
   VALUES (pg_temp.id('loja'), pg_temp.id(_prof), _reais, 'pending', now() - interval '1 hour') RETURNING id
 $f$;
--- pagas:total:desconto:a entregar
+-- resposta:a entregar. A forma é Pix quando sobra o que entregar
 CREATE FUNCTION pg_temp.paga(_quem text, _prof text, _qtd integer, _total integer, _saldo integer, _desconto integer, _ids uuid[] DEFAULT NULL) RETURNS text LANGUAGE sql AS $f$
-  SELECT pg_temp.tenta(_quem, format('SELECT concat_ws('':'', r->>''pagas'', r->>''total_cents'', r->>''desconto_cents'', r->>''a_entregar_cents'')
-    FROM public.brizu_pagar_comissoes_com_adiantamento(%L, %L, %L, %L, %L, %L, %L, %L) AS r',
-    pg_temp.id('loja'), pg_temp.id(_prof), _qtd, _total, _saldo, _desconto, CASE WHEN _ids IS NULL THEN now() END, _ids))
+  SELECT pg_temp.tenta(_quem, format('SELECT concat_ws('':'', coalesce(r->>''code'', ''ok''), r->>''a_entregar_cents'')
+    FROM public.brizu_pagar_comissoes(%L, %L, %L, %L, %L, gen_random_uuid(), %L, %L, %L, %L) AS r',
+    pg_temp.id('loja'), pg_temp.id(_prof), _qtd, _total, _desconto, _saldo, CASE WHEN _total <> _desconto THEN 'pix' END, CASE WHEN _ids IS NULL THEN now() END, _ids))
 $f$;
 CREATE FUNCTION pg_temp.encerra(_quem text, _prof text, _tipo text, _forma text, _valor integer, _saldo integer, _motivo text DEFAULT 'acerto') RETURNS text LANGUAGE sql AS $f$
   SELECT pg_temp.code(_quem, format('public.brizu_encerrar_adiantamento(%L, %L, %L, %L, %L, %L, %L)', pg_temp.id('loja'), pg_temp.id(_prof), _tipo, _valor, _saldo, _motivo, _forma))
@@ -204,10 +204,10 @@ BEGIN
   PERFORM pg_temp.igual('o saldo que a tela mostrou mudou', pg_temp.paga('dona', 'p:ana', 1, 6000, 9000, 6000), 'P0001:adiantamento_mudou');
   PERFORM pg_temp.igual('a comissão mudou', pg_temp.paga('dona', 'p:ana', 1, 7000, 10000, 6000), 'P0001:comissoes_mudaram');
   PERFORM pg_temp.igual('nada foi pago', (SELECT count(*)::text FROM public.commissions WHERE shop_id = pg_temp.id('loja') AND status = 'paid') || '|' || pg_temp.saldo('p:ana'), '0|10000');
-  PERFORM pg_temp.igual('R$ 60 de comissão, adiantamento de R$ 100: entrega zero', pg_temp.paga('dona', 'p:ana', 1, 6000, 10000, 6000), '1:6000:6000:0');
+  PERFORM pg_temp.igual('R$ 60 de comissão, adiantamento de R$ 100: entrega zero', pg_temp.paga('dona', 'p:ana', 1, 6000, 10000, 6000), 'ok:0');
   PERFORM pg_temp.igual('sobram R$ 40', pg_temp.saldo('p:ana'), '4000');
   PERFORM pg_temp.igual('a comissão consta paga pelo valor cheio', (SELECT status || ':' || amount FROM public.commissions WHERE shop_id = pg_temp.id('loja')), 'paid:60');
-  PERFORM pg_temp.igual('o desconto não mexe na gaveta nem no livro', pg_temp.gaveta() || '|' || (SELECT count(*) FROM public.finance_entries WHERE shop_id = pg_temp.id('loja')), '40000|0');
+  PERFORM pg_temp.igual('o desconto não mexe na gaveta; no livro, só a comissão cheia', pg_temp.gaveta() || '|' || (SELECT string_agg(f.kind || f.amount_cents, ',') FROM public.finance_entries AS f WHERE f.shop_id = pg_temp.id('loja')), '40000|expense6000');
   PERFORM pg_temp.igual('o mesmo pagamento de novo', pg_temp.paga('dona', 'p:ana', 1, 6000, 10000, 6000), 'P0001:adiantamento_mudou');
   -- adiantamento com desconto não se cancela; o dado depois, sim
   PERFORM pg_temp.igual('já descontado em parte', pg_temp.cancela('dona', pg_temp.ultimo('p:ana')), 'JA_ACERTADO');
@@ -216,13 +216,13 @@ BEGIN
   PERFORM pg_temp.igual('cancelar de novo', pg_temp.cancela('dona', pg_temp.ultimo('p:ana'), 'valor errado') || '|' || pg_temp.cancela('socia', pg_temp.ultimo('p:ana')) || '|' || pg_temp.gaveta(), 'ok:repetida|JA_CANCELADO|40000');
   -- uma só, com a dona diminuindo o desconto; e a já paga não desconta outra vez
   v_c := pg_temp.comissao('p:ana', 30); v_d := pg_temp.comissao('p:ana', 50);
-  PERFORM pg_temp.igual('uma das duas, desconto menor', pg_temp.paga('dona', 'p:ana', 1, 3000, 4000, 1000, ARRAY[v_c]), '1:3000:1000:2000');
+  PERFORM pg_temp.igual('uma das duas, desconto menor', pg_temp.paga('dona', 'p:ana', 1, 3000, 4000, 1000, ARRAY[v_c]), 'ok:2000');
   PERFORM pg_temp.igual('a já paga não paga nem desconta', pg_temp.paga('dona', 'p:ana', 1, 3000, 3000, 1000, ARRAY[v_c]) || '|' || pg_temp.saldo('p:ana'), 'P0001:comissoes_mudaram|3000');
   PERFORM pg_temp.igual('a comissão de outra pessoa', pg_temp.paga('dona', 'p:bia', 1, 5000, 5000, 1000, ARRAY[v_d]), 'P0001:comissoes_mudaram');
-  PERFORM pg_temp.igual('sem desconto nenhum', pg_temp.paga('dona', 'p:ana', 1, 5000, 3000, 0, ARRAY[v_d]) || '|' || pg_temp.saldo('p:ana'), '1:5000:0:5000|3000');
-  -- pagar pela rotina de sempre continua igual e não desconta
+  PERFORM pg_temp.igual('sem desconto nenhum', pg_temp.paga('dona', 'p:ana', 1, 5000, 3000, 0, ARRAY[v_d]) || '|' || pg_temp.saldo('p:ana'), 'ok:5000|3000');
+  -- a tela que não conseguiu ler os adiantamentos paga sem desconto, e só sem desconto
   v_c := pg_temp.comissao('p:ana', 20);
-  PERFORM pg_temp.igual('a rotina de sempre', pg_temp.tenta('dona', format('SELECT status FROM public.dz23_pay_commissions(ARRAY[%L]::uuid[])', v_c)) || '|' || pg_temp.saldo('p:ana'), 'paid|3000');
+  PERFORM pg_temp.igual('sem o saldo', pg_temp.paga('dona', 'p:ana', 1, 2000, NULL, 1, ARRAY[v_c]) || '|' || pg_temp.paga('dona', 'p:ana', 1, 2000, NULL, 0, ARRAY[v_c]) || '|' || pg_temp.saldo('p:ana'), '22023:comissoes: pagamento inválido|ok:2000|3000');
   PERFORM pg_temp.igual('a Ana vê a mesma conta', pg_temp.meus('ana'), '3000:6:2');
 END $$;
 
@@ -272,7 +272,7 @@ BEGIN
   PERFORM pg_temp.igual('e vê o que voltou', pg_temp.tenta('dona', format('SELECT (r->>''saiu_cents'') || '':'' || (r->>''voltou_cents'') FROM public.brizu_adiantamentos_no_caixa(%L) AS r', v_sessao)), '0:7000');
   PERFORM pg_temp.igual('nada deixou de ser cobrado ainda', pg_temp.nao_cobrado('p:bia'), '0');
   PERFORM pg_temp.igual('o resto, sem receber', pg_temp.encerra('dona', 'p:bia', 'sem_receber', NULL, 2000, 2000) || '|' || pg_temp.saldo('p:bia') || '|' || pg_temp.gaveta(), 'ok|0|8000');
-  PERFORM pg_temp.igual('nada disso é despesa nem receita', (SELECT count(*)::text FROM public.finance_entries WHERE shop_id = pg_temp.id('loja')), '0');
+  PERFORM pg_temp.igual('nada disso é despesa nem receita: só as comissões pagas', (SELECT count(*) || ':' || sum(f.amount_cents) FROM public.finance_entries AS f WHERE f.shop_id = pg_temp.id('loja')), '4:16000');
   PERFORM pg_temp.igual('fica quem fez e por quê', (SELECT string_agg(concat_ws(':', d.tipo, d.valor_cents, d.motivo, d.feita_por = pg_temp.id('socia')), ',' ORDER BY d.feita_em) FROM private.brizu_baixas_de_adiantamento AS d WHERE d.profissional_id = pg_temp.id('p:bia')),
     'devolvido:2000:acerto:t,devolvido:1000:acerto:f,sem_receber:2000:acerto:f');
   PERFORM pg_temp.igual('o não cobrado aparece somado, só o dela', pg_temp.nao_cobrado('p:bia') || '|' || pg_temp.nao_cobrado('p:ana'), '2000|0');

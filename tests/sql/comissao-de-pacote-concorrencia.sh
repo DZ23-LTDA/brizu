@@ -158,7 +158,7 @@ echo "  ok: duas conclusões (a segunda esperou ${ESPEROU} ms; números 1 e 2, u
 
 # ── 2. pagar segura; desfazer a conclusão espera ──────────────────────────────
 C1=$($DB -c "select id from public.commissions where appointment_id = '$A1'")
-segurar "$COMO_DONA" "(SELECT (SELECT p.status FROM public.dz23_pay_commissions(ARRAY['$C1']::uuid[]) p)::text)"
+segurar "$COMO_DONA" "(SELECT public.brizu_pagar_comissoes('$LOJA', '$F1', 1, 5000, 0, gen_random_uuid(), 0, 'pix', NULL, ARRAY['$C1']::uuid[])::text)"
 NO_MEIO_EXIGE_SUCESSO=1 no_meio "$SERVIDOR" "WITH u AS (UPDATE public.appointments SET status = 'confirmed' WHERE id = '$A1' RETURNING 1) SELECT count(*)::text FROM u;" "pagar e desfazer"
 V=$(comissoes)
 [ "$V" = "1:5000:paid:t 2:5001:pending:f" ] || { echo "FALHOU (pagar e desfazer): veio '$V'"; exit 1; }

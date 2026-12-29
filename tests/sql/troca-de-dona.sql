@@ -52,8 +52,8 @@ BEGIN
       ('livro', format('SELECT 1 FROM public.finance_entries WHERE shop_id = %L', v_loja)),
       ('resumo', format('SELECT public.brizu_comissoes_resumo(%L)', v_loja)),
       ('lista', format('SELECT public.brizu_comissoes_lista(%L, %L, ''pending'', NULL, NULL, 50)', v_loja, pg_temp.id('ficha_' || _loja))),
-      ('pagar_todas', format('SELECT public.brizu_comissoes_pagar_todas(%L, %L, now(), 0, 0)', v_loja, gen_random_uuid())),
-      ('pagar', format('SELECT public.dz23_pay_commissions(ARRAY[%L]::uuid[])', pg_temp.id('comissao_' || _loja))),
+      ('pagas', format('SELECT public.brizu_comissoes_pagas(%L)', v_loja)),
+      ('pagar', format('SELECT public.brizu_pagar_comissoes(%L, %L, 0, 0, 0, gen_random_uuid())', v_loja, gen_random_uuid())),
       ('lancar', format('SELECT public.brizu_lancar(%L, ''income'', 1, current_date - 1, ''pix'', NULL, NULL, false, gen_random_uuid())', v_loja)),
       ('pagamentos', format('SELECT public.brizu_financeiro_pagamentos(%L, now() - interval ''1 day'', now())', v_loja)),
       ('kpis', format('SELECT 1 FROM public.brizu_financeiro_recebimentos_kpis(%L, now() - interval ''1 day'', now() - interval ''7 days'', now() - interval ''30 days'', now())', v_loja)),
@@ -68,9 +68,9 @@ BEGIN
       RAISE EXCEPTION USING ERRCODE = 'ZM001';
     EXCEPTION
       WHEN insufficient_privilege OR SQLSTATE 'ZM001' THEN NULL;
-      -- o pedido de valor zero é inválido, mas só depois da autorização: a porta abriu
+      -- o pedido sem comissão nenhuma é inválido, mas só depois da autorização: a porta abriu
       WHEN invalid_parameter_value THEN
-        IF p.porta <> 'pagar_todas' THEN RAISE; END IF;
+        IF p.porta <> 'pagar' THEN RAISE; END IF;
         v_abriu := v_abriu || p.porta || ' ';
     END;
   END LOOP;
@@ -122,7 +122,7 @@ END $$;
 SET SESSION AUTHORIZATION authenticator;
 CREATE TEMP TABLE antes ON COMMIT DROP AS
   SELECT pg_temp.abre('ana', 'loja') AS ana, pg_temp.abre('socia', 'loja') AS socia, pg_temp.abre('ana', 'loja2') AS ana2;
-SELECT pg_temp.igual('portas da dona antes', (SELECT ana LIKE 'regua comissoes livro resumo lista pagar_todas pagar lancar pagamentos kpis recebimentos sofia' FROM antes), true);
+SELECT pg_temp.igual('portas da dona antes', (SELECT ana LIKE 'regua comissoes livro resumo lista pagas pagar lancar pagamentos kpis recebimentos sofia' FROM antes), true);
 
 -- 1) a plataforma troca a dona
 SELECT pg_temp.trocar('loja', 'nova');

@@ -172,7 +172,8 @@ SQL
 SERVIDOR="SELECT set_config('request.jwt.claims','{\"role\":\"service_role\"}',false) \\g /dev/null"
 COMO_DONA="SET ROLE authenticated; SELECT set_config('request.jwt.claims','{\"role\":\"authenticated\",\"sub\":\"$DONA\"}',false) \\g /dev/null"
 comissao() { $DB -c "select id from public.commissions where appointment_id = '$(at "$1")'"; }
-pagar() { echo "SELECT p.status FROM public.dz23_pay_commissions(ARRAY['$1']::uuid[]) p"; }
+# a comissão de cada atendimento é de R$ 20
+pagar() { echo "SELECT public.brizu_pagar_comissoes('$LOJA', '$F1', 1, 2000, 0, gen_random_uuid(), 0, 'pix', NULL, ARRAY['$1']::uuid[]) ->> 'ok'"; }
 desfazer() { echo "SELECT coalesce(r ->> 'code', 'ja_desfeita=' || (r ->> 'ja_desfeita')) FROM public.brizu_desfazer_conclusao('$(at "$1")', 'engano') r"; }
 fechar() { echo "SELECT coalesce(f.reason, 'fechada') FROM public.dz23_close_comanda('$LOJA', '$(cm "$1")', 'pix', 0, NULL, '$DONA', 0) f"; }
 concluir() { echo "SELECT c.idempotent_hit::text FROM public.complete_appointment_with_consumption('$(at "$1")', '$PRO') c"; }
@@ -205,14 +206,14 @@ echo "  ok: desfazer e fechar (fechar esperou ${ESPEROU} ms; concluir depois nã
 # ── 3. pagar segura; desfazer espera e é recusado ─────────────────────────────
 segurar "$COMO_DONA" "($(pagar "$(comissao 3)"))"
 NO_MEIO_EXIGE_SUCESSO=1 no_meio "$COMO_DONA" "$(desfazer 3);" "pagar e desfazer"
-conferir "pagar e desfazer" "$RA $R $(retrato 3)" "paid COMISSAO_PAGA completed 5000 paid 1 50"
+conferir "pagar e desfazer" "$RA $R $(retrato 3)" "true COMISSAO_PAGA completed 5000 paid 1 50"
 echo "  ok: pagar e desfazer (desfazer esperou ${ESPEROU} ms e foi recusado)"
 
 # ── 4. desfazer segura; pagar espera e é recusado ─────────────────────────────
 C4=$(comissao 4)
 segurar "$COMO_DONA" "($(desfazer 4))"
 NO_MEIO_EXIGE_SUCESSO=0 no_meio "$COMO_DONA" "$(pagar "$C4");" "desfazer e pagar"
-[ "$RCB" != "0" ] && printf '%s\n' "$TUDO" | grep -q 'canceled commission cannot be paid' \
+[ "$RCB" != "0" ] && printf '%s\n' "$TUDO" | grep -q 'ERROR:  comissoes_mudaram' \
   || { echo "FALHOU (desfazer e pagar): o pagamento devia ser recusado, veio '$R'"; exit 1; }
 conferir "desfazer e pagar" "$(retrato 4)" "confirmed 0 canceled 0 0"
 echo "  ok: desfazer e pagar (pagar esperou ${ESPEROU} ms e foi recusado)"

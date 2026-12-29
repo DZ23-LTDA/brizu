@@ -44,7 +44,6 @@ const { AdiantamentosDaEquipe } =
   await import("@/components/adiantamentos/adiantamentos-da-equipe");
 const { MeusAdiantamentos } = await import("@/components/adiantamentos/meus-adiantamentos");
 const { AdiantamentosNoCaixa } = await import("@/components/adiantamentos/adiantamentos-no-caixa");
-const { PagarComAdiantamento } = await import("@/components/adiantamentos/pagar-com-adiantamento");
 
 const adiantamento = (id: string, muda: object = {}) => ({
   id,
@@ -280,48 +279,6 @@ describe("encerrar o que falta", () => {
   });
 });
 
-describe("pagar com adiantamento", () => {
-  const pagamento = {
-    profissional: "ana",
-    nome: "Ana",
-    quantidade: 3,
-    total: 30000,
-    saldo: 10000,
-    ate: "agora",
-  };
-  it("propõe o adiantamento inteiro; a dona diminui, nunca passa, e vazio é sem desconto", async () => {
-    const pagar = vi.fn().mockResolvedValue(undefined);
-    render(<PagarComAdiantamento pagamento={pagamento} onFechar={vi.fn()} onPagar={pagar} />);
-    const campo = screen.getByLabelText(/Descontar do adiantamento/);
-    const botao = screen.getByRole("button", { name: "Registrar pagamento" });
-    expect(campo).toHaveValue("100,00");
-    expect(screen.getByRole("dialog")).toHaveTextContent(/A entregar.*200,00/);
-    fireEvent.change(campo, { target: { value: "100,01" } });
-    expect(botao).toBeDisabled();
-    fireEvent.change(campo, { target: { value: "abc" } });
-    expect(botao).toBeDisabled();
-    fireEvent.change(campo, { target: { value: "" } });
-    expect(botao).toBeEnabled();
-    fireEvent.change(campo, { target: { value: "40" } });
-    expect(screen.getByRole("dialog")).toHaveTextContent(/fica para a próxima.*60,00/);
-    fireEvent.click(botao);
-    fireEvent.click(botao);
-    await waitFor(() => expect(pagar).toHaveBeenCalledTimes(1));
-    expect(pagar).toHaveBeenCalledWith(4000);
-  });
-  it("adiantamento maior que a comissão: propõe só até o total", () => {
-    render(
-      <PagarComAdiantamento
-        pagamento={{ ...pagamento, saldo: 90000 }}
-        onFechar={vi.fn()}
-        onPagar={vi.fn()}
-      />,
-    );
-    expect(screen.getByLabelText(/Descontar do adiantamento/)).toHaveValue("300,00");
-    expect(screen.getByRole("dialog")).toHaveTextContent(/fica para a próxima.*600,00/);
-  });
-});
-
 it("o profissional vê o próprio saldo, os adiantamentos e os acertos, sem botão nenhum", async () => {
   const { saldo_cents, adiantamentos, baixas } = EQUIPE[0];
   mocks.respostas.brizu_meus_adiantamentos = ok({ saldo_cents, adiantamentos, baixas });
@@ -335,14 +292,25 @@ it("o profissional vê o próprio saldo, os adiantamentos e os acertos, sem bot�
   expect(screen.queryByRole("button")).toBeNull();
 });
 
-it("no caixa: diz quanto saiu e voltou, sem nome; sem adiantamento, nada; falhou, avisa", async () => {
+it("no caixa: diz quanto saiu e voltou, e as comissões à parte, sem nome; sem adiantamento, nada; falhou, avisa", async () => {
   mocks.respostas.brizu_adiantamentos_no_caixa = ok({
     saiu_cents: 10000,
     voltou_cents: 2500,
+    comissoes_cents: 0,
   });
   const { container, unmount } = render(<AdiantamentosNoCaixa sessao="s" />);
   await waitFor(() => expect(container).toHaveTextContent(/saíram.*100,00.*voltaram.*25,00/));
+  expect(container).not.toHaveTextContent("Comissões");
   unmount();
+  mocks.respostas.brizu_adiantamentos_no_caixa = ok({
+    saiu_cents: 0,
+    voltou_cents: 0,
+    comissoes_cents: 6000,
+  });
+  const so = render(<AdiantamentosNoCaixa sessao="s" />);
+  await waitFor(() => expect(so.container).toHaveTextContent(/Comissões pagas.*60,00/));
+  expect(so.container).not.toHaveTextContent("Adiantamentos");
+  so.unmount();
   mocks.respostas.brizu_adiantamentos_no_caixa = {
     data: null,
     error: { message: "conte_primeiro" },

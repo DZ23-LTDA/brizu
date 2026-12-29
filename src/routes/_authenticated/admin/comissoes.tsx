@@ -3,43 +3,40 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, CheckCheck, Percent } from "lucide-react";
 import { toast } from "sonner";
 
-import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { ChaveDoPacote } from "@/components/comissoes/chave-do-pacote";
 import { FimDaLista } from "@/components/comissoes/fim-da-lista";
+import { PagarComissoes } from "@/components/comissoes/pagar-comissoes";
+import { PagoNoMes } from "@/components/comissoes/pago-no-mes";
 import { OrigemDaComissao } from "@/components/comissoes/origem-da-comissao";
 import { GorjetasAEntregar } from "@/components/gorjetas/gorjetas-a-entregar";
 import { HistoricoDaComissao, ResponderComissao } from "@/components/comissoes/questionamento";
 import { SemComissaoDoEstabelecimento } from "@/components/comissoes/sem-comissao";
 import { ServicosSemQuemFez } from "@/components/comissoes/servicos-sem-quem-fez";
 import { usePaginasDeComissoes } from "@/components/comissoes/use-paginas-de-comissoes";
-import { PagarComAdiantamento } from "@/components/adiantamentos/pagar-com-adiantamento";
 import { AdiantamentosDaEquipe } from "@/components/adiantamentos/adiantamentos-da-equipe";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
-import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatCents } from "@/lib/comum/format";
 import { relogioDaLoja } from "@/lib/shop-clock";
-import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import {
-  ComissoesMudaram,
   lerResumoDasComissoes,
-  pagarTodasAsComissoes,
   type FiltroDeComissoes,
   type Comissao,
   type ResumoDasComissoes,
   type ResumoDoProfissional,
 } from "@/lib/financeiro/comissoes";
 import {
+  lerComissoesPagas,
+  pagarComissoes,
+  type ComissoesPagas,
+  type PagamentoDeComissoes,
+} from "@/lib/financeiro/pagar-comissoes";
+import {
   lerAdiantamentosDaEquipe,
-  pagarComissoesComAdiantamento,
-  pagarSemAdiantamento,
-  AdiantamentoNovo,
-  type PagamentoComAdiantamento,
   type AdiantamentosDoProfissional,
 } from "@/lib/financeiro/adiantamentos";
 import { logger } from "@/lib/infra/logger";
@@ -67,7 +64,10 @@ type Carga = {
   resumo: ResumoDasComissoes | null;
   /** nulo: não foi possível ler; pagar continua possível, sem desconto */
   adiantamentos: AdiantamentosDoProfissional[] | null;
+  pagas: ComissoesPagas | null;
 };
+/** A janela de pagar, da loja que a abriu. `tirar`: só na comissão avulsa, para as páginas abertas ficarem. */
+type APagar = { loja: string; pagamento: PagamentoDeComissoes; tirar?: () => void };
 
 function ComissoesPage() {
   const { shop, loading: lendoLoja } = useActiveShop({ kind: "admin" });
@@ -77,13 +77,7 @@ function ComissoesPage() {
   const [carga, setCarga] = useState<Carga | null>(null);
   // muda quando a lista de pendentes aberta deixa de valer (pagou tudo, ou uma foi recusada)
   const [recomeco, setRecomeco] = useState(0);
-  const [pagando, setPagando] = useState<string | null>(null);
-  const [confirmar, setConfirmar] = useState<{ loja: string; profissional: string } | null>(null);
-  // quem tem adiantamento em aberto paga por outra janela, que propõe o desconto
-  const [comAdiantamento, setComAdiantamento] = useState<{
-    loja: string;
-    pagamento: PagamentoComAdiantamento;
-  } | null>(null);
+  const [aPagar, setAPagar] = useState<APagar | null>(null);
   const atual = carga?.loja === loja ? carga : null;
   const resumo = atual?.resumo ?? null;
 
@@ -92,10 +86,10 @@ function ComissoesPage() {
   const geracao = useRef(0);
   const lojaAgora = useRef(loja);
   lojaAgora.current = loja;
-  const reler = useCallback(async (): Promise<ResumoDasComissoes | null> => {
-    if (!loja || loja !== lojaAgora.current) return null;
+  const reler = useCallback(async () => {
+    if (!loja || loja !== lojaAgora.current) return;
     const versao = ++geracao.current;
-    const [lido, adiantamentos] = await Promise.all([
+    const [lido, adiantamentos, pagas] = await Promise.all([
       lerResumoDasComissoes(loja).catch((e) => {
         logger.error("Comissões: falha ao ler o resumo", resumoDoErro(e));
         return null;
@@ -104,124 +98,49 @@ function ComissoesPage() {
         logger.error("Comissões: falha ao ler os adiantamentos", resumoDoErro(e));
         return null;
       }),
+      lerComissoesPagas(loja).catch((e) => {
+        logger.error("Comissões: falha ao ler o total pago", resumoDoErro(e));
+        return null;
+      }),
     ]);
-    if (versao !== geracao.current || loja !== lojaAgora.current) return null;
-    setCarga({ loja, versao, resumo: lido, adiantamentos });
-    return lido;
+    if (versao !== geracao.current || loja !== lojaAgora.current) return;
+    setCarga({ loja, versao, resumo: lido, adiantamentos, pagas });
   }, [loja]);
 
   useEffect(() => {
-    // confirmação aberta era da loja anterior: voltar a ela não pode reabrir o diálogo sozinho
-    setConfirmar(null);
-    setComAdiantamento(null);
+    // a janela aberta era da loja anterior: voltar a ela não pode reabri-la sozinha
+    setAPagar(null);
     void reler();
   }, [reler]);
 
-  // trocar de loja fecha a confirmação: ela era do profissional da loja anterior
-  const aPagar =
-    confirmar && confirmar.loja === loja
-      ? (resumo?.profissionais.find((p) => p.id === confirmar.profissional) ?? null)
+  /** Nulo quando não deu para ler os adiantamentos: paga sem desconto, e a tela já avisou. */
+  const saldoDe = (profissional: string) =>
+    atual?.adiantamentos
+      ? (atual.adiantamentos.find((v) => v.profissional_id === profissional)?.saldo_cents ?? 0)
       : null;
 
-  /** Paga a conta mostrada na confirmação, inteira. O diálogo fica aberto com o aviso se falhar. */
-  async function pagarTudo() {
-    if (!loja || !resumo || !aPagar) return;
-    setPagando(aPagar.id);
-    try {
-      if (atual?.adiantamentos) {
-        await pagarSemAdiantamento(loja, {
-          profissional: aPagar.id,
-          nome: aPagar.nome,
-          quantidade: aPagar.pendentes,
-          total: aPagar.pendente_centavos,
-          ate: resumo.ate,
-        });
-      } else {
-        await pagarTodasAsComissoes(loja, resumo.ate, aPagar);
-      }
-      toast.success("Pagamento registrado. A lista foi atualizada.");
-    } catch (e) {
-      // o pedido pode ter sido gravado sem a resposta chegar: quem diz o que houve é a releitura
-      const novo = await reler();
+  /** Devolve a frase quando dá para tentar de novo na mesma janela. */
+  async function pagar(
+    { loja: daLoja, pagamento, tirar }: APagar,
+    escolha: Parameters<typeof pagarComissoes>[2],
+  ): Promise<string | null> {
+    const r = await pagarComissoes(daLoja, pagamento, escolha);
+    if (r.situacao === "recusado") {
+      // o pedido pode ter sido gravado sem a resposta chegar: a lista por trás da janela é relida
       setRecomeco((n) => n + 1);
-      if (novo && !novo.profissionais.find((p) => p.id === aPagar.id)?.pendentes) {
-        toast.info("Estas comissões já estão pagas. A lista foi atualizada.");
-        return;
-      }
-      if (e instanceof AdiantamentoNovo) {
-        // esta janela não desconta: fecha, e a próxima propõe o desconto
-        toast.error(e.message);
-        return;
-      }
-      if (e instanceof ComissoesMudaram) {
-        throw new ErroComMensagemPronta(
-          "A conta mudou e nada foi pago. Confira o novo total e confirme de novo.",
-        );
-      }
-      throw new ErroComMensagemPronta(
-        mensagemDeErroParaTela(e, "Não foi possível pagar as comissões. Tente de novo."),
-      );
-    } finally {
-      setPagando(null);
+      // a lista recomeçou: `tirar` era da anterior
+      setAPagar((a) => (a?.pagamento === pagamento ? { ...a, tirar: undefined } : a));
+      void reler();
+      return r.aviso;
     }
-    setRecomeco((n) => n + 1);
-    await reler();
-  }
-
-  const saldoDe = (profissional: string) =>
-    atual?.adiantamentos?.find((v) => v.profissional_id === profissional)?.saldo_cents ?? 0;
-
-  /** Paga com o desconto escolhido. A janela fecha sempre: se algo mudou, a conta dela já não vale. */
-  async function pagarDescontando(p: PagamentoComAdiantamento, desconto: number) {
-    if (!loja) return;
-    const recusa = await pagarComissoesComAdiantamento(loja, p, desconto);
     // terminou depois da troca de loja: a janela aberta agora é de outra
-    if (loja === lojaAgora.current) setComAdiantamento(null);
-    if (recusa) toast.error(recusa);
-    else toast.success("Pagamento registrado. A lista foi atualizada.");
-    setRecomeco((n) => n + 1);
+    if (daLoja === lojaAgora.current) setAPagar(null);
+    if (r.situacao === "pago") toast.success("Pagamento registrado. A lista foi atualizada.");
+    else toast.error(r.aviso);
+    if (r.situacao === "pago" && tirar) tirar();
+    else setRecomeco((n) => n + 1);
     await reler();
-  }
-
-  /**
-   * Paga uma comissão, de quem não tem adiantamento em aberto, e diz se deu certo. A rotina confere a dona, a loja e se surgiu
-   * um adiantamento desde a leitura. Sem ter lido os adiantamentos, a tela já avisou que não desconta.
-   */
-  async function pagarUma(c: Comissao, profissional: { id: string; nome: string }) {
-    if (!loja) return false;
-    setPagando(c.id);
-    let paga = false;
-    try {
-      if (atual?.adiantamentos) {
-        await pagarSemAdiantamento(loja, {
-          profissional: profissional.id,
-          nome: profissional.nome,
-          quantidade: 1,
-          total: c.centavos,
-          comissoes: [c.id],
-        });
-      } else {
-        const { error } = await supabase.rpc("dz23_pay_commissions", { _commission_ids: [c.id] });
-        if (error) throw error;
-      }
-      paga = true;
-      toast.success("Pagamento registrado. A lista foi atualizada.");
-    } catch (e) {
-      toast.error(
-        e instanceof AdiantamentoNovo
-          ? e.message
-          : e instanceof ComissoesMudaram
-            ? "Esta comissão mudou e nada foi pago agora. A lista foi atualizada."
-            : e instanceof TypeError
-              ? "Não foi possível falar com o servidor. Confira a lista e tente de novo."
-              : mensagemDeErroParaTela(e, "Não foi possível pagar as comissões. Tente de novo."),
-      );
-    } finally {
-      setPagando(null);
-    }
-    if (!paga) setRecomeco((n) => n + 1);
-    await reler();
-    return paga;
+    return null;
   }
 
   return (
@@ -235,6 +154,8 @@ function ComissoesPage() {
           </span>
         </p>
       </div>
+
+      {atual ? <PagoNoMes pagas={atual.pagas} onTentar={() => void reler()} /> : null}
 
       {loja && <ChaveDoPacote key={loja} loja={loja} />}
       {loja && (
@@ -303,32 +224,23 @@ function ComissoesPage() {
                   </div>
                   <Button
                     size="sm"
-                    onClick={() => {
-                      const saldo = saldoDe(p.id);
-                      if (saldo <= 0) {
-                        setConfirmar({ loja: atual!.loja, profissional: p.id });
-                        return;
-                      }
-                      setComAdiantamento({
+                    onClick={() =>
+                      setAPagar({
                         loja: atual!.loja,
                         pagamento: {
                           profissional: p.id,
                           nome: p.nome,
                           quantidade: p.pendentes,
                           total: p.pendente_centavos,
-                          saldo,
+                          saldo: saldoDe(p.id),
                           ate: resumo.ate,
                           avisos: avisosDasPendentes(p),
                         },
-                      });
-                    }}
-                    disabled={p.pendentes === 0 || pagando === p.id}
+                      })
+                    }
+                    disabled={p.pendentes === 0}
                   >
-                    {pagando === p.id ? (
-                      <Loader2 className="h-4 w-4 animate-spin mr-1" />
-                    ) : (
-                      <CheckCheck className="h-4 w-4 mr-1" />
-                    )}
+                    <CheckCheck className="h-4 w-4 mr-1" />
                     Pagar tudo
                   </Button>
                 </div>
@@ -353,23 +265,20 @@ function ComissoesPage() {
                         loja={atual!.loja}
                         profissional={p.id}
                         filtro={filtro}
-                        pagando={pagando}
-                        onPagar={async (c) => {
-                          const saldo = saldoDe(p.id);
-                          if (saldo <= 0) return pagarUma(c, p);
-                          setComAdiantamento({
+                        onPagar={(c, tirar) =>
+                          setAPagar({
                             loja: atual!.loja,
                             pagamento: {
                               profissional: p.id,
                               nome: p.nome,
                               quantidade: 1,
                               total: c.centavos,
-                              saldo,
+                              saldo: saldoDe(p.id),
                               comissoes: [c.id],
                             },
-                          });
-                          return false;
-                        }}
+                            tirar,
+                          })
+                        }
                         onMudou={() => {
                           setRecomeco((n) => n + 1);
                           void reler();
@@ -392,31 +301,20 @@ function ComissoesPage() {
           onMudou={() => void reler()}
         />
       ) : null}
-      {comAdiantamento && comAdiantamento.loja === loja ? (
-        <PagarComAdiantamento
-          pagamento={comAdiantamento.pagamento}
-          onFechar={() => setComAdiantamento(null)}
-          onPagar={(desconto) => pagarDescontando(comAdiantamento.pagamento, desconto)}
+      {aPagar && aPagar.loja === loja ? (
+        <PagarComissoes
+          pagamento={aPagar.pagamento}
+          aMao={atual?.pagas?.a_mao ?? null}
+          onFechar={() => setAPagar(null)}
+          onPagar={(escolha) => pagar(aPagar, escolha)}
         />
       ) : null}
       {shop ? <GorjetasAEntregar key={shop.id} loja={shop.id} fuso={relogioDaLoja(shop)} /> : null}
-      <ConfirmarAcao
-        aberto={aPagar !== null}
-        onFechar={() => setConfirmar(null)}
-        titulo="Pagar as comissões pendentes?"
-        descricao={
-          aPagar &&
-          `${aPagar.pendentes === 1 ? "Vai passar a constar como paga 1 comissão" : `Vão passar a constar como pagas ${aPagar.pendentes} comissões`} de ${aPagar.nome}, no total de ${formatCents(aPagar.pendente_centavos)}.${avisosDasPendentes(aPagar)}`
-        }
-        rotuloConfirmar="Registrar pagamento"
-        destrutiva={false}
-        onConfirmar={pagarTudo}
-      />
     </div>
   );
 }
 
-/** O que a dona precisa saber antes de pagar tudo, em qualquer das janelas. */
+/** O que a dona precisa saber antes de pagar tudo. */
 const avisosDasPendentes = (p: ResumoDoProfissional): string =>
   avisoDasQuestionadas(p.pendentes_questionadas) + avisoDasDevolucoes(p.pendentes_com_devolucao);
 
@@ -438,15 +336,13 @@ function ListaDoProfissional({
   loja,
   profissional,
   filtro,
-  pagando,
   onPagar,
   onMudou,
 }: {
   loja: string;
   profissional: string;
   filtro: FiltroDeComissoes;
-  pagando: string | null;
-  onPagar: (comissao: Comissao) => Promise<boolean>;
+  onPagar: (comissao: Comissao, tirar: () => void) => void;
   onMudou: () => void;
 }) {
   const lista = usePaginasDeComissoes({ loja, profissional, situacao: filtro });
@@ -469,14 +365,7 @@ function ListaDoProfissional({
             <span className="font-medium">{formatCents(c.centavos)}</span>
             <ResponderComissao comissao={c} onMudou={onMudou} />
             {filtro === "pending" ? (
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={async () => {
-                  if (await onPagar(c)) lista.tirar(c.id);
-                }}
-                disabled={pagando === c.id}
-              >
+              <Button size="sm" variant="ghost" onClick={() => onPagar(c, () => lista.tirar(c.id))}>
                 Pagar
               </Button>
             ) : null}

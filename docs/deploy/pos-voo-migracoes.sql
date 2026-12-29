@@ -1532,16 +1532,15 @@ select case
                         'public.brizu_dizer_quem_fez(uuid,uuid)']) r
   ) passo295;
 
--- 280) TRAVA: adiantamento do profissional (20261124003547, roteiro item 1.280). Dá ERRO se uma das sete funções das telas falta ou está aberta
---      demais, se a API lê uma das tabelas, se a gaveta não conta os adiantamentos, se a pessoa não os leva nos dados dela, se o nome não sai com a
+-- 280) TRAVA: adiantamento do profissional (20261124003547, roteiro item 1.280). Dá ERRO se uma das seis funções das telas falta ou está aberta
+--      demais (a de pagar é do passo 291), se a API lê uma das tabelas, se a gaveta não conta os adiantamentos, se a pessoa não os leva nos dados dela, se o nome não sai com a
 --      conta, ou se alguém teve mais baixa do que adiantamento. Tudo certo = uma linha "ok".
-select case when funcoes = 7 and tabelas_fechadas and na_gaveta and exporta and apaga and negativos = 0 then 'ok: adiantamento do profissional'
-            else ('BLOQUEADOR 003547: funcoes_certas=' || funcoes || ' (esperado 7), tabelas_fechadas=' || tabelas_fechadas || ', na_gaveta='
+select case when funcoes = 6 and tabelas_fechadas and na_gaveta and exporta and apaga and negativos = 0 then 'ok: adiantamento do profissional'
+            else ('BLOQUEADOR 003547: funcoes_certas=' || funcoes || ' (esperado 6), tabelas_fechadas=' || tabelas_fechadas || ', na_gaveta='
                   || na_gaveta || ', exporta=' || exporta || ', apaga=' || apaga || ', negativos=' || negativos)::int::text end as resultado
   from (
     select (select count(*)
               from unnest(array['public.brizu_dar_adiantamento(uuid,uuid,integer,text,uuid)', 'public.brizu_cancelar_adiantamento(uuid,text)',
-                                'public.brizu_pagar_comissoes_com_adiantamento(uuid,uuid,bigint,bigint,bigint,bigint,timestamptz,uuid[])',
                                 'public.brizu_adiantamentos_da_equipe(uuid)', 'public.brizu_meus_adiantamentos(uuid)', 'public.brizu_adiantamentos_no_caixa(uuid)',
                                 'public.brizu_encerrar_adiantamento(uuid,uuid,text,bigint,bigint,text,text)']) as f(assinatura)
              where to_regprocedure(f.assinatura) is not null
@@ -1560,6 +1559,42 @@ select case when funcoes = 7 and tabelas_fechadas and na_gaveta and exporta and 
            (select count(*) from (select distinct d.shop_id, d.profissional_id from private.brizu_baixas_de_adiantamento d) d
              where private.brizu_saldo_de_adiantamento(d.shop_id, d.profissional_id) < 0) as negativos
   ) passo280;
+
+-- 291) TRAVA: pagar comissão vira despesa (20261124003555, roteiro item 1.291). Dá ERRO se uma das duas funções das telas falta ou está
+--      aberta demais, se a API ou o servidor ainda pagam por uma das antigas (constaria paga sem despesa), se a tela antiga não é avisada, se a API lê a tabela, se a gaveta não conta o
+--      que saiu, se um pagamento está sem a despesa cheia, ou se o arquivo do contador ainda não separa esses pagamentos. Certo = "ok".
+select case when funcoes = 2 and antigas_fechadas = 3 and portas = 2 and tabela_fechada and na_gaveta and sem_despesa = 0 and contador then 'ok: pagar comissão vira despesa'
+            else ('BLOQUEADOR 003555: funcoes_certas=' || funcoes || ' (esperado 2), antigas_fechadas=' || antigas_fechadas || ' (esperado 3), portas=' || portas || ' (esperado 2), tabela_fechada=' || tabela_fechada
+                  || ', na_gaveta=' || na_gaveta || ', pagamentos_sem_despesa=' || sem_despesa || ', contador=' || contador)::int::text end as resultado
+  from (
+    select (select count(*)
+              from unnest(array['public.brizu_pagar_comissoes(uuid,uuid,bigint,bigint,bigint,uuid,bigint,text,timestamptz,uuid[])', 'public.brizu_comissoes_pagas(uuid)']) as f(assinatura)
+             where to_regprocedure(f.assinatura) is not null
+               and has_function_privilege('authenticated', to_regprocedure(f.assinatura), 'EXECUTE')
+               and not has_function_privilege('anon', to_regprocedure(f.assinatura), 'EXECUTE')
+               and not has_function_privilege('service_role', to_regprocedure(f.assinatura), 'EXECUTE')) as funcoes,
+           -- uma que falte também conta como erro
+           (select count(*)
+              from unnest(array['public.brizu_pagar_comissoes_com_adiantamento(uuid,uuid,bigint,bigint,bigint,bigint,timestamptz,uuid[])',
+                                'private.brizu_comissoes_pagar_todas(uuid,uuid,timestamptz,bigint,bigint)', 'private.dz23_pay_commissions(uuid[])']) as f(assinatura)
+             where to_regprocedure(f.assinatura) is not null
+               and not exists (select 1 from unnest(array['anon', 'authenticated', 'service_role']) as r(papel)
+                                where has_function_privilege(r.papel, to_regprocedure(f.assinatura), 'EXECUTE'))) as antigas_fechadas,
+           -- no lugar delas, duas portas que só mandam a tela antiga recarregar a página
+           (select count(*) from pg_proc p
+             where p.oid in (to_regprocedure('public.brizu_comissoes_pagar_todas(uuid,uuid,timestamptz,bigint,bigint)'), to_regprocedure('public.dz23_pay_commissions(uuid[])'))
+               and not p.prosecdef and p.prosrc ~ '^\s*BEGIN\s+RAISE EXCEPTION ''[^'']*Recarregue a página[^'']*'' USING ERRCODE = ''P0001'';\s*END;\s*$') as portas,
+           (select bool_and(coalesce(not has_table_privilege(r.papel, to_regclass('private.brizu_pagamentos_de_comissao'), 'SELECT, INSERT, UPDATE, DELETE'), false))
+              from unnest(array['anon', 'authenticated', 'service_role']) as r(papel)) as tabela_fechada,
+           coalesce((select p.prosrc ~ 'brizu_comissoes_na_gaveta' from pg_proc p
+                      where p.oid = to_regprocedure('private.brizu_esperado_do_caixa(uuid)')), false) as na_gaveta,
+           (select count(*) from private.brizu_pagamentos_de_comissao p
+              left join public.finance_entries f on f.id = p.lancamento_id and f.shop_id = p.shop_id and f.kind = 'expense'
+             where p.total_cents > 0 and f.amount_cents is distinct from p.total_cents) as sem_despesa,
+           -- sem o arquivo do contador (003495) no banco, nada a conferir
+           coalesce((select p.prosrc ~ 'brizu_pagamentos_de_comissao' from pg_proc p
+                      where p.oid = to_regprocedure('public.brizu_exportar_para_o_contador(uuid,date,date)')), true) as contador
+  ) passo291;
 
 -- 109) TRAVA: o teste grátis é um só por responsável (20261124003340). Dá ERRO e mostra o que falta: gatilho, segredo que
 --      sumiu ou mudou (o resumo de controle não bate), rotina de 24 meses parada ou lista da plataforma aberta à API.

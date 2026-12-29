@@ -57,7 +57,8 @@ CREATE FUNCTION pg_temp.diferencas(_nome text) RETURNS text LANGUAGE sql AS $f$
 $f$;
 CREATE FUNCTION pg_temp.pagar(_id uuid) RETURNS void LANGUAGE plpgsql AS $f$
 BEGIN
-  PERFORM pg_temp.igual('pagar', pg_temp.como('dona', format('SELECT p.status FROM public.dz23_pay_commissions(ARRAY[%L]::uuid[]) p', _id)), 'paid');
+  PERFORM pg_temp.igual('pagar', pg_temp.como('dona', format('SELECT public.brizu_pagar_comissoes(c.shop_id, c.professional_id, 1,
+    round(c.amount * 100)::bigint, 0, gen_random_uuid(), 0, ''pix'', NULL, ARRAY[c.id]) ->> ''ok'' FROM public.commissions c WHERE c.id = %L', _id)), 'true');
 END $f$;
 CREATE FUNCTION pg_temp.corrigir(_id uuid, _centavos integer) RETURNS void LANGUAGE plpgsql AS $f$
 BEGIN

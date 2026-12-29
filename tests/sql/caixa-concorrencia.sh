@@ -252,8 +252,8 @@ chave() { $DB -c "select gen_random_uuid()"; }
 adiantamento() { printf "SELECT coalesce(r->>'code', 'ok') FROM public.brizu_dar_adiantamento('%s', '%s', 300, '%s', '%s') AS r" "$LOJA" "$PROF" "$1" "$2"; }
 saldo() { $DB -c "select private.brizu_saldo_de_adiantamento('$LOJA', '$PROF')"; }
 comissao() { $DB -q -c "INSERT INTO public.commissions (shop_id, professional_id, amount, status) VALUES ('$LOJA', '$PROF', 10, 'pending') RETURNING id"; }
-# paga a comissão $1 de R$ 10,00 vendo $2 de saldo e descontando $3
-pagar() { printf "SELECT r->>'a_entregar_cents' FROM public.brizu_pagar_comissoes_com_adiantamento('%s', '%s', 1, 1000, %s, %s, _comissoes => ARRAY['%s']::uuid[]) AS r" "$LOJA" "$PROF" "$2" "$3" "$1"; }
+# paga a comissão $1 de R$ 10,00 vendo $2 de saldo e descontando $3, na forma $4 (Pix) e com a chave $5 (uma nova)
+pagar() { printf "SELECT coalesce(r->>'code', r->>'a_entregar_cents') FROM public.brizu_pagar_comissoes('%s', '%s', 1, 1000, %s, '%s', %s, '%s', _comissoes => ARRAY['%s']::uuid[]) AS r" "$LOJA" "$PROF" "$3" "${5:-$(chave)}" "$2" "${4:-pix}" "$1"; }
 na_troca "$(adiantamento cash "$(chave)")" "ok" "adiantamento em dinheiro" "1000:700"
 # cancelar também procura o caixa: volta ao novo
 V7=$($DB -c "select id from private.brizu_adiantamentos where shop_id = '$LOJA'")
@@ -300,6 +300,33 @@ segurar "$DONA" "$(pagar "$E7" 200 50)" instrucao
 no_meio "$DONA" "SELECT coalesce(r->>'code', 'ok') FROM public.brizu_encerrar_adiantamento('$LOJA', '$PROF', 'sem_receber', 200, 200, 'prova') AS r;" "encerramento durante o desconto"
 espera_r SALDO_MUDOU "encerramento durante o desconto"
 [ "$(saldo)" = "150" ] || { echo "FALHOU (encerramento durante o desconto): o saldo devia ser 150 e é $(saldo)"; exit 1; }
+
+# 8) comissão paga em dinheiro (migração 20261124003555). O saldo do adiantamento ficou em 150, e aqui nada é descontado
+C8=$(comissao)
+na_troca "$(pagar "$C8" 150 0 cash)" "1000" "comissão em dinheiro" "1000:0"
+# a que chega durante o fechamento espera e é recusada, sem pagar nem lançar; o fechamento que chega durante o pagamento o conta
+S8=$(aberto)
+C8=$(comissao)
+segurar "$DONA" "$(fechar "$S8")" instrucao
+no_meio "$DONA" "$(pagar "$C8" 150 0 cash);" "comissão durante o fechamento"
+espera_r CAIXA_FECHADO "comissão durante o fechamento"
+livro8() { $DB -c "select count(*) from public.finance_entries as f join public.finance_categories as k on k.id = f.category_id where f.shop_id = '$LOJA' and k.name = 'Comissões'"; }
+L8=$(livro8)
+[ "$($DB -c "select status from public.commissions where id = '$C8'")" = "pending" ] || { echo "FALHOU (comissão durante o fechamento): não devia ter pago"; exit 1; }
+como_dona "$(abrir)" >/dev/null
+S8=$(aberto)
+K8=$(chave)
+segurar "$DONA" "$(pagar "$C8" 150 0 cash "$K8")" instrucao
+no_meio "$DONA" "$(fechar "$S8");" "fechamento durante a comissão"
+espera_r "true:0:1000" "fechamento durante a comissão"
+# dois toques: o segundo espera, responde igual e não lança de novo
+como_dona "$(abrir)" >/dev/null
+C8=$(comissao)
+K8=$(chave)
+segurar "$DONA" "$(pagar "$C8" 150 0 cash "$K8")" instrucao
+no_meio "$DONA" "$(pagar "$C8" 150 0 cash "$K8");" "dois toques na comissão"
+espera_r 1000 "dois toques na comissão"
+[ "$(livro8)" = "$((L8 + 2))" ] || { echo "FALHOU (dois toques na comissão): devia haver $((L8 + 2)) despesas e há $(livro8)"; exit 1; }
 
 # o "ok" sai no limpar, depois de conferida a limpeza
 OK=1

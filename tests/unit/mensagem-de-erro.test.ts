@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import {
@@ -211,4 +212,18 @@ describe("mensagemDeErroParaTela", () => {
       ),
     ).toBe("padrão");
   });
+});
+
+it("a tela de Comissões aberta desde antes da 003555 mostra a frase do banco, que manda recarregar", () => {
+  const sql = readFileSync(
+    "supabase/migrations/20261124003555_brizu_pagar_comissao_vira_despesa.sql",
+    "utf8",
+  );
+  const frases = [...sql.matchAll(/RAISE EXCEPTION '([^']*Recarregue[^']*)'/g)].map((m) => m[1]);
+  expect(frases).toHaveLength(2);
+  for (const message of frases) {
+    expect(
+      mensagemDeErroParaTela({ code: "P0001", message }, "Não foi possível pagar as comissões."),
+    ).toBe(message);
+  }
 });

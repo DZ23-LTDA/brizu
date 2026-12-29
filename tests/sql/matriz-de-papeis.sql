@@ -446,15 +446,16 @@ BEGIN
     -- as duas têm de aceitar as mesmas pessoas
     BEGIN
       SELECT count(*) INTO n
-        FROM public.brizu_comissoes_pagar_todas(pg_temp.id('loja'), pg_temp.id('ficha_colega'), statement_timestamp(), 1, 3000) r
-       WHERE r->>'pagas' = '1';
+        FROM public.brizu_pagar_comissoes(pg_temp.id('loja'), pg_temp.id('ficha_colega'), 1, 3000, 0, gen_random_uuid(), 0, 'pix', statement_timestamp()) r
+       WHERE (r->>'ok')::boolean;
       RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
     EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
               WHEN insufficient_privilege THEN n := 0;
     END;
     BEGIN
       SELECT count(*) INTO depois
-        FROM public.dz23_pay_commissions(ARRAY[pg_temp.id('comissao')]) r WHERE r.status = 'paid';
+        FROM public.brizu_pagar_comissoes(pg_temp.id('loja'), pg_temp.id('ficha_colega'), 1, 3000, 0, gen_random_uuid(), 0, 'pix', NULL, ARRAY[pg_temp.id('comissao')]) r
+       WHERE (r->>'ok')::boolean;
       RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
     EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
               WHEN insufficient_privilege THEN depois := 0;

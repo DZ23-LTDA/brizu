@@ -196,7 +196,7 @@ BEGIN
   PERFORM pg_temp.confere(pg_temp.item('professional', 'c4') -> 'questionamentos' -> 0
     @> '{"situacao": "corrigida", "antes_centavos": 5000, "depois_centavos": 5555, "resposta": "era 55,55", "desfeito": false}', 'D: o histórico');
   -- a conta que a dona tinha na tela era a de antes
-  PERFORM pg_temp.confere(pg_temp.como('dona', format('SELECT public.brizu_comissoes_pagar_todas(%L, %L, statement_timestamp(), %s, %s)::text',
+  PERFORM pg_temp.confere(pg_temp.como('dona', format('SELECT public.brizu_pagar_comissoes(%L, %L, %s, %s, 0, gen_random_uuid(), 0, ''pix'', statement_timestamp())::text',
     pg_temp.id('loja'), pg_temp.id('ana'), p ->> 'pendentes', p ->> 'pendente_centavos')) = 'comissoes_mudaram', 'B: pagou a conta velha');
 
   PERFORM pg_temp.confere(pg_temp.corrigir('dona', pg_temp.id('c2'), 2000) = 'menor_que_o_pago', 'B: descontou da paga');
@@ -209,7 +209,8 @@ BEGIN
   INSERT INTO ids VALUES ('dif', v_dif);
   PERFORM pg_temp.confere(pg_temp.item('professional', 'dif') ->> 'diferenca_de' IS NOT NULL
     AND pg_temp.item('professional', 'dif') ->> 'pode_questionar' = 'true', 'D: a diferença na lista');
-  PERFORM pg_temp.confere(pg_temp.como('dona', format('SELECT status FROM public.dz23_pay_commissions(ARRAY[%L]::uuid[])', v_dif)) = 'paid',
+  PERFORM pg_temp.confere(pg_temp.como('dona', format('SELECT public.brizu_pagar_comissoes(%L, %L, 1, 500, 0, gen_random_uuid(), 0, ''pix'', NULL, ARRAY[%L]::uuid[]) ->> ''ok''',
+    pg_temp.id('loja'), pg_temp.id('ana'), v_dif)) = 'true',
     'B: não pagou a diferença');
   -- a paga só se mexe pela original; a que falta pagar se corrige nela mesma, e a original conta o valor novo
   PERFORM pg_temp.confere(pg_temp.corrigir('dona', v_dif, 600) = 'diferenca_paga' AND pg_temp.questionar('professional', 'dif') = 'diferenca_paga'

@@ -213,7 +213,7 @@ BEGIN
   PERFORM pg_temp.igual('5) a gorjeta a entregar', (v::jsonb #>> '{a_entregar,0,nome}') || ':' || (v::jsonb #>> '{a_entregar,0,total_cents}'), 'Nome de ana:700');
   PERFORM pg_temp.igual('5) o histórico do horário', (SELECT p.name FROM public.appointments a JOIN public.professionals p ON p.id = a.professional_id WHERE a.id = pg_temp.id('passado')), 'Profissional que saiu');
   -- a dona paga o que falta
-  v := pg_temp.como('dona', format('SELECT public.brizu_comissoes_pagar_todas(%L, %L, now(), 1, 1234)', pg_temp.id('loja'), pg_temp.id('f:ana')));
+  v := pg_temp.como('dona', format('SELECT public.brizu_pagar_comissoes(%L, %L, 1, 1234, 0, gen_random_uuid(), 0, ''pix'', now())', pg_temp.id('loja'), pg_temp.id('f:ana')));
   PERFORM pg_temp.igual('5) a comissão paga', (SELECT string_agg(c.status, ',') FROM public.commissions c WHERE c.professional_id = pg_temp.id('f:ana')), 'paid');
   v := pg_temp.como('dona', format('SELECT public.brizu_entregar_gorjetas(%L, ARRAY(SELECT g.id FROM jsonb_to_recordset(public.brizu_gorjetas_da_loja(%L) #> ''{a_entregar,0,gorjetas}'') AS g(id uuid)), ''pix'')',
     pg_temp.id('loja'), pg_temp.id('loja')));

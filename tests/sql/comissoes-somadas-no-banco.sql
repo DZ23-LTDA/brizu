@@ -17,6 +17,10 @@ BEGIN
   END IF;
 END $guarda$;
 
+-- desde a 20261124003555 a API só paga por brizu_pagar_comissoes, que chama esta por dentro. Aqui ela ganha permissão, até o ROLLBACK, para
+-- provar as regras dela
+GRANT EXECUTE ON FUNCTION private.brizu_comissoes_pagar_todas(uuid, uuid, timestamptz, bigint, bigint) TO authenticated;
+
 CREATE TEMP TABLE ids (nome text PRIMARY KEY, id uuid NOT NULL) ON COMMIT DROP;
 CREATE TEMP TABLE esperado (chave text PRIMARY KEY, valor bigint NOT NULL) ON COMMIT DROP;
 CREATE TEMP TABLE foto (dado jsonb NOT NULL) ON COMMIT DROP;
@@ -207,7 +211,7 @@ BEGIN
     PERFORM pg_temp.sou(quem);
     PERFORM pg_temp.recusa(format('SELECT public.brizu_comissoes_resumo(%L)', pg_temp.id('loja')), '42501', 'comissoes:%');
     PERFORM pg_temp.recusa(format('SELECT public.brizu_comissoes_lista(%L, %L)', pg_temp.id('loja'), pg_temp.id('ana')), '42501', 'comissoes:%');
-    PERFORM pg_temp.recusa(format('SELECT public.brizu_comissoes_pagar_todas(%L, %L, %L, 1200, %s)',
+    PERFORM pg_temp.recusa(format('SELECT private.brizu_comissoes_pagar_todas(%L, %L, %L, 1200, %s)',
       pg_temp.id('loja'), pg_temp.id('ana'), v_ate, pg_temp.val('pendente_ana')), '42501', 'comissoes:%');
   END LOOP;
   -- sem ficha na loja: tudo zero e lista vazia, sem dado de ninguém
@@ -219,7 +223,7 @@ SELECT set_config('request.jwt.claims', '{"role":"authenticated"}', true);
 SELECT pg_temp.recusa(format('SELECT public.brizu_comissoes_minhas(%L)', pg_temp.id('loja')), '42501', 'comissoes:%');
 SET LOCAL ROLE anon;
 SELECT pg_temp.recusa(format('SELECT public.brizu_comissoes_resumo(%L)', pg_temp.id('loja')), '42501', 'permission denied%');
-SELECT pg_temp.recusa(format('SELECT public.brizu_comissoes_pagar_todas(%L, %L, now(), 1, 1)', pg_temp.id('loja'), pg_temp.id('ana')), '42501', 'permission denied%');
+SELECT pg_temp.recusa(format('SELECT private.brizu_comissoes_pagar_todas(%L, %L, now(), 1, 1)', pg_temp.id('loja'), pg_temp.id('ana')), '42501', 'permission denied%');
 SET LOCAL ROLE authenticated;
 
 -- 5) pagar todas: a dona tira a foto; nasce uma comissão depois; a conta errada recusa inteiro
@@ -234,7 +238,7 @@ SET LOCAL ROLE authenticated;
 SELECT pg_temp.sou('dona');
 DO $recusas$
 DECLARE v_ate text := (SELECT dado->>'ate' FROM foto); v_total bigint := pg_temp.val('pendente_ana');
-        q text := 'SELECT public.brizu_comissoes_pagar_todas(%L, %L, %L, %s, %s)';
+        q text := 'SELECT private.brizu_comissoes_pagar_todas(%L, %L, %L, %s, %s)';
 BEGIN
   PERFORM pg_temp.recusa(format(q, pg_temp.id('loja'), pg_temp.id('ana'), v_ate, 1199, v_total), 'P0001', 'comissoes_mudaram');
   PERFORM pg_temp.recusa(format(q, pg_temp.id('loja'), pg_temp.id('ana'), v_ate, 1200, v_total - 1), 'P0001', 'comissoes_mudaram');
@@ -254,7 +258,7 @@ SELECT pg_temp.id('loja'), pg_temp.id('ana'), 55.55, 'pending', (dado->>'ate')::
 SET SESSION AUTHORIZATION authenticator;
 SET LOCAL ROLE authenticated;
 SELECT pg_temp.sou('dona');
-SELECT pg_temp.recusa(format('SELECT public.brizu_comissoes_pagar_todas(%L, %L, %L, 1200, %s)',
+SELECT pg_temp.recusa(format('SELECT private.brizu_comissoes_pagar_todas(%L, %L, %L, 1200, %s)',
   pg_temp.id('loja'), pg_temp.id('ana'), (SELECT dado->>'ate' FROM foto), pg_temp.val('pendente_ana')), 'P0001', 'comissoes_mudaram');
 RESET ROLE;
 RESET SESSION AUTHORIZATION;
@@ -267,10 +271,10 @@ SELECT pg_temp.sou('dona');
 DO $paga$
 DECLARE v_ate timestamptz := (SELECT (dado->>'ate')::timestamptz FROM foto); r jsonb;
 BEGIN
-  r := public.brizu_comissoes_pagar_todas(pg_temp.id('loja'), pg_temp.id('ana'), v_ate, 1200, pg_temp.val('pendente_ana'));
+  r := private.brizu_comissoes_pagar_todas(pg_temp.id('loja'), pg_temp.id('ana'), v_ate, 1200, pg_temp.val('pendente_ana'));
   PERFORM pg_temp.igual('pagas', (r->>'pagas')::int, 1200);
   PERFORM pg_temp.igual('total pago', (r->>'total_centavos')::bigint, pg_temp.val('pendente_ana'));
-  PERFORM pg_temp.recusa(format('SELECT public.brizu_comissoes_pagar_todas(%L, %L, %L, 1200, %s)',
+  PERFORM pg_temp.recusa(format('SELECT private.brizu_comissoes_pagar_todas(%L, %L, %L, 1200, %s)',
     pg_temp.id('loja'), pg_temp.id('ana'), v_ate, pg_temp.val('pendente_ana')), 'P0001', 'comissoes_mudaram');
 END $paga$;
 
@@ -299,7 +303,7 @@ DO $leitura$
 DECLARE r jsonb := public.brizu_comissoes_resumo(pg_temp.id('loja'));
 BEGIN
   PERFORM pg_temp.igual('a loja ficou só leitura', public.dz23_can_write(pg_temp.id('loja')), false);
-  PERFORM pg_temp.recusa(format('SELECT public.brizu_comissoes_pagar_todas(%L, %L, %L, 1, 7777)',
+  PERFORM pg_temp.recusa(format('SELECT private.brizu_comissoes_pagar_todas(%L, %L, %L, 1, 7777)',
     pg_temp.id('loja'), pg_temp.id('ana'), r->>'ate'), '42501', 'shop_read_only');
 END $leitura$;
 RESET ROLE;

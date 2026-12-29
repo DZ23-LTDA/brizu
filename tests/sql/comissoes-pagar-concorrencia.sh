@@ -1,9 +1,9 @@
 #!/bin/sh
-# Concorrência REAL de "Pagar tudo" nas comissões (migração 20261124003146), com duas conexões:
+# Concorrência REAL de "Pagar tudo" nas comissões (migrações 20261124003146 e 003555), com duas conexões:
 #   1. dois cliques: o segundo pedido ESPERA o primeiro e, quando ele confirma, é recusado
 #      (comissoes_mudaram); cada comissão é paga uma vez, com a data do primeiro;
 #   2. "Pagar" de UMA comissão segura; "pagar todas" com a conta de antes ESPERA e é recusado inteiro;
-#   3. "pagar todas" segura; "Pagar" de uma das mesmas ESPERA e passa sem mudar a data do pagamento;
+#   3. "pagar todas" segura; "Pagar" de uma das mesmas ESPERA e é recusado: nada é pago nem lançado duas vezes;
 #   4. corrigir uma (20261124003474) segura; "pagar todas" com a conta de antes ESPERA e é recusado inteiro;
 #   5. "Pagar" de uma segura; corrigir a mesma ESPERA, vê que já foi paga e cria a diferença, sem tocar na paga;
 #   6. corrigir a diferença por pagar segura; corrigir a original ESPERA e conta o valor novo da diferença.
@@ -127,9 +127,9 @@ SQL
 [ "$R" = "montado" ] || { echo "FALHOU: não montei a loja da prova ('$R')"; exit 1; }
 ATE=$($DB -c "select now()")
 COMO_DONA="SET ROLE authenticated; SELECT set_config('request.jwt.claims','{\"role\":\"authenticated\",\"sub\":\"$DONA\"}',false) \\g /dev/null"
-PAGAR_TODAS="SELECT public.brizu_comissoes_pagar_todas('$LOJA', '$F1', '$ATE', 1200, 1200000)::text"
+PAGAR_TODAS="SELECT public.brizu_pagar_comissoes('$LOJA', '$F1', 1200, 1200000, 0, gen_random_uuid(), 0, 'pix', '$ATE')::text"
 CORRIGIR="SELECT public.brizu_corrigir_comissao('$C1', 1500, 'prova')::text"
-PAGAR_UMA="SELECT (SELECT p.status FROM public.dz23_pay_commissions(ARRAY['$C1']::uuid[]) p)::text"
+PAGAR_UMA="SELECT public.brizu_pagar_comissoes('$LOJA', '$F1', 1, 1000, 0, gen_random_uuid(), 0, 'pix', NULL, ARRAY['$C1']::uuid[])::text"
 pendentes() { $DB -c "select count(*) from public.commissions where shop_id = '$LOJA' and status = 'pending'"; }
 datas() { $DB -c "select count(distinct paid_at) from public.commissions where shop_id = '$LOJA' and status = 'paid'"; }
 zerar() { $DB -c "update public.commissions set status = 'pending', paid_at = null where shop_id = '$LOJA'" >/dev/null; }
@@ -156,10 +156,14 @@ zerar
 
 # ── 3. "pagar todas" segura; "Pagar" de uma das mesmas espera ─────────────────
 segurar "$COMO_DONA" "($PAGAR_TODAS)"
-NO_MEIO_EXIGE_SUCESSO=1 no_meio "$COMO_DONA" "$PAGAR_UMA;" "todas e depois uma"
+no_meio "$COMO_DONA" "$PAGAR_UMA;" "todas e depois uma"
+case "$TUDO" in *"ERROR:  comissoes_mudaram"*) ;; *) echo "FALHOU (todas e uma): devia ver comissoes_mudaram, veio '$R'"; exit 1 ;; esac
 [ "$(pendentes)" = "0" ] && [ "$(datas)" = "1" ] \
   || { echo "FALHOU (todas e uma): a data do pagamento não podia mudar"; exit 1; }
-echo "  ok: todas e depois uma (esperou ${ESPEROU} ms; a data do pagamento ficou)"
+echo "  ok: todas e depois uma (esperou ${ESPEROU} ms, recusou, e a data do pagamento ficou)"
+# um lançamento por pagamento aceito: 1.200, a avulsa de R$ 10 e outra vez 1.200
+L=$($DB -c "select string_agg(amount_cents::text, ',' order by created_at) from public.finance_entries where shop_id = '$LOJA'")
+[ "$L" = "1200000,1000,1200000" ] || { echo "FALHOU: o livro devia ter três despesas e tem '$L'"; exit 1; }
 zerar
 
 # ── 4. corrigir uma segura; "pagar todas" com a conta de antes espera ─────────

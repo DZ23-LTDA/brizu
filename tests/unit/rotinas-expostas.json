@@ -568,8 +568,8 @@
   "brizu_comissoes_pagar_todas": {
     "papeis": ["authenticated"],
     "chamador": {
-      "tipo": "app",
-      "arquivo": "src/lib/financeiro/comissoes.ts"
+      "tipo": "teste-de-paridade",
+      "arquivo": "tests/sql/pagar-comissao-vira-despesa.sql"
     }
   },
   "brizu_comissoes_resumo": {
@@ -1285,8 +1285,8 @@
   "dz23_pay_commissions": {
     "papeis": ["authenticated"],
     "chamador": {
-      "tipo": "app",
-      "arquivo": "src/routes/_authenticated/admin/comissoes.tsx"
+      "tipo": "teste-de-paridade",
+      "arquivo": "tests/sql/pagar-comissao-vira-despesa.sql"
     }
   },
   "dz23_plan_state": {
@@ -2143,13 +2143,6 @@
     },
     "papeis": ["authenticated"]
   },
-  "brizu_pagar_comissoes_com_adiantamento": {
-    "chamador": {
-      "tipo": "app",
-      "arquivo": "src/lib/financeiro/adiantamentos.ts"
-    },
-    "papeis": ["authenticated"]
-  },
   "brizu_adiantamentos_no_caixa": {
     "chamador": {
       "tipo": "app",
@@ -2161,6 +2154,20 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/lib/financeiro/adiantamentos.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_comissoes_pagas": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/pagar-comissoes.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_pagar_comissoes": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/pagar-comissoes.ts"
     },
     "papeis": ["authenticated"]
   }

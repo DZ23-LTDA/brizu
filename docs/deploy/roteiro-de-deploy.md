@@ -2697,6 +2697,23 @@ os próprios adiantamentos; a gerência, a recepção e os colegas não veem.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003547-desfaz-adiantamento.sql`, ANTES do da 003539 e do
   da 003521. Havendo adiantamento gravado, as tabelas e a conta da gaveta ficam: guarde antes a lista do que falta descontar (está no arquivo).
 
+### 1.291 Pagar comissão vira despesa (migração 003555)
+
+Pagar comissão pergunta a forma. Cada pagamento lança uma despesa em "Comissões", pelo valor cheio; em dinheiro, sai do caixa aberto só o
+que foi entregue, porque o adiantamento já saiu antes. Comissões mostra o total pago neste mês e no anterior.
+
+- **O que foi pago antes não é lançado.** A tela diz quanto é, para a dona lançar à mão se quiser. O mesmo vale para um pagamento que já
+  estivesse correndo no instante da migração; com o app antigo parado, não há nenhum.
+- **O resultado do mês cai** no Financeiro e nos Relatórios a partir daqui, porque a comissão passa a contar. Avise a dona antes.
+- **Pendência de fora do código:** como o contador quer ver as comissões pagas. Até ele responder, elas saem em linha própria no arquivo e
+  não entram nos totais dele.
+- **Ordem:** depois da 003547, a migração ANTES do app novo. A tela aberta desde antes não paga mais, porque pagaria sem lançar a
+  despesa: ela mostra que nada foi pago e manda recarregar a página.
+- **Depois:** os passos 280 e 291 do pós-voo têm de dar "ok", e o 216 também.
+- **ACL do corte:** muda (duas rotinas novas, uma fechada, e as duas antigas de pagar só para quem entrou na conta). Regere na Etapa 4.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003555-desfaz-pagar-comissao-vira-despesa.sql`, ANTES do da 003547. As
+  despesas lançadas ficam.
+
 ### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)
 
 Falha alta fechada: todo estabelecimento novo ganhava 7 dias, sem limite por pessoa. Agora a mesma conta ou o mesmo e-mail

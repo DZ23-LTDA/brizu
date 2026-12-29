@@ -132,7 +132,7 @@
       "acao": "pagar_comissoes",
       "item": 15,
       "rota": "/admin/comissoes",
-      "regra": "Pedido do orquestrador (24/12, R63): quem lê Comissões paga Comissões, pela mesma régua (public.brizu_dona_da_loja): uma (dz23_pay_commissions) ou todas (brizu_comissoes_pagar_todas), migração 20261124003146.",
+      "regra": "Pedido do orquestrador (24/12, R63): quem lê Comissões paga Comissões, pela mesma régua (public.brizu_dona_da_loja): uma ou todas, sempre por brizu_pagar_comissoes, que lança a despesa (20261124003555). As rotinas antigas ficaram fechadas à API.",
       "permitido": ["dona", "dona_socia"]
     },
     {
@@ -166,7 +166,7 @@
       "rota": "/admin/comissoes",
       "prova": "declarada",
       "provado_em": ["tests/sql/adiantamento.sql"],
-      "regra": "Decisão do orquestrador (28/12, item 1.280): só a dona e a sócia dão, cancelam, descontam, encerram e veem os adiantamentos da equipe (brizu_dar_adiantamento, brizu_cancelar_adiantamento, brizu_encerrar_adiantamento, brizu_pagar_comissoes_com_adiantamento e brizu_adiantamentos_da_equipe, public.brizu_dona_da_loja, 20261124003547).",
+      "regra": "Decisão do orquestrador (28/12, item 1.280): só a dona e a sócia dão, cancelam, descontam, encerram e veem os adiantamentos da equipe (brizu_dar_adiantamento, brizu_cancelar_adiantamento, brizu_encerrar_adiantamento, brizu_pagar_comissoes e brizu_adiantamentos_da_equipe, public.brizu_dona_da_loja, 20261124003547).",
       "permitido": ["dona", "dona_socia"]
     },
     {

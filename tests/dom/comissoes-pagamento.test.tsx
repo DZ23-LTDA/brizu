@@ -24,12 +24,13 @@ const mocks = vi.hoisted(() => ({
   pedidos: [] as Array<{ nome: string; args: Record<string, unknown> }>,
   // troca a resposta das próximas chamadas de uma rotina
   adiantamentos: [] as unknown[],
+  pagas: null as unknown,
+  chaves: new Set<string>(),
   responder: {} as Record<string, Array<() => unknown>>,
   from: vi.fn(),
   chave: { data: null, error: null } as { data: unknown; error: unknown },
   toastOk: vi.fn(),
   toastErro: vi.fn(),
-  toastInfo: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -40,7 +41,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("@/hooks/use-active-shop", () => ({ useActiveShop: () => ({ shop: mocks.shop }) }));
 vi.mock("sonner", () => ({
-  toast: { success: mocks.toastOk, error: mocks.toastErro, info: mocks.toastInfo },
+  toast: { success: mocks.toastOk, error: mocks.toastErro },
 }));
 vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 
@@ -50,12 +51,7 @@ const questionada = (l: Linha) => (l.questionamentos?.length ?? 0) > 0;
 
 function banco(nome: string, args: Record<string, unknown>) {
   if (nome === "brizu_adiantamentos_da_equipe") return { data: mocks.adiantamentos, error: null };
-  if (nome === "dz23_pay_commissions") {
-    const ids = args._commission_ids as string[];
-    for (const { linhas } of Object.values(mocks.lojas))
-      for (const l of linhas) if (ids.includes(l.id)) l.situacao = "paid";
-    return { data: ids.map((id) => ({ id, status: "paid" })), error: null };
-  }
+  if (nome === "brizu_comissoes_pagas") return { data: mocks.pagas, error: null };
   if (nome === "brizu_sem_comissao_da_loja")
     return { data: { por_motivo: [], pedidos: [] }, error: null };
   if (nome === "brizu_servicos_sem_quem_fez") return { data: { total: 0, itens: [] }, error: null };
@@ -112,22 +108,18 @@ function banco(nome: string, args: Record<string, unknown>) {
       error: null,
     };
   }
-  if (nome === "brizu_comissoes_pagar_todas") {
-    if (args._quantidade !== pendentes.length || args._total_centavos !== somar(pendentes))
-      return { data: null, error: { code: "P0001", message: "comissoes_mudaram" } };
-    for (const l of pendentes) l.situacao = "paid";
-    return { data: { pagas: pendentes.length }, error: null };
-  }
-  if (nome === "brizu_pagar_comissoes_com_adiantamento") {
+  if (nome === "brizu_pagar_comissoes") {
+    if (mocks.chaves.has(args._chave as string)) return { data: { ok: true }, error: null };
     const saldo = (mocks.adiantamentos as { saldo_cents: number }[])[0]?.saldo_cents ?? 0;
-    if (args._saldo_cents !== saldo)
+    if (args._saldo_cents !== undefined && args._saldo_cents !== saldo)
       return { data: null, error: { code: "P0001", message: "adiantamento_mudou" } };
     const ids = args._comissoes as string[] | undefined;
     const alvo = pendentes.filter((l) => !ids || ids.includes(l.id));
     if (args._quantidade !== alvo.length || args._total_cents !== somar(alvo))
       return { data: null, error: { code: "P0001", message: "comissoes_mudaram" } };
     for (const l of alvo) l.situacao = "paid";
-    return { data: {}, error: null };
+    mocks.chaves.add(args._chave as string);
+    return { data: { ok: true }, error: null };
   }
   if (nome === "brizu_definir_comissao_em_pacote") return { data: args._ligada, error: null };
   if (nome === "brizu_manter_comissao" || nome === "brizu_corrigir_comissao") {
@@ -165,9 +157,16 @@ const cair = () => {
 const reais = (centavos: number) =>
   (centavos / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" }).slice(3);
 
-async function confirmarPagarTudo() {
+const registrar = () =>
+  fireEvent.click(screen.getByRole("button", { name: "Registrar pagamento" }));
+async function abrirPagarTudo() {
   fireEvent.click(await screen.findByRole("button", { name: /Pagar tudo/ }));
-  fireEvent.click(await screen.findByRole("button", { name: "Registrar pagamento" }));
+  return screen.findByRole("dialog");
+}
+async function confirmarPagarTudo() {
+  await abrirPagarTudo();
+  fireEvent.click(screen.getByLabelText("PIX"));
+  registrar();
 }
 
 describe("pagamento de comissões", () => {
@@ -176,6 +175,14 @@ describe("pagamento de comissões", () => {
     mocks.lojas = { "shop-b": { nome: "Ana", linhas: linhas(2) } };
     mocks.pedidos = [];
     mocks.adiantamentos = [];
+    mocks.chaves.clear();
+    mocks.pagas = {
+      meses: [
+        { mes: "2026-12-01", pago_cents: 300000, sem_despesa_cents: 0 },
+        { mes: "2026-11-01", pago_cents: 120000, sem_despesa_cents: 120000 },
+      ],
+      a_mao: { quantidade: 0, total_cents: 0 },
+    };
     mocks.responder = {};
     mocks.from.mockReset();
     // a única leitura direta da tela: a chave da comissão em pacote
@@ -186,7 +193,6 @@ describe("pagamento de comissões", () => {
     mocks.chave = { data: { comissao_em_pacote: true }, error: null };
     mocks.toastOk.mockReset();
     mocks.toastErro.mockReset();
-    mocks.toastInfo.mockReset();
   });
 
   it("com 1.200 pendentes, mostra e paga o total das 1.200, e a lista abre em páginas", async () => {
@@ -201,13 +207,13 @@ describe("pagamento de comissões", () => {
     fireEvent.click(screen.getByRole("button", { name: "Ver mais" }));
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Pagar" })).toHaveLength(40));
 
-    fireEvent.click(screen.getByRole("button", { name: /Pagar tudo/ }));
-    const dialogo = await screen.findByRole("alertdialog");
-    expect(dialogo).toHaveTextContent("1200 comissões de Ana");
-    expect(dialogo).toHaveTextContent(reais(total));
-    fireEvent.click(within(dialogo).getByRole("button", { name: "Registrar pagamento" }));
+    const dialogo = await abrirPagarTudo();
+    expect(dialogo).toHaveTextContent("1200 comissões vão constar como pagas");
+    expect(dialogo).toHaveTextContent(`${reais(total)} entram nas despesas de hoje`);
+    fireEvent.click(screen.getByLabelText("PIX"));
+    registrar();
     await waitFor(() => expect(mocks.toastOk).toHaveBeenCalledTimes(1));
-    expect(chamadas("brizu_pagar_comissoes_com_adiantamento").map((c) => c.args)).toEqual([
+    expect(chamadas("brizu_pagar_comissoes").map((c) => c.args)).toEqual([
       {
         _shop_id: "shop-b",
         _profissional_id: "prof-shop-b",
@@ -216,48 +222,106 @@ describe("pagamento de comissões", () => {
         _total_cents: total,
         _saldo_cents: 0,
         _desconto_cents: 0,
+        _forma: "pix",
+        _chave: expect.any(String),
       },
     ]);
     expect(await screen.findByText("Sem pendências.")).toBeInTheDocument();
     expect(mocks.from.mock.calls).toEqual([["shops"]]);
   });
 
-  it("conta que mudou: nada é pago, o diálogo mostra o total novo e a nova confirmação paga", async () => {
+  it("nenhuma forma vem marcada, e sem escolher nada é pedido", async () => {
     const Tela = mocks.componente!;
     render(<Tela />);
-    fireEvent.click(await screen.findByRole("button", { name: /Pagar tudo/ }));
-    expect(await screen.findByRole("alertdialog")).toHaveTextContent("2 comissões de Ana");
-    mocks.lojas["shop-b"].linhas.push({ id: "tarde", centavos: 5000, situacao: "pending" });
-    fireEvent.click(screen.getByRole("button", { name: "Registrar pagamento" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("A conta mudou e nada foi pago");
-    expect(screen.getByRole("alertdialog")).toHaveTextContent("3 comissões de Ana");
-    expect(mocks.toastOk).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Registrar pagamento" }));
+    await abrirPagarTudo();
+    for (const forma of screen.getAllByRole("radio")) expect(forma).not.toBeChecked();
+    registrar();
+    expect(screen.getByRole("alert")).toHaveTextContent("Escolha a forma.");
+    expect(chamadas("brizu_pagar_comissoes")).toHaveLength(0);
+    fireEvent.click(screen.getByLabelText("Dinheiro"));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("dialog")).toHaveTextContent(
+      "Sai do caixa aberto agora. Confira se há esse dinheiro no caixa.",
+    );
+  });
+
+  it("caixa fechado: a janela fica, com a saída, e trocar a forma paga", async () => {
+    mocks.responder.brizu_pagar_comissoes = [
+      () => ({ data: { ok: false, code: "CAIXA_FECHADO" }, error: null }),
+    ];
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await abrirPagarTudo();
+    fireEvent.click(screen.getByLabelText("Dinheiro"));
+    registrar();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Abra o caixa ou escolha outra forma",
+    );
+    fireEvent.click(screen.getByLabelText("PIX"));
+    registrar();
     await waitFor(() => expect(mocks.toastOk).toHaveBeenCalledTimes(1));
   });
 
-  it("pagas por outra aba: fecha a confirmação e avisa, sem dizer que pagou agora", async () => {
+  it("conta que mudou, ou paga por outra aba: a janela fecha, avisa e a lista é relida", async () => {
     const Tela = mocks.componente!;
     render(<Tela />);
-    fireEvent.click(await screen.findByRole("button", { name: /Pagar tudo/ }));
-    await screen.findByRole("alertdialog");
+    await abrirPagarTudo();
     for (const l of mocks.lojas["shop-b"].linhas) l.situacao = "paid";
-    fireEvent.click(screen.getByRole("button", { name: "Registrar pagamento" }));
-    await waitFor(() => expect(mocks.toastInfo).toHaveBeenCalledTimes(1));
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+    fireEvent.click(screen.getByLabelText("PIX"));
+    registrar();
+    await waitFor(() =>
+      expect(mocks.toastErro).toHaveBeenCalledWith(expect.stringContaining("nada foi pago agora")),
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
     expect(mocks.toastOk).not.toHaveBeenCalled();
+    expect(await screen.findByText("Sem pendências.")).toBeInTheDocument();
   });
 
-  it("Pagar tudo que falha mantém a confirmação aberta com o aviso, e dá para tentar de novo", async () => {
-    mocks.responder = { brizu_pagar_comissoes_com_adiantamento: [cair] };
+  it("resposta perdida: a janela fica, e repetir usa a mesma chave, sem pagar outra vez", async () => {
+    mocks.responder.brizu_pagar_comissoes = [
+      () => {
+        const pedido = chamadas("brizu_pagar_comissoes").at(-1)!;
+        banco("brizu_pagar_comissoes", pedido.args);
+        return cair();
+      },
+    ];
     const Tela = mocks.componente!;
     render(<Tela />);
     await confirmarPagarTudo();
-    expect(await screen.findByRole("alert")).toBeInTheDocument();
-    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Registrar pagamento" }));
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
-    expect(chamadas("brizu_pagar_comissoes_com_adiantamento")).toHaveLength(2);
+    expect(await screen.findByRole("alert")).toHaveTextContent("nada é pago duas vezes");
+    registrar();
+    await waitFor(() => expect(mocks.toastOk).toHaveBeenCalledTimes(1));
+    const [a, b] = chamadas("brizu_pagar_comissoes").map((c) => c.args);
+    expect(b).toEqual(a);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("mostra o pago neste mês e no anterior, e o que não virou despesa; falhou, avisa sem zero", async () => {
+    const Tela = mocks.componente!;
+    const { unmount } = render(<Tela />);
+    expect((await screen.findByText("Pago em dezembro de 2026")).parentElement).toHaveTextContent(
+      /3\.000,00$/,
+    );
+    expect(screen.getByText("Pago em novembro de 2026").parentElement).toHaveTextContent(
+      /1\.200,00.*1\.200,00 foram pagos antes de a comissão entrar sozinha/,
+    );
+    unmount();
+    mocks.responder.brizu_comissoes_pagas = [cair];
+    render(<Tela />);
+    expect(await screen.findByText(/carregar o total pago no mês/)).toBeInTheDocument();
+    expect(screen.queryByText(/Pago em/)).toBeNull();
+    expect(screen.getByRole("button", { name: /Pagar tudo/ })).toBeEnabled();
+  });
+
+  it("comissão já lançada à mão no mês: avisa na janela, sem travar", async () => {
+    mocks.pagas = { ...(mocks.pagas as object), a_mao: { quantidade: 2, total_cents: 5000 } };
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    const janela = await abrirPagarTudo();
+    expect(within(janela).getByRole("status")).toHaveTextContent(
+      /2 despesas de comissão lançadas à mão.*50,00.*duas vezes/,
+    );
+    expect(screen.getByRole("button", { name: "Registrar pagamento" })).toBeEnabled();
   });
 
   it("Pagar uma: só ela sai, e as páginas já abertas ficam", async () => {
@@ -267,43 +331,37 @@ describe("pagamento de comissões", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Ver mais" }));
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Pagar" })).toHaveLength(40));
     fireEvent.click(screen.getAllByRole("button", { name: "Pagar" })[30]);
+    fireEvent.click(await screen.findByLabelText("PIX"));
+    registrar();
     await waitFor(() => expect(screen.getAllByRole("button", { name: "Pagar" })).toHaveLength(39));
-    expect(chamadas("brizu_pagar_comissoes_com_adiantamento").map((c) => c.args)).toEqual([
+    expect(chamadas("brizu_pagar_comissoes").map((c) => c.args)).toEqual([
       expect.objectContaining({ _comissoes: ["c31"], _saldo_cents: 0, _desconto_cents: 0 }),
     ]);
     expect(screen.getByText("49 pendente(s)")).toBeInTheDocument();
   });
 
-  it("recusa da RPC (ex.: comissão cancelada) vira erro, sem aviso de sucesso", async () => {
-    mocks.responder = {
-      brizu_pagar_comissoes_com_adiantamento: [
-        () => ({ data: null, error: { message: "canceled commission cannot be paid" } }),
-      ],
-    };
+  it("Pagar uma, recusada e paga na segunda vez: ela sai da lista", async () => {
+    mocks.responder.brizu_pagar_comissoes = [cair];
     const Tela = mocks.componente!;
     render(<Tela />);
     fireEvent.click((await screen.findAllByRole("button", { name: "Pagar" }))[0]);
-    await waitFor(() =>
-      // o texto em inglês do banco nunca chega à tela
-      expect(mocks.toastErro).toHaveBeenCalledWith(
-        "Não foi possível pagar as comissões. Tente de novo.",
-      ),
-    );
-    expect(mocks.toastOk).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByLabelText("PIX"));
+    registrar();
+    await screen.findByRole("alert");
+    registrar();
+    await waitFor(() => expect(mocks.toastOk).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Pagar" })).toHaveLength(1));
   });
 
-  it("falha de rede ao pagar uma devolve o botão e avisa", async () => {
-    mocks.responder = { brizu_pagar_comissoes_com_adiantamento: [cair] };
+  it("recusa do banco vira aviso na janela, em português, sem sucesso", async () => {
+    mocks.responder.brizu_pagar_comissoes = [
+      () => ({ data: null, error: { message: "canceled commission cannot be paid" } }),
+    ];
     const Tela = mocks.componente!;
     render(<Tela />);
-    fireEvent.click((await screen.findAllByRole("button", { name: "Pagar" }))[0]);
-    await waitFor(() =>
-      expect(mocks.toastErro).toHaveBeenCalledWith(
-        "Não foi possível falar com o servidor. Confira a lista e tente de novo.",
-      ),
-    );
-    await waitFor(() =>
-      expect(screen.getAllByRole("button", { name: "Pagar" })[0]).not.toBeDisabled(),
+    await confirmarPagarTudo();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível confirmar o pagamento.",
     );
     expect(mocks.toastOk).not.toHaveBeenCalled();
   });
@@ -318,7 +376,7 @@ describe("pagamento de comissões", () => {
       "Não foi possível carregar as comissões.",
     );
     expect(screen.queryByText(/Nenhuma comissão/)).not.toBeInTheDocument();
-    expect(screen.queryByText(/0,00/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/R\$\s*0,00/)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
     expect(await screen.findByText("Ana")).toBeInTheDocument();
   });
@@ -344,20 +402,18 @@ describe("pagamento de comissões", () => {
     mocks.shop = { id: "shop-a" };
     let terminar: (v: unknown) => void = () => {};
     mocks.responder = {
-      brizu_pagar_comissoes_com_adiantamento: [
-        () => new Promise((resolve) => (terminar = resolve)),
-      ],
+      brizu_pagar_comissoes: [() => new Promise((resolve) => (terminar = resolve))],
     };
     const Tela = mocks.componente!;
     const { rerender } = render(<Tela />);
     await confirmarPagarTudo();
-    await waitFor(() => expect(chamadas("brizu_pagar_comissoes_com_adiantamento")).toHaveLength(1));
+    await waitFor(() => expect(chamadas("brizu_pagar_comissoes")).toHaveLength(1));
 
     mocks.shop = { id: "shop-b" };
     rerender(<Tela />);
     expect(await screen.findByText("Bia da B")).toBeInTheDocument();
     // a confirmação era da A: some na troca
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
 
     terminar({ data: { pagas: 1 }, error: null });
     await new Promise((r) => setTimeout(r, 50));
@@ -373,15 +429,14 @@ describe("pagamento de comissões", () => {
     mocks.shop = { id: "shop-a" };
     const Tela = mocks.componente!;
     const { rerender } = render(<Tela />);
-    fireEvent.click(await screen.findByRole("button", { name: /Pagar tudo/ }));
-    await screen.findByRole("alertdialog");
+    await abrirPagarTudo();
     mocks.shop = { id: "shop-b" };
     rerender(<Tela />);
     await screen.findByText("Bia da B");
     mocks.shop = { id: "shop-a" };
     rerender(<Tela />);
     await screen.findByText("Ana da A");
-    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("na troca A→B, nada da A fica visível enquanto a B carrega", async () => {
@@ -447,7 +502,7 @@ describe("pagamento de comissões", () => {
       await screen.findAllByText(/R\$\s15,00 devolvidos ao cliente neste atendimento/),
     ).toHaveLength(1);
     fireEvent.click(await screen.findByRole("button", { name: /Pagar tudo/ }));
-    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
       "1 destas comissões é de atendimento com dinheiro devolvido ao cliente.",
     );
     expect(screen.getByRole("button", { name: "Registrar pagamento" })).toBeEnabled();
@@ -496,90 +551,83 @@ describe("pagamento de comissões", () => {
     baixas: [],
   };
 
-  it("com adiantamento em aberto, Pagar tudo propõe o desconto inteiro e manda a conta mostrada", async () => {
+  it("com adiantamento em aberto, propõe o desconto inteiro; a dona diminui, nunca passa, e o resto pede a forma", async () => {
     mocks.adiantamentos = [ADIANTAMENTO_DA_ANA];
     const Pagina = mocks.componente!;
     render(<Pagina />);
-    fireEvent.click(await screen.findByRole("button", { name: /Pagar tudo/ }));
-    const janela = await screen.findByRole("dialog");
-    expect(within(janela).getByLabelText(/Descontar do adiantamento/)).toHaveValue("5,00");
+    const janela = await abrirPagarTudo();
+    const campo = within(janela).getByLabelText(/Descontar do adiantamento/);
+    const botao = within(janela).getByRole("button", { name: "Registrar pagamento" });
+    expect(campo).toHaveValue("5,00");
     expect(janela).toHaveTextContent(/A entregar.*15,01/);
-    fireEvent.click(within(janela).getByRole("button", { name: "Registrar pagamento" }));
-    await waitFor(() => expect(mocks.toastOk).toHaveBeenCalled());
-    expect(chamadas("brizu_pagar_comissoes_com_adiantamento")[0].args).toEqual({
-      _shop_id: "shop-b",
-      _profissional_id: "prof-shop-b",
-      _quantidade: 2,
-      _total_cents: 2001,
-      _saldo_cents: 500,
-      _desconto_cents: 500,
-      _ate: "2026-12-24T12:00:00+00:00",
-    });
-    // a rotina sem desconto não é usada: seria pagar duas vezes a mesma conta
-    expect(chamadas("brizu_comissoes_pagar_todas")).toHaveLength(0);
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.change(campo, { target: { value: "5,01" } });
+    expect(botao).toBeDisabled();
+    fireEvent.change(campo, { target: { value: "2" } });
+    expect(janela).toHaveTextContent(/fica para a próxima.*3,00/);
+    fireEvent.click(within(janela).getByLabelText("Dinheiro"));
+    fireEvent.click(botao);
+    fireEvent.click(botao);
+    await waitFor(() => expect(mocks.toastOk).toHaveBeenCalledTimes(1));
+    expect(chamadas("brizu_pagar_comissoes").map((c) => c.args)).toEqual([
+      {
+        _shop_id: "shop-b",
+        _profissional_id: "prof-shop-b",
+        _quantidade: 2,
+        _total_cents: 2001,
+        _saldo_cents: 500,
+        _desconto_cents: 200,
+        _forma: "cash",
+        _ate: "2026-12-24T12:00:00+00:00",
+        _chave: expect.any(String),
+      },
+    ]);
   });
 
-  it("com adiantamento em aberto, Pagar uma também desconta, até o valor dela", async () => {
+  it("adiantamento que cobre tudo: nada a entregar, e a forma nem aparece", async () => {
     mocks.adiantamentos = [{ ...ADIANTAMENTO_DA_ANA, saldo_cents: 5000 }];
     const Pagina = mocks.componente!;
     render(<Pagina />);
     fireEvent.click((await screen.findAllByRole("button", { name: "Pagar" }))[0]);
     const janela = await screen.findByRole("dialog");
     expect(within(janela).getByLabelText(/Descontar do adiantamento/)).toHaveValue("10,00");
-    fireEvent.click(within(janela).getByRole("button", { name: "Registrar pagamento" }));
-    await waitFor(() => expect(chamadas("brizu_pagar_comissoes_com_adiantamento")).toHaveLength(1));
-    expect(chamadas("brizu_pagar_comissoes_com_adiantamento")[0].args).toMatchObject({
-      _quantidade: 1,
-      _total_cents: 1000,
-      _desconto_cents: 1000,
-      _comissoes: ["c1"],
-    });
-    expect(chamadas("dz23_pay_commissions")).toHaveLength(0);
+    expect(within(janela).queryByRole("radio")).toBeNull();
+    registrar();
+    await waitFor(() => expect(chamadas("brizu_pagar_comissoes")).toHaveLength(1));
+    const { args } = chamadas("brizu_pagar_comissoes")[0];
+    expect(args).toMatchObject({ _total_cents: 1000, _desconto_cents: 1000, _comissoes: ["c1"] });
+    expect(args).not.toHaveProperty("_forma");
   });
 
-  it("a conta mudou: a janela fecha, avisa que nada foi pago e a lista é relida", async () => {
-    mocks.adiantamentos = [ADIANTAMENTO_DA_ANA];
-    mocks.responder.brizu_pagar_comissoes_com_adiantamento = [
-      () => ({ data: null, error: { code: "P0001", message: "adiantamento_mudou" } }),
-    ];
+  it("adiantamento dado depois da leitura: nada é pago, a janela fecha e a próxima propõe o desconto", async () => {
     const Pagina = mocks.componente!;
     render(<Pagina />);
-    fireEvent.click(await screen.findByRole("button", { name: /Pagar tudo/ }));
-    fireEvent.click(await screen.findByRole("button", { name: "Registrar pagamento" }));
+    await abrirPagarTudo();
+    mocks.adiantamentos = [ADIANTAMENTO_DA_ANA];
+    fireEvent.click(screen.getByLabelText("PIX"));
+    registrar();
     await waitFor(() =>
       expect(mocks.toastErro).toHaveBeenCalledWith(expect.stringContaining("nada foi pago")),
     );
-    expect(mocks.toastOk).not.toHaveBeenCalled();
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    await waitFor(() => expect(chamadas("brizu_adiantamentos_da_equipe")).toHaveLength(2));
-  });
-
-  it("adiantamento dado depois da leitura: nada é pago, a confirmação fecha e a próxima propõe o desconto", async () => {
-    const Pagina = mocks.componente!;
-    render(<Pagina />);
-    fireEvent.click(await screen.findByRole("button", { name: /Pagar tudo/ }));
-    mocks.adiantamentos = [ADIANTAMENTO_DA_ANA];
-    fireEvent.click(await screen.findByRole("button", { name: "Registrar pagamento" }));
-    await waitFor(() =>
-      expect(mocks.toastErro).toHaveBeenCalledWith(expect.stringContaining("adiantamento novo")),
-    );
-    expect(mocks.toastOk).not.toHaveBeenCalled();
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(mocks.lojas["shop-b"].linhas.every((l) => l.situacao === "pending")).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: /Pagar tudo/ }));
-    expect(await screen.findByLabelText(/Descontar do adiantamento/)).toHaveValue("5,00");
+    await waitFor(() => expect(chamadas("brizu_adiantamentos_da_equipe")).toHaveLength(2));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await abrirPagarTudo();
+    expect(screen.getByLabelText(/Descontar do adiantamento/)).toHaveValue("5,00");
   });
 
-  it("sem conseguir ler os adiantamentos, avisa que pagar não desconta, e as comissões seguem na tela", async () => {
+  it("sem conseguir ler os adiantamentos, avisa, e pagar vai sem saldo e sem desconto", async () => {
     mocks.responder.brizu_adiantamentos_da_equipe = [cair];
     const Pagina = mocks.componente!;
     render(<Pagina />);
     expect(await screen.findByText(/Se pagar agora, nenhum será descontado/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Pagar tudo/ })).toBeEnabled();
     expect(screen.queryByRole("region", { name: "Adiantamentos da equipe" })).toBeNull();
-    fireEvent.click(screen.getAllByRole("button", { name: "Pagar" })[0]);
-    await waitFor(() => expect(chamadas("dz23_pay_commissions")).toHaveLength(1));
+    expect(await abrirPagarTudo()).toHaveTextContent("Nenhum será descontado");
+    fireEvent.click(screen.getByLabelText("PIX"));
+    registrar();
+    await waitFor(() => expect(chamadas("brizu_pagar_comissoes")).toHaveLength(1));
+    const { args } = chamadas("brizu_pagar_comissoes")[0];
+    expect(args).toMatchObject({ _desconto_cents: 0 });
+    expect(args).not.toHaveProperty("_saldo_cents");
   });
 });
 
@@ -698,7 +746,7 @@ describe("comissões questionadas", () => {
     const Tela = mocks.componente!;
     render(<Tela />);
     fireEvent.click(await screen.findByRole("button", { name: /Pagar tudo/ }));
-    expect(await screen.findByRole("alertdialog")).toHaveTextContent(
+    expect(await screen.findByRole("dialog")).toHaveTextContent(
       "1 destas comissões está questionada e ainda sem resposta.",
     );
     expect(screen.getByRole("button", { name: "Registrar pagamento" })).toBeEnabled();
