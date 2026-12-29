@@ -16,6 +16,7 @@ import { loginRecente } from "@/lib/conta/login-recente";
 import { AVISO_FATOR_SEM_EMAIL } from "@/lib/conta/email-verdadeiro";
 import { mascararEmail } from "@/lib/conta/passkeys-tela";
 import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 
 export type SegundoFator = "nenhum" | "aplicativo" | "email";
 export type RespostaDoFator =
@@ -74,7 +75,7 @@ async function recusaPorTentativas(contexto: Contexto, acao: Acao) {
     return data === "use_o_email" ? USE_O_EMAIL : MUITAS;
   } catch (e) {
     logger.error("[segundo-fator] o contador de tentativas falhou", {
-      codigo: e instanceof Error ? e.message : undefined,
+      erro: resumoDoErro(e),
     });
     return FALHA;
   }
