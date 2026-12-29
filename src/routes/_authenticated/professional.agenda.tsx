@@ -560,11 +560,11 @@ function ProAgenda() {
                           <Badge variant="secondary">{STATUS_LABEL[a.status] ?? a.status}</Badge>
                         </div>
                       </div>
-                        <RetornoSugerido
-                          appointmentId={a.id}
-                          status={a.status}
-                          descricao={`${nomeDoCliente(a)} às ${horario(a.starts_at)}`}
-                        />
+                      <RetornoSugerido
+                        appointmentId={a.id}
+                        status={a.status}
+                        descricao={`${nomeDoCliente(a)} às ${horario(a.starts_at)}`}
+                      />
                       <HistoricoSobDemanda
                         appointmentId={a.id}
                         descricao={`${nomeDoCliente(a)} às ${horario(a.starts_at)}`}
