@@ -7,6 +7,7 @@
 --   5) corrigir e cancelar: com motivo, com o antes e o depois; depois do caixa fechado, só categoria e descrição;
 --   6) ATAQUES: receita de comanda, lançamento antigo e de outro estabelecimento não se corrigem; nenhum outro papel lança, corrige,
 --      cancela ou lê o histórico; ninguém marca pela API um lançamento como feito aqui.
+--   7) plano: em dia faz tudo; só vencido corrige, cancela e tira despesa do caixa aberto, mas não lança; suspenso ou bloqueado não faz nada.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste: npm run test:db-local
 BEGIN;
 
@@ -216,5 +217,41 @@ END $seis$;
 SELECT pg_temp.igual('6) origem na lista', (SELECT string_agg(coalesce(i ->> 'origem', 'nenhuma'), ',' ORDER BY i ->> 'origem')
   FROM jsonb_array_elements(pg_temp.tenta('dona', format('SELECT public.brizu_financeiro_lancamentos(%L)', pg_temp.id('loja')))::jsonb -> 'itens') i
  WHERE i ->> 'id' IN (pg_temp.id('antigo')::text, pg_temp.id('da_comanda')::text)), 'antigo,nenhuma');
+
+-- 7)
+UPDATE ids SET id = gen_random_uuid() WHERE nome = 'caixa';
+INSERT INTO public.cash_register_sessions (id, shop_id, opened_by) VALUES (pg_temp.id('caixa'), pg_temp.id('loja'), pg_temp.id('dona'));
+CREATE FUNCTION pg_temp.plano(_estado text) RETURNS void LANGUAGE plpgsql AS $f$
+BEGIN
+  SET LOCAL session_replication_role = replica;
+  UPDATE public.shops SET plan = 'pro', plan_status = CASE _estado WHEN 'vencido' THEN 'past_due' ELSE 'active' END,
+         trial_ends_at = now() - interval '60 days',
+         plan_expires_at = now() + CASE _estado WHEN 'vencido' THEN interval '-10 days' ELSE interval '20 days' END,
+         suspensa_em = CASE _estado WHEN 'suspenso' THEN now() END
+   WHERE id = pg_temp.id('loja');
+  DELETE FROM public.subscription_overrides WHERE shop_id = pg_temp.id('loja');
+  INSERT INTO public.subscription_overrides (shop_id, new_plan, action, source, reason, granted_by, active)
+  SELECT pg_temp.id('loja'), 'free', 'block', 'manual', 'prova', pg_temp.id('dona'), true WHERE _estado = 'bloqueado';
+  SET LOCAL session_replication_role = origin;
+END $f$;
+DO $sete$
+DECLARE x record;
+BEGIN
+  FOR x IN SELECT * FROM (VALUES ('em dia', 'ok', 'ok'), ('vencido', '42501', 'ok'), ('suspenso', '42501', '42501'), ('bloqueado', '42501', '42501')) t(estado, novo, existente) LOOP
+    PERFORM pg_temp.plano('em dia');
+    PERFORM pg_temp.igual('7) para corrigir', pg_temp.lanca('dona', 'corrigir ' || x.estado, 'expense', 700, pg_temp.hoje()), 'ok');
+    PERFORM pg_temp.igual('7) para cancelar', pg_temp.lanca('dona', 'cancelar ' || x.estado, 'expense', 800, pg_temp.hoje()), 'ok');
+    PERFORM pg_temp.plano(x.estado);
+    PERFORM pg_temp.igual('7) lança: ' || x.estado, pg_temp.lanca('dona', 'novo ' || x.estado, 'expense', 900, pg_temp.hoje()), x.novo);
+    PERFORM pg_temp.igual('7) corrige: ' || x.estado, pg_temp.corrige('dona', 'corrigir ' || x.estado, 750, pg_temp.hoje(), 'pix'), x.existente);
+    PERFORM pg_temp.igual('7) cancela: ' || x.estado, pg_temp.cancela('dona', 'cancelar ' || x.estado), x.existente);
+    PERFORM pg_temp.igual('7) despesa do caixa: ' || x.estado, pg_temp.gasta('recepcao', 'gasto ' || x.estado, 100), x.existente);
+    PERFORM pg_temp.igual('7) o que ficou no livro: ' || x.estado,
+      (SELECT string_agg(split_part(i.nome, ' ', 1) || ' ' || f.amount_cents, ', ' ORDER BY i.nome)
+         FROM ids i JOIN public.finance_entries f ON f.id = i.id WHERE i.nome LIKE '% ' || x.estado),
+      CASE x.estado WHEN 'em dia' THEN 'corrigir 750, gasto 100, novo 900' WHEN 'vencido' THEN 'corrigir 750, gasto 100'
+                    ELSE 'cancelar 800, corrigir 700' END);
+  END LOOP;
+END $sete$;
 
 ROLLBACK;

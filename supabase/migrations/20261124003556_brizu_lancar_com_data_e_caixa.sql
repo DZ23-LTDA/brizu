@@ -190,7 +190,8 @@ BEGIN
   IF NOT FOUND OR auth.uid() IS NULL OR public.brizu_dona_da_loja(l.shop_id, auth.uid()) IS NOT TRUE THEN
     RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
   END IF;
-  IF public.dz23_can_write(l.shop_id) IS NOT TRUE THEN
+  -- com o plano só vencido, acertar o que já existe continua; lançar coisa nova (brizu_lancar), não (20261124003389)
+  IF private.brizu_pode_encerrar(l.shop_id) IS NOT TRUE THEN
     RAISE EXCEPTION 'shop_is_read_only' USING ERRCODE = '42501';
   END IF;
   IF l.external_ref IS DISTINCT FROM 'lancamento:' || l.id THEN
