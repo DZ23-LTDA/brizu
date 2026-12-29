@@ -5682,7 +5682,7 @@ Depende da 003411. Fecha o caso de quem enche a agenda sem intenção de ir.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003436-desfaz-freios-da-reserva.sql`, que APAGA os
   bloqueios e reabre a brecha. Guarde antes uma cópia: `\copy private.brizu_bloqueio_da_ficha to 'bloqueios-3436.csv' csv header`.
 
-### 1.207 Falta repetida e cancelar todos deste telefone (migração 003591)
+### 1.321 Falta repetida e cancelar todos deste telefone (migração 003591)
 
 Depende da 003436. Nada muda para quem não ligar a regra.
 
@@ -5698,7 +5698,7 @@ Depende da 003436. Nada muda para quem não ligar a regra.
 - **Rever os números** com um mês de uso: 2 faltas, 6 meses e 24 horas estão em `private.brizu_faltas_padrao()`.
   Mudou lá os meses ou as horas, mude também a frase em `marcacao-da-ficha.tsx` e `regra-de-faltas.tsx`.
 - **Ordem:** a migração ANTES do app.
-- **Depois:** o passo 207 do pós-voo tem de dar "ok".
+- **Depois:** o passo 321 do pós-voo tem de dar "ok".
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003591-desfaz-faltas-e-cancelar-do-numero.sql`, que APAGA as
   regras, o registro e o "marcar de novo" das últimas 24 horas. Guarde antes uma cópia das duas primeiras: `\copy private.brizu_regra_de_faltas to 'regras-3467.csv' csv header` e
   `\copy private.brizu_registro_da_ficha to 'registro-3467.csv' csv header`.

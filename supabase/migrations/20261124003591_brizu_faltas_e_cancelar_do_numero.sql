@@ -1,4 +1,4 @@
--- Falta repetida e "cancelar todos deste telefone" (item 1.207). Depois da 20261124003436, que traz o bloqueio e o teto por
+-- Falta repetida e "cancelar todos deste telefone" (item 1.321). Depois da 20261124003436, que traz o bloqueio e o teto por
 -- número. A equipe nunca é barrada: as regras valem só para quem marca sozinho.
 -- Depois também da 20261124003564 (atraso e ausência do profissional) e da 20261124003548 (troca de fuso).
 

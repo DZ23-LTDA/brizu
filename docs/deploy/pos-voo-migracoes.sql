@@ -2885,8 +2885,8 @@ select case
        and p.proname in ('book_appointment_guest', 'book_appointment_customer', 'sofia_reservar_por_mensagem')
   ) passo176;
 
--- 207) TRAVA: a falta repetida é conferida nas três portas e o cancelamento em lote é só da equipe (20261124003591, roteiro
---      item 1.207). Dá ERRO se uma porta não confere, se o visitante alcança uma função ou se uma tabela está aberta.
+-- 321) TRAVA: a falta repetida é conferida nas três portas e o cancelamento em lote é só da equipe (20261124003591, roteiro
+--      item 1.321). Dá ERRO se uma porta não confere, se o visitante alcança uma função ou se uma tabela está aberta.
 select case
          when portas = 3 and funcoes = 6 and tabelas = 3 and not aberta then 'ok: falta repetida e cancelar do número'
          else ('BLOQUEADOR faltas: portas=' || portas || ' funcoes=' || funcoes || ' tabelas=' || tabelas || ' aberta=' || aberta)::int::text
