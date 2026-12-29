@@ -5905,6 +5905,14 @@ O que a troca faz com cada data e hora do banco:
 - **Voltar atrás:** `docs/deploy/rollback/20261124003595-desfaz-dados-internos-do-estabelecimento.sql`. Reabre a leitura; o app não
   precisa voltar.
 
+### 1.315 A sócia lê o dado fiscal (migração 003585)
+
+- **O que muda:** em Configurações a sócia passa a ver o CNPJ e a razão social, sem editar, com o aviso de que só a dona principal
+  altera. A dona principal segue editando. O servidor já recusava a gravação da sócia, e continua. Nenhum dado muda.
+- **Ordem:** o app primeiro, a migração depois, na mesma janela. Entre os dois, a dona principal vê o dado fiscal sem poder editar.
+- **Depois da migração:** o passo 315 do `pos-voo-migracoes.sql` responde "ok". A ACL da função não muda.
+- **Voltar atrás:** o app primeiro; depois `docs/deploy/rollback/20261124003585-desfaz-socia-le-o-dado-fiscal.sql`.
+
 ### 1.180 Arquivo que o cliente manda pelo WhatsApp: busca pelo servidor (sem migração)
 
 - O servidor busca foto, figurinha, vídeo e PDF na hora, como já fazia com o áudio, e não guarda nada. Tira a localização da

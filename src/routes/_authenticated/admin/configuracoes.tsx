@@ -172,11 +172,12 @@ function ConfiguracoesGerais() {
     toast.info("Aguarde as configurações deste estabelecimento terminarem de carregar.");
     return false;
   }
-  // CNPJ, razão social e instância do WhatsApp só voltam para o banco se a leitura
-  // deles (só dono/admin) trouxe os valores desta loja; senão a gravação os omite
-  // em vez de apagá-los com null
+  // CNPJ e razão social só voltam para o banco se a leitura deles trouxe os valores
+  // desta loja E disse que a pessoa pode editar (só a dona principal; a sócia lê);
+  // senão a gravação os omite, em vez de apagá-los com null ou ser recusada
   const [sensiveisDaLoja, setSensiveisDaLoja] = useState<string | null>(null);
   const sensiveisEditaveis = !!shop && sensiveisDaLoja === shop.id;
+  const fiscalSoLeitura = formularioDaLoja && !sensiveisEditaveis;
   // loja em vigor AGORA: consulta iniciada pela pessoa (CEP, CNPJ, upload) que
   // responder depois da troca não preenche o formulário da loja nova
   const lojaAtualRef = useRef<string | null>(shop?.id ?? null);
@@ -437,14 +438,13 @@ function ConfiguracoesGerais() {
         const [signedLogo, signedCover, sensRes] = await Promise.all([
           resolveSigned((s.logo_url as string) ?? null),
           resolveSigned((s.cover_url as string) ?? null),
-          // Owner/admin-only sensitive fields (email, cnpj, legal_name, mp_preapproval_id). Returns rows only when caller
-          // passes the `is_shop_owner` check inside the RPC.
+          // CNPJ e razão social: a dona e a sócia leem, e `pode_editar` diz quem grava (20261124003585)
           supabase.rpc("get_shop_sensitive_settings", { _shop_id: shop.id }),
         ]);
         // trocou de loja enquanto lia: a resposta é da anterior, descarta
         if (cancelado) return;
-        // a RPC só abre para a dona principal: "forbidden" (42501) para gerente/admin
-        // é esperado — a tela segue e a gravação omite os campos sensíveis. Outro
+        // a RPC só abre para a dona e a sócia: "forbidden" (42501) para o resto da
+        // equipe é esperado — a tela segue e a gravação omite esses campos. Outro
         // erro (rede etc.) bloqueia como os demais.
         const erroSensiveis = (sensRes as { error?: { code?: string } | null }).error;
         if (erroSensiveis && erroSensiveis.code !== "42501") throw erroSensiveis;
@@ -454,6 +454,7 @@ function ConfiguracoesGerais() {
           | Array<{
               cnpj?: string | null;
               legal_name?: string | null;
+              pode_editar?: boolean;
             }>
           | null
           | undefined;
@@ -461,7 +462,7 @@ function ConfiguracoesGerais() {
         if (sens) {
           setCnpj(sens.cnpj ?? "");
           setLegalName(sens.legal_name ?? "");
-          setSensiveisDaLoja(shop.id);
+          if (sens.pode_editar === true) setSensiveisDaLoja(shop.id);
         }
         // só agora o formulário inteiro é desta loja (sensíveis e imagens
         // incluídos): as gravações conferem isso
@@ -976,7 +977,7 @@ function ConfiguracoesGerais() {
             </div>
             <div className="grid md:grid-cols-2 gap-4">
               <div className="grid gap-1.5">
-                <Label>
+                <Label htmlFor="cfg-cnpj">
                   CNPJ{" "}
                   <span className="text-xs text-muted-foreground">
                     (opcional; preenche os dados sozinho)
@@ -984,6 +985,7 @@ function ConfiguracoesGerais() {
                 </Label>
                 <div className="relative">
                   <Input
+                    id="cfg-cnpj"
                     value={cnpj}
                     onChange={(e) => setCnpj(e.target.value)}
                     onBlur={handleCnpjBlur}
@@ -991,6 +993,7 @@ function ConfiguracoesGerais() {
                     autoCapitalize="characters"
                     maxLength={18}
                     disabled={!sensiveisEditaveis}
+                    aria-describedby={fiscalSoLeitura ? "cfg-fiscal-so-leitura" : undefined}
                   />
                   {cnpjLoading && (
                     <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 animate-spin text-muted-foreground" />
@@ -999,17 +1002,24 @@ function ConfiguracoesGerais() {
                 {cnpjError && <p className="text-xs text-destructive">{cnpjError}</p>}
               </div>
               <div className="grid gap-1.5">
-                <Label>
+                <Label htmlFor="cfg-razao-social">
                   Razão Social <span className="text-xs text-muted-foreground">(opcional)</span>
                 </Label>
                 <Input
+                  id="cfg-razao-social"
                   value={legalName}
                   onChange={(e) => setLegalName(e.target.value)}
                   placeholder="Nome registrado da empresa"
                   disabled={!sensiveisEditaveis}
+                  aria-describedby={fiscalSoLeitura ? "cfg-fiscal-so-leitura" : undefined}
                 />
               </div>
             </div>
+            {fiscalSoLeitura && (
+              <p id="cfg-fiscal-so-leitura" className="text-xs text-muted-foreground">
+                Só a dona principal altera o CNPJ e a razão social.
+              </p>
+            )}
             <div className="grid gap-1.5">
               <Label htmlFor="cfg-campo-4">Endereço</Label>
               <Input

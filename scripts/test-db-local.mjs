@@ -408,6 +408,8 @@ const USUARIO = new Map([
   ["tests/sql/cobranca-do-plano-so-da-dona.sql", "supabase_admin"],
   // dados-internos-do-estabelecimento: CNPJ e controle interno de shops fora da API (20261124003595); grava em auth
   ["tests/sql/dados-internos-do-estabelecimento.sql", "supabase_admin"],
+  // socia-le-o-dado-fiscal: a sócia lê CNPJ e razão social, só a dona principal grava (20261124003585); grava em auth
+  ["tests/sql/socia-le-o-dado-fiscal.sql", "supabase_admin"],
   // anotacao-do-horario: a anotação interna fora da API e do tempo real (20261124003460)
   ["tests/sql/anotacao-do-horario.sql", "supabase_admin"],
   // aviso-de-exportacao: login recente no banco e a fila dos avisos de segurança (20261124003433); grava em auth

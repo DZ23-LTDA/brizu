@@ -20897,12 +20897,8 @@ export type Database = {
         Args: { _shop_id: string }
         Returns: {
           cnpj: string
-          email: string
-          id: string
           legal_name: string
-          mp_preapproval_id: string
-          whatsapp_instance: string
-          whatsapp_instance_name: string
+          pode_editar: boolean
         }[]
       }
       get_vault_secret: { Args: { p_name: string }; Returns: string }

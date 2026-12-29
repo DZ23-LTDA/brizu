@@ -172,6 +172,47 @@ describe("Configurações: Salvar tudo só com o formulário desta loja", () => 
     expect(screen.getByText(/recarregue a página/i)).toBeTruthy();
   }, 60_000);
 
+  // 20261124003585: a sócia lê, só a dona principal grava
+  it.each([
+    { quem: "a sócia lê o dado fiscal, não edita e a gravação o omite", pode: false },
+    { quem: "a dona principal edita e grava o dado fiscal", pode: true },
+  ])(
+    "CNPJ e razão social: $quem",
+    async ({ pode }) => {
+      const liberar = cargaPendente();
+      m.shop = loja("f");
+      render(<Pagina />);
+      await liberar({
+        data: [{ cnpj: "11222333000181", legal_name: "Razão F", pode_editar: pode }],
+        error: null,
+      });
+      await waitFor(() => expect(salvar().disabled).toBe(false));
+      fireEvent.mouseDown(screen.getByRole("tab", { name: /contato/i }), { button: 0 });
+      const cnpj = (await screen.findByLabelText(/^CNPJ/)) as HTMLInputElement;
+      const razao = screen.getByLabelText(/^Razão Social/) as HTMLInputElement;
+      expect([cnpj.value, razao.value]).toEqual(["11222333000181", "Razão F"]);
+      expect([cnpj.disabled, razao.disabled]).toEqual([!pode, !pode]);
+      const aviso = screen.queryByText(/só a dona principal altera/i);
+      expect(aviso !== null).toBe(!pode);
+      expect(cnpj.getAttribute("aria-describedby")).toBe(aviso?.id ?? null);
+      await act(async () => {
+        fireEvent.click(salvar());
+      });
+      await waitFor(() =>
+        expect(m.updates.filter((u) => (u as { tabela: string }).tabela === "shops")).toHaveLength(
+          1,
+        ),
+      );
+      const gravado = (m.updates as { tabela: string; v: Record<string, unknown> }[]).find(
+        (u) => u.tabela === "shops",
+      )!.v;
+      expect(gravado.name).toBe("Loja f");
+      if (pode) expect(gravado).toMatchObject({ cnpj: "11222333000181", legal_name: "Razão F" });
+      else expect(["cnpj" in gravado, "legal_name" in gravado]).toEqual([false, false]);
+    },
+    60_000,
+  );
+
   it("Horários: abertura igual ao fechamento não é gravada e o aviso aparece no dia (F20)", async () => {
     m.shop = loja("a");
     render(<Pagina />);

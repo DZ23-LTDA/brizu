@@ -103,7 +103,9 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('registro_ler', 16, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
     ('registro_gravar', 16, ARRAY['dona', 'dona_socia', 'admin']),
     ('ler_cartao_do_cliente', 62, ARRAY[]::text[]),
-    ('ler_dado_interno_do_estabelecimento', 62, ARRAY[]::text[])
+    ('ler_dado_interno_do_estabelecimento', 62, ARRAY[]::text[]),
+    ('ler_dado_fiscal', 62, ARRAY['dona', 'dona_socia']),
+    ('gravar_dado_fiscal', 62, ARRAY['dona'])
   ) AS a(acao, item, permitido)
  CROSS JOIN (VALUES ('dona'), ('dona_socia'), ('admin'), ('gerente'), ('recepcao'), ('profissional'),
                     ('profissional_outra_loja'), ('ex_dona'), ('sem_papel'), ('anonimo')) AS p(papel);
@@ -437,6 +439,15 @@ BEGIN
       EXCEPTION WHEN insufficient_privilege THEN NULL;
       END;
     END LOOP;
+  WHEN 'ler_dado_fiscal' THEN
+    SELECT count(*) INTO n FROM public.get_shop_sensitive_settings(pg_temp.id('loja'));
+  WHEN 'gravar_dado_fiscal' THEN
+    BEGIN
+      UPDATE public.shops SET cnpj = '11444777000161', legal_name = 'Prova' WHERE id = pg_temp.id('loja');
+      GET DIAGNOSTICS n = ROW_COUNT;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
   WHEN 'ler_dado_interno_do_estabelecimento' THEN
     FOREACH coluna IN ARRAY ARRAY['cnpj', 'legal_name', 'email', 'mp_preapproval_id', 'suspensa_em', 'source_url'] LOOP
       BEGIN

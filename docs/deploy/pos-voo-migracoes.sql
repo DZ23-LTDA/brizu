@@ -3425,6 +3425,23 @@ select case
            has_table_privilege('service_role', 'public.shops', 'SELECT') as servidor
   ) passo314;
 
+-- 315) TRAVA: a porta do dado fiscal (20261124003585, roteiro item 1.315). Dá ERRO se ela não abre pela régua de dona e sócia, se não
+--      diz quem edita, se devolve campo a mais ou se anon a chama. Tudo certo = uma linha "ok".
+select case
+         when regua and campos and sem_anon and com_app and gatilho then 'ok: a sócia lê o dado fiscal, e só a dona principal grava'
+         else ('BLOQUEADOR dado fiscal: regua=' || regua || ' campos=' || campos || ' sem_anon=' || sem_anon || ' com_app=' || com_app
+               || ' gatilho=' || gatilho)::int::text
+       end as resultado
+  from (
+    select p.prosecdef and p.prosrc like '%brizu_dona_da_loja(_shop_id, _uid) IS NOT TRUE%' as regua,
+           pg_get_function_result(p.oid) = 'TABLE(cnpj text, legal_name text, pode_editar boolean)' as campos,
+           not has_function_privilege('anon', p.oid, 'EXECUTE') as sem_anon,
+           has_function_privilege('authenticated', p.oid, 'EXECUTE') as com_app,
+           exists (select 1 from pg_trigger t join pg_proc g on g.oid = t.tgfoid
+                    where t.tgrelid = 'public.shops'::regclass and t.tgenabled in ('O', 'A') and g.proname = 'enforce_shop_sensitive_update') as gatilho
+      from pg_proc p where p.oid = 'public.get_shop_sensitive_settings(uuid)'::regprocedure
+  ) passo315;
+
 -- 208) TRAVA: a soma do uso de IA é só do servidor (20261124003468, roteiro item 1.208). Dá ERRO se faltar medida, se o
 -- navegador puder somar ou ler, ou se o servidor não puder somar.
 select case when medidas = 3 and servidor and not aberto then 'ok: custo de IA'

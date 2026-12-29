@@ -729,6 +729,18 @@
       "item": 62,
       "regra": "Decisão do orquestrador (29/12): ninguém lê direto de shops o CNPJ, a razão social, o e-mail, o controle da cobrança, a suspensão nem a origem do cadastro. A dona principal lê o dado fiscal por get_shop_sensitive_settings, e o aviso de suspenso sai por brizu_fora_do_ar (migração 20261124003595).",
       "permitido": []
+    },
+    {
+      "acao": "ler_dado_fiscal",
+      "item": 62,
+      "regra": "Decisão do orquestrador (29/12): a sócia tem a mesma visão da dona no dinheiro e lê o CNPJ e a razão social por get_shop_sensitive_settings (migração 20261124003585).",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "gravar_dado_fiscal",
+      "item": 62,
+      "regra": "Decisão do orquestrador (29/12): gravar o CNPJ e a razão social continua só com a dona principal; o gatilho enforce_shop_sensitive_update recusa a sócia mesmo sem passar pela tela.",
+      "permitido": ["dona"]
     }
   ]
 }
