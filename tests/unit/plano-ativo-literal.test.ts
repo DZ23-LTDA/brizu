@@ -20,11 +20,15 @@ const FICAM: Record<string, string> = {
   "src/components/trial-banner.tsx": "comentário que conta o defeito antigo",
   "src/lib/plataforma/billing-override.functions.ts": "painel da plataforma: situação da cobrança",
   "src/lib/plataforma/platform-centers.functions.ts": "painel da plataforma: lista de atenção",
-  "src/lib/plataforma/platform-ops.functions.ts": "painel da plataforma: contagens",
   "src/routes/_authenticated/platform.licenses.tsx": "painel da plataforma: cor do selo",
   "src/routes/api/public/diag/billing.ts": "diagnóstico da cobrança: contagem",
   "src/routes/api/public/hooks/billing-reconcile.ts":
     "rotina que marca o atraso: procura quem ainda consta como em dia e venceu",
+};
+
+const FICAM_NO_BANCO: Record<string, string> = {
+  "20261124003592_brizu_numeros_da_plataforma.sql":
+    "painel da plataforma: conta por situação da cobrança, não decide acesso",
 };
 
 const arquivos = readdirSync("src", { recursive: true, encoding: "utf8" })
@@ -40,7 +44,7 @@ describe("plan_status = 'active' escrito à mão", () => {
   it("nenhuma migração depois da 3410 traz de volta", () => {
     const depois = MIGRACOES.filter((m) => m > "20261124003411");
     const voltaram = depois.filter((m) => semComentarios(migracao(m)).match(NO_BANCO));
-    expect(voltaram).toEqual([]);
+    expect(voltaram).toEqual(Object.keys(FICAM_NO_BANCO));
   });
 
   it("a conferência acusa cada forma de escrever", () => {

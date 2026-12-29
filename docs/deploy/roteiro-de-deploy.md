@@ -5599,6 +5599,7 @@ nossa página (`/auth/senha-nova` ou `/auth/entrar-pelo-link`), e só o toque em
 
   Nenhum dos dois pode ter `{{ .ConfirmationURL }}`: com ela, qualquer pessoa derruba os aparelhos de quem tem segundo fator e antivírus no
   e-mail. Colar os modelos antes do app novo leva a uma página que não existe.
+
 - **Endereço do site:** em URL Configuration, "Site URL" é o endereço do Brizu, sem barra no fim: o link do e-mail começa por ele. Quem pediu o
   link em outro endereço (com `www`, por exemplo) entra igual, mas cai no início, e não na página de onde vinha.
 - **BLOQUEADOR, a conferência dos modelos:** faça duas vezes. Com o gancho de e-mail (1.317) desligado, ela prova os modelos colados; com ele
@@ -5610,6 +5611,7 @@ nossa página (`/auth/senha-nova` ou `/auth/entrar-pelo-link`), e só o toque em
   3. Só então toque em Continuar no B: ele entra, e o A e o C saem da conta.
 
   Se qualquer passo falhar, não abra ao público: cole os modelos de novo e refaça a conferência.
+
 - **Limite aceito:** entrar pelo WhatsApp ou pela chave de acesso grava um código novo na conta e mata o link de senha que ainda não foi
   aberto: a pessoa pede outro. Segurar essa entrada enquanto houver um pedido em aberto deixaria qualquer um travar a dona, só pedindo a senha
   dela.

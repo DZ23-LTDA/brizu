@@ -2,18 +2,17 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { ExplicacaoDoNumero } from "@/components/platform/explicacao-do-numero";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { explicacoes, porcento, reais } from "@/lib/plataforma/numeros-da-plataforma";
 import { platformAnalyticsOverview } from "@/lib/plataforma/platform-ops.functions";
 import { MARCA } from "@/lib/infra/marca";
 
 export const Route = createFileRoute("/_authenticated/platform/")({
   component: PlatformDashboard,
 });
-
-const brl = (cents: number) =>
-  (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 function PlatformDashboard() {
   const fn = useServerFn(platformAnalyticsOverview);
@@ -22,11 +21,25 @@ function PlatformDashboard() {
     queryFn: () => fn(),
   });
 
+  const regra = data && explicacoes(data);
+  const espera = error ? "sem dados" : "…";
   const stats = [
-    { label: "MRR", value: data ? brl(data.mrr_cents) : "—" },
-    { label: "Clientes ativos", value: data ? String(data.counts.active) : "—" },
-    { label: "Taxa de cancelamento", value: data ? `${data.churn_rate_30d.toFixed(1)}%` : "—" },
-    { label: "Teste → pago", value: data ? `${data.trial_conversion_rate.toFixed(1)}%` : "—" },
+    { label: "Receita mensal", value: data ? reais(data.mrr_cents) : espera, linhas: regra?.mrr },
+    {
+      label: "Estabelecimentos ativos",
+      value: data ? String(data.counts.active) : espera,
+      linhas: regra?.ativos,
+    },
+    {
+      label: "Cancelamentos em 30 dias",
+      value: data ? porcento(data.churn_rate_30d) : espera,
+      linhas: regra?.churn,
+    },
+    {
+      label: "Teste que virou assinatura",
+      value: data ? porcento(data.trial_conversion_rate) : espera,
+      linhas: regra?.conversao,
+    },
   ];
 
   return (
@@ -38,7 +51,7 @@ function PlatformDashboard() {
             <Button>+ Nova empresa</Button>
           </Link>
           <Link to="/platform/analytics">
-            <Button variant="outline">Ver analytics</Button>
+            <Button variant="outline">Ver todos os números</Button>
           </Link>
         </div>
       </header>
@@ -56,6 +69,7 @@ function PlatformDashboard() {
           <Card key={s.label} className="p-5">
             <div className="text-sm text-muted-foreground">{s.label}</div>
             <div className="mt-2 text-2xl font-bold">{s.value}</div>
+            <ExplicacaoDoNumero linhas={s.linhas ?? []} />
           </Card>
         ))}
       </div>

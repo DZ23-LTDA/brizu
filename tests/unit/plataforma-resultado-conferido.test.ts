@@ -276,7 +276,11 @@ describe("leitura que falha nunca vira vazio ou zero", () => {
     user_roles: [],
     plan_entitlements: [],
   };
-  const rpc = { brizu_uso_das_licencas: () => [], brizu_acessos_sem_o_suporte: () => [] };
+  const rpc = {
+    brizu_uso_das_licencas: () => [],
+    brizu_acessos_sem_o_suporte: () => [],
+    brizu_plataforma_numeros_das_lojas: () => [],
+  };
   const CASOS: Array<[string, unknown, string[], Linha]> = [
     ["Sofia", ops.platformSofiaOverview, ["shops", "sofia_threads", "sofia_actions"], {}],
     [
@@ -285,14 +289,8 @@ describe("leitura que falha nunca vira vazio ou zero", () => {
       ["shops", "whatsapp_conversations", "whatsapp_message_logs"],
       {},
     ],
-    ["números", ops.platformAnalyticsOverview, ["shops", "finance_entries"], {}],
     ["segurança", ops.platformSecurityOverview, ["platform_audit_log"], {}],
-    [
-      "empresas",
-      centers.platformListShopsEnriched,
-      ["shops", "professionals", "clients", "appointments", "finance_entries"],
-      {},
-    ],
+    ["empresas", centers.platformListShopsEnriched, ["shops"], {}],
     ["sucesso do cliente", centers.platformCustomerSuccess, ["shops", "appointments"], {}],
     ["licenças", centers.platformLicenseUsage, ["plan_entitlements"], {}],
     ["auditoria", users.platformListAudit, ["platform_audit_log"], {}],

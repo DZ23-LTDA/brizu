@@ -11,8 +11,12 @@ import { ACOES_SENSIVEIS } from "@/lib/plataforma/acoes-da-auditoria";
 import { lido, todasAsContas } from "@/lib/plataforma/leitura.server";
 import { logPlatformAudit } from "@/lib/plataforma/platform-audit.server";
 
+import { TIERS } from "@/lib/financeiro/billing/catalog";
+import {
+  numerosDaPlataforma,
+  type ResumoDaPlataforma,
+} from "@/lib/plataforma/numeros-da-plataforma";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
-import { TIERS, mensalidadeCentavos } from "@/lib/financeiro/billing/catalog";
 import { ERRO_SEM_RAMO, lerComRamos, RamosEscolhidos } from "@/lib/loja/ramos-escolhidos";
 
 const slugify = (s: string) =>
@@ -524,88 +528,8 @@ export const platformAnalyticsOverview = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    const now = Date.now();
-    const d30 = new Date(now - 30 * 86_400_000).toISOString();
-
-    const [shopsR, financeR, canceledR] = await Promise.all([
-      supabaseAdmin
-        .from("shops")
-        .select("id,plan,plan_status,plan_cycle,created_at,trial_ends_at")
-        .limit(5000),
-      supabaseAdmin
-        .from("finance_entries")
-        .select("amount_cents,kind,entry_date")
-        .gte("entry_date", d30.slice(0, 10))
-        .limit(50000),
-      supabaseAdmin
-        .from("shops")
-        .select("id,updated_at")
-        .eq("plan_status", "canceled")
-        .gte("updated_at", d30)
-        .limit(5000),
-    ]);
-
-    const shops = lido(shopsR, "os estabelecimentos");
-    const cancelados30d = lido(canceledR, "os cancelamentos").length;
-    const active = shops.filter((s) => s.plan_status === "active");
-    const trialing = shops.filter((s) => s.plan_status === "trialing");
-    const past_due = shops.filter((s) => s.plan_status === "past_due");
-    const canceled = shops.filter((s) => s.plan_status === "canceled");
-
-    let mrrCents = 0;
-    for (const s of active) mrrCents += mensalidadeCentavos(s.plan, s.plan_cycle);
-    const arrCents = mrrCents * 12;
-
-    const new30 = shops.filter(
-      (s) => new Date(s.created_at).getTime() >= now - 30 * 86_400_000,
-    ).length;
-    const new60_30 = shops.filter((s) => {
-      const t = new Date(s.created_at).getTime();
-      return t < now - 30 * 86_400_000 && t >= now - 60 * 86_400_000;
-    }).length;
-
-    const trialConverted = shops.filter(
-      (s) =>
-        s.trial_ends_at && new Date(s.trial_ends_at).getTime() < now && s.plan_status === "active",
-    ).length;
-    const trialEnded = shops.filter(
-      (s) => s.trial_ends_at && new Date(s.trial_ends_at).getTime() < now,
-    ).length;
-    const trialConversionRate = trialEnded > 0 ? (trialConverted / trialEnded) * 100 : 0;
-
-    const churnRate =
-      active.length + cancelados30d > 0
-        ? (cancelados30d / (active.length + cancelados30d)) * 100
-        : 0;
-
-    // GMV (volume processado pelas barbearias nos últimos 30d)
-    const gmvCents = lido(financeR, "os lançamentos")
-      .filter((r) => r.kind === "income")
-      .reduce((s, r) => s + (r.amount_cents ?? 0), 0);
-
-    // LTV estimado: MRR médio por cliente / churn mensal
-    const arpu = active.length > 0 ? mrrCents / active.length : 0;
-    const churnMonthly = churnRate / 100;
-    const ltvCents = churnMonthly > 0 ? Math.round(arpu / churnMonthly) : arpu * 24;
-
-    return {
-      mrr_cents: mrrCents,
-      arr_cents: arrCents,
-      gmv_30d_cents: gmvCents,
-      arpu_cents: Math.round(arpu),
-      ltv_cents: ltvCents,
-      counts: {
-        total: shops.length,
-        active: active.length,
-        trialing: trialing.length,
-        past_due: past_due.length,
-        canceled: canceled.length,
-      },
-      growth: { new_30d: new30, new_prev_30d: new60_30 },
-      trial_conversion_rate: trialConversionRate,
-      churn_rate_30d: churnRate,
-    };
+    const resumo = lido(await supabaseAdmin.rpc("brizu_plataforma_resumo"), "os números");
+    return numerosDaPlataforma(resumo as unknown as ResumoDaPlataforma);
   });
 
 /* ============================================================

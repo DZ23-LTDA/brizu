@@ -19851,6 +19851,20 @@ export type Database = {
         Args: { p_nonce: string; p_professional: string }
         Returns: undefined
       }
+      brizu_plataforma_numeros_das_lojas: {
+        Args: { _lojas: string[] }
+        Returns: {
+          atendimentos: number
+          clientes: number
+          devolucoes_centavos: number
+          dona_email: string | null
+          dona_ultimo_login: string | null
+          profissionais: number
+          receitas_centavos: number
+          shop_id: string
+        }[]
+      }
+      brizu_plataforma_resumo: { Args: never; Returns: Json }
       brizu_relatorio_da_loja: {
         Args: { _ate: string; _de: string; _shop_id: string }
         Returns: Json

@@ -268,6 +268,8 @@ const USUARIO = new Map([
   ["tests/sql/relatorio-da-loja.sql", "supabase_admin"],
   // devolucoes-separadas: a parte das despesas que é devolução, nas duas telas (20261124003162)
   ["tests/sql/devolucoes-separadas.sql", "supabase_admin"],
+  // numeros-da-plataforma: contagens e somas das telas da plataforma, só para o servidor (20261124003592)
+  ["tests/sql/numeros-da-plataforma.sql", "supabase_admin"],
   // receita-da-comanda: uma comanda fechada gera uma receita, com caixa aberto e
   // fechado, e comanda fechada imutável (20261124002790), via authenticator
   ["tests/sql/receita-da-comanda.sql", "supabase_admin"],

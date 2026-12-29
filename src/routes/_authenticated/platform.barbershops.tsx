@@ -52,6 +52,8 @@ import { PLANOS_ANTIGOS, TIERS } from "@/lib/financeiro/billing/catalog";
 import { rotulo, PLANO, SITUACAO_DO_PLANO } from "@/lib/comum/rotulos";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 
+import { reais } from "@/lib/plataforma/numeros-da-plataforma";
+
 export const Route = createFileRoute("/_authenticated/platform/barbershops")({
   component: BarbershopsPage,
 });
@@ -72,10 +74,10 @@ type Shop = {
   created_at: string;
   owner_email: string | null;
   owner_last_sign_in: string | null;
-  professionals_count: number;
-  clients_count: number;
-  appointments_count: number;
-  revenue_cents: number;
+  professionals_count: number | null;
+  clients_count: number | null;
+  appointments_count: number | null;
+  revenue_cents: number | null;
 };
 
 /** os planos que podem estar gravados, para filtrar; só os de TIERS são vendidos e podem ser dados */
@@ -91,8 +93,14 @@ function BarbershopsPage() {
   const reactivateFn = useServerFn(platformReactivateShop);
   const changePlanFn = useServerFn(platformChangeShopPlan);
 
-  const [filters, setFilters] = useState({ search: "", plan: "", status: "", city: "", state: "" });
-  const queryKey = useMemo(() => ["platform-shops", filters], [filters]);
+  const [filters, setFiltros] = useState({ search: "", plan: "", status: "", city: "", state: "" });
+  const [pagina, setPagina] = useState(1);
+  // filtro novo volta à primeira página
+  const setFilters = (f: typeof filters) => {
+    setFiltros(f);
+    setPagina(1);
+  };
+  const queryKey = useMemo(() => ["platform-shops", filters, pagina], [filters, pagina]);
   const { data, error, isFetching, isLoading, refetch } = useQuery({
     queryKey,
     queryFn: () =>
@@ -103,12 +111,15 @@ function BarbershopsPage() {
           status: filters.status || undefined,
           city: filters.city || undefined,
           state: filters.state || undefined,
+          page: pagina,
         },
       }),
   });
   const invalidate = () => qc.invalidateQueries({ queryKey: ["platform-shops"] });
 
   const shops = (data?.items ?? []) as Shop[];
+  const total = data?.total ?? 0;
+  const paginas = Math.max(1, Math.ceil(total / (data?.por_pagina || 1)));
 
   const mTog = useMutation({
     mutationFn: (p: { shop_id: string; visible: boolean; reason?: string }) =>
@@ -166,9 +177,6 @@ function BarbershopsPage() {
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
-  const fmt = (cents: number) =>
-    (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
-
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 flex-wrap">
@@ -180,7 +188,11 @@ function BarbershopsPage() {
             Painel completo: suspender, trocar plano, marketplace e owner.
           </p>
         </div>
-        <Badge variant="secondary">{shops.length} estabelecimentos</Badge>
+        {data && (
+          <Badge variant="secondary">
+            {total} {total === 1 ? "estabelecimento" : "estabelecimentos"}
+          </Badge>
+        )}
       </div>
 
       {/* Filtros */}
@@ -265,7 +277,7 @@ function BarbershopsPage() {
                 <th className="p-2 text-right">Prof.</th>
                 <th className="p-2 text-right">Clientes</th>
                 <th className="p-2 text-right">Agend.</th>
-                <th className="p-2 text-right">Receita</th>
+                <th className="p-2 text-right">Recebido</th>
                 <th className="p-2">Vitrine</th>
                 <th className="p-2"></th>
               </tr>
@@ -297,10 +309,10 @@ function BarbershopsPage() {
                         : "nunca logou"}
                     </div>
                   </td>
-                  <td className="p-2 text-right">{s.professionals_count}</td>
-                  <td className="p-2 text-right">{s.clients_count}</td>
-                  <td className="p-2 text-right">{s.appointments_count}</td>
-                  <td className="p-2 text-right font-medium">{fmt(s.revenue_cents)}</td>
+                  <td className="p-2 text-right">{s.professionals_count ?? "sem dados"}</td>
+                  <td className="p-2 text-right">{s.clients_count ?? "sem dados"}</td>
+                  <td className="p-2 text-right">{s.appointments_count ?? "sem dados"}</td>
+                  <td className="p-2 text-right font-medium">{reais(s.revenue_cents)}</td>
                   <td className="p-2">
                     {/* a chave é um botão, elemento rotulável: o rótulo dá a área de 44 px e o clique
                         nele aciona a chave uma vez só */}
@@ -369,6 +381,7 @@ function BarbershopsPage() {
                               Suspender…
                             </DropdownMenuItem>
                           )}
+
                           <DropdownMenuItem
                             onClick={() => {
                               setNewPlan(TIERS.find((t) => t === s.plan) ?? "pro");
@@ -403,7 +416,28 @@ function BarbershopsPage() {
               ))}
             </tbody>
           </Table>
+          <p className="border-t border-border p-2 text-xs text-muted-foreground">
+            Recebido: tudo o que o estabelecimento registrou como receita, menos as devoluções.
+          </p>
         </Card>
+      )}
+
+      {(paginas > 1 || pagina > 1) && (
+        <nav aria-label="Páginas da lista" className="flex items-center justify-end gap-3 text-sm">
+          <Button variant="outline" disabled={pagina <= 1} onClick={() => setPagina(pagina - 1)}>
+            Anterior
+          </Button>
+          <span>
+            Página {pagina} de {paginas}
+          </span>
+          <Button
+            variant="outline"
+            disabled={pagina >= paginas}
+            onClick={() => setPagina(pagina + 1)}
+          >
+            Próxima
+          </Button>
+        </nav>
       )}
 
       <PedirMotivo pedido={pedido} fechar={() => setPedido(null)} />

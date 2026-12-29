@@ -11,6 +11,8 @@ import { filtroContemTexto } from "@/lib/comum/busca-segura";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 import { devolverAoAr, tirarDoAr } from "@/lib/plataforma/fora-do-ar.server";
 
+const POR_PAGINA = 50;
+
 /* ============================================================
  * M2 — Barbershops Center: enriched listing
  * ============================================================ */
@@ -24,6 +26,7 @@ export const platformListShopsEnriched = createServerFn({ method: "POST" })
         status: z.string().optional(),
         city: z.string().optional(),
         state: z.string().optional(),
+        page: z.number().int().min(1).max(100_000).optional(),
       })
       .partial()
       .parse(d ?? {}),
@@ -36,9 +39,12 @@ export const platformListShopsEnriched = createServerFn({ method: "POST" })
       .from("shops")
       .select(
         "id,name,slug,cnpj,city,state,plan,plan_status,owner_id,marketplace_visible,suspensa_em,oculta_em,created_at,trial_ends_at,plan_cycle",
+        { count: "exact" },
       )
       .order("created_at", { ascending: false })
-      .limit(500);
+      // desempate: sem ele a mesma linha apareceria em duas páginas
+      .order("id")
+      .range(((data.page ?? 1) - 1) * POR_PAGINA, (data.page ?? 1) * POR_PAGINA - 1);
     if (data.plan) q = q.eq("plan", data.plan);
     if (data.status) q = q.eq("plan_status", data.status);
     if (data.city) q = q.ilike("city", `%${data.city}%`);
@@ -50,54 +56,44 @@ export const platformListShopsEnriched = createServerFn({ method: "POST" })
       : null;
     // buscou só com símbolos: nada sobra para procurar, então nenhum resultado
     // (nunca a lista inteira como se fosse o resultado da busca)
-    if (data.search?.trim() && !filtroBusca) return { items: [] };
+    if (data.search?.trim() && !filtroBusca) return { items: [], total: 0, por_pagina: POR_PAGINA };
     if (filtroBusca) q = q.or(filtroBusca);
 
-    const { data: shops, error } = await q;
-    if (error) throw new Error(error.message);
-    if (!shops?.length) return { items: [] };
+    const { data: shops, error, count } = await q;
+    const total = count ?? 0;
+    // página além do fim (a lista encolheu): o PostgREST recusa o intervalo
+    if (error?.code === "PGRST103") return { items: [], total, por_pagina: POR_PAGINA };
+    const lojas = lido({ data: shops, error }, "os estabelecimentos");
+    if (!lojas.length) return { items: [], total, por_pagina: POR_PAGINA };
 
-    const ids = shops.map((s) => s.id);
-    const ownerIds = Array.from(new Set(shops.map((s) => s.owner_id).filter(Boolean))) as string[];
-
-    const [profs, clients, appts, revenue, owners] = await Promise.all([
-      supabaseAdmin.from("professionals").select("shop_id").in("shop_id", ids).eq("active", true),
-      supabaseAdmin.from("clients").select("shop_id").in("shop_id", ids),
-      supabaseAdmin.from("appointments").select("shop_id").in("shop_id", ids),
-      supabaseAdmin
-        .from("finance_entries")
-        .select("shop_id,amount_cents,kind")
-        .in("shop_id", ids)
-        .eq("kind", "income"),
-      ownerIds.length ? todasAsContas(supabaseAdmin) : Promise.resolve([]),
-    ]);
-    const profissionais = lido(profs, "os profissionais");
-    const clientes = lido(clients, "os clientes");
-    const agendamentos = lido(appts, "os agendamentos");
-    const receitas = lido(revenue, "os lançamentos");
-
-    const count = (rows: ReadonlyArray<{ shop_id: string }>, sid: string) =>
-      rows.filter((r) => r.shop_id === sid).length;
-    const revSum = (sid: string) =>
-      receitas
-        .filter((r) => r.shop_id === sid)
-        .reduce((s: number, r) => s + (r.amount_cents || 0), 0);
-
-    const acessoDe = await ultimoAcesso(supabaseAdmin);
-    const ownerMap = new Map(
-      owners.map((u) => [u.id, { email: u.email, last_sign_in_at: acessoDe(u) }]),
+    // contagens e somas saem do banco: linhas soltas vinham cortadas em 1.000
+    const numeros = lido(
+      await supabaseAdmin.rpc("brizu_plataforma_numeros_das_lojas", {
+        _lojas: lojas.map((s) => s.id),
+      }),
+      "os números",
     );
+    const de = new Map(numeros.map((n) => [n.shop_id, n]));
+    const acessoDe = await ultimoAcesso(supabaseAdmin);
 
     return {
-      items: shops.map((s) => ({
-        ...s,
-        owner_email: s.owner_id ? (ownerMap.get(s.owner_id)?.email ?? null) : null,
-        owner_last_sign_in: s.owner_id ? (ownerMap.get(s.owner_id)?.last_sign_in_at ?? null) : null,
-        professionals_count: count(profissionais, s.id),
-        clients_count: count(clientes, s.id),
-        appointments_count: count(agendamentos, s.id),
-        revenue_cents: revSum(s.id),
-      })),
+      total,
+      por_pagina: POR_PAGINA,
+      items: lojas.map((s) => {
+        const n = de.get(s.id);
+        return {
+          ...s,
+          owner_email: n?.dona_email ?? null,
+          owner_last_sign_in:
+            s.owner_id && n
+              ? acessoDe({ id: s.owner_id, last_sign_in_at: n.dona_ultimo_login ?? undefined })
+              : null,
+          professionals_count: n?.profissionais ?? null,
+          clients_count: n?.clientes ?? null,
+          appointments_count: n?.atendimentos ?? null,
+          revenue_cents: n ? n.receitas_centavos - n.devolucoes_centavos : null,
+        };
+      }),
     };
   });
 

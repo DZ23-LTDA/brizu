@@ -33,9 +33,10 @@ function RecoveryPage() {
   const resetFlagsFn = useServerFn(platformRecoveryResetFlags);
   const fixRolesFn = useServerFn(platformRecoveryFixRoles);
 
+  const [busca, setBusca] = useState("");
   const { data, error, isFetching, refetch } = useQuery({
-    queryKey: ["recovery-shops"],
-    queryFn: () => listFn({ data: {} }),
+    queryKey: ["recovery-shops", busca],
+    queryFn: () => listFn({ data: { search: busca || undefined } }),
   });
   const shops = data?.items ?? [];
 
@@ -83,6 +84,16 @@ function RecoveryPage() {
 
       <Card className="p-6 space-y-3">
         <h2 className="font-semibold">Recriar ou trocar o dono</h2>
+        <div>
+          <Label htmlFor="rec-busca">Buscar estabelecimento (nome, endereço ou CNPJ)</Label>
+          <Input id="rec-busca" value={busca} onChange={(e) => setBusca(e.target.value)} />
+          {(data?.total ?? 0) > shops.length && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              A lista mostra os {shops.length} mais novos de {data?.total}. Busque para achar os
+              outros.
+            </p>
+          )}
+        </div>
         <div>
           <Label htmlFor="rec-1">Empresa</Label>
           <select

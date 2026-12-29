@@ -178,7 +178,9 @@ describe("todo .or() com texto da pessoa passa pelo helper (F24)", () => {
     expect(src).toContain('filtroContemTexto(data.search, ["name", "slug", "cnpj"])');
     expect(src).not.toMatch(/\$\{data\.search\}/);
     // busca só com símbolos: nenhum resultado, não a lista inteira
-    expect(src).toContain("if (data.search?.trim() && !filtroBusca) return { items: [] };");
+    expect(src).toContain(
+      "if (data.search?.trim() && !filtroBusca) return { items: [], total: 0, por_pagina: POR_PAGINA };",
+    );
   });
 
   it("importação do marketplace: valores do arquivo entre aspas escapadas", () => {
