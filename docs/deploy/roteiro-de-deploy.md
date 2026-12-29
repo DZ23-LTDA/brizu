@@ -3066,6 +3066,9 @@ Agora, no Perfil, um código novo do WhatsApp tira o número da conta antiga e a
   nela: nada é apagado, e o prazo de guarda depende do advogado.
 - **No estabelecimento:** a ficha antiga e a nova aparecem em "Possíveis duplicadas" ("Telefone trocado que já era de outra ficha"). São pessoas
   diferentes. A gestão corrige o telefone da antiga; até lá, nenhuma mensagem automática vai a esse número ali.
+- **Se naquele número houver também a ficha de outra pessoa:** o horário entra numa ficha a conferir (item 1.150), e a gestão decide.
+- **Número bloqueado (item 1.176):** começar outra conta não tira o bloqueio, porque a própria pessoa bloqueada faria isso. Quem recebeu o número
+  fala com o estabelecimento, e corrigir o telefone da ficha antiga o libera.
 - **Suporte, "este número já trocou de conta duas vezes":** o limite é de duas trocas em 30 dias por número.
 - **ACL do corte:** muda. O arquivo `scripts/cutover/reconciliar-acl-funcoes.sql` já saiu regerado.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003565-desfaz-comecar-conta-nova.sql`, antes do da 003552. O arquivo se recusa

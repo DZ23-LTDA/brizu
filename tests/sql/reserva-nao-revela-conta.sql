@@ -307,7 +307,7 @@ BEGIN
   PERFORM pg_temp.confere(NOT has_function_privilege('anon', 'public.brizu_mover_horario_para_a_ficha(uuid, uuid)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.brizu_horarios_da_ficha_a_conferir(uuid)', 'EXECUTE')
     AND NOT has_function_privilege('authenticated', 'public.brizu_aviso_da_reserva_liberado(uuid, text)', 'EXECUTE')
-    AND NOT has_function_privilege('service_role', 'private.brizu_ficha_pendente_da_reserva(uuid, text, text)', 'EXECUTE')
+    AND NOT has_function_privilege('service_role', 'private.brizu_ficha_pendente_da_reserva(uuid, text, text, uuid[])', 'EXECUTE')
     AND NOT has_table_privilege('service_role', 'private.brizu_reserva_sem_login', 'SELECT'), 'aberto para a API');
 END $$;
 

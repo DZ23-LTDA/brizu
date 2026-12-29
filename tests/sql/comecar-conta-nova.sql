@@ -5,6 +5,8 @@
 --   * o que nasceu neste aparelho vai junto, e nada de antes; com outro aparelho em uso, nada vai;
 --   * o sinal pago segue com o horário; ficha, pontos e pagamento não mudam de dono;
 --   * a conta nova marca no estabelecimento em que a ficha antiga tem o número, sem ver nem ganhar essa ficha;
+--   * com a ficha de mais alguém no número, ou sem provar o número, o horário vai para a ficha a conferir, com a mesma resposta;
+--   * começar outra conta não tira o bloqueio do número;
 --   * ATAQUES: aparelho confirmado, conta com papel, sessão alheia, segundo clique, terceira troca no mês e chamada pela API.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
 --   npm run test:db-local
@@ -190,10 +192,54 @@ BEGIN
   PERFORM pg_temp.quer('ATAQUE: a conta nova cancela o de antes', pg_temp.como(v_nova, s_nova, format('SELECT public.cancel_appointment(%L, %L)::text', h_antes, 'x')), '(f,forbidden)');
 
   -- ── marcar onde a ficha antiga tem o número
-  SELECT * INTO r FROM pg_temp.marca(v_loja, v_pro, v_serv, v_dia + interval '3 hours', fone, NULL);
-  PERFORM pg_temp.quer('visitante sem entrar continua recusado', r.erro, 'phone_linked_to_account');
-  SELECT * INTO r FROM pg_temp.marca(v_loja, v_pro, v_serv, v_dia + interval '3 hours', fone, v_dois);
-  PERFORM pg_temp.quer('ATAQUE: conta que não provou o número', r.erro, 'phone_linked_to_account');
+  -- cada bloco se desfaz no fim: o próximo parte da mesma situação
+  FOREACH v_x IN ARRAY ARRAY[NULL, v_dois] LOOP
+    BEGIN
+      SELECT * INTO r FROM pg_temp.marca(v_loja, v_pro, v_serv, v_dia + interval '3 hours', fone, v_x);
+      IF r.ok IS NOT TRUE OR r.erro IS NOT NULL THEN RAISE EXCEPTION 'ATAQUE: a resposta diz que o número é de cliente: %', r; END IF;
+      IF (SELECT row(telefone_em_conciliacao, auth_user_id, user_id) FROM public.clients WHERE id = r.ficha) IS DISTINCT FROM row(true, NULL::uuid, NULL::uuid)
+         OR (SELECT telefone_em_conciliacao FROM public.clients WHERE id = v_ficha) THEN
+        RAISE EXCEPTION 'ATAQUE: quem não provou o número não caiu na ficha a conferir, ou mexeu na antiga (conta %)', v_x;
+      END IF;
+      -- com a ficha a conferir já ali, quem provou o número ainda ganha a sua
+      SELECT * INTO r FROM pg_temp.marca(v_loja, v_pro, v_serv, v_dia + interval '4 hours', fone, v_nova);
+      IF r.ok IS NOT TRUE OR (SELECT row(telefone_em_conciliacao, auth_user_id) FROM public.clients WHERE id = r.ficha) IS DISTINCT FROM row(false, v_nova) THEN
+        RAISE EXCEPTION 'a ficha a conferir tirou a da conta nova: %', r;
+      END IF;
+      RAISE EXCEPTION USING ERRCODE = 'ZZ001';
+    EXCEPTION WHEN SQLSTATE 'ZZ001' THEN NULL;
+    END;
+  END LOOP;
+  -- no número há também a ficha de mais alguém, que não é o dono anterior: a equipe confere
+  BEGIN
+    INSERT INTO public.clients (shop_id, name, phone, auth_user_id, telefone_em_conciliacao)
+    VALUES (v_loja, 'Outra Pessoa', '11933347961', v_papel, true) RETURNING id INTO v_x;
+    SELECT * INTO r FROM pg_temp.marca(v_loja, v_pro, v_serv, v_dia + interval '3 hours', fone, v_nova);
+    IF r.ok IS NOT TRUE OR r.ficha IN (v_ficha, v_x)
+       OR (SELECT row(telefone_em_conciliacao, auth_user_id, user_id) FROM public.clients WHERE id = r.ficha) IS DISTINCT FROM row(true, NULL::uuid, NULL::uuid) THEN
+      RAISE EXCEPTION 'com a ficha de mais alguém, o horário não foi para a ficha a conferir: %', r;
+    END IF;
+    IF (SELECT array_agg(k.titular_id) FROM public.clientes_telefone_conciliacao k WHERE k.shop_id = v_loja AND k.resolvido_em IS NULL AND k.client_ids @> ARRAY[r.ficha])
+       IS DISTINCT FROM ARRAY[v_x] THEN
+      RAISE EXCEPTION 'a equipe recebeu para conferir a pessoa errada';
+    END IF;
+    IF (SELECT agendado_por FROM public.appointments WHERE id = r.horario) IS DISTINCT FROM v_nova OR (SELECT telefone_em_conciliacao FROM public.clients WHERE id = v_ficha) THEN
+      RAISE EXCEPTION 'a conta nova perdeu o horário, ou a ficha antiga mudou';
+    END IF;
+    RAISE EXCEPTION USING ERRCODE = 'ZZ001';
+  EXCEPTION WHEN SQLSTATE 'ZZ001' THEN NULL;
+  END;
+  -- quem foi bloqueado faria o mesmo caminho para se desbloquear
+  BEGIN
+    INSERT INTO private.brizu_bloqueio_da_ficha (client_id, motivo, vale_ate) VALUES (v_ficha, 'conduta', now() + interval '1 day');
+    SELECT * INTO r FROM pg_temp.marca(v_loja, v_pro, v_serv, v_dia + interval '3 hours', fone, v_nova);
+    PERFORM pg_temp.quer('ATAQUE: conta nova para fugir do bloqueio', r.erro, 'numero_bloqueado');
+    UPDATE public.clients SET phone = '11933347969' WHERE id = v_ficha;
+    SELECT * INTO r FROM pg_temp.marca(v_loja, v_pro, v_serv, v_dia + interval '3 hours', fone, v_nova);
+    IF r.ok IS NOT TRUE THEN RAISE EXCEPTION 'corrigido o telefone da ficha antiga, o número continua bloqueado: %', r; END IF;
+    RAISE EXCEPTION USING ERRCODE = 'ZZ001';
+  EXCEPTION WHEN SQLSTATE 'ZZ001' THEN NULL;
+  END;
   SELECT * INTO r FROM pg_temp.marca(v_loja, v_pro, v_serv, v_dia + interval '3 hours', fone, v_nova);
   IF r.ok IS NOT TRUE OR r.ficha = v_ficha OR (SELECT auth_user_id FROM public.clients WHERE id = r.ficha) IS DISTINCT FROM v_nova THEN
     RAISE EXCEPTION 'a conta nova não marcou em ficha própria: %', r;

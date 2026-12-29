@@ -1425,7 +1425,7 @@ select case when fechada and abertas = 0 and separa and termina and marca = 4 th
              like '%PERFORM private.brizu_levar_para_a_conta_nova(_user_id, _fone);%', false) as termina,
            (select count(*) from regexp_matches(pg_get_functiondef(to_regprocedure(
               'public.book_appointment_guest(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,text,text)')),
-              '(ALL|ANY) \(_do_anterior\)|unnest\(_do_anterior\)', 'g')) as marca
+              '(ALL|ANY) \(_do_anterior\)|unnest\(_do_anterior\)|_guest_name, _do_anterior\)', 'g')) as marca
       from (select to_regprocedure('public.brizu_comecar_conta_nova(uuid,uuid,text)') as oid) f
   ) passo286;
 

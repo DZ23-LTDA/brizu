@@ -275,13 +275,26 @@ SELECT pg_temp.trocar(
   FROM public.clients c
   WHERE c.shop_id = _shop_id
     -- 20261124002390: pela forma canônica');
+-- as fichas do dono anterior não ocupam o número para quem o recebeu. Havendo a de mais alguém, vale a ficha a conferir da 20261124003411
+SELECT pg_temp.trocar(
+  'private.brizu_ficha_pendente_da_reserva(uuid,text,text)',
+  '_nome text)',
+  '_nome text, _do_anterior uuid[])');
+DROP FUNCTION private.brizu_ficha_pendente_da_reserva(uuid, text, text);
+REVOKE ALL ON FUNCTION private.brizu_ficha_pendente_da_reserva(uuid, text, text, uuid[]) FROM PUBLIC, anon, authenticated, service_role;
+COMMENT ON FUNCTION private.brizu_ficha_pendente_da_reserva(uuid, text, text, uuid[]) IS
+  'Brizu 3411: ficha a conferir para a reserva sem login num número de quem tem conta. NULL = livre, sem contar as fichas do dono anterior (3565).';
+SELECT pg_temp.trocar(
+  'private.brizu_ficha_pendente_da_reserva(uuid,text,text,uuid[])',
+  '     AND (NOT c.telefone_em_conciliacao OR c.auth_user_id IS NOT NULL OR c.user_id IS NOT NULL)
+   ORDER BY c.telefone_em_conciliacao, c.created_at, c.id',
+  '     AND (NOT c.telefone_em_conciliacao OR c.auth_user_id IS NOT NULL OR c.user_id IS NOT NULL)
+     AND c.id <> ALL (_do_anterior)
+   ORDER BY c.telefone_em_conciliacao, c.created_at, c.id');
 SELECT pg_temp.trocar(
   'public.book_appointment_guest(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,text,text)',
-  '        AND (NOT c.telefone_em_conciliacao OR c.auth_user_id IS NOT NULL OR c.user_id IS NOT NULL)
-    ) THEN',
-  '        AND (NOT c.telefone_em_conciliacao OR c.auth_user_id IS NOT NULL OR c.user_id IS NOT NULL)
-        AND c.id <> ALL (_do_anterior)
-    ) THEN');
+  '      _client := private.brizu_ficha_pendente_da_reserva(_shop_id, _fone, _guest_name);',
+  '      _client := private.brizu_ficha_pendente_da_reserva(_shop_id, _fone, _guest_name, _do_anterior);');
 SELECT pg_temp.trocar(
   'public.book_appointment_guest(uuid,uuid,uuid,timestamptz,timestamptz,text,text,text,text,text,text,text)',
   '    INSERT INTO public.clients (shop_id, name, phone, email, email_informado_pelo_cliente,',
