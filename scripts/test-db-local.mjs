@@ -426,6 +426,8 @@ const USUARIO = new Map([
 
   // blog-so-pelo-servidor: ninguém cria nem edita artigo pela API; publicar só pela função (20261124003586); grava em auth
   ["tests/sql/blog-so-pelo-servidor.sql", "supabase_admin"],
+  // telefone-so-com-prova: o Auth recusa telefone sem código, e o WhatsApp desfaz tudo se o desarme falha (20261124003588)
+  ["tests/sql/telefone-so-com-prova.sql", "supabase_admin"],
   // anotacao-do-horario: a anotação interna fora da API e do tempo real (20261124003460)
   ["tests/sql/anotacao-do-horario.sql", "supabase_admin"],
   // aviso-de-exportacao: login recente no banco e a fila dos avisos de segurança (20261124003433); grava em auth

@@ -40,9 +40,12 @@ export const MENSAGEM_NUMERO_NAO_PODE =
 export const MENSAGEM_VINCULO_SEM_CODIGO =
   "Não conseguimos confirmar o número por SMS, e os seus cadastros não foram ligados. Fale com o estabelecimento onde você é atendido.";
 
-/** Entrar na lista de espera pede o número confirmado por SMS (20261124003590). */
-export const MENSAGEM_CONFIRMAR_SEM_CODIGO =
-  "Não conseguimos confirmar o número por SMS agora. Para ser avisado, fale direto com o estabelecimento.";
+/**
+ * Lista de espera (20261124003590): o Auth não manda SMS para o número que já é o da conta, então repetir não adianta. Quem está
+ * assim é contado antes do deploy (passo 319 do pré-voo).
+ */
+export const MENSAGEM_NUMERO_JA_NA_CONTA =
+  "Este número já está na sua conta, mas não dá para confirmá-lo por aqui. Use outro número seu ou, para ser avisado, fale direto com o estabelecimento.";
 
 /** Avisos de /app/perfil depois de vincular os cadastros pelo telefone (R031). */
 export const AVISO_VINCULO_NENHUM =

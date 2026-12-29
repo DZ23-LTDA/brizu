@@ -118,6 +118,8 @@ describe("mensagemAoPedirCodigo", () => {
 
   it("qualquer outro erro vira a frase de indisponível, nunca o texto cru", () => {
     for (const erro of [
+      // telefone sem código recusado pelo banco (20261124003588): a resposta do Auth de verdade
+      { code: "unexpected_failure", status: 500, message: "Error confirming user" },
       { code: "sms_send_failed", status: 500, message: "Error sending phone change OTP" },
       { code: "unexpected_failure", status: 500, message: "Unexpected failure" },
       { code: "phone_provider_disabled", status: 400, message: "Phone logins are disabled" },

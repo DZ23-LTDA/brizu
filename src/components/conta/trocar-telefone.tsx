@@ -23,7 +23,7 @@ import {
   conferirNumeroNovo,
   ESPERA_PARA_REENVIAR_S,
   MENSAGEM_CODIGO_VAZIO,
-  MENSAGEM_CONFIRMAR_SEM_CODIGO,
+  MENSAGEM_NUMERO_JA_NA_CONTA,
   MENSAGEM_SEM_REDE,
   MENSAGEM_VINCULO_SEM_CODIGO,
   mensagemAoConfirmar,
@@ -199,12 +199,12 @@ export function TrocarTelefone({ modo = "trocar", atuais, onTrocado, onAbrir }: 
       setEspera(ESPERA_PARA_REENVIAR_S);
       return;
     }
-    // Auth sem confirmação por SMS (só no ambiente local): já trocou sem código
+    // o número já era o da conta (o Auth não manda SMS), ou o Auth está sem confirmação por SMS (só no ambiente local)
     if (soDigitos(usuario?.phone) === alvo.paraOAuth) {
       // sem código o banco não prova o número nem liga ficha: na vinculação,
       // nada de dizer que ligou (o resultado só vem depois do verifyOtp)
       if (modo !== "trocar") {
-        setErro(modo === "vincular" ? MENSAGEM_VINCULO_SEM_CODIGO : MENSAGEM_CONFIRMAR_SEM_CODIGO);
+        setErro(modo === "vincular" ? MENSAGEM_VINCULO_SEM_CODIGO : MENSAGEM_NUMERO_JA_NA_CONTA);
         return;
       }
       await concluir(alvo);

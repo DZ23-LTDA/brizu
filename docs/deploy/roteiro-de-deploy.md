@@ -6092,6 +6092,19 @@ O que a troca faz com cada data e hora do banco:
 - **Depois:** o passo 3589 do pós-voo tem de dar "ok". Não muda a ACL do corte: as quatro rotinas novas são internas.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003589-desfaz-texto-da-comissao-some.sql`, ANTES do da 003583.
 
+### 1.319 Telefone só com prova (migração 003588)
+
+- **O que muda:** o Auth deixa de aceitar telefone trocado ou confirmado sem código, e a primeira entrada pelo WhatsApp que falha no meio
+  não deixa mais o telefone gravado. No aviso de vaga, quem digita o número que já é o da conta lê o que fazer. Nenhum dado muda.
+- **Telefone de cliente não se edita pelo painel do Supabase:** o Auth recusa. Quem troca é a pessoa, no Perfil, com o código.
+- **Antes do push:** os passos 319 e 319b do `pre-voo-migracoes.sql` dizem "APROVADO". O 319 conta quem já está com telefone sem prova, sem
+  mostrar número nem nome: qualquer "REPROVADO" **para o deploy**, e o item 1.319 entra com o desenho guardado no vault
+  (`10-decisoes/2026-12-29-brizu-confirmar-o-telefone-que-ja-esta-na-conta.md`).
+- **Ordem:** o app e a migração não dependem um do outro.
+- **Depois da migração:** o passo 319 do `pos-voo-migracoes.sql` responde "ok". Rode de novo os passos 319 e 319b do pré-voo antes de
+  abrir ao público. A ACL das funções não muda.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003588-desfaz-telefone-so-com-prova.sql`. O app não precisa voltar.
+
 ### 1.180 Arquivo que o cliente manda pelo WhatsApp: busca pelo servidor (sem migração)
 
 - O servidor busca foto, figurinha, vídeo e PDF na hora, como já fazia com o áudio, e não guarda nada. Tira a localização da

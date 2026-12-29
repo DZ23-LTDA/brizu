@@ -62,6 +62,7 @@ import {
   MENSAGEM_CODIGO_VAZIO,
   MENSAGEM_MESMO_TELEFONE,
   MENSAGEM_NAO_CONFIRMOU,
+  MENSAGEM_NUMERO_JA_NA_CONTA,
   MENSAGEM_NUMERO_NAO_PODE,
 } from "@/lib/conta/trocar-telefone";
 
@@ -461,6 +462,27 @@ describe("Trocar telefone: respostas inesperadas do Auth", () => {
     digitarNumero("61987654321");
     await waitFor(() => expect(onTrocado).toHaveBeenCalledWith("61987654321"));
     expect(auth.verifyOtp).not.toHaveBeenCalled();
+  });
+
+  it("aviso de vaga com o número que já é o da conta: diz o que fazer, e outro número segue", async () => {
+    auth.updateUser.mockResolvedValueOnce({
+      data: { user: { id: "u1", phone: "5561999990000" } },
+      error: null,
+    });
+    auth.updateUser.mockResolvedValueOnce(pendente("5561987654321"));
+    const confirmado = vi.fn();
+    render(<TrocarTelefone modo="confirmar" atuais={[]} onTrocado={confirmado} />);
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar meu telefone" }));
+    const enviar = (numero: string) => {
+      fireEvent.change(screen.getByLabelText("Seu telefone"), { target: { value: numero } });
+      fireEvent.click(screen.getByRole("button", { name: "Enviar código" }));
+    };
+    enviar("61999990000");
+    expect((await screen.findByRole("alert")).textContent).toBe(MENSAGEM_NUMERO_JA_NA_CONTA);
+    enviar("61987654321");
+    expect(await screen.findByLabelText("Código do SMS")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(confirmado).not.toHaveBeenCalled();
   });
 
   it("sem número pendente nem trocado: indisponível, sem passo de código", async () => {

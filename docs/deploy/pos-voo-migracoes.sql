@@ -3517,6 +3517,22 @@ select case when gatilhos = 4 and limpezas = 3 and abertas = 0 and sobras = 0 th
                where (p.texto <> 'Apagado' or p.resposta <> 'Apagado') and private.brizu_ficha_ja_anonimizada(p.appointment_id)) as sobras
   ) passo3589;
 
+-- 319) TRAVA: telefone só com prova (20261124003588, roteiro item 1.319). Dá ERRO se o Auth puder gravar telefone sem código, se a
+--      exceção não ler as marcas gravadas no banco ou se a entrada pelo WhatsApp terminar sem o desarme. Tudo certo = uma linha "ok".
+select case
+         when recusa and marca and gatilho and desfaz then 'ok: telefone só com prova'
+         else ('BLOQUEADOR telefone sem prova: recusa=' || recusa || ' marca=' || marca || ' gatilho=' || gatilho || ' desfaz=' || desfaz)::int::text
+       end as resultado
+  from (
+    select g.prosrc like '%RAISE EXCEPTION ''telefone_sem_codigo''%' as recusa,
+           g.prosrc like '%to_regclass(''private.ambiente_local'') IS NOT NULL%pg_db_role_setting%current_database() AND s.setrole = 0%'
+             and g.prosrc not like '%current_setting(%' as marca,
+           exists (select 1 from pg_trigger t where t.tgrelid = 'auth.users'::regclass and t.tgfoid = g.oid and t.tgenabled in ('O', 'A')) as gatilho,
+           (select w.prosrc like '%RAISE EXCEPTION ''sem_desarme''%' and w.prosrc not like '%RETURN ''sem_desarme''%' from pg_proc w
+             where w.oid = 'public.brizu_confirmar_telefone_whatsapp(uuid,text)'::regprocedure) as desfaz
+      from pg_proc g where g.oid = 'public.link_newly_verified_auth_user()'::regprocedure
+  ) passo319;
+
 -- 208) TRAVA: a soma do uso de IA é só do servidor (20261124003468, roteiro item 1.208). Dá ERRO se faltar medida, se o
 -- navegador puder somar ou ler, ou se o servidor não puder somar.
 select case when medidas = 3 and servidor and not aberto then 'ok: custo de IA'

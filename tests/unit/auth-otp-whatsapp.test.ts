@@ -164,6 +164,7 @@ const { comecarContaVazia, confirmarEntradaPorEmail, sendWhatsAppOtp, verifyWhat
   await import("@/lib/conta/auth-otp.functions");
 const abre = (email: string) => ({ data: { situacao: "abre", email }, error: null });
 const verificar = () => verifyWhatsAppOtp({ data: { phone: "11977770001", code: "123456" } });
+const SEM_SESSAO = { ok: false, error: "falha ao criar sessão" };
 const PROVA = 'rpc:brizu_confirmar_telefone_whatsapp:{"_user_id":"u1","_fone":"5511977770001"}';
 
 beforeEach(() => {
@@ -240,11 +241,24 @@ describe("entrada por código do WhatsApp", () => {
 
   it.each([
     ["sem_desarme", null],
+    // 20261124003588: o desarme que falha agora vem como erro, e o banco desfaz tudo
+    [null, { code: "55000" }],
     [null, { code: "57014" }],
   ])("falha fechada (%s): sem sessão", async (data, error) => {
     m.rpc = { data, error };
-    await expect(verificar()).resolves.toEqual({ ok: false, error: "falha ao criar sessão" });
+    await expect(verificar()).resolves.toEqual(SEM_SESSAO);
     expect(m.chamadas).not.toContain("sessao");
+  });
+
+  it("a falha gastou o código: a pessoa pede outro logo em seguida, e entra", async () => {
+    m.rpc = { data: null, error: { code: "55000" } };
+    await expect(verificar()).resolves.toEqual(SEM_SESSAO);
+    await expect(sendWhatsAppOtp({ data: { phone: "11977770001" } })).resolves.toMatchObject({
+      ok: true,
+    });
+    expect(m.sendText).toHaveBeenCalledTimes(1);
+    m.rpc = { data: "confirmado", error: null };
+    await expect(verificar()).resolves.toMatchObject({ ok: true });
   });
 
   // R64, crítico: quem herdou o número de quem administra um estabelecimento tem o código certo
@@ -271,7 +285,7 @@ describe("entrada por código do WhatsApp", () => {
     [null, { code: "57014" }],
   ])("sem conseguir conferir o papel, não entra", async (data, error) => {
     m.papel = { data, error };
-    await expect(verificar()).resolves.toEqual({ ok: false, error: "falha ao criar sessão" });
+    await expect(verificar()).resolves.toEqual(SEM_SESSAO);
     expect(m.createUser).not.toHaveBeenCalled();
   });
 
@@ -288,7 +302,7 @@ describe("entrada por código do WhatsApp", () => {
     [null, { code: "57014" }],
   ])("sem saber qual conta abrir, não entra nem cria", async (data, error) => {
     m.entrada = { data, error };
-    await expect(verificar()).resolves.toEqual({ ok: false, error: "falha ao criar sessão" });
+    await expect(verificar()).resolves.toEqual(SEM_SESSAO);
     expect(m.createUser).not.toHaveBeenCalled();
     expect(m.links).toEqual([]);
   });
