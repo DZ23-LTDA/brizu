@@ -78,6 +78,8 @@ DROP FUNCTION private.brizu_gravar_lancamento(uuid, text, integer, date, text, u
 DROP FUNCTION private.brizu_lancamento_recusado(uuid, text, integer, date, text, uuid, text);
 
 DO $fica$
+DECLARE
+  v_regra text;
 BEGIN
   -- travadas antes da pergunta: um pedido em andamento ou já aparece aqui ou falha sem a função
   LOCK TABLE public.cash_movements, public.brizu_historico_do_livro IN ACCESS EXCLUSIVE MODE;
@@ -90,11 +92,16 @@ BEGIN
     RAISE WARNING 'há lançamento corrigido ou cancelado: o histórico fica como está';
   ELSE
     ALTER TABLE public.brizu_historico_do_livro
-      DROP COLUMN tipo, DROP COLUMN explicacao, DROP COLUMN descricao_depois, DROP COLUMN categoria_depois_id, DROP COLUMN forma_depois,
-      DROP CONSTRAINT brizu_historico_do_livro_motivo_check,
-      ADD CONSTRAINT brizu_historico_do_livro_motivo_check
-        CHECK (motivo IN ('conclusao_desfeita', 'comanda_assumiu', 'desconto_total', 'comanda_refez_devolucao', 'receita_saiu',
-                          'devolucao_desfeita', 'retido_desfeito', 'retido_corrigido', 'devolucao_de_balcao_desfeita'));
+      DROP COLUMN tipo, DROP COLUMN explicacao, DROP COLUMN descricao_depois, DROP COLUMN categoria_depois_id, DROP COLUMN forma_depois;
+    -- tira só os dois motivos da regra em vigor: o de outra migração fica
+    v_regra := (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint AS c
+                 WHERE c.conrelid = 'public.brizu_historico_do_livro'::regclass AND c.conname = 'brizu_historico_do_livro_motivo_check');
+    IF v_regra IS NULL OR strpos(v_regra, ', ''lancamento_corrigido''::text, ''lancamento_cancelado''::text') = 0 THEN
+      RAISE EXCEPTION '3556: a regra dos motivos do livro não é a esperada: %', coalesce(v_regra, 'ausente');
+    END IF;
+    ALTER TABLE public.brizu_historico_do_livro DROP CONSTRAINT brizu_historico_do_livro_motivo_check;
+    EXECUTE 'ALTER TABLE public.brizu_historico_do_livro ADD CONSTRAINT brizu_historico_do_livro_motivo_check '
+      || replace(v_regra, ', ''lancamento_corrigido''::text, ''lancamento_cancelado''::text', '');
   END IF;
 END $fica$;
 

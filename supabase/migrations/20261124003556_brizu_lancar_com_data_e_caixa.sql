@@ -43,11 +43,23 @@ ALTER TABLE public.brizu_historico_do_livro
   ADD COLUMN IF NOT EXISTS forma_depois text;
 COMMENT ON COLUMN public.brizu_historico_do_livro.explicacao IS
   'O motivo que a pessoa escreveu ao corrigir ou cancelar um lançamento manual (20261124003556).';
-ALTER TABLE public.brizu_historico_do_livro DROP CONSTRAINT brizu_historico_do_livro_motivo_check;
-ALTER TABLE public.brizu_historico_do_livro ADD CONSTRAINT brizu_historico_do_livro_motivo_check
-  CHECK (motivo IN ('conclusao_desfeita', 'comanda_assumiu', 'desconto_total', 'comanda_refez_devolucao', 'receita_saiu',
-                    'devolucao_desfeita', 'retido_desfeito', 'retido_corrigido', 'devolucao_de_balcao_desfeita',
-                    'lancamento_corrigido', 'lancamento_cancelado'));
+-- soma os dois motivos à regra em vigor: reescrever a lista apagaria o de outra migração. A volta deixa a regra como está quando já
+-- há lançamento corrigido ou cancelado, e por isso ela pode já ter os dois
+DO $$
+DECLARE
+  v_regra text := (SELECT pg_get_constraintdef(c.oid) FROM pg_constraint AS c
+                    WHERE c.conrelid = 'public.brizu_historico_do_livro'::regclass AND c.conname = 'brizu_historico_do_livro_motivo_check');
+BEGIN
+  IF v_regra IS NULL OR v_regra !~ '^CHECK \(\(motivo = ANY \(ARRAY\[(''[a-z_]+''::text(, )?)+\]\)\)\)$' THEN
+    RAISE EXCEPTION '3556: a regra dos motivos do livro não é a esperada: %', coalesce(v_regra, 'ausente');
+  END IF;
+  IF strpos(v_regra, ', ''lancamento_corrigido''::text, ''lancamento_cancelado''::text') > 0 THEN
+    RETURN;
+  END IF;
+  ALTER TABLE public.brizu_historico_do_livro DROP CONSTRAINT brizu_historico_do_livro_motivo_check;
+  EXECUTE 'ALTER TABLE public.brizu_historico_do_livro ADD CONSTRAINT brizu_historico_do_livro_motivo_check '
+    || replace(v_regra, '])))', ', ''lancamento_corrigido''::text, ''lancamento_cancelado''::text])))');
+END $$;
 
 -- 1) o que vale para lançar e para corrigir: nulo, ou o código da recusa
 CREATE FUNCTION private.brizu_lancamento_recusado(_shop_id uuid, _tipo text, _valor_cents integer, _dia date, _forma text, _categoria uuid, _descricao text)
