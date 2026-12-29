@@ -641,7 +641,7 @@ function AgendaPage() {
         end = new Date(instanteNaLoja(somarDias(diaExibido, 1), "00:00", fuso).getTime() - 1);
       }
       const BASE =
-        "id, starts_at, ends_at, status, price, preco_a_confirmar, professional_id, checked_in_at, client_confirmed_at, survey_sent_at, reminder_24h_sent_at, reminder_2h_sent_at, cancelled_at, cancellation_reason, rescheduled_at, rescheduled_by, recurrence_rule, atendido_nome, atendido_declaracao_em, professional:professionals(name), service:services(name)";
+        "id, starts_at, ends_at, status, price, preco_a_confirmar, professional_id, checked_in_at, client_confirmed_at, survey_sent_at, reminder_24h_sent_at, reminder_2h_sent_at, cancelled_at, cancellation_reason, rescheduled_at, rescheduled_by, recurrence_rule, atendido_nome, atendido_declaracao_em, professional:professionals(name), service:services(id, name)";
       const OBSERVACAO = "observacao:brizu_observacoes_da_ficha(texto)";
       const consultar = (cliente: string) =>
         supabase
