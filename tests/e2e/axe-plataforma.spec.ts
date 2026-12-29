@@ -30,6 +30,7 @@ import { codigoTotp, msAteTrocar } from "./support/totp";
 type Estado = Awaited<ReturnType<BrowserContext["storageState"]>>;
 
 /** As telas do menu da plataforma (src/routes/_authenticated/platform.tsx). */
+// /platform/entrar-na-conta abre sem a conta escolhida: mostra o aviso de onde começar
 const TELAS = [
   "/platform",
   "/platform/analytics",
@@ -38,7 +39,6 @@ const TELAS = [
   "/platform/imports",
   "/platform/activations",
   "/platform/users",
-  // aberta sem a conta escolhida: o aviso de onde começar
   "/platform/entrar-na-conta",
   "/platform/exclusoes",
   "/platform/pedidos-lgpd",
