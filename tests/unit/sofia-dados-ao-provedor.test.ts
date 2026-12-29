@@ -571,6 +571,34 @@ describe("teto da IA no WhatsApp", () => {
       expect(JSON.stringify(avisos)).not.toMatch(/8888|Maria/);
     });
 
+    it.each([
+      ["barbearia", "cliente"],
+      ["clinica", "paciente"],
+      ["academia", "aluno"],
+    ])("o aviso gravado usa a palavra do ramo (%s)", async (ramo, pessoa) => {
+      semAtendimento();
+      Object.assign(estado.sb!.tabelas.shops![0]!, { ramos: [ramo] });
+      estado.baldes.set(deNovos, 4200);
+      expect(await contarUsoDaIa("resposta", "loja-1", "a")).toBe("nao_clientes");
+      expect(estado.sb!.tabelas.platform_notifications![0]!.message).toContain(
+        `Quem já é ${pessoa} continua`,
+      );
+    });
+
+    it("leitura do ramo que falha não impede a recusa: o aviso sai com cliente", async () => {
+      semAtendimento();
+      // a linha que lança ao ler o ramo faz o papel da consulta que caiu
+      Object.defineProperty(estado.sb!.tabelas.shops![0]!, "ramos", {
+        enumerable: true,
+        get: () => {
+          throw new Error("fora do ar");
+        },
+      });
+      estado.baldes.set(deNovos, 4200);
+      expect(await contarUsoDaIa("resposta", "loja-1", "a")).toBe("nao_clientes");
+      expect(estado.sb!.tabelas.platform_notifications![0]!.message).toContain("Quem já é cliente");
+    });
+
     it("um aviso de cada por mês: muitos contatos novos juntos, depois o limite inteiro", async () => {
       semAtendimento();
       const kinds = () => estado.sb!.tabelas.platform_notifications!.map((x) => x.kind);

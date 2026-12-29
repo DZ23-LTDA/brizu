@@ -166,7 +166,7 @@ const RECUSA_DO_HORARIO: Record<string, string> = {
   CONFLITO_GOOGLE: "A agenda do Google desse profissional está ocupada. Mova pela agenda.",
   PROFISSIONAL_NAO_ATENDE: "Esse profissional não faz o serviço.",
   LOJA_SOMENTE_LEITURA: "Os lançamentos estão pausados neste estabelecimento.",
-  SEM_COMO_AVISAR: "Sem como avisar este cliente. Ligue para ele.",
+  SEM_COMO_AVISAR: "Não há como avisar por aqui. Avise por telefone.",
   signal_owner_only: "Só a dona ou a sócia pode cancelar com devolução.",
   already_closed: "Este atendimento já foi encerrado.",
 };

@@ -3,6 +3,7 @@ import { idFixo } from "@/lib/infra/id-fixo.server";
 import { logger } from "@/lib/infra/logger";
 import { checkRateLimit } from "@/lib/infra/rate-limit.server";
 import { fichaPeloWhatsApp } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
+import { textoDoRamo } from "@/lib/loja/ramos";
 import { hojeNaLoja } from "@/lib/shop-clock";
 import {
   AVISO_GASTO_ACELERADO,
@@ -89,8 +90,9 @@ export async function contarUsoDaIa(
       if (uso === "resposta")
         await avisarUmaVezNoMes(shopId, agora, AVISO_SEM_CONTATOS_NOVOS, {
           title: "A Sofia parou de responder contatos novos até o fim do mês",
-          message:
+          message: (await textoDaLoja(shopId))(
             "Quem já é cliente continua sendo atendido por ela. As conversas novas estão chegando para a equipe.",
+          ),
         });
       return "nao_clientes";
     }
@@ -166,6 +168,17 @@ async function recusaDoDia(chave: string, limite: number, texto: string): Promis
   const doDia = await checkRateLimit(chave, limite, JANELA_DO_DIA_S);
   if (doDia.allowed) return null;
   return doDia.count === 0 ? SEM_CONTADOR : texto;
+}
+
+/** Palavra do ramo para o aviso. Sem a leitura, fica "cliente" e o aviso sai do mesmo jeito. */
+async function textoDaLoja(shopId: string) {
+  try {
+    const loja = await supabaseAdmin.from("shops").select("ramos").eq("id", shopId).maybeSingle();
+    return textoDoRamo(loja.data?.ramos);
+  } catch (e) {
+    logger.error("[sofia] ramo não lido para o aviso", e, { shopId });
+    return textoDoRamo(undefined);
+  }
 }
 
 /** Um aviso de cada tipo por mês. Falha aqui não muda o atendimento. */

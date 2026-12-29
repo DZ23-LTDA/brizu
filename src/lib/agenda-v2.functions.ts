@@ -322,7 +322,7 @@ const RECUSA_DO_ATENDER: Record<string, string> = {
   DESLIGADO: "O estabelecimento não deixa profissionais atenderem sem hora marcada.",
   SOMENTE_LEITURA:
     "Os atendimentos novos estão pausados neste estabelecimento. Nada foi marcado. Fale com a gerência.",
-  CLIENTE: "Confira o nome do cliente.",
+  CLIENTE: "Confira o nome.",
   SERVICO: "Você não faz esse serviço, ou ele não está mais disponível.",
   FORA_DO_EXPEDIENTE: "Agora está fora do horário de funcionamento. Fale com a recepção.",
 };

@@ -109,10 +109,10 @@ export function textoDosBeneficios(b: Pick<BeneficioDoClube, "servico" | "quanti
 }
 
 const RECUSA: Record<string, string> = {
-  CLIENTE_NAO_ENCONTRADO: "Cliente não encontrado neste estabelecimento.",
+  CLIENTE_NAO_ENCONTRADO: "Cadastro não encontrado neste estabelecimento.",
   PLANO_INDISPONIVEL: "Este plano do clube não está mais ativo. Escolha outro.",
   PLANO_SEM_BENEFICIO: "Este plano ainda não tem benefício. Cadastre um em Planos.",
-  JA_PARTICIPA: "Este cliente já participa deste clube. Se for renovação, use Recebi.",
+  JA_PARTICIPA: "Já participa deste clube. Se for renovação, use Recebi.",
   CAIXA_FECHADO: "Para receber ou devolver em dinheiro, abra o caixa antes.",
   SOMENTE_LEITURA: AVISO_CONTA_SO_LEITURA,
   JA_RECEBIDO: "Este período já foi recebido por outra pessoa. Atualize a lista.",
