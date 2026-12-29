@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentType } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { AVISO_SEM_CONEXAO } from "@/lib/comum/mensagem-de-erro";
 import { ThemeProviderContext } from "@/components/theme-context";
 import { PORQUE_NAO_CANCELA } from "@/lib/link-do-horario";
 
@@ -65,13 +67,13 @@ const atendimento = (loja: Record<string, unknown>) => ({
 
 beforeEach(() => vi.clearAllMocks());
 
-describe("check-in na vitrine isolada", () => {
+describe("chegada pelo QR na vitrine isolada", () => {
   it("token aceito: cabeçalho da loja do atendimento, rodapé mínimo e nada do diretório", async () => {
     fns.checkin.mockResolvedValue(
       atendimento({ shopName: "Loja QR", shopSlug: "loja-qr", shopPhone: "(11) 98765-4321" }),
     );
     await montar();
-    expect(await screen.findByText("Check-in confirmado")).toBeTruthy();
+    expect(await screen.findByText("Chegada confirmada")).toBeTruthy();
     expect(screen.getByRole("banner").textContent).toContain("Loja QR");
     expect(hrefs()).toEqual(
       expect.arrayContaining(["/loja-qr", "tel:+5511987654321", "/termos", "/politica"]),
@@ -93,7 +95,7 @@ describe("check-in na vitrine isolada", () => {
       atendimento({ shopName: "Loja QR", shopSlug: "//evil.com", shopPhone: null }),
     );
     await montar();
-    await screen.findByText("Check-in confirmado");
+    await screen.findByText("Chegada confirmada");
     expect(screen.getByRole("banner").textContent).toContain("Loja QR");
     expect(hrefs()).toEqual(["/termos", "/politica"]);
   }, 180_000);
@@ -103,14 +105,14 @@ describe("check-in na vitrine isolada", () => {
       atendimento({ shopName: "Loja QR", shopSlug: "login", shopPhone: null }),
     );
     await montar();
-    await screen.findByText("Check-in confirmado");
+    await screen.findByText("Chegada confirmada");
     expect(hrefs()).toEqual(["/termos", "/politica"]);
   }, 180_000);
 
   it("leitura da loja falhou: confirma a chegada sem cabeçalho de loja nenhuma", async () => {
     fns.checkin.mockResolvedValue(atendimento({ shopName: "", shopSlug: null, shopPhone: null }));
     await montar();
-    await screen.findByText("Check-in confirmado");
+    await screen.findByText("Chegada confirmada");
     expect(screen.queryByRole("banner")).toBeNull();
     expect(hrefs()).toEqual(["/termos", "/politica"]);
   }, 180_000);
@@ -119,14 +121,41 @@ describe("check-in na vitrine isolada", () => {
     let resolver: (v: unknown) => void = () => {};
     fns.checkin.mockReturnValue(new Promise((r) => (resolver = r)));
     await montar();
-    expect(screen.getByText("Validando check-in…")).toBeTruthy();
+    expect(screen.getByText("Confirmando sua chegada…")).toBeTruthy();
     expect(screen.queryByRole("banner")).toBeNull();
     expect(screen.getByText(/Agendamento por/)).toBeTruthy();
     resolver({ ok: false, error: "not_found" });
-    expect(await screen.findByText("Check-in inválido")).toBeTruthy();
+    expect(await screen.findByText("Este link de chegada não vale mais")).toBeTruthy();
     expect(screen.queryByRole("banner")).toBeNull();
     expect(hrefs()).toEqual(["/termos", "/politica"]);
   }, 180_000);
+
+  // o link só é dado como vencido quando venceu: na queda de rede e na falta desfeita ele ainda serve
+  it.each([
+    ["not_found", "Este link de chegada não vale mais", "Agendamento não encontrado."],
+    ["encerrado", "Este link de chegada não vale mais", /já foi encerrado/],
+    ["em_falta", "Não foi possível registrar a chegada", /marcado como falta/],
+    ["fora_do_horario", "Fora do horário de chegada", /a partir de 30 minutos antes do horário/],
+    [new Error("Failed to fetch"), "Não foi possível registrar a chegada", AVISO_SEM_CONEXAO],
+    [
+      new Error("internal_error"),
+      "Não foi possível registrar a chegada",
+      "Não foi possível registrar a chegada agora. Tente de novo.",
+    ],
+  ])('recusa %s: o título diz o que houve, sem "check-in"', async (erro, titulo, texto) => {
+    if (erro instanceof Error) fns.checkin.mockRejectedValue(erro);
+    else fns.checkin.mockResolvedValue({ ok: false, error: erro });
+    await montar();
+    expect(await screen.findByRole("heading", { name: titulo })).toBeTruthy();
+    expect(screen.getByText(texto)).toBeTruthy();
+    expect(screen.getByRole("main").textContent).not.toMatch(/check-?in|\bloja\b/i);
+  });
+
+  it("aberto de novo: diz que a chegada já estava registrada", async () => {
+    fns.checkin.mockResolvedValue({ ...atendimento({ shopName: "Studio QR" }), already: true });
+    await montar();
+    expect(await screen.findByRole("heading", { name: "Chegada já registrada" })).toBeTruthy();
+  });
 
   it("cancelado: mantém a identidade da loja e o rodapé", async () => {
     fns.checkin.mockResolvedValue(

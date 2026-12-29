@@ -16,7 +16,7 @@ import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { PORQUE_NAO_CANCELA, type MotivoParaNaoCancelar } from "@/lib/link-do-horario";
 
 export const Route = createFileRoute("/checkin/$token")({
-  head: () => privatePageMeta("Check-in — Brizu"),
+  head: () => privatePageMeta("Confirmar chegada — Brizu"),
   component: CheckinPage,
 });
 
@@ -106,7 +106,7 @@ function CheckinPage() {
           state: "error",
           error: mensagemDeErroParaTela(
             e,
-            "Não foi possível fazer o check-in agora. Tente de novo.",
+            "Não foi possível registrar a chegada agora. Tente de novo.",
             { publico: true },
           ),
         }),
@@ -166,7 +166,7 @@ function CheckinPage() {
         {result.state === "loading" && (
           <>
             <Loader2 className="h-10 w-10 animate-spin mx-auto text-muted-foreground" />
-            <p className="mt-3 text-sm text-muted-foreground">Validando check-in…</p>
+            <p className="mt-3 text-sm text-muted-foreground">Confirmando sua chegada…</p>
           </>
         )}
         {result.state === "error" && (
@@ -174,8 +174,10 @@ function CheckinPage() {
             <XCircle className="h-10 w-10 mx-auto text-destructive" />
             <h1 className="text-xl font-bold mt-3">
               {result.error === "fora_do_horario"
-                ? "Fora do horário do check-in"
-                : "Check-in inválido"}
+                ? "Fora do horário de chegada"
+                : result.error === "not_found" || result.error === "encerrado"
+                  ? "Este link de chegada não vale mais"
+                  : "Não foi possível registrar a chegada"}
             </h1>
             <p className="text-sm text-muted-foreground mt-1">
               {result.error === "not_found"
@@ -185,10 +187,10 @@ function CheckinPage() {
                   : result.error === "encerrado"
                     ? "Este agendamento já foi encerrado (cancelado ou concluído)."
                     : result.error === "fora_do_horario"
-                      ? "O check-in abre 30 minutos antes do horário e vai até o fim do atendimento. Tente de novo quando chegar à loja."
+                      ? "A chegada pode ser confirmada a partir de 30 minutos antes do horário, até o fim do atendimento. Tente de novo quando chegar ao estabelecimento."
                       : mensagemDeErroParaTela(
                           result.error,
-                          "Não foi possível fazer o check-in agora. Tente de novo.",
+                          "Não foi possível registrar a chegada agora. Tente de novo.",
                           { publico: true },
                         )}
             </p>
@@ -198,7 +200,7 @@ function CheckinPage() {
           <>
             <CheckCircle2 className="h-10 w-10 mx-auto text-primary" />
             <h1 className="text-xl font-bold mt-3">
-              {result.already ? "Já registrado" : "Check-in confirmado"}
+              {result.already ? "Chegada já registrada" : "Chegada confirmada"}
             </h1>
             <p className="text-sm text-muted-foreground mt-2">
               {result.appointment.clientName} · {result.appointment.serviceName}

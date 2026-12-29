@@ -679,7 +679,7 @@ export const checkInByToken = createServerFn({ method: "POST" })
     const { data: raw, error: ciErr } = await supabaseAdmin.rpc("brizu_checkin_por_token", {
       _token: data.token,
     });
-    if (ciErr) throw new Error("Não foi possível registrar o check-in. Tente de novo.");
+    if (ciErr) throw new Error("Não foi possível registrar a chegada. Tente de novo.");
     const r = raw as
       | {
           ok: true;

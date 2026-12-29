@@ -17,7 +17,7 @@ const TELAS = [
   { caminho: "/sou-cliente/brasilia", titulo: /Beleza e bem-estar em/ },
   { caminho: "/sou-cliente/uf/df", titulo: /Beleza e bem-estar em/ },
   // token que não existe: a tela de recusa, sem dado de agendamento
-  { caminho: "/checkin/token-que-nao-existe-axe", titulo: /Check-in inválido/ },
+  { caminho: "/checkin/token-que-nao-existe-axe", titulo: /^Este link de chegada não vale mais$/ },
   // sem o agendamento neste navegador (nada guardado): a orientação para reabrir pelo mesmo aparelho
   { caminho: "/agendamento/pagamento", titulo: /Abra o pagamento pelo mesmo navegador/ },
   { caminho: "/blog/artigo-que-nao-existe-axe", titulo: /Artigo não encontrado/ },

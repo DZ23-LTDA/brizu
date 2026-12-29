@@ -47,7 +47,7 @@ describe("nome da tela pelo endereço", () => {
     expect(rotuloDaTela("/admin/financeiro/cartoes")).toBe("Formas de pagamento");
     expect(rotuloDaTela("/admin/clientes/abc")).toBe("Clientes");
     expect(rotuloDaTela("/admin/nada")).toBe("Painel");
-    expect(rotuloDaTela("/admin/checkin-qr/abc")).toBe("Check-in por QR");
+    expect(rotuloDaTela("/admin/checkin-qr/abc")).toBe("Chegada por QR");
     expect(rotuloDaTela("/admin/checkin-qr")).toBe("Painel");
   });
 });

@@ -1,7 +1,7 @@
 /**
  * Dimensão 6 (acessibilidade), fatia 5: as páginas públicas que só abrem com um token VÁLIDO, gerado
  * na hora no banco descartável pelo roteiro (agendamento-banco-local.sh, grupo 3):
- *   /checkin/<token>   o atendimento da semente com a chegada registrada ("Já registrado");
+ *   /checkin/<token>   o atendimento da semente com a chegada registrada ("Chegada já registrada");
  *   /reivindicar/convite/<token>   o convite de uma loja de teste ainda não reivindicada.
  * O token nunca está no código, no nome do teste, no log (::add-mask::) nem nos arquivos do e2e: este
  * arquivo desliga trace, vídeo e captura de tela (a URL apareceria neles; test.use só vale no topo do
@@ -20,10 +20,10 @@ test.describe.configure({ timeout: 120_000 });
 
 const TELAS = [
   {
-    nome: "check-in com token válido",
+    nome: "chegada com token válido",
     variavel: "E2E_CHECKIN_TOKEN",
     caminho: (token: string) => `/checkin/${token}`,
-    titulo: /^Já registrado$/,
+    titulo: /^Chegada já registrada$/,
   },
   {
     nome: "convite de reivindicação válido",

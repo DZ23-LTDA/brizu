@@ -217,7 +217,7 @@ function folhas(nav: NavEntryDados[]): NavLeafDados[] {
 const TELAS_FORA_DO_MENU: { to: string; label: string; soAbaixo?: boolean }[] = [
   { to: "/admin/blog", label: "Blog" },
   // sem o identificador do agendamento não há tela
-  { to: "/admin/checkin-qr", label: "Check-in por QR", soAbaixo: true },
+  { to: "/admin/checkin-qr", label: "Chegada por QR", soAbaixo: true },
   { to: "/admin/sofia", label: "Sofia" },
   // fechada até o I1 fechar: sem item de menu, mas com nome próprio para o título e o anúncio
   // (ao reabrir, o item volta ao menu e esta entrada sai, para a rota ter uma fonte só)
