@@ -4856,6 +4856,20 @@ três colunas de texto das faltas. Os bloqueios chegam por função, só com per
   003574, e o app anterior.
   Encerra as sessões de suporte abertas.
 
+### 1.308 O código do QR de chegada só para a equipe (migração 003580)
+
+Quem lia o horário pela API lia também o código do QR de chegada, e com ele se marca a chegada ou se cancela sem entrar na conta. A
+sessão de suporte, que só lê, conseguia gravar assim. Agora a tabela não entrega o código: a equipe o recebe por
+`brizu_codigo_do_checkin`, e o profissional, só o dos horários dele.
+
+- **BLOQUEADOR da publicação:** a 003453 só vai para a produção junto da 003580.
+- **Ordem:** aplicativo e migração na mesma janela, com o aplicativo parado. Fora dela: com a migração e o aplicativo anterior, a agenda
+  inteira mostra erro, porque ele pede essa coluna; com o aplicativo novo e sem a migração, só o QR mostra erro.
+- **Quem estava com o aplicativo aberto** precisa recarregar a página. Nenhum horário se perde.
+- **Depois da migração:** o passo 200 do `pos-voo-migracoes.sql` responde `ok`.
+- **Voltar atrás:** na janela, com o aplicativo parado: `docs/deploy/rollback/20261124003580-desfaz-codigo-do-checkin-so-da-equipe.sql`,
+  ANTES dos rollbacks da 003578 e da 003460, e o aplicativo anterior. Encerra as sessões de suporte abertas.
+
 ### 1.165 Suporte dentro da conta de outra pessoa (migração 003453, R64)
 
 Antes, "entrar como" entregava à tela da plataforma um link da conta: quem o abrisse virava a pessoa, sem prazo e com tudo o

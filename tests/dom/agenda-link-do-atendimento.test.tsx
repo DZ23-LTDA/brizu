@@ -30,7 +30,6 @@ const linha = (id: string, loja: string, cliente: string) => ({
   status: "confirmed",
   price: 80,
   professional_id: "prof-1",
-  check_in_token: null,
   professional: { name: "Bia" },
   service: { name: "Corte" },
   client: { id: `cli-${cliente}`, name: cliente, phone: "11999999999" },

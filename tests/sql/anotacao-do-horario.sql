@@ -1,5 +1,6 @@
 -- A anotação do horário não sai pela API (20261124003460, e 20261124003514, roteiro item 1.200).
 --   1. ATAQUE: ninguém com login lê appointments.notes, nem filtrando ou ordenando por ela, nem com *;
+--      (check_in_token também não: tests/sql/codigo-do-checkin.sql, 20261124003580);
 --   2. as OUTRAS colunas continuam lendo, uma a uma, para quem a política libera;
 --   3. coluna nova sem GRANT é acusada;
 --   4. a observação da fila de espera não sai pela tabela, e pela visão fila_de_espera só chega à equipe do estabelecimento
@@ -44,9 +45,10 @@ VALUES (pg_temp.id('prof'), pg_temp.id('loja'), 'Profissional', pg_temp.id('prof
 INSERT INTO public.services (id, shop_id, name) VALUES (pg_temp.id('servico'), pg_temp.id('loja'), 'Serviço');
 INSERT INTO public.clients (id, shop_id, name, phone, auth_user_id)
 VALUES (pg_temp.id('ficha'), pg_temp.id('loja'), 'Cliente', '+5511900019998', pg_temp.id('cliente'));
-INSERT INTO public.appointments (id, shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price, notes)
+INSERT INTO public.appointments (id, shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price, notes,
+                                 check_in_token)
 VALUES (pg_temp.id('horario'), pg_temp.id('loja'), pg_temp.id('prof'), pg_temp.id('servico'), pg_temp.id('ficha'),
-        now() + interval '1 day', now() + interval '1 day 30 minutes', 'confirmed', 40, 'ANOTACAO-INTERNA');
+        now() + interval '1 day', now() + interval '1 day 30 minutes', 'confirmed', 40, 'ANOTACAO-INTERNA', 'CODIGO-DE-CHEGADA');
 INSERT INTO public.barber_waiting_list (id, shop_id, client_id, window_start, window_end, notes)
 VALUES (pg_temp.id('espera'), pg_temp.id('loja'), pg_temp.id('ficha'), now(), now() + interval '1 day', 'OBSERVACAO-DA-FILA');
 SET LOCAL session_replication_role = origin;
@@ -105,7 +107,7 @@ BEGIN
     v_ve := p IN ('dona', 'socia', 'admin', 'gerente', 'recepcao', 'profissional', 'cliente', 'super_admin');
     FOR c IN SELECT a.attname FROM pg_attribute a
               WHERE a.attrelid = 'public.appointments'::regclass AND a.attnum > 0 AND NOT a.attisdropped
-                AND a.attname <> 'notes' LOOP
+                AND a.attname NOT IN ('notes', 'check_in_token') LOOP
       PERFORM pg_temp.confere(p || ' lê ' || c,
         pg_temp.como(p, format('SELECT count(*)::text FROM (SELECT %I FROM public.appointments WHERE id = %s) x', c, v_horario)),
         CASE WHEN p = 'visitante' THEN 'SEM PERMISSÃO' WHEN v_ve THEN '1' ELSE '0' END);
@@ -142,12 +144,12 @@ BEGIN
      WHERE a.attrelid = 'public.barber_waiting_list'::regclass AND a.attnum > 0 AND NOT a.attisdropped
        AND NOT EXISTS (SELECT 1 FROM pg_attribute v WHERE v.attrelid = 'public.fila_de_espera'::regclass AND v.attname = a.attname)), '');
 
-  -- 3) hoje só notes fica de fora; coluna nova sem GRANT aparece na conferência, e com GRANT some
-  PERFORM pg_temp.confere('colunas fora da leitura', pg_temp.colunas_sem_leitura(), 'notes');
+  -- 3) hoje só notes e check_in_token ficam de fora; coluna nova sem GRANT aparece na conferência, e com GRANT some
+  PERFORM pg_temp.confere('colunas fora da leitura', pg_temp.colunas_sem_leitura(), 'notes,check_in_token');
   ALTER TABLE public.appointments ADD COLUMN coluna_da_prova text;
-  PERFORM pg_temp.confere('coluna nova sem GRANT', pg_temp.colunas_sem_leitura(), 'notes,coluna_da_prova');
+  PERFORM pg_temp.confere('coluna nova sem GRANT', pg_temp.colunas_sem_leitura(), 'notes,check_in_token,coluna_da_prova');
   GRANT SELECT (coluna_da_prova) ON public.appointments TO authenticated;
-  PERFORM pg_temp.confere('coluna nova com GRANT', pg_temp.colunas_sem_leitura(), 'notes');
+  PERFORM pg_temp.confere('coluna nova com GRANT', pg_temp.colunas_sem_leitura(), 'notes,check_in_token');
   ALTER TABLE public.appointments DROP COLUMN coluna_da_prova;
 
   -- 5) o servidor
@@ -182,12 +184,15 @@ BEGIN
     FROM pg_attribute a JOIN pg_type t ON t.oid = a.atttypid,
          (SELECT to_jsonb(ap) AS j FROM public.appointments ap WHERE ap.id = pg_temp.id('horario')) linha
    WHERE a.attrelid = 'public.appointments'::regclass AND a.attnum > 0 AND NOT a.attisdropped;
-  PERFORM pg_temp.confere('a mudança montada leva a anotação',
-    (v_wal::text LIKE '%ANOTACAO-INTERNA%')::text, 'true');
+  PERFORM pg_temp.confere('a mudança montada leva a anotação e o código',
+    (v_wal::text LIKE '%ANOTACAO-INTERNA%' AND v_wal::text LIKE '%CODIGO-DE-CHEGADA%')::text, 'true');
 
   FOR v_entrega IN SELECT * FROM realtime.apply_rls(v_wal) LOOP
     IF v_entrega.wal::text LIKE '%ANOTACAO-INTERNA%' OR v_entrega.wal -> 'record' ? 'notes' THEN
       RAISE EXCEPTION 'FALHOU: o tempo real entregou a anotação do horário a %', v_entrega.subscription_ids;
+    END IF;
+    IF v_entrega.wal::text LIKE '%CODIGO-DE-CHEGADA%' OR v_entrega.wal -> 'record' ? 'check_in_token' THEN
+      RAISE EXCEPTION 'FALHOU: o tempo real entregou o código de chegada a %', v_entrega.subscription_ids;
     END IF;
     IF cardinality(v_entrega.subscription_ids) > 0 THEN
       PERFORM pg_temp.confere('erros do tempo real', coalesce(array_to_string(v_entrega.errors, '; '), ''), '');

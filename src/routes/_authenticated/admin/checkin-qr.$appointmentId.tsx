@@ -7,7 +7,8 @@ import { Loader2, Printer } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { Button } from "@/components/ui/button";
-import { PUBLIC_APP_URL } from "@/lib/infra/public-url";
+import { ERRO_DO_CODIGO, SEM_CODIGO, lerEnderecoDoCheckin } from "@/lib/agenda/codigo-do-checkin";
+import { CODIGO_OCULTO, emSuporte } from "@/lib/conta/aba-do-suporte";
 import { relogioDaLoja } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/checkin-qr/$appointmentId")({
@@ -16,7 +17,6 @@ export const Route = createFileRoute("/_authenticated/admin/checkin-qr/$appointm
 
 type AppointmentInfo = {
   id: string;
-  check_in_token: string | null;
   starts_at: string;
   clients: { name: string } | null;
   services: { name: string } | null;
@@ -33,17 +33,18 @@ function CheckinQrPage() {
   const [lido, setLido] = useState<{
     chave: string;
     apt: AppointmentInfo | null;
+    url?: string | null;
     erro: string | null;
   } | null>(null);
   const chave = lojaAtiva ? `${lojaAtiva}:${appointmentId}` : null;
 
   useEffect(() => {
-    if (!lojaAtiva || !chave) return;
+    if (!lojaAtiva || !chave || emSuporte()) return;
     let cancelado = false;
     (async () => {
       const { data, error } = await supabase
         .from("appointments")
-        .select("id, check_in_token, starts_at, clients(name), services(name), shops(name)")
+        .select("id, starts_at, clients(name), services(name), shops(name)")
         .eq("id", appointmentId)
         .eq("shop_id", lojaAtiva)
         .maybeSingle();
@@ -60,7 +61,14 @@ function CheckinQrPage() {
         setLido({ chave, apt: null, erro: "Agendamento não encontrado nesta loja." });
         return;
       }
-      setLido({ chave, apt: data as unknown as AppointmentInfo, erro: null });
+      // o código só depois de conferido o estabelecimento ativo
+      try {
+        const url = await lerEnderecoDoCheckin(appointmentId);
+        if (!cancelado)
+          setLido({ chave, apt: data as unknown as AppointmentInfo, url, erro: null });
+      } catch {
+        if (!cancelado) setLido({ chave, apt: null, erro: ERRO_DO_CODIGO });
+      }
     })();
     return () => {
       cancelado = true;
@@ -71,6 +79,9 @@ function CheckinQrPage() {
   const apt = atual?.apt ?? null;
   const error = atual?.erro ?? null;
 
+  if (emSuporte()) {
+    return <div className="p-8 text-center text-muted-foreground">{CODIGO_OCULTO}</div>;
+  }
   if (error) {
     return (
       <div role="alert" className="p-8 text-center text-destructive">
@@ -85,15 +96,11 @@ function CheckinQrPage() {
       </div>
     );
   }
-  if (!apt.check_in_token) {
-    return (
-      <div className="p-8 text-center text-muted-foreground">
-        Este agendamento ainda não possui token de check-in.
-      </div>
-    );
+  const url = atual?.url;
+  if (!url) {
+    return <div className="p-8 text-center text-muted-foreground">{SEM_CODIGO}</div>;
   }
 
-  const url = `${PUBLIC_APP_URL}/checkin/${apt.check_in_token}`;
   const when = formatDateTimeLocal(apt.starts_at, relogioDaLoja(shop));
 
   return (

@@ -17680,6 +17680,7 @@ export type Database = {
       brizu_aparelho_novo_na_conta: { Args: { _user_id: string; _segredo: string }; Returns: boolean }
       brizu_responder_aparelho: { Args: { _aparelho: string; _fui_eu: boolean }; Returns: string }
       brizu_codigo_deste_aparelho: { Args: never; Returns: Json }
+      brizu_codigo_do_checkin: { Args: { _appointment_id: string }; Returns: string | null }
       brizu_confirmar_pelo_codigo: { Args: { _client: string; _codigo: string; _passar?: boolean }; Returns: string }
       brizu_numero_serve_para_troca: { Args: { _conta: string; _fone: string; _internet: string }; Returns: string }
       brizu_apagar_deste_aparelho: { Args: never; Returns: string }

@@ -1864,23 +1864,28 @@ select case
              to_regprocedure('private.brizu_emitente(uuid)'), 'EXECUTE'), false) as ajudante
   ) passo167;
 
--- 200) TRAVA: a anotação do horário e a observação da fila de espera fora da API (20261124003460 e 20261124003514, roteiro item 1.200).
---      Dá ERRO se authenticated ou anon lê a coluna notes de uma das duas, se o servidor deixou de ler, se alguma outra coluna ficou
+-- 200) TRAVA: a anotação do horário e a observação da fila de espera fora da API (20261124003460 e 20261124003514, roteiro item 1.200)
+--      e o código de chegada só para a equipe (20261124003580, item 1.308).
+--      Dá ERRO se authenticated ou anon lê a coluna notes de uma das duas ou o código, se a função dele falta ou não recusa o suporte, se o servidor deixou de ler, se alguma outra coluna ficou
 --      sem leitura (coluna nova sem GRANT: a tela que a pede mostra erro), se a visão da equipe falta ou aceita gravação,
 --      ou se a definição dela não é a esperada (mostraria a observação ao suporte ou a quem não é da equipe).
 --      O texto esperado foi tirado no Postgres 17. Em outra versão, texto diferente não é erro: o passo pede para CONFERIR À MÃO.
 --      Sem a condição da equipe, sem a do suporte ou com OR ou UNION, é erro em qualquer versão.
-select case when not aberta and servidor and faltam is null and visao and not texto and versao <> 17
+select case when not aberta and codigo and servidor and faltam is null and visao and not texto and versao <> 17
             then 'CONFERIR À MÃO: o Postgres aqui é o ' || versao || ' e pode escrever a visão fila_de_espera de outro jeito. Compare o '
                  || 'pg_get_viewdef dela com a 20261124003514: só a equipe, e a observação vazia para o suporte'
-            when not aberta and servidor and faltam is null and visao and texto
-            then 'ok: anotação do horário só no servidor, observação da fila só para a equipe; as outras colunas continuam lendo'
-            else ('BLOQUEADOR anotação do horário e da fila: aberta=' || aberta || ' servidor=' || servidor || ' visao=' || visao || ' texto=' || texto
+            when not aberta and codigo and servidor and faltam is null and visao and texto
+            then 'ok: anotação do horário só no servidor, observação da fila e código de chegada só para a equipe; as outras colunas continuam lendo'
+            else ('BLOQUEADOR anotação do horário e da fila: aberta=' || aberta || ' codigo=' || codigo || ' servidor=' || servidor || ' visao=' || visao || ' texto=' || texto
                   || ' colunas sem leitura=' || coalesce(faltam, 'nenhuma'))::int::text
        end as resultado
   from (
     select bool_or(has_column_privilege('authenticated', t.tabela, 'notes', 'SELECT')
-                   or has_any_column_privilege('anon', t.tabela, 'SELECT')) as aberta,
+                   or has_any_column_privilege('anon', t.tabela, 'SELECT'))
+             or has_column_privilege('authenticated', 'public.appointments', 'check_in_token', 'SELECT') as aberta,
+           coalesce(pg_get_functiondef(to_regprocedure('public.brizu_codigo_do_checkin(uuid)')) like '%OR private.brizu_em_suporte()%'
+                    and has_function_privilege('authenticated', to_regprocedure('public.brizu_codigo_do_checkin(uuid)'), 'EXECUTE')
+                    and not has_function_privilege('anon', to_regprocedure('public.brizu_codigo_do_checkin(uuid)'), 'EXECUTE'), false) as codigo,
            bool_and(has_column_privilege('service_role', t.tabela, 'notes', 'SELECT')) as servidor,
            coalesce(has_table_privilege('authenticated', to_regclass('public.fila_de_espera'), 'SELECT')
                     and not has_any_column_privilege('authenticated', to_regclass('public.fila_de_espera'), 'INSERT, UPDATE')
@@ -1906,6 +1911,7 @@ select case when not aberta and servidor and faltam is null and visao and not te
               from pg_attribute a
              where a.attrelid in ('public.appointments'::regclass, 'public.barber_waiting_list'::regclass)
                and a.attnum > 0 and not a.attisdropped and a.attname <> 'notes'
+               and not (a.attrelid = 'public.appointments'::regclass and a.attname = 'check_in_token')
                and not has_column_privilege('authenticated', a.attrelid, a.attnum, 'SELECT')) as faltam
       from (values ('public.appointments'::regclass), ('public.barber_waiting_list'::regclass)) t (tabela)
   ) passo200;

@@ -13,7 +13,6 @@ const mocks = vi.hoisted(() => ({
     {
       id: "ag-a",
       shop_id: "loja-a",
-      check_in_token: "tok-a",
       starts_at: "2026-12-02T15:00:00Z",
       clients: { name: "Cliente da A" },
       services: { name: "Corte" },
@@ -22,7 +21,6 @@ const mocks = vi.hoisted(() => ({
     {
       id: "ag-b",
       shop_id: "loja-b",
-      check_in_token: "tok-b",
       starts_at: "2026-12-02T16:00:00Z",
       clients: { name: "Cliente da B" },
       services: { name: "Barba" },
@@ -30,6 +28,8 @@ const mocks = vi.hoisted(() => ({
     },
   ],
   filtros: [] as Array<Record<string, string>>,
+  // o código sai pela função do banco, nunca pela tabela (20261124003580)
+  rpc: vi.fn(),
   idDaRota: "ag-a",
 }));
 
@@ -45,6 +45,7 @@ vi.mock("@/hooks/use-active-shop", () => ({
 vi.mock("qrcode.react", () => ({ QRCodeSVG: ({ value }: { value: string }) => <i>{value}</i> }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    rpc: mocks.rpc,
     from: () => {
       const f: Record<string, string> = {};
       mocks.filtros.push(f);
@@ -73,6 +74,8 @@ await import("@/routes/_authenticated/admin/checkin-qr.$appointmentId");
 beforeEach(() => {
   mocks.filtros = [];
   mocks.loja = { id: "loja-b" };
+  mocks.rpc.mockReset().mockResolvedValue({ data: "tok-b", error: null });
+  window.sessionStorage.clear();
 });
 afterEach(cleanup);
 
@@ -85,7 +88,8 @@ describe("QR de check-in restrito à loja ativa", () => {
       "Agendamento não encontrado nesta loja.",
     );
     expect(screen.queryByText("Cliente da A")).toBeNull();
-    expect(screen.queryByText(/tok-a/)).toBeNull();
+    // nem pede o código do outro estabelecimento
+    expect(mocks.rpc).not.toHaveBeenCalled();
     expect(mocks.filtros.at(-1)).toEqual({ id: "ag-a", shop_id: "loja-b" });
   });
 
@@ -95,6 +99,29 @@ describe("QR de check-in restrito à loja ativa", () => {
     render(<Tela />);
     expect(await screen.findByText("Cliente da B")).toBeTruthy();
     expect(screen.getAllByText(/checkin\/tok-b/).length).toBeGreaterThan(0);
+    expect(mocks.rpc.mock.calls).toEqual([
+      ["brizu_codigo_do_checkin", { _appointment_id: "ag-b" }],
+    ]);
+  });
+
+  it("o código que não carrega vira erro, e não um QR vazio", async () => {
+    mocks.idDaRota = "ag-b";
+    mocks.rpc.mockResolvedValue({ data: null, error: { code: "42501" } });
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Não foi possível carregar o QR de check-in. Tente de novo.",
+    );
+  });
+
+  it("ATAQUE: na aba do suporte a tela não pede o horário nem o código", () => {
+    window.sessionStorage.setItem("brizu-suporte", "1");
+    mocks.idDaRota = "ag-b";
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    expect(screen.getByText("O código de chegada fica oculto para o suporte.")).toBeTruthy();
+    expect(mocks.filtros).toEqual([]);
+    expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
   it("sem loja ativa não consulta nada", () => {

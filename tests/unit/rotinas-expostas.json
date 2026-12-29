@@ -190,6 +190,13 @@
       "arquivo": "src/lib/clientes/clientes-que-sumiram.ts"
     }
   },
+  "brizu_codigo_do_checkin": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda/codigo-do-checkin.ts"
+    }
+  },
   "brizu_comprovante_do_sinal": {
     "papeis": ["authenticated"],
     "chamador": {

@@ -31,7 +31,7 @@ INSERT INTO decisao(tabela, colunas, motivo) VALUES
   ('pix_charges', 'correlation_id gateway_charge_id br_code qr_code_image', 'código ou referência de pagamento, gerado pela Stripe ou pelo sistema'),
   ('shops', 'mp_preapproval_id', 'código ou referência de pagamento, gerado pela Stripe ou pelo sistema'),
   ('stripe_subscriptions', 'stripe_subscription_id stripe_customer_id product_id price_id event_id', 'código ou referência de pagamento, gerado pela Stripe ou pelo sistema'),
-  ('appointments', 'check_in_token google_event_id', 'identificador ou endereço técnico, sem frase escrita por pessoa'),
+  ('appointments', 'google_event_id', 'identificador ou endereço técnico, sem frase escrita por pessoa'),
   ('coupons', 'code', 'identificador ou endereço técnico, sem frase escrita por pessoa'),
   ('marketplace_analytics', 'city state user_agent', 'identificador ou endereço técnico, sem frase escrita por pessoa'),
   ('shops', 'whatsapp_instance whatsapp_instance_name ai_voice_id', 'identificador ou endereço técnico, sem frase escrita por pessoa'),

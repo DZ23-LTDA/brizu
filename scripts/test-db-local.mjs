@@ -384,6 +384,8 @@ const USUARIO = new Map([
   ["tests/sql/textos-fora-do-suporte.sql", "supabase_admin"],
   // suporte-texto-livre-tem-decisao: coluna de texto que o suporte lê precisa de motivo escrito (20261124003578)
   ["tests/sql/suporte-texto-livre-tem-decisao.sql", "supabase_admin"],
+  // codigo-do-checkin: o código do QR só para a equipe; suporte, cliente e quem é de fora não recebem (20261124003580)
+  ["tests/sql/codigo-do-checkin.sql", "supabase_admin"],
   // anotacao-do-horario: a anotação interna fora da API e do tempo real (20261124003460)
   ["tests/sql/anotacao-do-horario.sql", "supabase_admin"],
   // aviso-de-exportacao: login recente no banco e a fila dos avisos de segurança (20261124003433); grava em auth

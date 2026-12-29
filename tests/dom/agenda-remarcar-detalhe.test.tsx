@@ -29,7 +29,6 @@ const AGENDAMENTO = {
   status: "confirmed" as string,
   price: 80,
   professional_id: "prof-1",
-  check_in_token: null,
   professional: { name: "Bia" },
   service: { name: "Corte" },
   client: {

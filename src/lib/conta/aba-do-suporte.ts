@@ -18,6 +18,7 @@ export function emSuporte(): boolean {
 export const OBSERVACAO_OCULTA = "Observação oculta para o suporte";
 export const MOTIVO_OCULTO = "Motivo oculto para o suporte";
 export const LISTA_OCULTA = "Esta lista fica oculta para o suporte.";
+export const CODIGO_OCULTO = "O código de chegada fica oculto para o suporte.";
 
 export function marcarAbaDoSuporte(): void {
   window.sessionStorage.setItem(MARCA, "1");

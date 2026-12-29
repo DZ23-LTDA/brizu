@@ -40,17 +40,14 @@ import {
   Loader2,
   MoreHorizontal,
   Plus,
-  QrCode,
 } from "lucide-react";
-import { QRCodeSVG } from "qrcode.react";
-import { buildPublicUrl } from "@/lib/infra/public-url";
+import { QrDoCheckin } from "@/components/agenda/qr-do-checkin";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
   Sheet,
@@ -207,7 +204,6 @@ type Row = {
   price: number;
   preco_a_confirmar: boolean;
   professional_id: string | null;
-  check_in_token: string | null;
   /** chegada registrada (check-in): a gerência pode desfazer, com motivo */
   checked_in_at: string | null;
   /** o cliente respondeu ao lembrete que vem (não é o status da loja) */
@@ -617,7 +613,7 @@ function AgendaPage() {
         end = new Date(instanteNaLoja(somarDias(diaExibido, 1), "00:00", fuso).getTime() - 1);
       }
       const BASE =
-        "id, starts_at, ends_at, status, price, preco_a_confirmar, professional_id, check_in_token, checked_in_at, client_confirmed_at, survey_sent_at, reminder_24h_sent_at, reminder_2h_sent_at, cancelled_at, cancellation_reason, rescheduled_at, rescheduled_by, recurrence_rule, atendido_nome, atendido_declaracao_em, professional:professionals(name), service:services(name)";
+        "id, starts_at, ends_at, status, price, preco_a_confirmar, professional_id, checked_in_at, client_confirmed_at, survey_sent_at, reminder_24h_sent_at, reminder_2h_sent_at, cancelled_at, cancellation_reason, rescheduled_at, rescheduled_by, recurrence_rule, atendido_nome, atendido_declaracao_em, professional:professionals(name), service:services(name)";
       const OBSERVACAO = "observacao:brizu_observacoes_da_ficha(texto)";
       const consultar = (cliente: string) =>
         supabase
@@ -2013,8 +2009,7 @@ function ApptCard({
                     />
                   </>
                 ) : null;
-              if (acao === "qr")
-                return a.check_in_token ? <CheckinQrButton token={a.check_in_token} /> : null;
+              if (acao === "qr") return <QrDoCheckin appointmentId={a.id} />;
               if (acao === "comanda")
                 return lojaId && onFaltaValorFinal ? (
                   <AbrirComanda
@@ -2070,32 +2065,4 @@ function StatusBadge({ status }: { status: AppointmentStatus }) {
   };
   const { label, variant } = map[status];
   return <Badge variant={variant}>{label}</Badge>;
-}
-
-function CheckinQrButton({ token }: { token: string }) {
-  const url = buildPublicUrl(`/checkin/${token}`);
-  return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button
-          size="sm"
-          variant="outline"
-          title="QR de check-in"
-          aria-label="QR de check-in"
-          className="any-pointer-coarse:min-w-11"
-        >
-          <QrCode className="h-4 w-4" />
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Check-in via QR Code</DialogTitle>
-        </DialogHeader>
-        <div className="flex flex-col items-center gap-3 p-4">
-          <QRCodeSVG value={url} size={220} />
-          <p className="text-xs text-muted-foreground break-all text-center">{url}</p>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
 }
