@@ -5,14 +5,17 @@
 # 1. recusa fora do GitHub, app ou Supabase fora do loopback e banco sem as marcas de local;
 # 2. sobe o Auth com a mesma imagem e o mesmo ambiente, mais o código fixo do número novo (GOTRUE_SMS_TEST_OTP: para
 #    ele o Auth não chama provedor nenhum, e os dados do provedor são inventados). No fim, devolve o Auth de antes;
-# 3. cria a conta que ocupa o terceiro número e roda tests/e2e/troca-de-numero.spec.ts (390 px);
+# 3. cria a conta que ocupa o terceiro número e roda tests/e2e/troca-de-numero.spec.ts e, com outros dois números,
+#    tests/e2e/email-da-conta.spec.ts, o "Continuar por aqui" do primeiro e-mail (390 px);
 # 4. confere no banco: cada número abre uma conta, o endereço interno acompanhou, a troca está na auditoria e nenhum
-#    aviso de e-mail foi criado; e apaga as contas, inclusive se o teste falhar.
+#    aviso de e-mail foi criado; o e-mail entrou só na conta de quem usou o link; e apaga as contas, inclusive se o teste
+#    falhar.
 #
 # Com --devolver, só devolve o Auth de antes, se a troca ficou no meio. É o passo seguinte do job, que roda sempre: se o
 # GitHub matar este roteiro (tempo esgotado, cancelamento), a limpeza daqui pode não chegar ao fim.
 #
-# Variáveis: E2E_BASE_URL, E2E_SUPABASE_URL, SUPABASE_DB_CONTAINER, SUPABASE_SERVICE_ROLE_KEY e EVOLUTION_SIMULADA_LOG
+# Variáveis: E2E_BASE_URL, E2E_SUPABASE_URL, SUPABASE_DB_CONTAINER, SUPABASE_SERVICE_ROLE_KEY, EVOLUTION_SIMULADA_LOG
+# e, para assinar os links, E2E_OTP_SEGREDO: o OTP_HMAC_SECRET sorteado para este job
 # (todas do job). O app tem de ter OTP_WA_INSTANCE, senão o código do WhatsApp não sai.
 set -euo pipefail
 
@@ -29,6 +32,7 @@ AUTH="supabase_auth_$PROJ"
 PORTA="supabase_kong_$PROJ"
 ANTIGO=5511933513801 NOVO=5511933513802 OCUPADO=5511933513803
 CODIGO=351302
+COM_LINK=5511933513804 SEM_LINK=5511933513805 CAIXA=e2e-continuar-por-aqui@teste.invalid
 
 for url in "$E2E_BASE_URL" "$E2E_SUPABASE_URL"; do
   node -e '
@@ -75,16 +79,19 @@ if [ "${1:-}" = "--devolver" ]; then
   echo "o Auth do job é o de antes"
   exit 0
 fi
+[[ "${E2E_OTP_SEGREDO:-}" =~ ^[0-9a-f]{64}$ ]] || { echo "recusado: E2E_OTP_SEGREDO não é o segredo sorteado para o job" >&2; exit 1; }
 
+CONTAS_DO_TESTE="phone IN ('$ANTIGO', '$NOVO', '$OCUPADO', '$COM_LINK', '$SEM_LINK')
+  OR email IN ('wa_$OCUPADO@dz23.local', 'wa_$COM_LINK@dz23.local', 'wa_$SEM_LINK@dz23.local', '$CAIXA')"
 AMBIENTE=$(mktemp)
 limpar() {
   status=$?
   trap - EXIT
   [ "$status" = 0 ] || docker logs --tail 30 "$AUTH" 2>&1 | grep -iE '"level":"(error|fatal)"' >&2 || true
   psql_db > /dev/null <<SQL || status=1
-DELETE FROM public.clients WHERE auth_user_id IN (SELECT id FROM auth.users WHERE phone IN ('$ANTIGO', '$NOVO', '$OCUPADO') OR email = 'wa_$OCUPADO@dz23.local');
-DELETE FROM auth.users WHERE phone IN ('$ANTIGO', '$NOVO', '$OCUPADO') OR email = 'wa_$OCUPADO@dz23.local';
-DELETE FROM public.wa_otp_codes WHERE phone IN ('$ANTIGO', '$NOVO');
+DELETE FROM public.clients WHERE auth_user_id IN (SELECT id FROM auth.users WHERE $CONTAS_DO_TESTE);
+DELETE FROM auth.users WHERE $CONTAS_DO_TESTE;
+DELETE FROM public.wa_otp_codes WHERE phone IN ('$ANTIGO', '$NOVO', '$COM_LINK', '$SEM_LINK');
 SQL
   devolver_auth || status=1
   rm -f "$AMBIENTE"
@@ -130,11 +137,12 @@ E2E_TROCA_LOJA=$(psql_db -c "SELECT id FROM public.shops ORDER BY created_at, id
 [ -n "$E2E_TROCA_LOJA" ] || { echo "a semente não tem loja" >&2; exit 1; }
 export E2E_TROCA_LOJA E2E_TROCA_CODIGO="$CODIGO"
 export E2E_TROCA_ANTIGO="${ANTIGO#55}" E2E_TROCA_NOVO="${NOVO#55}" E2E_TROCA_OCUPADO="${OCUPADO#55}"
+export E2E_COM_LINK="${COM_LINK#55}" E2E_SEM_LINK="${SEM_LINK#55}" E2E_CAIXA="$CAIXA" E2E_OTP_SEGREDO
 export E2E_MUTATION_TARGET=local E2E_SUPABASE_PROJECT_REF=local
 
 cd "$RAIZ"
 # shellcheck disable=SC2086
-$PW test tests/e2e/troca-de-numero.spec.ts --project=desktop-chromium --retries=0 --reporter=list
+$PW test tests/e2e/troca-de-numero.spec.ts tests/e2e/email-da-conta.spec.ts --project=desktop-chromium --retries=0 --reporter=list
 
 confere=$(psql_db <<SQL
 SELECT concat_ws(' ',
@@ -146,4 +154,8 @@ SQL
 )
 esperado="wa_$ANTIGO@dz23.local,wa_$NOVO@dz23.local 1 0"
 [ "$confere" = "$esperado" ] || { echo "o banco terminou com '$confere', e não '$esperado'" >&2; exit 1; }
-echo "e2e da troca de número ok"
+
+# a conta de quem usou o link tem o e-mail; a outra, que tentou o link já usado, continua só com o número
+contas=$(psql_db -c "SELECT string_agg(u.email, ',' ORDER BY u.phone) FROM auth.users u WHERE u.phone IN ('$COM_LINK', '$SEM_LINK')")
+[ "$contas" = "$CAIXA,wa_$SEM_LINK@dz23.local" ] || { echo "o primeiro e-mail terminou com '$contas'" >&2; exit 1; }
+echo "e2e da troca de número e do primeiro e-mail ok"

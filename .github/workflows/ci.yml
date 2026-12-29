@@ -576,7 +576,8 @@ jobs:
           bash scripts/e2e/plataforma-banco-local.sh
       # Troca de número (3513) com o Auth de verdade: o número antigo deixa de abrir a conta.
       # O executor sobe, só para este passo, um Auth que confere o código do SMS (código fixo,
-      # nenhum SMS sai), e devolve o de antes. Por isso é o último e2e do job.
+      # nenhum SMS sai), e devolve o de antes. Por isso é o último e2e do job. Nele roda também
+      # o "Continuar por aqui" do primeiro e-mail (1.305).
       - name: Phone number change e2e (real Auth, old number opens a new account)
         id: troca-de-numero
         timeout-minutes: 12

@@ -286,6 +286,7 @@ runs:
           echo "IA_SIMULADA_LOG=$IA_LOG"
           echo "E2E_ENTREGA_MIDIA=1"
           echo "E2E_STRIPE_WEBHOOK_SEGREDO=$STRIPE_WEBHOOK_TESTE"
+          echo "E2E_OTP_SEGREDO=$OTP_SEGREDO"
         } >> "$GITHUB_ENV"
         # o app enxerga a Evolution simulada (envio de mídia pelo worker) e o cron
         NODE_ENV=production HOST=127.0.0.1 PORT=3100 TURNSTILE_DESLIGADO=1 \
