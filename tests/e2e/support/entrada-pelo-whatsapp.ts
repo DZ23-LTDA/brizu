@@ -34,7 +34,9 @@ export async function entrarPeloWhatsapp(browser: Browser, nacional: string, tem
     .poll(() => codigosDoWhatsapp(nacional).length, { timeout: 30_000 })
     .toBeGreaterThan(antes);
   await page.getByLabel("Código de 6 dígitos").fill(codigosDoWhatsapp(nacional).at(-1) ?? "");
+  // o banco grava a prova do número depois deste instante, nunca antes
+  const provaDesde = Date.now();
   await page.getByRole("button", { name: "Verificar e acessar" }).click();
   await expect(page).not.toHaveURL(/\/login/, { timeout: 60_000 });
-  return { contexto, page, conta: await contaDaSessao(page) };
+  return { contexto, page, provaDesde, conta: await contaDaSessao(page) };
 }

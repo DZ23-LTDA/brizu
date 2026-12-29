@@ -1,7 +1,8 @@
 /**
  * O endereço segue o número (20261124003513), com o Auth de verdade, em 390 px:
  *   1. a pessoa entra pelo WhatsApp e abre o Perfil;
- *   2. número que já é de outra conta: a frase de sempre, e nenhum código sai;
+ *   2. a conta acabou de provar o número: por 30 s nada de telefone novo (20261124003593), e a tela manda esperar;
+ *      depois, número que já é de outra conta: a frase de sempre, e nenhum código sai;
  *   3. número livre: código errado não troca nada, o certo troca;
  *   4. outra pessoa entra pelo WhatsApp com o número ANTIGO: nasce uma conta vazia, e não a de quem trocou;
  *   5. quem trocou continua dentro, e entra pelo WhatsApp com o número NOVO na mesma conta.
@@ -20,6 +21,9 @@ test.use({ trace: "off", screenshot: "off" });
 test.skip(!process.env.E2E_TROCA_NOVO, "roda só por scripts/e2e/troca-de-numero-banco-local.sh");
 
 const FICHA = "Cliente E2E Troca de Numero";
+const FECHADA_MS = 30_000;
+const AGUARDE = "Aguarde meio minuto e tente de novo.";
+const NAO_PODE = "Não foi possível usar este número";
 
 /** A ficha que a pessoa já teria numa loja: sem ficha, o Perfil não mostra o telefone. */
 async function darFicha(conta: string, nacional: string) {
@@ -63,8 +67,23 @@ test("quem troca de número leva a conta, e o número antigo começa outra", asy
   await dela.page.getByRole("button", { name: "Trocar telefone" }).click();
   const janela = dela.page.getByRole("dialog");
   await janela.getByLabel("Número novo").fill(requireE2EEnv("E2E_TROCA_OCUPADO"));
-  await janela.getByRole("button", { name: "Enviar código" }).click();
-  await expect(janela.getByRole("alert")).toContainText("Não foi possível usar este número");
+  // enquanto a conta está fechada, todo pedido só ouve "aguarde"; o primeiro que passa vem depois dos 30 s
+  const aviso = janela.getByRole("alert");
+  const avisos: string[] = [];
+  const pedir = async () => {
+    await janela.getByRole("button", { name: "Enviar código" }).click();
+    await expect(aviso).toBeVisible();
+    avisos.push((await aviso.textContent()) ?? "");
+    return avisos.at(-1);
+  };
+  // de meio em meio segundo: uma janela mais curta que 30 s não se esconde entre dois pedidos
+  await expect.poll(pedir, { timeout: 90_000, intervals: [500] }).toContain(NAO_PODE);
+  expect(
+    Date.now() - dela.provaDesde,
+    "a conta recém-provada ficou fechada por 30 s",
+  ).toBeGreaterThanOrEqual(FECHADA_MS);
+  // sem nenhum "aguarde" o teste não viu a conta fechada: reprova, mesmo que a demora tenha sido dele
+  expect([...new Set(avisos.slice(0, -1))], "avisos com a conta fechada").toEqual([AGUARDE]);
   await expect(janela.getByLabel("Código do SMS")).toHaveCount(0);
   await conferirAxe(dela.page, "troca de número recusada");
 
