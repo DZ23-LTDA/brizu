@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { AlertTriangle, Loader2, Package } from "lucide-react";
@@ -131,7 +131,20 @@ function MyPackagesPage() {
                     Cancelado em {formatDateBR(r.cancelado_em, r.loja_fuso)}
                   </p>
                 )}
-                {r.vence_em && (
+                {r.status === "canceled" && (
+                  <p className="text-sm">
+                    Este pacote não está mais ativo. Dúvidas? Fale com{" "}
+                    <Link
+                      to="/$slug"
+                      params={{ slug: r.loja_slug }}
+                      className="font-medium underline underline-offset-4"
+                    >
+                      {r.loja}
+                    </Link>
+                    .
+                  </p>
+                )}
+                {r.vence_em && r.status !== "canceled" && (
                   <div className="text-xs text-muted-foreground">
                     {jaVenceu(r) ? "Venceu em" : "Vence em"} {formatDateBR(r.vence_em, r.loja_fuso)}
                   </div>

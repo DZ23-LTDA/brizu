@@ -1,7 +1,7 @@
 // /app/pacotes (migração 20261124002720): o pacote do cliente aparece com
 // serviço, loja, saldo e validade; erro de leitura não vira "nenhum pacote".
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { StrictMode, type ComponentType } from "react";
+import { StrictMode, type ComponentType, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -10,6 +10,15 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: unknown) => ({ options: opcoes }),
+  Link: ({
+    to,
+    params,
+    children,
+  }: {
+    to: string;
+    params: { slug: string };
+    children: ReactNode;
+  }) => <a href={to.replace("$slug", params.slug)}>{children}</a>,
 }));
 vi.mock("@tanstack/react-start", () => ({
   useServerFn: (fn: () => Promise<unknown>) => fn,
@@ -74,6 +83,21 @@ describe("/app/pacotes", () => {
     render(<Pagina />);
     expect(await screen.findByText("Cancelado em 28/12/2026")).toBeTruthy();
     expect(screen.queryByText(/[Dd]evolução/)).toBeNull();
+    // sabe que acabou e com quem falar; a validade não importa mais
+    expect(screen.getByText(/Este pacote não está mais ativo\. Dúvidas\? Fale com/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Studio Prova" })).toHaveAttribute("href", "/prova");
+    expect(screen.queryByText(/Vence em/)).toBeNull();
+  });
+
+  it("o cancelado antes de a data ser guardada também diz com quem falar; o ativo não", async () => {
+    mocks.listar.mockResolvedValue([{ ...PACOTE, status: "canceled" }]);
+    const { unmount } = render(<Pagina />);
+    expect(await screen.findByRole("link", { name: "Studio Prova" })).toBeTruthy();
+    unmount();
+    mocks.listar.mockResolvedValue([PACOTE]);
+    render(<Pagina />);
+    await screen.findByText("Ativo");
+    expect(screen.queryByRole("link", { name: "Studio Prova" })).toBeNull();
   });
 
   it("ativo com a validade passada aparece como Vencido", async () => {
