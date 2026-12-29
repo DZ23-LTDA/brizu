@@ -142,7 +142,7 @@ describe("Agenda do profissional na troca de loja", () => {
     mocks.precisaEscolher = true;
     const Tela = mocks.componente!;
     render(<Tela />);
-    expect(screen.getByRole("status").textContent).toMatch(/escolha o estabelecimento/i);
+    expect(screen.getByRole("status").textContent).toMatch(/escolha qual para continuar/i);
     expect(screen.queryByText(/carregando/i)).toBeNull();
   });
   it("consulta recusada: erro com 'Tentar de novo' em vez de 'Sem atendimentos'", async () => {

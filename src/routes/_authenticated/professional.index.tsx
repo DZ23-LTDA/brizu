@@ -177,7 +177,7 @@ function ProDashboard() {
         // você atende em mais de uma loja e nenhuma está escolhida: a tela não adivinha
         <Card className="flex flex-wrap items-center gap-3 p-4 text-sm">
           <span role="status">
-            Você atende em mais de um estabelecimento. Escolha o estabelecimento para continuar:
+            Você atende em mais de um estabelecimento. Escolha qual para continuar:
           </span>
           <ContextSwitcher compact />
         </Card>
