@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { TenantPaymentSettings } from "@/lib/contracts/payments-core.contract";
 import { paymentsClient } from "@/lib/financeiro/payments-api";
 import { cn } from "@/lib/utils";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /**
  * Sinal via Pix com 1 clique (frente G3 do PLANO-BRIZU). Grava a política
@@ -110,6 +111,7 @@ export function SinalViaPix({ shopId, contexto, className }: Props) {
 
 /** Fica fora do Estado: a gerência, que não muda o sinal, também chega aqui pelo sino. */
 function AjudaComReservaFalsa() {
+  const doRamo = useTextoDoRamo();
   return (
     <details className="text-sm">
       <summary className="cursor-pointer font-medium any-pointer-coarse:py-3">
@@ -121,17 +123,18 @@ function AjudaComReservaFalsa() {
           Se ela não pagar no prazo, ele volta a ficar livre. Só o dono liga o sinal.
         </p>
         <p>
-          Se vier sempre do mesmo número, abra a ficha do cliente e bloqueie o número. Ele não marca
-          mais sozinho. Os horários já marcados continuam: cancele os que forem falsos.
+          {doRamo(
+            "Se vier sempre do mesmo número, abra a ficha do cliente e bloqueie o número. Ele não marca mais sozinho. Os horários já marcados continuam: cancele os que forem falsos.",
+          )}
         </p>
         <p>
           O Brizu já limita a 3 os horários em aberto de cada telefone que marca sem entrar na
           conta. Quem usa muitos números diferentes passa por esse limite; só o sinal segura.
         </p>
         <p>
-          A Sofia também tem limite: se um número escreve demais, a conversa vai para a sua equipe.
-          Quem nunca foi atendido aí usa no máximo 70% das respostas dela no mês, para não faltar
-          para os seus clientes. Quando essa parte acaba, o sino avisa.
+          {doRamo(
+            "A Sofia também tem limite: se um número escreve demais, a conversa vai para a sua equipe. Quem nunca foi atendido aí usa no máximo 70% das respostas dela no mês, para não faltar para os seus clientes. Quando essa parte acaba, o sino avisa.",
+          )}
         </p>
       </div>
     </details>

@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { RamosDaTelaProvider } from "@/hooks/use-texto-do-ramo";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -123,4 +124,32 @@ describe("na plataforma", () => {
     expect(await screen.findByText("Todas as donas já aceitaram a versão 2.")).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();
   });
+});
+
+const PESSOAS = [
+  ["barbearia", "cliente"],
+  ["clinica", "paciente"],
+  ["academia", "aluno"],
+] as const;
+it.each(PESSOAS)("o aviso do prazo usa a palavra do ramo (%s)", async (ramo, pessoa) => {
+  for (const [parada, comeco] of [
+    [true, "Enquanto isso, seus"],
+    [false, "Se parar, seus"],
+  ] as const) {
+    responde({
+      prazo: parada ? VENCIDO : FUTURO,
+      parada,
+      fuso: "America/Sao_Paulo",
+      sou_a_dona: false,
+    });
+    render(
+      <RamosDaTelaProvider value={[ramo]}>
+        <QueryClientProvider client={new QueryClient()}>
+          <AvisoDoPrazoDosTermos shopId="l1" />
+        </QueryClientProvider>
+      </RamosDaTelaProvider>,
+    );
+    expect(await screen.findByText(new RegExp(`${comeco} ${pessoa}s continuam`))).toBeTruthy();
+    cleanup();
+  }
 });

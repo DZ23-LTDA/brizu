@@ -21,6 +21,7 @@ import {
 } from "@/lib/ausencia.functions";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { horarioNaLoja, rotuloDia, diaNaLoja } from "@/lib/shop-clock";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 type Props = {
   ausenciaId: string;
@@ -43,6 +44,7 @@ function rotuloDaEscolha(h: HorarioParaResolver, escolha: string): string {
 
 /** Os horários de quem não vem: escolhe por cliente, confere tudo e só então confirma. */
 export function HorariosParaResolver({ ausenciaId, nome, fuso, aoFechar, onMudou }: Props) {
+  const doRamo = useTextoDoRamo();
   const listarFn = useServerFn(listarHorariosDaAusencia);
   const resolverFn = useServerFn(resolverHorario);
   const cliente = useQueryClient();
@@ -59,7 +61,7 @@ export function HorariosParaResolver({ ausenciaId, nome, fuso, aoFechar, onMudou
   const quando = (h: HorarioParaResolver) =>
     `${rotuloDia(diaNaLoja(h.inicio, fuso))}, ${horarioNaLoja(h.inicio, fuso)}`;
   const quem = (h: HorarioParaResolver) =>
-    [h.cliente ?? "Cliente", h.servico].filter(Boolean).join(", ");
+    [h.cliente ?? doRamo("Cliente"), h.servico].filter(Boolean).join(", ");
 
   const aplicar = useMutation({
     mutationFn: async () => {
@@ -91,7 +93,9 @@ export function HorariosParaResolver({ ausenciaId, nome, fuso, aoFechar, onMudou
           <DialogTitle>Horários para resolver</DialogTitle>
           <DialogDescription>
             {conferindo
-              ? "Confira antes de confirmar. O cliente recebe um aviso só, com tudo o que mudou."
+              ? doRamo(
+                  "Confira antes de confirmar. O cliente recebe um aviso só, com tudo o que mudou.",
+                )
               : nome}
           </DialogDescription>
         </DialogHeader>

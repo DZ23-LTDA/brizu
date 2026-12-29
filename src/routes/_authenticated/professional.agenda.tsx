@@ -366,7 +366,7 @@ function ProAgenda() {
         toast.error(
           result.code === "DAY_NOT_REACHED"
             ? mensagemAntesDoDia(a?.starts_at, relogioDaLoja(shop))
-            : doRamo(mensagemDoStatus(result.code)),
+            : mensagemDoStatus(result.code),
         );
         setTick((t) => t + 1);
         return;
@@ -391,7 +391,7 @@ function ProAgenda() {
     try {
       const result = await statusFn({ data: { shopId: shop.id, appointmentId, status } });
       if (result.ok) toast.success("Atendimento confirmado.");
-      else toast.error(doRamo(mensagemDoStatus(result.code)));
+      else toast.error(mensagemDoStatus(result.code));
     } catch {
       toast.error("Não foi possível confirmar o atendimento. Tente novamente.");
     } finally {
@@ -406,7 +406,7 @@ function ProAgenda() {
     const r = await marcarFalta({ gravarStatus: statusFn }, alvo.shopId, alvo.appointmentId);
     if (r.tipo === "status_falhou")
       toast.error("Não foi possível marcar a falta. Confira a conexão e tente de novo.");
-    else if (r.tipo === "status_recusado") toast.error(doRamo(mensagemDoStatus(r.code)));
+    else if (r.tipo === "status_recusado") toast.error(mensagemDoStatus(r.code));
     else if (r.tipo === "sem_confirmacao") toast.warning(MENSAGEM_FALTA_SEM_CONFIRMACAO);
     else toast.success(mensagemDaFaltaRegistrada(r.valorGravado));
     setTick((t) => t + 1);

@@ -19,12 +19,14 @@ import {
 } from "@/lib/financeiro/clube";
 import { logger } from "@/lib/infra/logger";
 import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export const Route = createFileRoute("/_authenticated/admin/clubes")({
   component: ClubesPage,
 });
 
 function ClubesPage() {
+  const doRamo = useTextoDoRamo();
   const { shop } = useActiveShop({ kind: "admin" });
   const loja = shop?.id ?? null;
   const { dados, carregado, iniciar } = useDadosDaLoja<ClubesDoEstabelecimento | null>(loja, null);
@@ -48,8 +50,9 @@ function ClubesPage() {
           <Crown className="h-6 w-6 text-primary" aria-hidden="true" /> Clubes de Assinatura
         </h1>
         <p className="text-sm text-muted-foreground">
-          O cliente paga por período e tem serviços incluídos. O pagamento é recebido por você, no
-          estabelecimento.
+          {doRamo(
+            "O cliente paga por período e tem serviços incluídos. O pagamento é recebido por você, no estabelecimento.",
+          )}
         </p>
       </div>
       {falhou ? (

@@ -126,7 +126,9 @@ export const Route = createFileRoute("/api/public/hooks/platform-cleanup")({
           .from("ai_usage_logs")
           .delete()
           .lt("created_at", cutoffUso);
-        if (e7) logger.warn("[platform-cleanup] ai usage cleanup failed", { error: e7.message });
+        const falhaDoUso = c7 ?? e7;
+        if (falhaDoUso)
+          logger.warn("[platform-cleanup] ai usage cleanup failed", { error: falhaDoUso.message });
 
         // 6) Conversas: 12 meses contados de cada mensagem. Lotes até acabar, com teto por rodada.
         let mensagensVencidas = 0;

@@ -10,6 +10,7 @@ import {
   type FormaDePagamentoDoPacote,
 } from "@/lib/financeiro/metodo-pagamento";
 import { rotuloDia } from "@/lib/shop-clock";
+import type { TextoDoRamo } from "@/lib/loja/ramos";
 
 export type SituacaoDoClube = "em_dia" | "nao_renova" | "atrasado" | "pausado" | "encerrado";
 export type CicloDoClube = "monthly" | "quarterly" | "yearly";
@@ -91,14 +92,14 @@ export function explicarSituacao(c: Pick<Clube, "situacao" | "pago_ate" | "acaba
 }
 
 /** "O cliente pagou em PIX." Com dois períodos pagos, diz quanto entrou em cada um. */
-export function comoPagou(pagos: NonNullable<Assinante["pagos"]>): string {
+export function comoPagou(pagos: NonNullable<Assinante["pagos"]>, doRamo: TextoDoRamo): string {
   const [unico, outro] = pagos;
   if (!unico) return "";
-  if (!outro) return `O cliente pagou em ${rotuloMetodoPagamento(unico.forma)}.`;
+  if (!outro) return doRamo`O cliente pagou em ${rotuloMetodoPagamento(unico.forma)}.`;
   const partes = pagos.map(
     (p) => `${formatCents(p.valor_centavos)} em ${rotuloMetodoPagamento(p.forma)}`,
   );
-  return `O cliente pagou ${partes.join(" e ")}.`;
+  return doRamo`O cliente pagou ${partes.join(" e ")}.`;
 }
 
 export const resta = (s: SaldoDoClube): number => Math.max(0, s.quantidade - s.usados);

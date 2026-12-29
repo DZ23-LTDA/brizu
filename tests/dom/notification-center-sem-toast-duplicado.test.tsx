@@ -4,6 +4,7 @@
  * não conta e não avisa pedidos humanos. Antes o mesmo pedido aparecia nas duas
  * (bug 5 do diagnóstico de desemaranho; correção 7a).
  */
+import { RamosDaTelaProvider } from "@/hooks/use-texto-do-ramo";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -24,6 +25,11 @@ const m = vi.hoisted(() => ({
   rpcs: [] as unknown[],
 }));
 
+const PESSOAS = [
+  ["barbearia", "cliente"],
+  ["clinica", "paciente"],
+  ["academia", "aluno"],
+] as const;
 vi.mock("sonner", () => ({ toast: m.toast }));
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "u1" } }) }));
 vi.mock("@/hooks/use-contexts", () => ({
@@ -124,12 +130,17 @@ const aviso = (tipo: string, criado = new Date()) => ({
   criado_em: criado.toISOString(),
 });
 
-function montarPainel(qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+function montarPainel(
+  qc = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  ramos: string[] = [],
+) {
   const tela = render(
-    <QueryClientProvider client={qc}>
-      <HumanAlertCenter />
-      <NotificationCenter />
-    </QueryClientProvider>,
+    <RamosDaTelaProvider value={ramos}>
+      <QueryClientProvider client={qc}>
+        <HumanAlertCenter />
+        <NotificationCenter />
+      </QueryClientProvider>
+    </RamosDaTelaProvider>,
   );
   return { ...tela, qc };
 }
@@ -512,4 +523,16 @@ describe("central única de atendimento humano", () => {
       vi.useRealTimers();
     }
   });
+
+  it.each(PESSOAS)(
+    "o aviso dos contatos novos usa a palavra do ramo (%s)",
+    async (ramo, pessoa) => {
+      m.avisos = [aviso("sofia.sem_contatos_novos")];
+      montarPainel(undefined, [ramo]);
+      fireEvent.click(await screen.findByRole("button", { name: "Notificações 1" }));
+      expect(
+        await screen.findByText(new RegExp(`^Quem já é ${pessoa} continua sendo atendido`)),
+      ).toBeTruthy();
+    },
+  );
 });

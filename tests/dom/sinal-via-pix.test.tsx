@@ -1,4 +1,5 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { RamosDaTelaProvider } from "@/hooks/use-texto-do-ramo";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -166,4 +167,22 @@ describe("SinalViaPix", () => {
     renderizar();
     expect(await screen.findByText("Só o dono da empresa vê e altera o sinal.")).toBeTruthy();
   });
+});
+
+const PESSOAS = [
+  ["barbearia", "cliente"],
+  ["clinica", "paciente"],
+  ["academia", "aluno"],
+] as const;
+it.each(PESSOAS)("a ajuda com reservas falsas usa a palavra do ramo (%s)", async (ramo, pessoa) => {
+  render(
+    <RamosDaTelaProvider value={[ramo]}>
+      <QueryClientProvider client={new QueryClient()}>
+        <SinalViaPix shopId="shop-1" contexto="recebimentos" />
+      </QueryClientProvider>
+    </RamosDaTelaProvider>,
+  );
+  await screen.findByText("Estou recebendo reservas falsas. O que fazer?");
+  expect(document.body.textContent).toContain(`abra a ficha do ${pessoa} e bloqueie o número`);
+  expect(document.body.textContent).toContain(`para não faltar para os seus ${pessoa}s.`);
 });

@@ -22,6 +22,7 @@ import { useUserContexts } from "@/hooks/use-contexts";
 import { gerenciaALoja } from "@/lib/loja/gerencia-da-loja";
 import { avisosDoSino } from "@/lib/loja/avisos-do-sino";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 type Prefs = {
   notifyNewMessage: boolean;
@@ -58,6 +59,7 @@ function usePrefs(uid?: string): Prefs {
 }
 
 export function NotificationCenter() {
+  const doRamo = useTextoDoRamo();
   const { user } = useAuth();
   const { shop } = useActiveShop({ kind: "admin" });
   const prefs = usePrefs(user?.id);
@@ -297,7 +299,9 @@ export function NotificationCenter() {
               aba="fila"
               icon={<Bot className="h-4 w-4 text-status-aviso-fg" />}
               title="A Sofia parou de responder contatos novos até o fim do mês"
-              hint="Quem já é cliente continua sendo atendido por ela. As conversas novas estão chegando para a equipe."
+              hint={doRamo(
+                "Quem já é cliente continua sendo atendido por ela. As conversas novas estão chegando para a equipe.",
+              )}
               onClick={() => setOpen(false)}
             />
           )}

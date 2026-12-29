@@ -130,7 +130,7 @@ const EXCECOES: Record<string, [marca: string, motivo: string]> = {
   "src/components/sofia/previa-acao.tsx": ["0616210a", RECUSA],
   "src/routes/_authenticated/professional.agenda.tsx": ["4c8f3483", RECUSA],
   "src/routes/_authenticated/admin/automacoes.tsx": [
-    "2bf9e6a2",
+    "cc0d60f9",
     "a tabela passa por doRamo ao mostrar",
   ],
   "src/routes/_authenticated/admin/clientes.tsx": ["7e112b36", "a aba passa por doRamo ao mostrar"],
@@ -142,7 +142,7 @@ const EXCECOES: Record<string, [marca: string, motivo: string]> = {
     "23a06e31",
     "título da aba, montado antes de o ramo ser lido",
   ],
-  "src/routes/_authenticated/admin/pedidos-lgpd.tsx": ["0e25798f", "pedido da LGPD: texto legal"],
+  "src/routes/_authenticated/admin/pedidos-lgpd.tsx": ["fad70690", "pedido da LGPD: texto legal"],
   "src/components/sofia/previa-whatsapp.tsx": ["885eab92", RECUSA],
   "src/components/agenda/contestacoes-de-pagamento.tsx": [
     "6727ed50",

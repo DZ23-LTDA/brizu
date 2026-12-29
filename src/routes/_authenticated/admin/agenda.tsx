@@ -908,7 +908,7 @@ function AgendaPage() {
               : r.code === "ABSENT"
                 ? MENSAGEM_PROFISSIONAL_AUSENTE
                 : r.code === "ARRIVED"
-                  ? doRamo(MENSAGEM_CLIENTE_JA_CHEGOU)
+                  ? MENSAGEM_CLIENTE_JA_CHEGOU
                   : r.code === "SESSION_EXPIRED"
                     ? MENSAGEM_SESSAO_EXPIRADA
                     : "Não foi possível marcar a falta.",
@@ -1038,7 +1038,7 @@ function AgendaPage() {
                     : result.code === "ABSENT"
                       ? MENSAGEM_PROFISSIONAL_AUSENTE
                       : result.code === "ARRIVED"
-                        ? doRamo(MENSAGEM_CLIENTE_JA_CHEGOU)
+                        ? MENSAGEM_CLIENTE_JA_CHEGOU
                         : result.code === "SESSION_EXPIRED"
                           ? MENSAGEM_SESSAO_EXPIRADA
                           : result.code === "PAYMENT_CHANGED"

@@ -59,7 +59,6 @@ import { DevolucoesQueFalharam } from "@/components/agenda/devolucoes-que-falhar
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { AVISO_SESSAO_VENCIDA, mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
-import type { TextoDoRamo } from "@/lib/loja/ramos";
 
 export const Route = createFileRoute("/_authenticated/admin/hoje")({
   component: TodayOperationalPage,
@@ -129,7 +128,7 @@ function TodayOperationalPage() {
     const r = await marcarFalta({ gravarStatus: statusFn }, alvo.shopId, alvo.appointmentId);
     if (r.tipo === "status_falhou")
       toast.error("Não foi possível marcar a falta. Confira a conexão e tente de novo.");
-    else if (r.tipo === "status_recusado") toast.error(mensagemDoStatus(r.code, doRamo));
+    else if (r.tipo === "status_recusado") toast.error(mensagemDoStatus(r.code));
     else if (r.tipo === "sem_confirmacao") toast.warning(MENSAGEM_FALTA_SEM_CONFIRMACAO);
     else toast.success(mensagemDaFaltaRegistrada(r.valorGravado));
     void load();
@@ -250,7 +249,7 @@ function TodayOperationalPage() {
       return result;
     }
     if (!result.ok) {
-      toast.error(mensagemDoStatus(result.code, doRamo));
+      toast.error(mensagemDoStatus(result.code));
       void load();
       return result;
     }
@@ -432,7 +431,7 @@ function TodayOperationalPage() {
   );
 }
 
-function mensagemDoStatus(code: string, doRamo: TextoDoRamo): string {
+function mensagemDoStatus(code: string): string {
   return code === "INSUFFICIENT_STOCK"
     ? "Estoque insuficiente. Reponha o insumo antes de concluir o atendimento."
     : code === "LEGACY_COMPLETED"
@@ -448,7 +447,7 @@ function mensagemDoStatus(code: string, doRamo: TextoDoRamo): string {
               : code === "ABSENT"
                 ? MENSAGEM_PROFISSIONAL_AUSENTE
                 : code === "ARRIVED"
-                  ? doRamo(MENSAGEM_CLIENTE_JA_CHEGOU)
+                  ? MENSAGEM_CLIENTE_JA_CHEGOU
                   : code === "SESSION_EXPIRED"
                     ? MENSAGEM_SESSAO_EXPIRADA
                     : code === "PAYMENT_CHANGED"

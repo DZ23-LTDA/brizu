@@ -16,6 +16,7 @@ import {
   type Assinante,
   type ClubesDoEstabelecimento,
 } from "@/lib/financeiro/clube";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 type Aberto = { acao: "incluir" } | { acao: "receber" | "encerrar"; quem: Assinante };
 
@@ -29,6 +30,7 @@ export function AssinantesDoClube({
   dados: ClubesDoEstabelecimento;
   onMudou: () => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const [aberto, setAberto] = useState<Aberto | null>(null);
   const fechar = () => setAberto(null);
   const semPlano = dados.planos.length === 0;
@@ -43,14 +45,15 @@ export function AssinantesDoClube({
         {dados.pode_receber && !semPlano && (
           <Button onClick={() => setAberto({ acao: "incluir" })}>
             <Plus className="mr-2 h-4 w-4" />
-            Incluir cliente
+            {doRamo("Incluir cliente")}
           </Button>
         )}
       </div>
       {!dados.pode_receber && (
         <Card className="p-4 text-sm" role="status">
-          Com o plano do Brizu atual não dá para incluir nem receber. O período já pago pelos
-          clientes continua valendo.
+          {doRamo(
+            "Com o plano do Brizu atual não dá para incluir nem receber. O período já pago pelos clientes continua valendo.",
+          )}
         </Card>
       )}
       {semPlano && dados.pode_receber && (

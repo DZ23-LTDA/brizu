@@ -2,9 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { FileText } from "lucide-react";
 
 import { CHAVE_DO_PRAZO, diaDoPrazo, lerPrazoDaLoja } from "@/lib/conta/prazo-dos-termos";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /** Em Recebimentos: a venda online parou, ou vai parar, porque a dona não aceitou os termos. Sem prazo, ou sem leitura, não aparece. */
 export function AvisoDoPrazoDosTermos({ shopId }: { shopId: string }) {
+  const doRamo = useTextoDoRamo();
   const { data } = useQuery({
     queryKey: [CHAVE_DO_PRAZO, shopId],
     queryFn: () => lerPrazoDaLoja(shopId),
@@ -29,8 +31,11 @@ export function AvisoDoPrazoDosTermos({ shopId }: { shopId: string }) {
           {data.parada && " A venda volta na hora do aceite."}
         </p>
         <p className="text-muted-foreground">
-          {data.parada ? "Enquanto isso, seus" : "Se parar, seus"} clientes continuam marcando
-          horário e pagam no local. Devoluções e contestações seguem normais.
+          {doRamo(
+            data.parada
+              ? "Enquanto isso, seus clientes continuam marcando horário e pagam no local. Devoluções e contestações seguem normais."
+              : "Se parar, seus clientes continuam marcando horário e pagam no local. Devoluções e contestações seguem normais.",
+          )}
         </p>
       </div>
     </section>

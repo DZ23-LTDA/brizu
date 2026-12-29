@@ -24,6 +24,7 @@ import { useOnline } from "@/lib/comum/conexao";
 import { AVISO_SEM_CONEXAO, mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { logger } from "@/lib/infra/logger";
 import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 const SUGESTOES = 5;
 
@@ -43,6 +44,7 @@ export function AtenderAgora({
   professionalId: string;
   onAtendido: () => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const id = useId();
   const online = useOnline();
   const atenderFn = useServerFn(atenderAgora);
@@ -104,7 +106,7 @@ export function AtenderAgora({
 
   async function confirmar() {
     if (salvando) return;
-    if (!nome.trim()) return setErro("Digite o nome do cliente.");
+    if (!nome.trim()) return setErro(doRamo("Digite o nome do cliente."));
     if (!servicoId) return setErro("Escolha o serviço.");
     if (!online) return setErro(AVISO_SEM_CONEXAO);
     setErro(null);
@@ -150,7 +152,7 @@ export function AtenderAgora({
         >
           <fieldset disabled={salvando} className="grid gap-3">
             <div className="grid gap-1.5">
-              <Label htmlFor={`${id}-nome`}>Nome do cliente</Label>
+              <Label htmlFor={`${id}-nome`}>{doRamo("Nome do cliente")}</Label>
               <Input
                 id={`${id}-nome`}
                 value={nome}

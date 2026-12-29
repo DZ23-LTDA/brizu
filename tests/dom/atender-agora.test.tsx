@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { RamosDaTelaProvider } from "@/hooks/use-texto-do-ramo";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // "Atender agora": quem chegou sem hora, na agenda do próprio profissional. As regras são do banco
@@ -100,4 +101,23 @@ describe("Atender agora", () => {
     expect(screen.getByRole("dialog")).toBeTruthy();
     expect(aviso).not.toHaveBeenCalled();
   });
+});
+
+const PESSOAS = [
+  ["barbearia", "cliente"],
+  ["clinica", "paciente"],
+  ["academia", "aluno"],
+] as const;
+it.each(PESSOAS)("o nome e a falta dele usam a palavra do ramo (%s)", async (ramo, pessoa) => {
+  render(
+    <RamosDaTelaProvider value={[ramo]}>
+      <AtenderAgora shopId="loja-a" professionalId="pro-a" onAtendido={aviso} />
+    </RamosDaTelaProvider>,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Atender agora" }));
+  await screen.findByRole("option", { name: "Consulta" });
+  expect(screen.getByLabelText(`Nome do ${pessoa}`)).toBeTruthy();
+  confirmar();
+  expect(await screen.findByText(`Digite o nome do ${pessoa}.`)).toBeTruthy();
+  expect(mocks.atender).not.toHaveBeenCalled();
 });

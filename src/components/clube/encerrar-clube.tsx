@@ -22,6 +22,7 @@ import { comoPagou, encerrarClube, type Assinante } from "@/lib/financeiro/clube
 import { AVISO_FORMATO_REAIS, centavosDoCampo } from "@/lib/financeiro/dinheiro";
 import type { FormaDePagamentoDoPacote } from "@/lib/financeiro/metodo-pagamento";
 import { rotuloDia } from "@/lib/shop-clock";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /** No fim do período pago, qualquer pessoa da gestão. Na hora, com ou sem devolução, só a dona e a sócia. */
 export function EncerrarClube({
@@ -35,6 +36,7 @@ export function EncerrarClube({
   onFechar: () => void;
   onMudou: () => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const jaNaoRenova = assinante.situacao === "nao_renova";
   const [agora, setAgora] = useState(jaNaoRenova);
   const [valor, setValor] = useState("");
@@ -104,7 +106,11 @@ export function EncerrarClube({
                 checked={!agora}
                 onChange={() => setAgora(false)}
               />
-              <span>No fim do período já pago. O cliente usa o que resta, e nada é devolvido.</span>
+              <span>
+                {doRamo(
+                  "No fim do período já pago. O cliente usa o que resta, e nada é devolvido.",
+                )}
+              </span>
             </label>
           )}
           {podeDevolver && (
@@ -123,7 +129,7 @@ export function EncerrarClube({
         {agora && maximo > 0 && (
           <div className="space-y-4">
             <div>
-              <Label htmlFor="clube-devolver">Devolver ao cliente (R$)</Label>
+              <Label htmlFor="clube-devolver">{doRamo("Devolver ao cliente (R$)")}</Label>
               <CampoDeReais
                 id="clube-devolver"
                 value={valor}
@@ -140,7 +146,7 @@ export function EncerrarClube({
             </div>
             {devolve && !erroDoValor && (
               <>
-                <p className="text-sm">{comoPagou(assinante.pagos ?? [])}</p>
+                <p className="text-sm">{comoPagou(assinante.pagos ?? [], doRamo)}</p>
                 <FormaDePagamento
                   id="clube-forma-devolver"
                   rotulo="Como o dinheiro volta?"

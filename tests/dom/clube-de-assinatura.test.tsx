@@ -1,5 +1,7 @@
 // Clube de assinatura (20261124003486): quem vê o quê em /admin/clubes, o mesmo pedido depois de uma resposta perdida, e o
 // que o cliente vê em /app/pacotes.
+import { RamosDaTelaProvider } from "@/hooks/use-texto-do-ramo";
+import { textoDoRamo } from "@/lib/loja/ramos";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -291,14 +293,48 @@ describe("dinheiro", () => {
 
 describe("comoPagou", () => {
   it("com dois períodos pagos, diz quanto entrou em cada forma", () => {
-    const texto = comoPagou([
-      { forma: "cash", valor_centavos: 90_00 },
-      { forma: "pix", valor_centavos: 80_00 },
-    ]);
+    const texto = comoPagou(
+      [
+        { forma: "cash", valor_centavos: 90_00 },
+        { forma: "pix", valor_centavos: 80_00 },
+      ],
+      textoDoRamo(null),
+    );
     expect(texto.replace(/\s/g, " ")).toBe(
       "O cliente pagou R$ 90,00 em Dinheiro e R$ 80,00 em PIX.",
     );
   });
+});
+
+const PESSOAS = [
+  ["barbearia", "cliente"],
+  ["clinica", "paciente"],
+  ["academia", "aluno"],
+] as const;
+
+it.each(PESSOAS)("o clube fala a palavra do ramo (%s)", async (ramo, pessoa) => {
+  const Pessoa = pessoa[0]!.toUpperCase() + pessoa.slice(1);
+  const tela = () =>
+    render(
+      <RamosDaTelaProvider value={[ramo]}>
+        <Tela />
+      </RamosDaTelaProvider>,
+    );
+  mocks.responder.brizu_clubes_do_estabelecimento = () =>
+    ok({
+      pode_receber: true,
+      gestao: true,
+      pode_devolver: true,
+      planos: [PLANO],
+      assinantes: [assinante()],
+    });
+  tela();
+  expect(await screen.findByText(new RegExp(`^O ${pessoa} paga por período`))).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: `Incluir ${pessoa}` }));
+  const incluir = within(await screen.findByRole("dialog"));
+  expect(incluir.getByText(new RegExp(`receba com o ${pessoa} antes`))).toBeTruthy();
+  expect(incluir.getAllByText(Pessoa).length).toBeGreaterThan(0);
+  expect(incluir.getByLabelText(`Como o ${pessoa} pagou?`)).toBeTruthy();
 });
 
 describe("benefícios do plano", () => {

@@ -18,6 +18,7 @@ import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { receberClube, type Assinante } from "@/lib/financeiro/clube";
 import type { FormaDePagamentoDoPacote } from "@/lib/financeiro/metodo-pagamento";
 import { rotuloDia } from "@/lib/shop-clock";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export function ReceberClube({
   assinante,
@@ -28,6 +29,7 @@ export function ReceberClube({
   onFechar: () => void;
   onMudou: () => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const [forma, setForma] = useState<FormaDePagamentoDoPacote | "">("");
   const [salvando, setSalvando] = useState(false);
 
@@ -66,7 +68,7 @@ export function ReceberClube({
         </DialogHeader>
         <FormaDePagamento
           id="clube-forma-recebi"
-          rotulo="Como o cliente pagou?"
+          rotulo={doRamo("Como o cliente pagou?")}
           valor={forma}
           onEscolher={setForma}
         />

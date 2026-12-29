@@ -33,6 +33,7 @@ import {
   type PlanoDoClube,
 } from "@/lib/financeiro/clube";
 import type { FormaDePagamentoDoPacote } from "@/lib/financeiro/metodo-pagamento";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /** Entrar no clube é pagar o primeiro período. */
 export function IncluirNoClube({
@@ -46,6 +47,7 @@ export function IncluirNoClube({
   onFechar: () => void;
   onMudou: () => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const [releitura, setReleitura] = useState(0);
   const busca = useBuscaDeClientes(true, loja, releitura);
   const [cliente, setCliente] = useState<{ id: string; name: string } | null>(null);
@@ -88,16 +90,17 @@ export function IncluirNoClube({
         <DialogHeader>
           <DialogTitle>Incluir no clube</DialogTitle>
           <DialogDescription>
-            Combine e receba com o cliente antes. Ao confirmar, o primeiro período fica pago e o
-            benefício já vale hoje.
+            {doRamo(
+              "Combine e receba com o cliente antes. Ao confirmar, o primeiro período fica pago e o benefício já vale hoje.",
+            )}
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
           <div>
-            <Label>Cliente</Label>
+            <Label>{doRamo("Cliente")}</Label>
             {busca.erro && (
               <AvisoDeErro
-                mensagem="Não foi possível buscar os clientes."
+                mensagem={doRamo("Não foi possível buscar os clientes.")}
                 onTentar={() => setReleitura((n) => n + 1)}
                 tentando={busca.lendo}
               />
@@ -131,7 +134,7 @@ export function IncluirNoClube({
           </div>
           <FormaDePagamento
             id="clube-forma"
-            rotulo="Como o cliente pagou?"
+            rotulo={doRamo("Como o cliente pagou?")}
             valor={forma}
             onEscolher={setForma}
           />
