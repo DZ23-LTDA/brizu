@@ -64,6 +64,15 @@ BEGIN
     INSERT INTO public.barber_waiting_list (shop_id, client_id, window_start, window_end, status)
       VALUES (v_loja, v_cli, now() + i * interval '1 day', now() + (i + 1) * interval '1 day', 'waiting');
   END LOOP;
+
+  -- venda maior que o estoque, a conferir: a tela de estoque mostra "Já conferi"
+  INSERT INTO public.comandas (shop_id, status, total_cents, closed_at)
+  VALUES (v_loja, 'closed', 123456, now()) RETURNING id INTO v_id;
+  INSERT INTO private.brizu_vendas_sem_estoque (shop_id, comanda_id, produto, unidade, vendido, baixado)
+  VALUES (v_loja, v_id, v_nome, 'un', 3, 1);
+  -- recompensa acima de Bronze: a aba Recompensas da Fidelidade mostra "Liberar para todos"
+  INSERT INTO public.loyalty_rewards (shop_id, name, cost_points, min_tier, active)
+  VALUES (v_loja, v_nome, 500, 'gold', true);
 END
 $cadastros$;
 

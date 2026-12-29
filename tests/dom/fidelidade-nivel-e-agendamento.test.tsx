@@ -232,7 +232,7 @@ describe("Fidelidade: nível mínimo, recusa por nível e agendamento", () => {
     expect(mocks.setTier).not.toHaveBeenCalled();
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Liberar Desconto 10% para todos os clientes (nível Bronze)",
+        name: "Liberar para todos os clientes: Desconto 10% (nível Bronze)",
       }),
     );
     // confirmação antes de gravar: desistir não muda nada
@@ -243,7 +243,7 @@ describe("Fidelidade: nível mínimo, recusa por nível e agendamento", () => {
     expect(mocks.setTier).not.toHaveBeenCalled();
     fireEvent.click(
       screen.getByRole("button", {
-        name: "Liberar Desconto 10% para todos os clientes (nível Bronze)",
+        name: "Liberar para todos os clientes: Desconto 10% (nível Bronze)",
       }),
     );
     fireEvent.click(

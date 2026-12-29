@@ -25,7 +25,7 @@ describe("MonthView", () => {
     );
     const todas = celulas();
     // 01/12/2026 é terça: duas células vazias antes (domingo e segunda)
-    expect(todas[2].getAttribute("aria-label")).toBe("Dia 1: sem agendamentos");
+    expect(todas[2]).toHaveAccessibleName("Dia 1: sem agendamentos");
     expect(todas[1].tagName).not.toBe("BUTTON");
     expect(screen.getAllByRole("button")).toHaveLength(31);
     expect(todas.length % 7).toBe(0);
@@ -42,7 +42,7 @@ describe("MonthView", () => {
     );
     expect(screen.getAllByRole("button")).toHaveLength(28);
     // 01/02/2027 é segunda
-    expect(celulas()[1].getAttribute("aria-label")).toBe("Dia 1: sem agendamentos");
+    expect(celulas()[1]).toHaveAccessibleName("Dia 1: sem agendamentos");
   });
 
   it("mês que começa no domingo: dia 1 na primeira célula, sem semana em branco", () => {
@@ -54,7 +54,7 @@ describe("MonthView", () => {
         onSelectDay={() => {}}
       />,
     );
-    expect(celulas()[0].getAttribute("aria-label")).toBe("Dia 1: sem agendamentos");
+    expect(celulas()[0]).toHaveAccessibleName("Dia 1: sem agendamentos");
     // 28 dias a partir do domingo: 4 semanas cheias, nenhuma célula vazia
     expect(celulas()).toHaveLength(28);
   });
@@ -74,8 +74,10 @@ describe("MonthView", () => {
         onSelectDay={escolher}
       />,
     );
-    const dia31 = screen.getByRole("button", { name: "Dia 31: 1 agendamento" });
-    expect(screen.getByRole("button", { name: "Dia 1: 1 agendamento, 1 falta" })).toBeTruthy();
+    const dia31 = screen.getByRole("button", { name: /^Dia 31: 1 agendamento/ });
+    expect(screen.getByRole("button", { name: /^Dia 1: 1 agendamento.*, 1 falta$/ })).toBeTruthy();
+    // o nome é o próprio conteúdo: não há aria-label que possa divergir do que se vê
+    expect(dia31).not.toHaveAttribute("aria-label");
     dia31.click();
     expect(escolher).toHaveBeenCalledWith("2026-12-31");
   });
@@ -89,6 +91,6 @@ describe("MonthView", () => {
         fuso="America/Manaus"
       />,
     );
-    expect(screen.getByRole("button", { name: "Dia 31: 1 agendamento" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Dia 31: 1 agendamento/ })).toBeTruthy();
   });
 });

@@ -64,7 +64,7 @@ export function VendasSemEstoque({ shopId, fuso }: { shopId: string; fuso: strin
                 variant="outline"
                 size="sm"
                 disabled={conferir.isPending}
-                aria-label={`Marcar como conferida a venda de ${v.produto}`}
+                aria-label={`Já conferi a venda de ${v.produto}`}
                 onClick={() => conferir.mutate(v.id)}
               >
                 Já conferi

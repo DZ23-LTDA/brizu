@@ -45,47 +45,48 @@ export function MonthView({
   }, [appointments, fuso]);
 
   return (
-    <Card className="p-3">
-      <div className="grid grid-cols-7 gap-1 text-center text-xs text-muted-foreground mb-1">
+    // no celular o respiro e o vão encolhem: a 360 px cada dia ainda tem 44 px de toque
+    <Card className="p-1 sm:p-3">
+      <div className="grid grid-cols-7 gap-px text-center sm:gap-1 text-xs text-muted-foreground mb-1">
         {["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"].map((d) => (
           <div key={d} className="py-1 font-medium">
             {d}
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-1">
+      <div className="grid grid-cols-7 gap-px sm:gap-1">
         {grid.map((iso, i) => {
           if (!iso) return <div key={i} className="aspect-square" />;
           const numero = Number(iso.slice(8, 10));
           const stats = byDay.get(iso);
           const intensity = stats ? Math.min(1, stats.total / 8) : 0;
-          const resumo = stats
-            ? `${stats.total} ${stats.total === 1 ? "agendamento" : "agendamentos"}` +
-              (stats.noShow > 0
-                ? `, ${stats.noShow} ${stats.noShow === 1 ? "falta" : "faltas"}`
-                : "")
-            : "sem agendamentos";
           return (
             <button
               key={i}
               type="button"
               onClick={() => onSelectDay(iso)}
-              aria-label={`Dia ${numero}: ${resumo}`}
-              className="aspect-square min-w-0 overflow-hidden rounded-md border border-border p-1 text-left hover:ring-2 hover:ring-primary transition"
+              className="relative aspect-square min-w-0 overflow-hidden rounded-md border border-border p-1 text-left hover:ring-2 hover:ring-primary transition"
               style={{
                 background:
                   intensity > 0 ? `hsl(var(--primary) / ${0.1 + intensity * 0.4})` : "transparent",
               }}
             >
-              <div className="text-xs font-semibold">{numero}</div>
+              {/* sem aria-label: o nome é o próprio conteúdo e não diverge do que se vê (WCAG 2.5.3) */}
+              <div className="text-xs font-semibold">
+                <span className="sr-only">Dia</span> {numero}
+                <span className="sr-only">: {!stats && "sem agendamentos"}</span>
+              </div>
               {stats && (
                 <div className="text-xs text-muted-foreground leading-tight">
                   {/* no celular a célula tem ~47 px: só o número; o texto cabe do sm para cima */}
-                  <span className="sm:hidden">{stats.total}</span>
-                  <span className="hidden sm:inline">{stats.total} agend.</span>
+                  {stats.total}{" "}
+                  <span className="sr-only sm:hidden">
+                    {stats.total === 1 ? "agendamento" : "agendamentos"}
+                  </span>
+                  <span className="hidden sm:inline">agend.</span>
                   {stats.noShow > 0 && (
-                    <span className="hidden text-destructive sm:inline">
-                      , {stats.noShow} faltas
+                    <span className="sr-only text-destructive sm:not-sr-only">
+                      , {stats.noShow} {stats.noShow === 1 ? "falta" : "faltas"}
                     </span>
                   )}
                 </div>

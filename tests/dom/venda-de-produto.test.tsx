@@ -149,7 +149,7 @@ describe("vendido além do estoque, para a gestão", () => {
     ).toBeTruthy();
     expect(screen.getByText(/Mais 59/)).toBeTruthy();
     banco.respostas = { [LER]: { total: 0, vendas: [] } };
-    fireEvent.click(screen.getByRole("button", { name: /Marcar como conferida.*Pomada/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Já conferi a venda de Pomada" }));
     await waitFor(() => expect(screen.queryByText("Vendido além do estoque")).toBeNull());
     expect(banco.chamadas).toContainEqual([CONFERIR, { _id: 7 }]);
   });

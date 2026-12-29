@@ -41,6 +41,17 @@ for (const tema of TEMAS)
       const ctx = await abrirContexto(browser, l, tema, { storageState: sessaoDaDona });
       const page = await ctx.newPage();
       const problemas: string[] = [];
+      const medir = async (tela: string) => {
+        await conferirAxe(page, `${tela} ${l.nome} ${tema}`).catch((erro: Error) =>
+          problemas.push(`${tela}: axe ${erro.message.split("\n").slice(0, 3).join(" ")}`),
+        );
+        const m = await medirTela(page, l.celular);
+        if (m.estouro) problemas.push(`${tela}: rolagem horizontal ${JSON.stringify(m.estouro)}`);
+        for (const f of m.foraDaTela) problemas.push(`${tela}: fora da tela ${f}`);
+        for (const a of m.alvosPequenos) problemas.push(`${tela}: toque pequeno ${a}`);
+        for (const quem of await focoEncoberto(page))
+          problemas.push(`${tela}: "${quem}" focado atrás de barra fixa`);
+      };
       try {
         for (const caminho of TELAS) {
           // tela que não termina de carregar entra na lista e as outras seguem sendo medidas
@@ -49,16 +60,13 @@ for (const tema of TEMAS)
           );
           // a tela pedida, e não a de erro: o conteúdo principal tem título e não pede nova tentativa
           await expect(page.getByRole("main")).not.toContainText("Algo deu errado");
-          await conferirAxe(page, `${caminho} ${l.nome} ${tema}`).catch((erro: Error) =>
-            problemas.push(`${caminho}: axe ${erro.message.split("\n").slice(0, 3).join(" ")}`),
-          );
-          const m = await medirTela(page, l.celular);
-          if (m.estouro)
-            problemas.push(`${caminho}: rolagem horizontal ${JSON.stringify(m.estouro)}`);
-          for (const f of m.foraDaTela) problemas.push(`${caminho}: fora da tela ${f}`);
-          for (const a of m.alvosPequenos) problemas.push(`${caminho}: toque pequeno ${a}`);
-          for (const quem of await focoEncoberto(page))
-            problemas.push(`${caminho}: "${quem}" focado atrás de barra fixa`);
+          await medir(caminho);
+          // a recompensa acima de Bronze (fixture painel-cadastros.sql) fica na outra aba
+          if (caminho === "/admin/fidelidade") {
+            await page.getByRole("tab", { name: "Recompensas", exact: true }).click();
+            await expect(page.getByText(/^Liberar para todos$/).first()).toBeVisible();
+            await medir(`${caminho} recompensas`);
+          }
         }
         expect(problemas).toEqual([]);
       } finally {

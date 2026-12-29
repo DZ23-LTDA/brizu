@@ -201,7 +201,9 @@ export function StepDate({
               aria-current={ehHoje ? "date" : undefined}
               aria-pressed={!!active}
               aria-label={
-                fechado ? `${format(d, "EEEE, d 'de' MMMM", { locale: ptBR })}: fechado` : undefined
+                fechado
+                  ? `${format(d, "EEE d", { locale: ptBR })} fechado, ${format(d, "d 'de' MMMM", { locale: ptBR })}`
+                  : undefined
               }
               onClick={() => onPick(d)}
               className={[

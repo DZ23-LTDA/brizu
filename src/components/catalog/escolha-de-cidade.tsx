@@ -231,7 +231,7 @@ export function EscolhaDeCidade({
           {
             texto: comMaiuscula(nomeDoDia(busca.data)),
             sem: { ...busca, data: "" },
-            remover: "Remover o dia da busca",
+            remover: `Remover ${nomeDoDia(busca.data)} da busca`,
           },
         ]
       : []),

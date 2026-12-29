@@ -82,6 +82,11 @@ BEGIN
                                    starts_at, ends_at, status, price, notes)
   VALUES (v_loja, v_prof, v_serv, v_cli, inicio, inicio + interval '30 minutes', 'no_show',
           1250, 'Falta de teste sem registro de cobrança');
+
+  -- uma folga pedida e ainda sem resposta: o quadro de ausências mostra "Retirar pedido"
+  INSERT INTO private.brizu_ausencias (shop_id, professional_id, tipo, inicio, fim, situacao, registrada_por)
+  VALUES (v_loja, v_prof, 'folga', (v_hoje + 20)::timestamp AT TIME ZONE 'America/Sao_Paulo',
+          (v_hoje + 21)::timestamp AT TIME ZONE 'America/Sao_Paulo', 'pedida', v_dona);
 END
 $painel$;
 

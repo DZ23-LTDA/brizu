@@ -341,10 +341,10 @@ describe("escolha de cidade: o que veio no link", () => {
       "href",
       "/sou-cliente?data=2099-01-01",
     );
-    expect(screen.getByRole("link", { name: "Remover o dia da busca" })).toHaveAttribute(
-      "href",
-      "/sou-cliente?q=corte",
-    );
+    // o nome traz a data que a marca mostra (WCAG 2.5.3)
+    const dia = screen.getByRole("link", { name: /^Remover .*01\/01.* da busca$/ });
+    expect(dia).toHaveAttribute("href", "/sou-cliente?q=corte");
+    expect(dia).toHaveAccessibleName(`Remover ${dia.textContent!.toLowerCase()} da busca`);
     // o termo segue junto para a cidade escolhida
     expect(screen.getByRole("link", { name: "Brasília, DF" })).toHaveAttribute(
       "href",

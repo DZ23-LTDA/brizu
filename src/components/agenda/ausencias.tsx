@@ -278,7 +278,7 @@ export function Ausencias({ shopId, fuso, propria, profissionais, onMudou }: Pro
                       variant="ghost"
                       className="min-h-11"
                       disabled={ocupado}
-                      aria-label={`Retirar o pedido de ${periodo}`}
+                      aria-label={`Retirar pedido de ${periodo}`}
                       onClick={() =>
                         acao.mutate(async () => {
                           await desfazerFn({ data: { id: a.id } });

@@ -13,10 +13,14 @@ import { LARGURAS_DA_PASSADA, medirTela } from "./support/medidas-de-tela";
 
 const TELAS = [
   // o nome comprido da fixture prova que a tela foi medida COM dados
-  { caminho: "/professional", titulo: /^Meu painel$/, dado: null },
-  { caminho: "/professional/agenda", titulo: /^Minha agenda$/, dado: /Maria Aparecida/ },
-  { caminho: "/professional/comissoes", titulo: /^Minhas comissões$/, dado: /12\.34[0-9],/ },
-  { caminho: "/professional/perfil", titulo: /^Meu perfil$/, dado: null },
+  { caminho: "/professional", titulo: /^Meu painel$/, dados: [] },
+  {
+    caminho: "/professional/agenda",
+    titulo: /^Minha agenda$/,
+    dados: [/Maria Aparecida/, /^Retirar pedido$/],
+  },
+  { caminho: "/professional/comissoes", titulo: /^Minhas comissões$/, dados: [/12\.34[0-9],/] },
+  { caminho: "/professional/perfil", titulo: /^Meu perfil$/, dados: [] },
 ];
 
 for (const tema of TEMAS)
@@ -33,7 +37,7 @@ for (const tema of TEMAS)
       try {
         for (const tela of TELAS) {
           await carregarTela(page, tela.caminho, tela.titulo, tema);
-          if (tela.dado) await expect(page.getByText(tela.dado).first()).toBeAttached();
+          for (const dado of tela.dados) await expect(page.getByText(dado).first()).toBeAttached();
           await conferirAxe(page, `${tela.caminho} ${l.nome} ${tema}`);
           const m = await medirTela(page, l.celular);
           if (m.estouro)

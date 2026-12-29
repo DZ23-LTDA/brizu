@@ -13,6 +13,11 @@ describe("Agendamento: etapa de data", () => {
     const fechados = screen.getAllByRole("button", { name: /fechado/i });
     expect(fechados.length).toBeGreaterThanOrEqual(2); // 14 dias = ao menos 2 iguais
     fechados.forEach((b) => expect(b).toBeDisabled());
+    // o nome começa pelo que se vê ("qua 5 fechado", WCAG 2.5.3) e segue com a data por extenso
+    const [semana, numero, aviso] = Array.from(fechados[0].children, (c) => c.textContent);
+    expect(fechados[0]).toHaveAccessibleName(
+      new RegExp(`^${semana} ${numero} ${aviso}, ${numero} de [a-zç]+$`),
+    );
     fireEvent.click(fechados[0]);
     expect(onPick).not.toHaveBeenCalled();
 

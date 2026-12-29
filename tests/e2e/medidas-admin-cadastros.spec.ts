@@ -13,14 +13,14 @@ import { LARGURAS_DA_PASSADA, medirTela } from "./support/medidas-de-tela";
 
 // o dado da fixture prova que a tabela foi medida COM linhas
 const COMPRIDO = /Hidratação capilar com queratina/;
-const TELAS = [
+const TELAS: { caminho: string; dado: RegExp; tambem?: RegExp }[] = [
   { caminho: "/admin/servicos", dado: COMPRIDO },
   { caminho: "/admin/profissionais", dado: /Francisco de Assis/ },
   { caminho: "/admin/tipos", dado: COMPRIDO },
   { caminho: "/admin/grupos", dado: /Clientes VIP que vêm/ },
   { caminho: "/admin/pacotes", dado: COMPRIDO },
   { caminho: "/admin/pacotes-vendidos", dado: /Pacotes Vendidos/ },
-  { caminho: "/admin/estoque", dado: COMPRIDO },
+  { caminho: "/admin/estoque", dado: COMPRIDO, tambem: /^Já conferi$/ },
   { caminho: "/admin/fornecedores", dado: COMPRIDO },
   { caminho: "/admin/equipamentos", dado: COMPRIDO },
   { caminho: "/admin/cupons", dado: /ANIVERSARIANTEDOMES1/ },
@@ -44,6 +44,7 @@ for (const tema of TEMAS)
         for (const tela of TELAS) {
           await carregarTela(page, tela.caminho, /./, tema);
           if (tela.dado) await expect(page.getByText(tela.dado).first()).toBeAttached();
+          if (tela.tambem) await expect(page.getByText(tela.tambem).first()).toBeAttached();
           await conferirAxe(page, `${tela.caminho} ${l.nome} ${tema}`).catch((erro: Error) =>
             problemas.push(
               `${tela.caminho}: axe ${erro.message.split("\n").slice(0, 3).join(" ")}`,

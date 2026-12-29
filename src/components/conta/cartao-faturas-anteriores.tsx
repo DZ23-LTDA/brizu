@@ -60,7 +60,7 @@ export function CartaoFaturasAnteriores() {
                   <a
                     href={f.pdf}
                     rel="noopener noreferrer"
-                    aria-label={`Baixar a fatura de ${dia(f.quando)}`}
+                    aria-label={`PDF da fatura de ${dia(f.quando)}`}
                   >
                     <Download className="mr-2 h-4 w-4" aria-hidden="true" />
                     PDF

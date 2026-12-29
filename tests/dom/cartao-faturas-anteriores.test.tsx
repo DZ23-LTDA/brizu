@@ -28,7 +28,7 @@ describe("Faturas de assinaturas anteriores", () => {
       ],
     });
     abrir();
-    const link = await screen.findByRole("link", { name: "Baixar a fatura de 10/12/2026" });
+    const link = await screen.findByRole("link", { name: "PDF da fatura de 10/12/2026" });
     expect(link.getAttribute("href")).toBe("https://pdf/1");
     expect(document.body.textContent).toMatch(/R\$\s109,90/);
   });

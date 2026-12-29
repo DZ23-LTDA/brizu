@@ -239,7 +239,7 @@ function LoyaltyPage() {
                               variant="outline"
                               className="h-8"
                               disabled={mudarNivel.isPending}
-                              aria-label={doRamo`Liberar ${r.name} para todos os clientes (nível Bronze)`}
+                              aria-label={doRamo`Liberar para todos os clientes: ${r.name} (nível Bronze)`}
                             >
                               Liberar para todos
                             </Button>

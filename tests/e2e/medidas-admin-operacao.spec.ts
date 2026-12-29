@@ -140,6 +140,28 @@ for (const tema of TEMAS)
             for (const quem of await focoEncoberto(page))
               problemas.push(`${tela.caminho} dia: "${quem}" focado atrás de barra fixa`);
           }
+          // o Mês, com os agendamentos da fixture nas células
+          if (tela.caminho === "/admin/agenda") {
+            await abrirAbaDaAgenda(page, "Mês");
+            await expect(page.getByRole("button", { name: /^Dia \d+ ?: \d+/ }).first()).toBeVisible(
+              {
+                timeout: 30_000,
+              },
+            );
+            await conferirAxe(page, `${tela.caminho} mês ${l.nome} ${tema}`).catch((erro: Error) =>
+              problemas.push(
+                `${tela.caminho} mês: axe ${erro.message.split("\n").slice(0, 3).join(" ")}`,
+              ),
+            );
+            const mes = await medirTela(page, l.celular);
+            if (mes.estouro) problemas.push(`${tela.caminho} mês: rolagem horizontal`);
+            for (const f of mes.foraDaTela)
+              problemas.push(`${tela.caminho} mês: fora da tela ${f}`);
+            for (const a of mes.alvosPequenos)
+              problemas.push(`${tela.caminho} mês: toque pequeno ${a}`);
+            for (const quem of await focoEncoberto(page))
+              problemas.push(`${tela.caminho} mês: "${quem}" focado atrás de barra fixa`);
+          }
         }
         expect(problemas).toEqual([]);
       } finally {
