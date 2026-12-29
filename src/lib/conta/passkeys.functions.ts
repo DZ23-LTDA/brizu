@@ -612,17 +612,12 @@ export const finishPasskeyAuthentication = createServerFn({ method: "POST" })
     const { data: u } = await supabaseAdmin.auth.admin.getUserById(passkey.user_id);
     if (!u?.user?.email) return { ok: false as const, error: MSG_LOGIN_INDISPONIVEL };
 
-    const { data: link, error } = await supabaseAdmin.auth.admin.generateLink({
-      type: "magiclink",
-      email: u.user.email,
-    });
-    if (error || !link?.properties) {
-      logger.error("[passkey] o Auth não gerou a entrada", { codigo: error?.code });
-      return { ok: false as const, error: MSG_LOGIN_INDISPONIVEL };
-    }
+    const { gerarLinkDoServidor } = await import("@/lib/conta/link-do-servidor.server");
+    const link = await gerarLinkDoServidor(supabaseAdmin, u.user.email);
+    if (!link) return { ok: false as const, error: MSG_LOGIN_INDISPONIVEL };
     // a sessão nasce aqui, e não no navegador: só o servidor sabe que ela veio de uma chave confirmada
     const { abrirSessaoDaChave } = await import("@/lib/conta/passkeys-codigo.server");
-    const sessao = await abrirSessaoDaChave(link.properties.hashed_token, passkey.user_id);
+    const sessao = await abrirSessaoDaChave(link.token, passkey.user_id);
     if (!sessao) return { ok: false as const, error: MSG_LOGIN_INDISPONIVEL };
     return { ok: true as const, email: u.user.email, ...sessao };
   });

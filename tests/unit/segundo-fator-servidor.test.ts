@@ -2,11 +2,14 @@
  * Segundo fator no servidor (20261124003414 e 20261124003415): o que cada função pede ao banco, quem ela deixa passar e o que
  * responde. As regras de quem pode o quê são do banco: tests/sql/segundo-fator-no-login.sql e codigos-de-recuperacao.sql.
  */
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
   rpc: {} as Record<string, { data?: unknown; error?: { code?: string; message?: string } | null }>,
   chamadas: [] as Array<[string, Record<string, unknown>]>,
+  tentativa: "pode" as string | null,
+  tentativas: [] as Array<Record<string, unknown>>,
   emails: [] as Array<{ to: string; subject: string; text: string }>,
   emailOk: true,
   limite: true as boolean | "falha",
@@ -43,6 +46,12 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     rpc: async (nome: string, args: Record<string, unknown>) => {
+      if (nome === "brizu_tentativa_do_fator") {
+        m.tentativas.push(args);
+        return m.tentativa === null
+          ? { data: null, error: { code: "57014" } }
+          : { data: m.tentativa, error: null };
+      }
       m.chamadas.push([nome, args]);
       return { data: null, error: null, ...m.rpc[nome] };
     },
@@ -61,7 +70,11 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     },
   },
 }));
+vi.mock("@tanstack/react-start/server", () => ({
+  getRequest: () => new Request("https://x.test"),
+}));
 vi.mock("@/lib/infra/rate-limit.server", () => ({
+  getClientIp: () => "203.0.113.7",
   checkRateLimit: async () => {
     if (m.limite === "falha") throw new Error("banco fora");
     return { allowed: m.limite };
@@ -121,6 +134,8 @@ const pedidas = () => m.chamadas.map(([nome]) => nome);
 beforeEach(() => {
   m.rpc = {};
   m.chamadas = [];
+  m.tentativa = "pode";
+  m.tentativas = [];
   m.emails = [];
   m.emailOk = true;
   m.limite = true;
@@ -190,8 +205,11 @@ describe("código por e-mail", () => {
     m.emailOk = false;
     expect(await chamar(fator.pedirCodigoDoSegundoFator)).toMatchObject({ ok: false });
     m.chamadas = [];
-    m.limite = "falha";
-    expect(await chamar(fator.pedirCodigoDoSegundoFator)).toMatchObject({ ok: false });
+    m.tentativa = null;
+    expect(await chamar(fator.pedirCodigoDoSegundoFator)).toEqual({
+      ok: false,
+      mensagem: "Não foi possível agora. Tente de novo.",
+    });
     expect(m.chamadas).toEqual([]);
   });
 
@@ -233,6 +251,41 @@ describe("desligar o código por e-mail com login recente, sem conferência nova
       confirmar: true,
     });
     expect(m.emails).toEqual([]);
+  });
+});
+
+describe("tentativas do segundo fator (20261124003577)", () => {
+  const PORTAS: Array<[string, unknown, unknown]> = [
+    ["pedir", fator.pedirCodigoDoSegundoFator, undefined],
+    ["conferir", fator.entrarComCodigoDoEmail, { codigo: "482913" }],
+    ["conferir", fator.ligarCodigoPorEmail, { codigo: "482913" }],
+    ["recuperar", fator.entrarComCodigoDeRecuperacao, { codigo: "K7QF-9M2X-RT4H" }],
+    ["saida", fator.pedirCodigoDaSaida, undefined],
+    ["saida-conferir", fator.sairSemOAplicativo, { codigo: "482913" }],
+    ["saida-conferir", fator.cancelarSaidaDoFator, { codigo: "482913" }],
+  ];
+
+  it.each(PORTAS)(
+    "%s: o banco conta pela sessão e pelo IP, antes de tudo",
+    async (acao, fn, data) => {
+      m.tentativa = "use_o_email";
+      expect(await chamar(fn, data)).toMatchObject({
+        ok: false,
+        mensagem: expect.stringMatching(/Entre pelo link enviado ao seu e-mail/),
+      });
+      expect(m.tentativas).toEqual([
+        { _user_id: "user-1", _sessao: "sessao-1", _acao: acao, _ip: "203.0.113.7" },
+      ]);
+      expect(m.chamadas).toEqual([]);
+      expect(m.emails).toEqual([]);
+    },
+  );
+
+  it("limite só pela conta, nesta tela, apenas onde a sessão já passou pelo fator", () => {
+    const codigo = readFileSync("src/lib/conta/segundo-fator.functions.ts", "utf8");
+    expect(codigo.match(/dentroDoLimite\(`[^`]*`/g)).toEqual([
+      "dentroDoLimite(`segundo-fator:gerar:${context.userId}`",
+    ]);
   });
 });
 
@@ -318,7 +371,7 @@ describe("entrar sem o aplicativo (20261124003538)", () => {
     expect(await chamar(fator.pedirCodigoDaSaida)).toEqual({ ok: true });
     m.envio = "falha";
     expect(await chamar(fator.pedirCodigoDaSaida)).toMatchObject({ ok: false });
-    m.limite = "falha";
+    m.tentativa = "aguarde";
     expect(await chamar(fator.pedirCodigoDaSaida)).toMatchObject({ ok: false });
   });
 
@@ -331,7 +384,7 @@ describe("entrar sem o aplicativo (20261124003538)", () => {
       });
     }
     m.conferencia = "valido";
-    m.limite = false;
+    m.tentativa = "aguarde";
     expect(await sair()).toMatchObject({ ok: false });
     expect(m.chamadas).toEqual([]);
   });

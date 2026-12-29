@@ -803,6 +803,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_registrar_envio_do_retorno(uuid,text,text
 GRANT EXECUTE ON ROUTINE public.brizu_registrar_envio_do_retorno(uuid,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_registrar_estorno_do_painel(text,text,integer,text,integer,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_registrar_estorno_do_painel(text,text,integer,text,integer,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_registrar_link_do_servidor(text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_registrar_link_do_servidor(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_registrar_mensagem_do_resgate(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_registrar_mensagem_do_resgate(uuid,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_registrar_tentativa_google(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -1009,6 +1011,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_telefone_da_vitrine(uuid) FROM PUBLIC, an
 GRANT EXECUTE ON ROUTINE public.brizu_telefone_da_vitrine(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_tentar_trava(text,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_tentar_trava(text,integer) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_tentativa_do_fator(uuid,uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_tentativa_do_fator(uuid,uuid,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_terminar_envio_google(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_terminar_envio_google(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_terminar_releitura_google(uuid,uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;

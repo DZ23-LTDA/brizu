@@ -6,6 +6,7 @@
  * nada da conta além do que a tela precisa para pedir o código.
  */
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import {
   requireSessaoNaEntrada,
@@ -44,7 +45,41 @@ const RECUSAS: Record<string, string> = {
 
 const CODIGO_DO_EMAIL = z.object({ codigo: z.string().regex(/^\d{6}$/) });
 
-/** Sem o contador, não segue: são códigos curtos. */
+/** A conta comum encheu, e quem tem a senha pode ser outra pessoa: o link do e-mail tem um limite só dele (20261124003577). */
+const USE_O_EMAIL = {
+  ok: false,
+  mensagem:
+    "Muitas tentativas nesta conta. Entre pelo link enviado ao seu e-mail: saia, toque em “Esqueci minha senha” e abra o link que chegar.",
+} as const;
+
+type Acao = "pedir" | "conferir" | "recuperar" | "saida" | "saida-conferir";
+
+/**
+ * Nulo quando pode tentar. O banco conta por sessão, IP e conta, conforme a origem da sessão, que só ele sabe.
+ * Sem o contador, não segue: são códigos curtos.
+ */
+async function recusaPorTentativas(contexto: Contexto, acao: Acao) {
+  try {
+    const { getClientIp } = await import("@/lib/infra/rate-limit.server");
+    const { data, error } = await (
+      await admin()
+    ).rpc("brizu_tentativa_do_fator", {
+      _user_id: contexto.userId,
+      _sessao: sessaoDe(contexto),
+      _acao: acao,
+      _ip: getClientIp(getRequest()),
+    });
+    if (error) throw new Error(error.code);
+    if (data === "pode") return null;
+    return data === "use_o_email" ? USE_O_EMAIL : MUITAS;
+  } catch (e) {
+    logger.error("[segundo-fator] o contador de tentativas falhou", {
+      codigo: e instanceof Error ? e.message : undefined,
+    });
+    return FALHA;
+  }
+}
+
 async function dentroDoLimite(chave: string, limite: number, segundos: number): Promise<boolean> {
   try {
     const { checkRateLimit } = await import("@/lib/infra/rate-limit.server");
@@ -113,7 +148,8 @@ export const situacaoDaEntrada = createServerFn({ method: "GET" })
 export const pedirCodigoDoSegundoFator = createServerFn({ method: "POST" })
   .middleware([requireSessaoNaEntrada])
   .handler(async ({ context }): Promise<RespostaDoFator> => {
-    if (!(await dentroDoLimite(`segundo-fator:pedir:${context.userId}`, 10, 3600))) return MUITAS;
+    const recusa = await recusaPorTentativas(context, "pedir");
+    if (recusa) return recusa;
     const { novoCodigo, resumoDoSegundoFator, enviarCodigoDoSegundoFator } =
       await import("@/lib/conta/segundo-fator.server");
     const banco = await admin();
@@ -144,7 +180,8 @@ export const pedirCodigoDoSegundoFator = createServerFn({ method: "POST" })
   });
 
 async function conferirCodigo(context: Contexto, codigo: string, ligar: boolean) {
-  if (!(await dentroDoLimite(`segundo-fator:conferir:${context.userId}`, 20, 900))) return MUITAS;
+  const demais = await recusaPorTentativas(context, "conferir");
+  if (demais) return demais;
   const { resumoDoSegundoFator } = await import("@/lib/conta/segundo-fator.server");
   const sessao = sessaoDe(context);
   const { data, error } = await (
@@ -186,8 +223,8 @@ export const entrarComCodigoDeRecuperacao = createServerFn({ method: "POST" })
       data,
       context,
     }): Promise<{ ok: true; restantes: number } | Exclude<RespostaDoFator, { ok: true }>> => {
-      if (!(await dentroDoLimite(`segundo-fator:recuperar:${context.userId}`, 10, 900)))
-        return MUITAS;
+      const recusa = await recusaPorTentativas(context, "recuperar");
+      if (recusa) return recusa;
       const { limparCodigoDeRecuperacao, resumoDeRecuperacao, avisarSegundoFator } =
         await import("@/lib/conta/segundo-fator.server");
       const recusado = {
@@ -350,7 +387,8 @@ async function emailDaConta(userId: string): Promise<string | null> {
 export const pedirCodigoDaSaida = createServerFn({ method: "POST" })
   .middleware([requireSessaoNaEntrada])
   .handler(async ({ context }): Promise<RespostaDoFator> => {
-    if (!(await dentroDoLimite(`segundo-fator:saida:${context.userId}`, 5, 3600))) return MUITAS;
+    const recusa = await recusaPorTentativas(context, "saida");
+    if (recusa) return recusa;
     const saida = await saidaDaConta(context.userId);
     const para = saida.serve || saida.pedido ? await emailDaConta(context.userId) : null;
     if (!para) return { ok: false, mensagem: "Esta conta não pode usar esta saída." };
@@ -365,8 +403,10 @@ export const pedirCodigoDaSaida = createServerFn({ method: "POST" })
 const CODIGO_DO_AUTH = z.object({ codigo: z.string().regex(/^\d{6,10}$/) });
 
 /** Nulo quando o código do e-mail confere; senão, a frase da recusa. */
-async function recusaDoCodigoDaSaida(userId: string, codigo: string) {
-  if (!(await dentroDoLimite(`segundo-fator:saida-conferir:${userId}`, 5, 900))) return MUITAS;
+async function recusaDoCodigoDaSaida(contexto: Contexto, codigo: string) {
+  const demais = await recusaPorTentativas(contexto, "saida-conferir");
+  if (demais) return demais;
+  const { userId } = contexto;
   const para = await emailDaConta(userId);
   if (!para) return FALHA;
   const { conferirCodigoDaPasskey } = await import("@/lib/conta/passkeys-codigo.server");
@@ -390,7 +430,7 @@ export const sairSemOAplicativo = createServerFn({ method: "POST" })
   .middleware([requireSessaoNaEntrada])
   .validator((d: unknown) => CODIGO_DO_AUTH.parse(d))
   .handler(async ({ data, context }): Promise<RespostaDaSaida> => {
-    const recusa = await recusaDoCodigoDaSaida(context.userId, data.codigo);
+    const recusa = await recusaDoCodigoDaSaida(context, data.codigo);
     if (recusa) return recusa;
     const banco = await admin();
     const quem = { _user_id: context.userId, _sessao: sessaoDe(context) };
@@ -424,7 +464,7 @@ export const cancelarSaidaDoFator = createServerFn({ method: "POST" })
   .validator((d: unknown) => CODIGO_DO_AUTH.partial().parse(d))
   .handler(async ({ data, context }): Promise<RespostaDoFator & { falta_codigo?: true }> => {
     if (data.codigo) {
-      const recusa = await recusaDoCodigoDaSaida(context.userId, data.codigo);
+      const recusa = await recusaDoCodigoDaSaida(context, data.codigo);
       if (recusa) return recusa;
     }
     const r = await (

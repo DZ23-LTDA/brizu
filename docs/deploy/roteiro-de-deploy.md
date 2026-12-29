@@ -4891,6 +4891,34 @@ sessão de suporte, que só lê, conseguia gravar assim. Agora a tabela não ent
 - **Voltar atrás:** na janela, com o aplicativo parado: `docs/deploy/rollback/20261124003580-desfaz-codigo-do-checkin-so-da-equipe.sql`,
   ANTES dos rollbacks da 003578 e da 003460, e o aplicativo anterior. Encerra as sessões de suporte abertas.
 
+### 1.207 Quem tem só a senha não tranca a dona fora (migração 003577)
+
+As tentativas do segundo fator eram contadas por conta, e a sessão que só passou pela senha também conta. Quem roubou a senha repetia os
+pedidos em laço: a dona não recebia o código, não o conferia nem usava o código de recuperação, e a senha vazada continuava valendo. Agora o
+limite conta por sessão e por IP e, por conta, em separado: a comum, a de quem abriu o link do próprio e-mail e a de quem entrou pelo Google
+ou pela Apple. Quem decide a origem é o banco, na hora em que o Auth aceita o link; o navegador não informa nada.
+
+- **Ordem:** depois da 003572, no mesmo lote e na mesma janela do app. O app novo não entra sem ela: a entrada pelo WhatsApp, pela chave de
+  acesso e pelo suporte registra o link antes de usar.
+- **Antes:** o passo 207 do `pre-voo-migracoes.sql` diz `APROVADO`. Sem permissão de gatilho em `auth.users` ou `auth.sessions` a migração para
+  sozinha e nada muda. Não contorne.
+- **Depois:** o passo 207 do `pos-voo-migracoes.sql` responde `ok`.
+- **Teste:** numa conta de teste com o código por e-mail, erre o código até a tela mandar para o e-mail. Peça "Esqueci minha senha", abra o link
+  e confira o código: tem de passar.
+- **A cada versão nova do Auth:** repita
+  `ENSAIO_AUTH_COM_ENVIO=1 ENSAIO_PROVA_COM_AUTH=scripts/db/prova-saida-da-dona-no-auth.sh sh scripts/db/ensaio-descartavel.sh`. Se ele passar a
+  criar a sessão em outra transação, a marca não sai, e a dona volta a dividir o limite com quem tem a senha.
+- **Fluxo do link:** o app usa o implícito, na web e no aplicativo. No PKCE a sessão nasce em outra transação e não ganha a marca: não ligue
+  `flowType: "pkce"` sem refazer esta parte.
+- **ACL do corte:** `scripts/cutover/reconciliar-acl-funcoes.sql` já está regerado.
+- **Limites:** o Auth guarda um link por conta, e cada pedido novo invalida o anterior. Quem tem a senha ainda atrapalha: pede a saída até 3 vezes
+  por dia, e "Esqueci minha senha" uma vez por minuto; a dona usa o link mais recente. Conta sem e-mail próprio, sem Google e sem Apple não tem
+  essa saída: espera o limite passar. Um login com a senha velha que já estava em andamento pode terminar depois da troca (medido: 0,4 s) e
+  abrir uma sessão: a tela pede a saída das outras logo em seguida, mas um login que termine depois dela continua. Com segundo fator, essa
+  sessão ainda deve o código; sem ele, entra na conta.
+- **Voltar atrás:** volte o app, espere não haver instância nova no ar e rode
+  `docs/deploy/rollback/20261124003577-desfaz-sessao-nascida-do-email.sql`, antes do da 003572.
+
 ### 1.165 Suporte dentro da conta de outra pessoa (migração 003453, R64)
 
 Antes, "entrar como" entregava à tela da plataforma um link da conta: quem o abrisse virava a pessoa, sem prazo e com tudo o

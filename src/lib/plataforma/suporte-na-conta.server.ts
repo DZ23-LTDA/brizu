@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { origemDoSite } from "@/lib/config/publico";
+import { gerarLinkDoServidor } from "@/lib/conta/link-do-servidor.server";
 import { conteudoDoToken } from "@/lib/conta/login-recente";
 import { sendEmail } from "@/lib/email/send.server";
 import { logger } from "@/lib/infra/logger";
@@ -76,10 +77,9 @@ export async function abrirSuporte(
     },
   ).auth;
   try {
-    const link = await admin.auth.admin.generateLink({ type: "magiclink", email: feito.email });
-    const token = link.data.properties?.hashed_token;
-    if (link.error || !token) throw new Error(link.error?.message ?? "sem link");
-    const entrada = await auth.verifyOtp({ type: "magiclink", token_hash: token });
+    const link = await gerarLinkDoServidor(admin, feito.email);
+    if (!link) throw new Error("sem link");
+    const entrada = await auth.verifyOtp({ type: "magiclink", token_hash: link.token });
     const sessao = entrada.data.session;
     if (entrada.error || !sessao) throw new Error(entrada.error?.message ?? "sem sessão");
     const idDaSessao = conteudoDoToken(sessao.access_token).session_id;

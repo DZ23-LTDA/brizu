@@ -221,6 +221,7 @@ function montar(passkeys?: Record<string, unknown>[], extra: Extra = {}) {
         },
         // a regra é provada em tests/sql/fator-so-de-quem-provou.sql
         brizu_recusa_do_segundo_fator: () => ({ data: null, error: null }),
+        brizu_registrar_link_do_servidor: () => ({ data: true, error: null }),
         ...extra?.rpc,
       },
     },
@@ -232,7 +233,7 @@ function montar(passkeys?: Record<string, unknown>[], extra: Extra = {}) {
         error: null,
       }),
       generateLink: async () => ({
-        data: { properties: { hashed_token: "hash-1" } },
+        data: { user: { id: "user-1" }, properties: { hashed_token: "hash-1" } },
         error: null,
       }),
     },

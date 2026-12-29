@@ -2590,3 +2590,21 @@ select case
      where n.nspname in ('public', 'private')
        and p.proname in ('brizu_previa_da_troca_de_fuso', 'brizu_trocar_fuso_da_loja', 'brizu_lembretes_da_troca', 'brizu_fuso_porta')
   ) passo110;
+
+-- 207) TRAVA: quem tem só a senha não tranca a dona fora (20261124003577). Dá ERRO se falta um dos dois gatilhos, se o registro dos links
+--      do servidor não entra na limpeza, ou se alguém além do servidor conta tentativa ou registra link.
+select case when gatilhos = 2 and limpeza and fechadas
+            then 'ok: a sessão nascida do e-mail tem o limite dela'
+            else ('BLOQUEADOR 003577: gatilhos=' || gatilhos || ' (esperado 2) limpeza=' || limpeza || ' fechadas=' || fechadas)::int::text
+       end as resultado
+  from (
+    select (select count(*) from pg_trigger where tgenabled in ('O', 'A') and (tgrelid, tgname) in (
+              ('auth.users'::regclass, 'zz_brizu_link_do_email_aceito'), ('auth.sessions'::regclass, 'zz_brizu_marcar_sessao_do_email'))) as gatilhos,
+           coalesce(pg_get_functiondef(to_regprocedure('private.brizu_descartar_vencidos(integer)')) like '%brizu_links_do_servidor%', false) as limpeza,
+           not has_table_privilege('service_role', 'private.brizu_sessoes_do_email', 'SELECT, INSERT, UPDATE, DELETE')
+             and not has_table_privilege('service_role', 'private.brizu_links_do_servidor', 'SELECT, INSERT, UPDATE, DELETE')
+             and not has_function_privilege('authenticated', 'public.brizu_tentativa_do_fator(uuid,uuid,text,text)', 'EXECUTE')
+             and not has_function_privilege('authenticated', 'public.brizu_registrar_link_do_servidor(text)', 'EXECUTE')
+             and has_function_privilege('service_role', 'public.brizu_tentativa_do_fator(uuid,uuid,text,text)', 'EXECUTE')
+             and has_function_privilege('service_role', 'public.brizu_registrar_link_do_servidor(text)', 'EXECUTE') as fechadas
+  ) passo207;

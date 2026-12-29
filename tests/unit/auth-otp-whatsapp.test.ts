@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   rpc: { data: "confirmado" as string | null, error: null as { code: string } | null },
   papel: { data: false as boolean | null, error: null as { code: string } | null },
   entrada: { data: null as unknown, error: null as { code: string } | null },
+  registro: { data: true as boolean | null, error: null as { code: string } | null },
   confirmada: { data: null as unknown, error: null },
   vazia: { data: null as unknown, error: null },
   permitido: true,
@@ -119,6 +120,10 @@ vi.mock("@/integrations/supabase/client.server", () => {
           m.chamadas.push("aparelho");
           return m.aparelhoNovo;
         }
+        if (nome === "brizu_registrar_link_do_servidor") {
+          m.chamadas.push("registro-do-link");
+          return m.registro;
+        }
         if (nome === "brizu_confirmar_entrada") return m.confirmada;
         if (nome === "brizu_comecar_conta_vazia") return m.vazia;
         if (nome === "brizu_conta_do_whatsapp")
@@ -163,6 +168,7 @@ beforeEach(() => {
   m.rpc = { data: "confirmado", error: null };
   m.papel = { data: false, error: null };
   m.entrada = abre("wa_5511977770001@dz23.local");
+  m.registro = { data: true, error: null };
   m.confirmada = { data: null, error: null };
   m.vazia = { data: null, error: null };
   m.aparelhoNovo = { data: false, error: null };
@@ -185,9 +191,15 @@ beforeEach(() => {
 describe("entrada por código do WhatsApp", () => {
   it("prova o telefone antes de criar a sessão, sem pôr o número na criação da conta", async () => {
     await expect(verificar()).resolves.toMatchObject({ ok: true, access_token: "a" });
-    expect(m.chamadas).toEqual(["papel", "conta", PROVA, "sessao", "aparelho"]);
+    expect(m.chamadas).toEqual(["papel", "conta", "registro-do-link", PROVA, "sessao", "aparelho"]);
     expect(m.createUser.mock.calls[0]?.[0]).not.toHaveProperty("phone");
     expect(m.push).not.toHaveBeenCalled();
+  });
+
+  it("ATAQUE: o link sem registro contaria como e-mail provado: sem sessão (3577)", async () => {
+    m.registro = { data: null, error: { code: "57014" } };
+    await expect(verificar()).resolves.toEqual({ ok: false, error: "falha ao criar sessão" });
+    expect(m.chamadas).not.toContain("sessao");
   });
 
   it("aparelho novo na conta: os que ela já usa perguntam “foi você?”, e falha no aviso não impede a entrada", async () => {
@@ -236,7 +248,7 @@ describe("entrada por código do WhatsApp", () => {
   it("papel ganho no meio do login: o banco recusa na confirmação, e não há sessão", async () => {
     m.rpc = { data: "conta_com_papel", error: null };
     await expect(verificar()).resolves.toEqual(RECUSA);
-    expect(m.chamadas).toEqual(["papel", "conta", PROVA]);
+    expect(m.chamadas).toEqual(["papel", "conta", "registro-do-link", PROVA]);
   });
 
   it.each([
@@ -334,7 +346,7 @@ describe("conta com e-mail em aparelho novo", () => {
     const confirmar = () => confirmarEntradaPorEmail({ data: { pedido: PEDIDO, code: "654321" } });
     await expect(confirmar()).resolves.toMatchObject({ ok: true, access_token: "a" });
     expect(m.links).toEqual(["ana@exemplo.test"]);
-    expect(m.chamadas).toEqual([PROVA, "sessao"]);
+    expect(m.chamadas).toEqual(["registro-do-link", PROVA, "sessao"]);
     m.confirmada = { data: null, error: null };
     await expect(confirmar()).resolves.toMatchObject({ ok: false });
     expect(m.links).toHaveLength(1);

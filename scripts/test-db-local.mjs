@@ -425,6 +425,8 @@ const USUARIO = new Map([
   ["tests/sql/busca-por-texto-gravado.sql", "supabase_admin"],
   // segundo-fator-na-credencial: grava como o Auth (supabase_auth_admin) e como a API (20261124003572)
   ["tests/sql/segundo-fator-na-credencial.sql", "supabase_admin"],
+  // sessao-nascida-do-email: grava como o Auth (supabase_auth_admin) (20261124003577)
+  ["tests/sql/sessao-nascida-do-email.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,
   // R24), a matriz em tests/fixtures/matriz-de-papeis.json, via authenticator
   ["tests/sql/matriz-de-papeis.sql", "supabase_admin"],

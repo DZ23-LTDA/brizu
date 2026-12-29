@@ -68,6 +68,11 @@ export const FUNCOES_QUE_CONFEREM: Record<string, Aprovada> = {
     confere: "limite",
     banco: ["rate_limit_check"],
   },
+  // por sessão, IP e conta, conforme a origem da sessão (20261124003577)
+  "src/lib/conta/segundo-fator.functions.ts#recusaPorTentativas": {
+    confere: "limite",
+    banco: ["brizu_tentativa_do_fator"],
+  },
 };
 
 /** Funções do banco que a porta pode chamar ela mesma para saber se a pessoa pode. */

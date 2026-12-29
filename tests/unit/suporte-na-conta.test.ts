@@ -9,6 +9,7 @@ const m = vi.hoisted(() => ({
   recusa: null as { message: string } | null,
   ligar: null as { message: string } | null,
   verificar: null as { message: string } | null,
+  registra: true,
   email: true,
   textoDoEmail: "",
 }));
@@ -53,12 +54,17 @@ const admin = {
         ? { data: null, error: m.ligar }
         : { data: "2026-12-26T12:30:00Z", error: null };
     }
+    if (nome === "brizu_registrar_link_do_servidor")
+      return { data: m.registra, error: m.registra ? null : { code: "57014" } };
     return { data: true, error: null };
   },
   auth: {
     admin: {
       generateLink: async () => ({
-        data: { properties: { hashed_token: "h", action_link: "https://link.invalid" } },
+        data: {
+          user: { id: "pessoa" },
+          properties: { hashed_token: "h", action_link: "https://link.invalid" },
+        },
         error: null,
       }),
     },
@@ -79,13 +85,25 @@ const abrir = async () => {
 };
 
 beforeEach(() => {
-  Object.assign(m, { passos: [], recusa: null, ligar: null, verificar: null, email: true });
+  Object.assign(m, {
+    passos: [],
+    recusa: null,
+    ligar: null,
+    verificar: null,
+    registra: true,
+    email: true,
+  });
 });
 
 describe("entrar na conta como suporte", () => {
   it("registra antes, consome o link no servidor e nunca devolve o link", async () => {
     const r = await abrir();
-    expect(m.passos).toEqual(["brizu_suporte_preparar", "consumir:h", "brizu_suporte_ligar"]);
+    expect(m.passos).toEqual([
+      "brizu_suporte_preparar",
+      "brizu_registrar_link_do_servidor",
+      "consumir:h",
+      "brizu_suporte_ligar",
+    ]);
     expect(r).toEqual({
       id: "s-1",
       access_token: token,
@@ -118,6 +136,12 @@ describe("entrar na conta como suporte", () => {
       expect(m.passos.slice(-2)).toEqual(["sair:local", "brizu_suporte_encerrar"]);
     },
   );
+
+  it("ATAQUE: o link sem registro contaria como e-mail provado: não é usado, e nada abre", async () => {
+    m.registra = false;
+    await expect(abrir()).rejects.toThrow("Nenhum acesso ficou aberto");
+    expect(m.passos.some((p) => p.startsWith("consumir:"))).toBe(false);
+  });
 
   it("o aviso diz o motivo, o prazo, onde encerrar e que um link pedido antes pode ter caído", async () => {
     await abrir();

@@ -186,15 +186,19 @@ describe("os irmãos: link que entra numa conta", () => {
     "src/lib/plataforma/suporte-na-conta.server.ts":
       "o servidor consome; a sessão nasce marcada como suporte",
   };
-  it("só estes arquivos geram link de entrada, e nenhum outro lê o que ele traz", () => {
-    const achados = readdirSync("src", { recursive: true, encoding: "utf8" })
+  const comTexto = (texto: RegExp) =>
+    readdirSync("src", { recursive: true, encoding: "utf8" })
       .map((f) => join("src", f).replaceAll("\\", "/"))
       .filter((f) => /\.tsx?$/.test(f) && !f.endsWith("/types.ts"))
-      .filter((f) =>
-        /\.generateLink\(|\baction_link\b|\bhashed_token\b|\bemail_otp\b/.test(
-          readFileSync(f, "utf8"),
-        ),
-      );
-    expect(achados.sort()).toEqual(Object.keys(QUEM_GERA).sort());
+      .filter((f) => texto.test(readFileSync(f, "utf8")))
+      .sort();
+
+  it("só a função única gera o link e lê o que ele traz: fora dela a sessão contaria como e-mail provado (3577)", () => {
+    expect(comTexto(/\bgenerateLink\b|\baction_link\b|\bhashed_token\b|\bemail_otp\b/)).toEqual([
+      "src/lib/conta/link-do-servidor.server.ts",
+    ]);
+  });
+  it("e só estes a usam", () => {
+    expect(comTexto(/await gerarLinkDoServidor\(/)).toEqual(Object.keys(QUEM_GERA).sort());
   });
 });

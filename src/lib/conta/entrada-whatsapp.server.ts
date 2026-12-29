@@ -6,6 +6,7 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { montarTexto } from "@/lib/avisos/texto-de-aviso";
 import { AVISO_ENTRE_COM_EMAIL } from "@/lib/conta/email-verdadeiro";
 import { novoCodigo, resumoDoCodigo } from "@/lib/conta/codigo-com-segredo.server";
+import { gerarLinkDoServidor } from "@/lib/conta/link-do-servidor.server";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { sendEmail } from "@/lib/email/send.server";
 import { logger } from "@/lib/infra/logger";
@@ -173,21 +174,15 @@ async function abrirSessaoDoWhatsapp(phone: string, email: string): Promise<Entr
     }
   }
 
-  const { data: link, error: linkErr } = await supabaseAdmin.auth.admin.generateLink({
-    type: "magiclink",
-    email,
-  });
-  if (linkErr || !link?.properties?.hashed_token) {
-    logger.error("[otp] generateLink falhou", linkErr);
-    return SEM_SESSAO;
-  }
+  const link = await gerarLinkDoServidor(supabaseAdmin, email);
+  if (!link) return SEM_SESSAO;
 
   // O código provou o número: grava a prova e liga a ficha ANTES de existir
   // sessão (na 1ª vez, o que outra pessoa tenha deixado na conta cai). Sem
   // isso ter dado certo, não há sessão.
   const { data: prova, error: erroProva } = await supabaseAdmin.rpc(
     "brizu_confirmar_telefone_whatsapp",
-    { _user_id: link.user.id, _fone: phone },
+    { _user_id: link.conta, _fone: phone },
   );
   // ganhou o papel no meio deste login
   if (prova === "conta_com_papel") return RECUSA_DE_QUEM_ADMINISTRA;
@@ -196,8 +191,8 @@ async function abrirSessaoDoWhatsapp(phone: string, email: string): Promise<Entr
     return SEM_SESSAO;
   }
 
-  // Troca o hashed_token por uma sessão server-side e devolve apenas os tokens
-  // ao cliente — nada de email interno nem hashed_token reutilizável.
+  // Troca o link por uma sessão no servidor e devolve apenas os tokens ao
+  // cliente: nada de e-mail interno nem de link reutilizável.
   const { createClient } = await import("@supabase/supabase-js");
   const anon = createClient(
     lerAmbiente("SUPABASE_URL")!,
@@ -208,7 +203,7 @@ async function abrirSessaoDoWhatsapp(phone: string, email: string): Promise<Entr
   );
   const { data: session, error: vErr } = await anon.auth.verifyOtp({
     type: "magiclink",
-    token_hash: link.properties.hashed_token,
+    token_hash: link.token,
   });
   if (vErr || !session?.session) {
     logger.error("[otp] verifyOtp server falhou", vErr);
@@ -218,6 +213,6 @@ async function abrirSessaoDoWhatsapp(phone: string, email: string): Promise<Entr
     ok: true,
     access_token: session.session.access_token,
     refresh_token: session.session.refresh_token,
-    conta: link.user.id,
+    conta: link.conta,
   };
 }

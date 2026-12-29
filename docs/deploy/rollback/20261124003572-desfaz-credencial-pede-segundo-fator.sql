@@ -2,7 +2,7 @@
 -- e o fim do resgate voltam a valer pela conta por alguns minutos. Volte o aplicativo antes: o novo chama brizu_liberar_credencial.
 -- Quem estava no meio de uma troca de telefone pede o código de novo: a liberação aberta não volta para a conta inteira.
 -- O app também precisa voltar por causa do envio do SMS, que pergunta a brizu_sms_da_troca: sem ela, nenhum SMS sai.
--- Antes da volta das 20261124003538, 20261124003513, 20261124003497 e 20261124003453.
+-- Depois da volta da 20261124003577 e antes da volta das 20261124003538, 20261124003513, 20261124003497 e 20261124003453.
 BEGIN;
 
 SET LOCAL lock_timeout = '10s';
