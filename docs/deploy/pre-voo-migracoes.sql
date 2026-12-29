@@ -1749,6 +1749,6 @@ select case when has_table_privilege(current_user, 'auth.users', 'TRIGGER') and 
 --      pela tela do blog. A conta é pelo caminho do Storage: imagem do próprio site com endereço completo também entra.
 select count(*) as artigos_com_imagem_de_fora
   from public.blog_posts
- where coalesce(cover_url, '') ~ '^https?://(?!.*/storage/v1/)'
-    or coalesce(og_image_url, '') ~ '^https?://(?!.*/storage/v1/)'
-    or content_md ~ '!\[[^]]*\]\(\s*<?https?://(?![^) ]*/storage/v1/)';
+ where coalesce(cover_url, '') ~ '^(https?:)?//(?!.*/storage/v1/)'
+    or coalesce(og_image_url, '') ~ '^(https?:)?//(?!.*/storage/v1/)'
+    or content_md ~ '!\[[^]]*\]\(\s*<?(https?:)?//(?![^) ]*/storage/v1/)';

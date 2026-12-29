@@ -1,12 +1,13 @@
 /** Item 1.318: um só caminho para publicar (a função do banco), e a capa tem de ser nossa, como a tela exige. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ rpc: vi.fn(), capa: vi.fn(), agendados: vi.fn() }));
+const m = vi.hoisted(() => ({ rpc: vi.fn(), capa: vi.fn(), agendados: vi.fn(), marca: vi.fn() }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     rpc: m.rpc,
     from: () => ({
+      update: (linha: unknown) => ({ eq: () => ({ neq: () => m.marca(linha) }) }),
       select: () => ({
         eq: (coluna: string) =>
           coluna === "id"
@@ -18,7 +19,11 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 
-import { instanteDoDia, primeiroDiaPossivel } from "@/lib/conteudo/agendamento-do-post";
+import {
+  horaQueARotinaCumpre,
+  instanteDoDia,
+  primeiroDiaPossivel,
+} from "@/lib/conteudo/agendamento-do-post";
 import { publishScheduledPosts } from "@/lib/conteudo/blog.server";
 import { publicarNoBanco } from "@/lib/conteudo/publicar-post.server";
 import { avisoDoQueFalta, motivoDaFalha } from "@/lib/conteudo/texto-do-post";
@@ -29,6 +34,7 @@ beforeEach(() => {
   m.rpc.mockReset().mockResolvedValue(publicou);
   m.capa.mockReset().mockResolvedValue({ data: { cover_url: "/capa.webp" }, error: null });
   m.agendados.mockReset();
+  m.marca.mockReset().mockResolvedValue({ error: null });
 });
 
 describe("publicar artigo", () => {
@@ -39,6 +45,13 @@ describe("publicar artigo", () => {
     });
     expect(await publicarNoBanco("p1")).toEqual(["BLOG_IMAGE_PROVIDER_REQUIRED"]);
     expect(m.rpc).not.toHaveBeenCalled();
+    expect(m.marca).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: "failed",
+        scheduled_for: null,
+        failure_reason: "quality_gate:BLOG_IMAGE_PROVIDER_REQUIRED",
+      }),
+    );
   });
 
   it("os agendados saem pela função do banco, e só o que saiu é contado", async () => {
@@ -88,5 +101,17 @@ describe("publicar artigo", () => {
     expect(primeiroDiaPossivel(Date.parse("2027-03-10T10:58:00Z"))).toBe("2027-03-10");
     expect(primeiroDiaPossivel(Date.parse("2027-03-10T11:00:00Z"))).toBe("2027-03-11");
     expect(primeiroDiaPossivel(Date.parse("2027-03-11T02:00:00Z"))).toBe("2027-03-11");
+  });
+
+  it("a lista dos agendados que não veio é erro, não é zero publicado", async () => {
+    m.agendados.mockResolvedValue({ data: null, error: { message: "rede" } });
+    await expect(publishScheduledPosts()).rejects.toThrow("scheduled_read_failed");
+  });
+
+  it("pela API, só se agenda para a hora em que a rotina passa", () => {
+    const agora = Date.parse("2027-03-10T12:00:00Z");
+    expect(horaQueARotinaCumpre("2027-03-12T11:00:00.000Z", agora)).toBe(true);
+    expect(horaQueARotinaCumpre("2027-03-12T18:00:00.000Z", agora)).toBe(false);
+    expect(horaQueARotinaCumpre("2027-03-10T09:00:00.000Z", agora)).toBe(true);
   });
 });

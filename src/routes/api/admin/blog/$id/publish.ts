@@ -11,6 +11,7 @@ import {
   withApiError,
   withIdempotency,
 } from "@/lib/conta/auth-api.server";
+import { horaQueARotinaCumpre } from "@/lib/conteudo/agendamento-do-post";
 
 export const Route = createFileRoute("/api/admin/blog/$id/publish")({
   server: {
@@ -29,6 +30,18 @@ export const Route = createFileRoute("/api/admin/blog/$id/publish")({
         if (!parsed.success) {
           return Response.json(
             { ok: false, error: { code: "BAD_REQUEST", message: "invalid_publish_at" } },
+            { status: 400 },
+          );
+        }
+
+        // agendar é por dia: quem publica é a rotina das 8h, e outra hora atrasaria o artigo até o dia seguinte
+        const quando = parsed.data.publish_at;
+        if (quando && !horaQueARotinaCumpre(quando)) {
+          return Response.json(
+            {
+              ok: false,
+              error: { code: "BAD_REQUEST", message: "publish_at_must_be_8h_brasilia" },
+            },
             { status: 400 },
           );
         }

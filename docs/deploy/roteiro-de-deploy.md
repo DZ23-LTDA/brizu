@@ -5947,6 +5947,8 @@ O que a troca faz com cada data e hora do banco:
 
 - **O que muda:** a sessão da plataforma deixa de criar e editar artigo direto no banco: o app confere as imagens (capa, de
   compartilhar e do texto) e publica pela função do banco. Apagar continua igual. Nenhum dado muda.
+- **Texto de IA:** a geração por IA e a Sofia passam a criar rascunho; quem publica é uma pessoa da plataforma.
+- **Agendado:** sai pela rotina `brizu-blog`, uma vez por dia às 11:00 UTC (8h em Brasília).
 - **Antes:** o passo 318 do `pre-voo-migracoes.sql` conta os artigos com imagem de outro endereço; eles continuam como estão.
 - **Ordem:** migração e app juntos. Com o app antigo e o banco novo, criar e editar pela tela falha.
 - **Depois da migração:** o passo 318 do `pos-voo-migracoes.sql` responde "ok". Não muda a ACL das funções.

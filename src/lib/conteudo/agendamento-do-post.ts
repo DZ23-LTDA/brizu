@@ -29,3 +29,11 @@ export function primeiroDiaPossivel(agora: number = Date.now()): string {
   const hoje = diaEmBrasilia(new Date(agora));
   return aindaDaParaAgendar(hoje, agora) ? hoje : addLocalDays(hoje, 1);
 }
+
+/** Passado ou agora publica na hora; no futuro, só o instante em que a rotina de um dia passa. */
+export function horaQueARotinaCumpre(quando: string, agora: number = Date.now()): boolean {
+  const instante = Date.parse(quando);
+  return (
+    instante <= agora + FOLGA_MS || instante === instanteDoDia(diaEmBrasilia(new Date(instante)))
+  );
+}

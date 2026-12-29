@@ -31,6 +31,7 @@ const EXCECOES: Record<Regra, Record<string, string>> = {
     "components/blog/blog-post-card.tsx": "blog da plataforma",
     "routes/blog.$slug.tsx": "blog da plataforma",
     "lib/conteudo/blog.server.ts": "blog da plataforma",
+    "lib/conteudo/agendamento-do-post.ts": "blog da plataforma; a rotina das 8h é de Brasília",
     "components/shop/shop-reviews.tsx": "data de publicação das avaliações, pública",
     "lib/conta/pedido-do-numero.ts": "espera da conta de WhatsApp, sem loja; o texto diz o fuso",
     "components/conta/faixa-de-resgate.tsx": "recuperação de conta, sem loja; a tela diz o fuso",

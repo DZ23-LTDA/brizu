@@ -769,13 +769,15 @@ export async function getGenerationStatus(): Promise<BlogGenerationStatus> {
 
 /** Scheduler: publica posts com scheduled_for vencido (idempotente). */
 export async function publishScheduledPosts(): Promise<number> {
-  const { data } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("blog_posts")
     .select("id")
     .eq("status", "scheduled")
     .not("scheduled_for", "is", null)
     .lte("scheduled_for", new Date().toISOString())
     .limit(20);
+  // sem a lista não há "nada vencido": a rotina responde erro, e amanhã tenta de novo
+  if (error) throw new Error(`scheduled_read_failed:${error.message}`);
   let published = 0;
   for (const row of (data ?? []) as Array<{ id: string }>) {
     try {
