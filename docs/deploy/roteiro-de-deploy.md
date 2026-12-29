@@ -5768,6 +5768,39 @@ Depende da 003436. Nada muda para quem não ligar a regra.
   `\copy private.brizu_registro_da_ficha to 'registro-3467.csv' csv header`.
   Depois, regere a ACL do corte.
 
+### 1.323 A conta que muda de mãos fica fechada por 30 segundos (migração 003593)
+
+Depende da 003572 e da 003577. A 003572 já fechava os 30 segundos depois do primeiro e-mail e do fim do resgate, lendo a liberação
+`'email'` usada. Faltavam dois caminhos que também tiram o segundo fator e zeram a senha na mesma transação, sem gravar liberação `'email'`:
+a **saída do segundo fator em 7 dias** (`brizu_concluir_saida_do_segundo_fator`) e o **desarme** da conta, quando o dono verdadeiro do
+e-mail ou do número prova a posse (`brizu_cadastro_desarmar_conta`). Nos dois, logo depois, a conta não tinha fator e a senha estava vazia:
+um pedido do Auth já em andamento (segurando a linha de `auth.users` na trava) caía logo após e gravava a senha do invasor, justo quando a
+pessoa legítima recuperava a conta. **Classificado ALTO.**
+
+- **A marca:** as duas rotinas gravam `private.brizu_conta_mudou_de_maos` (conta, instante do relógio, transação) na mesma transação, depois
+  de zerar a senha. `brizu_acabou_de_concluir` passou a olhar também essa marca, então as cinco portas (`exige_liberacao`,
+  `exige_liberacao_do_login`, `exige_liberacao_do_fator`, `telefone_pede_liberacao`, `liberar_credencial`) seguem consultando um lugar só. A
+  marca é separada da liberação `'email'` de propósito, para não misturar o histórico.
+- **Prazo:** 30 segundos, o mesmo da 003572 — três vezes o máximo de um pedido no Auth (`GOTRUE_API_MAX_REQUEST_DURATION`, 10 s de fábrica
+  na 2.197). Se esse máximo subir, aumente o prazo em `brizu_acabou_de_concluir` antes.
+- **A pessoa legítima não fica presa:** depois da saída, a sessão dela (que a saída preserva) define a senha pela recuperação. Nos 30 s a
+  tela recebe a situação `aguarde` de `brizu_liberar_credencial` (já tratada desde a 003572) e tenta de novo passada a janela, sem erro cru.
+  No desarme, as sessões caem e a pessoa entra de novo: o prazo não prende sessão nenhuma.
+- **Chamadores do desarme** (`brizu_cadastro_desarmar_conta`), todos quando o dono verdadeiro prova a posse; em todos a janela se fecha
+  igual, e nenhum prende o dono (ele não troca credencial no meio da prova):
+  - `brizu_cadastro_prova_de_envio` (002130): o dono prova o e-mail do cadastro;
+  - `brizu_prova_do_telefone_da_conta` (002440) e `brizu_whatsapp_prova_o_telefone` (002870): o dono prova o número;
+  - `brizu_pendencias_f23` (002930): correção de cadastro da F23;
+  - `brizu_papel_so_com_email_verdadeiro` (003377): o e-mail verdadeiro desarma a conta que tinha papel.
+- **LGPD:** a marca é estado efêmero de segurança (não dado pessoal), como `brizu_liberacoes`. Não entra em `lgpd_decisao_por_tabela` (que é
+  por `client_id`). Some pela cascata na exclusão da conta e pela limpeza de um dia (`brizu_descartar_vencidos`). É fechada a todos os papéis.
+- **Ordem:** a migração ANTES do app. Entre uma e outra, nenhum dado muda de comportamento visível; a trava só recusa troca de credencial
+  nos 30 s após a saída ou o desarme.
+- **Depois:** o passo 323 do pós-voo tem de dar "ok".
+- **ACL do corte:** `scripts/cutover/reconciliar-acl-funcoes.sql` regerado (a função nova `brizu_marcar_troca_de_maos`).
+- **Voltar atrás:** primeiro o app (se houver), depois `docs/deploy/rollback/20261124003593-desfaz-conta-mudou-de-maos.sql`. Depois dele, a
+  janela de 30 s volta a existir nesses dois casos.
+
 ### 1.209 Comunicado da plataforma (migração 003469)
 
 A super administração, com segundo fator, avisa os estabelecimentos em `/platform/comunicados`.

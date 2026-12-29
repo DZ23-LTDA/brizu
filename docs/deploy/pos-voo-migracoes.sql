@@ -3750,3 +3750,20 @@ begin
   end if;
   raise notice 'ok: artigo do blog só pelo servidor';
 end $$;
+
+-- 323) TRAVA: a conta que muda de mãos fica fechada por 30 s (20261124003593, roteiro item 1.323).
+--      Dá ERRO se a marca sumir, se a trava não a ler, ou se a saída e o desarme não a gravarem.
+do $$
+begin
+  if to_regclass('private.brizu_conta_mudou_de_maos') is null then
+    raise exception 'BLOQUEADOR 1.323: a tabela da marca conta_mudou_de_maos não existe';
+  end if;
+  if pg_get_functiondef('private.brizu_acabou_de_concluir(uuid)'::regprocedure) not like '%brizu_conta_mudou_de_maos%' then
+    raise exception 'BLOQUEADOR 1.323: brizu_acabou_de_concluir não lê a marca';
+  end if;
+  if pg_get_functiondef('public.brizu_concluir_saida_do_segundo_fator(uuid,uuid)'::regprocedure) not like '%brizu_marcar_troca_de_maos%'
+     or pg_get_functiondef('private.brizu_cadastro_desarmar_conta(uuid)'::regprocedure) not like '%brizu_marcar_troca_de_maos%' then
+    raise exception 'BLOQUEADOR 1.323: a saída do segundo fator ou o desarme não gravam a marca';
+  end if;
+  raise notice 'ok: a conta que muda de mãos fica fechada por 30 s';
+end $$;

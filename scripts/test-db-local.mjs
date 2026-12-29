@@ -467,6 +467,8 @@ const USUARIO = new Map([
   ["tests/sql/segundo-fator-na-credencial.sql", "supabase_admin"],
   // sessao-nascida-do-email: grava como o Auth (supabase_auth_admin) (20261124003577)
   ["tests/sql/sessao-nascida-do-email.sql", "supabase_admin"],
+  // conta-mudou-de-maos: a saída do segundo fator e o desarme fecham a conta por 30 s (20261124003593); grava como o Auth
+  ["tests/sql/conta-mudou-de-maos.sql", "supabase_admin"],
 
   // clube-com-beneficios: incluir, receber, usar e encerrar o clube, por papel (20261124003486), via authenticator
   ["tests/sql/clube-com-beneficios.sql", "supabase_admin"],
