@@ -100,10 +100,15 @@ SELECT pg_temp.must_fail(
     VALUES ('d223a028-0000-4000-8000-000000000011', 'REC-NO', 'percent', 10)$$,
   '42501'
 );
+-- a observação sai pela visão (20261124003514), nunca pela tabela
+SELECT pg_temp.must_fail(
+  $$SELECT notes FROM public.barber_waiting_list$$,
+  '42501'
+);
 SELECT 'BARBER_RBAC_CHECK=' || jsonb_build_object(
   'name', 'reception_only_operates_waiting_list',
   'confirmed', EXISTS (
-    SELECT 1 FROM public.barber_waiting_list
+    SELECT 1 FROM public.fila_de_espera
      WHERE shop_id = 'd223a028-0000-4000-8000-000000000011'
        AND notes = 'Recepção confirmou a fila'
   )
