@@ -86,9 +86,9 @@ function Marca({
 }) {
   const id = useId();
   return (
-    <div className="flex items-start gap-2">
+    <div className="flex min-h-11 items-center gap-3">
       <Checkbox id={id} checked={marcado} onCheckedChange={(v) => onMudar(v === true)} />
-      <Label htmlFor={id} className="font-normal leading-snug">
+      <Label htmlFor={id} className="flex min-h-11 items-center font-normal leading-snug">
         {children}
       </Label>
     </div>

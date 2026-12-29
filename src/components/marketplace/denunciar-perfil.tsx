@@ -189,7 +189,7 @@ export function DenunciarPerfil({ slug, nome }: { slug: string; nome: string }) 
               </p>
             </div>
             {temContato ? (
-              <div className="flex items-start gap-3">
+              <div className="flex min-h-11 items-center gap-3">
                 <Checkbox
                   ref={caixaAceite}
                   id={`${id}-consentimento`}
@@ -197,9 +197,11 @@ export function DenunciarPerfil({ slug, nome }: { slug: string; nome: string }) 
                   onCheckedChange={(v) => setConsentimento(v === true)}
                   aria-invalid={campoComErro === "consentimento"}
                   aria-describedby={campoComErro === "consentimento" ? `${id}-erro` : undefined}
-                  className="mt-0.5"
                 />
-                <Label htmlFor={`${id}-consentimento`} className="font-normal leading-snug">
+                <Label
+                  htmlFor={`${id}-consentimento`}
+                  className="flex min-h-11 items-center font-normal leading-snug"
+                >
                   Autorizo o Brizu a usar este contato só para falar sobre esta denúncia.
                 </Label>
               </div>

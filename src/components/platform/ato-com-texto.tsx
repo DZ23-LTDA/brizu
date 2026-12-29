@@ -72,14 +72,16 @@ function Formulario({ pedido, fechar }: { pedido: PedidoDeAto; fechar: () => voi
         {pedido.minimo > 0 ? `Obrigatório: pelo menos ${pedido.minimo} caracteres.` : "Opcional."}
       </p>
       {pedido.bloqueioInicial !== undefined ? (
-        <div className="flex items-start gap-3">
+        <div className="flex min-h-11 items-center gap-3">
           <Checkbox
             id={`${id}-bloquear`}
             checked={bloquear}
             onCheckedChange={(v) => setBloquear(v === true)}
-            className="mt-0.5"
           />
-          <Label htmlFor={`${id}-bloquear`} className="font-normal leading-snug">
+          <Label
+            htmlFor={`${id}-bloquear`}
+            className="flex min-h-11 items-center font-normal leading-snug"
+          >
             Também parar de receber agendamento novo pelo site. O que já está marcado continua.
           </Label>
         </div>
