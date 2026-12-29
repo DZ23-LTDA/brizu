@@ -19,11 +19,8 @@ import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { logger } from "@/lib/infra/logger";
 import { LOGIN_RECENTE_SEGUNDOS, ultimoLogin } from "@/lib/conta/login-recente";
 import { liberarPeloNumero } from "@/lib/conta/pedido-do-numero.server";
-import {
-  avisarSobreExclusao,
-  pedidosDeExclusao,
-  tabela,
-} from "@/lib/plataforma/exclusao-de-conta.server";
+import { adiantarAvisosDeExclusao } from "@/lib/plataforma/avisos-de-exclusao.server";
+import { pedidosDeExclusao, tabela } from "@/lib/plataforma/exclusao-de-conta.server";
 import {
   cancelarLimpezaDeFotos,
   limparFotosPendentes,
@@ -159,10 +156,9 @@ export const excluirMinhaConta = createServerFn({ method: "POST" })
     }
 
     const resultado = await excluirOuRegistrar(userId, email, data.motivo, data.aparelho);
-    // recusa (suporte na conta, aparelho a confirmar) não é pedido: nada a avisar
+    // recusa (suporte na conta, aparelho a confirmar) não é pedido: não há aviso a adiantar
     if (resultado.resultado === "excluida" || resultado.resultado === "pendente") {
-      const aviso = resultado.resultado === "excluida" ? "concluida" : "recebido";
-      await avisarSobreExclusao(email, aviso);
+      await adiantarAvisosDeExclusao();
     }
     return resultado;
   });

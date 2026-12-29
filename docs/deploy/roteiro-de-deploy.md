@@ -5907,3 +5907,22 @@ existe. É apagado na anonimização. A Sofia não o lê.
 - **ACL do corte:** muda (uma função nova, só `service_role`).
 - **Voltar atrás:** volte o app ANTES; depois `docs/deploy/rollback/20261124003405-desfaz-observacao-do-cliente.sql`, que
   apaga as observações já escritas.
+
+### 1.261 Aviso de exclusão de conta com nova tentativa (migração 003522)
+
+Quem pede a exclusão da conta, ou tem a conta excluída, recebe o e-mail mesmo se o envio falhar na primeira vez. É também
+o aviso de segurança para quem não fez o pedido. Só sai para endereço confirmado da conta. São 6 tentativas em até 23
+horas; quando nenhuma dá certo, a tela Exclusões da plataforma mostra, por 30 dias, que o aviso não foi entregue.
+
+- **Tratamento e guarda:** apagar. A fila guarda só o endereço, apagado ao enviar, desistir, cancelar ou concluir o
+  pedido. O aviso de "conta excluída" guarda o endereço de quem já saiu por até um dia e meio; passado o limite de 36
+  horas, a rotina `brizu-descarte-do-que-venceu` apaga a linha, mesmo com o envio parado. A tabela não está em
+  `private.lgpd_decisao_por_tabela` porque não chega à ficha.
+
+- **Ordem:** depois da 002010, da 002850 e da 003382; antes do app novo.
+- **Rotina:** `select public.brizu_agendar_avisos_de_exclusao();` tem de devolver true.
+- **Depois:** o passo 201 do pós-voo tem de dar "ok".
+- **ACL do corte:** muda (quatro funções novas, só `service_role`).
+- **Voltar atrás:** volte o app ANTES; depois `docs/deploy/rollback/20261124003522-desfaz-avisos-de-exclusao.sql`. Os
+  avisos ainda na fila são descartados, para nenhum endereço ficar guardado fora da regra de descarte: avise à mão,
+  pelo e-mail da tela Exclusões, quem tem pedido aberto.

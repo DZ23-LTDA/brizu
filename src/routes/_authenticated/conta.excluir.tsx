@@ -16,7 +16,7 @@ import {
 } from "@/lib/plataforma/exclusao-de-conta.functions";
 import { AcessosDoSuporte } from "@/components/conta/acessos-do-suporte";
 import { useAuth } from "@/hooks/use-auth";
-import { recebeEmail } from "@/lib/conta/email-verdadeiro";
+import { temEmailVerdadeiro } from "@/lib/conta/email-verdadeiro";
 import { AntesDeExcluir } from "@/components/conta/antes-de-excluir";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -194,9 +194,9 @@ function ExcluirContaPage() {
             Até lá a conta segue ativa.
           </p>
           <p className="text-sm text-muted-foreground">
-            {recebeEmail(user?.email)
+            {temEmailVerdadeiro(user)
               ? "Mandamos um aviso por e-mail no recebimento e na conclusão. Se não chegar, o pedido continua valendo e aparece nesta tela."
-              : "Sua conta não tem e-mail: esta tela é a confirmação do pedido."}
+              : "Sua conta não tem e-mail confirmado: esta tela é a confirmação do pedido."}
           </p>
           <Button
             variant="outline"

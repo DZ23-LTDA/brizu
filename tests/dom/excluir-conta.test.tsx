@@ -16,6 +16,7 @@ const m = vi.hoisted(() => ({
   pacotes: [] as object[],
   contas: [] as object[],
   desistir: vi.fn(),
+  confirmado: null as string | null,
 }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (o: object) => o,
@@ -26,7 +27,9 @@ vi.mock("@/components/conta/acessos-do-suporte", () => ({ AcessosDoSuporte: () =
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const usuario = { id: "u1" };
 vi.mock("@/hooks/use-auth", () => ({
-  useAuth: () => ({ user: Object.assign(usuario, { email: m.email }) }),
+  useAuth: () => ({
+    user: Object.assign(usuario, { email: m.email, email_confirmed_at: m.confirmado }),
+  }),
 }));
 vi.mock("@/hooks/use-proximos-agendamentos", () => ({
   useProximosAgendamentos: () => m.horarios,
@@ -59,6 +62,7 @@ const Tela = (Route as unknown as { component: () => React.ReactElement }).compo
 describe("Excluir minha conta", () => {
   beforeEach(() => {
     m.email = "pessoa@exemplo.com.br";
+    m.confirmado = "2026-01-01T00:00:00Z";
     m.pendente = false;
     m.horarios.rows = [];
     m.horarios.erro = false;
@@ -121,5 +125,16 @@ describe("Excluir minha conta", () => {
     m.email = "wa_5561900000000@dz23.local";
     render(<Tela />);
     expect(await screen.findByText(/esta tela é a confirmação do pedido/)).toBeTruthy();
+  });
+
+  it("só promete o aviso por e-mail a quem tem endereço confirmado", async () => {
+    m.pendente = true;
+    render(<Tela />);
+    expect(await screen.findByText(/Mandamos um aviso por e-mail/)).toBeTruthy();
+    cleanup();
+    m.confirmado = null;
+    render(<Tela />);
+    expect(await screen.findByText(/não tem e-mail confirmado/)).toBeTruthy();
+    expect(screen.queryByText(/Mandamos um aviso por e-mail/)).toBeNull();
   });
 });

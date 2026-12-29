@@ -9,7 +9,10 @@
 #      a exclusão ESPERA e, depois que o vínculo confirma, recusa ("vinculo");
 #      o usuário e o pedido pendente ficam;
 #   3) exclusão em andamento (chega antes) e vínculo gravado no meio: o vínculo
-#      ESPERA e é recusado (CONTA_SEM_EMAIL_CONFIRMADO, 20261124003377); não sobra membro órfão.
+#      ESPERA e é recusado (CONTA_SEM_EMAIL_CONFIRMADO, 20261124003377); não sobra membro órfão;
+#   4) conclusão antes, desistência no meio: a desistência ESPERA e não altera nada; a conta sai e o pedido
+#      fica concluído;
+#   5) desistência antes, conclusão no meio: a conclusão ESPERA, responde "cancelada" e não apaga a conta.
 # As transações concorrentes ficam abertas por um PORTEIRO (lock consultivo de
 # outra sessão), sem tempo fixo; um TRINCO impede duas execuções ao mesmo tempo;
 # cada conexão de fundo leva application_name único; a limpeza é conferida e
@@ -29,9 +32,13 @@ DONO=00000000-0000-4000-8000-0000000ec000
 U1=00000000-0000-4000-8000-0000000ec001
 U2=00000000-0000-4000-8000-0000000ec002
 U3=00000000-0000-4000-8000-0000000ec003
+U4=00000000-0000-4000-8000-0000000ec004
+U5=00000000-0000-4000-8000-0000000ec005
 P1=00000000-0000-4000-8000-0000000ec101
 P2=00000000-0000-4000-8000-0000000ec102
 P3=00000000-0000-4000-8000-0000000ec103
+P4=00000000-0000-4000-8000-0000000ec104
+P5=00000000-0000-4000-8000-0000000ec105
 SLUG=exc-corrida-teste
 TMP=$(mktemp -d)
 DA_VEZ=0
@@ -42,8 +49,8 @@ fundo() {
     | docker exec -i ${PGSEG:-} -e "PGAPPNAME=$RUN-$1" $CT $PSQL
 }
 
-USUARIOS="'$DONO','$U1','$U2','$U3'"
-PEDIDOS="'$P1','$P2','$P3'"
+USUARIOS="'$DONO','$U1','$U2','$U3','$U4','$U5'"
+PEDIDOS="'$P1','$P2','$P3','$P4','$P5'"
 
 # ── limpeza por MARCADOR (R15): sobras de execuções mortas desta prova ──────────
 # marcador: os ids fixos desta prova (só se forem mesmo dela: o e-mail exato
@@ -70,12 +77,12 @@ apagar_sobras() {
     and coalesce(email, '') <> 'exc-' || right(id::text, 4) || '@teste.invalid'")
   [ "$ALHEIOS" = "0" ] || { echo "AVISO: há usuário com id desta prova que não é dela; nada apagado"; return 1; }
   # pedidos de id fixo: só os desta prova. Sempre do usuário fixo da prova; ou
-  # pendente como ela cria (motivo 'corrida', e-mail exc-1..3) ou já concluído
-  # e anonimizado pelo processamento (e-mail e motivo vazios)
+  # pendente como ela cria (motivo 'corrida', e-mail exc-1..5) ou já concluído
+  # ou cancelado e anonimizado (e-mail e motivo vazios)
   PEDIDOS_ALHEIOS=$($DB -c "select count(*) from public.account_deletion_requests where id in ($PEDIDOS)
     and not (user_id in ($USUARIOS) and (
-          (coalesce(motivo, '') = 'corrida' and coalesce(email, '') ~ '^exc-[1-3]@teste\\.invalid\$')
-       or (status = 'concluida' and coalesce(email, '') = '' and coalesce(motivo, '') = '')))")
+          (coalesce(motivo, '') = 'corrida' and coalesce(email, '') ~ '^exc-[1-5]@teste\\.invalid\$')
+       or (status in ('concluida', 'cancelada') and coalesce(email, '') = '' and coalesce(motivo, '') = '')))")
   [ "$PEDIDOS_ALHEIOS" = "0" ] || { echo "AVISO: há pedido com id desta prova que não é dela; nada apagado"; return 1; }
   # a auditoria por último: tirar alguém da equipe também a grava (20261124003515)
   apagar_e_conferir "delete from public.account_deletion_requests where id in ($PEDIDOS);
@@ -174,7 +181,7 @@ apagar_sobras || { echo "FALHOU: não consegui limpar as sobras de execução an
 registro_esquecer_mortas "$PFX" || { echo "FALHOU: não consegui esquecer as execuções mortas no registro"; exit 1; }
 DA_VEZ=1
 
-# dona com uma loja (para o vínculo de equipe) e três clientes com pedido pendente
+# dona com uma loja (para o vínculo de equipe) e cinco clientes com pedido pendente
 $DB >/dev/null <<SQL
 INSERT INTO auth.users (id, instance_id, aud, role, email, email_confirmed_at, created_at, updated_at)
 SELECT u, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
@@ -187,7 +194,9 @@ RESET ROLE;
 INSERT INTO public.account_deletion_requests (id, user_id, tipo, status, email, motivo)
 VALUES ('$P1', '$U1', 'pendente', 'pendente', 'exc-1@teste.invalid', 'corrida'),
        ('$P2', '$U2', 'pendente', 'pendente', 'exc-2@teste.invalid', 'corrida'),
-       ('$P3', '$U3', 'pendente', 'pendente', 'exc-3@teste.invalid', 'corrida');
+       ('$P3', '$U3', 'pendente', 'pendente', 'exc-3@teste.invalid', 'corrida'),
+       ('$P4', '$U4', 'pendente', 'pendente', 'exc-4@teste.invalid', 'corrida'),
+       ('$P5', '$U5', 'pendente', 'pendente', 'exc-5@teste.invalid', 'corrida');
 SQL
 LOJA=$($DB -c "select id from public.shops where slug='$SLUG' and owner_id='$DONO'")
 echo "$LOJA" | grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' \
@@ -282,5 +291,47 @@ R=$(um "select (select count(*) from auth.users where id='$U3') || '|' ||
           (select status from public.account_deletion_requests where id='$P3') || '|' ||
           (select count(*) from public.shop_members where user_id='$U3')")
 [ "$R" = "0|concluida|0" ] || { echo "FALHOU 3c: usuário|pedido|vínculos = '$R' (esperado 0|concluida|0)"; exit 1; }
+
+# a escrita do botão "Desistir da exclusão" (desistirDaExclusao): só o pedido pendente da própria conta
+desistir() {
+  printf "UPDATE public.account_deletion_requests SET status='cancelada', desistencia='Desistência pela própria pessoa, no aplicativo.', email=NULL, motivo=NULL WHERE user_id='%s' AND status='pendente' RETURNING 'desistiu';" "$1"
+}
+estado_de() { # usuário pedido
+  um "select (select count(*) from auth.users where id='$1') || '|' ||
+          (select status from public.account_deletion_requests where id='$2')"
+}
+
+# ── 4) conclusão antes, desistência no meio: espera e não altera nada ────────
+porteiro_fecha
+printf 'BEGIN;\nSELECT public.concluir_pedido_de_exclusao(%s, %s, NULL);\n%s\nCOMMIT;\n' \
+  "'$P4'" "'$DONO'" "$ESPERA_PORTEIRO" | fundo a4 > "$TMP/a4" 2>&1 &
+PA=$!
+esperar_sessao a4 "$NO_PORTEIRO"
+{ desistir "$U4"; echo; } | fundo b4 > "$TMP/b4" 2>&1 &
+PB=$!
+esperar_sessao b4 "$NA_LINHA"
+porteiro_abre
+wait $PA || { echo "FALHOU 4a: a conclusão deu erro: $(cat "$TMP/a4")"; exit 1; }
+wait $PB || { echo "FALHOU 4b: a desistência deu erro: $(cat "$TMP/b4")"; exit 1; }
+[ "$(head -1 "$TMP/a4")" = "concluida" ] || { echo "FALHOU 4a: '$(cat "$TMP/a4")'"; exit 1; }
+if grep -q '^desistiu$' "$TMP/b4"; then echo "FALHOU 4b: desistiu de pedido já concluído"; exit 1; fi
+R=$(estado_de "$U4" "$P4")
+[ "$R" = "0|concluida" ] || { echo "FALHOU 4c: usuário|pedido = '$R' (esperado 0|concluida)"; exit 1; }
+
+# ── 5) desistência antes, conclusão no meio: espera, vê o cancelamento e não apaga ──
+porteiro_fecha
+printf 'BEGIN;\n%s\n%s\nCOMMIT;\n' "$(desistir "$U5")" "$ESPERA_PORTEIRO" | fundo a5 > "$TMP/a5" 2>&1 &
+PA=$!
+esperar_sessao a5 "$NO_PORTEIRO"
+printf "SELECT public.concluir_pedido_de_exclusao('%s', '%s', NULL);\n" "$P5" "$DONO" | fundo b5 > "$TMP/b5" 2>&1 &
+PB=$!
+esperar_sessao b5 "$NA_LINHA"
+porteiro_abre
+wait $PA || { echo "FALHOU 5a: a desistência deu erro: $(cat "$TMP/a5")"; exit 1; }
+wait $PB || { echo "FALHOU 5b: a conclusão deu erro: $(cat "$TMP/b5")"; exit 1; }
+grep -q '^desistiu$' "$TMP/a5" || { echo "FALHOU 5a: '$(cat "$TMP/a5")'"; exit 1; }
+[ "$(tail -1 "$TMP/b5")" = "cancelada" ] || { echo "FALHOU 5b: '$(tail -1 "$TMP/b5")'"; exit 1; }
+R=$(estado_de "$U5" "$P5")
+[ "$R" = "1|cancelada" ] || { echo "FALHOU 5c: usuário|pedido = '$R' (esperado 1|cancelada)"; exit 1; }
 
 OK=1

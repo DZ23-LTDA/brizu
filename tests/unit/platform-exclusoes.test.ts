@@ -31,6 +31,7 @@ const m = vi.hoisted(() => ({
   reservaOk: true,
   prorrogaOk: true,
   liberadas: [] as string[],
+  adiantados: 0,
 }));
 vi.mock("@/lib/conta/foto-de-perfil.server", () => ({
   registrarLimpezaDeFotos: async (id: string) => {
@@ -51,6 +52,12 @@ vi.mock("@/lib/conta/foto-de-perfil.server", () => ({
   },
   // a reserva ainda é desta operação na hora de apagar a conta?
   prorrogarFotos: async () => m.prorrogaOk,
+}));
+
+vi.mock("@/lib/plataforma/avisos-de-exclusao.server", () => ({
+  adiantarAvisosDeExclusao: async () => {
+    m.adiantados++;
+  },
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -89,6 +96,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({
 }));
 
 import {
+  platformAvisosNaoEntregues,
   platformCancelarPedidoDeExclusao,
   platformConcluirPedidoDeExclusao,
 } from "@/lib/plataforma/platform-exclusoes.functions";
@@ -338,5 +346,57 @@ describe("platform: pedidos de exclusão", () => {
 
   it("a confirmação ignora maiúsculas e espaços", async () => {
     await expect(concluir("  PESSOA@exemplo.com.br ")).resolves.toMatchObject({ mudou: true });
+  });
+});
+
+describe("avisos por e-mail que não chegaram", () => {
+  beforeEach(() => {
+    m.superAdmin = true;
+    m.adiantados = 0;
+    m.passos = [];
+    m.respostaRpc = "concluida";
+    m.respostaConferencia = undefined;
+    m.reservaOk = true;
+    m.registrarOk = true;
+    m.prorrogaOk = true;
+    montar();
+  });
+
+  const falhas = () =>
+    (platformAvisosNaoEntregues as unknown as Chamada)({ data: undefined, context: ctx });
+  const comFalhas = (data: unknown, erro: string | null = null) => {
+    m.sb = makeSupabaseMock(
+      {},
+      {
+        rpc: {
+          brizu_avisos_de_exclusao_falhos: () => {
+            if (erro) throw new Error(erro);
+            return data;
+          },
+        },
+      },
+    );
+  };
+
+  it("separa os pedidos pendentes sem aviso das exclusões já concluídas", async () => {
+    comFalhas([
+      { pedido_id: ID, tipo: "recebido" },
+      { pedido_id: OUTRO, tipo: "concluida" },
+    ]);
+    expect(await falhas()).toEqual({ pedidos: [ID], concluidas: 1 });
+  });
+
+  it("sem o papel a fila nem é lida", async () => {
+    m.superAdmin = false;
+    comFalhas([], "não era para ler");
+    await expect(falhas()).rejects.toThrow(/super_admin/);
+  });
+
+  it("concluir adianta a fila; o que não mudou não adianta", async () => {
+    await concluir();
+    expect(m.adiantados).toBe(1);
+    montar({ status: "cancelada" });
+    await concluir();
+    expect(m.adiantados).toBe(1);
   });
 });

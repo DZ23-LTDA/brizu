@@ -17333,6 +17333,7 @@ export type Database = {
         Returns: string
       }
       brizu_agendar_apagar_fora: { Args: never; Returns: boolean }
+      brizu_agendar_avisos_de_exclusao: { Args: never; Returns: boolean }
       brizu_agendar_com_pacote: {
         Args: {
           _client_id: string
@@ -18870,6 +18871,10 @@ export type Database = {
         Args: { _email: string; _payment_id: string };
         Returns: undefined;
       };
+      brizu_registrar_aviso_de_exclusao: {
+        Args: { _id: string; _resultado: string }
+        Returns: boolean
+      }
       brizu_registrar_envio_do_comprovante: {
         Args: { _id: string; _mensagem?: Json; _motivo?: string; _resultado: string };
         Returns: boolean;
@@ -18889,6 +18894,17 @@ export type Database = {
           limite: number
           prazo: string
           vencido: boolean
+        }[]
+      }
+      brizu_avisos_de_exclusao_a_enviar: {
+        Args: { _limite: number }
+        Returns: Json
+      }
+      brizu_avisos_de_exclusao_falhos: {
+        Args: never
+        Returns: {
+          pedido_id: string
+          tipo: string
         }[]
       }
       brizu_aviso_do_atendimento: {

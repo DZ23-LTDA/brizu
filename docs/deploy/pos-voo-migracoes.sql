@@ -3530,3 +3530,21 @@ select case
                and conrelid = 'public.brizu_historico_do_livro'::regclass) as regra
       from unnest(array['public.brizu_ver_desfazer_conclusao(uuid)', 'public.brizu_desfazer_conclusao(uuid, text)']) r
   ) passo279;
+
+-- 201) TRAVA: o aviso de exclusão entra na fila, a fila é fechada e o endereço tem prazo (20261124003522)
+select case
+         when gatilho and not aberta and prazo and rotinas then 'ok: aviso de exclusão com nova tentativa, fechado e com prazo'
+         else ('BLOQUEADOR aviso de exclusão: gatilho=' || gatilho || ', aberta=' || aberta || ', prazo=' || prazo || ', rotinas=' || rotinas)::int::text
+       end as resultado
+  from (
+    select exists (select 1 from pg_trigger
+                    where tgrelid = 'public.account_deletion_requests'::regclass and tgname = 'zz_brizu_aviso_de_exclusao'
+                      and tgenabled = 'O') as gatilho,
+           coalesce(has_table_privilege('anon', to_regclass('private.brizu_avisos_de_exclusao'), 'SELECT')
+             or has_table_privilege('authenticated', to_regclass('private.brizu_avisos_de_exclusao'), 'SELECT')
+             or has_table_privilege('service_role', to_regclass('private.brizu_avisos_de_exclusao'), 'SELECT'), true) as aberta,
+           (select prosrc like '%private.brizu_avisos_de_exclusao%' from pg_proc
+             where oid = 'private.brizu_descartar_vencidos(integer)'::regprocedure) as prazo,
+           coalesce(has_function_privilege('service_role', to_regprocedure('public.brizu_avisos_de_exclusao_a_enviar(integer)'), 'EXECUTE')
+             and not has_function_privilege('authenticated', to_regprocedure('public.brizu_avisos_de_exclusao_falhos()'), 'EXECUTE'), false) as rotinas
+  ) passo201;

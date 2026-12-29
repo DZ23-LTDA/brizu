@@ -17,7 +17,8 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 import type { OQueSegura, PagamentoPreso } from "@/lib/plataforma/o-que-segura-a-saida";
-import { avisarSobreExclusao, pedidosDeExclusao } from "@/lib/plataforma/exclusao-de-conta.server";
+import { adiantarAvisosDeExclusao } from "@/lib/plataforma/avisos-de-exclusao.server";
+import { pedidosDeExclusao } from "@/lib/plataforma/exclusao-de-conta.server";
 import {
   cancelarLimpezaDeFotos,
   limparFotosPendentes,
@@ -172,6 +173,20 @@ export const platformListarPedidosDeExclusao = createServerFn({ method: "POST" }
     });
   });
 
+/** E-mails que o banco desistiu de enviar nos últimos 30 dias (migração 20261124003522). */
+export const platformAvisosNaoEntregues = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ pedidos: string[]; concluidas: number }> => {
+    await assertSuperAdmin(context);
+    const { data, error } = await supabaseAdmin.rpc("brizu_avisos_de_exclusao_falhos");
+    if (error) throw new Error(error.message);
+    const falhos = data ?? [];
+    return {
+      pedidos: falhos.filter((f) => f.tipo === "recebido").map((f) => f.pedido_id),
+      concluidas: falhos.filter((f) => f.tipo === "concluida").length,
+    };
+  });
+
 /** Respostas de concluir_pedido_de_exclusao que impedem apagar a conta. */
 const IMPEDIMENTOS: Record<string, string> = {
   loja: "A conta ainda é dona de um estabelecimento: transfira o estabelecimento ou encerre-o antes de concluir.",
@@ -237,8 +252,7 @@ export const platformConcluirPedidoDeExclusao = createServerFn({ method: "POST" 
     }
     try {
       const feito = await concluirComFotos(rpc, args, pedido.user_id, reserva);
-      // o endereço foi lido antes: a conclusão o apaga do pedido
-      if (feito.mudou) await avisarSobreExclusao(pedido.email, "concluida");
+      if (feito.mudou) await adiantarAvisosDeExclusao();
       return feito;
     } finally {
       if (reserva) await liberarFotos(pedido.user_id, reserva);

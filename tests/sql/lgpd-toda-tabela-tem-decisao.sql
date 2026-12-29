@@ -100,6 +100,8 @@ INSERT INTO excecao (regra, tabela, colunas, tipo, prova, motivo) VALUES
   ('apagar', 'public.google_calendar_connections', '{google_email}', 'empresa', NULL, 'agenda que o profissional ligou; cai com o estabelecimento'),
   ('apagar', 'public.professional_calendar_tokens', '{email}', 'empresa', NULL, 'agenda que o profissional ligou; cai com o estabelecimento'),
   ('apagar', 'public.blog_posts', '{author_name}', 'empresa', NULL, 'assinatura de texto público da plataforma'),
+  -- fila do aviso de exclusão (003522): as colunas dela são conferidas em avisos-de-exclusao.sql
+  ('apagar', 'private.brizu_avisos_de_exclusao', '{email}', 'funcao', 'private.brizu_descartar_vencidos(integer)', 'sai ao enviar, desistir, cancelar ou concluir; com 35 horas, pela rotina'),
   -- prova que fica
   ('apagar', 'public.account_deletion_requests', '{email}', 'prova', NULL, 'concluir o pedido apaga o e-mail e o motivo'),
   ('apagar', 'private.brizu_termos_aceites', '{user_id}', 'so_id', NULL, 'prova do aceite dos termos: só ids, versão e data; o prazo de guarda é da dona e do advogado'),

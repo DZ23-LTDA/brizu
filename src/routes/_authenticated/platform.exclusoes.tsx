@@ -9,6 +9,7 @@ import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   DIAS_PARA_ALERTA,
+  platformAvisosNaoEntregues,
   platformCancelarPedidoDeExclusao,
   platformConcluirPedidoDeExclusao,
   platformListarPedidosDeExclusao,
@@ -69,6 +70,9 @@ function PlatformExclusoesPage() {
   const listar = useServerFn(platformListarPedidosDeExclusao);
   const concluir = useServerFn(platformConcluirPedidoDeExclusao);
   const cancelar = useServerFn(platformCancelarPedidoDeExclusao);
+  const lerFalhas = useServerFn(platformAvisosNaoEntregues);
+  // null: ainda não lido; "erro": não dá para afirmar que os avisos chegaram
+  const [falhas, setFalhas] = useState<Awaited<ReturnType<typeof lerFalhas>> | "erro" | null>(null);
   const [pedidos, setPedidos] = useState<PedidoDeExclusao[] | null>(null);
   const [emAndamento, setEmAndamento] = useState<string | null>(null);
   // erro de leitura é diferente de fila vazia: o prazo de 15 dias continua correndo
@@ -83,9 +87,18 @@ function PlatformExclusoesPage() {
     }
   }, [listar]);
 
+  const carregarFalhas = useCallback(async () => {
+    try {
+      setFalhas(await lerFalhas());
+    } catch {
+      setFalhas("erro");
+    }
+  }, [lerFalhas]);
+
   useEffect(() => {
     void carregar();
-  }, [carregar]);
+    void carregarFalhas();
+  }, [carregar, carregarFalhas]);
 
   async function agir(acao: Acao, { id, email, segura }: PedidoDeExclusao) {
     let referencia = "";
@@ -132,7 +145,7 @@ function PlatformExclusoesPage() {
       toast.error(mensagemDeErroParaTela(e));
     } finally {
       setEmAndamento(null);
-      await carregar();
+      await Promise.all([carregar(), carregarFalhas()]);
     }
   }
 
@@ -166,6 +179,17 @@ function PlatformExclusoesPage() {
         </p>
       </div>
 
+      {falhas === "erro" ? (
+        <p className="text-sm text-destructive" role="alert">
+          Não foi possível conferir se os avisos por e-mail foram entregues.
+        </p>
+      ) : falhas && falhas.concluidas > 0 ? (
+        <p className="text-sm text-destructive" role="alert">
+          Exclusões concluídas nos últimos 30 dias sem o e-mail de confirmação entregue:{" "}
+          {falhas.concluidas}.
+        </p>
+      ) : null}
+
       {erroLeitura ? (
         <Card className="space-y-3 p-6" role="alert">
           <p className="text-sm text-destructive">{erroLeitura}</p>
@@ -186,6 +210,11 @@ function PlatformExclusoesPage() {
                 <div className="text-xs text-muted-foreground">
                   conta {p.user_id} · {p.tipo} · pedido há {p.idade_dias} dia(s)
                 </div>
+                {falhas !== null && falhas !== "erro" && falhas.pedidos.includes(p.id) && (
+                  <div className="text-xs text-destructive">
+                    O aviso por e-mail não foi entregue.
+                  </div>
+                )}
               </div>
               {p.atrasado && (
                 <Badge variant="destructive">

@@ -14,6 +14,7 @@ vi.mock("@/lib/plataforma/platform-exclusoes.functions", () => ({
   platformListarPedidosDeExclusao: m.listar,
   platformConcluirPedidoDeExclusao: m.concluir,
   platformCancelarPedidoDeExclusao: m.cancelar,
+  platformAvisosNaoEntregues: async () => ({ pedidos: [], concluidas: 0 }),
 }));
 
 const { Route } = await import("@/routes/_authenticated/platform.exclusoes");

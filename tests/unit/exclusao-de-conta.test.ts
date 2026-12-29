@@ -35,15 +35,14 @@ const m = vi.hoisted(() => ({
   liberadas: [] as string[],
   acessosDoSuporte: [] as Array<{ aberta: boolean; na_minha_conta: boolean }>,
   numero: { situacao: "liberado" } as { situacao: string },
-  enviados: [] as { to: string; subject: string }[],
+  adiantados: 0,
 }));
 vi.mock("@/lib/conta/pedido-do-numero.server", () => ({
   liberarPeloNumero: async () => m.numero,
 }));
-vi.mock("@/lib/email/send.server", () => ({
-  sendEmail: async (e: { to: string; subject: string }) => {
-    m.enviados.push({ to: e.to, subject: e.subject });
-    return { ok: true };
+vi.mock("@/lib/plataforma/avisos-de-exclusao.server", () => ({
+  adiantarAvisosDeExclusao: async () => {
+    m.adiantados++;
   },
 }));
 vi.mock("@/lib/conta/foto-de-perfil.server", () => ({
@@ -203,7 +202,7 @@ describe("excluirMinhaConta", () => {
     m.prorrogaOk = true;
     m.liberadas = [];
     m.acessosDoSuporte = [];
-    m.enviados = [];
+    m.adiantados = 0;
     montar();
   });
 
@@ -481,23 +480,16 @@ describe("confirmação por e-mail e desistência", () => {
     m.reservaOk = true;
     m.prorrogaOk = true;
     m.registrarOk = true;
-    m.enviados = [];
+    m.adiantados = 0;
     montar();
   });
 
-  it("exclusão na hora avisa a conclusão; pedido pendente avisa o recebimento", async () => {
+  it("excluir na hora e deixar pedido pendente adiantam a fila de avisos, uma vez cada", async () => {
     await (excluirMinhaConta as unknown as Chamada)(conta("pessoa@exemplo.com.br"));
+    expect(m.adiantados).toBe(1);
     montar(comDona);
     await (excluirMinhaConta as unknown as Chamada)(conta("dona@exemplo.com.br"));
-    expect(m.enviados).toEqual([
-      { to: "pessoa@exemplo.com.br", subject: "Sua conta foi excluída" },
-      { to: "dona@exemplo.com.br", subject: "Recebemos seu pedido de exclusão da conta" },
-    ]);
-  });
-
-  it("conta só com telefone (endereço interno) não recebe e-mail", async () => {
-    await (excluirMinhaConta as unknown as Chamada)(conta("wa_5561900000000@dz23.local"));
-    expect(m.enviados).toEqual([]);
+    expect(m.adiantados).toBe(2);
   });
 
   it("desistir cancela só o pedido pendente da própria conta, sem guardar o e-mail", async () => {

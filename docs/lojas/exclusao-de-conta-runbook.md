@@ -34,7 +34,8 @@ prazo vencido.
 5. **Concluir**: na tela, botão **Concluir (apaga a conta)**, que pede o e-mail da conta como confirmação. Ele recusa
    se ainda houver loja, assinatura não encerrada ou concessão; senão apaga a conta (equipe, papéis, perfil e sessões
    saem junto), fecha o pedido sem guardar dado pessoal e grava a auditoria, tudo numa transação.
-6. **Avise** pelo e-mail que aparece na tela, antes de concluir (depois ele é apagado).
+6. **E-mail**: o sistema avisa sozinho no pedido e na conclusão, só para endereço confirmado, e tenta de novo se o
+   envio falhar. Quando desiste, a tela mostra que o aviso não foi entregue.
 
 ## 3. Cancelar (a pessoa desistiu, por escrito)
 

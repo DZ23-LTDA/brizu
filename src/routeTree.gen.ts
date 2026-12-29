@@ -199,6 +199,7 @@ import { Route as ApiPublicGoogleCalendarInviteRouteImport } from './routes/api/
 import { Route as ApiPublicGoogleCalendarStartRouteImport } from './routes/api/public/google-calendar/start'
 import { Route as ApiPublicHooksApagarForaRouteImport } from './routes/api/public/hooks/apagar-fora'
 import { Route as ApiPublicHooksAuthSmsRouteImport } from './routes/api/public/hooks/auth-sms'
+import { Route as ApiPublicHooksAvisosDeExclusaoRouteImport } from './routes/api/public/hooks/avisos-de-exclusao'
 import { Route as ApiPublicHooksBarberRemindersRouteImport } from './routes/api/public/hooks/barber-reminders'
 import { Route as ApiPublicHooksBillingReconcileRouteImport } from './routes/api/public/hooks/billing-reconcile'
 import { Route as ApiPublicHooksBlogCronRouteImport } from './routes/api/public/hooks/blog-cron'
@@ -1305,6 +1306,11 @@ const ApiPublicHooksAuthSmsRoute = ApiPublicHooksAuthSmsRouteImport.update({
   path: '/api/public/hooks/auth-sms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicHooksAvisosDeExclusaoRoute = ApiPublicHooksAvisosDeExclusaoRouteImport.update({
+  id: '/api/public/hooks/avisos-de-exclusao',
+  path: '/api/public/hooks/avisos-de-exclusao',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksBarberRemindersRoute =
   ApiPublicHooksBarberRemindersRouteImport.update({
     id: '/api/public/hooks/barber-reminders',
@@ -1835,6 +1841,7 @@ export interface FileRoutesByFullPath {
   '/api/public/google-calendar/start': typeof ApiPublicGoogleCalendarStartRoute
   '/api/public/hooks/apagar-fora': typeof ApiPublicHooksApagarForaRoute
   '/api/public/hooks/auth-sms': typeof ApiPublicHooksAuthSmsRoute
+  '/api/public/hooks/avisos-de-exclusao': typeof ApiPublicHooksAvisosDeExclusaoRoute
   '/api/public/hooks/barber-reminders': typeof ApiPublicHooksBarberRemindersRoute
   '/api/public/hooks/billing-reconcile': typeof ApiPublicHooksBillingReconcileRoute
   '/api/public/hooks/blog-cron': typeof ApiPublicHooksBlogCronRoute
@@ -2078,6 +2085,7 @@ export interface FileRoutesByTo {
   '/api/public/google-calendar/start': typeof ApiPublicGoogleCalendarStartRoute
   '/api/public/hooks/apagar-fora': typeof ApiPublicHooksApagarForaRoute
   '/api/public/hooks/auth-sms': typeof ApiPublicHooksAuthSmsRoute
+  '/api/public/hooks/avisos-de-exclusao': typeof ApiPublicHooksAvisosDeExclusaoRoute
   '/api/public/hooks/barber-reminders': typeof ApiPublicHooksBarberRemindersRoute
   '/api/public/hooks/billing-reconcile': typeof ApiPublicHooksBillingReconcileRoute
   '/api/public/hooks/blog-cron': typeof ApiPublicHooksBlogCronRoute
@@ -2329,6 +2337,7 @@ export interface FileRoutesById {
   '/api/public/google-calendar/start': typeof ApiPublicGoogleCalendarStartRoute
   '/api/public/hooks/apagar-fora': typeof ApiPublicHooksApagarForaRoute
   '/api/public/hooks/auth-sms': typeof ApiPublicHooksAuthSmsRoute
+  '/api/public/hooks/avisos-de-exclusao': typeof ApiPublicHooksAvisosDeExclusaoRoute
   '/api/public/hooks/barber-reminders': typeof ApiPublicHooksBarberRemindersRoute
   '/api/public/hooks/billing-reconcile': typeof ApiPublicHooksBillingReconcileRoute
   '/api/public/hooks/blog-cron': typeof ApiPublicHooksBlogCronRoute
@@ -2580,6 +2589,7 @@ export interface FileRouteTypes {
     | '/api/public/google-calendar/start'
     | '/api/public/hooks/apagar-fora'
     | '/api/public/hooks/auth-sms'
+    | '/api/public/hooks/avisos-de-exclusao'
     | '/api/public/hooks/barber-reminders'
     | '/api/public/hooks/billing-reconcile'
     | '/api/public/hooks/blog-cron'
@@ -2823,6 +2833,7 @@ export interface FileRouteTypes {
     | '/api/public/google-calendar/start'
     | '/api/public/hooks/apagar-fora'
     | '/api/public/hooks/auth-sms'
+    | '/api/public/hooks/avisos-de-exclusao'
     | '/api/public/hooks/barber-reminders'
     | '/api/public/hooks/billing-reconcile'
     | '/api/public/hooks/blog-cron'
@@ -3073,6 +3084,7 @@ export interface FileRouteTypes {
     | '/api/public/google-calendar/start'
     | '/api/public/hooks/apagar-fora'
     | '/api/public/hooks/auth-sms'
+    | '/api/public/hooks/avisos-de-exclusao'
     | '/api/public/hooks/barber-reminders'
     | '/api/public/hooks/billing-reconcile'
     | '/api/public/hooks/blog-cron'
@@ -3215,6 +3227,7 @@ export interface RootRouteChildren {
   ApiPublicGoogleCalendarStartRoute: typeof ApiPublicGoogleCalendarStartRoute
   ApiPublicHooksApagarForaRoute: typeof ApiPublicHooksApagarForaRoute
   ApiPublicHooksAuthSmsRoute: typeof ApiPublicHooksAuthSmsRoute
+  ApiPublicHooksAvisosDeExclusaoRoute: typeof ApiPublicHooksAvisosDeExclusaoRoute
   ApiPublicHooksBarberRemindersRoute: typeof ApiPublicHooksBarberRemindersRoute
   ApiPublicHooksBillingReconcileRoute: typeof ApiPublicHooksBillingReconcileRoute
   ApiPublicHooksBlogCronRoute: typeof ApiPublicHooksBlogCronRoute
@@ -4607,6 +4620,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksAuthSmsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/avisos-de-exclusao': {
+      id: '/api/public/hooks/avisos-de-exclusao'
+      path: '/api/public/hooks/avisos-de-exclusao'
+      fullPath: '/api/public/hooks/avisos-de-exclusao'
+      preLoaderRoute: typeof ApiPublicHooksAvisosDeExclusaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/barber-reminders': {
       id: '/api/public/hooks/barber-reminders'
       path: '/api/public/hooks/barber-reminders'
@@ -5477,6 +5497,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicGoogleCalendarStartRoute: ApiPublicGoogleCalendarStartRoute,
   ApiPublicHooksApagarForaRoute: ApiPublicHooksApagarForaRoute,
   ApiPublicHooksAuthSmsRoute: ApiPublicHooksAuthSmsRoute,
+  ApiPublicHooksAvisosDeExclusaoRoute: ApiPublicHooksAvisosDeExclusaoRoute,
   ApiPublicHooksBarberRemindersRoute: ApiPublicHooksBarberRemindersRoute,
   ApiPublicHooksBillingReconcileRoute: ApiPublicHooksBillingReconcileRoute,
   ApiPublicHooksBlogCronRoute: ApiPublicHooksBlogCronRoute,

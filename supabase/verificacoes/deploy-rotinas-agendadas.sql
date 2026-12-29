@@ -365,6 +365,8 @@ BEGIN
       ('brizu-descarte-do-que-venceu', '33 * * * *', 'dd4c61b932c1fd6a9180040f3dd4442c'),
       -- cobrança de quem deixou de ser a dona (20261124003327)
       ('brizu-encerrar-cobrancas', '*/10 * * * *', '8c9325249aa4bbf05c838616e55fb758'),
+      -- aviso de exclusão de conta por e-mail (20261124003522)
+      ('brizu-avisos-de-exclusao', '*/5 * * * *', '2a9d8d01fff112de3df8037035b6d32c'),
       -- compensações pendentes da Evolution (20261124002090)
       -- limpeza do Google de quem saiu da equipe (20261124003390)
       ('brizu-apagar-fora', '*/10 * * * *', '30e45f36d5e039afeed3c98868a59d71'),
