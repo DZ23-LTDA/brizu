@@ -36,6 +36,8 @@ import {
   mensagemDaFaltaRegistrada,
 } from "@/lib/marcar-falta";
 import {
+  MENSAGEM_PROFISSIONAL_AUSENTE,
+  MENSAGEM_SO_A_DONA_CANCELA,
   MENSAGEM_CLIENTE_JA_CHEGOU,
   MENSAGEM_LOJA_SOMENTE_LEITURA,
 } from "@/lib/loja/loja-somente-leitura";
@@ -438,17 +440,21 @@ function mensagemDoStatus(code: string): string {
           ? "Atendimento não encontrado ou sem acesso."
           : code === "READ_ONLY"
             ? MENSAGEM_LOJA_SOMENTE_LEITURA
-            : code === "ARRIVED"
-              ? MENSAGEM_CLIENTE_JA_CHEGOU
-              : code === "SESSION_EXPIRED"
-                ? MENSAGEM_SESSAO_EXPIRADA
-                : code === "PAYMENT_CHANGED"
-                  ? TEXTOS_DO_PAGO.valorMudou
-                  : code === "REFUND_ALREADY_REQUESTED"
-                    ? TEXTOS_DO_PAGO.devolucaoJaPedida
-                    : code === "REFUND_TRANSFER_PENDING"
-                      ? TEXTOS_DO_PAGO.repasseARefazer
-                      : "Não foi possível atualizar o atendimento.";
+            : code === "SIGNAL_OWNER"
+              ? MENSAGEM_SO_A_DONA_CANCELA
+              : code === "ABSENT"
+                ? MENSAGEM_PROFISSIONAL_AUSENTE
+                : code === "ARRIVED"
+                  ? MENSAGEM_CLIENTE_JA_CHEGOU
+                  : code === "SESSION_EXPIRED"
+                    ? MENSAGEM_SESSAO_EXPIRADA
+                    : code === "PAYMENT_CHANGED"
+                      ? TEXTOS_DO_PAGO.valorMudou
+                      : code === "REFUND_ALREADY_REQUESTED"
+                        ? TEXTOS_DO_PAGO.devolucaoJaPedida
+                        : code === "REFUND_TRANSFER_PENDING"
+                          ? TEXTOS_DO_PAGO.repasseARefazer
+                          : "Não foi possível atualizar o atendimento.";
 }
 
 function ApptOperationalCard({

@@ -18,6 +18,7 @@ import { avisoDoFuso, outroRelogio } from "@/lib/loja/fuso-da-loja";
 import { linhaDeNovoParaMensagem } from "@/lib/link-de-agendamento.server";
 import { criarLinkDoHorario } from "@/lib/link-do-horario.server";
 import { horariosAConferir } from "@/lib/horario/horario-a-conferir.server";
+import { horarioDeAusente } from "@/lib/horario/horario-de-ausente.server";
 import { origemDoSite } from "@/lib/config/publico";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 
@@ -208,6 +209,11 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
               const fuso = fusoDaLinha(raw);
               if (!fuso) {
                 recoveryRequired++;
+                return;
+              }
+              // quem não vem não é lembrado; nada é marcado como enviado, e desfeita a ausência o lembrete sai
+              if (await horarioDeAusente(raw.id)) {
+                skipped++;
                 return;
               }
               const phone = raw.clients?.phone ? normalize(raw.clients.phone) : null;

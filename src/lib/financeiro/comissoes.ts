@@ -24,6 +24,8 @@ export type ResumoDasComissoes = {
 export type MinhasComissoes = Omit<ResumoDoProfissional, "id" | "nome"> & {
   /** pendentes e pagas do mês corrente, no relógio da loja */
   mes_centavos: number;
+  /** o mesmo, só do dia corrente. Falta enquanto o banco não tem a 20261124003464 */
+  hoje_centavos?: number;
 };
 
 export type Comissao = {
@@ -47,6 +49,11 @@ export type Comissao = {
   clube: { nome: string; base_centavos: number; percentual: number } | null;
   /** já paga, e o atendimento deixou de estar concluído depois */
   desfeita: boolean;
+  /** quem concluiu e quando, no relógio da loja. Só vêm quando a dona ou a sócia lê a lista de alguém */
+  concluido_por?: string | null;
+  concluido_em?: string | null;
+  /** o atendimento foi concluído sem registro de chegada: informa, não acusa */
+  sem_chegada?: boolean;
 };
 
 export type CursorDeComissoes = { antes_de: string; antes_id: string };

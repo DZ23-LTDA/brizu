@@ -438,6 +438,22 @@ const USUARIO = new Map([
   ["tests/sql/clube-com-beneficios.sql", "supabase_admin"],
 
   ["tests/sql/chave-de-acesso-pede-fator.sql", "supabase_admin"],
+
+  // concluir-no-dia: o profissional só conclui no dia ou depois; quem concluiu aparece (20261124003482), via authenticator
+  ["tests/sql/concluir-no-dia.sql", "supabase_admin"],
+  // ganhei-hoje: a comissão do dia no relógio do estabelecimento, por papel (20261124003464), via authenticator
+  ["tests/sql/ganhei-hoje.sql", "supabase_admin"],
+  // profissional-no-celular: chaves da dona, pausa e folga, atender agora e a porta geral (20261124003464)
+  ["tests/sql/profissional-no-celular.sql", "supabase_admin"],
+  // ausencia-do-profissional: quem avisa, pede, aprova e desfaz, e o cliente sem falta (20261124003473), via authenticator
+  ["tests/sql/ausencia-do-profissional.sql", "supabase_admin"],
+
+  // estou-atrasado: quem empurra, o que impede, um aviso por cliente e o cliente que não paga (20261124003527 e 20261124003528)
+  ["tests/sql/estou-atrasado.sql", "supabase_admin"],
+  // hora-nova-ao-remarcar: a equipe muda a hora, e o cliente recebe um aviso com a hora certa (20261124003529)
+  ["tests/sql/hora-nova-ao-remarcar.sql", "supabase_admin"],
+  // horarios-para-resolver: a lista, o sinal da dona, o aviso único e a ausência sem taxa (20261124003563 e 20261124003564)
+  ["tests/sql/horarios-para-resolver.sql", "supabase_admin"],
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,
   // R24), a matriz em tests/fixtures/matriz-de-papeis.json, via authenticator
   ["tests/sql/matriz-de-papeis.sql", "supabase_admin"],
@@ -453,6 +469,11 @@ const USUARIO = new Map([
   // bloqueio-semanal: folga que repete toda semana e bloqueio pela gerência
   // (20261124003180, R62), via authenticator
   ["tests/sql/bloqueio-semanal.sql", "supabase_admin"],
+  // profissional-bloqueia-a-propria-agenda: só a dele, sem mexer em quem está marcado, e a gestão
+  // fica sabendo (20261124003416, R62), via authenticator
+  ["tests/sql/profissional-bloqueia-a-propria-agenda.sql", "supabase_admin"],
+  // fila-de-espera-continua: quem é avisado de uma vaga, uma vez, e continua na lista (20261124003417, R62)
+  ["tests/sql/fila-de-espera-continua.sql", "supabase_admin"],
   // convite-de-equipe: ninguém entra na equipe sem aceitar, e o papel global sai com o
   // último vínculo (20261124003370); grava em auth.users
   ["tests/sql/convite-de-equipe.sql", "supabase_admin"],

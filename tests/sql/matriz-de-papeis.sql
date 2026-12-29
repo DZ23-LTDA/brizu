@@ -64,8 +64,12 @@ SELECT a.acao, a.item, p.papel, p.papel = ANY (a.permitido)
     ('salvar_ficha_com_observacao', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente', 'recepcao']),
     ('lancar_bloqueio', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
     ('remover_bloqueio', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
+    ('lancar_bloqueio_avulso', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
     ('lancar_bloqueio_semanal', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
     ('encerrar_bloqueio_semanal', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
+    ('bloquear_a_propria_agenda', 62, ARRAY['profissional']),
+    ('bloquear_agenda_de_colega', 62, ARRAY[]::text[]),
+    ('ver_bloqueios_lancados_pela_equipe', 62, ARRAY['dona', 'dona_socia', 'admin', 'gerente']),
     ('criar_estabelecimento_direto', 64, ARRAY[]::text[]),
     ('apagar_estabelecimento_direto', 64, ARRAY[]::text[]),
     ('apontar_conexao_do_whatsapp_direto', 64, ARRAY[]::text[]),
@@ -181,6 +185,9 @@ BEGIN
   -- um bloqueio avulso e um que repete toda semana
   INSERT INTO public.barber_schedule_blocks (shop_id, professional_id, starts_at, ends_at)
   VALUES (v_loja, v_ficha_colega, v_ini + interval '20 days', v_ini + interval '21 days') RETURNING id INTO v_bloqueio;
+  -- e um que o próprio colega lançou
+  INSERT INTO public.barber_schedule_blocks (shop_id, professional_id, starts_at, ends_at, pelo_profissional)
+  VALUES (v_loja, v_ficha_colega, v_ini + interval '22 days', v_ini + interval '23 days', true);
   INSERT INTO public.brizu_bloqueios_semanais (shop_id, professional_id, dia_da_semana, titulo, vale_de)
   VALUES (v_loja, v_ficha_colega, 3, 'Folga', v_ini::date) RETURNING id INTO v_serie;
   -- item 16: a ficha agenda o Pedro, e o horário do profissional é dele
@@ -229,8 +236,11 @@ BEGIN
       AND has_table_privilege('authenticated', 'public.brizu_observacoes_da_ficha', 'SELECT')
       AND has_table_privilege('authenticated', 'public.barber_schedule_blocks', 'INSERT')
       AND has_table_privilege('authenticated', 'public.barber_schedule_blocks', 'DELETE')
+      AND has_function_privilege('authenticated', 'public.brizu_criar_bloqueio(uuid, timestamptz, timestamptz, text, uuid, text)', 'EXECUTE')
       AND has_function_privilege('authenticated', 'public.brizu_criar_bloqueio_semanal(uuid, integer, text, date, uuid, time, time, text, date)', 'EXECUTE')
       AND has_function_privilege('authenticated', 'public.brizu_encerrar_bloqueio_semanal(uuid)', 'EXECUTE')
+      AND has_function_privilege('authenticated', 'public.brizu_bloquear_minha_agenda(uuid, timestamptz, timestamptz, text, text)', 'EXECUTE')
+      AND has_function_privilege('authenticated', 'public.brizu_bloqueios_da_equipe_a_ver(uuid)', 'EXECUTE')
       AND has_function_privilege('authenticated', 'public.brizu_salvar_ficha(uuid, timestamptz, text, text, date, text)', 'EXECUTE')
       AND has_table_privilege('authenticated', 'public.atendidos_da_ficha', 'SELECT')
       AND has_function_privilege('authenticated', 'public.brizu_ficha_ler(uuid, uuid, uuid)', 'EXECUTE')
@@ -487,6 +497,14 @@ BEGIN
       RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
     EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
     END;
+  WHEN 'lancar_bloqueio_avulso' THEN
+    -- Bloquear agenda, Um dia e Vários dias (createScheduleBlock)
+    BEGIN
+      n := (public.brizu_criar_bloqueio(pg_temp.id('loja'), now() + interval '60 days', now() + interval '61 days',
+              'Folga', pg_temp.id('ficha_colega')) ->> 'ok')::boolean::integer;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
   WHEN 'lancar_bloqueio_semanal' THEN
     -- Bloquear agenda, Toda semana (createWeeklyBlock)
     BEGIN
@@ -509,6 +527,17 @@ BEGIN
       RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
     EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
     END;
+  WHEN 'bloquear_a_propria_agenda', 'bloquear_agenda_de_colega' THEN
+    -- Minha agenda, Bloquear horário (bloquearMinhaAgenda)
+    BEGIN
+      n := (public.brizu_bloquear_minha_agenda(
+              pg_temp.id(CASE _acao WHEN 'bloquear_a_propria_agenda' THEN 'ficha_prof' ELSE 'ficha_colega' END),
+              now() + interval '60 days', now() + interval '61 days', 'Folga') ->> 'ok')::boolean::integer;
+      RAISE EXCEPTION USING ERRCODE = 'ZM001', MESSAGE = 'desfaz';
+    EXCEPTION WHEN SQLSTATE 'ZM001' THEN NULL;
+    END;
+  WHEN 'ver_bloqueios_lancados_pela_equipe' THEN
+    n := public.brizu_bloqueios_da_equipe_a_ver(pg_temp.id('loja'));
   WHEN 'criar_estabelecimento_direto' THEN
     BEGIN
       INSERT INTO public.shops (ramos, owner_id, name, slug, plan)

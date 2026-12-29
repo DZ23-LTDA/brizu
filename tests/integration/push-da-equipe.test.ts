@@ -101,7 +101,7 @@ const banco = {
     return null;
   },
 };
-async function processa(id: string) {
+async function processa(id: string, naFila: Linha = {}) {
   m.push.mockClear();
   const e = eventos.find((x) => x.id === id)!;
   m.sb = makeSupabaseMock({ ...tabelas, domain_events: eventos }, { gravar: true, rpc: banco });
@@ -111,7 +111,7 @@ async function processa(id: string) {
     event_id: id,
     event_type: String(e.event_type),
     aggregate_id: HORARIO,
-    payload: { appointment_id: HORARIO, event_type: e.event_type },
+    payload: { appointment_id: HORARIO, event_type: e.event_type, ...naFila },
   });
 }
 const recebidos = () =>
@@ -204,6 +204,12 @@ describe("quem recebe", () => {
     expect(recebidos()).toMatchObject(
       todos("Agendamento cancelado", ["ana", ...GESTAO_E_RECEPCAO]),
     );
+  });
+
+  it("a equipe mudou a hora: daqui só sai o aviso da equipe, porque o cliente recebe a hora nova à parte", async () => {
+    acontece("APPOINTMENT_CREATED", noHorario(AS_10));
+    await processa(acontece("APPOINTMENT_UPDATED", noHorario(AS_15)), { cliente_a_parte: true });
+    expect(recebidos()).toEqual(todos("Agendamento remarcado", ["ana", ...GESTAO_E_RECEPCAO]));
   });
 
   it("quem é gestão e atende recebe um aviso só", async () => {

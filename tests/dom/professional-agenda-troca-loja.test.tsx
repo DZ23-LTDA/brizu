@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   nomesComErro: false,
 }));
 
+// o quadro de ausências tem funções de servidor próprias; fora desta prova
+vi.mock("@/components/agenda/ausencias", () => ({ Ausencias: () => null }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: { component: () => ReactNode }) => {
     mocks.componente = opcoes.component;
@@ -44,6 +46,8 @@ vi.mock("@/components/context-switcher", () => ({
 }));
 vi.mock("@/hooks/use-appointments-realtime", () => ({ useAppointmentsRealtime: () => {} }));
 vi.mock("@/lib/financeiro/consumption.functions", () => ({ setAppointmentStatusServer: () => {} }));
+vi.mock("@/components/agenda/meus-bloqueios", () => ({ MeusBloqueios: () => null }));
+vi.mock("@/components/agenda/quick-booking-dialog", () => ({ QuickBookingDialog: () => null }));
 vi.mock("@/lib/agenda-v2.functions", () => ({ checkInPelaEquipe: () => {} }));
 vi.mock("@/lib/financeiro/revenue-protection.functions", () => ({ previaDaFalta: () => {} }));
 

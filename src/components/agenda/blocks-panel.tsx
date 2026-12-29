@@ -1,4 +1,7 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
+import { logger } from "@/lib/infra/logger";
+import { supabase } from "@/integrations/supabase/client";
 import { useServerFn } from "@tanstack/react-start";
 import { Loader2, Plus, Trash2, Lock } from "lucide-react";
 import { toast } from "sonner";
@@ -34,6 +37,8 @@ import {
   type MotivoDeBloqueio,
   ROTULO_DO_MOTIVO,
   erroDoTexto,
+  marcadosNovos,
+  rotuloDosMarcados,
   periodoDoBloqueio,
   quandoComeca,
   repeticaoDoBloqueio,
@@ -47,7 +52,7 @@ import { DIAS_DA_SEMANA } from "@/lib/agenda/expediente/expediente-da-semana";
 import { useOnline } from "@/lib/comum/conexao";
 import { AVISO_SEM_CONEXAO, mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { gerenciaALoja } from "@/lib/loja/gerencia-da-loja";
-import { hojeNaLoja } from "@/lib/shop-clock";
+import { diaNaLoja, hojeNaLoja } from "@/lib/shop-clock";
 
 type Block = {
   id: string;
@@ -57,12 +62,15 @@ type Block = {
   title: string;
   reason: string | null;
   professional: { name: string } | null;
+  /** lançado pelo próprio profissional, no painel dele */
+  pelo_profissional: boolean;
   serie_id: string | null;
   serie: {
     dia_da_semana: number;
     inicio: string | null;
     fim: string | null;
     vale_ate: string | null;
+    encerrada_em: string | null;
   } | null;
 };
 
@@ -73,9 +81,10 @@ type Marcados = Awaited<ReturnType<typeof atendimentosNoBloqueioSemanal>>;
 
 export const AVISO_BLOQUEIO_SEM_INTERNET =
   "Sem internet. Nada foi bloqueado: tente de novo quando a conexão voltar.";
-const ERRO_AO_CONFERIR = "Não deu para conferir os atendimentos marcados. Nada foi bloqueado.";
+export const ERRO_AO_CONFERIR =
+  "Não deu para conferir os atendimentos marcados. Nada foi bloqueado.";
 
-const CLASSE_DO_SELECT =
+export const CLASSE_DO_SELECT =
   "h-9 any-pointer-coarse:h-11 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
 
 function formularioVazio(fuso: string): FormularioDoBloqueio {
@@ -99,6 +108,25 @@ function formularioVazio(fuso: string): FormularioDoBloqueio {
 /** Bloqueio lançado pela equipe tem detalhe livre; o do sistema guarda a origem (não é texto para ler). */
 function detalheVisivel(reason: string | null): string | null {
   return reason && !textoReservado(reason) ? reason : null;
+}
+
+export function DadosDoAtendimento({
+  atendimento: a,
+  fuso,
+}: {
+  atendimento: Marcados["atendimentos"][number];
+  fuso: string;
+}) {
+  return (
+    <div className="min-w-0">
+      <div className="font-medium">{a.cliente}</div>
+      <div className="text-xs text-muted-foreground">
+        {quandoComeca(a.starts_at, fuso)}
+        {a.servico ? `, ${a.servico}` : ""}
+        {a.profissional ? `, com ${a.profissional}` : ""}
+      </div>
+    </div>
+  );
 }
 
 function BotaoDeExcluir({
@@ -129,6 +157,7 @@ export function BlocksPanel({
   blocks,
   professionals,
   onChange,
+  onVerDia,
 }: {
   shopId: string;
   /** Fuso da loja (shops.timezone): o bloqueio vale no relógio dela, não no do aparelho. */
@@ -136,6 +165,8 @@ export function BlocksPanel({
   blocks: Block[];
   professionals: Array<{ id: string; name: string }>;
   onChange: () => void;
+  /** Abre a agenda no dia (AAAA-MM-DD), onde o atendimento se remarca ou cancela. */
+  onVerDia: (dia: string) => void;
 }) {
   const id = useId();
   const online = useOnline();
@@ -148,6 +179,8 @@ export function BlocksPanel({
   const [erro, setErro] = useState<string | null>(null);
   /** atendimentos que o período pega: a pessoa decide antes de bloquear */
   const [marcados, setMarcados] = useState<Marcados | null>(null);
+  /** bloqueio já gravado: quem entrou depois da prévia e ficou embaixo dele */
+  const [entraram, setEntraram] = useState<Marcados | null>(null);
   const [paraRemover, setParaRemover] = useState<Block | null>(null);
   const [paraEncerrar, setParaEncerrar] = useState<Block | null>(null);
 
@@ -159,10 +192,33 @@ export function BlocksPanel({
   const encerrarFn = useServerFn(endWeeklyBlock);
   const ocupado = passo !== "parado";
 
+  // quem está marcado embaixo dos bloqueios da equipe, contado a cada leitura da lista
+  const [embaixo, setEmbaixo] = useState<ReadonlyMap<string, number>>(new Map());
+  useEffect(() => {
+    let cancelado = false;
+    setEmbaixo(new Map());
+    if (!blocks.some((b) => b.pelo_profissional)) return;
+    void (async () => {
+      try {
+        const { data, error } = await supabase.rpc("brizu_marcados_sob_bloqueios_da_equipe", {
+          _shop_id: shopId,
+        });
+        if (error) throw error;
+        if (!cancelado) setEmbaixo(new Map(data.map((l) => [l.bloqueio_id, l.marcados])));
+      } catch (e) {
+        logger.warn("[bloqueios] os marcados não foram contados", resumoDoErro(e));
+      }
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [shopId, blocks]);
+
   // férias passadas não ajudam quem abre a lista para saber quem está fora
   const agora = Date.now();
   const vigentes = blocks.filter((b) => new Date(b.ends_at).getTime() > agora);
   const { avulsos, repeticoes } = separarRepeticoes(vigentes);
+  const jaComecou = (b: Block) => new Date(b.starts_at).getTime() <= agora;
 
   function abrir(aberto: boolean) {
     if (ocupado) return;
@@ -170,6 +226,7 @@ export function BlocksPanel({
       setForm(formularioVazio(fuso));
       setErro(null);
       setMarcados(null);
+      setEntraram(null);
     }
     setOpen(aberto);
   }
@@ -236,15 +293,20 @@ export function BlocksPanel({
     }
     setPasso("salvando");
     try {
-      await alvo.gravar({
+      const embaixo = await alvo.gravar({
         motivo: form.motivo,
         qual: form.motivo === "outro" ? form.qual.trim() : undefined,
         detalhe: form.detalhe.trim() || undefined,
       });
+      onChange();
+      const novos = marcadosNovos(marcados, embaixo);
+      setMarcados(null);
+      if (novos.total > 0) {
+        setEntraram(novos);
+        return;
+      }
       toast.success("Bloqueio criado.");
       setOpen(false);
-      setMarcados(null);
-      onChange();
     } catch (e) {
       const mensagem = mensagemDeErroParaTela(e);
       setErro(mensagem === AVISO_SEM_CONEXAO ? AVISO_BLOQUEIO_SEM_INTERNET : mensagem);
@@ -260,9 +322,11 @@ export function BlocksPanel({
     onChange();
   }
 
-  async function encerrarRepeticao(serieId: string) {
+  async function encerrarRepeticao(b: Block, serieId: string) {
     await encerrarFn({ data: { serieId } });
-    toast.success("Repetição encerrada.");
+    toast.success(
+      jaComecou(b) ? "Repetição encerrada. Hoje continua bloqueado." : "Repetição encerrada.",
+    );
     onChange();
   }
 
@@ -301,13 +365,51 @@ export function BlocksPanel({
       <Dialog open={open} onOpenChange={abrir}>
         <DialogContent className="max-h-[90dvh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Bloquear agenda</DialogTitle>
+            <DialogTitle>{entraram ? "Bloqueio criado" : "Bloquear agenda"}</DialogTitle>
             <DialogDescription>
-              Ninguém consegue agendar neste período, nem pelo link do estabelecimento.
+              {entraram
+                ? "Ninguém mais consegue agendar neste período."
+                : "Ninguém consegue agendar neste período, nem pelo link do estabelecimento."}
             </DialogDescription>
           </DialogHeader>
 
-          {marcados ? (
+          {entraram ? (
+            <div className="space-y-3 text-sm">
+              <p role="alert" className="font-medium">
+                {entraram.total === 1
+                  ? "1 atendimento foi marcado enquanto você bloqueava e ficou neste período. Ele continua na agenda até você remarcar ou cancelar."
+                  : `${entraram.total} atendimentos foram marcados enquanto você bloqueava e ficaram neste período. Eles continuam na agenda até você remarcar ou cancelar cada um.`}
+              </p>
+              <ul
+                aria-label="Atendimentos que entraram no período"
+                className="max-h-60 divide-y divide-border overflow-y-auto rounded-md border border-border px-3"
+              >
+                {entraram.atendimentos.map((a) => (
+                  <li key={a.id} className="flex items-center justify-between gap-3 py-2">
+                    <DadosDoAtendimento atendimento={a} fuso={fuso} />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="shrink-0"
+                      aria-label={`Ver na agenda: ${a.cliente}, ${quandoComeca(a.starts_at, fuso)}`}
+                      onClick={() => {
+                        abrir(false);
+                        onVerDia(diaNaLoja(a.starts_at, fuso));
+                      }}
+                    >
+                      Ver na agenda
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+              {entraram.total > entraram.atendimentos.length && (
+                <p className="text-muted-foreground">
+                  E mais {entraram.total - entraram.atendimentos.length}. Confira na agenda.
+                </p>
+              )}
+            </div>
+          ) : marcados ? (
             <div className="space-y-3 text-sm">
               <p role="alert" className="font-medium">
                 {marcados.total === 1
@@ -320,12 +422,7 @@ export function BlocksPanel({
               >
                 {marcados.atendimentos.map((a) => (
                   <li key={a.id} className="py-2">
-                    <div className="font-medium">{a.cliente}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {quandoComeca(a.starts_at, fuso)}
-                      {a.servico ? `, ${a.servico}` : ""}
-                      {a.profissional ? `, com ${a.profissional}` : ""}
-                    </div>
+                    <DadosDoAtendimento atendimento={a} fuso={fuso} />
                   </li>
                 ))}
               </ul>
@@ -516,7 +613,11 @@ export function BlocksPanel({
           )}
 
           <DialogFooter>
-            {marcados ? (
+            {entraram ? (
+              <Button type="button" onClick={() => abrir(false)}>
+                Fechar
+              </Button>
+            ) : marcados ? (
               <>
                 <Button
                   type="button"
@@ -562,8 +663,13 @@ export function BlocksPanel({
                     {b.reason && (
                       <div className="text-xs text-muted-foreground break-words">{b.reason}</div>
                     )}
+                    {b.serie?.encerrada_em && (
+                      <div className="text-xs font-medium">
+                        Repetição encerrada. O bloqueio de hoje vale até terminar.
+                      </div>
+                    )}
                   </div>
-                  {podeLancar && (
+                  {podeLancar && !b.serie?.encerrada_em && (
                     <Button
                       variant="outline"
                       size="sm"
@@ -606,6 +712,22 @@ export function BlocksPanel({
                 {detalheVisivel(b.reason) && (
                   <div className="text-xs text-muted-foreground break-words">{b.reason}</div>
                 )}
+                {b.pelo_profissional && (
+                  <div className="text-xs font-medium">Lançado pelo próprio profissional.</div>
+                )}
+                {!!embaixo.get(b.id) && (
+                  <div className="flex flex-wrap items-center gap-2 text-sm font-medium">
+                    {rotuloDosMarcados(embaixo.get(b.id)!)}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onVerDia(diaNaLoja(b.starts_at, fuso))}
+                    >
+                      Ver na agenda
+                    </Button>
+                  </div>
+                )}
               </div>
               {podeLancar &&
                 (veioDoGoogle(b.reason) ? (
@@ -640,10 +762,24 @@ export function BlocksPanel({
         aberto={paraEncerrar !== null}
         onFechar={() => setParaEncerrar(null)}
         titulo="Encerrar a repetição?"
-        descricao="As próximas datas deixam de existir e os horários voltam a ficar livres. As que já passaram continuam no histórico."
+        descricao={
+          <>
+            As próximas datas deixam de existir e os horários voltam a ficar livres. As que já
+            passaram continuam no histórico.
+            {paraEncerrar && jaComecou(paraEncerrar) && (
+              <>
+                {" "}
+                O bloqueio de hoje já começou e continua valendo. Para liberar hoje, exclua a data
+                de hoje em “Próximas datas”.
+              </>
+            )}
+          </>
+        }
         rotuloConfirmar="Encerrar a repetição"
         onConfirmar={() =>
-          paraEncerrar?.serie_id ? encerrarRepeticao(paraEncerrar.serie_id) : undefined
+          paraEncerrar?.serie_id
+            ? encerrarRepeticao(paraEncerrar, paraEncerrar.serie_id)
+            : undefined
         }
       />
     </Card>

@@ -10,6 +10,7 @@ import {
 import {
   ERRO_DURACAO,
   ERRO_HORA_FINAL,
+  ERRO_PASSADO,
   ERRO_SEM_DATA_NO_PERIODO,
   LIMITE_DO_DETALHE,
   LIMITE_DO_TITULO,
@@ -76,7 +77,7 @@ export const listScheduleBlocks = createServerFn({ method: "POST" })
       const { data: linhas, error } = await context.supabase
         .from("barber_schedule_blocks")
         .select(
-          "id, professional_id, starts_at, ends_at, title, reason, serie_id, professional:professionals(name), serie:brizu_bloqueios_semanais(dia_da_semana, inicio, fim, vale_ate)",
+          "id, professional_id, starts_at, ends_at, title, reason, serie_id, pelo_profissional, professional:professionals(name), serie:brizu_bloqueios_semanais(dia_da_semana, inicio, fim, vale_ate, encerrada_em)",
         )
         .eq("shop_id", data.shopId)
         .order("starts_at", { ascending: false })
@@ -109,7 +110,7 @@ type EntradaDoPeriodo = {
   endsAt: string;
 };
 
-function exigirPeriodo(data: EntradaDoPeriodo): void {
+function exigirPeriodo(data: { startsAt: string; endsAt: string }): void {
   const inicio = new Date(data.startsAt);
   const fim = new Date(data.endsAt);
   if (fim <= inicio) throw new Error(ERRO_HORA_FINAL);
@@ -164,6 +165,45 @@ const TEXTO_DO_BLOQUEIO = {
 const tituloDoBloqueio = (motivo: MotivoDeBloqueio, qual?: string) =>
   motivo === "outro" ? (qual ?? "").trim() : ROTULO_DO_MOTIVO[motivo];
 
+const RECUSA_DO_BLOQUEIO: Record<string, string> = {
+  SEM_PERMISSAO: "Você não tem permissão para lançar bloqueios neste estabelecimento.",
+  SOMENTE_LEITURA: "O estabelecimento está em modo de leitura. Nada foi bloqueado.",
+  PROFISSIONAL: "Esse profissional não é deste estabelecimento.",
+  TEXTO: "Confira o motivo e o detalhe.",
+};
+
+type Marcados = {
+  total: number;
+  atendimentos: Array<{
+    id: string;
+    starts_at: string;
+    cliente: string;
+    servico: string | null;
+    profissional: string | null;
+  }>;
+};
+
+/** O banco devolve o cliente sem nome como nulo. */
+function lerMarcados(raw: unknown): Marcados {
+  const r = raw as {
+    total: number;
+    atendimentos: Array<
+      Omit<Marcados["atendimentos"][number], "cliente"> & { cliente: string | null }
+    >;
+  };
+  return {
+    total: r.total,
+    atendimentos: r.atendimentos.map((a) => ({ ...a, cliente: a.cliente ?? "Cliente" })),
+  };
+}
+
+/** Lançado: quem ficou embaixo do bloqueio, lido com a trava das reservas. Recusado: a frase para a tela. */
+function marcadosDaResposta(raw: unknown, recusas: Record<string, string>): Marcados {
+  const r = raw as { ok: boolean; code?: string; marcados?: unknown };
+  if (!r.ok) throw new Error(recusas[r.code ?? ""] ?? "Não deu para bloquear.");
+  return lerMarcados(r.marcados);
+}
+
 export const createScheduleBlock = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator(
@@ -174,27 +214,20 @@ export const createScheduleBlock = createServerFn({ method: "POST" })
     const erro = erroDoTexto(data.motivo, data.qual ?? "", data.detalhe ?? "");
     if (erro) throw new Error(erro);
     exigirPeriodo(data);
-    if (data.professionalId) {
-      // a chave estrangeira não confere a loja: profissional de outra loja não entra
-      const { data: prof, error: erroProf } = await context.supabase
-        .from("professionals")
-        .select("id")
-        .eq("id", data.professionalId)
-        .eq("shop_id", data.shopId)
-        .maybeSingle();
-      if (erroProf) throw erroProf;
-      if (!prof) throw new Error("Esse profissional não é deste estabelecimento.");
-    }
-    const { error } = await context.supabase.from("barber_schedule_blocks").insert({
-      shop_id: data.shopId,
-      professional_id: data.professionalId ?? null,
-      starts_at: data.startsAt,
-      ends_at: data.endsAt,
-      title: tituloDoBloqueio(data.motivo, data.qual),
-      reason: data.detalhe?.trim() || null,
+    const { data: raw, error } = await context.supabase.rpc("brizu_criar_bloqueio", {
+      _shop_id: data.shopId,
+      _professional_id: data.professionalId,
+      _starts_at: data.startsAt,
+      _ends_at: data.endsAt,
+      _titulo: tituloDoBloqueio(data.motivo, data.qual),
+      _detalhe: data.detalhe?.trim() || undefined,
     });
     if (error) throw error;
-    return { ok: true };
+    return marcadosDaResposta(raw, {
+      ...RECUSA_DO_BLOQUEIO,
+      PERIODO: ERRO_PASSADO,
+      JA_EXISTE: "Esse bloqueio já existe.",
+    });
   });
 
 export const deleteScheduleBlock = createServerFn({ method: "POST" })
@@ -210,6 +243,194 @@ export const deleteScheduleBlock = createServerFn({ method: "POST" })
     // a política recusa em silêncio (nenhuma linha): não dizer que removeu
     if (!apagados || apagados.length === 0) {
       throw new Error("Este bloqueio já não existe ou você não tem permissão para remover.");
+    }
+    return { ok: true };
+  });
+
+// ---------------- O profissional bloqueia a própria agenda ----------------
+
+const MEU_PERIODO = {
+  professionalId: z.string().uuid(),
+  startsAt: z.string().datetime(),
+  endsAt: z.string().datetime(),
+};
+type MeuPeriodo = { professionalId: string; startsAt: string; endsAt: string };
+
+/** Quem já está marcado na agenda do próprio profissional (o banco recusa a de colega). */
+export const meusMarcadosNoPeriodo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: MeuPeriodo) => z.object(MEU_PERIODO).parse(d))
+  .handler(async ({ data, context }) => {
+    exigirPeriodo(data);
+    const { data: raw, error } = await context.supabase.rpc("brizu_meus_marcados_no_periodo", {
+      _professional_id: data.professionalId,
+      _starts_at: data.startsAt,
+      _ends_at: data.endsAt,
+    });
+    if (error) throw error;
+    return lerMarcados(raw);
+  });
+
+export const bloquearMinhaAgenda = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: MeuPeriodo & { motivo: MotivoDeBloqueio; qual?: string; detalhe?: string }) =>
+    z.object({ ...MEU_PERIODO, ...TEXTO_DO_BLOQUEIO }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const erro = erroDoTexto(data.motivo, data.qual ?? "", data.detalhe ?? "");
+    if (erro) throw new Error(erro);
+    exigirPeriodo(data);
+    const { data: raw, error } = await context.supabase.rpc("brizu_bloquear_minha_agenda", {
+      _professional_id: data.professionalId,
+      _starts_at: data.startsAt,
+      _ends_at: data.endsAt,
+      _titulo: tituloDoBloqueio(data.motivo, data.qual),
+      _detalhe: data.detalhe?.trim() || undefined,
+    });
+    if (error) throw error;
+    const marcados = marcadosDaResposta(raw, {
+      ...RECUSA_DO_BLOQUEIO,
+      SEM_PERMISSAO: "Você só pode bloquear a sua própria agenda, com o seu cadastro ativo.",
+      PERIODO: ERRO_PASSADO,
+      JA_EXISTE: "Você já bloqueou esse período.",
+      LIMITE: "Você chegou ao limite de 100 bloqueios em aberto. Remova algum para lançar outro.",
+      DESLIGADO:
+        "O estabelecimento não deixa profissionais bloquearem este período. Fale com a gerência.",
+      RESERVA_EM_ANDAMENTO:
+        "Alguém está pagando uma reserva nesse horário. Tente de novo em alguns minutos.",
+      OCUPADO:
+        "Há atendimento marcado nesse período. Folga só em horário vazio: fale com a recepção.",
+    });
+    // sem esperar, nem pela carga do módulo: o horário já está fechado, e nada daqui pode virar erro para quem bloqueou
+    void import("@/lib/agenda/aviso-de-bloqueio.server")
+      .then((m) => m.avisarGestaoDoBloqueio((raw as { id: string }).id, context.userId))
+      .catch((e: unknown) => logger.error("[bloqueio] o aviso à gestão não carregou", e));
+    // o id é o que o "Desfazer" da tela remove
+    return { ...marcados, id: (raw as { id: string }).id };
+  });
+
+const RECUSA_DO_ATENDER: Record<string, string> = {
+  SEM_PERMISSAO: "Você só pode atender na sua própria agenda, com o seu cadastro ativo.",
+  DESLIGADO: "O estabelecimento não deixa profissionais atenderem sem hora marcada.",
+  SOMENTE_LEITURA:
+    "Os atendimentos novos estão pausados neste estabelecimento. Nada foi marcado. Fale com a gerência.",
+  CLIENTE: "Confira o nome do cliente.",
+  SERVICO: "Você não faz esse serviço, ou ele não está mais disponível.",
+  FORA_DO_EXPEDIENTE: "Agora está fora do horário de funcionamento. Fale com a recepção.",
+};
+
+/** Quem chegou sem hora, na agenda de quem chama: começa agora. As regras, o preço e a duração são do banco. */
+export const atenderAgora = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { professionalId: string; serviceId: string; clientId?: string; nome?: string }) =>
+    z
+      .object({
+        professionalId: z.string().uuid(),
+        serviceId: z.string().uuid(),
+        clientId: z.string().uuid().optional(),
+        nome: z.string().max(80).optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: raw, error } = await context.supabase.rpc("brizu_atender_agora", {
+      _professional_id: data.professionalId,
+      _service_id: data.serviceId,
+      _client_id: data.clientId,
+      _nome: data.clientId ? undefined : data.nome?.trim(),
+    });
+    if (error) throw error;
+    const r = raw as { ok: boolean; code?: string; livres?: number };
+    if (!r.ok) {
+      throw new Error(
+        r.code === "OCUPADO"
+          ? `Há ${r.livres ?? 0} minutos livres até o próximo horário.`
+          : (RECUSA_DO_ATENDER[r.code ?? ""] ??
+              "Não deu para começar o atendimento. Tente de novo."),
+      );
+    }
+    return { ok: true as const };
+  });
+
+/** Um atendimento que anda com o atraso; `impede` diz por que ele não cabe na hora nova. */
+export type AtendimentoDoAtraso = {
+  id: string;
+  de: string;
+  para: string;
+  fim: string;
+  impede: "PAGAMENTO" | "LIMITE" | "FORA_DO_EXPEDIENTE" | "BLOQUEADO" | "GOOGLE" | "OCUPADO" | null;
+  cliente: string | null;
+  tem_como_avisar: boolean;
+};
+type RecusaDoAtraso = "SEM_PERMISSAO" | "DESLIGADO" | "SOMENTE_LEITURA" | "MINUTOS";
+const ATRASO = {
+  professionalId: z.string().uuid(),
+  minutos: z.union([z.literal(10), z.literal(15), z.literal(30)]),
+};
+
+/** Quem anda se o dono da agenda atrasar. Não muda nada. */
+export const previaDoAtraso = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { professionalId: string; minutos: 10 | 15 | 30 }) => z.object(ATRASO).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: raw, error } = await context.supabase.rpc("brizu_previa_do_atraso", {
+      _professional_id: data.professionalId,
+      _minutos: data.minutos,
+    });
+    if (error) throw error;
+    return raw as unknown as
+      | { ok: true; lista: AtendimentoDoAtraso[] }
+      | { ok: false; code: RecusaDoAtraso };
+  });
+
+/** Empurra os atendimentos da lista conferida, todos ou nenhum. O aviso aos clientes sai pela fila. */
+export const avisarAtraso = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(
+    (d: {
+      professionalId: string;
+      minutos: 10 | 15 | 30;
+      visto: Pick<AtendimentoDoAtraso, "id" | "de" | "para">[];
+    }) =>
+      z
+        .object({
+          ...ATRASO,
+          visto: z
+            .array(
+              z.object({
+                id: z.string().uuid(),
+                de: z.string().datetime({ offset: true }),
+                para: z.string().datetime({ offset: true }),
+              }),
+            )
+            .min(1)
+            .max(100),
+        })
+        .parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: raw, error } = await context.supabase.rpc("brizu_avisar_atraso", {
+      _professional_id: data.professionalId,
+      _minutos: data.minutos,
+      _visto: data.visto,
+    });
+    if (error) throw error;
+    return raw as unknown as
+      | { ok: true; idempotente: boolean; movidos?: number }
+      | { ok: false; code: RecusaDoAtraso | "LISTA" }
+      | { ok: false; code: "LISTA_MUDOU" | "NAO_CABE"; lista: AtendimentoDoAtraso[] };
+  });
+
+export const desbloquearMinhaAgenda = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: { id: string }) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }) => {
+    const { data: raw, error } = await context.supabase.rpc("brizu_desbloquear_minha_agenda", {
+      _bloqueio_id: data.id,
+    });
+    if (error) throw error;
+    if (!(raw as { ok: boolean }).ok) {
+      throw new Error("Este bloqueio já acabou, já foi removido ou não foi lançado por você.");
     }
     return { ok: true };
   });
@@ -240,10 +461,7 @@ const argumentosDaRepeticao = (d: EntradaDaRepeticao) => ({
 });
 
 const RECUSA_DA_REPETICAO: Record<string, string> = {
-  SEM_PERMISSAO: "Você não tem permissão para lançar bloqueios neste estabelecimento.",
-  SOMENTE_LEITURA: "O estabelecimento está em modo de leitura. Nada foi bloqueado.",
-  PROFISSIONAL: "Esse profissional não é deste estabelecimento.",
-  TEXTO: "Confira o motivo e o detalhe.",
+  ...RECUSA_DO_BLOQUEIO,
   PERIODO: ERRO_SEM_DATA_NO_PERIODO,
   JA_EXISTE: "Esse bloqueio toda semana já existe.",
   LIMITE: "O estabelecimento chegou ao limite de 200 bloqueios que repetem toda semana.",
@@ -259,20 +477,7 @@ export const atendimentosNoBloqueioSemanal = createServerFn({ method: "POST" })
       argumentosDaRepeticao(data),
     );
     if (error) throw error;
-    const r = raw as unknown as {
-      total: number;
-      atendimentos: Array<{
-        id: string;
-        starts_at: string;
-        cliente: string | null;
-        servico: string | null;
-        profissional: string | null;
-      }>;
-    };
-    return {
-      total: r.total,
-      atendimentos: r.atendimentos.map((a) => ({ ...a, cliente: a.cliente ?? "Cliente" })),
-    };
+    return lerMarcados(raw);
   });
 
 export const createWeeklyBlock = createServerFn({ method: "POST" })
@@ -290,9 +495,7 @@ export const createWeeklyBlock = createServerFn({ method: "POST" })
       _detalhe: data.detalhe?.trim() || undefined,
     });
     if (error) throw error;
-    const r = raw as { ok: boolean; code?: string };
-    if (!r.ok) throw new Error(RECUSA_DA_REPETICAO[r.code ?? ""] ?? "Não deu para bloquear.");
-    return { ok: true };
+    return marcadosDaResposta(raw, RECUSA_DA_REPETICAO);
   });
 
 export const endWeeklyBlock = createServerFn({ method: "POST" })

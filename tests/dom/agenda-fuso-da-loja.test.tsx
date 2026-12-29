@@ -35,6 +35,16 @@ const BLOQUEIO = {
   title: "Curso",
 };
 
+const FERIAS = {
+  id: "b2",
+  professional_id: "prof-2",
+  starts_at: "2026-12-20T04:00:00.000Z", // meia-noite de 20/12 em Manaus
+  ends_at: "2026-12-28T04:00:00.000Z",
+  title: "Férias",
+};
+
+// o quadro de ausências tem funções de servidor próprias; fora desta prova
+vi.mock("@/components/agenda/ausencias", () => ({ Ausencias: () => null }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: { component: () => ReactNode }) => {
     mocks.componente = opcoes.component;
@@ -59,7 +69,7 @@ vi.mock("@/lib/financeiro/entitlements", () => ({
 vi.mock("@/lib/agenda-v2.functions", () => ({
   checkInPelaEquipe: vi.fn(),
   desfazerChegada: vi.fn(),
-  listScheduleBlocks: () => Promise.resolve([BLOQUEIO]),
+  listScheduleBlocks: () => Promise.resolve([FERIAS, BLOQUEIO]),
 }));
 vi.mock("@/lib/barber-notifications.functions", () => ({
   sendPostServiceSurvey: () => Promise.resolve({}),
@@ -234,7 +244,26 @@ describe("Agenda de uma loja de Manaus, às 23:30 de lá", () => {
     expect(screen.getByRole("button", { name: "Hoje" })).toHaveProperty("disabled", true);
     await leu("2026-12-24T04:00:00.000Z", "2026-12-25T03:59:59.999Z");
     // o bloqueio das 23:00 de lá é deste dia
-    await waitFor(() => expect(mocks.props.dia.blocks).toEqual([BLOQUEIO]));
+    await waitFor(() => expect(mocks.props.dia.blocks).toEqual([FERIAS, BLOQUEIO]));
+  });
+
+  it("férias de vários dias aparecem em todo dia coberto, e o aviso do bloqueio leva ao dia", async () => {
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await screen.findByRole("button", { name: "abrir Ana" });
+    for (const [dia, esperado] of [
+      ["2026-12-20", [FERIAS]],
+      ["2026-12-27", [FERIAS]],
+      ["2026-12-28", []],
+    ] as const) {
+      fireEvent.change(campoData(), { target: { value: dia } });
+      await waitFor(() => expect(mocks.props.dia.blocks).toEqual(esperado));
+    }
+    await aba("Bloqueios");
+    await waitFor(() => expect(mocks.props.bloqueios).toBeTruthy());
+    await act(async () => (mocks.props.bloqueios!.onVerDia as (d: string) => void)("2026-12-22"));
+    expect(campoData().value).toBe("2026-12-22");
+    await screen.findByRole("button", { name: "abrir Ana" });
   });
 
   it("a loja chega depois: o hoje de Brasília vira o de Manaus; o dia escolhido à mão fica", async () => {

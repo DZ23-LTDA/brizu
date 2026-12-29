@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
  * Matriz de papéis, camada 'servidor' (tests/fixtures/matriz-de-papeis.json): cada ação é
@@ -42,6 +42,9 @@ const estado = vi.hoisted(() => ({
   comandaAberta: { data: [], error: null } as { data: unknown; error: unknown },
   surveySentAt: null as string | null,
   statusDoAtendimento: "completed",
+  // quando o atendimento começa, e o que o banco responde ao recusar a conclusão
+  inicio: "2026-01-01T12:00:00Z",
+  recusaDoBanco: null as string | null,
   mensagensGravadas: [] as unknown[],
   limitePermite: true,
   respostaDoEnvio: { sent: true } as { sent: boolean; skipped?: string },
@@ -242,6 +245,7 @@ const admin = {
       case "is_shop_manager":
         return { data: args._shop_id === LOJA && !!papel && GERENCIA.has(papel), error: null };
       case "complete_appointment_with_consumption":
+        if (estado.recusaDoBanco) return { data: null, error: { message: estado.recusaDoBanco } };
         estado.efeitos.push("concluiu");
         return {
           data: [
@@ -359,7 +363,16 @@ function sessao(papel: string) {
           (papel === "profissional" && ap === AP_PROPRIO) ||
           papel === "sem_papel";
         return {
-          data: le ? { id: ap, shop_id: LOJA, client_id: "cli-1", agendado_por: null } : null,
+          data: le
+            ? {
+                id: ap,
+                shop_id: LOJA,
+                client_id: "cli-1",
+                agendado_por: null,
+                starts_at: estado.inicio,
+                shops: { timezone: "Asia/Tokyo" },
+              }
+            : null,
           error: null,
         };
       };
@@ -517,6 +530,8 @@ beforeAll(async () => {
 
 beforeEach(() => {
   estado.efeitos = [];
+  estado.inicio = "2026-01-01T12:00:00Z";
+  estado.recusaDoBanco = null;
   estado.comandaAberta = { data: [], error: null };
   estado.podeEscrever = true;
   estado.surveySentAt = null;
@@ -649,6 +664,43 @@ describe("concluir atendimento: além do papel", () => {
       "dona",
     );
     expect(r).toEqual({ ok: false, code: "READ_ONLY" });
+    expect(estado.efeitos).toEqual([]);
+  });
+});
+
+describe("concluir antes do dia do atendimento (20261124003482)", () => {
+  const concluir = (papel: string, adiantar?: boolean) =>
+    chamar(
+      setAppointmentStatusServer,
+      { shopId: LOJA, appointmentId: AP_PROPRIO, status: "completed", adiantar },
+      papel,
+    );
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date("2027-01-05T14:59:00Z"), toFake: ["Date"] });
+    // 0h05 do dia 6 em Tóquio, onde ainda são 23h59 do dia 5; em UTC, os dois são dia 5
+    estado.inicio = "2027-01-05T15:05:00Z";
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it.each([...OPERADOR])(
+    "%s: avisa antes, sem efeito, e conclui depois do aviso",
+    async (papel) => {
+      expect(await concluir(papel)).toEqual({ ok: false, code: "CONFIRM_EARLY" });
+      expect(estado.efeitos).toEqual([]);
+      expect(await concluir(papel, true)).toMatchObject({ ok: true, code: "COMPLETED" });
+      expect(estado.efeitos).toEqual(["concluiu"]);
+    },
+  );
+
+  it("virou o dia no estabelecimento: conclui sem aviso", async () => {
+    vi.setSystemTime(new Date("2027-01-05T15:00:00Z"));
+    expect(await concluir("dona")).toMatchObject({ ok: true, code: "COMPLETED" });
+  });
+
+  it("profissional: quem decide é o banco, e a recusa tem código próprio, mesmo pedindo para adiantar", async () => {
+    estado.recusaDoBanco = "appointment_day_not_reached";
+    expect(await concluir("profissional")).toEqual({ ok: false, code: "DAY_NOT_REACHED" });
+    expect(await concluir("profissional", true)).toEqual({ ok: false, code: "DAY_NOT_REACHED" });
     expect(estado.efeitos).toEqual([]);
   });
 });

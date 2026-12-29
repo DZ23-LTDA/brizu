@@ -51,6 +51,9 @@ import {
 import { relogioDaLoja } from "@/lib/shop-clock";
 import { missingRequiredFields } from "./campos-obrigatorios";
 
+/** O Select não aceita opção com valor vazio: a escolha vazia usa esta marca, que nunca é gravada. */
+const ESCOLHA_VAZIA = "__vazio";
+
 export type FieldDef =
   | {
       name: string;
@@ -66,6 +69,8 @@ export type FieldDef =
       type: "select";
       options: { value: string; label: string }[];
       required?: boolean;
+      /** campo opcional: o nome da escolha vazia ("Qualquer serviço") */
+      vazio?: string;
     }
   | {
       name: string;
@@ -469,9 +474,9 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
                       />
                     ) : fd.type === "select" ? (
                       <Select
-                        value={String(form[fd.name] ?? "")}
+                        value={String(form[fd.name] || (fd.vazio ? ESCOLHA_VAZIA : ""))}
                         onValueChange={(v) => {
-                          setForm({ ...form, [fd.name]: v });
+                          setForm({ ...form, [fd.name]: v === ESCOLHA_VAZIA ? "" : v });
                           setFieldErrors((current) => {
                             const next = new Set(current);
                             next.delete(fd.name);
@@ -486,6 +491,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
                           <SelectValue placeholder="Selecione..." />
                         </SelectTrigger>
                         <SelectContent>
+                          {fd.vazio && <SelectItem value={ESCOLHA_VAZIA}>{fd.vazio}</SelectItem>}
                           {fd.options.map((o) => (
                             <SelectItem key={o.value} value={o.value}>
                               {o.label}

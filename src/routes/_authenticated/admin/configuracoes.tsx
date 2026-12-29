@@ -19,6 +19,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { ConfirmarTelefoneAoMarcar } from "@/components/admin/confirmar-telefone-ao-marcar";
 import { OrdemDoAgendamento } from "@/components/admin/ordem-do-agendamento";
+import { ChavesDoProfissional } from "@/components/admin/chaves-do-profissional";
 import {
   Select,
   SelectContent,
@@ -949,6 +950,7 @@ function ConfiguracoesGerais() {
             </div>
             {shop && <OrdemDoAgendamento shopId={shop.id} />}
             {shop && <ConfirmarTelefoneAoMarcar shopId={shop.id} />}
+            {shop && <ChavesDoProfissional shopId={shop.id} />}
           </Card>
         </TabsContent>
 

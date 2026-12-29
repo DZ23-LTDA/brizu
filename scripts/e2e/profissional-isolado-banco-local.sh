@@ -10,7 +10,7 @@
 # 2. aplica tests/e2e/fixtures/profissional-isolado.sql (IDs fixos e3a00000-…;
 #    recusa se já existirem): dois profissionais da loja, o A (com login pela
 #    senha sorteada no banco, a única saída, guardada numa variável e nunca
-#    impressa) e o colega B, um agendamento confirmado de cada um amanhã e uma
+#    impressa) e o colega B, um agendamento confirmado de cada um hoje e uma
 #    comissão pendente do B. O token da execução vai no nome da loja;
 # 3. roda tests/e2e/profissional-isolado.spec.ts (desktop): pela API, com a
 #    sessão do A, o agendamento e a comissão do B não vêm; na tela, o A vê só o

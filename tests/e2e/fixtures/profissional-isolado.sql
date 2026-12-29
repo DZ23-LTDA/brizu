@@ -8,7 +8,8 @@
 --   - a loja P, na vitrine, aberta das 08:00 às 20:00 todos os dias, um serviço de
 --     30 min a R$ 50 (sem comissão própria: vale a do profissional), um cliente
 --     de cada um;
---   - amanhã: o agendamento do A às 10:00 (confirmado) e o do B às 11:00
+--   - hoje (o profissional não conclui antes do dia, 20261124003482): o
+--     agendamento do A às 10:00 (confirmado) e o do B às 11:00
 --     (confirmado), e uma comissão PENDENTE do B de R$ 33,33.
 -- Tudo sai no fim por scripts/e2e/remover-profissional-isolado.sql, pelos IDs.
 --
@@ -43,7 +44,7 @@ DECLARE
   v_agendamento uuid := 'e3a00000-0000-4000-8000-0000000000a4';
   v_cliente_b uuid := 'e3a00000-0000-4000-8000-0000000000b3';
   v_agendamento_b uuid := 'e3a00000-0000-4000-8000-0000000000b4';
-  v_amanha date := (now() AT TIME ZONE 'America/Sao_Paulo')::date + 1;
+  v_hoje date := (now() AT TIME ZONE 'America/Sao_Paulo')::date;
   v_senha text := current_setting('brizu.e2e_senha');
   v_token text := current_setting('brizu.e2e_token');
 BEGIN
@@ -110,11 +111,11 @@ BEGIN
   INSERT INTO public.appointments
     (id, shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price)
   VALUES (v_agendamento, v_loja, v_prof, v_serv, v_cliente,
-          (v_amanha + time '10:00') AT TIME ZONE 'America/Sao_Paulo',
-          (v_amanha + time '10:30') AT TIME ZONE 'America/Sao_Paulo', 'confirmed', 50),
+          (v_hoje + time '10:00') AT TIME ZONE 'America/Sao_Paulo',
+          (v_hoje + time '10:30') AT TIME ZONE 'America/Sao_Paulo', 'confirmed', 50),
          (v_agendamento_b, v_loja, v_prof_b, v_serv, v_cliente_b,
-          (v_amanha + time '11:00') AT TIME ZONE 'America/Sao_Paulo',
-          (v_amanha + time '11:30') AT TIME ZONE 'America/Sao_Paulo', 'confirmed', 50);
+          (v_hoje + time '11:00') AT TIME ZONE 'America/Sao_Paulo',
+          (v_hoje + time '11:30') AT TIME ZONE 'America/Sao_Paulo', 'confirmed', 50);
   -- a comissão do colega, que o A não pode ver
   INSERT INTO public.commissions (shop_id, professional_id, appointment_id, amount, status)
   VALUES (v_loja, v_prof_b, v_agendamento_b, 33.33, 'pending');

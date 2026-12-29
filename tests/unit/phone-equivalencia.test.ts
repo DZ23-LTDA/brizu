@@ -108,7 +108,7 @@ describe("os pontos trocados só passam string às regras novas", () => {
     const { readFileSync } = await import("node:fs");
     const lista = readFileSync("src/lib/lista-espera.server.ts", "utf8");
     const aval = readFileSync("src/lib/clientes/review-notifications.functions.ts", "utf8");
-    expect(lista).toContain("paraEnvioWhatsApp(linha.clients?.phone)");
+    expect(lista).toContain("paraEnvioWhatsApp(o.telefone)");
     expect(aval).toContain("profile?.phone ? paraEnvioWhatsApp(profile.phone) : null");
   });
 });

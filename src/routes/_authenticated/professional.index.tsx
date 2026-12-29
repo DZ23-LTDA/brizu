@@ -20,6 +20,8 @@ export const Route = createFileRoute("/_authenticated/professional/")({
 type Stats = {
   upcoming: number;
   comissaoDoMesCentavos: number;
+  /** `null`: o banco ainda não informa, e o cartão não aparece */
+  comissaoDeHojeCentavos: number | null;
   rating: number | null;
   todayCount: number;
 };
@@ -42,6 +44,7 @@ function ProDashboard() {
   const [stats, setStats] = useState<Stats>({
     upcoming: 0,
     comissaoDoMesCentavos: 0,
+    comissaoDeHojeCentavos: null,
     rating: null,
     todayCount: 0,
   });
@@ -76,7 +79,13 @@ function ProDashboard() {
         const profId = (prof as { id?: string } | null)?.id;
         if (!profId) {
           if (!cancelled) {
-            setStats({ upcoming: 0, comissaoDoMesCentavos: 0, rating: null, todayCount: 0 });
+            setStats({
+              upcoming: 0,
+              comissaoDoMesCentavos: 0,
+              comissaoDeHojeCentavos: null,
+              rating: null,
+              todayCount: 0,
+            });
             setLojaDosDados(loja);
             setLoading(false);
           }
@@ -114,6 +123,7 @@ function ProDashboard() {
         setStats({
           upcoming: proximos.count ?? 0,
           comissaoDoMesCentavos: comissoes.mes_centavos,
+          comissaoDeHojeCentavos: comissoes.hoje_centavos ?? null,
           rating: null,
           todayCount: deHoje.count ?? 0,
         });
@@ -133,9 +143,22 @@ function ProDashboard() {
 
   // valor de um card: "—" na falha, "…" enquanto carrega, o número quando é da loja em vigor
   const valor = (pronto: () => string) => (falhou ? "—" : loading || !carregado ? "…" : pronto());
-  const cards = [
+  const pronto = carregado && !loading && !falhou;
+  const cards: Array<{ label: string; value: string; ajuda?: string }> = [
     { label: "Hoje", value: valor(() => String(stats.todayCount)) },
     { label: "Próximos atendimentos", value: valor(() => String(stats.upcoming)) },
+    ...(pronto && stats.comissaoDeHojeCentavos === null
+      ? []
+      : [
+          {
+            label: "Comissão de hoje",
+            value: valor(() => formatCents(stats.comissaoDeHojeCentavos ?? 0)),
+            ajuda:
+              pronto && stats.comissaoDeHojeCentavos === 0
+                ? "Aparece aqui quando você conclui um atendimento com comissão."
+                : undefined,
+          },
+        ]),
     {
       label: "Comissão do mês",
       value: valor(() => formatCents(stats.comissaoDoMesCentavos)),
@@ -185,6 +208,7 @@ function ProDashboard() {
           <Card key={s.label} className="p-5">
             <div className="text-sm text-muted-foreground">{s.label}</div>
             <div className="mt-2 text-2xl font-bold">{s.value}</div>
+            {s.ajuda && <p className="mt-1 text-xs text-muted-foreground">{s.ajuda}</p>}
           </Card>
         ))}
       </div>

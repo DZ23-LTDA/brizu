@@ -3693,6 +3693,19 @@ do suporte ao que nasceu depois da 003453: o reconhecimento do aparelho (003479)
   Ela encerra os suportes abertos e deixa a entrada fechada. Para tirar o suporte de vez, volte em seguida a 003453.
   Se a 003572 já estiver no banco, volte-a antes destas duas.
 
+### 1.223 O profissional só conclui no dia do atendimento ou depois (migração 003482)
+
+Antes, concluir hoje o horário da semana que vem lançava a comissão na hora, pronta para pagar. Agora o banco recusa, pelo dia
+do estabelecimento. Dona, sócia, administração, gerência e recepção podem adiantar, depois de um aviso. O histórico passa a
+dizer quem concluiu, e a dona vê isso também na conferência da comissão, com "Sem chegada registrada" quando for o caso.
+
+- **Ordem:** o aplicativo ANTES da migração. Com o aplicativo anterior, a recusa aparece ao profissional como erro sem
+  explicação.
+- **Conferir:** passo 223 do pós-voo (`docs/deploy/pos-voo-migracoes.sql`) devolve `ok`.
+- **Quem não tem registro de quem concluiu** continua "Concluído pelo sistema" no histórico.
+- **Não resolve:** no próprio dia, o profissional ainda conclui quem não veio.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003482-desfaz-concluir-no-dia.sql`.
+
 ### 1.136 A função dos serviços prontos sai (migração 003398, R62)
 
 `ensure_shop_defaults` criava "Corte" e "Barba" a R$ 0,00 e um "Profissional da casa", em qualquer ramo. Nada a chama.
@@ -3918,6 +3931,29 @@ plano, inclui o cliente e marca "Recebi". O benefício é descontado no atendime
   sessão de pacote": o valor do período é dividido na proporção do preço de cada serviço; o uso que sobra não gera comissão.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003486-desfaz-clube-com-beneficios.sql`. Ele para se
   algum cliente tem período pago pela frente: encerre e devolva pela tela antes.
+
+### 1.156 O profissional bloqueia a própria agenda (migração 003416)
+
+- **O que muda:** em "Minha agenda", o profissional fecha um período da própria agenda, com motivo e sem aprovação, vendo
+  antes quem já está marcado. Nada é cancelado. A gestão recebe push (sem o motivo) e um item no sino por 3 dias, vê o
+  motivo em "Bloqueios" e pode remover. Ele só remove o que lançou.
+- **Ordem:** migração primeiro, app depois. O app antigo segue funcionando com o banco novo; o app novo com o banco antigo
+  não carrega a lista de bloqueios.
+- **Depois da migração:** o passo 156 do `pos-voo-migracoes.sql` responde "ok".
+- **Voltar atrás:** primeiro o app, depois
+  `docs/deploy/rollback/20261124003416-desfaz-profissional-bloqueia-a-propria-agenda.sql`; regere a ACL do corte. Os
+  bloqueios já lançados ficam, e só a gestão os remove.
+
+### 1.157 A lista de espera continua depois do primeiro aviso (migração 003417)
+
+- **O que muda:** quem recebe o aviso de uma vaga e não reserva continua na lista até o fim da janela, e recebe a próxima.
+  A mensagem leva o link da agenda e diz que a vaga é de quem reservar primeiro. Vaga já ocupada, bloqueada ou passada não é
+  oferecida. A mesma pessoa recebe no máximo um aviso por hora. O cadastro pergunta serviço e profissional.
+- **Dado que muda:** quem estava preso em "Oferecida" volta a "Aguardando" e pode ser avisado de novo.
+- **Ordem:** migração primeiro, app depois. O app antigo segue funcionando com o banco novo.
+- **Depois da migração:** o passo 157 do `pos-voo-migracoes.sql` responde "ok".
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003417-desfaz-fila-de-espera-continua.sql`; regere
+  a ACL do corte. Quem já foi avisado volta para "Oferecida".
 
 ## Etapa 2 — Abrir a janela
 
@@ -5373,3 +5409,55 @@ O que a troca faz com cada data e hora do banco:
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003548-desfaz-troca-de-fuso.sql`. Ele PARA se algum estabelecimento
   estiver fora de `America/Sao_Paulo`, porque a regra antiga não aceita outro, e APAGA a trilha. Guarde antes:
   `\copy private.brizu_troca_de_fuso to 'trocas-3548.csv' csv header`.
+
+### 1.78 Rotina do bloqueio semanal por repetição, e aviso de quem ficou embaixo (migração 003182)
+
+- **O que muda:** a rotina diária `brizu-bloqueios-semanais` vira procedimento e confirma repetição por repetição: as
+  reservas não esperam mais a rotina inteira. Lançar um bloqueio devolve os atendimentos que ficaram embaixo, e a tela
+  avisa os que entraram depois da prévia. Nenhum bloqueio existente muda.
+- **Ordem:** migração primeiro, app depois. O app antigo segue funcionando com o banco novo; o app novo com o banco antigo
+  não lança bloqueio avulso.
+- **Rodar a rotina à mão:** `call public.brizu_estender_bloqueios_semanais();`, como `postgres` e fora de transação. Se
+  cair no meio, rode de novo: ela completa sem duplicar.
+- **Depois da migração:** o passo 78 do `pos-voo-migracoes.sql` responde "ok".
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003182-desfaz-bloqueio-semanal-por-lote.sql`;
+  regere a ACL do corte.
+
+### 1.204 O profissional no celular: comissão de hoje, pausa e atender agora (migração 003464)
+
+- **O que muda:** `brizu_comissoes_minhas` ganha `hoje_centavos` e `hoje_quantidade`, e as telas do profissional mostram
+  "Comissão de hoje". Três chaves do estabelecimento, que só dona e sócia mudam: pausa no mesmo dia (ligada), folga (desligada) e
+  atender sem hora marcada (ligada). O profissional ganha "Pausa de 30 min", "Não atendo até…" e "Atender agora".
+  A gestão passa a ver, no sino, no aviso do aparelho e na lista de bloqueios, quantos atendimentos estão marcados
+  embaixo dos bloqueios que a equipe lançou.
+- **Mudanças de comportamento:** o profissional deixa de marcar horário futuro (o "Encaixar" dele sai; o da equipe fica) e de
+  marcar com pacote; a folga, que a 3416 deixava livre, passa a depender da chave e de o período estar vazio.
+- **Ordem:** a migração ANTES do app. Sem ela, o app novo não mostra "Comissão de hoje", a pausa rápida nem o "Atender agora",
+  e o profissional fica sem encaixar. Depois da 003416.
+- **Depois da migração:** os passos 204 e 204b do `pos-voo-migracoes.sql` respondem "ok". Regere a ACL do corte.
+- **Voltar atrás:** o app primeiro; depois `docs/deploy/rollback/20261124003464-desfaz-profissional-no-celular.sql`, que
+  apaga as três chaves, e regere a ACL.
+
+### 1.266 e 1.267 "Estou atrasado", e o cliente que não paga por isso (migrações 003527 e 003528)
+
+- **O que muda:** o profissional empurra os próprios próximos atendimentos do dia em 10, 15 ou 30 minutos, até 30 no total por
+  atendimento. Todos andam ou nenhum anda. Cada cliente recebe um aviso, por WhatsApp, aparelho ou e-mail. O trecho que sobra vira o
+  bloqueio "Atraso", que a gestão vê no sino. Dona e sócia desligam pela chave `profissional_atraso`, que nasce ligada.
+- **O cliente movido** cancela sem taxa e remarca fora da janela, uma vez. Se a equipe marcar falta, ela nasce sem cobrança.
+  Horário pago online continua sem cancelar pelo link: quem devolve é o estabelecimento.
+- **Ordem:** depois da 003256, da 003443 e da 003464; as duas juntas e ANTES do app. O app que entrega o canal `atraso` precisa da 003536. Sem ele, o aviso vai para a lista de falhas.
+- **Depois da migração:** os passos 204b e 266 do `pos-voo-migracoes.sql` respondem "ok". Regere a ACL do corte.
+- **Dado pessoal:** só ids e horas; some com o atendimento.
+- **Voltar atrás:** o app primeiro; depois `docs/deploy/rollback/20261124003528-desfaz-atraso-nao-custa-ao-cliente.sql`,
+  `docs/deploy/rollback/20261124003527-desfaz-estou-atrasado.sql`, nesta ordem, e regere a ACL. Os avisos de atraso ainda na fila são
+  encerrados: a equipe avisa esses clientes.
+
+### 1.268 O cliente recebe a hora nova quando a equipe remarca (migração 003529)
+
+- **O que muda:** a equipe muda a hora, e o cliente recebe um aviso com a hora de antes e a nova, por WhatsApp, aparelho ou e-mail,
+  mesmo sem conta. Mudanças seguidas dentro de um minuto viram um aviso só. O aviso do aparelho da equipe continua igual.
+- **Ordem:** depois da 003527 e da 003536, e ANTES do app. O app antigo não entrega o canal `hora_nova`: publique logo em seguida.
+- **Depois da migração:** o passo 268 do `pos-voo-migracoes.sql` responde "ok". Regere a ACL do corte.
+- **Dado pessoal:** a fila leva só o id do atendimento e as duas horas.
+- **Voltar atrás:** o app primeiro; depois `docs/deploy/rollback/20261124003529-desfaz-hora-nova-ao-remarcar.sql`, antes do da 003527, e
+  regere a ACL. Os avisos ainda na fila são encerrados: a equipe avisa esses clientes.

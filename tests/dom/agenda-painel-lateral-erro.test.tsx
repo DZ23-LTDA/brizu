@@ -28,7 +28,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: () => {
       const q: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "order"]) q[m] = () => q;
+      for (const m of ["select", "eq", "gt", "order"]) q[m] = () => q;
       q.limit = () => {
         mocks.leiturasEspera += 1;
         // falha de rede: a promessa rejeita (não vem um objeto com error)

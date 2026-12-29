@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   resolvidaSemObjeto: null as string | null,
   // próximas cargas de comissões que o banco recusa
   comissoesComErro: 0,
+  hoje: undefined as number | undefined, // o banco antigo não informa o dia
   // carga de um profissional qualquer segurada até o teste soltar
   segurarPro: null as string | null,
   pendentes: [] as Array<() => void>,
@@ -63,7 +64,13 @@ vi.mock("@/integrations/supabase/client", () => ({
         });
       }
       const resposta = () => ({
-        data: { pendentes: 1200, pendente_centavos: centavos, pagas: 0, pago_centavos: 0 },
+        data: {
+          pendentes: 1200,
+          pendente_centavos: centavos,
+          pagas: 0,
+          pago_centavos: 0,
+          hoje_centavos: mocks.hoje,
+        },
         error: null,
       });
       if (mocks.comissoesComErro > 0) {
@@ -87,7 +94,10 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 await import("@/routes/_authenticated/professional.comissoes");
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  mocks.hoje = undefined;
+});
 
 describe("Comissões do profissional na troca de loja", () => {
   it("a contagem vem do banco, o histórico continua em páginas e a cancelada não aparece como pendente", async () => {
@@ -99,6 +109,19 @@ describe("Comissões do profissional na troca de loja", () => {
     expect(await screen.findByText("Cancelada")).toBeInTheDocument();
     expect(screen.getAllByRole("listitem")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: "Ver mais" })).toBeNull();
+  });
+  it("mostra quanto ganhou hoje só quando o banco informa o dia", async () => {
+    mocks.shop = { id: "shop-a" };
+    const Tela = mocks.componente!;
+    const r = render(<Tela />);
+    expect(await screen.findByText("1200 lançamento(s)")).toBeInTheDocument();
+    expect(screen.queryByText("Comissão de hoje")).toBeNull();
+    r.unmount();
+    mocks.hoje = 3065;
+    render(<Tela />);
+    expect((await screen.findByText("Comissão de hoje")).nextElementSibling?.textContent).toMatch(
+      /30,65/,
+    );
   });
   it("totais e histórico da A somem na troca; os da B aparecem quando chegam", async () => {
     mocks.shop = { id: "shop-a" };

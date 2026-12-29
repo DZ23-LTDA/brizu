@@ -20,7 +20,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     rpc: (nome: string, args: unknown) => mocks.rpc(nome, args),
     from: () => {
       const q: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "order"]) q[m] = () => q;
+      for (const m of ["select", "eq", "gt", "order"]) q[m] = () => q;
       q.limit = () =>
         Promise.resolve({
           data: [

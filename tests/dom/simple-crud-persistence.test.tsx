@@ -200,6 +200,43 @@ describe("SimpleCrud com persistência e escopo de loja", () => {
     expect(mocks.calls).toContainEqual(["eq", "shop_id", "shop-a"]);
   });
 
+  it("seleção opcional: a escolha vazia tem nome na tela e grava vazio, nunca a marca interna", async () => {
+    // o jsdom não rola a lista
+    Element.prototype.scrollIntoView = () => {};
+    render(
+      <SimpleCrud
+        title="Cadastros"
+        table="fixture_records"
+        fields={[
+          ...fields,
+          {
+            name: "service_id",
+            label: "Serviço",
+            type: "select",
+            options: [{ value: "s1", label: "Avaliação" }],
+            vazio: "Qualquer serviço",
+          },
+        ]}
+        columns={[{ key: "name", label: "Nome" }]}
+      />,
+    );
+    await screen.findByText("Registro 1");
+    fireEvent.click(screen.getAllByRole("button", { name: "Editar registro" })[0]!);
+    const selecao = await screen.findByRole("combobox", { name: "Serviço" });
+    expect(selecao).toHaveTextContent("Qualquer serviço");
+    const escolher = async (nome: string) => {
+      fireEvent.keyDown(selecao, { key: "Enter" });
+      fireEvent.keyDown(await screen.findByRole("option", { name: nome }), { key: "Enter" });
+      await waitFor(() => expect(selecao).toHaveTextContent(nome));
+    };
+    await escolher("Avaliação");
+    await escolher("Qualquer serviço");
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(avisos.ok).toHaveBeenCalledWith("Atualizado"));
+    const gravado = mocks.calls.find(([acao]) => acao === "update")![1];
+    expect(gravado).toMatchObject({ service_id: null });
+  });
+
   describe("gravação que muda zero linhas não é sucesso (R64, V10)", () => {
     const abrirLista = async () => {
       render(

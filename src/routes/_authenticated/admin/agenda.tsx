@@ -94,6 +94,8 @@ import {
   mensagemDaFaltaRegistrada,
 } from "@/lib/marcar-falta";
 import {
+  MENSAGEM_PROFISSIONAL_AUSENTE,
+  MENSAGEM_SO_A_DONA_CANCELA,
   MENSAGEM_CLIENTE_JA_CHEGOU,
   MENSAGEM_LOJA_SOMENTE_LEITURA,
 } from "@/lib/loja/loja-somente-leitura";
@@ -104,6 +106,7 @@ import { RemarcarAtendimento } from "@/components/agenda/remarcar-atendimento";
 import { RepetirAtendimento } from "@/components/agenda/repetir-atendimento";
 import { FixarValorFinal } from "@/components/agenda/fixar-valor-final";
 import type { AlvoDoValorFinal } from "@/lib/agenda/valor-final";
+import { AdiantarConclusao, type AlvoDoAdiantar } from "@/components/agenda/adiantar-conclusao";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
 import { TEXTOS_DO_PAGO } from "@/lib/financeiro/pago-no-cancelamento";
 import { HistoricoDoAtendimento } from "@/components/agenda/historico-do-atendimento";
@@ -120,7 +123,9 @@ import { BarraDoDia } from "@/components/agenda/barra-do-dia";
 import { SeletorDeProfissional } from "@/components/agenda/seletor-de-profissional";
 import { useCelular } from "@/hooks/use-celular";
 import { lerTodasAsPaginas, type RespostaDaPagina } from "@/lib/comum/leitura-paginada";
+import { Ausencias } from "@/components/agenda/ausencias";
 import { BlocksPanel } from "@/components/agenda/blocks-panel";
+import { bloqueioNoDia } from "@/lib/agenda/bloqueio";
 import { listScheduleBlocks } from "@/lib/agenda-v2.functions";
 import { TimelineDay, type TimelineAppt } from "@/components/agenda/timeline-day";
 import {
@@ -405,6 +410,8 @@ function AgendaPage() {
     time: string;
     /** só quando o agendamento vem do alerta humano: toda outra abertura o descarta */
     telefone?: string;
+    /** aberto pelo "Encaixar" da Lista do dia */
+    encaixe?: boolean;
   }>({
     profId: "",
     time: "09:00",
@@ -693,7 +700,10 @@ function AgendaPage() {
         setErroAgenda(null);
         setLinhasLidas({
           loja: shop.id,
-          rows: (data ?? []) as unknown as Row[],
+          // quem chegou sem hora e sem ficha aparece pelo nome anotado; sem id, não há ficha para abrir
+          rows: ((data ?? []) as unknown as Array<Row & { atendido_nome?: string | null }>).map(
+            (r) => (r.client || !r.atendido_nome ? r : { ...r, client: { name: r.atendido_nome } }),
+          ) as Row[],
           dia: diaExibido,
         });
       }
@@ -848,6 +858,10 @@ function AgendaPage() {
   const [valorPara, setValorPara] = useState<AlvoDoValorFinal | null>(null);
   const valorVisivel = valorPara && valorPara.shopId === shop?.id ? valorPara : null;
   if (valorPara && !valorVisivel) setValorPara(null);
+  // concluir antes do dia do atendimento: o servidor pede o aviso (CONFIRM_EARLY)
+  const [adiantarPara, setAdiantarPara] = useState<AlvoDoAdiantar | null>(null);
+  const adiantarVisivel = adiantarPara && adiantarPara.shopId === shop?.id ? adiantarPara : null;
+  if (adiantarPara && !adiantarVisivel) setAdiantarPara(null);
 
   /*
    * A falta é DINHEIRO: o evento de cobrança é gravado pelo banco na MESMA transação do
@@ -868,11 +882,13 @@ function AgendaPage() {
             ? "Atendimento não encontrado ou sem acesso."
             : r.code === "READ_ONLY"
               ? MENSAGEM_LOJA_SOMENTE_LEITURA
-              : r.code === "ARRIVED"
-                ? MENSAGEM_CLIENTE_JA_CHEGOU
-                : r.code === "SESSION_EXPIRED"
-                  ? MENSAGEM_SESSAO_EXPIRADA
-                  : "Não foi possível marcar a falta.",
+              : r.code === "ABSENT"
+                ? MENSAGEM_PROFISSIONAL_AUSENTE
+                : r.code === "ARRIVED"
+                  ? MENSAGEM_CLIENTE_JA_CHEGOU
+                  : r.code === "SESSION_EXPIRED"
+                    ? MENSAGEM_SESSAO_EXPIRADA
+                    : "Não foi possível marcar a falta.",
       );
     } else if (r.tipo === "sem_confirmacao") {
       toast.warning(MENSAGEM_FALTA_SEM_CONFIRMACAO);
@@ -950,6 +966,7 @@ function AgendaPage() {
     id: string,
     status: AppointmentStatus,
     devolucao: Devolucao | null = null,
+    adiantar = false,
   ): Promise<RespostaDoCancelamento> {
     if (!shop) return { ok: false };
     const lojaDaAcao = shop.id;
@@ -969,9 +986,14 @@ function AgendaPage() {
         appointmentId: id,
         status,
         ...(devolucao ? { devolver: devolucao } : {}),
+        ...(adiantar ? { adiantar } : {}),
       },
     });
     if (!mountedRef.current) return result;
+    if (!result.ok && result.code === "CONFIRM_EARLY" && apt) {
+      setAdiantarPara({ shopId: lojaDaAcao, appointmentId: id, inicio: apt.starts_at });
+      return result;
+    }
     if (!result.ok && result.code === "PRICE_TO_CONFIRM") {
       pedirValorFinal(id);
       return result;
@@ -988,17 +1010,21 @@ function AgendaPage() {
                 ? "Atendimento não encontrado ou sem acesso."
                 : result.code === "READ_ONLY"
                   ? MENSAGEM_LOJA_SOMENTE_LEITURA
-                  : result.code === "ARRIVED"
-                    ? MENSAGEM_CLIENTE_JA_CHEGOU
-                    : result.code === "SESSION_EXPIRED"
-                      ? MENSAGEM_SESSAO_EXPIRADA
-                      : result.code === "PAYMENT_CHANGED"
-                        ? TEXTOS_DO_PAGO.valorMudou
-                        : result.code === "REFUND_ALREADY_REQUESTED"
-                          ? TEXTOS_DO_PAGO.devolucaoJaPedida
-                          : result.code === "REFUND_TRANSFER_PENDING"
-                            ? TEXTOS_DO_PAGO.repasseARefazer
-                            : "Não foi possível atualizar o atendimento.";
+                  : result.code === "SIGNAL_OWNER"
+                    ? MENSAGEM_SO_A_DONA_CANCELA
+                    : result.code === "ABSENT"
+                      ? MENSAGEM_PROFISSIONAL_AUSENTE
+                      : result.code === "ARRIVED"
+                        ? MENSAGEM_CLIENTE_JA_CHEGOU
+                        : result.code === "SESSION_EXPIRED"
+                          ? MENSAGEM_SESSAO_EXPIRADA
+                          : result.code === "PAYMENT_CHANGED"
+                            ? TEXTOS_DO_PAGO.valorMudou
+                            : result.code === "REFUND_ALREADY_REQUESTED"
+                              ? TEXTOS_DO_PAGO.devolucaoJaPedida
+                              : result.code === "REFUND_TRANSFER_PENDING"
+                                ? TEXTOS_DO_PAGO.repasseARefazer
+                                : "Não foi possível atualizar o atendimento.";
       toast.error(message);
       focoAposAcaoRef.current = id;
       void load({ silencioso: true });
@@ -1274,6 +1300,12 @@ function AgendaPage() {
           }}
         />
       )}
+      <AdiantarConclusao
+        alvo={adiantarVisivel}
+        fuso={fuso}
+        onFechar={() => setAdiantarPara(null)}
+        onConfirmar={(alvo) => void gravarStatus(alvo.appointmentId, "completed", null, true)}
+      />
       <ConfirmarFalta
         acao="cancelamento"
         alvo={cancelarVisivel}
@@ -1506,6 +1538,10 @@ function AgendaPage() {
                 atendimentos={rows}
                 profissionalId={profissionalEscolhido}
                 onAbrir={setSelectedAppointmentId}
+                onEncaixar={(profId, time) => {
+                  setBookingSlot({ profId, time, encaixe: true });
+                  setBookingOpen(true);
+                }}
               />
             </div>
           )}
@@ -1558,7 +1594,7 @@ function AgendaPage() {
                       ends_at: string;
                       title: string;
                     }>
-                  ).filter((b) => diaNaLoja(b.starts_at, fuso) === diaExibido)}
+                  ).filter((b) => bloqueioNoDia(b, diaExibido, fuso))}
                   onSlotClick={(profId, time) => {
                     if (profId === "none") {
                       toast.error("Selecione um profissional válido para agendar.");
@@ -1706,7 +1742,15 @@ function AgendaPage() {
           )}
         </TabsContent>
 
-        <TabsContent value="blocks" className="mt-4">
+        <TabsContent value="blocks" className="mt-4 space-y-4">
+          {shop && (
+            <Ausencias
+              shopId={shop.id}
+              fuso={fuso}
+              profissionais={professionals}
+              onMudou={loadBlocks}
+            />
+          )}
           {shop && (
             <BlocksPanel
               fuso={fuso}
@@ -1714,6 +1758,10 @@ function AgendaPage() {
               blocks={blocks}
               professionals={professionals}
               onChange={loadBlocks}
+              onVerDia={(dia) => {
+                setDate(dia);
+                setView("day");
+              }}
             />
           )}
         </TabsContent>
@@ -1777,6 +1825,7 @@ function AgendaPage() {
         open={bookingOpen}
         onOpenChange={setBookingOpen}
         telefoneInicial={bookingSlot.telefone ?? null}
+        encaixe={bookingSlot.encaixe}
         shopId={shop?.id}
         date={diaExibido}
         professionalId={bookingSlot.profId || null}

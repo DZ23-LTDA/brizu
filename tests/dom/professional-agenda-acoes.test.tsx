@@ -23,6 +23,8 @@ const mocks = vi.hoisted(() => ({
   leiturasDoHistorico: [] as unknown[],
 }));
 
+// o quadro de ausências tem funções de servidor próprias; fora desta prova
+vi.mock("@/components/agenda/ausencias", () => ({ Ausencias: () => null }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: { component: () => ReactNode }) => {
     mocks.componente = opcoes.component;
@@ -51,6 +53,8 @@ vi.mock("@/hooks/use-appointments-realtime", () => ({ useAppointmentsRealtime: (
 vi.mock("@/lib/financeiro/consumption.functions", () => ({
   setAppointmentStatusServer: (a: unknown) => mocks.status(a),
 }));
+vi.mock("@/components/agenda/meus-bloqueios", () => ({ MeusBloqueios: () => null }));
+vi.mock("@/components/agenda/quick-booking-dialog", () => ({ QuickBookingDialog: () => null }));
 vi.mock("@/lib/agenda-v2.functions", () => ({
   checkInPelaEquipe: (a: unknown) => mocks.checkin(a),
 }));
@@ -328,5 +332,52 @@ describe("Minha agenda: ações do profissional no próprio atendimento", () => 
         screen.queryByRole("button", { name: /desfazer|concluir|chegou|mais ações/i }),
       ).toBeNull();
     }
+  });
+
+  it("antes do dia: o banco recusa, e a frase diz o dia e a quem pedir", async () => {
+    mocks.inicioEmMin = 3 * 24 * 60;
+    mocks.status.mockResolvedValue({ ok: false, code: "DAY_NOT_REACHED" });
+    await abrirMenu();
+    await act(async () => {
+      fireEvent.click(await screen.findByRole("menuitem", { name: "Concluir" }));
+    });
+    const dia = new Date(horario(mocks.inicioEmMin)).toLocaleDateString("pt-BR", {
+      day: "numeric",
+      month: "long",
+      timeZone: "America/Sao_Paulo",
+    });
+    await waitFor(() =>
+      expect(mocks.toastErro).toHaveBeenCalledWith(
+        `Este atendimento é de ${dia}. Você poderá concluir a partir desse dia. Se já atendeu, peça à recepção ou à gerência para concluir.`,
+      ),
+    );
+    expect(mocks.toastOk).not.toHaveBeenCalled();
+  });
+
+  it("a dona que atende: lê o aviso antes de concluir fora do dia; Voltar não conclui", async () => {
+    mocks.inicioEmMin = 3 * 24 * 60;
+    mocks.status.mockImplementation((a: { data: { adiantar?: boolean } }) =>
+      Promise.resolve(
+        a.data.adiantar
+          ? { ok: true, idempotentHit: false, consumptionsCreated: 0 }
+          : { ok: false, code: "CONFIRM_EARLY" },
+      ),
+    );
+    await abrirMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Concluir" }));
+    const dialogo = await screen.findByRole("alertdialog");
+    expect(dialogo.textContent).toContain("lança a receita e a comissão antes da hora");
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Voltar" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(mocks.status).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    await abrirMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Concluir" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Concluir mesmo assim" }));
+    await waitFor(() => expect(mocks.toastOk).toHaveBeenCalledTimes(1));
+    expect(mocks.status).toHaveBeenLastCalledWith({
+      data: { shopId: "loja-a", appointmentId: "ag-1", status: "completed", adiantar: true },
+    });
   });
 });

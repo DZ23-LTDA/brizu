@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   falhar: null as null | string,
   soltar: [] as Array<() => void>,
   reservar: vi.fn(),
+  tabelas: [] as string[],
 }));
 
 vi.mock("sonner", () => ({
@@ -33,6 +34,7 @@ vi.mock("@/components/ui/dialog", () => {
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: (tabela: string) => {
+      mocks.tabelas.push(tabela);
       let loja = "";
       let filtro: [string, string, string] | null = null;
       let corte = 1000;

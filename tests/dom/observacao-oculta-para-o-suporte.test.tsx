@@ -29,9 +29,10 @@ vi.mock("@/integrations/supabase/client", () => {
     then: (ok: (v: unknown) => unknown) =>
       Promise.resolve({ data: m.linhas, error: null }).then(ok),
   };
-  for (const passo of ["select", "eq", "order", "range", "limit"]) consulta[passo] = () => consulta;
+  for (const passo of ["select", "eq", "gt", "order", "range", "limit"]) consulta[passo] = () => consulta;
   return {
     supabase: {
+      rpc: () => Promise.resolve({ data: [], error: null }),
       from: (tabela: string) => {
         m.de(tabela);
         return consulta;

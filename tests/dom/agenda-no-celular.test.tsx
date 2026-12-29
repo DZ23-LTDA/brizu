@@ -49,6 +49,8 @@ const AGENDAMENTO = {
   client: { id: "cli-1", name: "Ana", phone: "11999999999" },
 };
 
+// o quadro de ausências tem funções de servidor próprias; fora desta prova
+vi.mock("@/components/agenda/ausencias", () => ({ Ausencias: () => null }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: { component: () => ReactNode }) => {
     mocks.componente = opcoes.component;

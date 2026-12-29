@@ -17,3 +17,8 @@ export const AVISO_SUSPENSO_NAO_FECHA_COMANDA = `${MOTIVO_SUSPENSO_NAO_FECHA_COM
 
 /** Suspenso pela plataforma (20261124003333): o título do aviso do painel e a recusa de convidar para a equipe. */
 export const AVISO_ESTABELECIMENTO_SUSPENSO = "Este estabelecimento está suspenso pelo Brizu";
+
+export const MENSAGEM_PROFISSIONAL_AUSENTE =
+  "Este profissional está ausente. A falta não pode ser marcada.";
+
+export const MENSAGEM_SO_A_DONA_CANCELA = "Só a dona ou a sócia pode cancelar com devolução.";

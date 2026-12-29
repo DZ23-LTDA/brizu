@@ -2781,3 +2781,180 @@ select case when reserva and faixa and gatilho and servidor and not aberta and p
            or has_function_privilege('authenticated', 'public.brizu_avisar_prazo_dos_termos()', 'EXECUTE') as aberta,
            (select count(*) from public.shops s where private.brizu_termos_prazo(s.id) <= now()) as paradas
   ) passo190;
+
+-- 223) TRAVA: o profissional só conclui no dia do atendimento ou depois, e quem concluiu aparece (20261124003482, roteiro item
+-- 1.223). Dá ERRO se uma migração posterior recriou uma das três funções sem a regra.
+select case when dia and historico and comissao then 'ok: conclusão no dia, com quem concluiu'
+            else ('BLOQUEADOR conclusão: dia=' || dia || ' historico=' || historico || ' comissao=' || comissao)::int::text
+       end as resultado
+  from (
+    select pg_get_functiondef('public.complete_appointment_with_consumption(uuid,uuid)'::regprocedure) like '%appointment_day_not_reached%' as dia,
+           pg_get_functiondef('public.brizu_historico_do_atendimento(uuid)'::regprocedure) like '%recorded_by%' as historico,
+           pg_get_functiondef('public.brizu_comissoes_lista(uuid,uuid,text,timestamptz,uuid,integer)'::regprocedure) like '%concluido_por%' as comissao
+  ) passo223;
+
+-- 78) TRAVA: rotina do bloqueio semanal por repetição (20261124003182, roteiro item 1.78). Dá ERRO se a rotina ainda é
+--     a função de uma transação só, se alguém da API a executa, se o agendamento não a chama com CALL ou se a equipe não
+--     alcança a rotina do bloqueio avulso. Tudo certo = uma linha "ok".
+select case
+         when procedimento = 1 and abertas = 0 and agendada = 1 and lanca then 'ok: rotina do bloqueio semanal por repetição'
+         else ('BLOQUEADOR bloqueio semanal: procedimento=' || procedimento || ' abertas=' || abertas
+               || ' agendada=' || agendada || ' lanca=' || lanca)::int::text
+       end as resultado
+  from (
+    select (select count(*) from pg_proc
+             where oid = 'public.brizu_estender_bloqueios_semanais()'::regprocedure and prokind = 'p') as procedimento,
+           (select count(*) from unnest(array['anon', 'authenticated', 'service_role']) as r(papel)
+             where has_function_privilege(papel, 'public.brizu_estender_bloqueios_semanais()', 'EXECUTE')) as abertas,
+           (select count(*) from cron.job where jobname = 'brizu-bloqueios-semanais' and active
+               and command = 'CALL public.brizu_estender_bloqueios_semanais();') as agendada,
+           has_function_privilege('authenticated',
+             'public.brizu_criar_bloqueio(uuid, timestamptz, timestamptz, text, uuid, text)', 'EXECUTE') as lanca
+  ) passo78;
+
+-- 156) TRAVA: o profissional bloqueia a própria agenda (20261124003416, roteiro item 1.156). Dá ERRO se falta a coluna,
+--      se alguma das quatro rotinas não está só com a sessão logada, ou se a tabela aceita a marca pela API.
+--      Tudo certo = uma linha "ok".
+with rotinas (rotina) as (
+  values ('public.brizu_bloquear_minha_agenda(uuid, timestamptz, timestamptz, text, text)'),
+         ('public.brizu_desbloquear_minha_agenda(uuid)'),
+         ('public.brizu_meus_marcados_no_periodo(uuid, timestamptz, timestamptz)'),
+         ('public.brizu_bloqueios_da_equipe_a_ver(uuid)')
+)
+select case
+         when coluna = 1 and logada = 4 and abertas = 0 and guarda then 'ok: profissional bloqueia a própria agenda'
+         else ('BLOQUEADOR agenda do profissional: coluna=' || coluna || ' logada=' || logada || ' abertas=' || abertas
+               || ' guarda=' || guarda)::int::text
+       end as resultado
+  from (
+    select (select count(*) from pg_attribute where attrelid = 'public.barber_schedule_blocks'::regclass
+               and attname = 'pelo_profissional' and attnotnull and not attisdropped) as coluna,
+           (select count(*) from rotinas where has_function_privilege('authenticated', rotina, 'EXECUTE')) as logada,
+           (select count(*) from rotinas, unnest(array['anon', 'service_role']) as r(papel)
+             where has_function_privilege(papel, rotina, 'EXECUTE')) as abertas,
+           (select prosrc like '%lancado_pelo_profissional%' from pg_proc
+             where oid = 'private.brizu_bloqueio_pela_api()'::regprocedure) as guarda
+  ) passo156;
+
+-- 204) TRAVA: o profissional vê quanto ganhou hoje (20261124003464, roteiro item 1.204). Dá ERRO se a rotina não traz o dia
+--      ou se o visitante a executa. Tudo certo = uma linha "ok".
+select case
+         when hoje and logada and not visitante then 'ok: ganhei hoje'
+         else ('BLOQUEADOR ganhei hoje: hoje=' || hoje || ' logada=' || logada || ' visitante=' || visitante)::int::text
+       end as resultado
+  from (
+    select pg_get_functiondef('public.brizu_comissoes_minhas(uuid,integer)'::regprocedure) like '%''hoje_quantidade'', count(%' as hoje,
+           has_function_privilege('authenticated', 'public.brizu_comissoes_minhas(uuid,integer)', 'EXECUTE') as logada,
+           has_function_privilege('anon', 'public.brizu_comissoes_minhas(uuid,integer)', 'EXECUTE') as visitante
+  ) passo204;
+
+-- 204b) TRAVA: o profissional no celular (20261124003464, roteiro item 1.204). Dá ERRO se falta uma chave, se o gatilho das
+--       chaves sumiu, se o visitante executa as rotinas novas ou se o profissional ainda passa pela porta geral.
+select case
+         when colunas = 3 and gatilho and logada and not visitante and porta then 'ok: profissional no celular'
+         else ('BLOQUEADOR profissional no celular: colunas=' || colunas || ' gatilho=' || gatilho || ' logada=' || logada ||
+               ' visitante=' || visitante || ' porta=' || porta)::int::text
+       end as resultado
+  from (
+    select (select count(*) from information_schema.columns
+             where table_schema = 'public' and table_name = 'shops'
+               and column_name in ('profissional_pausa', 'profissional_folga', 'profissional_atende_sem_hora')) as colunas,
+           exists (select 1 from pg_trigger
+                    where tgname = 'brizu_chaves_do_profissional_pela_api' and tgrelid = 'public.shops'::regclass) as gatilho,
+           has_function_privilege('authenticated', 'public.brizu_atender_agora(uuid,uuid,uuid,text)', 'EXECUTE') as logada,
+           has_function_privilege('anon', 'public.brizu_atender_agora(uuid,uuid,uuid,text)', 'EXECUTE')
+             or has_function_privilege('anon', 'public.brizu_definir_chaves_do_profissional(uuid,boolean,boolean,boolean,boolean)', 'EXECUTE')
+             or has_function_privilege('anon', 'public.brizu_marcados_sob_bloqueios_da_equipe(uuid)', 'EXECUTE')
+             as visitante,
+           (select count(*) from pg_proc
+             where oid in ('public.book_appointment_admin_authorized'::regproc, 'public.brizu_agendar_com_pacote'::regproc)
+               and prosrc like '%lock_appointment_actor_scope(%_professional_id) = ''professional''%') = 2 as porta
+  ) passo204b;
+
+-- 157) TRAVA: lista de espera que continua (20261124003417, roteiro item 1.157). Dá ERRO se alguém ainda está em "oferecida",
+--      se a escolha das ofertas saiu do servidor, ou se sair da lista voltou a exigir plano em dia. Tudo certo = "ok".
+select case
+         when presos = 0 and servidor and abertas = 0 and saida = 1 then 'ok: lista de espera que continua'
+         else ('BLOQUEADOR lista de espera: presos=' || presos || ' servidor=' || servidor || ' abertas=' || abertas
+               || ' saida=' || saida)::int::text
+       end as resultado
+  from (
+    select (select count(*) from public.barber_waiting_list where status = 'offered') as presos,
+           has_function_privilege('service_role', 'public.brizu_ofertas_da_vaga(uuid, uuid)', 'EXECUTE') as servidor,
+           (select count(*) from unnest(array['anon', 'authenticated']) as r(papel)
+             where has_function_privilege(papel, 'public.brizu_ofertas_da_vaga(uuid, uuid)', 'EXECUTE')) as abertas,
+           (select count(*) from pg_policies where schemaname = 'public' and tablename = 'barber_waiting_list'
+               and cmd = 'DELETE' and qual like '%brizu_pode_encerrar%') as saida
+  ) passo157;
+
+-- 266) TRAVA: "Estou atrasado" (20261124003527 e 20261124003528, roteiro item 1.266). Dá ERRO se a chave não está protegida, se a API
+--      alcança a tabela ou a entrega do aviso, se o aviso genérico continua saindo ou se o cliente movido ainda paga em algum dos
+--      quatro caminhos. Tudo certo = uma linha "ok".
+select case when chave and tela and servidor and fechada and generico and termina and isenta = 4 then 'ok: estou atrasado'
+            else ('BLOQUEADOR estou atrasado: chave=' || chave || ' tela=' || tela || ' servidor=' || servidor || ' fechada=' || fechada
+                  || ' generico=' || generico || ' termina=' || termina || ' isenta=' || isenta || ' (esperado 4)')::int::text end as resultado
+  from (
+    select (select p.prosrc like '%OLD.profissional_atraso%' from pg_proc p
+             where p.oid = 'private.brizu_chaves_do_profissional_pela_api()'::regprocedure) as chave,
+           (select bool_and(has_function_privilege('authenticated', f.nome, 'EXECUTE') and not has_function_privilege('anon', f.nome, 'EXECUTE'))
+              from unnest(array['public.brizu_previa_do_atraso(uuid,integer)', 'public.brizu_avisar_atraso(uuid,integer,jsonb)']) as f(nome)) as tela,
+           (select bool_and(has_function_privilege('service_role', f.nome, 'EXECUTE') and not has_function_privilege('authenticated', f.nome, 'EXECUTE')
+                            and not has_function_privilege('anon', f.nome, 'EXECUTE'))
+              from unnest(array['public.brizu_aviso_do_atraso(jsonb)',
+                                'public.brizu_anotar_aviso_do_atraso(jsonb,text)']) as f(nome)) as servidor,
+           (select bool_and(not has_table_privilege(r.papel, 'private.brizu_atrasos_do_horario', 'SELECT, INSERT, UPDATE, DELETE'))
+              from unnest(array['anon', 'authenticated', 'service_role']) as r(papel)) as fechada,
+           (select p.prosrc like '%brizu.atraso%' from pg_proc p where p.oid = 'public.emit_appointment_event()'::regprocedure) as generico,
+           exists (select 1 from pg_trigger where tgname = 'brizu_atraso_termina' and tgrelid = 'public.appointments'::regclass) as termina,
+           (select count(*) from pg_proc p where p.prosrc like '%private.brizu_movido_pelo_atraso(%'
+              and p.oid in ('public.politica_de_cancelamento_do_agendamento(uuid)'::regprocedure,
+                            'private.brizu_motivo_para_nao_remarcar(uuid)'::regprocedure,
+                            'private.brizu_remarcar_nucleo(uuid,timestamptz,uuid,uuid,uuid,text)'::regprocedure,
+                            'public.brizu_gravar_evento_de_falta(uuid,numeric,integer,numeric,text)'::regprocedure)) as isenta
+  ) passo266;
+
+-- 268) TRAVA: a hora nova ao remarcar (20261124003529, roteiro item 1.268). Dá ERRO se o gatilho não está ligado ou se a API alcança a
+--      leitura do aviso, que traz o telefone do cliente. Tudo certo = uma linha "ok".
+select case when gatilho and servidor and not aberta then 'ok: hora nova ao remarcar'
+            else ('BLOQUEADOR hora nova: gatilho=' || gatilho || ' servidor=' || servidor || ' aberta=' || aberta)::int::text end as resultado
+  from (
+    select exists (select 1 from pg_trigger where tgname = 'brizu_enfileirar_hora_nova' and tgenabled = 'O'
+                      and tgrelid = 'public.appointment_status_history'::regclass) as gatilho,
+           has_function_privilege('service_role', 'public.brizu_aviso_da_hora_nova(uuid,timestamptz)', 'EXECUTE') as servidor,
+           has_function_privilege('authenticated', 'public.brizu_aviso_da_hora_nova(uuid,timestamptz)', 'EXECUTE')
+             or has_function_privilege('anon', 'public.brizu_aviso_da_hora_nova(uuid,timestamptz)', 'EXECUTE') as aberta
+  ) passo268;
+
+-- 213) TRAVA: a ausência do profissional (20261124003473, roteiro item 1.213). Dá ERRO se a API alcança a tabela, se quem não entrou
+--      executa uma rotina ou se a falta de quem não vem deixou de ser recusada. Tudo certo = uma linha "ok".
+select case when fechada and tela and servidor and falta then 'ok: ausência do profissional'
+            else ('BLOQUEADOR ausência: fechada=' || fechada || ' tela=' || tela || ' servidor=' || servidor || ' falta=' || falta)::int::text end as resultado
+  from (
+    select (select bool_and(not has_table_privilege(r.papel, 'private.brizu_ausencias', 'SELECT, INSERT, UPDATE, DELETE'))
+              from unnest(array['anon', 'authenticated', 'service_role']) as r(papel)) as fechada,
+           (select bool_and(has_function_privilege('authenticated', f.nome, 'EXECUTE') and not has_function_privilege('anon', f.nome, 'EXECUTE'))
+              from unnest(array['public.brizu_nao_vou_hoje(uuid,text)', 'public.brizu_pedir_folga(uuid,timestamptz,timestamptz,text)',
+                                'public.brizu_decidir_folga(uuid,boolean)', 'public.brizu_desfazer_ausencia(uuid)',
+                                'public.brizu_ausencias_do_estabelecimento(uuid)']) as f(nome)) as tela,
+           has_function_privilege('service_role', 'public.brizu_horarios_de_ausentes(uuid[])', 'EXECUTE')
+             and not has_function_privilege('authenticated', 'public.brizu_ausencia_para_avisar(uuid)', 'EXECUTE')
+             and not has_function_privilege('authenticated', 'public.brizu_horarios_de_ausentes(uuid[])', 'EXECUTE')
+             and not has_function_privilege('anon', 'public.brizu_horarios_de_ausentes(uuid[])', 'EXECUTE') as servidor,
+           (select p.prosrc like '%private.brizu_de_ausente(%' from pg_proc p
+             where p.oid = 'public.brizu_mudar_status_atendimento(uuid,text)'::regprocedure) as falta
+  ) passo213;
+
+-- 213b) TRAVA: a lista e o aviso único da ausência (20261124003563 e 20261124003564, roteiro item 1.213). Dá ERRO se falta um
+--       gatilho ou a recusa do sinal, ou se a API alcança a leitura que traz telefone. Tudo certo = uma linha "ok".
+select case when gatilho and sinal and isencao and not aberta then 'ok: horários para resolver'
+            else ('BLOQUEADOR ausência: gatilho=' || gatilho || ' sinal=' || sinal || ' isencao=' || isencao || ' aberta=' || aberta)::int::text end as resultado
+  from (
+    select exists (select 1 from pg_trigger where tgname = 'brizu_enfileirar_aviso_da_ausencia' and tgenabled = 'O'
+                      and tgrelid = 'public.appointment_status_history'::regclass)
+             and exists (select 1 from pg_trigger where tgname = 'trg_z_brizu_cancelado_da_ausencia' and tgenabled = 'O'
+                      and tgrelid = 'public.appointments'::regclass) as gatilho,
+           (select p.prosrc like '%signal_owner_only%' from pg_proc p where p.oid = 'public.cancel_appointment(uuid,text)'::regprocedure) as sinal,
+           (select p.prosrc like '%private.brizu_de_ausente(%' from pg_proc p where p.oid = 'private.brizu_movido_pelo_atraso(uuid)'::regprocedure) as isencao,
+           has_function_privilege('authenticated', 'public.brizu_aviso_ao_cliente_da_ausencia(uuid,uuid[])', 'EXECUTE')
+             or has_function_privilege('anon', 'public.brizu_aviso_ao_cliente_da_ausencia(uuid,uuid[])', 'EXECUTE') as aberta
+  ) passo213b;

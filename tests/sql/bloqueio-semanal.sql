@@ -17,6 +17,11 @@ CREATE FUNCTION pg_temp.confere(_ok boolean, _msg text) RETURNS void LANGUAGE pl
 BEGIN
   IF _ok IS NOT TRUE THEN RAISE EXCEPTION 'FALHOU: %', _msg; END IF;
 END $f$;
+-- a rotina diária confirma a cada repetição e não roda dentro de transação (bloqueio-semanal-concorrencia.sh a chama
+-- de verdade); aqui, o mesmo passo, repetição por repetição
+CREATE FUNCTION pg_temp.rotina() RETURNS bigint LANGUAGE sql AS $f$
+  SELECT coalesce(sum(private.brizu_estender_bloqueio_semanal(b.id)), 0) FROM public.brizu_bloqueios_semanais AS b
+$f$;
 CREATE TEMP TABLE ids (nome text PRIMARY KEY, id uuid) ON COMMIT DROP;
 GRANT SELECT ON ids TO PUBLIC;
 CREATE FUNCTION pg_temp.id(_n text) RETURNS uuid LANGUAGE sql STABLE AS $f$
@@ -259,10 +264,10 @@ BEGIN
   GET DIAGNOSTICS v_n = ROW_COUNT;
   PERFORM pg_temp.confere(v_n = 4, 'montagem: eram para ser 4 segundas em 28 dias, foram ' || v_n);
   UPDATE public.brizu_bloqueios_semanais SET materializado_ate = v_ate - 28 WHERE id = v_serie;
-  PERFORM pg_temp.confere(public.brizu_estender_bloqueios_semanais() = 4, 'a rotina não esticou as 4 semanas');
+  PERFORM pg_temp.confere(pg_temp.rotina() = 4, 'a rotina não esticou as 4 semanas');
   PERFORM pg_temp.confere(NOT EXISTS (SELECT 1 FROM public.barber_schedule_blocks WHERE serie_id = v_serie AND starts_at = v_removida), 'a data removida à mão voltou');
   PERFORM pg_temp.confere((SELECT count(*) FROM public.barber_schedule_blocks WHERE serie_id = v_serie) = v_total - 1, 'a rotina mudou o total');
-  PERFORM pg_temp.confere(public.brizu_estender_bloqueios_semanais() = 0, 'rodar de novo criou ocorrência');
+  PERFORM pg_temp.confere(pg_temp.rotina() = 0, 'rodar de novo criou ocorrência');
 
   -- encerrar: recepção e outra loja não; a gerência libera o futuro e guarda o passado
   UPDATE public.barber_schedule_blocks SET starts_at = now() - interval '8 days', ends_at = now() - interval '7 days'
@@ -277,7 +282,7 @@ BEGIN
   PERFORM pg_temp.confere((SELECT count(*) FROM public.barber_schedule_blocks WHERE serie_id = v_serie) = 1, 'o passado não ficou');
   PERFORM pg_temp.confere(public.brizu_encerrar_bloqueio_semanal(v_serie) = '{"ok": true, "removidas": 0}'::jsonb, 'encerrar de novo');
   UPDATE public.brizu_bloqueios_semanais SET materializado_ate = v_ate - 28 WHERE id = v_serie;
-  PERFORM pg_temp.confere(public.brizu_estender_bloqueios_semanais() = 0, 'a rotina reabriu a série encerrada');
+  PERFORM pg_temp.confere(pg_temp.rotina() = 0, 'a rotina reabriu a série encerrada');
   -- o horário voltou a ficar livre para a Bia, e a mesma folga pode ser lançada de novo
   PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
   SELECT ok, error INTO v_ok, v_err FROM public.book_appointment_admin(pg_temp.id('loja'), pg_temp.id('bia'),
@@ -292,10 +297,94 @@ BEGIN
   PERFORM set_config('request.jwt.claims', '', true);
 END $$;
 
--- lançar pega a trava das reservas de cada profissional da loja
+-- encerrar no próprio dia (20261124003182): o que já começou hoje continua fechado, e o resto é liberado
+DO $$
+DECLARE v_r jsonb; v_serie uuid; v_prof uuid;
+BEGIN
+  INSERT INTO public.professionals (shop_id, name) VALUES (pg_temp.id('loja'), 'Hoje') RETURNING id INTO v_prof;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', pg_temp.id('dona'), 'role', 'authenticated')::text, true);
+  v_r := public.brizu_criar_bloqueio_semanal(pg_temp.id('loja'), extract(dow FROM pg_temp.hoje())::integer, 'Folga de hoje', pg_temp.hoje(), v_prof);
+  v_serie := (v_r ->> 'id')::uuid;
+  PERFORM pg_temp.confere((public.brizu_encerrar_bloqueio_semanal(v_serie) ->> 'removidas')::integer = (v_r ->> 'criadas')::integer - 1,
+    'encerrar no próprio dia não liberou as próximas datas');
+  PERFORM pg_temp.confere((SELECT count(*) = 1 AND bool_and(starts_at <= now() AND ends_at > now()) FROM public.barber_schedule_blocks WHERE serie_id = v_serie),
+    'encerrar no próprio dia mexeu no bloqueio de hoje');
+  PERFORM set_config('request.jwt.claims', '', true);
+  PERFORM pg_temp.confere(pg_temp.rotina() = 0, 'a rotina recriou data da repetição encerrada hoje');
+END $$;
+
+-- lançar devolve quem ficou embaixo, e o avulso pega a mesma trava (20261124003182)
+DO $$
+DECLARE v_r jsonb; v_prof uuid; v_dia timestamptz; v_ok boolean; v_err text; v_ag uuid; q text;
+BEGIN
+  INSERT INTO public.professionals (shop_id, name) VALUES (pg_temp.id('loja'), 'Embaixo') RETURNING id INTO v_prof;
+  INSERT INTO public.professional_services (shop_id, professional_id, service_id) VALUES (pg_temp.id('loja'), v_prof, pg_temp.id('servico')) ON CONFLICT DO NOTHING;
+  v_dia := ((pg_temp.hoje() + 9) + time '14:00') AT TIME ZONE 'America/Sao_Paulo';
+  PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  SELECT ok, error INTO v_ok, v_err FROM public.book_appointment_admin(pg_temp.id('loja'), v_prof,
+    pg_temp.id('servico'), pg_temp.id('ana'), v_dia, v_dia + interval '30 minutes', 50, NULL, true, true);
+  PERFORM pg_temp.confere(v_ok, 'montagem: não marcou: ' || coalesce(v_err, ''));
+  SELECT id INTO v_ag FROM public.appointments WHERE professional_id = v_prof;
+  -- recusas: quem não é da gestão, profissional de outra loja, período, texto e marca do sistema
+  FOREACH q IN ARRAY ARRAY['recepcao', 'prof', 'dona_b'] LOOP
+    PERFORM set_config('request.jwt.claims', json_build_object('sub', pg_temp.id(q), 'role', 'authenticated')::text, true);
+    PERFORM pg_temp.confere(public.brizu_criar_bloqueio(pg_temp.id('loja'), v_dia, v_dia + interval '1 hour', 'X') ->> 'code' = 'SEM_PERMISSAO', q || ' lançou bloqueio');
+  END LOOP;
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', pg_temp.id('gerente'), 'role', 'authenticated')::text, true);
+  PERFORM pg_temp.confere(public.brizu_criar_bloqueio(pg_temp.id('loja'), v_dia, v_dia, 'X') ->> 'code' = 'PERIODO', 'fim igual ao começo');
+  PERFORM pg_temp.confere(public.brizu_criar_bloqueio(pg_temp.id('loja'), now() - interval '2 days', now() - interval '1 day', 'X') ->> 'code' = 'PERIODO', 'período que já passou');
+  PERFORM pg_temp.confere(public.brizu_criar_bloqueio(pg_temp.id('loja'), v_dia, v_dia + interval '400 days', 'X') ->> 'code' = 'PERIODO', 'mais de um ano');
+  PERFORM pg_temp.confere(public.brizu_criar_bloqueio(pg_temp.id('loja'), v_dia, v_dia + interval '1 hour', ' ') ->> 'code' = 'TEXTO', 'sem título');
+  PERFORM pg_temp.confere(public.brizu_criar_bloqueio(pg_temp.id('loja'), v_dia, v_dia + interval '1 hour', 'X', NULL, 'gcal:evt') ->> 'code' = 'TEXTO', 'marca do Google');
+  PERFORM pg_temp.confere(public.brizu_criar_bloqueio(pg_temp.id('loja'), v_dia, v_dia + interval '1 hour', 'X', gen_random_uuid()) ->> 'code' = 'PROFISSIONAL', 'profissional de outra loja');
+  PERFORM pg_temp.confere(NOT EXISTS (SELECT 1 FROM public.barber_schedule_blocks WHERE title = 'X'), 'recusa gravou bloqueio');
+  -- o avulso: trava, bloqueio gravado e o atendimento de volta, intacto
+  v_r := public.brizu_criar_bloqueio(pg_temp.id('loja'), v_dia - interval '1 hour', v_dia + interval '1 hour', 'Consulta', v_prof, 'detalhe');
+  PERFORM pg_temp.confere(v_r #>> '{marcados,total}' = '1' AND v_r #>> '{marcados,atendimentos,0,id}' = v_ag::text
+    AND v_r #>> '{marcados,atendimentos,0,cliente}' = 'Ana', 'o avulso não devolveu quem ficou embaixo: ' || v_r::text);
+  PERFORM pg_temp.confere((SELECT (title, reason, professional_id, serie_id IS NULL) = ('Consulta', 'detalhe', v_prof, true)
+    FROM public.barber_schedule_blocks WHERE id = (v_r ->> 'id')::uuid), 'o avulso gravou outra coisa');
+  -- o segundo toque: nada a mais; com outro detalhe, ou para outra pessoa, é outro bloqueio
+  PERFORM pg_temp.confere(public.brizu_criar_bloqueio(pg_temp.id('loja'), v_dia - interval '1 hour', v_dia + interval '1 hour', ' Consulta', v_prof, 'detalhe ') ->> 'code' = 'JA_EXISTE', 'dois bloqueios iguais');
+  PERFORM pg_temp.confere(public.brizu_criar_bloqueio(pg_temp.id('loja'), v_dia - interval '1 hour', v_dia + interval '1 hour', 'Consulta', v_prof, 'outro') ->> 'ok' = 'true', 'outro detalhe foi recusado');
+  PERFORM pg_temp.confere(public.brizu_criar_bloqueio(pg_temp.id('loja'), v_dia - interval '1 hour', v_dia + interval '1 hour', 'Consulta', pg_temp.id('bia')) ->> 'ok' = 'true', 'o mesmo período para outra pessoa foi recusado');
+  -- a repetição, no mesmo dia da semana
+  v_r := public.brizu_criar_bloqueio_semanal(pg_temp.id('loja'), extract(dow FROM pg_temp.hoje() + 9)::integer, 'Curso', pg_temp.hoje(), v_prof);
+  PERFORM pg_temp.confere(v_r #>> '{marcados,total}' = '1' AND v_r #>> '{marcados,atendimentos,0,id}' = v_ag::text,
+    'a repetição não devolveu quem ficou embaixo: ' || v_r::text);
+  PERFORM pg_temp.confere((SELECT status::text FROM public.appointments WHERE id = v_ag) IN ('pending', 'confirmed'), 'bloquear mexeu no atendimento');
+  PERFORM set_config('request.jwt.claims', '', true);
+END $$;
+
+-- a rotina não pede trava nem grava quando não há data nova
+DO $$
+DECLARE v_prof uuid; v_serie uuid; v_antes date;
+BEGIN
+  INSERT INTO public.professionals (shop_id, name) VALUES (pg_temp.id('loja'), 'Sem data nova') RETURNING id INTO v_prof;
+  -- conferida até ontem do horizonte, e o dia que falta não é o da folga
+  INSERT INTO public.brizu_bloqueios_semanais (shop_id, professional_id, dia_da_semana, titulo, vale_de, materializado_ate)
+  VALUES (pg_temp.id('loja'), v_prof, (extract(dow FROM (pg_temp.hoje() + interval '12 months')::date)::integer + 3) % 7, 'Sem data', pg_temp.hoje(),
+          (pg_temp.hoje() + interval '12 months')::date - 1)
+  RETURNING id, materializado_ate INTO v_serie, v_antes;
+  PERFORM pg_temp.confere(private.brizu_estender_bloqueio_semanal(v_serie) = 0, 'criou data onde não havia');
+  PERFORM pg_temp.confere(NOT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()
+    AND ((classid::bigint << 32) | objid::bigint) = hashtextextended('booking-professional:' || v_prof::text, 0)), 'pegou a trava sem data a criar');
+  -- com a semana inteira por conferir, a folga entra: nenhuma data se perde por não ter gravado o avanço
+  UPDATE public.brizu_bloqueios_semanais SET materializado_ate = v_antes - 7 WHERE id = v_serie;
+  PERFORM pg_temp.confere(private.brizu_estender_bloqueio_semanal(v_serie) = 1, 'a data da semana não foi criada');
+END $$;
+
+-- lançar pega a trava das reservas de cada profissional da loja: a repetição e, com outra profissional, o avulso
 DO $$
 DECLARE v_prof uuid; v_r jsonb; v_chave bigint;
 BEGIN
+  INSERT INTO public.professionals (shop_id, name) VALUES (pg_temp.id('loja'), 'Trava do avulso') RETURNING id INTO v_prof;
+  v_chave := hashtextextended('booking-professional:' || v_prof::text, 0);
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', pg_temp.id('dona'), 'role', 'authenticated')::text, true);
+  v_r := public.brizu_criar_bloqueio(pg_temp.id('loja'), now() + interval '20 days', now() + interval '21 days', 'Reforma', v_prof);
+  PERFORM pg_temp.confere(EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()
+    AND ((classid::bigint << 32) | objid::bigint) = v_chave), 'o avulso foi lançado sem a trava das reservas');
+
   INSERT INTO public.professionals (shop_id, name) VALUES (pg_temp.id('loja'), 'Trava') RETURNING id INTO v_prof;
   v_chave := hashtextextended('booking-professional:' || v_prof::text, 0);
   PERFORM pg_temp.confere(NOT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid()

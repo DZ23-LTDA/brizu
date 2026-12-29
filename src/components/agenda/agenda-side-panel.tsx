@@ -62,6 +62,7 @@ export function AgendaSidePanel({
           .select("id, window_start, notes, client:clients(name)")
           .eq("shop_id", shopId)
           .eq("status", "waiting")
+          .gt("window_end", new Date().toISOString())
           .order("created_at", { ascending: true })
           .limit(20);
         if (cancelled) return;

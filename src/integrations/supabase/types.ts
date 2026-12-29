@@ -1426,6 +1426,7 @@ export type Database = {
           created_at: string
           ends_at: string
           id: string
+          pelo_profissional: boolean
           professional_id: string | null
           reason: string | null
           serie_id: string | null
@@ -1439,6 +1440,7 @@ export type Database = {
           created_at?: string
           ends_at: string
           id?: string
+          pelo_profissional?: boolean
           professional_id?: string | null
           reason?: string | null
           serie_id?: string | null
@@ -1451,6 +1453,7 @@ export type Database = {
           created_at?: string
           ends_at?: string
           id?: string
+          pelo_profissional?: boolean
           professional_id?: string | null
           reason?: string | null
           serie_id?: string | null
@@ -12537,6 +12540,10 @@ export type Database = {
           plan_origem: string | null
           plan_status: string
           primary_color: string | null
+          profissional_atende_sem_hora: boolean
+          profissional_atraso: boolean
+          profissional_folga: boolean
+          profissional_pausa: boolean
           primary_image_type: string
           public_domain: string | null
           ramos: string[]
@@ -12625,6 +12632,10 @@ export type Database = {
           plan_origem?: string | null
           plan_status?: string
           primary_color?: string | null
+          profissional_atende_sem_hora?: boolean
+          profissional_atraso?: boolean
+          profissional_folga?: boolean
+          profissional_pausa?: boolean
           primary_image_type?: string
           public_domain?: string | null
           ramos: string[]
@@ -12712,6 +12723,10 @@ export type Database = {
           plan_origem?: string | null
           plan_status?: string
           primary_color?: string | null
+          profissional_atende_sem_hora?: boolean
+          profissional_atraso?: boolean
+          profissional_folga?: boolean
+          profissional_pausa?: boolean
           primary_image_type?: string
           public_domain?: string | null
           ramos?: string[]
@@ -17342,6 +17357,47 @@ export type Database = {
         }
         Returns: Json
       }
+      brizu_anotar_aviso_do_atraso: {
+        Args: { _aviso: string; _horarios: Json }
+        Returns: undefined
+      }
+      brizu_avisar_atraso: {
+        Args: { _minutos: number; _professional_id: string; _visto: Json }
+        Returns: Json
+      }
+      brizu_aviso_ao_cliente_da_ausencia: {
+        Args: { _ausencia_id: string; _ids: string[] }
+        Returns: Json
+      }
+      brizu_aviso_da_hora_nova: {
+        Args: { _appointment_id: string; _para: string }
+        Returns: Json
+      }
+      brizu_aviso_do_atraso: {
+        Args: { _horarios: Json }
+        Returns: Json
+      }
+      brizu_horarios_da_ausencia: {
+        Args: { _ausencia_id: string }
+        Returns: Json
+      }
+      brizu_oferecer_novo_horario: {
+        Args: { _appointment_id: string }
+        Returns: Json
+      }
+      brizu_previa_do_atraso: {
+        Args: { _minutos: number; _professional_id: string }
+        Returns: Json
+      }
+      brizu_atender_agora: {
+        Args: {
+          _client_id?: string
+          _nome?: string
+          _professional_id: string
+          _service_id: string
+        }
+        Returns: Json
+      }
       brizu_ativar_profissional: {
         Args: { _ativo: boolean; _professional_id: string; _shop_id: string }
         Returns: undefined
@@ -17354,6 +17410,14 @@ export type Database = {
           p_shop_id: string
         }
         Returns: string[]
+      }
+      brizu_ausencia_para_avisar: {
+        Args: { _ausencia_id: string }
+        Returns: Json
+      }
+      brizu_ausencias_do_estabelecimento: {
+        Args: { _shop_id: string }
+        Returns: Json
       }
       brizu_auth_sms_concluir: {
         Args: { _entrega: string; _resultado: string }
@@ -17379,6 +17443,21 @@ export type Database = {
           starts_at: string
           vale_ate: string | null
         }[]
+      }
+
+      brizu_bloquear_minha_agenda: {
+        Args: {
+          _detalhe?: string
+          _ends_at: string
+          _professional_id: string
+          _starts_at: string
+          _titulo: string
+        }
+        Returns: Json
+      }
+      brizu_bloqueios_da_equipe_a_ver: {
+        Args: { _shop_id: string }
+        Returns: number
       }
       brizu_cancelar_convite_de_equipe: {
         Args: { _ator: string; _convite_id: string; _shop_id: string }
@@ -17518,6 +17597,29 @@ export type Database = {
         Args: { _contado_cents: number; _session_id: string }
         Returns: Json
       }
+      brizu_criar_bloqueio: {
+        Args: {
+          _detalhe?: string
+          _ends_at: string
+          _professional_id?: string
+          _shop_id: string
+          _starts_at: string
+          _titulo: string
+        }
+        Returns: Json
+      }
+      brizu_decidir_folga: {
+        Args: { _aprovar: boolean; _ausencia_id: string }
+        Returns: Json
+      }
+      brizu_desbloquear_minha_agenda: {
+        Args: { _bloqueio_id: string }
+        Returns: Json
+      }
+      brizu_desfazer_ausencia: {
+        Args: { _ausencia_id: string }
+        Returns: Json
+      }
       brizu_desfazer_entrega_da_gorjeta: {
         Args: { _gorjeta_id: string }
         Returns: Json
@@ -17533,6 +17635,18 @@ export type Database = {
       brizu_gorjetas_da_loja: { Args: { _shop_id: string }; Returns: Json }
       brizu_gorjetas_do_caixa: {
         Args: { _session_id: string }
+        Returns: Json
+      }
+      brizu_horarios_de_ausentes: {
+        Args: { _ids: string[] }
+        Returns: string[]
+      }
+      brizu_meus_marcados_no_periodo: {
+        Args: {
+          _ends_at: string
+          _professional_id: string
+          _starts_at: string
+        }
         Returns: Json
       }
       brizu_minhas_gorjetas: { Args: { _shop_id: string }; Returns: Json }
@@ -17642,6 +17756,11 @@ export type Database = {
         }
         Returns: Json
       }
+
+      brizu_fila_quem_reservou: {
+        Args: { _shop_id: string }
+        Returns: string[]
+      }
       brizu_ja_usei_o_teste_gratis: { Args: never; Returns: boolean }
       brizu_google_sem_acesso: {
         Args: { _shop_id: string }
@@ -17660,6 +17779,10 @@ export type Database = {
           tipo: string
         }[]
       }
+      brizu_nao_vou_hoje: {
+        Args: { _motivo?: string; _professional_id: string }
+        Returns: Json
+      }
       brizu_o_que_segura_a_saida: { Args: { _pedidos: string[] }; Returns: Json }
       brizu_passar_o_caixa: {
         Args: {
@@ -17667,6 +17790,15 @@ export type Database = {
           _explicacao?: string
           _para: string
           _session_id: string
+        }
+        Returns: Json
+      }
+      brizu_pedir_folga: {
+        Args: {
+          _fim: string
+          _inicio: string
+          _motivo?: string
+          _professional_id: string
         }
         Returns: Json
       }
@@ -18027,6 +18159,20 @@ export type Database = {
       brizu_numero_bloqueado: {
         Args: { _shop_id: string; _telefone: string }
         Returns: boolean
+      }
+      brizu_ofertas_da_vaga: {
+        Args: { _appointment_id: string; _shop_id: string }
+        Returns: {
+          cliente: string
+          espera_id: string
+          fuso: string
+          inicio: string
+          nome: string
+          reserva_online: boolean
+          servico: string
+          slug: string
+          telefone: string
+        }[]
       }
       brizu_resposta_a_conferir: {
         Args: { _conversation_id: string; _shop_id: string; _telefone: string }
@@ -18569,6 +18715,16 @@ export type Database = {
       brizu_repetir_metas: {
         Args: { _mes: string; _shop_id: string }
         Returns: number
+      }
+      brizu_definir_chaves_do_profissional: {
+        Args: {
+          _atende_sem_hora?: boolean
+          _atraso?: boolean
+          _folga?: boolean
+          _pausa?: boolean
+          _shop_id: string
+        }
+        Returns: Json
       }
       brizu_definir_comissao_em_pacote: {
         Args: { _ligada: boolean; _shop_id: string }
@@ -19164,6 +19320,14 @@ export type Database = {
       brizu_manter_releitura_google: {
         Args: { _id: string; _professional_id: string; _segundos: number }
         Returns: boolean
+      }
+      brizu_marcados_sob_bloqueios_da_equipe: {
+        Args: { _shop_id: string }
+        Returns: {
+          bloqueio_id: string
+          marcados: number
+          na_campainha: boolean
+        }[]
       }
       brizu_marcar_desconectando_google: {
         Args: { p_professional: string; p_refresh_enc: string }

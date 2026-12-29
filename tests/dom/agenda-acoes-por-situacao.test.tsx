@@ -38,6 +38,8 @@ const AGENDAMENTO = {
   client: { id: "cli-1", name: "Ana", phone: "11999999999" },
 };
 
+// o quadro de ausências tem funções de servidor próprias; fora desta prova
+vi.mock("@/components/agenda/ausencias", () => ({ Ausencias: () => null }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: { component: () => ReactNode }) => {
     mocks.componente = opcoes.component;
@@ -270,6 +272,28 @@ describe("Agenda: a tabela única das ações por situação", () => {
       detalhe.querySelector("[data-acao-principal]")?.getAttribute("data-acao-principal"),
     ).toBe("chegou");
     expect(await itensDoMenu(detalhe)).toEqual(["Concluir", "Marcar falta", "Cancelar"]);
+  });
+
+  it("Concluir antes do dia: avisa, e só conclui em Concluir mesmo assim", async () => {
+    AGENDAMENTO.status = "confirmed";
+    mocks.status.mockImplementation((a: { data: { adiantar?: boolean } }) =>
+      Promise.resolve(
+        a.data.adiantar
+          ? { ok: true, idempotentHit: false, consumptionsCreated: 0 }
+          : { ok: false, code: "CONFIRM_EARLY" },
+      ),
+    );
+    await itensDoMenu(await abrirDetalhe());
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Concluir" }));
+    const aviso = await screen.findByRole("alertdialog", { name: "Concluir antes do dia?" });
+    expect(aviso.textContent).toContain("lança a receita e a comissão antes da hora");
+    expect(mocks.toastErro).not.toHaveBeenCalled();
+    expect(mocks.toastOk).not.toHaveBeenCalled();
+    fireEvent.click(within(aviso).getByRole("button", { name: "Concluir mesmo assim" }));
+    await waitFor(() => expect(mocks.toastOk).toHaveBeenCalledTimes(1));
+    expect(mocks.status).toHaveBeenLastCalledWith({
+      data: { shopId: "loja-a", appointmentId: "ag-1", status: "completed", adiantar: true },
+    });
   });
 
   it.each(["no_show", "canceled", "completed"])(

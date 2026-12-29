@@ -94,6 +94,8 @@ export function QuickBookingDialog({
   onProfessionalChange,
   telefoneInicial,
   fuso,
+  encaixe = false,
+  onDateChange,
 }: {
   open: boolean;
   onOpenChange: (b: boolean) => void;
@@ -112,6 +114,10 @@ export function QuickBookingDialog({
   telefoneInicial?: string | null;
   /** Fuso da loja (shops.timezone): o horário digitado é o do relógio dela. */
   fuso: string;
+  /** Aberto pelo "Encaixar": o diálogo é o mesmo, com o nome que a pessoa tocou. */
+  encaixe?: boolean;
+  /** Com isto, o diálogo deixa escolher o dia (onde a tela não mostra um dia por vez). */
+  onDateChange?: (dia: string) => void;
 }) {
   const [services, setServices] = useState<ServiceLite[]>([]);
   const [proprios, setProprios] = useState<
@@ -535,7 +541,7 @@ export function QuickBookingDialog({
           {/* a data por extenso (PH-07): quem agenda vê para que dia está marcando; dentro do título, para o
               leitor de tela anunciar junto */}
           <DialogTitle>
-            Novo agendamento
+            {encaixe ? "Encaixar" : "Novo agendamento"}
             {dataValida(date) ? (
               <span className="block text-sm font-medium capitalize text-muted-foreground">
                 {rotuloDia(date, { weekday: "long", day: "numeric", month: "long" })}
@@ -581,6 +587,18 @@ export function QuickBookingDialog({
                   ))}
                 </SelectContent>
               </Select>
+            </div>
+          )}
+          {onDateChange && (
+            <div className="grid gap-1.5">
+              <Label htmlFor={`${idCampo}-dia`}>Dia</Label>
+              <Input
+                id={`${idCampo}-dia`}
+                type="date"
+                value={date}
+                disabled={saving}
+                onChange={(e) => onDateChange(e.target.value)}
+              />
             </div>
           )}
           <div className="grid gap-1.5">

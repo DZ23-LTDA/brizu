@@ -45,16 +45,19 @@ const bloco = (id: string, extra: Record<string, unknown> = {}) => ({
   title: "Férias",
   reason: null as string | null,
   professional: { name: "Bia" },
+  pelo_profissional: false,
   serie_id: null as string | null,
   serie: null as {
     dia_da_semana: number;
     inicio: string | null;
     fim: string | null;
     vale_ate: string | null;
+    encerrada_em: string | null;
   } | null,
   ...extra,
 });
 const onChange = vi.fn();
+const onVerDia = vi.fn();
 function montar(blocks: ReturnType<typeof bloco>[] = [], fuso = "America/Sao_Paulo") {
   render(
     <BlocksPanel
@@ -63,6 +66,7 @@ function montar(blocks: ReturnType<typeof bloco>[] = [], fuso = "America/Sao_Pau
       blocks={blocks}
       professionals={[{ id: "p1", name: "Bia" }]}
       onChange={onChange}
+      onVerDia={onVerDia}
     />,
   );
 }
@@ -101,13 +105,14 @@ beforeEach(() => {
   mocks.erro = false;
   mocks.recarregar.mockReset();
   mocks.conferir.mockReset().mockResolvedValue({ total: 0, atendimentos: [] });
-  mocks.criar.mockReset().mockResolvedValue({ ok: true });
+  mocks.criar.mockReset().mockResolvedValue({ total: 0, atendimentos: [] });
   mocks.remover.mockReset().mockResolvedValue({ ok: true });
   mocks.conferirSemanal.mockReset().mockResolvedValue({ total: 0, atendimentos: [] });
-  mocks.criarSemanal.mockReset().mockResolvedValue({ ok: true });
+  mocks.criarSemanal.mockReset().mockResolvedValue({ total: 0, atendimentos: [] });
   mocks.encerrar.mockReset().mockResolvedValue({ ok: true });
   mocks.toast.success.mockReset();
   onChange.mockReset();
+  onVerDia.mockReset();
   conexao(true);
 });
 afterEach(() => {
@@ -116,6 +121,17 @@ afterEach(() => {
 });
 
 describe("lançar bloqueio", () => {
+  it("diz o que foi lançado pelo próprio profissional, com o motivo, e a gerência pode remover", () => {
+    mocks.papel = "manager";
+    montar([
+      bloco("b1", { title: "Médico", reason: "volto às 16h", pelo_profissional: true }),
+      bloco("b2"),
+    ]);
+    expect(screen.getAllByText("Lançado pelo próprio profissional.")).toHaveLength(1);
+    expect(screen.getByText("volto às 16h")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Excluir o bloqueio Médico/ })).toBeTruthy();
+  });
+
   it("férias de 15 dias num lançamento só, sem ninguém marcado", async () => {
     montar();
     preencherFerias();
@@ -236,6 +252,64 @@ describe("lançar bloqueio", () => {
   });
 });
 
+describe("reserva que entra entre a prévia e o Bloquear", () => {
+  const ENTROU = { ...MARCADO, id: "a2", cliente: "Caio", starts_at: "2099-01-07T02:30:00Z" };
+
+  it("prévia vazia: o bloqueio fica, e a tela mostra quem entrou com o caminho para o dia", async () => {
+    mocks.criar.mockResolvedValue({ total: 1, atendimentos: [ENTROU] });
+    montar();
+    preencherFerias();
+    clicar("Bloquear");
+    const aviso = await screen.findByRole("alert");
+    expect(aviso.textContent).toContain("1 atendimento foi marcado enquanto você bloqueava");
+    expect(screen.getByRole("dialog", { name: "Bloqueio criado" })).toBeTruthy();
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(mocks.toast.success).not.toHaveBeenCalled();
+    // 23:30 do dia 6 na loja: o dia é o da loja, não o de UTC
+    clicar("Ver na agenda: Caio, 06/01/2099 às 23:30");
+    expect(onVerDia).toHaveBeenCalledWith("2099-01-06");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("mostra só quem a pessoa ainda não tinha visto", async () => {
+    mocks.conferir.mockResolvedValue({ total: 1, atendimentos: [MARCADO] });
+    mocks.criar.mockResolvedValue({ total: 2, atendimentos: [MARCADO, ENTROU] });
+    montar();
+    preencherFerias();
+    clicar("Bloquear");
+    await screen.findByText(/Há 1 atendimento marcado/);
+    clicar("Bloquear mesmo assim");
+    const lista = await screen.findByRole("list", { name: "Atendimentos que entraram no período" });
+    expect(within(lista).getByText("Caio")).toBeTruthy();
+    expect(within(lista).queryByText("Ana")).toBeNull();
+    expect(mocks.criar).toHaveBeenCalledTimes(1);
+    clicar("Fechar");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("os mesmos que já tinham aparecido não viram aviso de novo", async () => {
+    mocks.conferir.mockResolvedValue({ total: 1, atendimentos: [MARCADO] });
+    mocks.criar.mockResolvedValue({ total: 1, atendimentos: [MARCADO] });
+    montar();
+    preencherFerias();
+    clicar("Bloquear");
+    await screen.findByText(/Há 1 atendimento marcado/);
+    clicar("Bloquear mesmo assim");
+    await waitFor(() => expect(mocks.toast.success).toHaveBeenCalledWith("Bloqueio criado."));
+  });
+
+  it("entrou fora das primeiras da lista: o total avisa", async () => {
+    mocks.conferir.mockResolvedValue({ total: 73, atendimentos: [MARCADO] });
+    mocks.criar.mockResolvedValue({ total: 74, atendimentos: [MARCADO] });
+    montar();
+    preencherFerias();
+    clicar("Bloquear");
+    await screen.findByText(/Há 73 atendimentos marcados/);
+    clicar("Bloquear mesmo assim");
+    expect(await screen.findByText("E mais 1. Confira na agenda.")).toBeTruthy();
+  });
+});
+
 describe("toda semana", () => {
   const COMECA = somarDias(hojeNaLoja(new Date(), "America/Sao_Paulo"), 10);
   const ACABA = somarDias(COMECA, 60);
@@ -294,7 +368,7 @@ describe("toda semana", () => {
       starts_at: `2099-01-${String(5 + 7 * n).padStart(2, "0")}T03:00:00Z`,
       ends_at: `2099-01-${String(6 + 7 * n).padStart(2, "0")}T03:00:00Z`,
       serie_id: "s1",
-      serie: { dia_da_semana: 1, inicio: null, fim: null, vale_ate: null },
+      serie: { dia_da_semana: 1, inicio: null, fim: null, vale_ate: null, encerrada_em: null },
     });
 
   it("a lista mostra uma linha por repetição, e encerrar pede confirmação", async () => {
@@ -320,6 +394,43 @@ describe("toda semana", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Remover bloqueio" }));
     await waitFor(() => expect(mocks.remover).toHaveBeenCalledWith({ data: { id: "f1" } }));
     expect(mocks.encerrar).not.toHaveBeenCalled();
+  });
+
+  const hoje = (extra: Record<string, unknown> = {}) => ({
+    ...folga(0),
+    id: "hoje",
+    starts_at: new Date(Date.now() - 3_600_000).toISOString(),
+    ends_at: new Date(Date.now() + 3_600_000).toISOString(),
+    ...extra,
+  });
+
+  it("encerrar no próprio dia: diz antes e depois que hoje continua bloqueado", async () => {
+    montar([hoje(), folga(1)]);
+    fireEvent.click(screen.getByRole("button", { name: /^Encerrar a repetição Folga/ }));
+    const dialogo = await screen.findByRole("alertdialog");
+    expect(dialogo.textContent).toContain("O bloqueio de hoje já começou e continua valendo.");
+    fireEvent.click(within(dialogo).getByRole("button", { name: "Encerrar a repetição" }));
+    await waitFor(() =>
+      expect(mocks.toast.success).toHaveBeenCalledWith(
+        "Repetição encerrada. Hoje continua bloqueado.",
+      ),
+    );
+  });
+
+  it("encerrar antes da data: não fala de hoje", async () => {
+    montar([folga(0)]);
+    fireEvent.click(screen.getByRole("button", { name: /^Encerrar a repetição Folga/ }));
+    expect((await screen.findByRole("alertdialog")).textContent).not.toContain("hoje");
+  });
+
+  it("encerrada hoje: a lista diz isso, sem o botão de encerrar, e dá para liberar a data", () => {
+    const serie = { ...folga(0).serie!, encerrada_em: "2026-12-25T12:00:00Z" };
+    montar([hoje({ serie })]);
+    expect(
+      screen.getByText("Repetição encerrada. O bloqueio de hoje vale até terminar."),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Encerrar a repetição/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /^Excluir o bloqueio Folga/ })).toBeTruthy();
   });
 
   it("a recepção vê a folga, sem os botões", () => {

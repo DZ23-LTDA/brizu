@@ -5,6 +5,9 @@ import { HorarioDoAviso } from "@/components/agenda/horario-do-aviso";
 import { lerHorarioDoAviso } from "@/lib/loja/link-para-a-tela";
 import { HistoricoSobDemanda } from "@/components/agenda/historico-sob-demanda";
 import { RetornoSugerido } from "@/components/agenda/retorno-sugerido";
+import { AtenderAgora } from "@/components/agenda/atender-agora";
+import { Ausencias } from "@/components/agenda/ausencias";
+import { MeusBloqueios } from "@/components/agenda/meus-bloqueios";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -20,6 +23,8 @@ import { setAppointmentStatusServer } from "@/lib/financeiro/consumption.functio
 import { AcoesDoAtendimento } from "@/components/agenda/acoes-do-atendimento";
 import { FixarValorFinal } from "@/components/agenda/fixar-valor-final";
 import type { AlvoDoValorFinal } from "@/lib/agenda/valor-final";
+import { AdiantarConclusao, type AlvoDoAdiantar } from "@/components/agenda/adiantar-conclusao";
+import { mensagemAntesDoDia } from "@/lib/agenda/antes-do-dia";
 import { ConfirmarFalta, type AlvoDaFalta } from "@/components/agenda/confirmar-falta";
 import { useRegistrarChegada } from "@/hooks/use-registrar-chegada";
 import type { AcaoDoAtendimento } from "@/lib/agenda/acoes-da-situacao";
@@ -28,7 +33,11 @@ import {
   marcarFalta,
   mensagemDaFaltaRegistrada,
 } from "@/lib/marcar-falta";
-import { MENSAGEM_LOJA_SOMENTE_LEITURA } from "@/lib/loja/loja-somente-leitura";
+import {
+  MENSAGEM_PROFISSIONAL_AUSENTE,
+  MENSAGEM_SO_A_DONA_CANCELA,
+  MENSAGEM_LOJA_SOMENTE_LEITURA,
+} from "@/lib/loja/loja-somente-leitura";
 import {
   diaNaLoja,
   hojeNaLoja,
@@ -55,6 +64,14 @@ type Appt = {
   preco_a_confirmar: boolean;
   client_id: string | null;
   service_id: string | null;
+  /** quem chegou sem ficha */
+  atendido_nome: string | null;
+};
+
+type Chaves = {
+  profissional_pausa: boolean;
+  profissional_folga: boolean;
+  profissional_atende_sem_hora: boolean;
 };
 
 const STATUS_LABEL: Record<string, string> = {
@@ -94,13 +111,17 @@ function mensagemDoStatus(code: string): string {
           ? "A falta só pode ser marcada 15 minutos depois do horário do atendimento."
           : code === "REVIEWED"
             ? "A gerência já desfez a falta deste atendimento. Fale com ela para marcar de novo."
-            : code === "ARRIVED"
-              ? "O cliente já chegou: o atendimento segue para concluir."
-              : code === "SESSION_EXPIRED"
-                ? "Sua sessão expirou. Entre de novo para continuar."
-                : code === "INVALID_STATE"
-                  ? "Este atendimento não pode mudar de situação agora. A lista foi atualizada."
-                  : "Atendimento não encontrado ou sem acesso.";
+            : code === "SIGNAL_OWNER"
+              ? MENSAGEM_SO_A_DONA_CANCELA
+              : code === "ABSENT"
+                ? MENSAGEM_PROFISSIONAL_AUSENTE
+                : code === "ARRIVED"
+                  ? "O cliente já chegou: o atendimento segue para concluir."
+                  : code === "SESSION_EXPIRED"
+                    ? "Sua sessão expirou. Entre de novo para continuar."
+                    : code === "INVALID_STATE"
+                      ? "Este atendimento não pode mudar de situação agora. A lista foi atualizada."
+                      : "Atendimento não encontrado ou sem acesso.";
 }
 
 /** 14 dias do calendário da loja, da meia-noite de lá */
@@ -159,6 +180,13 @@ function ProAgenda() {
   const [valorPara, setValorPara] = useState<AlvoDoValorFinal | null>(null);
   const valorVisivel = valorPara && valorPara.shopId === shop?.id ? valorPara : null;
   if (valorPara && !valorVisivel) setValorPara(null);
+  // quem também opera a agenda (a dona que atende) pode concluir antes do dia, depois do aviso
+  const [adiantarPara, setAdiantarPara] = useState<AlvoDoAdiantar | null>(null);
+  const adiantarVisivel = adiantarPara && adiantarPara.shopId === shop?.id ? adiantarPara : null;
+  if (adiantarPara && !adiantarVisivel) setAdiantarPara(null);
+  // o que a dona deixa o profissional fazer sozinho; sem a leitura, nada disso aparece
+  const [chavesLidas, setChavesLidas] = useState<{ loja: string; chaves: Chaves } | null>(null);
+  const chaves = chavesLidas && chavesLidas.loja === shop?.id ? chavesLidas.chaves : null;
   const registrarChegada = useRegistrarChegada(shop?.id, () => setTick((t) => t + 1));
 
   useEffect(() => {
@@ -189,7 +217,7 @@ function ProAgenda() {
         const { data, error: erroAgenda } = await supabase
           .from("appointments")
           .select(
-            "id,starts_at,ends_at,status,checked_in_at,price,preco_a_confirmar,client_id,service_id",
+            "id,starts_at,ends_at,status,checked_in_at,price,preco_a_confirmar,client_id,service_id,atendido_nome",
           )
           .eq("professional_id", pid)
           .gte("starts_at", inicio.toISOString())
@@ -281,16 +309,47 @@ function ProAgenda() {
     setTick((t) => t + 1),
   );
 
-  async function completeAppointment(appointmentId: string) {
+  useEffect(() => {
+    const loja = shop?.id;
+    if (!loja) return;
+    let cancelado = false;
+    void (async () => {
+      try {
+        const { data, error } = await supabase
+          .from("shops")
+          .select("profissional_pausa, profissional_folga, profissional_atende_sem_hora")
+          .eq("id", loja)
+          .maybeSingle();
+        if (error) throw error;
+        if (!cancelado && data) setChavesLidas({ loja, chaves: data });
+      } catch (e) {
+        logger.warn("Agenda do profissional: chaves não lidas", resumoDoErro(e));
+      }
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [shop?.id, tick]);
+
+  async function completeAppointment(appointmentId: string, adiantar = false) {
     // só conclui atendimento da lista da loja em vigor
     if (!shop?.id || !carregado || falhou || completingId) return;
     setCompletingId(appointmentId);
     try {
       const result = await statusFn({
-        data: { shopId: shop.id, appointmentId, status: "completed" },
+        data: {
+          shopId: shop.id,
+          appointmentId,
+          status: "completed",
+          ...(adiantar ? { adiantar } : {}),
+        },
       });
+      const a = appts.find((x) => x.id === appointmentId);
+      if (!result.ok && result.code === "CONFIRM_EARLY" && a) {
+        setAdiantarPara({ shopId: shop.id, appointmentId, inicio: a.starts_at });
+        return;
+      }
       if (!result.ok && result.code === "PRICE_TO_CONFIRM") {
-        const a = appts.find((x) => x.id === appointmentId);
         setValorPara({
           shopId: shop.id,
           appointmentId,
@@ -300,8 +359,11 @@ function ProAgenda() {
         return;
       }
       if (!result.ok) {
-        const message = mensagemDoStatus(result.code);
-        toast.error(message);
+        toast.error(
+          result.code === "DAY_NOT_REACHED"
+            ? mensagemAntesDoDia(a?.starts_at, relogioDaLoja(shop))
+            : mensagemDoStatus(result.code),
+        );
         setTick((t) => t + 1);
         return;
       }
@@ -365,7 +427,7 @@ function ProAgenda() {
   }
 
   function nomeDoCliente(a: Appt): string {
-    return a.client_id ? (names[`c:${a.client_id}`] ?? "Cliente") : "Cliente";
+    return a.client_id ? (names[`c:${a.client_id}`] ?? "Cliente") : (a.atendido_nome ?? "Cliente");
   }
 
   // o dia e a hora são os da loja, em qualquer fuso do aparelho
@@ -390,9 +452,19 @@ function ProAgenda() {
           Nenhuma loja encontrada para o seu perfil de profissional.
         </Card>
       )}
-      <div>
-        <h1 className="text-2xl font-bold">Minha agenda</h1>
-        <p className="text-sm text-muted-foreground">Próximos 14 dias</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Minha agenda</h1>
+          <p className="text-sm text-muted-foreground">Próximos 14 dias</p>
+        </div>
+        {carregado && !falhou && profId && chaves?.profissional_atende_sem_hora && (
+          <AtenderAgora
+            key={profId}
+            shopId={shop!.id}
+            professionalId={profId}
+            onAtendido={() => setTick((t) => t + 1)}
+          />
+        )}
       </div>
       <HorarioDoAviso
         aviso={aviso}
@@ -401,6 +473,26 @@ function ProAgenda() {
         lista={listaDoDia(relogioDaLoja(shop))}
         aoFechar={() => void navegar({ to: "/professional/agenda", search: {}, replace: true })}
       />
+
+      {/* só com o cadastro DESTA loja lido: na troca, o da anterior ainda está no estado */}
+      {carregado && !falhou && profId && shop && (
+        <Ausencias
+          key={`a-${profId}`}
+          shopId={shop.id}
+          fuso={relogioDaLoja(shop)}
+          propria={profId}
+        />
+      )}
+
+      {carregado && !falhou && profId && (
+        <MeusBloqueios
+          key={profId}
+          professionalId={profId}
+          fuso={relogioDaLoja(shop)}
+          pausa={chaves?.profissional_pausa}
+          folga={chaves?.profissional_folga}
+        />
+      )}
 
       {precisaEscolher || semLoja ? null : falhou ? (
         <Card role="alert" className="flex flex-wrap items-center gap-3 p-6 text-sm">
@@ -424,64 +516,66 @@ function ProAgenda() {
         <Card className="p-6 text-sm text-muted-foreground">Sem atendimentos agendados.</Card>
       ) : (
         <div className="space-y-4">
-          {Object.entries(grouped).map(([day, list]) => (
-            <Card key={day} className="p-0 overflow-hidden">
-              <div className="px-5 py-2 border-b bg-muted/30 text-sm font-medium first-letter:uppercase">
-                {rotuloDia(day, { weekday: "long", day: "numeric", month: "long" })}
-              </div>
-              <ul className="divide-y">
-                {list.map((a) => (
-                  <li key={a.id} className="px-5 py-3">
-                    <div className="flex items-center justify-between">
-                      <div className="text-sm">
-                        <div className="font-medium">
-                          {horario(a.starts_at)} às {horario(a.ends_at)}
+          {Object.entries(grouped).map(([day, list]) => {
+            return (
+              <Card key={day} className="p-0 overflow-hidden">
+                <div className="px-5 py-2 border-b bg-muted/30 text-sm font-medium first-letter:uppercase">
+                  {rotuloDia(day, { weekday: "long", day: "numeric", month: "long" })}
+                </div>
+                <ul className="divide-y">
+                  {list.map((a) => (
+                    <li key={a.id} className="px-5 py-3">
+                      <div className="flex items-center justify-between">
+                        <div className="text-sm">
+                          <div className="font-medium">
+                            {horario(a.starts_at)} às {horario(a.ends_at)}
+                          </div>
+                          <div className="text-muted-foreground">
+                            {a.client_id || a.atendido_nome ? nomeDoCliente(a) : "—"}
+                            {a.service_id ? ` • ${names[`s:${a.service_id}`] ?? "Serviço"}` : ""}
+                          </div>
                         </div>
-                        <div className="text-muted-foreground">
-                          {a.client_id ? (names[`c:${a.client_id}`] ?? "Cliente") : "—"}
-                          {a.service_id ? ` • ${names[`s:${a.service_id}`] ?? "Serviço"}` : ""}
+                        <div className="flex items-center gap-3">
+                          {a.price != null && (
+                            <span className="text-sm">{precoDoAtendimento(a)}</span>
+                          )}
+                          <AcoesDoAtendimento
+                            fuso={relogioDaLoja(shop)}
+                            atendimento={{
+                              status: a.status,
+                              checked_in_at: a.checked_in_at,
+                              starts_at: a.starts_at,
+                              clientName: nomeDoCliente(a),
+                            }}
+                            permitidas={
+                              // a falta só depois do horário marcado mais a tolerância e nunca numa falta já desfeita (o banco confere de novo)
+                              !faltaDesfeita.has(a.id) &&
+                              new Date(a.starts_at).getTime() + TOLERANCIA_DA_FALTA_MIN * 60_000 <=
+                                Date.now()
+                                ? ACOES_DO_PROFISSIONAL
+                                : ACOES_ANTES_DO_HORARIO
+                            }
+                            onAcao={(acao) => aoEscolherAcao(a, acao)}
+                          />
+                          <Badge variant="secondary">{STATUS_LABEL[a.status] ?? a.status}</Badge>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3">
-                        {a.price != null && (
-                          <span className="text-sm">{precoDoAtendimento(a)}</span>
-                        )}
-                        <AcoesDoAtendimento
-                          fuso={relogioDaLoja(shop)}
-                          atendimento={{
-                            status: a.status,
-                            checked_in_at: a.checked_in_at,
-                            starts_at: a.starts_at,
-                            clientName: nomeDoCliente(a),
-                          }}
-                          permitidas={
-                            // a falta só depois do horário marcado mais a tolerância e nunca numa falta já desfeita (o banco confere de novo)
-                            !faltaDesfeita.has(a.id) &&
-                            new Date(a.starts_at).getTime() + TOLERANCIA_DA_FALTA_MIN * 60_000 <=
-                              Date.now()
-                              ? ACOES_DO_PROFISSIONAL
-                              : ACOES_ANTES_DO_HORARIO
-                          }
-                          onAcao={(acao) => aoEscolherAcao(a, acao)}
+                        <RetornoSugerido
+                          appointmentId={a.id}
+                          status={a.status}
+                          descricao={`${nomeDoCliente(a)} às ${horario(a.starts_at)}`}
                         />
-                        <Badge variant="secondary">{STATUS_LABEL[a.status] ?? a.status}</Badge>
-                      </div>
-                    </div>
-                    <RetornoSugerido
-                      appointmentId={a.id}
-                      status={a.status}
-                      descricao={`${nomeDoCliente(a)} às ${horario(a.starts_at)}`}
-                    />
-                    <HistoricoSobDemanda
-                      appointmentId={a.id}
-                      descricao={`${nomeDoCliente(a)} às ${horario(a.starts_at)}`}
-                      fuso={relogioDaLoja(shop)}
-                    />
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          ))}
+                      <HistoricoSobDemanda
+                        appointmentId={a.id}
+                        descricao={`${nomeDoCliente(a)} às ${horario(a.starts_at)}`}
+                        fuso={relogioDaLoja(shop)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </Card>
+            );
+          })}
         </div>
       )}
       {valorVisivel && (
@@ -499,6 +593,12 @@ function ProAgenda() {
           }}
         />
       )}
+      <AdiantarConclusao
+        alvo={adiantarVisivel}
+        fuso={relogioDaLoja(shop)}
+        onFechar={() => setAdiantarPara(null)}
+        onConfirmar={(alvo) => void completeAppointment(alvo.appointmentId, true)}
+      />
       <ConfirmarFalta
         alvo={faltaVisivel}
         onCancelar={() => setFaltaPara(null)}

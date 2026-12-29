@@ -19,12 +19,18 @@ const m = vi.hoisted(() => ({
   faixas: [] as Array<[string, string]>,
   falharSino: false,
   falharAvisos: false,
+  papel: "reception",
+  bloqueios: 0,
+  rpcs: [] as unknown[],
 }));
 
 vi.mock("sonner", () => ({ toast: m.toast }));
 vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: { id: "u1" } }) }));
 vi.mock("@/hooks/use-contexts", () => ({
-  useUserContexts: () => ({ active: { shopId: "s1" } }),
+  useUserContexts: () => ({
+    active: { shopId: "s1" },
+    contexts: [{ kind: "admin", shopId: "s1", role: m.papel }],
+  }),
 }));
 // o sino e a central humana usam a loja ativa (useActiveShop)
 vi.mock("@/hooks/use-active-shop", () => ({
@@ -95,10 +101,14 @@ vi.mock("@/integrations/supabase/client", () => {
   return {
     supabase: {
       from,
-      rpc: async (nome: string) =>
-        nome === "brizu_avisos_do_sino" && !m.falharAvisos
-          ? { data: m.avisos, error: null }
-          : { data: null, error: { message: "rede fora" } },
+      rpc: async (nome: string, args: unknown) => {
+        if (nome === "brizu_avisos_do_sino")
+          return m.falharAvisos
+            ? { data: null, error: { message: "rede fora" } }
+            : { data: m.avisos, error: null };
+        m.rpcs.push([nome, args]);
+        return { data: m.bloqueios, error: null };
+      },
       channel: () => canal,
       removeChannel: () => undefined,
       auth: { getUser: async () => ({ data: { user: null } }) },
@@ -134,6 +144,9 @@ describe("central única de atendimento humano", () => {
     m.falhar = false;
     m.loja = "s1";
     m.falharSino = false;
+    m.papel = "reception";
+    m.bloqueios = 0;
+    m.rpcs.length = 0;
     m.pedidos = [
       {
         id: "c1",
@@ -146,6 +159,19 @@ describe("central única de atendimento humano", () => {
         assigned_to: null,
       },
     ];
+  });
+
+  it("a gestão vê no sino o bloqueio que o profissional lançou; a recepção nem pergunta", async () => {
+    m.bloqueios = 1;
+    const { unmount } = montarPainel();
+    await waitFor(() => expect(m.consultas.length).toBeGreaterThan(0));
+    expect(m.rpcs).toEqual([]);
+    unmount();
+    m.papel = "manager";
+    montarPainel();
+    fireEvent.click(await screen.findByRole("button", { name: "Notificações 1" }));
+    expect(await screen.findByText("1 bloqueio lançado pela equipe")).toBeTruthy();
+    expect(m.rpcs[0]).toEqual(["brizu_bloqueios_da_equipe_a_ver", { _shop_id: "s1" }]);
   });
 
   it("um pedido gera UM aviso, vindo da central humana", async () => {

@@ -12,10 +12,12 @@ import {
   ERRO_SEM_DATA_NO_PERIODO,
   ERRO_TEXTO_RESERVADO,
   type FormularioDoBloqueio,
+  bloqueioNoDia,
   erroDoTexto,
   periodoDoBloqueio,
   quandoComeca,
   repeticaoDoBloqueio,
+  restoDeHoje,
   rotuloDaRepeticao,
   rotuloDoPeriodo,
   separarRepeticoes,
@@ -45,6 +47,8 @@ vi.mock("@/integrations/supabase/auth-middleware", () => ({
   requireSupabaseAuth: {},
   requireSupabaseAuthOuSuporte: {},
 }));
+const avisar = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock("@/lib/agenda/aviso-de-bloqueio.server", () => ({ avisarGestaoDoBloqueio: avisar }));
 
 const agendaV2 = await import("@/lib/agenda-v2.functions");
 type Fn = (a: { data: unknown; context: unknown }) => Promise<unknown>;
@@ -265,6 +269,28 @@ describe("textos do bloqueio", () => {
   });
 });
 
+describe("bloqueio em cada dia que ele cobre", () => {
+  const ferias = { starts_at: "2027-01-05T03:00:00Z", ends_at: "2027-01-20T03:00:00Z" };
+
+  it("férias: do primeiro ao último dia, e não na véspera nem na volta", () => {
+    const dias = ["2027-01-04", "2027-01-05", "2027-01-12", "2027-01-19", "2027-01-20"];
+    expect(dias.map((d) => bloqueioNoDia(ferias, d, FUSO_PLATAFORMA))).toEqual([
+      false,
+      true,
+      true,
+      true,
+      false,
+    ]);
+  });
+
+  it("vale o dia da loja: 23:00 em Manaus já é o dia seguinte em Brasília", () => {
+    const curso = { starts_at: "2026-12-25T03:00:00Z", ends_at: "2026-12-25T03:30:00Z" };
+    expect(bloqueioNoDia(curso, "2026-12-24", "America/Manaus")).toBe(true);
+    expect(bloqueioNoDia(curso, "2026-12-25", "America/Manaus")).toBe(false);
+    expect(bloqueioNoDia(curso, "2026-12-25", FUSO_PLATAFORMA)).toBe(true);
+  });
+});
+
 describe("bloqueio na grade do dia", () => {
   const ALTURA = 13 * 96; // 9h às 22h
   const ferias = { starts_at: "2027-01-05T03:00:00Z", ends_at: "2027-01-20T03:00:00Z" };
@@ -313,7 +339,7 @@ const supabase = {
       return Promise.resolve(Array.isArray(r) ? r.shift()! : (r ?? { data: null, error: null }));
     };
     const q: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "in", "gt", "lt", "order", "limit", "range", "insert"]) {
+    for (const m of ["select", "eq", "in", "gt", "lt", "order", "limit", "range"]) {
       q[m] = (...a: unknown[]) => {
         chamadas.push([`${tabela}.${m}`, a]);
         return q;
@@ -333,37 +359,55 @@ const PERIODO = {
   startsAt: "2027-01-05T03:00:00.000Z",
   endsAt: "2027-01-20T03:00:00.000Z",
 };
-const gravado = () => chamadas.find(([n]) => n === "barber_schedule_blocks.insert")?.[1][0];
 
 describe("servidor do bloqueio", () => {
   beforeEach(() => {
     chamadas = [];
     respostas = {};
+    rpc.mockReset();
   });
 
-  it("grava UMA linha para 15 dias, com o motivo como título", async () => {
-    respostas = { professionals: { data: { id: PROF }, error: null } };
-    await criar({
-      data: { ...PERIODO, professionalId: PROF, motivo: "ferias", detalhe: " viagem " },
-      context,
+  it("um lançamento só para 15 dias, com o motivo como título; devolve quem ficou embaixo", async () => {
+    const a = { id: "a1", starts_at: "2027-01-11T12:00:00Z", servico: null, profissional: "Bia" };
+    rpc.mockResolvedValue({
+      data: {
+        ok: true,
+        id: "b1",
+        marcados: { total: 1, atendimentos: [{ ...a, cliente: null }] },
+      },
+      error: null,
     });
-    expect(gravado()).toEqual({
-      shop_id: LOJA,
-      professional_id: PROF,
-      starts_at: PERIODO.startsAt,
-      ends_at: PERIODO.endsAt,
-      title: "Férias",
-      reason: "viagem",
-    });
-    expect(chamadas).toContainEqual(["professionals.eq", ["shop_id", LOJA]]);
+    expect(
+      await criar({
+        data: { ...PERIODO, professionalId: PROF, motivo: "ferias", detalhe: " viagem " },
+        context,
+      }),
+    ).toEqual({ total: 1, atendimentos: [{ ...a, cliente: "Cliente" }] });
+    expect(rpc.mock.calls).toEqual([
+      [
+        "brizu_criar_bloqueio",
+        {
+          _shop_id: LOJA,
+          _professional_id: PROF,
+          _starts_at: PERIODO.startsAt,
+          _ends_at: PERIODO.endsAt,
+          _titulo: "Férias",
+          _detalhe: "viagem",
+        },
+      ],
+    ]);
   });
 
-  it("profissional de outra loja não entra", async () => {
-    respostas = { professionals: { data: null, error: null } };
-    await expect(
-      criar({ data: { ...PERIODO, professionalId: PROF, motivo: "folga" }, context }),
-    ).rejects.toThrow("não é deste estabelecimento");
-    expect(gravado()).toBeUndefined();
+  it.each([
+    ["PROFISSIONAL", /não é deste estabelecimento/],
+    ["JA_EXISTE", /já existe/],
+    ["SEM_PERMISSAO", /permissão/],
+    ["SOMENTE_LEITURA", /modo de leitura/],
+    ["PERIODO", /já passou/],
+    ["CODIGO_NOVO", /Não deu para bloquear/],
+  ])("recusa %s do banco vira frase", async (code, frase) => {
+    rpc.mockResolvedValue({ data: { ok: false, code }, error: null });
+    await expect(criar({ data: { ...PERIODO, motivo: "folga" }, context })).rejects.toThrow(frase);
   });
 
   it.each([
@@ -373,12 +417,12 @@ describe("servidor do bloqueio", () => {
     [{ motivo: "folga", endsAt: "2028-03-01T03:00:00.000Z" }, ERRO_DURACAO],
   ])("recusa também no servidor: %o", async (parte, erro) => {
     await expect(criar({ data: { ...PERIODO, ...parte }, context })).rejects.toThrow(erro);
-    expect(gravado()).toBeUndefined();
+    expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("recusa do banco (papel sem permissão) sobe para a tela traduzir", async () => {
+  it("erro do banco sobe para a tela traduzir", async () => {
     const erro = { code: "42501", message: "row-level security" };
-    respostas = { barber_schedule_blocks: { data: null, error: erro } };
+    rpc.mockResolvedValue({ data: null, error: erro });
     await expect(criar({ data: { ...PERIODO, motivo: "folga" }, context })).rejects.toBe(erro);
   });
 
@@ -474,7 +518,10 @@ describe("servidor do bloqueio que repete", () => {
   beforeEach(() => rpc.mockReset());
 
   it("lança com o motivo como título e o detalhe aparado", async () => {
-    rpc.mockResolvedValue({ data: { ok: true, id: "s1", criadas: 52 }, error: null });
+    rpc.mockResolvedValue({
+      data: { ok: true, id: "s1", criadas: 52, marcados: { total: 0, atendimentos: [] } },
+      error: null,
+    });
     await criarSemanal({
       data: { ...SERIE, inicio: "12:00", fim: "13:00", motivo: "folga", detalhe: " fixa " },
       context,
@@ -531,5 +578,85 @@ describe("servidor do bloqueio que repete", () => {
     await expect(encerrar({ data: { serieId: PROF }, context })).rejects.toThrow("permissão");
     rpc.mockResolvedValueOnce({ data: { ok: true, removidas: 51 }, error: null });
     await expect(encerrar({ data: { serieId: PROF }, context })).resolves.toEqual({ ok: true });
+  });
+});
+
+describe("o profissional bloqueia a própria agenda", () => {
+  const bloquear = agendaV2.bloquearMinhaAgenda as unknown as Fn;
+  const liberar = agendaV2.desbloquearMinhaAgenda as unknown as Fn;
+  const PRO = "11111111-1111-4111-8111-111111111111";
+  const data = {
+    professionalId: PRO,
+    startsAt: "2099-01-05T16:00:00.000Z",
+    endsAt: "2099-01-05T18:00:00.000Z",
+    motivo: "atestado",
+  };
+  const contexto = (resposta: unknown) => {
+    const rpc = vi.fn(async (..._: unknown[]) => ({ data: resposta, error: null }));
+    return { rpc, context: { supabase: { rpc }, userId: "conta-da-bia" } };
+  };
+  beforeEach(() => avisar.mockClear());
+
+  it("grava pela rotina que confere o dono da agenda, e avisa a gestão com quem lançou", async () => {
+    const { rpc, context } = contexto({
+      ok: true,
+      id: "b1",
+      marcados: { total: 1, atendimentos: [{ id: "a1", starts_at: "x", cliente: null }] },
+    });
+    const r = await bloquear({ data, context });
+    expect(rpc).toHaveBeenCalledWith("brizu_bloquear_minha_agenda", {
+      _professional_id: PRO,
+      _starts_at: data.startsAt,
+      _ends_at: data.endsAt,
+      _titulo: "Atestado",
+      _detalhe: undefined,
+    });
+    expect(r).toMatchObject({ total: 1, atendimentos: [{ cliente: "Cliente" }] });
+    await vi.waitFor(() => expect(avisar).toHaveBeenCalledExactlyOnceWith("b1", "conta-da-bia"));
+  });
+
+  it.each([
+    ["SEM_PERMISSAO", /sua própria agenda/],
+    ["SOMENTE_LEITURA", /modo de leitura/],
+    ["JA_EXISTE", /já bloqueou esse período/],
+    ["LIMITE", /limite de 100/],
+    ["PERIODO", /já passou/],
+  ])("recusa %s vira frase, e ninguém é avisado", async (code, frase) => {
+    await expect(
+      bloquear({ data, context: contexto({ ok: false, code }).context }),
+    ).rejects.toThrow(frase);
+    expect(avisar).not.toHaveBeenCalled();
+  });
+
+  it("marca do sistema no detalhe nem chega ao banco", async () => {
+    const { rpc, context } = contexto(null);
+    await expect(bloquear({ data: { ...data, detalhe: "gcal:abc" }, context })).rejects.toThrow(
+      ERRO_TEXTO_RESERVADO,
+    );
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("remover o que não é dele diz que não removeu", async () => {
+    const id = "22222222-2222-4222-8222-222222222222";
+    await expect(
+      liberar({ data: { id }, context: contexto({ ok: false, code: "NAO_ENCONTRADO" }).context }),
+    ).rejects.toThrow(/não foi lançado por você/);
+    await expect(
+      liberar({ data: { id }, context: contexto({ ok: true }).context }),
+    ).resolves.toEqual({ ok: true });
+  });
+
+  it("o resto de hoje: do quarto de hora até a meia-noite da loja, igual em dois toques seguidos", () => {
+    const esperado = {
+      startsAt: "2027-01-05T16:00:00.000Z",
+      endsAt: "2027-01-06T04:00:00.000Z",
+    };
+    expect(restoDeHoje("America/Manaus", new Date("2027-01-05T16:07:00Z"))).toEqual(esperado);
+    expect(restoDeHoje("America/Manaus", new Date("2027-01-05T16:07:09Z"))).toEqual(esperado);
+    // 23:50 em Manaus já é outro dia em UTC: a meia-noite é a de lá
+    expect(restoDeHoje("America/Manaus", new Date("2027-01-06T03:50:00Z"))).toEqual({
+      startsAt: "2027-01-06T03:45:00.000Z",
+      endsAt: "2027-01-06T04:00:00.000Z",
+    });
   });
 });

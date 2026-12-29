@@ -99,13 +99,75 @@ export function cancelamentoDeHorario(entrada: {
   return frases.join(" ");
 }
 
+const comoResponder = (aceitaResposta: boolean): string =>
+  aceitaResposta
+    ? "responda esta mensagem ou fale com o estabelecimento"
+    : "fale com o estabelecimento";
+
+export function atrasoDoProfissional(entrada: {
+  nome?: string | null;
+  profissional: string;
+  loja?: string | null;
+  /** é no dia de hoje, no relógio do estabelecimento */
+  hoje: boolean;
+  /** horas já escritas, na ordem: a última que o cliente soube e a nova */
+  horarios: { de: string; para: string }[];
+  /** false no e-mail, que não chega ao atendimento do estabelecimento */
+  aceitaResposta: boolean;
+}): string {
+  const mudancas = entrada.horarios.map((h) => `das ${h.de} para as ${h.para}`).join(" e ");
+  const hoje = entrada.hoje ? " de hoje" : "";
+  const passou =
+    entrada.horarios.length > 1
+      ? `Os seus horários${hoje} ${noLugar(entrada.loja)} passaram`
+      : `O seu horário${hoje} ${noLugar(entrada.loja)} passou`;
+  return `${saudacao(entrada.nome)} ${entrada.profissional} está com um pequeno atraso. ${passou} ${mudancas}. Se não puder, ${comoResponder(entrada.aceitaResposta)}.`;
+}
+
+/** A equipe mudou a hora. `de` e `para`: "quinta-feira, 15/01 às 14:00"; sem `de`, não se sabe qual hora o cliente conhece. */
+export function horarioMudado(entrada: {
+  nome?: string | null;
+  loja?: string | null;
+  de: string | null;
+  para: string;
+  profissional: string;
+  /** false no e-mail, que não chega ao atendimento do estabelecimento */
+  aceitaResposta: boolean;
+}): string {
+  const nome = entrada.nome?.trim();
+  const mudou = entrada.de
+    ? `era ${entrada.de}, e agora é ${entrada.para}`
+    : `agora é ${entrada.para}`;
+  const saida = entrada.aceitaResposta ? "responda esta mensagem" : "fale com o estabelecimento";
+  return `${nome ? `Oi, ${nome}!` : "Oi!"} Seu horário ${noLugar(entrada.loja)} mudou: ${mudou}, com ${entrada.profissional}. Se não puder, ${saida}.`;
+}
+
+/** Quem não vem: uma mensagem com todos os horários da pessoa. Cada item já vem escrito, com o link quando há o que escolher. */
+export function profissionalAusente(entrada: {
+  nome?: string | null;
+  loja?: string | null;
+  ausente: string;
+  /** todos os horários são de hoje */
+  hoje: boolean;
+  itens: string[];
+}): string {
+  const nome = entrada.nome?.trim();
+  const quando = entrada.hoje ? "hoje" : "no horário marcado";
+  return `${nome ? `Olá, ${nome}!` : "Olá!"} ${entrada.ausente} não poderá atender ${quando} ${noLugar(entrada.loja)}.\n${entrada.itens.join("\n")}`;
+}
+
 export function ofertaDeVaga(entrada: {
   nome?: string | null;
   servico?: string | null;
   quando: string;
+  /** onde reservar; sem ele (estabelecimento sem reserva online), a equipe confirma pela resposta */
+  link?: string | null;
 }): string {
   const servico = entrada.servico ? `para ${entrada.servico} ` : "";
-  return `${saudacao(entrada.nome)} Abriu uma vaga ${servico}em ${entrada.quando}. Se ainda tiver interesse na vaga, responda a esta mensagem: a equipe do estabelecimento confirma o seu horário.`;
+  const como = entrada.link
+    ? `Reserve em ${entrada.link} (a vaga é de quem reservar primeiro).`
+    : "Se ainda quiser, responda esta mensagem: a vaga é de quem confirmar primeiro com a equipe.";
+  return `${saudacao(entrada.nome)} Abriu uma vaga ${servico}em ${entrada.quando}. ${como} Se não der desta vez, você continua na lista de espera. Para sair dela, use “Sair da lista” em Minha conta, na seção “Esperando vaga”, ou responda esta mensagem e a equipe tira o seu nome.`;
 }
 
 export function dinheiroBR(valor: number): string {

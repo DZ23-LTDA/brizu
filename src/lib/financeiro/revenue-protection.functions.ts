@@ -532,16 +532,21 @@ export const applyCancellationPolicy = createServerFn({ method: "POST" })
     }
 
     const hoursUntil = (new Date(apt.starts_at).getTime() - Date.now()) / 3_600_000;
-    const percent = chargePercentFor(hoursUntil, policy);
+    let percent = chargePercentFor(hoursUntil, policy);
+    if (percent > 0) {
+      // o banco sabe o que a hora sozinha não diz: movido pelo atraso do profissional, o cliente não paga (20261124003528)
+      const { data: doBanco, error: semResposta } = await admin.rpc(
+        "politica_de_cancelamento_do_agendamento",
+        { _appointment_id: apt.id },
+      );
+      if (semResposta || !doBanco?.[0]) throw new Error("cancellation_policy_read_failed");
+      if (!doBanco[0].cobra) percent = 0;
+    }
     const price = Number(apt.price ?? 0);
     const amount = Number(((price * percent) / 100).toFixed(2));
 
     const tier =
-      hoursUntil >= policy.free_window_hours
-        ? "free"
-        : hoursUntil >= policy.partial_window_hours
-          ? "partial"
-          : "partial";
+      percent === 0 ? "free" : hoursUntil >= policy.partial_window_hours ? "partial" : "partial";
 
     return { ok: true, percent, amount, tier, hoursUntil: Math.round(hoursUntil) };
   });
@@ -552,19 +557,22 @@ export const listWaitingList = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const { data: rows, error } = await context.supabase
-      .from("barber_waiting_list")
-      .select(
-        "id, status, window_start, window_end, offered_at, client:clients(name, phone), service:services(name), professional:professionals(name)",
-      )
-      .eq("shop_id", data.shopId)
-      .order("created_at", { ascending: false })
-      .limit(100);
-    if (error) throw error;
-    return rows ?? [];
+    const [lista, quem] = await Promise.all([
+      context.supabase
+        .from("barber_waiting_list")
+        .select(
+          "id, status, window_start, window_end, offered_at, client:clients(name, phone), service:services(name), professional:professionals(name)",
+        )
+        .eq("shop_id", data.shopId)
+        .order("created_at", { ascending: false })
+        .limit(100),
+      context.supabase.rpc("brizu_fila_quem_reservou", { _shop_id: data.shopId }),
+    ]);
+    if (lista.error) throw lista.error;
+    if (quem.error) throw quem.error;
+    const reservaram = new Set(quem.data);
+    return lista.data.map((linha) => ({ ...linha, reservou: reservaram.has(linha.id) }));
   });
-
-// Called when a slot opens (cancellation). Offers it to matching candidates via WhatsApp.
 
 // ---------------- Dashboard metrics ----------------
 

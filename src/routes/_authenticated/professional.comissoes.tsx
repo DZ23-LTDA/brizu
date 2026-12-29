@@ -103,6 +103,17 @@ function ProComissoes() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {minhas?.hoje_centavos !== undefined && (
+          <Card className="p-5 md:col-span-2">
+            <div className="text-sm text-muted-foreground">Comissão de hoje</div>
+            <div className="mt-2 text-2xl font-bold">{formatCents(minhas.hoje_centavos)}</div>
+            {minhas.hoje_centavos === 0 && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Aparece aqui quando você conclui um atendimento com comissão.
+              </p>
+            )}
+          </Card>
+        )}
         <Card className="p-5">
           <div className="text-sm text-muted-foreground">Pendente</div>
           <div className="mt-2 text-2xl font-bold text-status-aviso-fg">

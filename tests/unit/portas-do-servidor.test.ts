@@ -178,6 +178,10 @@ const CONFERE_DEPOIS_DE_LER: Record<string, string> = {
 /** Usam a chave de serviço sem conferir loja nem papel: o que as protege está no motivo. */
 const CHAVE_SEM_LOJA_NEM_PAPEL: Record<string, string> = {
   ...comPasta(LIB, {
+    "ausencia.functions.ts#naoVouHoje":
+      "a rotina brizu_nao_vou_hoje autoriza com a sessão antes; o servidor só avisa a equipe",
+    "ausencia.functions.ts#pedirFolga":
+      "a rotina brizu_pedir_folga autoriza com a sessão antes; o servidor só avisa a equipe",
     // só a própria pessoa: o id é o da sessão
     "conta/foto-de-perfil.functions.ts#enviarFotoDePerfil": "só a foto de quem está na sessão",
     "conta/foto-de-perfil.functions.ts#removerFotoDePerfil": "só a foto de quem está na sessão",

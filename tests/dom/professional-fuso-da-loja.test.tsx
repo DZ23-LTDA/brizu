@@ -28,6 +28,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/components/conta/cartao-acessos-do-suporte", () => ({
   CartaoAcessosDoSuporte: () => null,
 }));
+
+// o quadro de ausências tem funções de servidor próprias; fora desta prova
+vi.mock("@/components/agenda/ausencias", () => ({ Ausencias: () => null }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: (caminho: string) => (opcoes: { component: () => ReactNode }) => {
     mocks.telas[caminho] = opcoes.component;
@@ -64,6 +67,8 @@ vi.mock("@/lib/google/google-calendar.functions", () => ({
   disconnectMyCalendar: vi.fn(),
   getGoogleAuthUrl: vi.fn(),
 }));
+vi.mock("@/components/agenda/meus-bloqueios", () => ({ MeusBloqueios: () => null }));
+vi.mock("@/components/agenda/quick-booking-dialog", () => ({ QuickBookingDialog: () => null }));
 vi.mock("@/lib/agenda-v2.functions", () => ({ checkInPelaEquipe: vi.fn() }));
 vi.mock("@/lib/financeiro/revenue-protection.functions", () => ({ previaDaFalta: vi.fn() }));
 vi.mock("@/lib/financeiro/pago-no-cancelamento.functions", () => ({

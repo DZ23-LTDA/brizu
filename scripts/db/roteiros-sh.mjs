@@ -109,6 +109,7 @@ export const SH_PERMITIDOS = new Map([
   ["tests/sql/devolver-o-pacote-concorrencia.sh", "ok: devolver o pacote concorrência"],
   // dois processadores da fila no mesmo evento, e a reserva solta enquanto a fila a trata (20261124003536)
   ["tests/sql/avisos-uma-vez-concorrencia.sh", "ok: avisos uma vez concorrência"],
+  ["tests/sql/estou-atrasado-concorrencia.sh", "ok: estou atrasado concorrência"],
   // concluir a exclusão de quem atendia junto com a agenda (20261124003521)
   ["tests/sql/dados-de-quem-saiu-concorrencia.sh", "ok: dados de quem saiu concorrência"],
   ["tests/sql/filas-prazo-concorrencia.sh", "ok: a fila anda durante o descarte"],

@@ -3,6 +3,8 @@ import { precoDoAtendimento } from "@/lib/agenda/valor-do-servico";
 
 import { ROTULO_SELO } from "@/components/agenda/selos-agendamento";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { vaosEntreAtendimentos } from "@/lib/agenda/vaos-do-dia";
 import { getStatusDef, toUiStatus } from "@/lib/appointment-status";
 import { formatTimeBR } from "@/lib/comum/format";
 import { cn } from "@/lib/utils";
@@ -94,7 +96,9 @@ export function CartaoDeAtendimento({
 /**
  * A Lista do dia (celular): os atendimentos do dia carregado, por horário, num cartão
  * cada, com o filtro de profissional (`profissionalId`; `null` = todos). Dia sem
- * atendimento diz isso; o botão de novo agendamento fica no topo da Agenda.
+ * atendimento diz isso; o botão de novo agendamento fica no topo da Agenda. Com um
+ * profissional só na lista, cada vão entre dois atendimentos dele ganha o "Encaixar"
+ * (horário cheio não ganha: o banco não aceita dois na mesma hora).
  */
 export function ListaDoDia({
   atendimentos,
@@ -102,6 +106,7 @@ export function ListaDoDia({
   destacadoId = null,
   fuso,
   onAbrir,
+  onEncaixar,
 }: {
   atendimentos: AtendimentoDaLista[];
   destacadoId?: string | null;
@@ -109,6 +114,8 @@ export function ListaDoDia({
   /** o fuso da loja (shops.timezone) */
   fuso: string;
   onAbrir: (id: string) => void;
+  /** a hora no relógio da loja (HH:MM) em que o vão começa */
+  onEncaixar: (profissionalId: string, hora: string) => void;
 }) {
   const doDia = atendimentos
     .filter((a) => !profissionalId || a.professional_id === profissionalId)
@@ -120,6 +127,11 @@ export function ListaDoDia({
       </p>
     );
   }
+  const quem = profissionalId ?? doDia[0]!.professional_id;
+  const vaos =
+    quem && doDia.every((a) => a.professional_id === quem)
+      ? vaosEntreAtendimentos(doDia, new Date())
+      : null;
   return (
     <ul className="space-y-2" aria-label="Atendimentos do dia">
       {doDia.map((a) => (
@@ -131,6 +143,15 @@ export function ListaDoDia({
             fuso={fuso}
             onAbrir={onAbrir}
           />
+          {vaos?.has(a.id) && (
+            <Button
+              variant="outline"
+              className="mt-2 min-h-11 w-full border-dashed"
+              onClick={() => onEncaixar(quem!, formatTimeBR(vaos.get(a.id)!, fuso))}
+            >
+              Encaixar às {formatTimeBR(vaos.get(a.id)!, fuso)}
+            </Button>
+          )}
         </li>
       ))}
     </ul>

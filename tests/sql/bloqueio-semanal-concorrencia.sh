@@ -2,9 +2,13 @@
 # Bloqueio que repete toda semana sob concorrência (migração 20261124003180):
 #   1. o mesmo lançamento duas vezes: o segundo espera a trava da loja e responde JA_EXISTE;
 #   2. três lançamentos iguais soltos juntos: uma série só;
-#   3. reserva em andamento: lançar espera a trava do profissional, e a reserva fica;
+#   3. reserva em andamento: lançar espera a trava do profissional, a reserva fica e o lançamento a devolve (na
+#      repetição, no avulso e no do próprio profissional, 20261124003416): é a que entra entre a prévia e o "Bloquear", que a tela avisa (20261124003182);
 #   4. lançamento em andamento: a reserva espera a mesma trava e é recusada no dia bloqueado;
-#   5. a rotina diária não espera reserva: pula a série e a estica na passagem seguinte.
+#   5. a rotina diária não espera reserva: pula a série e a estica na passagem seguinte;
+#   6. duas lojas na mesma rotina (20261124003182): com a segunda ainda em processamento, a primeira já está
+#      confirmada e reserva na hora; a rotina cai no meio e a rodada seguinte completa sem duplicar;
+#   7. duas vagas abertas ao mesmo tempo: a mesma pessoa da lista de espera é avisada de uma só (20261124003417).
 # Rodar: sh tests/sql/bloqueio-semanal-concorrencia.sh   (apaga os dados no fim)
 set -eu
 . "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
@@ -21,6 +25,10 @@ DONO=00000000-0000-4000-8000-0000000031c1
 PROF=00000000-0000-4000-8000-0000000031c2
 CLI=00000000-0000-4000-8000-0000000031c3
 SERV=00000000-0000-4000-8000-0000000031c4
+PROF_B=00000000-0000-4000-8000-0000000031c5
+# a rotina anda pela ordem do id
+SERIE_A=00000000-0000-4000-8000-0000000031c6
+SERIE_B=ffffffff-ffff-4fff-bfff-0000000031c7
 SLUG=conc-bloqueio-semanal-teste
 EMAIL=conc-bloqueio-semanal@teste.invalid
 
@@ -30,8 +38,8 @@ EMAIL=conc-bloqueio-semanal@teste.invalid
 # viva). Ver tests/sql/lib/limpeza-comum.inc.
 . "$(dirname "$0")/lib/limpeza-comum.inc"
 SESSOES_DA_PROVA="application_name ~ '^conc-bloqsem-[0-9a-f]{12}(-|\$)'"
-DA_LOJA="(select id from public.shops where slug='$SLUG' and owner_id='$DONO')"
-CONTAR_MARCADOR="select (select count(*) from public.shops where slug='$SLUG' and owner_id='$DONO')
+DA_LOJA="(select id from public.shops where slug in ('$SLUG', '$SLUG-b') and owner_id='$DONO')"
+CONTAR_MARCADOR="select (select count(*) from public.shops where slug in ('$SLUG', '$SLUG-b') and owner_id='$DONO')
   + (select count(*) from auth.users where id='$DONO' and email='$EMAIL')
   + (select count(*) from public.outbox_events where tenant_id in $DA_LOJA)"
 apagar_sobras() {
@@ -39,7 +47,7 @@ apagar_sobras() {
   [ "$ALHEIO" = "0" ] || { echo "AVISO: o id da dona desta prova é de outro usuário; nada apagado"; return 1; }
   # a fila de eventos não sai com a loja: sai antes, pela loja
   apagar_e_conferir "delete from public.outbox_events where tenant_id in $DA_LOJA;
-    delete from public.shops where slug='$SLUG' and owner_id='$DONO';
+    delete from public.shops where slug in ('$SLUG', '$SLUG-b') and owner_id='$DONO';
     delete from auth.users where id='$DONO' and email='$EMAIL'
       and not exists (select 1 from public.shops s where s.owner_id = auth.users.id);" \
     "$CONTAR_MARCADOR + (select count(*) from pg_stat_activity
@@ -151,9 +159,17 @@ SELECT set_config('request.jwt.claims','{\"sub\":\"$DONO\",\"role\":\"authentica
 SERVICO="SELECT set_config('request.jwt.claims','{\"role\":\"service_role\"}',false) \\g /dev/null"
 # cada caso usa um dia da semana: o de hoje + 14 + $1, dia inteiro, só da Ana
 dia() { printf "((now() at time zone 'America/Sao_Paulo')::date + %s)" "$((14 + $1))"; }
-lancar() {
-  printf "SELECT coalesce(r ->> 'code', 'ok') FROM public.brizu_criar_bloqueio_semanal('%s', extract(dow from %s)::integer, 'Folga %s', %s, '%s') AS r" \
+lancar() { # com "marcados" em $2, a resposta traz quantos ficaram embaixo
+  printf "SELECT coalesce(r ->> 'code', 'ok')${2:+ || (r #>> '{marcados,total\}')} FROM public.brizu_criar_bloqueio_semanal('%s', extract(dow from %s)::integer, 'Folga %s', %s, '%s') AS r" \
     "$LOJA" "$(dia "$1")" "$1" "$(dia "$1")" "$PROF"
+}
+lancar_avulso() { # o dia inteiro do caso $1, só da Ana
+  printf "SELECT coalesce(r ->> 'code', 'ok') || (r #>> '{marcados,total}') FROM public.brizu_criar_bloqueio('%s', %s, %s + interval '1 day', 'Avulso %s', '%s') AS r" \
+    "$LOJA" "(($(dia "$1") + time '00:00') at time zone 'America/Sao_Paulo')" "(($(dia "$1") + time '00:00') at time zone 'America/Sao_Paulo')" "$1" "$PROF"
+}
+lancar_o_meu() { # o dia inteiro do caso $1, pela conta do próprio profissional
+  printf "SELECT coalesce(r ->> 'code', 'ok' || (r #>> '{marcados,total}')) FROM public.brizu_bloquear_minha_agenda('%s', %s, %s + interval '1 day', 'Meu %s') AS r" \
+    "$PROF" "(($(dia "$1") + time '00:00') at time zone 'America/Sao_Paulo')" "(($(dia "$1") + time '00:00') at time zone 'America/Sao_Paulo')" "$1"
 }
 reservar() { # $1 = caso; ao meio-dia da loja
   printf "SELECT ok FROM public.book_appointment_admin_authorized('%s', '%s', '%s', '%s', '%s', %s, %s + interval '30 minutes', 50, NULL, true, true)" \
@@ -191,10 +207,29 @@ exigir "$(datas 2)" t "datas dos três lançamentos"
 # 3) reserva em andamento: lançar espera a trava dela, e o atendimento continua marcado
 segurar "$SERVICO" "$(reservar 3)" instrucao
 NO_MEIO_TRAVA=$TRAVA_DO_PROFISSIONAL
-no_meio "$DONA" "$(lancar 3);" "lançar durante a reserva"
-[ "$R" = "ok" ] || { echo "FALHOU: lançar durante a reserva devolveu '$R'"; exit 1; }
+no_meio "$DONA" "$(lancar 3 marcados);" "lançar durante a reserva"
+[ "$R" = "ok1" ] || { echo "FALHOU: lançar durante a reserva devolveu '$R'"; exit 1; }
 exigir "$(marcados 3)" 1 "a reserva que estava em andamento"
 exigir "$(datas 3)" t "datas lançadas durante a reserva"
+segurar "$SERVICO" "$(reservar 6)" instrucao
+NO_MEIO_TRAVA=$TRAVA_DO_PROFISSIONAL
+no_meio "$DONA" "$(lancar_avulso 6);" "bloqueio avulso durante a reserva"
+[ "$R" = "ok1" ] || { echo "FALHOU: o avulso durante a reserva devolveu '$R'"; exit 1; }
+exigir "$(marcados 6)" 1 "a reserva que o avulso esperou"
+
+# 3b) o mesmo com o profissional fechando a própria agenda (20261124003416): espera a reserva e a devolve; dois toques
+#     deixam um bloqueio só
+$DB -c "update public.professionals set user_id = '$DONO' where id = '$PROF'" >/dev/null
+segurar "$SERVICO" "$(reservar 7)" instrucao
+NO_MEIO_TRAVA=$TRAVA_DO_PROFISSIONAL
+no_meio "$DONA" "$(lancar_o_meu 7);" "o profissional bloqueia durante a reserva"
+[ "$R" = "ok1" ] || { echo "FALHOU: o do profissional durante a reserva devolveu '$R'"; exit 1; }
+exigir "$(marcados 7)" 1 "a reserva que o do profissional esperou"
+segurar "$DONA" "$(lancar_o_meu 8)" instrucao
+NO_MEIO_TRAVA=$TRAVA_DO_PROFISSIONAL
+no_meio "$DONA" "$(lancar_o_meu 8);" "dois toques do profissional"
+[ "$R" = "JA_EXISTE" ] || { echo "FALHOU: o segundo toque do profissional devolveu '$R'"; exit 1; }
+exigir "select count(*) from public.barber_schedule_blocks where shop_id = '$LOJA' and title = 'Meu 8'" 1 "dois toques do profissional"
 
 # 4) lançamento em andamento: a reserva espera e não entra no dia bloqueado
 segurar "$DONA" "$(lancar 4)" instrucao
@@ -210,10 +245,65 @@ $DB -c "delete from public.barber_schedule_blocks where shop_id = '$LOJA' and ti
          where shop_id = '$LOJA' and titulo = 'Folga 4'" >/dev/null
 FALTAM="select count(*) = 0 from public.barber_schedule_blocks where shop_id = '$LOJA' and title = 'Folga 4' and starts_at > now() + interval '11 months'"
 segurar "" "SELECT private.trava_profissional('$PROF')" instrucao
-no_meio "" "SELECT public.brizu_estender_bloqueios_semanais() IS NOT NULL;" "rotina durante a reserva" na-hora
+no_meio "" "CALL public.brizu_estender_bloqueios_semanais();" "rotina durante a reserva" na-hora
 exigir "$FALTAM" t "a rotina com a trava ocupada"
-$DB -c "select public.brizu_estender_bloqueios_semanais()" >/dev/null
+$DB -c "call public.brizu_estender_bloqueios_semanais()" >/dev/null
 exigir "$FALTAM" f "a rotina com a trava livre"
+
+# 6) duas lojas: a repetição de id menor é da primeira, a de id maior é da segunda, que fica presa numa trava de linha
+LOJA_B=$($DB <<SQL | tail -1
+SET ROLE authenticated;
+SELECT set_config('request.jwt.claims','{"sub":"$DONO","role":"authenticated"}',false);
+SELECT public.brizu_criar_empresa('Conc B','$SLUG-b',ARRAY['salao']) AS loja \gset
+RESET ROLE;
+INSERT INTO public.professionals (id, shop_id, name) VALUES ('$PROF_B', :'loja', 'Bia');
+INSERT INTO public.brizu_bloqueios_semanais (id, shop_id, professional_id, dia_da_semana, titulo, vale_de, materializado_ate)
+SELECT v.id::uuid, v.loja::uuid, v.prof::uuid, extract(dow from $(dia 5))::integer, 'Folga 6', $(dia 0), (now() + interval '11 months')::date
+  FROM (VALUES ('$SERIE_A', '$LOJA', '$PROF'), ('$SERIE_B', :'loja', '$PROF_B')) AS v(id, loja, prof);
+SELECT :'loja';
+SQL
+)
+case "$LOJA_B" in ????????-????-????-????-????????????) ;; *) echo "FALHOU: a montagem da segunda loja parou"; exit 1 ;; esac
+da_serie() { printf "select count(*) from public.barber_schedule_blocks where serie_id = '%s'" "$1"; }
+segurar "" "SELECT 1 FROM public.brizu_bloqueios_semanais WHERE id = '$SERIE_B' FOR UPDATE" instrucao
+# enquanto a rotina espera na segunda loja: a primeira já tem as datas e reserva sem esperar; depois, a rotina cai
+DURANTE="$SERVICO
+DO \$x\$ BEGIN
+  IF ($(da_serie "$SERIE_A")) < 4 THEN RAISE EXCEPTION 'a primeira loja ainda não foi confirmada'; END IF;
+  IF NOT pg_try_advisory_xact_lock(hashtextextended('booking-professional:$PROF', 0)) THEN
+    RAISE EXCEPTION 'a rotina ainda segura as reservas da primeira loja'; END IF;
+END \$x\$;
+SET statement_timeout = '5s';
+$(reservar 7);
+SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = '$RUN-b';"
+NO_MEIO_EXIGE_SUCESSO=0
+no_meio "" "CALL public.brizu_estender_bloqueios_semanais();" "rotina com duas lojas"
+NO_MEIO_EXIGE_SUCESSO=1
+[ "$RCB" != "0" ] || { echo "FALHOU: a rotina não caiu no meio, e a prova da retomada não vale"; exit 1; }
+exigir "$(marcados 7)" 1 "a reserva da primeira loja durante a rotina"
+exigir "$(da_serie "$SERIE_B")" 0 "a segunda loja depois da queda"
+DA_A=$($DB -c "$(da_serie "$SERIE_A")")
+$DB -c "call public.brizu_estender_bloqueios_semanais()" >/dev/null
+exigir "$(da_serie "$SERIE_A")" "$DA_A" "a primeira loja na rodada seguinte"
+exigir "$(da_serie "$SERIE_B")" "$DA_A" "a segunda loja na rodada seguinte"
+
+# 7) duas vagas da mesma agenda, uma pessoa na lista: a segunda escolha espera a primeira e não a avisa de novo
+$DB <<SQL >/dev/null
+SET session_replication_role = replica;
+INSERT INTO public.appointments (shop_id, professional_id, service_id, starts_at, ends_at, status, price)
+SELECT '$LOJA', '$PROF', '$SERV', v.hora, v.hora + interval '30 minutes', 'canceled', 50
+  FROM (VALUES ($(meio_dia 9)), ($(meio_dia 10))) AS v(hora);
+INSERT INTO public.barber_waiting_list (shop_id, client_id, window_start, window_end)
+VALUES ('$LOJA', '$CLI', $(meio_dia 8), $(meio_dia 11));
+SQL
+ofertas() { # quantas pessoas a vaga do caso $1 avisa
+  printf "SELECT count(*) FROM public.brizu_ofertas_da_vaga('%s', (select id from public.appointments where shop_id = '%s' and status = 'canceled' and starts_at = %s))" "$LOJA" "$LOJA" "$(meio_dia "$1")"
+}
+segurar "" "$(ofertas 9)" instrucao
+NO_MEIO_TRAVA=$(trava_advisory "brizu_ofertas_da_vaga:$LOJA")
+no_meio "" "$(ofertas 10);" "duas vagas ao mesmo tempo"
+[ "$R" = "0" ] || { echo "FALHOU: a segunda vaga avisou '$R' pessoa(s) já avisada(s)"; exit 1; }
+exigir "select count(*) from public.barber_waiting_list where shop_id = '$LOJA' and offered_at is not null" 1 "a primeira vaga avisou"
 
 # o "ok" sai no limpar, depois de conferida a limpeza
 OK=1

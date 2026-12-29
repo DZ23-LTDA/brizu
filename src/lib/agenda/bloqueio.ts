@@ -16,15 +16,19 @@ import {
   somarDias,
 } from "@/lib/shop-clock";
 
-export const MOTIVOS_DE_BLOQUEIO = ["ferias", "atestado", "folga", "outro"] as const;
+export const MOTIVOS_DE_BLOQUEIO = ["ferias", "atestado", "folga", "pausa", "outro"] as const;
 export type MotivoDeBloqueio = (typeof MOTIVOS_DE_BLOQUEIO)[number];
 
 export const ROTULO_DO_MOTIVO: Record<MotivoDeBloqueio, string> = {
   ferias: "Férias",
   atestado: "Atestado",
   folga: "Folga",
+  pausa: "Pausa",
   outro: "Outro",
 };
+
+export const rotuloDosMarcados = (n: number) =>
+  n === 1 ? "1 atendimento neste horário" : `${n} atendimentos neste horário`;
 
 export const LIMITE_DO_TITULO = 100;
 export const LIMITE_DO_DETALHE = 500;
@@ -108,6 +112,21 @@ export function periodoDoBloqueio(
   return { ok: true, startsAt: inicio.toISOString(), endsAt: fim.toISOString() };
 }
 
+/**
+ * De agora até a meia-noite do relógio da loja. O começo desce para o quarto de hora: dois toques seguidos
+ * pedem o MESMO período, e o banco responde que ele já existe em vez de gravar dois.
+ */
+export function restoDeHoje(
+  fuso: string,
+  agora: Date = new Date(),
+): { startsAt: string; endsAt: string } {
+  const quarto = 15 * 60_000;
+  return {
+    startsAt: new Date(Math.floor(agora.getTime() / quarto) * quarto).toISOString(),
+    endsAt: instanteNaLoja(somarDias(hojeNaLoja(agora, fuso), 1), "00:00", fuso).toISOString(),
+  };
+}
+
 /** O bloqueio que repete toda semana, como o banco recebe (dia e hora no relógio da loja). */
 export type Repeticao = {
   diaDaSemana: number;
@@ -185,6 +204,34 @@ export function separarRepeticoes<T extends { serie_id: string | null }>(
     else porSerie.set(b.serie_id, [b]);
   }
   return { avulsos, repeticoes: [...porSerie.values()] };
+}
+
+/**
+ * Os atendimentos que ficaram embaixo e a pessoa não viu na prévia: a reserva entrou enquanto ela decidia.
+ * As listas vêm cortadas nas primeiras; o total conta também a que ficou de fora delas.
+ */
+export function marcadosNovos<T extends { id: string }>(
+  vistos: { total: number; atendimentos: T[] } | null,
+  agora: { total: number; atendimentos: T[] },
+): { total: number; atendimentos: T[] } {
+  const ids = new Set(vistos?.atendimentos.map((a) => a.id));
+  const atendimentos = agora.atendimentos.filter((a) => !ids.has(a.id));
+  return {
+    total: Math.max(atendimentos.length, agora.total - (vistos?.total ?? 0)),
+    atendimentos,
+  };
+}
+
+/** O bloqueio cobre algum momento deste dia da loja? Férias aparecem em todos os dias, não só no primeiro. */
+export function bloqueioNoDia(
+  bloqueio: { starts_at: string; ends_at: string },
+  dia: string,
+  fuso: string,
+): boolean {
+  return (
+    new Date(bloqueio.starts_at) < instanteNaLoja(somarDias(dia, 1), "00:00", fuso) &&
+    new Date(bloqueio.ends_at) > instanteNaLoja(dia, "00:00", fuso)
+  );
 }
 
 export function duracaoLonga(inicio: Date, fim: Date): boolean {

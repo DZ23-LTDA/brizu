@@ -29,6 +29,7 @@ const CHAMADORES: Record<string, string[]> = {
   "src/lib/appointment-delivery.server.ts": ["operacional"],
   "src/lib/atendimento/convite-de-retorno.server.ts": ["marketing"],
   "src/lib/atendimento/sair-das-ofertas.server.ts": ["resposta"],
+  "src/lib/avisos/aviso-por-um-canal.server.ts": ["operacional"],
   "src/lib/barber-notifications.functions.ts": ["avaliacao"],
   "src/lib/clientes/review-notifications.functions.ts": ["operacional"],
   "src/lib/financeiro/revenue-charges.functions.ts": ["operacional"],

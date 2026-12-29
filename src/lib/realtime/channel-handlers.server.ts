@@ -23,6 +23,9 @@ import { entregarCampanha } from "./campanha-whatsapp.server";
 import { MOTIVO_TELEFONE_FORA_DO_PADRAO, paraEnvioWhatsApp } from "@/lib/comum/phone";
 import { formatPhone } from "@/lib/comum/format";
 import { telefoneBrasileiro } from "@/lib/loja/contato-loja";
+import { entregarAvisoDeAtraso } from "@/lib/avisos/aviso-de-atraso.server";
+import { entregarAvisoDeAusencia } from "@/lib/avisos/aviso-de-ausencia-ao-cliente.server";
+import { entregarAvisoDeHoraNova } from "@/lib/avisos/aviso-de-hora-nova.server";
 import { avisarCancelamentoPorEmail } from "@/lib/avisos/email-de-cancelamento.server";
 import { origemDoSite } from "@/lib/config/publico";
 import { comCodigoEscondido } from "@/lib/link-do-horario.server";
@@ -243,6 +246,7 @@ const WHATSAPP_MESSAGES: Record<string, (quando: string, status?: string) => str
 registerChannelHandler("push", async (event) => {
   const payload = event.payload as {
     appointment_id?: string;
+    cliente_a_parte?: boolean;
     shop_id?: string;
     client_id?: string;
     professional_id?: string;
@@ -292,7 +296,9 @@ registerChannelHandler("push", async (event) => {
   }
   const userIds = new Set<string>();
 
-  if (agendadoPor) {
+  if (payload.cliente_a_parte) {
+    // a hora mudou pela equipe: o cliente recebe a hora nova pelo canal "hora_nova"; daqui só sai o da equipe
+  } else if (agendadoPor) {
     userIds.add(agendadoPor);
     // registra o desvio (sem o id da conta): a ficha não é avisada
     logEvent("push_cliente_por_agendado_por", { appointment_id: payload.appointment_id });
@@ -778,22 +784,14 @@ registerChannelHandler("whatsapp", async (event) => {
 // fica no log e não gera nova tentativa — ver lista-espera.server.ts).
 
 registerChannelHandler("lista_espera", async (event) => {
-  const p = event.payload as {
-    shop_id?: string;
-    slot_start?: string;
-    slot_end?: string;
-    service_id?: string | null;
-    professional_id?: string | null;
-  };
-  if (!p.shop_id || !p.slot_start || !p.slot_end) throw new Error("lista_espera_payload_invalid");
+  // o gatilho manda também o horário e o profissional; vale o que está no banco agora
+  const p = event.payload as { shop_id?: string; appointment_id?: string };
+  if (!p.shop_id || !p.appointment_id) throw new Error("lista_espera_payload_invalid");
   if (p.shop_id !== event.tenant_id) throw new Error("outbox_shop_scope_mismatch");
   const { oferecerVagaParaListaDeEspera } = await import("@/lib/lista-espera.server");
   const r = await oferecerVagaParaListaDeEspera({
     shopId: p.shop_id,
-    slotStart: p.slot_start,
-    slotEnd: p.slot_end,
-    serviceId: p.service_id ?? null,
-    professionalId: p.professional_id ?? null,
+    appointmentId: p.appointment_id,
   });
   // sem nova tentativa por falha de envio: repetir ofereceria a vaga a mais gente
   logEvent("lista_espera_oferecida", { shop_id: p.shop_id, ofertas: r.offered, falhas: r.falhas });
@@ -807,6 +805,55 @@ registerChannelHandler("lista_espera", async (event) => {
 // evento de pagamento futuro ser marcado como ENTREGUE sem integração nenhuma.
 // Falhar explicitamente é o comportamento honesto: o evento fica visível em
 // dead_letter_events em vez de sumir.
+// ─── Atraso do profissional ────────────────────────────────────────────────
+//
+// Uma linha por cliente movido (brizu_avisar_atraso, 20261124003527), no lugar do aviso genérico do aparelho.
+
+registerChannelHandler("atraso", async (event) => {
+  const { horarios } = event.payload as { horarios?: { id: string; para: string }[] };
+  if (!horarios?.length || horarios[0]!.id !== event.aggregate_id)
+    throw new Error("atraso_payload_invalid");
+  const desfecho = await entregarAvisoDeAtraso({
+    eventoId: event.event_id,
+    lojaId: event.tenant_id,
+    horarios,
+  });
+  logEvent("atraso_avisado", { appointment_id: event.aggregate_id, desfecho });
+});
+
+// ─── Hora nova dada pela equipe ────────────────────────────────────────────
+//
+// O gatilho do histórico (20261124003529) enfileira uma linha quando a equipe muda a hora do atendimento.
+
+registerChannelHandler("hora_nova", async (event) => {
+  const { de, para } = event.payload as { de?: string | null; para?: string };
+  if (de === undefined || !para) throw new Error("hora_nova_payload_invalid");
+  const desfecho = await entregarAvisoDeHoraNova({
+    eventoId: event.event_id,
+    lojaId: event.tenant_id,
+    atendimento: event.aggregate_id,
+    de,
+    para,
+  });
+  logEvent("hora_nova_avisada", { appointment_id: event.aggregate_id, desfecho });
+});
+
+// O gatilho do histórico e "Oferecer novo horário" (20261124003564) juntam os horários da pessoa numa linha só.
+registerChannelHandler("ausencia", async (event) => {
+  const { ausencia, horarios } = event.payload as {
+    ausencia?: string;
+    horarios?: Array<{ id: string; oferta: boolean }>;
+  };
+  if (!ausencia || !horarios?.length) throw new Error("ausencia_payload_invalid");
+  const desfecho = await entregarAvisoDeAusencia({
+    eventoId: event.event_id,
+    lojaId: event.tenant_id,
+    ausencia,
+    horarios,
+  });
+  logEvent("ausencia_avisada", { appointment_id: event.aggregate_id, desfecho });
+});
+
 registerChannelHandler("payment", async (event) => {
   throw new Error(
     `payment_channel_sem_integracao: evento ${event.event_type} nao pode ser entregue`,

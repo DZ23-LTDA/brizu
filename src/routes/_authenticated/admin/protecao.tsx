@@ -26,8 +26,8 @@ import {
   listNoShowEvents,
 } from "@/lib/financeiro/revenue-charges.functions";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { rotulo, LISTA_DE_ESPERA } from "@/lib/comum/rotulos";
 import { motivoDaCobranca } from "@/lib/financeiro/motivo-da-cobranca";
+import { situacaoNaFila } from "@/lib/agenda/situacao-na-fila";
 import { AVISO_CONTA_SO_LEITURA, mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { relogioDaLoja } from "@/lib/shop-clock";
 
@@ -42,6 +42,8 @@ type ListaDeEspera = Array<{
   status: string;
   window_start: string;
   window_end: string;
+  offered_at: string | null;
+  reservou: boolean;
   client: { name: string; phone: string } | null;
   service: { name: string } | null;
 }>;
@@ -302,7 +304,7 @@ function ProtectionPage() {
                     {formatDateTimeLocal(w.window_end, relogioDaLoja(shop))}
                   </div>
                 </div>
-                <Badge variant="outline">{rotulo(LISTA_DE_ESPERA, w.status)}</Badge>
+                <Badge variant="outline">{situacaoNaFila(w, w.reservou, new Date())}</Badge>
               </div>
             ))}
           </div>

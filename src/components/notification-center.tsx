@@ -1,7 +1,9 @@
 import { EM_ABERTO } from "@/lib/estados-agendamento";
+import { rotuloDosMarcados } from "@/lib/agenda/bloqueio";
 import { hojeNaLoja, instanteNaLoja, somarDias } from "@/lib/shop-clock";
 import { useEffect, useState } from "react";
 import {
+  CalendarOff,
   AlertTriangle,
   Bell,
   Bot,
@@ -9,12 +11,15 @@ import {
   CalendarDays,
   ShieldAlert,
   Star,
+  Lock,
 } from "lucide-react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { useUserContexts } from "@/hooks/use-contexts";
+import { gerenciaALoja } from "@/lib/loja/gerencia-da-loja";
 import { avisosDoSino } from "@/lib/loja/avisos-do-sino";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
@@ -56,6 +61,8 @@ export function NotificationCenter() {
   const { user } = useAuth();
   const { shop } = useActiveShop({ kind: "admin" });
   const prefs = usePrefs(user?.id);
+  const { contexts } = useUserContexts();
+  const daGestao = gerenciaALoja(contexts, shop?.id);
   const [open, setOpen] = useState(false);
 
   const unreadMsgs = useQuery({
@@ -118,6 +125,49 @@ export function NotificationCenter() {
     queryFn: () => avisosDoSino(shop!.id),
   });
 
+  // o profissional fecha a própria agenda sem pedir: a gestão fica sabendo, também sem preferência para desligar
+  const bloqueiosDaEquipe = useQuery({
+    queryKey: ["notif-bloqueios-da-equipe", shop?.id, user?.id],
+    enabled: !!shop?.id && daGestao,
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("brizu_bloqueios_da_equipe_a_ver", {
+        _shop_id: shop!.id,
+      });
+      if (error) throw error;
+      return data ?? 0;
+    },
+  });
+  // quem está marcado embaixo deles, contado a cada leitura; se falhar, o aviso do bloqueio continua
+  const marcadosEmbaixo = useQuery({
+    queryKey: ["notif-marcados-sob-bloqueios", shop?.id, user?.id],
+    enabled: !!shop?.id && daGestao,
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("brizu_marcados_sob_bloqueios_da_equipe", {
+        _shop_id: shop!.id,
+      });
+      if (error) throw error;
+      return (data ?? []).reduce((n, b) => n + (b.na_campainha ? b.marcados : 0), 0);
+    },
+  });
+
+  // ausência de hoje e pedido de folga: a gestão fica sabendo mesmo sem o aviso no aparelho
+  const ausencias = useQuery({
+    queryKey: ["notif-ausencias", shop?.id, user?.id],
+    enabled: !!shop?.id && daGestao,
+    refetchInterval: 60_000,
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc("brizu_ausencias_do_estabelecimento", {
+        _shop_id: shop!.id,
+      });
+      if (error) throw error;
+      const lista = (data ?? []) as Array<{ situacao: string; tipo: string; marcados: number }>;
+      return lista.filter((a) => a.situacao === "pedida" || (a.tipo === "hoje" && a.marcados > 0))
+        .length;
+    },
+  });
+
   // Pedido de atendente humano NÃO passa por aqui: a central única é a
   // HumanAlertCenter (botão "Atendente", montada ao lado), com toast, som,
   // escalonamento e "Assumir". Antes o mesmo pedido aparecia nas duas, com
@@ -132,20 +182,27 @@ export function NotificationCenter() {
   const sofiaSemAudios = avisos.data?.sofiaSemAudios === true;
   const muitaReserva = avisos.data?.muitaReserva === true;
   const confirmacaoSuspensa = avisos.data?.confirmacaoSuspensa === true;
-  const count =
-    (muitaReserva ? 1 : 0) +
-    (confirmacaoSuspensa ? 1 : 0) +
-    (sofiaNoTeto ? 1 : 0) +
-    (sofiaSemContatosNovos ? 1 : 0) +
-    (sofiaSemAudios ? 1 : 0) +
-    (unread > 0 ? 1 : 0) +
-    (appts > 0 ? 1 : 0) +
-    (reviews > 0 ? 1 : 0);
+  const bloqueios = daGestao && !bloqueiosDaEquipe.isError ? (bloqueiosDaEquipe.data ?? 0) : 0;
+  const faltas = daGestao && !ausencias.isError ? (ausencias.data ?? 0) : 0;
+  const count = [
+    muitaReserva,
+    confirmacaoSuspensa,
+    sofiaNoTeto,
+    sofiaSemContatosNovos,
+    sofiaSemAudios,
+    faltas > 0,
+    bloqueios > 0,
+    unread > 0,
+    appts > 0,
+    reviews > 0,
+  ].filter(Boolean).length;
   const comFalha = [
     prefs.notifyNewMessage && unreadMsgs,
     prefs.notifyAppointment && todayAppts,
     prefs.notifyReview && recentReviews,
     avisos,
+    daGestao && bloqueiosDaEquipe,
+    daGestao && ausencias,
   ].filter((c) => c && c.isError) as Array<{ refetch: () => unknown }>;
   const falhou = comFalha.length > 0;
   const tentarDeNovo = () => comFalha.forEach((c) => void c.refetch());
@@ -251,6 +308,34 @@ export function NotificationCenter() {
               icon={<Bot className="h-4 w-4 text-status-aviso-fg" />}
               title="A Sofia parou de ouvir áudios até o fim do mês"
               hint="Por texto ela continua respondendo. Quem manda áudio está chegando para a equipe."
+              onClick={() => setOpen(false)}
+            />
+          )}
+          {faltas > 0 && (
+            <SummaryRow
+              to="/admin/agenda"
+              icon={<CalendarOff className="h-4 w-4 text-primary" />}
+              title={
+                faltas === 1 ? "1 ausência para resolver" : `${faltas} ausências para resolver`
+              }
+              hint="Abra Bloqueios, na Agenda"
+              onClick={() => setOpen(false)}
+            />
+          )}
+          {bloqueios > 0 && (
+            <SummaryRow
+              to="/admin/agenda"
+              icon={<Lock className="h-4 w-4 text-primary" />}
+              title={
+                bloqueios === 1
+                  ? "1 bloqueio lançado pela equipe"
+                  : `${bloqueios} bloqueios lançados pela equipe`
+              }
+              hint={
+                marcadosEmbaixo.data
+                  ? `${rotuloDosMarcados(marcadosEmbaixo.data)}. Para remarcar, abra Bloqueios, na Agenda`
+                  : "Quem, quando e o motivo estão em Bloqueios, na Agenda"
+              }
               onClick={() => setOpen(false)}
             />
           )}

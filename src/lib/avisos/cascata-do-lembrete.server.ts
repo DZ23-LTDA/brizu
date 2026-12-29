@@ -104,7 +104,7 @@ export type EntradaDoLembrete = {
 /** "entregue ou incerto": o canal anterior já pode ter levado o aviso; não cai para o próximo. */
 const jaPodeTerChegado = (r: ResultadoDaEntrega | null) => r !== null && r !== "skipped";
 
-const vaiPorEste = (modo: ModoDoCanal, anteriorChegou: boolean) =>
+export const vaiPorEste = (modo: ModoDoCanal, anteriorChegou: boolean) =>
   modo !== "nunca" && (modo === "sempre" || !anteriorChegou);
 
 async function enviarPush(e: EntradaDoLembrete, usuarioId: string): Promise<ResultadoDaEntrega> {

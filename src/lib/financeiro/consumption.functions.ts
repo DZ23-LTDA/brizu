@@ -8,6 +8,7 @@ import type { Devolucao, SituacaoDaDevolucao } from "@/lib/financeiro/devolver-n
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 import { logger } from "@/lib/infra/logger";
+import { diaNaLoja, hojeNaLoja, relogioDaLoja } from "@/lib/shop-clock";
 
 // ============================================================
 // Consumption (§29): ServiceConsumptionTemplate + ActualConsumption.
@@ -29,6 +30,7 @@ const APPOINTMENT_STATUSES = ["pending", "confirmed", "completed", "canceled", "
 
 function knownConsumptionError(message: string) {
   if (message.includes("preco_a_confirmar")) return "PRICE_TO_CONFIRM" as const;
+  if (message.includes("appointment_day_not_reached")) return "DAY_NOT_REACHED" as const;
   if (message.includes("insufficient_stock")) return "INSUFFICIENT_STOCK" as const;
   if (message.includes("legacy_completed_without_consumption")) return "LEGACY_COMPLETED" as const;
   if (message.includes("invalid_appointment_state")) return "INVALID_STATE" as const;
@@ -178,24 +180,33 @@ export const confirmarPrecoDoAtendimento = createServerFn({ method: "POST" })
 /** Único contrato de mudança de status usado pela Agenda e Operação de Hoje. */
 export const setAppointmentStatusServer = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .validator((d: { shopId: string; appointmentId: string; status: string; devolver?: Devolucao }) =>
-    z
-      .object({
-        shopId: uuid,
-        appointmentId: uuid,
-        status: z.enum(APPOINTMENT_STATUSES),
-        // "Cancelar e devolver": o pagamento e o valor que a dona leu
-        devolver: z
-          .object({ pagamentoId: uuid, saldoCentavos: z.number().int().positive() })
-          .optional(),
-      })
-      .refine((v) => !v.devolver || v.status === "canceled", "devolver só ao cancelar")
-      .parse(d),
+  .validator(
+    (d: {
+      shopId: string;
+      appointmentId: string;
+      status: string;
+      devolver?: Devolucao;
+      adiantar?: boolean;
+    }) =>
+      z
+        .object({
+          shopId: uuid,
+          appointmentId: uuid,
+          status: z.enum(APPOINTMENT_STATUSES),
+          // "Cancelar e devolver": o pagamento e o valor que a dona leu
+          devolver: z
+            .object({ pagamentoId: uuid, saldoCentavos: z.number().int().positive() })
+            .optional(),
+          // quem opera a agenda leu o aviso e conclui antes do dia do atendimento
+          adiantar: z.boolean().optional(),
+        })
+        .refine((v) => !v.devolver || v.status === "canceled", "devolver só ao cancelar")
+        .parse(d),
   )
   .handler(async ({ data, context }) => {
     const { data: appointment, error: appointmentError } = await context.supabase
       .from("appointments")
-      .select("id, shop_id")
+      .select("id, shop_id, starts_at, shops(timezone)")
       .eq("id", data.appointmentId)
       .eq("shop_id", data.shopId)
       .maybeSingle();
@@ -285,6 +296,8 @@ export const setAppointmentStatusServer = createServerFn({ method: "POST" })
         if (row.error === "already_closed")
           return { ok: false as const, code: "INVALID_STATE" as const };
         if (row.error === "forbidden") return { ok: false as const, code: "NOT_FOUND" as const };
+        if (row.error === "signal_owner_only")
+          return { ok: false as const, code: "SIGNAL_OWNER" as const };
         if (row.error === "appointment_not_found")
           return { ok: false as const, code: "NOT_FOUND" as const };
         throw new Error(row.error ?? "cancel_failed");
@@ -335,7 +348,8 @@ export const setAppointmentStatusServer = createServerFn({ method: "POST" })
               | "LOJA_SOMENTE_LEITURA"
               | "JA_CHEGOU"
               | "AINDA_NAO_COMECOU"
-              | "FALTA_DESFEITA";
+              | "FALTA_DESFEITA"
+              | "PROFISSIONAL_AUSENTE";
           };
       if (!r.ok) {
         if (r.code === "NAO_ENCONTRADO") return { ok: false as const, code: "NOT_FOUND" as const };
@@ -348,6 +362,8 @@ export const setAppointmentStatusServer = createServerFn({ method: "POST" })
           return { ok: false as const, code: "READ_ONLY" as const };
         // cliente já chegou (check-in): não vira falta nem volta a pendente
         if (r.code === "JA_CHEGOU") return { ok: false as const, code: "ARRIVED" as const };
+        if (r.code === "PROFISSIONAL_AUSENTE")
+          return { ok: false as const, code: "ABSENT" as const };
         // falta do profissional (20261124002980): só depois do horário e nunca de novo numa falta que a
         // gerência já desfez
         if (r.code === "AINDA_NAO_COMECOU")
@@ -405,6 +421,18 @@ export const setAppointmentStatusServer = createServerFn({ method: "POST" })
     );
     if (erroDoPlano) throw erroDoPlano;
     if (podeEncerrar !== true) return { ok: false as const, code: "READ_ONLY" as const };
+    /*
+     * Antes do dia do atendimento, quem opera a agenda pode concluir depois de um aviso. Sai daqui, e não da
+     * tela, porque a dona que atende também conclui pela "Minha agenda". O profissional o banco recusa
+     * (appointment_day_not_reached, 20261124003482).
+     */
+    const fuso = relogioDaLoja(appointment.shops);
+    if (
+      papel === "operador" &&
+      !data.adiantar &&
+      hojeNaLoja(new Date(), fuso) < diaNaLoja(appointment.starts_at, fuso)
+    )
+      return { ok: false as const, code: "CONFIRM_EARLY" as const };
 
     const { data: raw, error } = await supabaseAdmin.rpc("complete_appointment_with_consumption", {
       _appointment_id: data.appointmentId,

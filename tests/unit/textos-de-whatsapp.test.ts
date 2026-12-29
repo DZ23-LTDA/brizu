@@ -47,6 +47,12 @@ describe("mensagens de WhatsApp ao cliente", () => {
     }),
     cancelamento: cancelamentoDeHorario({ nome, loja: "Studio Bela", quando: "10/12 às 14:30" }),
     vaga: ofertaDeVaga({ nome, servico: "Corte", quando: "10/12 às 14:30" }),
+    vagaComLink: ofertaDeVaga({
+      nome,
+      servico: "Corte",
+      quando: "10/12 às 14:30",
+      link: "https://exemplo.test/agendar/studio-bela?data=2026-12-10",
+    }),
     falta: avisoDeFaltaCobrada({ nome, loja: "Studio Bela", valor: 50 }),
     avaliacao: pedidoDeAvaliacao({ nome, loja: "Studio Bela" }),
     resposta: respostaDaAvaliacao({ nome, loja: "Studio Bela", resposta: "Obrigada!" }),
@@ -69,11 +75,15 @@ describe("mensagens de WhatsApp ao cliente", () => {
     const t = todas("Maria");
     expect(t.cancelamento).toContain("responda esta mensagem");
     expect(t.falta).toContain("Responda esta mensagem");
-    // a oferta só promete o que acontece: a resposta cai na conversa e o estabelecimento confirma
-    // (nada trata um "SIM" sozinho até a lista de espera pelo app, migração 3280)
-    expect(t.vaga).toContain("responda a esta mensagem");
-    expect(t.vaga).toContain("a equipe do estabelecimento confirma");
-    expect(t.vaga).not.toMatch(/\bsim\b/i);
+    // a oferta só promete o que acontece: a vaga não fica guardada para quem recebeu o aviso, e nada trata
+    // um "SIM" sozinho
+    expect(t.vaga).toContain("responda esta mensagem");
+    expect(t.vaga).toContain("a vaga é de quem confirmar primeiro com a equipe");
+    expect(t.vagaComLink).toContain("a vaga é de quem reservar primeiro");
+    for (const vaga of [t.vaga, t.vagaComLink]) {
+      expect(vaga).toContain("você continua na lista de espera");
+      expect(vaga).not.toMatch(/\bsim\b/i);
+    }
     expect(t.avaliacao).toContain("nota de 1 a 5");
   });
 

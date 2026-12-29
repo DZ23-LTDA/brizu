@@ -40,6 +40,9 @@ export const OUTBOX_CHANNELS = [
   "payment",
   "google_contacts",
   "lista_espera",
+  "atraso",
+  "hora_nova",
+  "ausencia",
 ] as const;
 
 export type OutboxChannel = (typeof OUTBOX_CHANNELS)[number];

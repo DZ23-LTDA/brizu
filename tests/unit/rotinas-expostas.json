@@ -1832,5 +1832,131 @@
       "tipo": "app",
       "arquivo": "src/lib/financeiro/clube.ts"
     }
+  },
+  "brizu_atender_agora": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_ausencias_do_estabelecimento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/ausencia.functions.ts"
+    }
+  },
+  "brizu_avisar_atraso": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_bloquear_minha_agenda": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_bloqueios_da_equipe_a_ver": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/notification-center.tsx"
+    }
+  },
+  "brizu_criar_bloqueio": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_decidir_folga": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/ausencia.functions.ts"
+    }
+  },
+  "brizu_definir_chaves_do_profissional": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/chaves-do-profissional.tsx"
+    }
+  },
+  "brizu_desbloquear_minha_agenda": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_desfazer_ausencia": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/ausencia.functions.ts"
+    }
+  },
+  "brizu_fila_quem_reservou": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/admin/fila.tsx"
+    }
+  },
+  "brizu_horarios_da_ausencia": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/ausencia.functions.ts"
+    }
+  },
+  "brizu_marcados_sob_bloqueios_da_equipe": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/agenda/blocks-panel.tsx"
+    }
+  },
+  "brizu_meus_marcados_no_periodo": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_nao_vou_hoje": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/ausencia.functions.ts"
+    }
+  },
+  "brizu_oferecer_novo_horario": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/ausencia.functions.ts"
+    }
+  },
+  "brizu_pedir_folga": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/ausencia.functions.ts"
+    }
+  },
+  "brizu_previa_do_atraso": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
   }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useTextoAtrasado } from "@/hooks/use-texto-atrasado";
 import {
@@ -6,6 +6,7 @@ import {
   consultarClientes,
   type ClienteAchado,
 } from "@/lib/clientes/busca-de-cliente";
+import { clientesAtendidos, filtrarPorNome } from "@/lib/clientes/clientes-atendidos";
 
 type Lido = {
   loja: string;
@@ -20,8 +21,16 @@ type Lido = {
  * Busca de cliente no servidor enquanto se digita. A resposta atrasada de um
  * texto antigo ou de outra loja é descartada; o que se leu de uma loja nunca
  * aparece em outra. `releitura` muda para ler de novo (Tentar de novo).
+ *
+ * `atendidosPor`: a busca do profissional, só entre quem ele já atendeu. A lista é lida uma vez por
+ * abertura, e o texto filtra nela.
  */
-export function useBuscaDeClientes(aberto: boolean, shopId: string | undefined, releitura: number) {
+export function useBuscaDeClientes(
+  aberto: boolean,
+  shopId: string | undefined,
+  releitura: number,
+  atendidosPor?: string,
+) {
   const [termo, setTermo] = useState("");
   const termoLido = useTextoAtrasado(termo);
   const [lido, setLido] = useState<Lido | null>(null);
@@ -34,12 +43,23 @@ export function useBuscaDeClientes(aberto: boolean, shopId: string | undefined, 
     setLido((atual) => (atual ? { ...atual, erro: false } : null));
   }, [aberto, shopId]);
 
+  const consultar = useMemo(() => {
+    if (!atendidosPor) return consultarClientes;
+    let atendidos: ReturnType<typeof clientesAtendidos> | null = null;
+    return async (_loja: string, texto: string) => {
+      atendidos ??= clientesAtendidos(atendidosPor);
+      return { data: filtrarPorNome(await atendidos, texto), error: null };
+    };
+    // abrir de novo e "Tentar de novo" leem de novo
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [atendidosPor, aberto, releitura]);
+
   useEffect(() => {
     if (!aberto || !shopId) return;
     let vivo = true;
     setLendo(true);
     // falha de rede (promessa rejeitada) conta como leitura que falhou
-    Promise.resolve(consultarClientes(shopId, termoLido))
+    Promise.resolve(consultar(shopId, termoLido))
       .catch(() => ({ data: null, error: { message: "falha de rede" } }))
       .then(({ data, error }) => {
         if (!vivo) return;
@@ -57,7 +77,7 @@ export function useBuscaDeClientes(aberto: boolean, shopId: string | undefined, 
       vivo = false;
       setLendo(false);
     };
-  }, [aberto, shopId, termoLido, releitura]);
+  }, [aberto, shopId, termoLido, releitura, consultar]);
 
   const daLoja = lido && lido.loja === shopId ? lido : null;
   return {

@@ -56,6 +56,8 @@ vi.mock("@/components/admin/ordem-do-agendamento", () => ({ OrdemDoAgendamento: 
 vi.mock("@/components/admin/confirmar-telefone-ao-marcar", () => ({
   ConfirmarTelefoneAoMarcar: () => null,
 }));
+// as chaves do profissional leem a mesma tabela, e têm prova própria
+vi.mock("@/components/admin/chaves-do-profissional", () => ({ ChavesDoProfissional: () => null }));
 vi.mock("@/components/shop/public-booking-link", () => ({ PublicBookingLink: () => null }));
 vi.mock("@/components/shop/ramos-editor", () => ({ RamosEditor: () => null }));
 vi.mock("@/components/admin/municipio-da-loja", () => ({ MunicipioDaLoja: () => null }));

@@ -8,6 +8,9 @@ type Linha = {
   situacao: "pending" | "paid";
   pacote?: unknown;
   desfeita?: boolean;
+  concluido_por?: string | null;
+  concluido_em?: string | null;
+  sem_chegada?: boolean;
 };
 
 const mocks = vi.hoisted(() => ({
@@ -354,6 +357,25 @@ describe("pagamento de comissões", () => {
     rerender(<Tela />);
     expect(screen.queryByText("Ana da A")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Pagar/ })).not.toBeInTheDocument();
+  });
+
+  it("a dona vê quem concluiu e se faltou o registro da chegada; sem registro, nenhum nome", async () => {
+    mocks.lojas["shop-b"].linhas = [
+      {
+        id: "c1",
+        centavos: 2000,
+        situacao: "pending",
+        concluido_por: "Rita",
+        concluido_em: "05/01/2027 09:10",
+        sem_chegada: true,
+      },
+      { id: "c2", centavos: 3000, situacao: "pending", concluido_por: null, sem_chegada: false },
+    ];
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    expect(await screen.findAllByText(/^Concluído por/)).toHaveLength(1);
+    expect(screen.getByText("Concluído por Rita, 05/01/2027 09:10")).toBeInTheDocument();
+    expect(screen.getAllByText("Sem chegada registrada")).toHaveLength(1);
   });
 
   it("a sessão de pacote mostra a origem, e a paga desfeita fica marcada", async () => {

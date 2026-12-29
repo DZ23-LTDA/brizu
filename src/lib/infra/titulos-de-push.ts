@@ -15,6 +15,11 @@ export const TITULO_DO_PUSH_DA_EQUIPE = {
   arrived: "Cliente chegou",
 } as const;
 
+/** Título para a gestão quando um profissional bloqueia a própria agenda. */
+export const TITULO_DO_PUSH_BLOQUEIO_DA_EQUIPE = "Bloqueio na agenda da equipe";
+export const TITULO_DO_PUSH_AUSENCIA = "Ausência na equipe";
+export const TITULO_DO_PUSH_PEDIDO_DE_FOLGA = "Pedido de folga";
+
 /**
  * Títulos de push por tipo de evento. Sem PII.
  *

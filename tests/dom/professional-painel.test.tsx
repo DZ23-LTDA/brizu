@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   carregandoLoja: false,
   // falhas configuráveis por chamada
   rpcRejeita: 0, // quantas próximas chamadas da RPC rejeitam (rede caiu)
+  hoje: undefined as number | undefined, // o banco antigo não informa o dia
   comissoesComErro: false, // consulta de comissões recusada pelo banco
   segurarB: false,
   pendentesB: [] as Array<() => void>,
@@ -65,7 +66,13 @@ vi.mock("@/integrations/supabase/client", () => ({
       if (nome === "brizu_comissoes_minhas") {
         const resposta: Resposta = mocks.comissoesComErro
           ? { data: null, error: { message: "permission denied" } }
-          : { data: { mes_centavos: args!._shop_id === "shop-a" ? 10000 : 20000 }, error: null };
+          : {
+              data: {
+                mes_centavos: args!._shop_id === "shop-a" ? 10000 : 20000,
+                hoje_centavos: mocks.hoje,
+              },
+              error: null,
+            };
         return mocks.segurarB && args!._shop_id === "shop-b"
           ? new Promise((solta) => mocks.pendentesB.push(() => solta(resposta)))
           : Promise.resolve(resposta);
@@ -126,6 +133,7 @@ beforeEach(() => {
   mocks.carregandoLoja = false;
   mocks.rpcRejeita = 0;
   mocks.comissoesComErro = false;
+  mocks.hoje = undefined;
   mocks.segurarB = false;
   mocks.pendentesB = [];
   mocks.chamadasRpc = 0;
@@ -151,6 +159,33 @@ describe("Painel do profissional", () => {
     expect(valorDoCard("Próximos atendimentos")).toBe("7");
     expect(valorDoCard("Comissão do mês")).toMatch(/100,00/);
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("mostra quanto ganhou hoje, antes do mês", async () => {
+    mocks.hoje = 3065;
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await waitFor(() => expect(valorDoCard("Comissão de hoje")).toMatch(/30,65/));
+    expect(screen.queryByText(/Aparece aqui quando/)).toBeNull();
+    const rotulos = screen
+      .getAllByText(/Comissão de hoje|Comissão do mês/)
+      .map((e) => e.textContent);
+    expect(rotulos).toEqual(["Comissão de hoje", "Comissão do mês"]);
+  });
+
+  it("nada ganho ainda: zero, dizendo quando aparece", async () => {
+    mocks.hoje = 0;
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await waitFor(() => expect(valorDoCard("Comissão de hoje")).toMatch(/0,00/));
+    expect(screen.getByText(/Aparece aqui quando você conclui/)).toBeTruthy();
+  });
+
+  it("banco que ainda não informa o dia: o cartão não aparece, nem com zero inventado", async () => {
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    await waitFor(() => expect(valorDoCard("Hoje")).toBe("3"));
+    expect(screen.queryByText("Comissão de hoje")).toBeNull();
   });
 
   it("rede caiu: mostra o erro com 'Tentar de novo' (não fica preso em '…') e recupera", async () => {

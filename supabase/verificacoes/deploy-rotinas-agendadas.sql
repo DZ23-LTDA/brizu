@@ -359,7 +359,7 @@ BEGIN
       ('brizu-sofia-conteudo', '0 4 * * *', '31911de9542d7fd80389c83ac4a3740b'),
       ('brizu-sofia-insights', '0 3 * * *', '448f24c36e711b434670cd1507621f1e'),
       -- folgas que repetem toda semana (20261124003180)
-      ('brizu-bloqueios-semanais', '7 5 * * *', 'd40568d2435c44c562479971a9726197'),
+      ('brizu-bloqueios-semanais', '7 5 * * *', '8cbb3ed9ebe9c990bc73e4d86f23457e'),
       ('brizu-conferencia-faltas', '*/10 * * * *', 'c77b65da1554547148c4ed3402a86806'),
       -- dado pessoal vencido (20261124003382)
       ('brizu-descarte-do-que-venceu', '33 * * * *', 'dd4c61b932c1fd6a9180040f3dd4442c'),

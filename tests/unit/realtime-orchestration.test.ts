@@ -50,8 +50,11 @@ describe("Domain Event Types", () => {
     expect(isDomainEventType("APPOINTMENT_SERIES_CREATED")).toBe(true);
   });
 
-  it("OUTBOX_CHANNELS contains all 7 channels", () => {
-    expect(OUTBOX_CHANNELS).toHaveLength(7);
+  it("OUTBOX_CHANNELS contains all 10 channels", () => {
+    expect(OUTBOX_CHANNELS).toHaveLength(10);
+    expect(OUTBOX_CHANNELS).toContain("atraso");
+    expect(OUTBOX_CHANNELS).toContain("hora_nova");
+    expect(OUTBOX_CHANNELS).toContain("ausencia");
     expect(OUTBOX_CHANNELS).toContain("lista_espera");
     expect(OUTBOX_CHANNELS).toContain("google_contacts");
     expect(OUTBOX_CHANNELS).toContain("realtime");
