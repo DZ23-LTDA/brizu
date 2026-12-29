@@ -4023,6 +4023,13 @@ plano, inclui o cliente e marca "Recebi". O benefício é descontado no atendime
   Sofia. O app antigo com ela continua gravando como antes.
 - **Depois da migração:** o passo 208 do `pos-voo-migracoes.sql` responde "ok".
 - **Limpeza:** a rotina diária passa a apagar o registro de consumo com mais de 13 meses.
+- **Áudio e voz:** a transcrição grava os segundos que o provedor informa e a voz grava os caracteres do texto. Não há preço
+  por minuto nem por caractere na lista: o custo estimado e o aviso diário não os somam, e a tela marca o mês como "pelo
+  menos", com o nome do modelo.
+  Quando houver as tabelas dos provedores, o preço entra em `src/data/precos-de-ia.ts` (por modelo) e a conta em
+  `src/lib/plataforma/custo-de-ia.ts` (hoje, linha com segundos ou caracteres vira "sem preço").
+- **Limite aceito na análise do contato:** quando o teto do dia recusa e a devolução da marca falha no banco, a conversa
+  espera 2 minutos para aceitar novo pedido (fica no log, "não devolveu a marca da análise recusada").
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003468-desfaz-custo-de-ia.sql`. Perde as medidas
   novas; os tokens de texto ficam.
 
