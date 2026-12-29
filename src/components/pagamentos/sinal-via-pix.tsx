@@ -32,6 +32,7 @@ type Props = {
 };
 
 export function SinalViaPix({ shopId, contexto, className }: Props) {
+  const doRamo = useTextoDoRamo();
   const queryClient = useQueryClient();
   const chave = ["payments-settings", shopId];
   const config = useQuery({
@@ -74,8 +75,9 @@ export function SinalViaPix({ shopId, contexto, className }: Props) {
           Sinal via Pix no agendamento online
         </CardTitle>
         <CardDescription>
-          O cliente paga uma parte do serviço pelo Pix (ou cartão) ao agendar pelo seu link. O
-          horário só é confirmado depois que o sinal é pago.
+          {doRamo(
+            "O cliente paga uma parte do serviço pelo Pix (ou cartão) ao agendar pelo seu link. O horário só é confirmado depois que o sinal é pago.",
+          )}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

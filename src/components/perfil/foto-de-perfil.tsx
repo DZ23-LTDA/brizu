@@ -144,7 +144,7 @@ export function FotoDePerfil({ tipo, userId, nome }: Props) {
       <div className="flex flex-col gap-2">
         <p className="text-sm text-muted-foreground">
           {tipo === "profissional"
-            ? "Aparece na página do estabelecimento e no agendamento, para os clientes."
+            ? "Aparece na página do estabelecimento e no agendamento."
             : "Só você vê. Os estabelecimentos veem suas iniciais."}{" "}
           JPEG, PNG ou WebP, até 2 MB; a foto é recortada em quadrado.
         </p>

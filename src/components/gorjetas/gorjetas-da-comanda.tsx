@@ -10,6 +10,7 @@ import {
   type GorjetaDaComanda,
 } from "@/lib/financeiro/gorjetas";
 import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /** As gorjetas da comanda fechada. Quem devolve ao cliente é a dona ou a sócia. */
 export function GorjetasDaComanda({
@@ -21,6 +22,7 @@ export function GorjetasDaComanda({
   podeDevolver: boolean;
   aoMudar: () => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const [devolvendo, setDevolvendo] = useState<GorjetaDaComanda | null>(null);
   if (gorjetas.length === 0) return null;
   return (
@@ -32,7 +34,7 @@ export function GorjetasDaComanda({
             <div className="min-w-0">
               <p className="[overflow-wrap:anywhere]">{g.nome}</p>
               {g.devolvida ? (
-                <p className="text-xs text-muted-foreground">Devolvida ao cliente</p>
+                <p className="text-xs text-muted-foreground">{doRamo("Devolvida ao cliente")}</p>
               ) : null}
             </div>
             <div className="shrink-0 text-right">
@@ -44,7 +46,7 @@ export function GorjetasDaComanda({
                 <Button
                   variant="ghost"
                   size="sm"
-                  aria-label={`Devolver ao cliente a gorjeta de ${g.nome}`}
+                  aria-label={doRamo`Devolver ao cliente a gorjeta de ${g.nome}`}
                   onClick={() => setDevolvendo(g)}
                 >
                   Devolver
@@ -56,7 +58,7 @@ export function GorjetasDaComanda({
       </ul>
       {devolvendo ? (
         <DialogoDaForma
-          titulo="Devolver a gorjeta ao cliente?"
+          titulo={doRamo("Devolver a gorjeta ao cliente?")}
           descricao={
             devolvendo.entregue
               ? TEXTOS_DA_GORJETA.saiDoEstabelecimento

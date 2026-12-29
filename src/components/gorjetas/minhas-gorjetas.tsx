@@ -5,9 +5,11 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { formatCents, formatDateBR } from "@/lib/comum/format";
 import { lerMinhasGorjetas } from "@/lib/financeiro/gorjetas";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 /** As gorjetas do próprio profissional que passaram pelo caixa: quanto falta receber e as últimas. */
 export function MinhasGorjetas({ loja, fuso }: { loja: string; fuso: string }) {
+  const doRamo = useTextoDoRamo();
   const leitura = useQuery({
     queryKey: ["minhas-gorjetas", loja],
     queryFn: () => lerMinhasGorjetas(loja),
@@ -47,7 +49,7 @@ export function MinhasGorjetas({ loja, fuso }: { loja: string; fuso: string }) {
                 <span className="font-medium tabular-nums">{formatCents(g.valor_cents)}</span>
                 <Badge variant={g.entregue_em && !g.devolvida ? "default" : "secondary"}>
                   {g.devolvida
-                    ? "Devolvida ao cliente"
+                    ? doRamo("Devolvida ao cliente")
                     : g.entregue_em
                       ? "Entregue"
                       : "Falta receber"}

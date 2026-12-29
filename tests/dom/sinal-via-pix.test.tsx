@@ -183,6 +183,9 @@ it.each(PESSOAS)("a ajuda com reservas falsas usa a palavra do ramo (%s)", async
     </RamosDaTelaProvider>,
   );
   await screen.findByText("Estou recebendo reservas falsas. O que fazer?");
+  expect(
+    await screen.findByText(new RegExp(`^O ${pessoa} paga uma parte do serviço`)),
+  ).toBeTruthy();
   expect(document.body.textContent).toContain(`abra a ficha do ${pessoa} e bloqueie o número`);
   expect(document.body.textContent).toContain(`para não faltar para os seus ${pessoa}s.`);
 });

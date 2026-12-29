@@ -37,7 +37,11 @@ vi.mock("@/lib/infra/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn(), 
 vi.mock("@/components/context-switcher", () => ({
   ContextSwitcher: () => <button type="button">trocar loja</button>,
 }));
-vi.mock("@/components/gorjetas/minhas-gorjetas", () => ({ MinhasGorjetas: () => null }));
+// no lugar das gorjetas, só a palavra que elas receberiam da tela
+vi.mock("@/components/gorjetas/minhas-gorjetas", async () => {
+  const { useTextoDoRamo } = await import("@/hooks/use-texto-do-ramo");
+  return { MinhasGorjetas: () => <output>{useTextoDoRamo()("cliente")}</output> };
+});
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (nome: string, args: { _shop_id: string; _antes_id?: string }) => {
@@ -100,6 +104,12 @@ afterEach(() => {
 });
 
 describe("Comissões do profissional na troca de loja", () => {
+  it("as gorjetas recebem a palavra do ramo do estabelecimento", async () => {
+    mocks.shop = { id: "shop-a", ramos: ["clinica"] } as { id: string };
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    expect(await screen.findByText("paciente")).toBeInTheDocument();
+  });
   it("a contagem vem do banco, o histórico continua em páginas e a cancelada não aparece como pendente", async () => {
     mocks.shop = { id: "shop-a" };
     const Tela = mocks.componente!;

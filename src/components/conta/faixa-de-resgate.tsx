@@ -56,7 +56,7 @@ export function FaixaDeResgate({ userId }: { userId: string }) {
             O pedido termina em {formatQuando(p.libera_em, FUSO_PLATAFORMA)} (horário de Brasília).
             {p.minha
               ? " Até lá, a senha, o e-mail, o telefone e as chaves de acesso não mudam."
-              : " Até lá, a conta de recebimento e a exportação de clientes ficam travadas."}
+              : " Até lá, a conta de recebimento e a exportação de cadastros ficam travadas."}
           </p>
           <Button variant="destructive" className="min-h-11" onClick={() => setACancelar(p)}>
             {p.minha ? "Não fui eu" : "Cancelar o pedido"}

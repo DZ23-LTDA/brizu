@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { RamosDaTelaProvider } from "@/hooks/use-texto-do-ramo";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -196,4 +197,63 @@ describe("a gorjeta na comanda fechada", () => {
     await waitFor(() => expect(mudou).toHaveBeenCalled());
     expect(pedidos("brizu_devolver_gorjeta")[0].args).toEqual({ _gorjeta_id: "g1", _forma: "pix" });
   });
+});
+
+const PESSOAS = [
+  ["barbearia", "cliente"],
+  ["clinica", "paciente"],
+  ["academia", "aluno"],
+] as const;
+
+it.each(PESSOAS)("a gorjeta devolvida usa a palavra do ramo (%s)", async (ramo, pessoa) => {
+  abrir(
+    <RamosDaTelaProvider value={[ramo]}>
+      <GorjetasDaComanda
+        gorjetas={[
+          {
+            id: "g1",
+            nome: "Ana Prova",
+            centavos: 1000,
+            forma: "pix",
+            devolvida: false,
+            entregue: true,
+          },
+          {
+            id: "g2",
+            nome: "Bia Prova",
+            centavos: 500,
+            forma: "pix",
+            devolvida: true,
+            entregue: true,
+          },
+        ]}
+        podeDevolver
+        aoMudar={() => {}}
+      />
+    </RamosDaTelaProvider>,
+  );
+  expect(screen.getByText(`Devolvida ao ${pessoa}`)).toBeInTheDocument();
+  fireEvent.click(
+    screen.getByRole("button", { name: `Devolver ao ${pessoa} a gorjeta de Ana Prova` }),
+  );
+  expect(await screen.findByText(`Devolver a gorjeta ao ${pessoa}?`)).toBeInTheDocument();
+  cleanup();
+  mocks.respostas.brizu_minhas_gorjetas = ok({
+    a_receber_cents: 0,
+    gorjetas: [
+      {
+        id: "c",
+        valor_cents: 300,
+        registrada_em: "2026-12-18T15:00:00Z",
+        entregue_em: null,
+        devolvida: true,
+      },
+    ],
+  });
+  abrir(
+    <RamosDaTelaProvider value={[ramo]}>
+      <MinhasGorjetas loja="loja" fuso="America/Sao_Paulo" />
+    </RamosDaTelaProvider>,
+  );
+  expect(await screen.findByText(`Devolvida ao ${pessoa}`)).toBeInTheDocument();
 });

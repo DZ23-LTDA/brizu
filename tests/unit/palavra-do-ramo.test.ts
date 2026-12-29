@@ -121,6 +121,11 @@ describe("a palavra de quem é atendido", () => {
 /** Cada exceção guarda a marca dos seus textos: um texto novo, trocado ou retirado nela também reprova. */
 const RECUSA = "recusa e erro continuam dizendo cliente";
 const EXCECOES: Record<string, [marca: string, motivo: string]> = {
+  "src/components/comunicados/formulario-do-comunicado.tsx": [
+    "fc996da3",
+    "tela da plataforma: comunicado aos estabelecimentos",
+  ],
+  "src/components/conta/faixa-do-suporte.tsx": ["054cbbf3", "texto do suporte da plataforma"],
   "src/components/admin-nav-dados.ts": ["67ec54e8", "o menu passa por menuDoRamo"],
   "src/components/agenda/repetir-atendimento.tsx": ["a0b8ebe5", RECUSA],
   "src/components/agenda/selos-agendamento.ts": [
@@ -149,8 +154,9 @@ const EXCECOES: Record<string, [marca: string, motivo: string]> = {
     "o texto da situação passa por doRamo ao mostrar",
   ],
 };
+// o que a equipe vê: ficam de fora o site, o agendamento e o app de quem é atendido, e as telas da plataforma
 const PAINEL =
-  /^src\/(routes\/_authenticated\/(admin|professional|configurar)|components\/(admin|agenda|comandas|human|command|shop|sofia))/;
+  /^src\/(routes\/_authenticated\/(admin|professional|configurar)|components\/(?!(?:plataforma|platform|ui|app|booking-wizard|marketing|public|marketplace|vitrine|blog)\/))/;
 const CLIENTE = /(?<![\p{L}\w{./_-])clientes?(?![\p{L}\w}_/-])/iu;
 const BARBEARIA = /(?<![\p{L}\w])(cortes?|barbas?|barbeir[oa]s?|cabelos?)(?![\p{L}\w])/iu;
 

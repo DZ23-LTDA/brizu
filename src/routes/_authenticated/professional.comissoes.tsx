@@ -14,6 +14,7 @@ import { usePaginasDeComissoes } from "@/components/comissoes/use-paginas-de-com
 import { formatCents } from "@/lib/comum/format";
 import { relogioDaLoja } from "@/lib/shop-clock";
 import { lerMinhasComissoes, type MinhasComissoes } from "@/lib/financeiro/comissoes";
+import { RamosDaTelaProvider } from "@/hooks/use-texto-do-ramo";
 
 export const Route = createFileRoute("/_authenticated/professional/comissoes")({
   component: ProComissoes,
@@ -162,7 +163,11 @@ function ProComissoes() {
         )}
       </Card>
 
-      {shop ? <MinhasGorjetas key={shop.id} loja={shop.id} fuso={relogioDaLoja(shop)} /> : null}
+      {shop ? (
+        <RamosDaTelaProvider value={shop.ramos}>
+          <MinhasGorjetas key={shop.id} loja={shop.id} fuso={relogioDaLoja(shop)} />
+        </RamosDaTelaProvider>
+      ) : null}
     </div>
   );
 }

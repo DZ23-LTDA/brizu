@@ -74,6 +74,7 @@ import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { rotulo, TIPO_DE_ITEM } from "@/lib/comum/rotulos";
 import { gerenciaALoja } from "@/lib/loja/gerencia-da-loja";
 import { relogioDaLoja } from "@/lib/shop-clock";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 export const Route = createFileRoute("/_authenticated/admin/comandas")({
   head: () => ({ meta: [{ title: "Comandas — Brizu" }] }),
@@ -381,6 +382,7 @@ function ComandaDetail({
   onChanged: () => void;
 }) {
   const qc = useQueryClient();
+  const doRamo = useTextoDoRamo();
 
   const { data: comanda } = useQuery({
     queryKey: ["comanda", shopId, comandaId, acesso],
@@ -947,7 +949,7 @@ function ComandaDetail({
 
           {coberta ? (
             <p className="border-t pt-4 text-sm">
-              O {coberta} do cliente já cobre este atendimento. Nada a receber.
+              {doRamo`O ${coberta} do cliente já cobre este atendimento. Nada a receber.`}
             </p>
           ) : (
             <div className="border-t pt-4 grid grid-cols-1 gap-3 md:grid-cols-2">

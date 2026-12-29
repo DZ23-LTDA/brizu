@@ -1,4 +1,5 @@
 import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { RamosDaTelaProvider } from "@/hooks/use-texto-do-ramo";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Children, isValidElement, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -137,18 +138,20 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 await import("@/routes/_authenticated/admin/comandas");
 
-function abrir() {
+function abrir(ramos: string[] = []) {
   const Tela = mocks.componente!;
   render(
-    <QueryClientProvider
-      client={
-        new QueryClient({
-          defaultOptions: { queries: { retry: 1, retryDelay: 0, refetchOnReconnect: true } },
-        })
-      }
-    >
-      <Tela />
-    </QueryClientProvider>,
+    <RamosDaTelaProvider value={ramos}>
+      <QueryClientProvider
+        client={
+          new QueryClient({
+            defaultOptions: { queries: { retry: 1, retryDelay: 0, refetchOnReconnect: true } },
+          })
+        }
+      >
+        <Tela />
+      </QueryClientProvider>
+    </RamosDaTelaProvider>,
   );
 }
 const pago = (centavos: number, contestado = false, perdida = false) => ({
@@ -236,6 +239,18 @@ describe("Comanda sem cobrança: clube e pacote (item 1.297)", () => {
       _coupon_code: null,
     });
     expect(mocks.erro).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["clinica", "paciente"],
+    ["academia", "aluno"],
+  ] as const)("quem cobre usa a palavra do ramo (%s)", async (ramo, pessoa) => {
+    mocks.coberta = "pacote";
+    abrir([ramo]);
+    await concluir();
+    expect(
+      screen.getByText(`O pacote do ${pessoa} já cobre este atendimento. Nada a receber.`),
+    ).toBeTruthy();
   });
 
   it.each([[null], ["falha"]] as const)(
