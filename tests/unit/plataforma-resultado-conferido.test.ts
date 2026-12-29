@@ -196,6 +196,8 @@ describe("a auditoria e a segurança mostram o que aconteceu", () => {
     banco({ platform_audit_log: [evento(1, "user.banned")] });
     const { items } = await chamar(users.platformListAudit, { limit: 20 });
     expect(items).toHaveLength(1);
+    // a tela diz o que o suporte mudou a partir daqui
+    expect(items[0]).toHaveProperty("metadata");
     await expect(chamar(users.platformListAudit, {}, "owner")).rejects.toThrow("Forbidden");
   });
 

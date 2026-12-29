@@ -62,6 +62,7 @@ import { rotulo, PLANO, SITUACAO_DO_PLANO } from "@/lib/comum/rotulos";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { ROLE_LABEL } from "@/hooks/use-contexts";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { MudancaDoSuporte } from "@/components/platform/mudanca-do-suporte";
 import { avisarFeito } from "@/lib/plataforma/avisar-feito";
 import { rotuloDaAcao, SEM_AUTOR } from "@/lib/plataforma/acoes-da-auditoria";
 import { PAPEIS, type Papel } from "@/lib/plataforma/papeis";
@@ -338,6 +339,7 @@ function PlatformUsersPage() {
                           <Badge variant="secondary" className="text-xs">
                             {rotuloDaAcao(row.action)}
                           </Badge>
+                          <MudancaDoSuporte registro={row} />
                         </TableCell>
                         <TableCell className="text-xs">
                           {row.actor_email ?? row.actor_id ?? SEM_AUTOR}
@@ -612,14 +614,15 @@ function UserAuditMini({ userId }: { userId: string }) {
         {q.data?.items.map((r) => (
           <div
             key={r.id}
-            className="text-xs flex justify-between border-l-2 border-primary/40 pl-2"
+            className="text-xs flex justify-between gap-2 border-l-2 border-primary/40 pl-2"
           >
-            <span>
+            <div className="min-w-0">
               <Badge variant="secondary" className="text-xs mr-1">
                 {rotuloDaAcao(r.action)}
               </Badge>
               {r.reason ?? ""}
-            </span>
+              <MudancaDoSuporte registro={r} />
+            </div>
             <span className="text-muted-foreground">
               {new Date(r.created_at).toLocaleString("pt-BR")}
             </span>
