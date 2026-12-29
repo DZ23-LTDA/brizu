@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 
+import { emSuporte } from "@/lib/conta/aba-do-suporte";
+import { ListaOcultaAoSuporte } from "@/components/admin/lista-oculta-ao-suporte";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -122,6 +124,8 @@ export function ClientGroupsDialog({
           <div className="flex justify-center py-8">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
+        ) : emSuporte() ? (
+          <ListaOcultaAoSuporte />
         ) : groups.length === 0 ? (
           <p className="text-sm text-muted-foreground py-4">
             Nenhum grupo cadastrado. Crie grupos em Cadastros → Grupos de clientes.
@@ -150,10 +154,12 @@ export function ClientGroupsDialog({
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
             Cancelar
           </Button>
-          <Button onClick={handleSave} disabled={saving || loading}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
-            Salvar
-          </Button>
+          {!emSuporte() && (
+            <Button onClick={handleSave} disabled={saving || loading}>
+              {saving ? <Loader2 className="h-4 w-4 animate-spin mr-2" /> : null}
+              Salvar
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

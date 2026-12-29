@@ -1,10 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { ListaOcultaAoSuporte } from "@/components/admin/lista-oculta-ao-suporte";
 import { SimpleCrud } from "@/components/admin/simple-crud";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { supabase } from "@/integrations/supabase/client";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { emSuporte } from "@/lib/conta/aba-do-suporte";
 import { lazy, Suspense } from "react";
 
 // recharts fica atrás de lazy(): import de módulo aqui entraria no grafo da
@@ -56,6 +58,8 @@ function SatisfacaoPage() {
     if (score >= 7) return "hsl(var(--muted-foreground))";
     return "hsl(var(--destructive))";
   }
+
+  if (emSuporte()) return <ListaOcultaAoSuporte />;
 
   return (
     <div className="space-y-6">

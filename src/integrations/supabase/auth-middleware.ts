@@ -16,8 +16,8 @@ export const requireSupabaseAuth = createMiddleware({ type: "function" }).server
  */
 export const requireSupabaseAuthOuSuporte = createMiddleware({ type: "function" }).server(
   async ({ next }) => {
-    const { supabase, userId, claims } = await contextoDaSessao("suporte");
-    return next({ context: { supabase, userId, claims } });
+    const { supabase, userId, claims, emSuporte } = await contextoDaSessao("suporte");
+    return next({ context: { supabase, userId, claims, emSuporte } });
   },
 );
 

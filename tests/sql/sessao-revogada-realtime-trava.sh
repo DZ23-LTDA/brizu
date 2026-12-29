@@ -109,6 +109,10 @@ echo "ok: prova SQL do Realtime (inscrição recusada, apagada e fora do apply_r
 SAIDA=$($DBA < "$RAIZ/tests/sql/anotacao-do-horario.sql" 2>&1) || { echo "$SAIDA" | tail -5; echo "FALHOU: a anotação do horário no tempo real"; exit 1; }
 echo "$SAIDA" | grep -q "OK: tempo real do horário sem a anotação" || { echo "$SAIDA" | tail -5; echo "FALHOU: a prova da anotação no tempo real não rodou"; exit 1; }
 echo "ok: tempo real do horário sem a anotação interna"
+# e o dos bloqueios da agenda, que não chega à sessão de suporte (20261124003578)
+SAIDA=$($DBA < "$RAIZ/tests/sql/textos-fora-do-suporte.sql" 2>&1) || { echo "$SAIDA" | tail -5; echo "FALHOU: os bloqueios no tempo real do suporte"; exit 1; }
+echo "$SAIDA" | grep -q "OK: tempo real dos bloqueios fora do suporte" || { echo "$SAIDA" | tail -5; echo "FALHOU: a prova dos bloqueios no tempo real não rodou"; exit 1; }
+echo "ok: tempo real dos bloqueios fora do suporte"
 
 $DB <<SQL >/dev/null
 insert into auth.users (id, instance_id, aud, role, email)

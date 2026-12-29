@@ -1,3 +1,5 @@
+import { emSuporte } from "@/lib/conta/aba-do-suporte";
+import { ListaOcultaAoSuporte } from "@/components/admin/lista-oculta-ao-suporte";
 import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { formatCents } from "@/lib/comum/format";
 import { reaisParaCentavos } from "@/lib/financeiro/dinheiro";
@@ -283,7 +285,8 @@ function LoyaltyPage() {
         </TabsContent>
 
         <TabsContent value="resgates" className="mt-4">
-          {shop && (
+          {emSuporte() && <ListaOcultaAoSuporte />}
+          {shop && !emSuporte() && (
             <RedeemPanel
               // na troca de loja o painel recomeça (cliente, recompensa e chave da anterior somem)
               key={shop.id}

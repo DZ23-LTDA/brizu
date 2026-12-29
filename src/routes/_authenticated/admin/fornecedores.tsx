@@ -11,6 +11,7 @@ function FornecedoresPage() {
       title="Fornecedores"
       description="Cadastro de fornecedores de produtos e insumos."
       table="suppliers"
+      ocultaAoSuporte
       allowDelete={false}
       fields={[
         { name: "name", label: "Nome / Empresa", type: "text", required: true },

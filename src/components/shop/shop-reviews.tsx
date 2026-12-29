@@ -1,3 +1,5 @@
+import { emSuporte } from "@/lib/conta/aba-do-suporte";
+import { ListaOcultaAoSuporte } from "@/components/admin/lista-oculta-ao-suporte";
 import { formatDateLocal, formatDateTimeLocal } from "@/lib/comum/datetime";
 import { FUSO_PLATAFORMA } from "@/lib/shop-clock";
 import { useCallback, useEffect, useState } from "react";
@@ -243,7 +245,8 @@ function NotificationsHistory({ reviewId, fuso }: { reviewId: string; fuso: stri
       <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={toggle}>
         {open ? "Ocultar histórico" : "Ver notificações enviadas"}
       </Button>
-      {open && logs && (
+      {open && emSuporte() && <ListaOcultaAoSuporte />}
+      {open && logs && !emSuporte() && (
         <div className="mt-2 text-xs space-y-1">
           {logs.length === 0 ? (
             <p className="text-muted-foreground">Nenhuma notificação registrada.</p>

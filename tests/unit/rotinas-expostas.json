@@ -125,6 +125,13 @@
       "arquivo": "supabase/migrations/20261124002830_brizu_barrar_sessao_revogada.sql"
     }
   },
+  "brizu_bloqueios_para_o_suporte": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
   "brizu_bloquear_ficha": {
     "papeis": ["authenticated"],
     "chamador": {

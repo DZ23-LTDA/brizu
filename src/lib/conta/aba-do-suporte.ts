@@ -17,6 +17,7 @@ export function emSuporte(): boolean {
 /** Texto livre sobre o cliente pode trazer saúde: na aba do suporte a tela diz isto no lugar dela. */
 export const OBSERVACAO_OCULTA = "Observação oculta para o suporte";
 export const MOTIVO_OCULTO = "Motivo oculto para o suporte";
+export const LISTA_OCULTA = "Esta lista fica oculta para o suporte.";
 
 export function marcarAbaDoSuporte(): void {
   window.sessionStorage.setItem(MARCA, "1");

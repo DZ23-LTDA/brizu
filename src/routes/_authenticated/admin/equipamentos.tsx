@@ -11,6 +11,7 @@ function EquipamentosPage() {
       title="Equipamentos"
       description="Controle de máquinas, cadeiras, macas e ferramentas da empresa."
       table="equipment"
+      ocultaAoSuporte
       fields={[
         { name: "name", label: "Equipamento", type: "text", required: true },
         { name: "brand", label: "Marca / Modelo", type: "text" },

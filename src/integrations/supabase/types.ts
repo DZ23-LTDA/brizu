@@ -17336,6 +17336,22 @@ export type Database = {
         Returns: string
       }
       brizu_barrar_sessao_revogada: { Args: never; Returns: undefined }
+      brizu_bloqueios_para_o_suporte: {
+        Args: { _shop_id: string }
+        Returns: {
+          dia_da_semana: number | null
+          ends_at: string
+          feriado: string | null
+          fim: string | null
+          id: string
+          inicio: string | null
+          professional_id: string | null
+          profissional: string | null
+          serie_id: string | null
+          starts_at: string
+          vale_ate: string | null
+        }[]
+      }
       brizu_cancelar_convite_de_equipe: {
         Args: { _ator: string; _convite_id: string; _shop_id: string }
         Returns: boolean

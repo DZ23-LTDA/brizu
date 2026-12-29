@@ -12,9 +12,11 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDateTimeLocal } from "@/lib/comum/datetime";
+import { emSuporte } from "@/lib/conta/aba-do-suporte";
 import { campoParaInstante, instanteParaCampo } from "@/lib/loja/data-e-hora-do-campo";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { AVISO_FORMATO_REAIS, centavosDoCampo, centavosParaTexto } from "@/lib/financeiro/dinheiro";
+import { ListaOcultaAoSuporte } from "@/components/admin/lista-oculta-ao-suporte";
 import { CampoDeReais } from "@/components/campo-de-reais";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -96,6 +98,8 @@ interface SimpleCrudProps<T extends Record<string, unknown> = Record<string, unk
   allowDelete?: boolean;
   /** Muda quando outra ação da tela gravou na tabela: a lista é lida de novo. */
   versao?: number;
+  /** A tabela guarda texto livre e o banco não a entrega à sessão de suporte (20261124003578). */
+  ocultaAoSuporte?: boolean;
 }
 
 type Row = Record<string, unknown> & { id: string };
@@ -112,6 +116,7 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
   readOnly = false,
   allowDelete = true,
   versao,
+  ocultaAoSuporte = false,
 }: SimpleCrudProps<T>) {
   const { shop, loading: lendoLoja } = useActiveShop({ kind: "admin" });
   // o campo de data e hora e as colunas falam o relógio da loja, não o do aparelho
@@ -386,6 +391,15 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
   }
 
   const pageCount = Math.max(1, Math.ceil(totalCount / pageSize));
+
+  if (ocultaAoSuporte && emSuporte()) {
+    return (
+      <div className="space-y-4">
+        <h1 className="text-2xl md:text-3xl font-bold">{title}</h1>
+        <ListaOcultaAoSuporte />
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">

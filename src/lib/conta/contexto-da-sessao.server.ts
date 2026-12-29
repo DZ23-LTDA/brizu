@@ -125,5 +125,6 @@ export async function contextoDaSessao(aceita?: "suporte" | "sem-fator") {
     userId: data.claims.sub,
     claims: data.claims,
     faltaFator: sessao === "falta_fator",
+    emSuporte: sessao === "suporte",
   };
 }

@@ -158,6 +158,27 @@ const entradaLista = z.object({
   ano: z.number().int().min(2000).max(2100).optional(),
 });
 
+async function feriadosFechados(ctx: Contexto, loja: string, datas: string[]) {
+  const { data, error } = await ctx.supabase
+    .from("barber_schedule_blocks")
+    .select("reason")
+    .eq("shop_id", loja)
+    .is("professional_id", null)
+    .in("reason", datas.map(marcaFeriado));
+  if (error) throw new Error("Não foi possível ler os bloqueios da agenda.");
+  return new Set((data ?? []).map((b) => dataDaMarca((b as { reason: string | null }).reason)));
+}
+
+/** O suporte não lê a tabela: a função do banco reconhece a marca e devolve só a data oficial (20261124003578). */
+async function feriadosFechadosParaOSuporte(ctx: Contexto, loja: string, datas: string[]) {
+  const { data, error } = await ctx.supabase
+    .rpc("brizu_bloqueios_para_o_suporte", { _shop_id: loja })
+    .select("feriado")
+    .in("feriado", datas);
+  if (error) throw new Error("Não foi possível ler os bloqueios da agenda.");
+  return new Set(((data ?? []) as { feriado: string | null }[]).map((b) => b.feriado));
+}
+
 /** Feriados nacionais do ano com a situação da loja em cada um. */
 export const listarFeriadosDaLoja = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuthOuSuporte])
@@ -171,19 +192,10 @@ export const listarFeriadosDaLoja = createServerFn({ method: "POST" })
     const feriados = await feriadosDoAno(ano);
     if (!feriados) return { ano, anos, podeEditar, disponivel: false, feriados: [] };
 
-    const { data: blocos, error } = await ctx.supabase
-      .from("barber_schedule_blocks")
-      .select("reason")
-      .eq("shop_id", data.shopId)
-      .is("professional_id", null)
-      .in(
-        "reason",
-        feriados.map((f) => marcaFeriado(f.data)),
-      );
-    if (error) throw new Error("Não foi possível ler os bloqueios da agenda.");
-    const fechados = new Set(
-      (blocos ?? []).map((b) => dataDaMarca((b as { reason: string | null }).reason)),
-    );
+    const datas = feriados.map((f) => f.data);
+    const fechados = context.emSuporte
+      ? await feriadosFechadosParaOSuporte(ctx, data.shopId, datas)
+      : await feriadosFechados(ctx, data.shopId, datas);
 
     const hoje = hojeNoFuso(timeZone);
     const doBanco = await feriadosDoBanco(ctx, ano);

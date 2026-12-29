@@ -214,7 +214,7 @@ END $$;
 DO $$
 BEGIN
   IF NOT (has_column_privilege('authenticated', 'public.appointments', 'price', 'SELECT')
-      AND has_table_privilege('authenticated', 'public.barber_no_show_events', 'SELECT')
+      AND has_column_privilege('authenticated', 'public.barber_no_show_events', 'charge_status', 'SELECT')
       AND has_table_privilege('authenticated', 'public.commissions', 'SELECT')
       AND has_table_privilege('authenticated', 'public.finance_entries', 'SELECT')
       AND has_column_privilege('authenticated', 'public.cash_movements', 'amount_cents', 'SELECT')

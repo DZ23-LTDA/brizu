@@ -11,6 +11,7 @@ function GruposPage() {
       title="Grupos de clientes"
       description="Crie segmentações (VIP, inativos, aniversariantes do mês) para campanhas."
       table="client_groups"
+      ocultaAoSuporte
       fields={[
         { name: "name", label: "Nome do grupo", type: "text", required: true },
         { name: "description", label: "Descrição", type: "textarea" },

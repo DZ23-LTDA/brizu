@@ -4840,6 +4840,22 @@ conferiu o segundo fator há até 15 minutos, para uma mudança e um valor só. 
   liberação antes. Conta só com chave de acesso não tem segundo fator, e a senha dela ainda a abre sozinha: a tela diz isso.
 - **Voltar atrás:** volte o app e rode `docs/deploy/rollback/20261124003572-desfaz-credencial-pede-segundo-fator.sql`.
 
+### 1.306 Os textos livres saem da leitura do suporte (migração 003578)
+
+Na sessão de suporte, o banco deixa de entregar 11 tabelas com texto escrito pela equipe ou pelo cliente (lançamentos,
+estoque, pontos, resgates, fornecedores, equipamentos, grupos, pesquisa de satisfação, avisos de avaliação e bloqueios da agenda) e as
+três colunas de texto das faltas. Os bloqueios chegam por função, só com período, profissional, repetição e feriado oficial.
+
+- **BLOQUEADOR da publicação:** a 003453 só vai para a produção junto da 003578.
+- **Ordem no banco:** depois da 003453 e da 003574. App e migração na mesma janela, com o app parado. Fora dela, enquanto só um dos dois
+  mudou, a agenda aberta pelo suporte mostra o dia sem bloqueios ou um erro no lugar deles. A equipe não é afetada.
+- **Depois de aplicar:** o passo 165 do pós-voo cobra. Quem não é suporte não perde leitura nenhuma pela API do app.
+- **Daqui em diante:** coluna nova em `barber_no_show_events` precisa de `GRANT SELECT` próprio. Tabela ou coluna de texto nova que o
+  suporte leia precisa de decisão em `tests/sql/suporte-texto-livre-tem-decisao.sql`.
+- **Voltar atrás:** na janela, com o app parado: `docs/deploy/rollback/20261124003578-desfaz-textos-fora-do-suporte.sql`, ANTES do da
+  003574, e o app anterior.
+  Encerra as sessões de suporte abertas.
+
 ### 1.165 Suporte dentro da conta de outra pessoa (migração 003453, R64)
 
 Antes, "entrar como" entregava à tela da plataforma um link da conta: quem o abrisse virava a pessoa, sem prazo e com tudo o

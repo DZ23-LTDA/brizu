@@ -21,7 +21,9 @@ import {
   type Repeticao,
 } from "@/lib/agenda/bloqueio";
 import type { RespostaDesfazerChegada } from "@/lib/agenda-acoes";
+import { MOTIVO_OCULTO } from "@/lib/conta/aba-do-suporte";
 import { EM_ABERTO } from "@/lib/estados-agendamento";
+import type { Database } from "@/integrations/supabase/types";
 
 // ---------------- Conflict check ----------------
 
@@ -35,12 +37,43 @@ import { EM_ABERTO } from "@/lib/estados-agendamento";
 const PAGINA_DE_BLOQUEIOS = 1000;
 const MAXIMO_DE_PAGINAS = 20;
 
+type BloqueioDoSuporte =
+  Database["public"]["Functions"]["brizu_bloqueios_para_o_suporte"]["Returns"][number];
+
+/** O bloqueio que o suporte lê, na forma da lista da equipe. */
+function bloqueioSemTexto(b: BloqueioDoSuporte) {
+  return {
+    id: b.id,
+    professional_id: b.professional_id,
+    starts_at: b.starts_at,
+    ends_at: b.ends_at,
+    title: MOTIVO_OCULTO,
+    reason: null,
+    serie_id: b.serie_id,
+    professional: b.profissional === null ? null : { name: b.profissional },
+    serie:
+      b.dia_da_semana === null
+        ? null
+        : { dia_da_semana: b.dia_da_semana, inicio: b.inicio, fim: b.fim, vale_ate: b.vale_ate },
+  };
+}
+
 export const listScheduleBlocks = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuthOuSuporte])
   .validator((d: { shopId: string }) => z.object({ shopId: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }) => {
-    const pagina = (n: number) =>
-      context.supabase
+    // a tabela não chega ao suporte: a função entrega os períodos sem o que a equipe escreveu (20261124003578)
+    const paginaDoSuporte = async (n: number) => {
+      const { data: linhas, error } = await context.supabase
+        .rpc("brizu_bloqueios_para_o_suporte", { _shop_id: data.shopId })
+        .order("starts_at", { ascending: false })
+        .order("id", { ascending: true })
+        .range(n * PAGINA_DE_BLOQUEIOS, (n + 1) * PAGINA_DE_BLOQUEIOS - 1);
+      if (error) throw error;
+      return linhas.map(bloqueioSemTexto);
+    };
+    const paginaDaEquipe = async (n: number) => {
+      const { data: linhas, error } = await context.supabase
         .from("barber_schedule_blocks")
         .select(
           "id, professional_id, starts_at, ends_at, title, reason, serie_id, professional:professionals(name), serie:brizu_bloqueios_semanais(dia_da_semana, inicio, fim, vale_ate)",
@@ -49,12 +82,15 @@ export const listScheduleBlocks = createServerFn({ method: "POST" })
         .order("starts_at", { ascending: false })
         .order("id", { ascending: true })
         .range(n * PAGINA_DE_BLOQUEIOS, (n + 1) * PAGINA_DE_BLOQUEIOS - 1);
-    const lidos: NonNullable<Awaited<ReturnType<typeof pagina>>["data"]> = [];
-    for (let n = 0; n < MAXIMO_DE_PAGINAS; n += 1) {
-      const { data: linhas, error } = await pagina(n);
       if (error) throw error;
-      lidos.push(...(linhas ?? []));
-      if ((linhas ?? []).length < PAGINA_DE_BLOQUEIOS) break;
+      return linhas;
+    };
+    const pagina = context.emSuporte ? paginaDoSuporte : paginaDaEquipe;
+    const lidos: Awaited<ReturnType<typeof paginaDaEquipe>> = [];
+    for (let n = 0; n < MAXIMO_DE_PAGINAS; n += 1) {
+      const linhas = await pagina(n);
+      lidos.push(...linhas);
+      if (linhas.length < PAGINA_DE_BLOQUEIOS) break;
     }
     return lidos.reverse();
   });

@@ -380,6 +380,10 @@ const USUARIO = new Map([
   ["tests/sql/exportar-clientes.sql", "supabase_admin"],
   // ramo-por-papel: quem muda e quem confirma o ramo, nos nove papéis (20261124003451), via authenticator
   ["tests/sql/ramo-por-papel.sql", "supabase_admin"],
+  // textos-fora-do-suporte: o texto livre não chega à sessão de suporte, e ninguém mais perde leitura (20261124003578); grava em auth
+  ["tests/sql/textos-fora-do-suporte.sql", "supabase_admin"],
+  // suporte-texto-livre-tem-decisao: coluna de texto que o suporte lê precisa de motivo escrito (20261124003578)
+  ["tests/sql/suporte-texto-livre-tem-decisao.sql", "supabase_admin"],
   // anotacao-do-horario: a anotação interna fora da API e do tempo real (20261124003460)
   ["tests/sql/anotacao-do-horario.sql", "supabase_admin"],
   // aviso-de-exportacao: login recente no banco e a fila dos avisos de segurança (20261124003433); grava em auth

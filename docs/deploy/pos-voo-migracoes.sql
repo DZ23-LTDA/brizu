@@ -2364,6 +2364,32 @@ select case when abertas is null then 'ok: a sessão de suporte está travada'
             or (select count(*) from regexp_matches(coalesce(pg_get_functiondef(to_regprocedure('public.brizu_turnos_do_caixa(uuid)')), ''),
                                                     'NOT \(SELECT private\.brizu_em_suporte\(\)\) THEN (valeu\.explicacao END|s\.notes END|\(\s+SELECT coalesce\(jsonb_object_agg\(m\.id, m\.reason)', 'g')) <> 3
         union all
+        select 'o suporte lê texto livre da equipe ou do cliente (20261124003578)'
+         where private.brizu_suporte_portas('leitura_da_loja') && array[
+                 'barber_schedule_blocks', 'brizu_bloqueios_semanais', 'client_groups', 'equipment', 'finance_entries',
+                 'financial_ledger_entries', 'loyalty_redemptions', 'loyalty_transactions', 'nps_responses', 'payment_refunds',
+                 'review_notifications', 'stock_movements', 'suppliers']
+            or has_column_privilege('authenticated', 'public.barber_no_show_events', 'reason', 'SELECT')
+            or has_column_privilege('authenticated', 'public.barber_no_show_events', 'notes', 'SELECT')
+            or has_column_privilege('authenticated', 'public.barber_no_show_events', 'motivo_desfeita', 'SELECT')
+            or has_any_column_privilege('anon', 'public.barber_no_show_events', 'SELECT')
+        union all
+        select 'a política do suporte não fecha ' || t || ' (20261124003578)'
+          from unnest(array[
+                 'barber_schedule_blocks', 'brizu_bloqueios_semanais', 'client_groups', 'equipment', 'finance_entries',
+                 'loyalty_redemptions', 'loyalty_transactions', 'nps_responses', 'review_notifications', 'stock_movements',
+                 'suppliers']) as t
+         where not exists (select 1 from pg_policies p
+                            where p.schemaname = 'public' and p.tablename = t and p.policyname = 'brizu_no_suporte'
+                              and p.permissive = 'RESTRICTIVE' and p.qual ~ '^\(NOT ' and p.qual like '%brizu_em_suporte%')
+        union all
+        select 'a função dos bloqueios para o suporte falta ou responde a mais gente (20261124003578)'
+         where to_regprocedure('public.brizu_bloqueios_para_o_suporte(uuid)') is null
+            or pg_get_functiondef(to_regprocedure('public.brizu_bloqueios_para_o_suporte(uuid)')) not like '%IF NOT private.brizu_em_suporte() OR NOT public.is_shop_member(%'
+            or not has_function_privilege('authenticated', to_regprocedure('public.brizu_bloqueios_para_o_suporte(uuid)'), 'EXECUTE')
+            or has_function_privilege('anon', to_regprocedure('public.brizu_bloqueios_para_o_suporte(uuid)'), 'EXECUTE')
+            or has_function_privilege('service_role', to_regprocedure('public.brizu_bloqueios_para_o_suporte(uuid)'), 'EXECUTE')
+        union all
         select 'falta a política dos arquivos guardados'
          where not exists (select 1 from pg_policy where polrelid = 'storage.objects'::regclass and polname = 'brizu_no_suporte')
         union all

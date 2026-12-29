@@ -216,6 +216,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_bloquear_ficha(uuid,text) FROM PUBLIC, an
 GRANT EXECUTE ON ROUTINE public.brizu_bloquear_ficha(uuid,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_bloqueio_da_ficha(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_bloqueio_da_ficha(uuid) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_bloqueios_para_o_suporte(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_bloqueios_para_o_suporte(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_buscar_conta_guardada(text,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_buscar_conta_guardada(text,text,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_cadastro_da_stripe_nao_gravado(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;

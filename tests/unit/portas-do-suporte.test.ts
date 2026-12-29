@@ -136,7 +136,9 @@ describe("a decisão na entrada", () => {
   it("ATAQUE: a sessão de suporte não passa pela porta comum", async () => {
     estado.sessao = "suporte";
     await expect(entrar()).rejects.toThrow("suporte_nao_pode");
-    await expect(entrar("suporte")).resolves.toMatchObject({ userId: "pessoa" });
+    await expect(entrar("suporte")).resolves.toMatchObject({ userId: "pessoa", emSuporte: true });
+    estado.sessao = "viva";
+    await expect(entrar("suporte")).resolves.toMatchObject({ emSuporte: false });
   });
 
   it("ATAQUE: encerrada não passa por nenhuma das duas", async () => {
