@@ -53,6 +53,8 @@ function banco(nome: string, args: Record<string, unknown>) {
       for (const l of linhas) if (ids.includes(l.id)) l.situacao = "paid";
     return { data: ids.map((id) => ({ id, status: "paid" })), error: null };
   }
+  if (nome === "brizu_sem_comissao_da_loja")
+    return { data: { por_motivo: [], pedidos: [] }, error: null };
   const { nome: profissional, linhas } = mocks.lojas[(args._shop_id as string) ?? "shop-b"];
   const pendentes = linhas.filter((l) => l.situacao === "pending");
   const pagas = linhas.filter((l) => l.situacao === "paid");

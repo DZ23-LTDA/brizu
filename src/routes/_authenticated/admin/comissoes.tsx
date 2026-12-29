@@ -11,6 +11,7 @@ import { FimDaLista } from "@/components/comissoes/fim-da-lista";
 import { OrigemDaComissao } from "@/components/comissoes/origem-da-comissao";
 import { GorjetasAEntregar } from "@/components/gorjetas/gorjetas-a-entregar";
 import { HistoricoDaComissao, ResponderComissao } from "@/components/comissoes/questionamento";
+import { SemComissaoDoEstabelecimento } from "@/components/comissoes/sem-comissao";
 import { usePaginasDeComissoes } from "@/components/comissoes/use-paginas-de-comissoes";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -163,6 +164,16 @@ function ComissoesPage() {
       </div>
 
       {loja && <ChaveDoPacote key={loja} loja={loja} />}
+      {loja && (
+        <SemComissaoDoEstabelecimento
+          key={`sem-${loja}`}
+          loja={loja}
+          onMudou={() => {
+            setRecomeco((n) => n + 1);
+            void reler();
+          }}
+        />
+      )}
 
       {lendoLoja || (loja && !atual) ? (
         <div className="flex justify-center p-12">

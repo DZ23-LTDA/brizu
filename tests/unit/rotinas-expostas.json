@@ -2030,5 +2030,40 @@
       "arquivo": "src/lib/financeiro/comissoes.ts"
     },
     "papeis": ["authenticated"]
+  },
+  "brizu_pedir_comissao": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/sem-comissao.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_responder_pedido_de_comissao": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/sem-comissao.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_retirar_pedido_de_comissao": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/sem-comissao.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_sem_comissao_da_loja": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/sem-comissao.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_sem_comissao_minhas": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/sem-comissao.ts"
+    },
+    "papeis": ["authenticated"]
   }
 }

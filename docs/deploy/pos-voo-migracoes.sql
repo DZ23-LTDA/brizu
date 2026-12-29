@@ -2343,6 +2343,27 @@ select case when gatilhos = 2 and entrada = 3 and contas = 0 and pergunta then '
            and not has_function_privilege('anon', 'public.brizu_numero_serve_para_troca(uuid,text,text)', 'EXECUTE') as pergunta
   ) passo251;
 
+-- 254) TRAVA: atendimento sem comissão (20261124003516, roteiro item 1.254). Dá ERRO se a API lê a tabela dos pedidos, se quem
+--      está logado não executa uma das cinco rotinas, se visitante ou servidor executa, ou se o gatilho parou. Tudo certo = "ok".
+select case
+         when gatilho and logada = 5 and outros = 0 and not tabela then 'ok: atendimento sem comissão'
+         else ('BLOQUEADOR atendimento sem comissão: gatilho=' || gatilho || ' logada=' || logada || ' outros=' || outros
+               || ' tabela=' || tabela)::int::text
+       end as resultado
+  from (
+    select exists (select 1 from pg_trigger where tgname = 'zz_pedido_de_comissao_segue_o_atendimento' and tgenabled in ('O', 'A')
+                      and tgrelid = 'public.appointments'::regclass) as gatilho,
+           (select bool_or(has_table_privilege(papel, 'private.brizu_pedidos_de_comissao',
+                                               'SELECT, INSERT, UPDATE, DELETE, TRUNCATE'))
+              from unnest(array['anon', 'authenticated', 'service_role']) papel) as tabela,
+           count(*) filter (where has_function_privilege('authenticated', r, 'EXECUTE')) as logada,
+           count(*) filter (where has_function_privilege('anon', r, 'EXECUTE')
+                               or has_function_privilege('service_role', r, 'EXECUTE')) as outros
+      from unnest(array['public.brizu_sem_comissao_minhas(uuid)', 'public.brizu_sem_comissao_da_loja(uuid)',
+                        'public.brizu_pedir_comissao(uuid, text)', 'public.brizu_retirar_pedido_de_comissao(bigint)',
+                        'public.brizu_responder_pedido_de_comissao(bigint, text, integer)']) r
+  ) passo254;
+
 -- 278) TRAVA: segundo fator só de quem provou (20261124003538). Dá ERRO se falta, está desligado ou mudou um dos gatilhos, se sobrou fator
 --      em conta sem e-mail verdadeiro, se o e-mail novo não derruba as sessões a confirmar, se aparelho a confirmar ainda põe e-mail,
 --      se "Não fui eu" não tira os fatores, se o resgate ainda tem limite por conta informada, se a espera de 7 dias não trava a conta, se a

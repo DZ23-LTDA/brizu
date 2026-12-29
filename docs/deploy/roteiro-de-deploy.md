@@ -4213,6 +4213,19 @@ A dona e as sócias veem quem entrou, saiu ou mudou de papel, quando e por quem.
 - **ACL do corte:** muda (uma função nova); o `reconciliar-acl-funcoes.sql` deste commit já a traz.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003523-desfaz-historico-da-equipe.sql`. Nenhum registro se perde.
 
+### 1.254 Atendimento concluído sem comissão (migração 003516)
+
+- **Muda no dia:** em Minhas comissões, o profissional vê os próprios atendimentos dos últimos 90 dias sem comissão, com o
+  motivo, e pode pedir. Em Comissões, a dona e a sócia veem quantos são, por motivo, e respondem os pedidos. Nada é criado sozinho.
+- **Serviço novo:** o campo de comissão começa vazio, e vazio usa o percentual do profissional. Serviço já cadastrado não muda;
+  o que está em 0% continua sem gerar comissão até alguém mudar.
+- **Ordem:** depois da 003474 e ANTES do app: as telas novas chamam as cinco rotinas daqui.
+- **Depois da migração:** o passo 254 do `pos-voo-migracoes.sql` responde "ok".
+- **ACL do corte:** entram cinco rotinas, só para `authenticated`.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003516-desfaz-atendimento-sem-comissao.sql`, ANTES do da 003474. As comissões criadas ficam. Guarde antes: `\copy private.brizu_pedidos_de_comissao to 'pedidos-3516.csv' csv header`.
+  Havendo linhas, o arquivo só roda com `SET brizu.historico_guardado = 'sim';` antes, na mesma sessão. Depois, regere a ACL do
+  corte.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

@@ -32,6 +32,11 @@ export const SH_PERMITIDOS = new Map([
     "ok: cobrança da dona anterior concorrência",
   ],
   // duas conclusões do mesmo pacote; pagar e desfazer juntos (20261124003179)
+  // criar a comissão pedida enquanto o atendimento é desfeito, e dois cliques (20261124003516)
+  [
+    "tests/sql/atendimento-sem-comissao-concorrencia.sh",
+    "ok: atendimento sem comissão concorrência",
+  ],
   ["tests/sql/comissao-de-pacote-concorrencia.sh", "ok: comissão de pacote concorrência"],
   ["tests/sql/comissoes-pagar-concorrencia.sh", "ok: comissões concorrência"],
   // dois toques e duas abas devolvendo a mesma mensalidade (20261124003470)

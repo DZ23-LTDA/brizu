@@ -104,6 +104,8 @@ describe("Serviços: sugestões na lista vazia", () => {
           name: "Manicure",
           duration_minutes: 45,
           price: 35,
+          // vazio usa o percentual do profissional; antes o campo nascia em 0 e ninguém recebia
+          commission_pct: null,
         }),
       ),
     );

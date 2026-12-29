@@ -17958,6 +17958,10 @@ export type Database = {
         Args: { _commission_id: string; _motivo: string; _texto?: string }
         Returns: Json
       }
+      brizu_retirar_pedido_de_comissao: {
+        Args: { _pedido_id: number }
+        Returns: boolean
+      }
       brizu_retirar_questionamento: {
         Args: { _questionamento_id: number }
         Returns: boolean
@@ -18306,6 +18310,10 @@ export type Database = {
           slug: string
           telefone: string
         }[]
+      }
+      brizu_responder_pedido_de_comissao: {
+        Args: { _centavos?: number; _pedido_id: number; _resposta: string }
+        Returns: Json
       }
       brizu_resposta_a_conferir: {
         Args: { _conversation_id: string; _shop_id: string; _telefone: string }
@@ -19107,6 +19115,8 @@ export type Database = {
         Args: { _ids: string[] }
         Returns: string[]
       }
+      brizu_sem_comissao_da_loja: { Args: { _shop_id: string }; Returns: Json }
+      brizu_sem_comissao_minhas: { Args: { _shop_id: string }; Returns: Json }
       brizu_sessao_da_comanda: {
         Args: { _comanda_id: string }
         Returns: Json
@@ -19582,6 +19592,10 @@ export type Database = {
       }
       lgpd_denuncias_do_contato: {
         Args: { _apagar: boolean; _contato: string }
+        Returns: Json
+      }
+      brizu_pedir_comissao: {
+        Args: { _appointment_id: string; _texto?: string }
         Returns: Json
       }
       brizu_pedir_remocao_do_catalogo: {

@@ -1,22 +1,12 @@
-import { useState, type ReactNode } from "react";
-import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { useState } from "react";
 
 import { CampoDeReais } from "@/components/campo-de-reais";
+import { Janela, LIMITE_DO_TEXTO, MAXIMO_CENTAVOS } from "@/components/comissoes/janela";
+import { useAcao } from "@/components/comissoes/use-acao";
 import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
 import { formatCents } from "@/lib/comum/format";
-import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import {
   corrigirComissao,
   manterComissao,
@@ -28,15 +18,6 @@ import {
   type Questionamento,
 } from "@/lib/financeiro/comissoes";
 import { centavosDoCampo } from "@/lib/financeiro/dinheiro";
-
-const LIMITE_DO_TEXTO = 300;
-/** o mesmo teto da rotina do banco */
-const MAXIMO_CENTAVOS = 10_000_000;
-
-const textoDoErro = (e: unknown) =>
-  e instanceof ErroComMensagemPronta
-    ? e.message
-    : mensagemDeErroParaTela(e, "Não foi possível registrar. Tente de novo.");
 
 const emAberto = (c: Comissao) => c.questionamentos.find((q) => q.situacao === "aberto") ?? null;
 
@@ -71,64 +52,6 @@ export function HistoricoDaComissao({ comissao }: { comissao: Comissao }) {
         </li>
       ))}
     </ul>
-  );
-}
-
-/** Roda a ação uma vez por clique e guarda o erro para o diálogo. */
-function useAcao(aoTerminar: () => void) {
-  const [ocupado, setOcupado] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
-  async function rodar(acao: () => Promise<string>) {
-    setOcupado(true);
-    setErro(null);
-    try {
-      toast.success(await acao());
-      aoTerminar();
-    } catch (e) {
-      setErro(textoDoErro(e));
-    } finally {
-      setOcupado(false);
-    }
-  }
-  return { ocupado, erro, setErro, rodar };
-}
-
-function Janela({
-  titulo,
-  descricao,
-  erro,
-  ocupado,
-  onFechar,
-  acoes,
-  children,
-}: {
-  titulo: string;
-  descricao: string;
-  erro: string | null;
-  ocupado: boolean;
-  onFechar: () => void;
-  acoes: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <Dialog open onOpenChange={(aberto) => !aberto && !ocupado && onFechar()}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{titulo}</DialogTitle>
-          <DialogDescription>{descricao}</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4">{children}</div>
-        {erro && (
-          <p role="alert" className="text-sm text-destructive">
-            {erro}
-          </p>
-        )}
-        <DialogFooter>
-          {ocupado && <Loader2 className="h-4 w-4 animate-spin self-center" />}
-          {acoes}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 

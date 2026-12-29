@@ -47,6 +47,8 @@ vi.mock("@/integrations/supabase/client", () => ({
     rpc: (nome: string, args: { _shop_id: string; _antes_id?: string }) => {
       const pro = args._shop_id === "shop-a" ? "pro-a" : "pro-b";
       const centavos = pro === "pro-a" ? 11100 : 22200;
+      if (nome === "brizu_sem_comissao_minhas")
+        return Promise.resolve({ data: { total: 0, itens: [] }, error: null });
       if (nome === "brizu_comissoes_lista") {
         // o histórico vem em páginas: a primeira diz que há outra
         const item = (id: string, situacao: string) => ({

@@ -14,6 +14,7 @@ import { useUserContexts } from "@/hooks/use-contexts";
 import { chaveDeVinculos, useServicosSemProfissional } from "@/hooks/use-servicos-sem-profissional";
 import { Card } from "@/components/ui/card";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { AjudaDaComissao } from "@/components/comissoes/ajuda-da-comissao";
 import { Button } from "@/components/ui/button";
 import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import { Input } from "@/components/ui/input";
@@ -246,7 +247,10 @@ function ServicesPage() {
                       {textoDoPreco(s.price, s.preco_tipo)}
                     </div>
                     <div className="text-xs text-muted-foreground">
-                      {canEditServices && `Comissão ${s.commission_pct ?? 0}%, `}
+                      {canEditServices &&
+                        (s.commission_pct == null
+                          ? "Comissão do profissional, "
+                          : `Comissão ${s.commission_pct}%, `)}
                       {s.active ? "Ativo" : "Inativo"}, {s.public_visible ? "Público" : "Privado"}
                     </div>
                     {s.return_after_days ? (
@@ -763,13 +767,15 @@ function ServiceForm({
       price: initial?.price,
       preco_tipo: (initial?.preco_tipo ?? "fixo") as ServiceInput["preco_tipo"],
       duration_minutes: initial?.duration_minutes ?? sugestao?.duracao ?? 30,
-      commission_pct: initial?.commission_pct ?? 0,
+      // vazio = o percentual do profissional; o zero pronto virava serviço sem comissão sem ninguém reparar
+      commission_pct: initial?.commission_pct ?? undefined,
       return_after_days: initial?.return_after_days ?? null,
       active: initial?.active ?? true,
       public_visible: initial?.public_visible ?? true,
     },
   });
   const precoTipo = useWatch({ control, name: "preco_tipo" });
+  const percentual = useWatch({ control, name: "commission_pct" });
 
   async function onSubmit(values: ServiceInput) {
     if (!shopId) return;
@@ -781,7 +787,7 @@ function ServiceForm({
       price: values.preco_tipo === "a_combinar" ? 0 : values.price,
       preco_tipo: values.preco_tipo,
       duration_minutes: values.duration_minutes,
-      commission_pct: values.commission_pct ?? 0,
+      commission_pct: values.commission_pct ?? null,
       return_after_days: values.return_after_days ?? null,
       active: values.active,
       public_visible: values.public_visible,
@@ -950,8 +956,14 @@ function ServiceForm({
           id="service-commission"
           type="number"
           step="1"
-          {...register("commission_pct", { valueAsNumber: true })}
+          aria-describedby="service-commission-ajuda"
+          {...register("commission_pct", {
+            setValueAs: (v: unknown) => (v === "" || v == null ? undefined : Number(v)),
+          })}
         />
+        <p id="service-commission-ajuda" className="text-xs text-muted-foreground">
+          <AjudaDaComissao loja={shopId} percentual={percentual} />
+        </p>
       </div>
       <div className="grid gap-1.5">
         <Label htmlFor="service-return">Retorno sugerido em (dias)</Label>
