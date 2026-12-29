@@ -17,7 +17,7 @@ BEGIN
   INSERT INTO public.shops (ramos, owner_id, name, slug, trial_ends_at)
   SELECT '{barbearia}', id, 'Prova Livro', 'prova-livro-' || replace(id::text, '-', ''), now() + interval '10 days' FROM pessoas WHERE nome = 'dona' RETURNING id INTO v_loja;
   INSERT INTO public.shop_members (shop_id, user_id, role)
-  SELECT v_loja, id, CASE nome WHEN 'socia' THEN 'owner' WHEN 'admin' THEN 'admin' WHEN 'gerente' THEN 'manager' WHEN 'recepcao' THEN 'reception' ELSE 'professional' END
+  SELECT v_loja, id, (CASE nome WHEN 'socia' THEN 'owner' WHEN 'admin' THEN 'admin' WHEN 'gerente' THEN 'manager' WHEN 'recepcao' THEN 'reception' ELSE 'professional' END)::public.member_role
     FROM pessoas WHERE nome IN ('socia', 'admin', 'gerente', 'recepcao', 'profissional');
   INSERT INTO public.user_roles (user_id, role) SELECT id, 'super_admin' FROM pessoas WHERE nome = 'plataforma';
   INSERT INTO public.finance_entries (shop_id, kind, amount_cents) VALUES (v_loja, 'income', 700) RETURNING id INTO v_linha;

@@ -689,14 +689,15 @@ BEGIN
       format('SELECT public.brizu_financeiro_do_mes(%L)', pg_temp.id('loja')),
       format('SELECT public.brizu_financeiro_lancamentos(%L)', pg_temp.id('loja'))]);
   WHEN 'lancar_corrigir_e_cancelar' THEN
+    -- valor zero, aqui e na sangria: quem pode recebe a recusa do valor, e nem o livro nem a gaveta mudam para as outras linhas
     n := pg_temp.aceitas(ARRAY[
-      format('SELECT public.brizu_lancar(%L, ''income'', 1, current_date - 1, ''pix'', NULL, NULL, false, gen_random_uuid())', pg_temp.id('loja')),
+      format('SELECT public.brizu_lancar(%L, ''income'', 0, current_date - 1, ''pix'', NULL, NULL, false, gen_random_uuid())', pg_temp.id('loja')),
       format('SELECT public.brizu_corrigir_lancamento(%L, 1, current_date - 1, ''pix'', NULL, NULL, ''prova'')', pg_temp.id('lancamento')),
       format('SELECT public.brizu_cancelar_lancamento(%L, ''prova'')', pg_temp.id('lancamento')),
       format('SELECT public.brizu_lancamentos_mudados(%L)', pg_temp.id('loja'))]);
   WHEN 'lancar_a_sangria_como_despesa' THEN
     n := pg_temp.aceitas(ARRAY[
-      format('SELECT public.brizu_despesa_do_caixa(%L, 1, ''Prova'', gen_random_uuid())', pg_temp.id('caixa'))]);
+      format('SELECT public.brizu_despesa_do_caixa(%L, 0, ''Prova'', gen_random_uuid())', pg_temp.id('caixa'))]);
   WHEN 'ler_relatorio' THEN
     n := pg_temp.aceitas(ARRAY[
       format('SELECT public.brizu_relatorio_da_loja(%L, current_date - 30, current_date)', pg_temp.id('loja'))]);

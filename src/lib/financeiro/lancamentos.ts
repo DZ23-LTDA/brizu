@@ -38,7 +38,7 @@ const RECUSAS: Record<string, string> = {
   DIGA_O_QUE_FOI: "Escreva o que foi pago.",
   VALOR_INVALIDO: "Confira o valor informado.",
   FORMA_INVALIDA: "Escolha a forma.",
-  CATEGORIA_INVALIDA: "Essa categoria não serve mais. Escolha outra.",
+  CATEGORIA_INVALIDA: "Essa categoria não está mais disponível. Escolha outra.",
   TEXTO_LONGO: "O texto passou de 300 letras. Encurte e tente de novo.",
   NAO_E_MANUAL: "Este lançamento não pode ser mudado por aqui.",
   NADA_MUDOU: "Nada mudou. Altere algum campo ou volte.",

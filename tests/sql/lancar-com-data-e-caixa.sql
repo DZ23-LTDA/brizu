@@ -57,15 +57,18 @@ CREATE FUNCTION pg_temp.cancela(_quem text, _nome text, _motivo text DEFAULT 'la
   SELECT pg_temp.resposta(_quem, format('brizu_cancelar_lancamento(%L, %L)', pg_temp.id(_nome), _motivo)) $f$;
 CREATE FUNCTION pg_temp.gasta(_quem text, _nome text, _valor integer, _texto text DEFAULT 'Café') RETURNS text LANGUAGE sql AS $f$
   SELECT pg_temp.resposta(_quem, format('brizu_despesa_do_caixa(%L, %L, %L, %L)', pg_temp.id('caixa'), _valor, _texto, pg_temp.chave(_nome))) $f$;
+-- as três leituras abaixo são plpgsql: na mesma consulta que lança, uma função em SQL leria o que havia antes
 -- tipo valor forma dia, relativo a hoje; "nada" quando não está no livro
-CREATE FUNCTION pg_temp.livro(_nome text) RETURNS text LANGUAGE sql AS $f$
-  SELECT coalesce((SELECT concat_ws(' ', f.kind, f.amount_cents, f.payment_method, f.entry_date - pg_temp.hoje(),
+CREATE FUNCTION pg_temp.livro(_nome text) RETURNS text LANGUAGE plpgsql AS $f$ BEGIN
+  RETURN coalesce((SELECT concat_ws(' ', f.kind, f.amount_cents, f.payment_method, f.entry_date - pg_temp.hoje(),
                                     CASE WHEN f.cash_session_id IS NOT NULL THEN 'COM SESSÃO' END)
-                     FROM public.finance_entries AS f WHERE f.id = pg_temp.id(_nome)), 'nada') $f$;
-CREATE FUNCTION pg_temp.gaveta() RETURNS text LANGUAGE sql AS $f$ SELECT private.brizu_esperado_do_caixa(pg_temp.id('caixa'))::text $f$;
-CREATE FUNCTION pg_temp.totais() RETURNS text LANGUAGE sql AS $f$
-  SELECT coalesce(sum(f.amount_cents) FILTER (WHERE f.kind = 'income'), 0) || ' ' || coalesce(sum(f.amount_cents) FILTER (WHERE f.kind = 'expense'), 0)
-    FROM public.finance_entries AS f WHERE f.shop_id = pg_temp.id('loja') $f$;
+                     FROM public.finance_entries AS f WHERE f.id = pg_temp.id(_nome)), 'nada');
+END $f$;
+CREATE FUNCTION pg_temp.gaveta() RETURNS text LANGUAGE plpgsql AS $f$ BEGIN RETURN private.brizu_esperado_do_caixa(pg_temp.id('caixa'))::text; END $f$;
+CREATE FUNCTION pg_temp.totais() RETURNS text LANGUAGE plpgsql AS $f$ BEGIN
+  RETURN (SELECT coalesce(sum(f.amount_cents) FILTER (WHERE f.kind = 'income'), 0) || ' ' || coalesce(sum(f.amount_cents) FILTER (WHERE f.kind = 'expense'), 0)
+    FROM public.finance_entries AS f WHERE f.shop_id = pg_temp.id('loja'));
+END $f$;
 
 DO $monta$
 DECLARE n text; v uuid;
@@ -128,7 +131,9 @@ SELECT pg_temp.igual('3) a recepção não lê o livro', pg_temp.tenta('recepcao
 SELECT pg_temp.igual('3) nem o mês', pg_temp.tenta('recepcao', format('SELECT public.brizu_financeiro_do_mes(%L)', pg_temp.id('loja'))), '42501');
 SELECT pg_temp.igual('3) nem a lista', pg_temp.tenta('recepcao', format('SELECT public.brizu_financeiro_lancamentos(%L)', pg_temp.id('loja'))), '42501');
 SELECT pg_temp.igual('3) nem o que mudou', pg_temp.tenta('recepcao', format('SELECT public.brizu_lancamentos_mudados(%L)', pg_temp.id('loja'))), '42501');
-SELECT pg_temp.igual('3) mas vê a retirada', pg_temp.tenta('recepcao', format('SELECT string_agg(reason, '','' ORDER BY reason) FROM public.cash_movements WHERE session_id = %L AND kind = ''sangria''', pg_temp.id('caixa'))), 'Gelo,Prova');
+SELECT pg_temp.igual('3) mas vê o que saiu e entrou na gaveta', pg_temp.tenta('recepcao', format(
+  'SELECT string_agg(m #>> ''{}'', '','' ORDER BY m #>> ''{}'') FROM jsonb_path_query(public.brizu_turnos_do_caixa(%L), ''$.turnos[*].motivos.*'') AS m',
+  pg_temp.id('loja'))), 'Gelo,Prova,Prova');
 SELECT pg_temp.igual('3) a dona vê quem foi', (SELECT string_agg(concat_ws(' ', i ->> 'origem', i ->> 'forma', i ->> 'quem', i ->> 'caixa'), ',')
   FROM jsonb_array_elements(pg_temp.tenta('dona', format('SELECT public.brizu_financeiro_lancamentos(%L)', pg_temp.id('loja')))::jsonb -> 'itens') i
  WHERE i ->> 'id' = pg_temp.id('gelo')::text), 'manual cash Prova recepcao open');

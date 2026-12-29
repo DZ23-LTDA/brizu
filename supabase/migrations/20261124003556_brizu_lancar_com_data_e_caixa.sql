@@ -304,34 +304,23 @@ $para$                 'dia', p.entry_date,
 $para$);
 
 -- a assinatura muda (parâmetro com padrão): quem chama só com a loja continua recebendo o mês corrente
-DO $mes$
-DECLARE
-  v_def text := pg_get_functiondef('public.brizu_financeiro_do_mes(uuid)'::regprocedure);
-  v_novo text;
-  v_ancora constant text := $t$    FROM public.shops s WHERE s.id = _shop_id;
-$t$;
-  v_limite constant text := $t$  -- a tela mostra até 24 meses para trás, e mês que ainda não começou não tem livro
+SELECT pg_temp.trocar('public.brizu_financeiro_do_mes(uuid)', '(_shop_id uuid)', '(_shop_id uuid, _mes date DEFAULT NULL)');
+DROP FUNCTION public.brizu_financeiro_do_mes(uuid);
+SELECT pg_temp.trocar('public.brizu_financeiro_do_mes(uuid, date)',
+$de$date_trunc('month', statement_timestamp() AT TIME ZONE s.timezone)$de$,
+$para$date_trunc('month', coalesce(_mes::timestamp, statement_timestamp() AT TIME ZONE s.timezone))$para$);
+SELECT pg_temp.trocar('public.brizu_financeiro_do_mes(uuid, date)',
+$de$    FROM public.shops s WHERE s.id = _shop_id;
+$de$,
+$para$    FROM public.shops s WHERE s.id = _shop_id;
+  -- a tela mostra até 24 meses para trás, e mês que ainda não começou não tem livro
   IF _mes IS NOT NULL AND NOT EXISTS (
        SELECT 1 FROM public.shops AS s
          CROSS JOIN LATERAL (SELECT date_trunc('month', statement_timestamp() AT TIME ZONE s.timezone) AS atual) AS m
         WHERE s.id = _shop_id AND v_mes BETWEEN (m.atual - interval '24 months')::date AND m.atual::date) THEN
     RAISE EXCEPTION 'MES_FORA_DO_LIMITE' USING ERRCODE = '22023';
   END IF;
-$t$;
-BEGIN
-  v_novo := replace(replace(v_def, '(_shop_id uuid)', '(_shop_id uuid, _mes date DEFAULT NULL)'),
-    'date_trunc(''month'', statement_timestamp() AT TIME ZONE s.timezone)', 'date_trunc(''month'', coalesce(_mes::timestamp, statement_timestamp() AT TIME ZONE s.timezone))');
-  IF length(v_novo) - length(v_def) <> length(', _mes date DEFAULT NULL') + length('coalesce(_mes::timestamp, )') THEN
-    RAISE EXCEPTION 'brizu_financeiro_do_mes não é a esperada';
-  END IF;
-  IF length(v_novo) - length(replace(v_novo, v_ancora, '')) <> length(v_ancora) THEN
-    RAISE EXCEPTION 'brizu_financeiro_do_mes sem a leitura do fuso esperada';
-  END IF;
-  v_novo := replace(v_novo, v_ancora, v_ancora || v_limite);
-  DROP FUNCTION public.brizu_financeiro_do_mes(uuid);
-  EXECUTE v_novo;
-END;
-$mes$;
+$para$);
 COMMENT ON FUNCTION public.brizu_financeiro_do_mes(uuid, date) IS
   'Receitas, despesas, devoluções e total por categoria do mês de _mes (nulo = o corrente no relógio da loja; até 24 meses para trás). Só dona e sócia (brizu_dona_da_loja).';
 REVOKE ALL ON FUNCTION public.brizu_financeiro_do_mes(uuid, date) FROM PUBLIC, anon, authenticated, service_role;

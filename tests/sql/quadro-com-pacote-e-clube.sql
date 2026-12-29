@@ -56,9 +56,10 @@ BEGIN
   v_loja := pg_temp.id('loja'); v_b := pg_temp.id('loja_b');
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja, pg_temp.id('dona'), 'owner'), (v_loja, pg_temp.id('socia'), 'owner'), (v_loja, pg_temp.id('admin'), 'admin'),
     (v_loja, pg_temp.id('gerente'), 'manager'), (v_loja, pg_temp.id('recepcao'), 'reception'), (v_loja, pg_temp.id('profissional'), 'professional') ON CONFLICT DO NOTHING;
-  INSERT INTO public.clients (shop_id, name) VALUES (v_loja, 'Cliente Prova') RETURNING id INTO v_cli;
+  INSERT INTO public.clients (shop_id, name, phone) VALUES (v_loja, 'Cliente Prova', '11955550002') RETURNING id INTO v_cli;
   INSERT INTO ids VALUES ('cliente', v_cli);
-  INSERT INTO public.service_packages (shop_id, name, total_sessions, price_cents) VALUES (v_loja, 'Pacote Prova', 5, 30000) RETURNING id INTO v_pac;
+  INSERT INTO public.services (shop_id, name, price, duration_minutes, active) VALUES (v_loja, 'Corte Prova', 60, 30, true) RETURNING id INTO v;
+  INSERT INTO public.service_packages (shop_id, name, total_sessions, price_cents, service_ids) VALUES (v_loja, 'Pacote Prova', 5, 30000, ARRAY[v]) RETURNING id INTO v_pac;
   INSERT INTO ids VALUES ('pacote', v_pac), ('comanda', v_com);
 
   SET LOCAL session_replication_role = replica;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { useTextoAtrasado } from "@/hooks/use-texto-atrasado";
 import {
@@ -10,6 +10,8 @@ import { clientesAtendidos, filtrarPorNome } from "@/lib/clientes/clientes-atend
 
 type Lido = {
   loja: string;
+  /** o profissional da busca só entre atendidos */
+  de: string | undefined;
   /** o texto a que esta lista responde */
   termo: string;
   linhas: ClienteAchado[];
@@ -43,23 +45,23 @@ export function useBuscaDeClientes(
     setLido((atual) => (atual ? { ...atual, erro: false } : null));
   }, [aberto, shopId]);
 
-  const consultar = useMemo(() => {
-    if (!atendidosPor) return consultarClientes;
-    let atendidos: ReturnType<typeof clientesAtendidos> | null = null;
-    return async (_loja: string, texto: string) => {
-      atendidos ??= clientesAtendidos(atendidosPor);
-      return { data: filtrarPorNome(await atendidos, texto), error: null };
-    };
-    // abrir de novo e "Tentar de novo" leem de novo
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+  // abrir de novo e "Tentar de novo" leem de novo. Antes da busca, que roda no mesmo desenho e já usa a lista nova
+  const atendidos = useRef<ReturnType<typeof clientesAtendidos> | null>(null);
+  useEffect(() => {
+    atendidos.current = null;
   }, [atendidosPor, aberto, releitura]);
 
   useEffect(() => {
     if (!aberto || !shopId) return;
     let vivo = true;
     setLendo(true);
+    const consultar = async () => {
+      if (!atendidosPor) return consultarClientes(shopId, termoLido);
+      atendidos.current ??= clientesAtendidos(atendidosPor);
+      return { data: filtrarPorNome(await atendidos.current, termoLido), error: null };
+    };
     // falha de rede (promessa rejeitada) conta como leitura que falhou
-    Promise.resolve(consultar(shopId, termoLido))
+    consultar()
       .catch(() => ({ data: null, error: { message: "falha de rede" } }))
       .then(({ data, error }) => {
         if (!vivo) return;
@@ -67,6 +69,7 @@ export function useBuscaDeClientes(
         const linhas = (data ?? []) as unknown as ClienteAchado[];
         setLido({
           loja: shopId,
+          de: atendidosPor,
           termo: termoLido,
           linhas: linhas.slice(0, CLIENTES_NA_LISTA),
           mais: linhas.length > CLIENTES_NA_LISTA,
@@ -77,9 +80,9 @@ export function useBuscaDeClientes(
       vivo = false;
       setLendo(false);
     };
-  }, [aberto, shopId, termoLido, releitura, consultar]);
+  }, [aberto, shopId, termoLido, releitura, atendidosPor]);
 
-  const daLoja = lido && lido.loja === shopId ? lido : null;
+  const daLoja = lido && lido.loja === shopId && lido.de === atendidosPor ? lido : null;
   return {
     termo,
     setTermo,

@@ -3,7 +3,9 @@
 -- referência da receita automática (falta:<payment_intent>). Roda como
 -- supabase_admin para fazer SET SESSION AUTHORIZATION authenticator. Mutação
 -- conferida: sem o gatilho trg_brizu_referencia_externa_so_servidor, o passo da
--- dona falha. Tudo em transação desfeita no fim.
+-- dona falha. Desde a 20261124003562 a dona lança pela rotina brizu_lancar, e o INSERT direto não
+-- existe mais: aqui ele volta, só dentro da transação, para provar que o gatilho segura sozinho.
+-- Tudo em transação desfeita no fim.
 begin;
 create temp table r(passo text, ok boolean) on commit drop;
 grant all on r to authenticated;
@@ -21,6 +23,7 @@ begin
   perform set_config('prova.dono', v_dono::text, true);
   perform set_config('prova.cat', v_cat::text, true);
 end $$;
+grant insert on finance_entries to authenticated;
 
 select set_config('request.jwt.claims',
   json_build_object('sub', current_setting('prova.dono'), 'role', 'authenticated')::text, true);
@@ -30,11 +33,11 @@ do $$
 begin
   -- controle: a dona lança normalmente (sem referência)
   begin
-    insert into finance_entries (shop_id, category_id, kind, amount_cents, description, entry_date, created_by)
-    values (current_setting('prova.shop')::uuid, current_setting('prova.cat')::uuid, 'income', 1, 'normal', current_date, current_setting('prova.dono')::uuid);
-    insert into r values ('controle: dona lança sem referência', true);
+    insert into r values ('controle: dona lança pela rotina',
+      (public.brizu_lancar(current_setting('prova.shop')::uuid, 'income', 1, current_date - 1, 'pix', current_setting('prova.cat')::uuid,
+                           'normal', false, gen_random_uuid()) ->> 'ok')::boolean);
   exception when others then
-    insert into r values ('controle: dona lança sem referência', false);
+    insert into r values ('controle: dona lança pela rotina', false);
   end;
   -- a dona tenta forjar a referência
   begin

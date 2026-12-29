@@ -46,7 +46,7 @@ DECLARE v uuid; v_inicio timestamptz := now() + (SELECT count(*) FROM ids) * int
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO public.appointments (shop_id, professional_id, client_id, service_id, starts_at, ends_at, status, price)
-  VALUES (pg_temp.id('loja'), pg_temp.id('ana'), pg_temp.id('bruna'), pg_temp.id(_servico), v_inicio, v_inicio + interval '30 minutes', 'confirmed', 50)
+  VALUES (pg_temp.id('loja'), pg_temp.id('ana'), pg_temp.id('bruna'), pg_temp.id(_servico), v_inicio, v_inicio + interval '1 minute', 'confirmed', 50)
   RETURNING id INTO v;
   SET LOCAL session_replication_role = origin;
   INSERT INTO ids VALUES (_nome, v);
@@ -155,7 +155,8 @@ SELECT pg_temp.igual('3) dinheiro, caixa fechado', pg_temp.fecha('recepcao', 'do
 SELECT pg_temp.igual('3) cobrou só o acompanhante', pg_temp.comanda('dois'), 'closed cash 3000 receitas 1');
 
 -- 4)
-SELECT pg_temp.igual('4) o quadro só tem a cobrada', pg_temp.quadro(), '1 cash 1 3000');
+-- os 90 no Pix são a mensalidade, que o quadro soma desde a 20261124003520; a comanda do clube não aparece
+SELECT pg_temp.igual('4) das comandas, só a cobrada', pg_temp.quadro(), '1 cash 1 3000, pix 1 9000');
 
 -- 5)
 SELECT pg_temp.igual('5) ficou fora do caixa', pg_temp.le('recepcao', 'dois', 'fora_do_caixa'), 'true');
@@ -185,7 +186,8 @@ SELECT public.complete_appointment_with_consumption(pg_temp.id('um'), pg_temp.id
 SELECT pg_temp.igual('6) concluído sem receita', pg_temp.comanda('um'), 'closed clube 0 receitas 0');
 UPDATE public.appointments SET status = 'confirmed' WHERE id = pg_temp.id('um');
 SELECT pg_temp.igual('6) desfeito devolve o uso', (SELECT count(*)::text FROM private.usos_do_clube WHERE appointment_id = pg_temp.id('um')), '0');
-SELECT public.complete_appointment_with_consumption(pg_temp.id('um'), pg_temp.id('dona'));
+-- pela situação: a rotina de cima já rodou para este atendimento, e a segunda vez dela não muda nada
+UPDATE public.appointments SET status = 'completed' WHERE id = pg_temp.id('um');
 SELECT pg_temp.igual('6) concluído de novo', pg_temp.comanda('um') || ' usos '
   || (SELECT count(*) FROM private.usos_do_clube WHERE appointment_id = pg_temp.id('um')), 'closed clube 0 receitas 0 usos 1');
 

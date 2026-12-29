@@ -1475,7 +1475,7 @@ select case when abertas = 5 and internas = 0 and soltas = 0
 --      perdeu o devolvido, ou se alguém fora da conta logada o lê. Tudo certo = uma linha "ok".
 select case when p.prosrc ~ 'clube_periodo_id' and p.prosrc ~ 'client_package_id' and p.prosrc ~ 'devolvido_cents'
               and not has_function_privilege('anon', p.oid, 'EXECUTE')
-            then 'ok: quadro com pacote e clube' else ('BLOQUEADOR 003520: brizu_financeiro_pagamentos não é a esperada')::int::text end as resultado
+            then 'ok: quadro com pacote e clube' else ('BLOQUEADOR 003520: ' || p.proname || ' não é a esperada')::int::text end as resultado
   from pg_proc p where p.oid = 'public.brizu_financeiro_pagamentos(uuid,timestamptz,timestamptz)'::regprocedure;
 
 -- 109) TRAVA: o teste grátis é um só por responsável (20261124003340). Dá ERRO e mostra o que falta: gatilho, segredo que

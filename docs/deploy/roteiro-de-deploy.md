@@ -2664,7 +2664,8 @@ se pagou uma despesa. A tela passa a mostrar também os meses anteriores.
 - **Depois da 003556:** o passo 292 do pós-voo tem de dar "ok". **Depois da 003562:** esta consulta tem de dar `f`:
   `select has_any_column_privilege('authenticated', 'public.finance_entries', 'INSERT, UPDATE');`
 - **ACL do corte:** muda (cinco rotinas da conta logada, três só do banco e uma assinatura nova). Regere na Etapa 4.
-- **Voltar atrás:** na janela, com o app parado: o desfazer da 003562, o da 003556 e o app anterior, ANTES do da 003539 e do da 003162. Os lançamentos
+- **Voltar atrás:** na janela, com o app parado: o desfazer da 003562, o da 003556 e o app anterior, ANTES do da 003539 e do da 003162. Não desfaça só a
+  003562: ela devolve a gravação direta também ao super_admin, como era antes. Os lançamentos
   ficam. Se alguém já corrigiu, cancelou ou lançou pelo caixa, as colunas do histórico e a ligação com a sangria também ficam.
 
 ### 1.259 Pacote e clube em "Total por forma de pagamento" (migração 003520)
@@ -2677,8 +2678,8 @@ do Financeiro dizem o que cada total deixa de fora. Só leitura: nenhum dinheiro
 - **Tela antiga aberta:** soma o total novo, mas continua escrevendo só o número de comandas, até recarregar.
 - **O total sobe** para quem vende pacote ou clube. Avise a dona: são vendas que já estavam em Entradas e saídas.
 - **Depois:** o passo 259 do pós-voo tem de dar "ok". **ACL do corte:** não muda.
-- **Voltar atrás:** na janela, com o app parado: `docs/deploy/rollback/20261124003520-desfaz-quadro-com-pacote-e-clube.sql`, ANTES do
-  da 003494 e do da 003486.
+- **Voltar atrás:** na janela, com o app parado: `docs/deploy/rollback/20261124003520-desfaz-quadro-com-pacote-e-clube.sql`, DEPOIS do
+  da 003560 e ANTES do da 003494 e do da 003486.
 
 ### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)
 
