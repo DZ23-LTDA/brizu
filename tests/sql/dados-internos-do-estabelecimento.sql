@@ -73,6 +73,8 @@ SELECT public.brizu_suporte_ligar(id, pg_temp.id('suporte_s')) IS NOT NULL AS li
 -- A DECISÃO de cada coluna de shops. Coluna nova: se uma tela a lê pela sessão, a migração dela dá GRANT SELECT (coluna) e o nome
 -- entra em "abertas"; se não lê, entra em "fechadas". Dado fiscal, de cobrança, de prova de posse ou de controle é "fechadas".
 CREATE TEMP TABLE abertas ON COMMIT DROP AS SELECT unnest(ARRAY[
+  -- 003475: se a recepção vende pacote; regra de trabalho da própria equipe
+  'recepcao_vende_pacote',
   'id', 'owner_id', 'name', 'slug', 'phone', 'plan', 'plan_status', 'logo_url', 'primary_color', 'address', 'created_at',
   'updated_at', 'cover_url', 'city', 'state', 'zip', 'instagram_url', 'facebook_url', 'tiktok_url', 'website_url',
   'business_hours', 'branding', 'public_domain', 'onboarding_completed_at', 'automations', 'latitude', 'longitude',
