@@ -49,6 +49,7 @@ vi.mock("@/lib/email/send.server", () => ({
 vi.mock("@/lib/infra/push.server", () => ({ sendPushToUser: m.push }));
 vi.mock("@/lib/atendimento/evolution.server", () => ({ sendText: m.sendText }));
 vi.mock("@/lib/config/ambiente.server", () => ({
+  ehProducao: () => false,
   lerAmbiente: (nome: string) =>
     ({
       OTP_HMAC_SECRET: "segredo-de-teste-com-32-caracteres",
