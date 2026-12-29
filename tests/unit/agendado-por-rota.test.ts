@@ -43,6 +43,11 @@ vi.mock("@/lib/infra/rate-limit.server", () => ({
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: { rpc: mocks.rpc, from: mocks.from, auth: { getUser: mocks.getUser } },
 }));
+// a recusa da sessão de suporte é provada em rotas-recusam-suporte
+vi.mock("@/lib/conta/sessao-do-bearer.server", () => ({
+  sessaoDoBearer: async () => "livre",
+  recusaDoSuporte: () => new Response(null, { status: 403 }),
+}));
 
 await import("@/routes/api/public/booking");
 

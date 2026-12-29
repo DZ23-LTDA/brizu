@@ -19,6 +19,7 @@ import { belongsToVertical } from "@/lib/marketplace/verticals";
 import { origemDoSite } from "@/lib/config/publico";
 import { DECLARACAO_DO_RESPONSAVEL } from "@/lib/atendimento/declaracao-do-responsavel";
 import { CABECALHO_DA_PROVA, provaDoCabecalho } from "@/lib/atendimento/prova-do-numero";
+import { recusaDoSuporte, sessaoDoBearer } from "@/lib/conta/sessao-do-bearer.server";
 
 const Body = z.object({
   shop_id: z.string().uuid(),
@@ -139,6 +140,18 @@ export const Route = createFileRoute("/api/public/booking")({
               status: 503,
               headers: json(new Headers()),
             });
+          }
+          if (contaLogada) {
+            const sessao = await sessaoDoBearer(bearer.trim());
+            if (sessao === "suporte") return recusaDoSuporte();
+            if (sessao === "indisponivel") {
+              return new Response(JSON.stringify({ ok: false, code: "TRY_AGAIN" }), {
+                status: 503,
+                headers: json(new Headers()),
+              });
+            }
+            // sessão encerrada vale como token inválido: segue como convidado
+            if (sessao === "encerrada") contaLogada = undefined;
           }
         }
         const tentativas = await (contaLogada

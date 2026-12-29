@@ -435,6 +435,10 @@ export function StepClientInfo({
           setFocarDeclaracao((n) => n + 1);
           return;
         }
+        if (booked?.code === "SUPORTE_NAO_PODE") {
+          toast.error("O acesso de suporte só permite ver: quem agenda é a própria pessoa.");
+          return;
+        }
         if (booked?.code === "TRY_AGAIN") {
           toast.error("Não foi possível concluir agora. Tente de novo em instantes.");
           return;
