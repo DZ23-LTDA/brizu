@@ -76,6 +76,43 @@ describe("data de volta no atendimento", () => {
     });
   });
 
+  it("marcar retorno abre o agendamento no dia gravado, não no que está sendo digitado", async () => {
+    rpc.mockImplementation(() => responder(RETORNO));
+    const onMarcar = vi.fn();
+    mostrar(
+      <RetornoSugerido appointmentId="a1" status="completed" descricao="Ana" onMarcar={onMarcar} />,
+    );
+    fireEvent.click(screen.getByRole("button"));
+    const marcar = await screen.findByRole("button", {
+      name: "Marcar retorno em 16/01/2027",
+    });
+    fireEvent.change(screen.getByLabelText("Voltar em"), { target: { value: "2027-01-10" } });
+    fireEvent.click(marcar);
+    expect(onMarcar).toHaveBeenCalledExactlyOnceWith("2027-01-16");
+  });
+
+  it("não oferece marcar sem data, com a data já passada, nem onde a tela não marca", async () => {
+    for (const [volta, onMarcar] of [
+      [null, vi.fn()],
+      ["2026-12-27", vi.fn()],
+      ["2027-01-16", undefined],
+    ] as const) {
+      rpc.mockImplementation(() => responder({ ...RETORNO, data: volta }));
+      mostrar(
+        <RetornoSugerido
+          appointmentId="a1"
+          status="completed"
+          descricao="Ana"
+          onMarcar={onMarcar}
+        />,
+      );
+      fireEvent.click(screen.getByRole("button"));
+      await screen.findByText(/Volta sugerida|Sem data/);
+      expect(screen.queryByRole("button", { name: /Marcar retorno/ })).toBeNull();
+      cleanup();
+    }
+  });
+
   it("tirar manda a data vazia", async () => {
     rpc.mockImplementation(() => responder(RETORNO));
     await abrir();

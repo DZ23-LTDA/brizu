@@ -24,7 +24,7 @@ const ATENDIMENTO = {
   price: 80,
   professional_id: "prof-1",
   professional: { name: "Bia" },
-  service: { name: "Corte" },
+  service: { id: "svc-1", name: "Corte" },
   client: { id: "cli-1", name: "Ana", phone: "11999999999" },
 };
 const BLOQUEIO = {
@@ -155,6 +155,12 @@ vi.mock("@/components/agenda/faltas-sem-registro", () => ({
 vi.mock("@/components/agenda/historico-do-atendimento", () => ({
   HistoricoDoAtendimento: (p: Props) => {
     mocks.props.historico = p;
+    return null;
+  },
+}));
+vi.mock("@/components/agenda/retorno-sugerido", () => ({
+  RetornoSugerido: (p: Props) => {
+    mocks.props.retorno = p;
     return null;
   },
 }));
@@ -292,6 +298,23 @@ describe("Agenda de uma loja de Manaus, às 23:30 de lá", () => {
     );
     const pedido = mocks.rpc.mock.calls.find((c) => c[0] === "brizu_mover_atendimento")![1];
     expect(Object.values(pedido as object)).toContain("2026-12-24T21:00:00.000Z");
+  });
+
+  it("marcar retorno abre o dia de volta com o mesmo cliente, serviço, profissional e hora de lá", async () => {
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    fireEvent.click(await screen.findByRole("button", { name: "abrir Ana" }));
+    await screen.findByRole("dialog", { name: "Detalhes do atendimento" });
+    act(() => (mocks.props.retorno.onMarcar as (dia: string) => void)("2027-01-16"));
+    expect(mocks.props.novo).toMatchObject({
+      open: true,
+      date: "2027-01-16",
+      professionalId: "prof-1",
+      startTime: "16:00",
+      retorno: { loja: "loja-m", cliente: { id: "cli-1", name: "Ana" }, servicoId: "svc-1" },
+    });
+    expect(campoData().value).toBe("2027-01-16");
+    expect(screen.queryByRole("dialog", { name: "Detalhes do atendimento" })).toBeNull();
   });
 
   it("Semana e Mês leem o período de Manaus", async () => {

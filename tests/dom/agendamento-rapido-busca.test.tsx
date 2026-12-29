@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Agendamento rápido: loja com muitos clientes. Antes, o seletor trazia os 200
@@ -298,6 +298,67 @@ const dialogoFechado = (
     onCreated={() => {}}
   />
 );
+
+// 3423: o "Marcar retorno" de um atendimento concluído
+it("aberto pelo retorno: vem com o cliente e o serviço, só nesta abertura e neste estabelecimento", async () => {
+  mocks.reservar.mockResolvedValue({ ok: false, appointment_id: null, error: "forbidden" });
+  const retorno = {
+    loja: "loja-a",
+    cliente: { id: "cli-joao", name: "João Último" },
+    servicoId: "svc-1",
+  };
+  const tela = (muda: Partial<ComponentProps<typeof QuickBookingDialog>> = {}) => (
+    <QuickBookingDialog
+      fuso="America/Sao_Paulo"
+      open
+      onOpenChange={() => {}}
+      shopId="loja-a"
+      date="2031-11-10"
+      professionalId="prof-1"
+      startTime="10:00"
+      onCreated={() => {}}
+      retorno={retorno}
+      {...muda}
+    />
+  );
+  const joao = () => screen.queryByText("João Último", { selector: "strong" });
+  const salvar = async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await passar();
+    await passar();
+  };
+  const r = render(tela());
+  await passar();
+  await salvar();
+  expect(mocks.reservar.mock.lastCall![0].data).toMatchObject({
+    client_id: "cli-joao",
+    service_id: "svc-1",
+    starts_at: "2031-11-10T13:00:00.000Z",
+  });
+  // quem troca o cliente fica com o que escolheu, também ao mudar o dia
+  fireEvent.click(opcoes()[0]!);
+  await passar();
+  r.rerender(tela({ date: "2031-11-11" }));
+  await salvar();
+  expect(mocks.reservar.mock.lastCall![0].data).toMatchObject({ client_id: "cli-001" });
+
+  // fechou sem salvar: um agendamento comum não herda ninguém
+  r.rerender(tela({ open: false }));
+  r.rerender(tela({ retorno: undefined }));
+  await passar();
+  expect(screen.queryByText("Cliente 001", { selector: "strong" })).toBeNull();
+  mocks.reservar.mockClear();
+  await salvar();
+  expect(mocks.reservar).not.toHaveBeenCalled();
+
+  // em outro estabelecimento, o cliente de lá não entra
+  r.rerender(tela({ shopId: "loja-b" }));
+  await passar();
+  expect(joao()).toBeNull();
+  r.rerender(tela());
+  await passar();
+  expect(joao()).toBeTruthy();
+});
 
 // F4: o "Agendar" do alerta humano chega com o telefone do WhatsApp (com o 55)
 describe("agendamento rápido aberto com o telefone do alerta", () => {

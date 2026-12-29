@@ -227,7 +227,7 @@ type Row = {
   atendido_nome?: string | null;
   atendido_declaracao_em?: string | null;
   professional: { name: string } | null;
-  service: { name: string } | null;
+  service: { id?: string; name: string } | null;
   client: {
     id?: string;
     name: string;
@@ -412,6 +412,8 @@ function AgendaPage() {
     telefone?: string;
     /** aberto pelo "Encaixar" da Lista do dia */
     encaixe?: boolean;
+    /** só pelo "Marcar retorno" */
+    retorno?: { loja: string; cliente: { id: string; name: string }; servicoId: string };
   }>({
     profId: "",
     time: "09:00",
@@ -510,6 +512,25 @@ function AgendaPage() {
     const hh = String(Math.floor(minutos / 60)).padStart(2, "0");
     const mm = String(minutos % 60).padStart(2, "0");
     setBookingSlot({ profId: prof, time: `${hh}:${mm}`, telefone });
+    setBookingOpen(true);
+  }
+
+  /** Volta do cliente (3484): o agendamento abre no dia sugerido, com o mesmo cliente, serviço, profissional e hora. */
+  function marcarRetorno(a: Row, dia: string) {
+    if (!shop?.id || !a.client?.id || !a.service?.id) return;
+    setSelectedAppointmentId(null);
+    setDate(dia);
+    setView((v) => (v === "day" || v === "lista" ? v : celular ? "lista" : "day"));
+    setBookingSlot({
+      // quem saiu da equipe não entra: a pessoa escolhe outro
+      profId: professionals.find((p) => p.id === a.professional_id)?.id ?? "",
+      time: formatTimeBR(a.starts_at, fuso),
+      retorno: {
+        loja: shop.id,
+        cliente: { id: a.client.id, name: a.client.name },
+        servicoId: a.service.id,
+      },
+    });
     setBookingOpen(true);
   }
 
@@ -1226,6 +1247,11 @@ function AgendaPage() {
         }}
         onIncerto={() => void loadRef.current()}
         onChegou={registrarChegada}
+        onMarcarRetorno={
+          selectedAppointment.client?.id && selectedAppointment.service?.id
+            ? (dia) => marcarRetorno(selectedAppointment, dia)
+            : undefined
+        }
         lojaId={shop?.id}
       />
       {selectedAppointment.client?.observacao && (
@@ -1826,6 +1852,7 @@ function AgendaPage() {
         onOpenChange={setBookingOpen}
         telefoneInicial={bookingSlot.telefone ?? null}
         encaixe={bookingSlot.encaixe}
+        retorno={bookingSlot.retorno}
         shopId={shop?.id}
         date={diaExibido}
         professionalId={bookingSlot.profId || null}
@@ -1921,6 +1948,7 @@ function ApptCard({
   onRemarcado,
   onIncerto,
   onChegou,
+  onMarcarRetorno,
   lojaId,
   fuso,
 }: {
@@ -1945,6 +1973,8 @@ function ApptCard({
   onIncerto?: () => void;
   /** Só no detalhe: o "Chegou" da equipe (o mesmo caminho do Hoje). */
   onChegou?: (id: string) => void | Promise<void>;
+  /** Só no detalhe: liga o "Marcar retorno" (abre o agendamento no dia de volta). */
+  onMarcarRetorno?: (dia: string) => void;
   lojaId?: string;
 }) {
   const descricao = `${a.client?.name ?? "Cliente"} às ${formatTimeBR(a.starts_at, fuso)}${
@@ -1984,6 +2014,7 @@ function ApptCard({
               appointmentId={a.id}
               status={a.status}
               descricao={descricao}
+              onMarcar={onMarcarRetorno}
             />
           ) : null}
           {mostrarPagamento ? (

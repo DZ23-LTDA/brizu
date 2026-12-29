@@ -37,11 +37,14 @@ export function RetornoSugerido({
   appointmentId,
   status,
   descricao,
+  onMarcar,
 }: {
   appointmentId: string;
   status: string;
   /** "Ana às 10:00": para o nome acessível do botão */
   descricao: string;
+  /** Quem marca para o cliente: abre o agendamento no dia de volta. Sem isto, só a data. */
+  onMarcar?: (dia: string) => void;
 }) {
   const [aberto, setAberto] = useState(false);
   const idDoPainel = useId();
@@ -59,13 +62,19 @@ export function RetornoSugerido({
         Retorno sugerido
       </button>
       <div id={idDoPainel} hidden={!aberto}>
-        {aberto ? <Ajuste appointmentId={appointmentId} /> : null}
+        {aberto ? <Ajuste appointmentId={appointmentId} onMarcar={onMarcar} /> : null}
       </div>
     </div>
   );
 }
 
-function Ajuste({ appointmentId }: { appointmentId: string }) {
+function Ajuste({
+  appointmentId,
+  onMarcar,
+}: {
+  appointmentId: string;
+  onMarcar?: (dia: string) => void;
+}) {
   const cliente = useQueryClient();
   const chave = ["retorno-do-atendimento", appointmentId];
   const { data, isError, isFetching, refetch } = useQuery({
@@ -106,11 +115,23 @@ function Ajuste({ appointmentId }: { appointmentId: string }) {
   const amanha = somarDias(data.hoje, 1);
   const escolhido = dia ?? data.data ?? "";
   const valido = escolhido >= amanha && escolhido <= data.ate;
+  // a data gravada, não a que está sendo digitada; a de hoje para trás já passou
+  const diaDeVolta = data.data && data.data >= amanha ? data.data : null;
   return (
     <div className="space-y-3 rounded-md border p-3 text-sm">
       <p role="status">
         {resumo(data)} {SITUACAO[data.situacao] ?? ""}
       </p>
+      {onMarcar && diaDeVolta ? (
+        <Button
+          type="button"
+          className="min-h-11"
+          disabled={salvar.isPending}
+          onClick={() => onMarcar(diaDeVolta)}
+        >
+          Marcar retorno em {dataBR(diaDeVolta)}
+        </Button>
+      ) : null}
       {data.pode_mudar ? (
         <form
           className="flex flex-wrap items-end gap-2"

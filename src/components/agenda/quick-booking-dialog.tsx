@@ -93,6 +93,7 @@ export function QuickBookingDialog({
   professionals,
   onProfessionalChange,
   telefoneInicial,
+  retorno,
   fuso,
   encaixe = false,
   onDateChange,
@@ -112,6 +113,8 @@ export function QuickBookingDialog({
   onProfessionalChange?: (id: string) => void;
   /** Aberto a partir de um alerta humano: já procura o telefone e, sem ficha, oferece cadastrar. */
   telefoneInicial?: string | null;
+  /** Aberto pelo "Marcar retorno": já vem com o cliente e o serviço do atendimento. Só vale na `loja` de onde saiu. */
+  retorno?: { loja: string; cliente: ClientLite; servicoId: string };
   /** Fuso da loja (shops.timezone): o horário digitado é o do relógio dela. */
   fuso: string;
   /** Aberto pelo "Encaixar": o diálogo é o mesmo, com o nome que a pessoa tocou. */
@@ -173,6 +176,17 @@ export function QuickBookingDialog({
     setNewClientPhone("");
     setJaExiste(null);
   }, [open, shopId]);
+  // uma vez por abertura: quem trocar o cliente ou o serviço fica com o que escolheu. Fechar esquece os dois, para a
+  // próxima abertura não marcar para quem ficou daqui
+  useEffect(() => {
+    if (!open || !retorno || retorno.loja !== shopId) return;
+    setEscolha({ id: retorno.cliente.id, name: retorno.cliente.name, loja: retorno.loja });
+    setServiceId(retorno.servicoId);
+    return () => {
+      setEscolha(null);
+      setServiceId("");
+    };
+  }, [open, shopId, retorno]);
   const [packages, setPackages] = useState<PackageOption[]>([]);
   const [usePackageId, setUsePackageId] = useState<string>("");
 
