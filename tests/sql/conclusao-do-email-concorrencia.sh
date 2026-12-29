@@ -78,7 +78,7 @@ troca() { echo "update auth.users set email = '$NOVO', encrypted_password = 'da-
 limpar >/dev/null
 $DB <<SQL
 insert into auth.users (id, email, email_confirmed_at, encrypted_password) values ('$CONTA', 'wa_3572conc@dz23.local', now(), 'dela');
-insert into private.brizu_pedidos_do_numero (user_id, acao, aparelho_hash, libera_em, liberacao_ate) values ('$CONTA', 'email', 'h', now(), now() + interval '5 minutes');
+insert into private.brizu_pedidos_do_numero (user_id, acao, aparelho_hash, liberacao_ate) values ('$CONTA', 'email', 'h', now() + interval '5 minutes');
 SQL
 SEGREDO=$($DB -c "select public.brizu_liberar_primeiro_email('$CONTA', '$NOVO')")
 corrida "primeiro e-mail" "set session authorization supabase_auth_admin; $(troca "$SEGREDO"); reset session authorization"

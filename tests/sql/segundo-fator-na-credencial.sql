@@ -394,7 +394,7 @@ BEGIN
   IF _caso = 'primeiro e-mail' THEN
     v_conta := gen_random_uuid();
     INSERT INTO auth.users (id, email, email_confirmed_at, encrypted_password) VALUES (v_conta, 'wa_c3572' || _rotulo || '@dz23.local', now(), 'dela');
-    INSERT INTO private.brizu_pedidos_do_numero (user_id, acao, aparelho_hash, libera_em, liberacao_ate) VALUES (v_conta, 'email', 'h', now(), now() + interval '5 minutes');
+    INSERT INTO private.brizu_pedidos_do_numero (user_id, acao, aparelho_hash, liberacao_ate) VALUES (v_conta, 'email', 'h', now() + interval '5 minutes');
     v_seg := public.brizu_liberar_primeiro_email(v_conta, v_novo);
     PERFORM pg_temp.quer(_rotulo || ': conclui', pg_temp.email(v_conta, v_novo, v_seg), 'passou');
   ELSE

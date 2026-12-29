@@ -268,7 +268,7 @@ BEGIN
   SELECT string_agg(p.oid::regprocedure::text, ', ' ORDER BY p.proname) INTO v_t
     FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname IN ('public', 'private') AND p.prosrc LIKE '%brizu_venda_online_liberada%';
-  PERFORM pg_temp.confere(v_t LIKE 'book_appointment_guest_com_reserva(%' AND v_t NOT LIKE '%), %', 'quem consulta a venda liberada: ' || coalesce(v_t, 'ninguém'));
+  PERFORM pg_temp.confere(v_t = 'private.brizu_cobranca_da_reserva(uuid,numeric)', 'quem consulta a venda liberada: ' || coalesce(v_t, 'ninguém'));
   SELECT string_agg(p.proname, ',' ORDER BY p.proname) INTO v_t
     FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname IN ('public', 'private') AND p.prosrc LIKE '%brizu_termos_prazo%';
