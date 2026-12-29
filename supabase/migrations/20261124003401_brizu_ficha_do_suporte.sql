@@ -257,23 +257,27 @@ AS $$
 $$;
 
 -- só a troca do trecho, na definição em vigor
-CREATE OR REPLACE FUNCTION pg_temp.trocar(_de text, _para text) RETURNS void
+CREATE OR REPLACE FUNCTION pg_temp.trocar(_funcao regprocedure, _de text, _para text) RETURNS void
 LANGUAGE plpgsql AS $$
 DECLARE
-  v_def text := pg_get_functiondef('public.exportar_dados_do_titular(uuid,text,text)'::regprocedure);
+  v_def text := pg_get_functiondef(_funcao);
 BEGIN
   IF (length(v_def) - length(replace(v_def, _de, ''))) / length(_de) <> 1 THEN
-    RAISE EXCEPTION '3401: trecho não encontrado uma única vez na exportação: %', _de;
+    RAISE EXCEPTION '3401: trecho não encontrado uma única vez em %', _funcao;
   END IF;
   EXECUTE replace(v_def, _de, _para);
 END $$;
-SELECT pg_temp.trocar('/* [encaixe:secao] */',
+SELECT pg_temp.trocar(
+  'public.exportar_dados_do_titular(uuid,text,text)',
+  '/* [encaixe:secao] */',
   'v_oito := v_oito || private.brizu_exportar_fichas_abertas(_user_id);
   /* [encaixe:secao] */');
-SELECT pg_temp.trocar('/* [encaixe:explicacao] */',
+SELECT pg_temp.trocar(
+  'public.exportar_dados_do_titular(uuid,text,text)',
+  '/* [encaixe:explicacao] */',
   ', ''fichas_abertas_pelo_suporte'', ''Quando a equipe do Brizu abriu a ficha do seu estabelecimento para atender você, e por quê.''
         /* [encaixe:explicacao] */');
-DROP FUNCTION pg_temp.trocar(text, text);
+DROP FUNCTION pg_temp.trocar(regprocedure, text, text);
 
 REVOKE ALL ON FUNCTION
   private.brizu_suporte_vale_ate(uuid, uuid), private.brizu_suporte_exigir_papel(uuid), private.brizu_fichas_abertas(uuid),
