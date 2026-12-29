@@ -123,6 +123,39 @@ describe("duplicadas", () => {
     expect(await ler("shops")).toEqual([deOutraConta]);
   });
 
+  it("ATAQUE: nome com curinga (% _) não casa nem sobrescreve outro estabelecimento", async () => {
+    // um estabelecimento ainda sem dono, que poderia ser sobrescrito se a busca casasse errado
+    const semDono = {
+      ...deOutraConta,
+      id: "loja-aberta",
+      owner_id: null,
+      claim_status: "imported",
+      import_id: null,
+    };
+    banco([semDono]);
+    // o arquivo traz nomes com os curingas do PostgREST; com .ilike eles casariam "Salão Prova"
+    const ataque = {
+      rows: [
+        { nome: "Salão %", cidade: "Recife", uf: "PE", link: "https://x.example/a" },
+        { nome: "Sal_o Prova", cidade: "Recife", uf: "PE", link: "https://x.example/b" },
+        { nome: "Sal*o Prova", cidade: "Recife", uf: "PE", link: "https://x.example/c" },
+      ],
+      mapping: { nome: "name", cidade: "city", uf: "state", link: "source_url" },
+    };
+    const r = (await importar({ ...ataque })) as { created: number; ignored: number };
+    // os três são nomes NOVOS (% _ * são literais, não curinga): nenhum sobrescreve o existente
+    expect(r.created).toBe(3);
+    const lojas = await ler("shops");
+    const prova = lojas.find((l) => l.id === "loja-aberta");
+    expect(prova).toEqual(semDono); // intacto: contato, link e situação não mudaram
+    expect(lojas.map((l) => l.name).sort()).toEqual([
+      "Sal*o Prova",
+      "Sal_o Prova",
+      "Salão %",
+      "Salão Prova",
+    ]);
+  });
+
   it("busca de duplicada que falhou não vira estabelecimento novo", async () => {
     banco([{ ...deOutraConta }], { erros: { "shops.select": { message: "caiu" } } });
     await expect(chamar(imp.previewMarketplaceImport, arquivo)).rejects.toThrow(

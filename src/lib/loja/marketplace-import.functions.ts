@@ -484,16 +484,31 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
           if (hit) existing = hit as unknown as ExistingShop;
         }
         if (!existing) {
-          const { data: hit, error } = await supabaseAdmin
-            .from("shops")
-            .select("id, claim_status")
-            .ilike("name", r.name)
-            .eq("city", r.city)
-            .eq("state", r.state ?? "")
-            .limit(1)
-            .maybeSingle();
-          if (error) throw new Error(`busca de duplicada: ${error.message}`);
-          if (hit) existing = hit as unknown as ExistingShop;
+          // o nome vem do arquivo importado. Num filtro .ilike/.like os caracteres % _ *
+          // do PostgREST virariam curinga (o * vira % antes do SQL, então nem escapar
+          // resolve) e casariam OUTRO estabelecimento, que a importação sobrescreveria.
+          // Buscamos os candidatos da cidade/estado por IGUALDADE e comparamos o nome
+          // normalizado em memória, página a página para não perder a duplicada numa
+          // cidade com muitos estabelecimentos.
+          const alvo = r.name.trim().normalize("NFC").toLowerCase();
+          const TAMANHO = 1000;
+          for (let de = 0; !existing; de += TAMANHO) {
+            const { data: pagina, error } = await supabaseAdmin
+              .from("shops")
+              .select("id, claim_status, name")
+              .eq("city", r.city)
+              .eq("state", r.state ?? "")
+              .order("id")
+              .range(de, de + TAMANHO - 1);
+            if (error) throw new Error(`busca de duplicada: ${error.message}`);
+            const linhas = pagina ?? [];
+            const hit = linhas.find(
+              (s) =>
+                typeof s.name === "string" && s.name.trim().normalize("NFC").toLowerCase() === alvo,
+            );
+            if (hit) existing = { id: hit.id, claim_status: hit.claim_status } as ExistingShop;
+            if (linhas.length < TAMANHO) break;
+          }
         }
 
         if (existing) {

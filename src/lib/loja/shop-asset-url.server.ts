@@ -1,3 +1,4 @@
+import { valorEntreAspas } from "@/lib/comum/busca-segura";
 import { logger } from "@/lib/infra/logger";
 import { createOptimizedSignedImageUrlMap } from "@/lib/media/storage-image-delivery";
 /**
@@ -68,10 +69,11 @@ async function filterPubliclyAuthorizedPaths(paths: string[]): Promise<string[]>
       .select("id, slug, logo_url, cover_url")
       .eq("marketplace_visible", true)
       .or(
-        // Match exato em logo_url OU cover_url
+        // Match exato em logo_url OU cover_url. valorEntreAspas escapa " e \ com
+        // barra invertida (a regra do PostgREST); dobrar a aspa não a neutraliza.
         [
-          `logo_url.in.(${paths.map((p) => `"${p.replace(/"/g, '""')}"`).join(",")})`,
-          `cover_url.in.(${paths.map((p) => `"${p.replace(/"/g, '""')}"`).join(",")})`,
+          `logo_url.in.(${paths.map((p) => valorEntreAspas(p)).join(",")})`,
+          `cover_url.in.(${paths.map((p) => valorEntreAspas(p)).join(",")})`,
         ].join(","),
       );
     if (error) {
