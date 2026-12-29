@@ -5943,6 +5943,15 @@ O que a troca faz com cada data e hora do banco:
 - **Depois da migração:** o passo 315 do `pos-voo-migracoes.sql` responde "ok". A ACL da função não muda.
 - **Voltar atrás:** o app primeiro; depois `docs/deploy/rollback/20261124003585-desfaz-socia-le-o-dado-fiscal.sql`.
 
+### 1.318 Artigo do blog só pelo servidor (migração 003586)
+
+- **O que muda:** a sessão da plataforma deixa de criar e editar artigo direto no banco: o app confere as imagens (capa, de
+  compartilhar e do texto) e publica pela função do banco. Apagar continua igual. Nenhum dado muda.
+- **Antes:** o passo 318 do `pre-voo-migracoes.sql` conta os artigos com imagem de outro endereço; eles continuam como estão.
+- **Ordem:** migração e app juntos. Com o app antigo e o banco novo, criar e editar pela tela falha.
+- **Depois da migração:** o passo 318 do `pos-voo-migracoes.sql` responde "ok". Não muda a ACL das funções.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003586-desfaz-blog-so-pelo-servidor.sql`. Reabre a gravação direta.
+
 ### 1.180 Arquivo que o cliente manda pelo WhatsApp: busca pelo servidor (sem migração)
 
 - O servidor busca foto, figurinha, vídeo e PDF na hora, como já fazia com o áudio, e não guarda nada. Tira a localização da

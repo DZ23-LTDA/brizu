@@ -3662,3 +3662,16 @@ select case when gatilhos = 2 and abertas = 0 and provas
            (select count(*) from auth.users where email_change_sent_at is null or email_change_sent_at not in ('2100-01-01 00:00:00+00', '2100-01-02 00:00:00+00')) as abertas,
            coalesce(pg_get_functiondef(to_regprocedure('private.brizu_cadastro_provas_retroativas()')) like '%brizu_troca_de_email_fechada%', false) as provas
   ) passo307;
+
+-- 318) TRAVA: artigo do blog só pelo servidor (20261124003586, roteiro item 1.318). Dá ERRO se a sessão ainda cria ou
+--      edita em blog_posts. SOMENTE LEITURA.
+do $$
+begin
+  if has_table_privilege('authenticated', 'public.blog_posts', 'INSERT')
+     or has_any_column_privilege('authenticated', 'public.blog_posts', 'UPDATE')
+     or has_table_privilege('anon', 'public.blog_posts', 'INSERT')
+     or has_any_column_privilege('anon', 'public.blog_posts', 'UPDATE') then
+    raise exception 'BLOQUEADOR: a sessão ainda cria ou edita artigo do blog direto (20261124003586)';
+  end if;
+  raise notice 'ok: artigo do blog só pelo servidor';
+end $$;

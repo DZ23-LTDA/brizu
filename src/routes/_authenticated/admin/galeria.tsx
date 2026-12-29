@@ -492,6 +492,8 @@ function SortablePhoto({ photo, onRemove }: { photo: Photo; onRemove: () => void
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: photo.id,
   });
+  // o endereço que falhou, e não a foto: um endereço novo é tentado
+  const [quebrada, setQuebrada] = useState<string | null>(null);
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
@@ -499,16 +501,17 @@ function SortablePhoto({ photo, onRemove }: { photo: Photo; onRemove: () => void
   };
   return (
     <Card ref={setNodeRef} style={style} className="overflow-hidden group relative">
-      {photo.resolvedUrl ? (
+      {photo.resolvedUrl && photo.resolvedUrl !== quebrada ? (
         <img
           src={photo.resolvedUrl}
           alt={photo.caption ?? ""}
+          onError={() => setQuebrada(photo.resolvedUrl)}
           className="w-full aspect-square object-cover"
           loading="lazy"
         />
       ) : (
         <p className="flex aspect-square w-full items-center justify-center bg-muted p-3 text-center text-xs text-muted-foreground">
-          {photo.storage_path
+          {photo.storage_path || photo.resolvedUrl
             ? "Não foi possível carregar esta foto agora. Recarregue a página."
             : "Era um link de outro site e não aparece para ninguém. Remova e envie o arquivo."}
         </p>

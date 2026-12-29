@@ -319,8 +319,8 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
       seo_description: (json.seo_description ?? json.excerpt ?? "").slice(0, 180),
       reading_minutes: Math.max(1, Math.min(20, json.reading_minutes ?? 5)),
       author_name: "Sofia IA",
-      status: "published",
-      published_at: new Date().toISOString(),
+      // texto de IA nasce rascunho: quem publica é uma pessoa da plataforma
+      status: "draft",
       cover_url: coverUrl,
       og_image_url: coverUrl,
     })
@@ -331,6 +331,5 @@ Retorne APENAS JSON válido (sem markdown wrapper) com este formato:
     logger.error("[sofia-content] insert falhou", insErr);
     return { ok: false, error: insErr.message };
   }
-
   return { ok: true, post: inserted, topic };
 }

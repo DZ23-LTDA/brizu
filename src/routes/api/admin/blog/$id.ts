@@ -15,6 +15,7 @@ import {
   withApiError,
   withIdempotency,
 } from "@/lib/conta/auth-api.server";
+import { temImagemDeForaNova } from "@/lib/conteudo/imagens-do-post";
 
 const patchSchema = z.object({
   title: z.string().min(5).max(200).optional(),
@@ -51,12 +52,23 @@ export const Route = createFileRoute("/api/admin/blog/$id")({
         const body = await request.json().catch(() => null);
         const parsed = patchSchema.safeParse(body);
         if (!parsed.success) throw badRequest("invalid_patch");
-
         const blog = await import("@/lib/conteudo/blog.server");
+        // o navegador do visitante recusa imagem de outro site; a que já estava gravada continua
+        const { cover_url, content_md } = parsed.data;
+        if (cover_url || content_md) {
+          const gravado = await blog.getAdminPost(params.id);
+          if (temImagemDeForaNova({ cover_url, content_md }, gravado)) {
+            throw badRequest("image_must_be_uploaded_here");
+          }
+        }
         try {
           return apiOk(await blog.updateAdminPost(params.id, parsed.data));
         } catch (e) {
           if ((e as Error).message === "POST_NOT_FOUND") throw notFound("post_not_found");
+          // artigo no ar não pode ficar incompleto: nada foi salvo
+          if ((e as Error).message.includes("blog_quality_gate_failed")) {
+            throw badRequest("post_failed_quality_gate");
+          }
           throw e;
         }
       }),

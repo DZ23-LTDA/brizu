@@ -7,6 +7,7 @@ type Pick = (g: { lat: number; lng: number }) => void;
 const mocks = vi.hoisted(() => ({
   componente: null as null | (() => ReactNode),
   papel: "owner",
+  fotos: [] as unknown[],
   shop: { id: "shop-a" } as { id: string } | null,
   // uma vaga por montagem do autocompletar, sempre com o onPick do último render
   montagens: [] as Array<{ fn: Pick }>,
@@ -29,7 +30,7 @@ vi.mock("@/hooks/use-contexts", () => ({
 }));
 const avisos = vi.hoisted(() => ({ ok: vi.fn(), erro: vi.fn() }));
 vi.mock("sonner", () => ({ toast: { success: avisos.ok, error: avisos.erro } }));
-vi.mock("@/lib/loja/shop-photo-url", () => ({ resolveMany: async () => [] }));
+vi.mock("@/lib/loja/shop-photo-url", () => ({ resolveMany: async () => mocks.fotos }));
 vi.mock("@/components/shop/address-autocomplete", async () => {
   const { useState } = await import("react");
   return {
@@ -131,6 +132,23 @@ describe("Galeria na troca de loja", () => {
     await waitFor(() => expect(avisos.erro).toHaveBeenCalledWith(expect.stringMatching(/dona/)));
     expect(avisos.ok).not.toHaveBeenCalled();
   });
+
+  // sem caminho guardado: foto antiga nossa, só com o endereço
+  it.each(["shop-a/f1.webp", null])(
+    "foto que falha na rede (%s) vira aviso, sem mandar remover",
+    async (storage_path) => {
+      mocks.shop = { id: "shop-a" };
+      mocks.segurar = {};
+      const foto = { id: "f1", storage_path, caption: "Corte" };
+      mocks.fotos = [{ ...foto, resolvedUrl: "https://storage.invalid/1" }];
+      const Tela = mocks.componente!;
+      render(<Tela />);
+      fireEvent.error(await screen.findByRole("img", { name: "Corte" }));
+      expect(screen.queryByRole("img", { name: "Corte" })).toBeNull();
+      expect(screen.getByText(/Não foi possível carregar esta foto agora/)).toBeInTheDocument();
+      mocks.fotos = [];
+    },
+  );
 
   it("salvar coordenadas fica bloqueado até as coordenadas da loja nova chegarem", async () => {
     mocks.shop = { id: "shop-a" };

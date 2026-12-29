@@ -26,12 +26,7 @@ const SEM_CONFERENCIA: Record<string, string[]> = {
     "update shop_reviews",
     "delete shop_reviews",
   ], // resposta do dono, resposta do cliente, excluir avaliação
-  "src/routes/_authenticated/admin/blog.tsx": [
-    "delete blog_posts",
-    "update blog_posts",
-    "update blog_posts",
-    "delete blog_categories",
-  ],
+  "src/routes/_authenticated/admin/blog.tsx": ["delete blog_posts", "delete blog_categories"],
   "src/routes/_authenticated/admin/configuracoes.tsx": ["update shops", "update shops"],
   "src/routes/_authenticated/admin/servicos.tsx": ["update services", "update services"],
   "src/lib/loja/professionals-core.functions.ts": ["delete professional_services"], // tirar serviço do profissional

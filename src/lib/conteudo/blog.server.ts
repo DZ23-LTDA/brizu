@@ -14,6 +14,7 @@ import { MARCA } from "@/lib/infra/marca";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import { publicarNoBanco } from "@/lib/conteudo/publicar-post.server";
 import type {
   BlogAdminPost,
   BlogBrand,
@@ -274,7 +275,8 @@ export async function updateAdminPost(
   for (const [key, value] of Object.entries(patch)) {
     if (value !== undefined) (clean as Record<string, unknown>)[key] = value;
   }
-  await supabaseAdmin.from("blog_posts").update(clean).eq("id", id);
+  const { error } = await supabaseAdmin.from("blog_posts").update(clean).eq("id", id);
+  if (error) throw new Error(error.message);
   const post = await getAdminPost(id);
   if (!post) throw new Error("POST_NOT_FOUND");
   return post;
@@ -283,22 +285,15 @@ export async function updateAdminPost(
 export async function publishPost(id: string, publishAt?: string): Promise<BlogAdminPost> {
   const post = await getAdminPost(id);
   if (!post) throw new Error("POST_NOT_FOUND");
+  // o que já está no ar não é reconferido: reprovar aqui o tiraria do ar
+  if (post.status === "published") return post;
   const gate = await runQualityGate(id);
   if (!gate.passed) {
     await markFailed(id, `quality_gate:${gate.failures.join(";")}`);
     throw new Error("QUALITY_GATE_FAILED");
   }
-  const when = publishAt ?? new Date().toISOString();
-  const scheduled = new Date(when).getTime() > Date.now() + 60_000;
-  await supabaseAdmin
-    .from("blog_posts")
-    .update({
-      status: scheduled ? "scheduled" : "published",
-      published_at: scheduled ? null : when,
-      scheduled_for: scheduled ? when : null,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", id);
+  const falhas = await publicarNoBanco(id, publishAt);
+  if (falhas.length > 0) throw new Error("QUALITY_GATE_FAILED");
   const updated = await getAdminPost(id);
   return updated!;
 }
@@ -722,14 +717,6 @@ export async function runBlogGeneration(opts: {
       return { run_id: runId, status: "FAILED", reason };
     }
 
-    const publishedAt = new Date().toISOString();
-    const { error: publishError } = await supabaseAdmin
-      .from("blog_posts")
-      .update({ status: "published", published_at: publishedAt, failure_reason: null })
-      .eq("id", postId)
-      .eq("status", "draft");
-    if (publishError) throw new Error(`post_publish_failed:${publishError.message}`);
-
     await finish("SUCCESS", {
       post_id: postId,
       metadata: { topic },
@@ -791,21 +778,12 @@ export async function publishScheduledPosts(): Promise<number> {
     .limit(20);
   let published = 0;
   for (const row of (data ?? []) as Array<{ id: string }>) {
-    const gate = await runQualityGate(row.id);
-    if (!gate.passed) {
-      await markFailed(row.id, `quality_gate:${gate.failures.join(";")}`);
-      continue;
+    try {
+      // reprovado, o banco marca "falhou" com o motivo
+      if ((await publicarNoBanco(row.id)).length === 0) published += 1;
+    } catch (e) {
+      logger.error("[blog] agendado não publicou", e, { postId: row.id });
     }
-    await supabaseAdmin
-      .from("blog_posts")
-      .update({
-        status: "published",
-        published_at: new Date().toISOString(),
-        scheduled_for: null,
-      })
-      .eq("id", row.id)
-      .eq("status", "scheduled");
-    published += 1;
   }
   return published;
 }

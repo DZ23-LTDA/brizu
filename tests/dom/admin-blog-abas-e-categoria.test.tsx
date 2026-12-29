@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   componente: null as null | (() => ReactNode),
   enviar: vi.fn(),
-  inserir: vi.fn(),
+  salvar: vi.fn(),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -25,7 +25,6 @@ vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     from: () => ({
       select: () => ({ order: () => Promise.resolve({ data: [], error: null }) }),
-      insert: mocks.inserir,
     }),
   },
 }));
@@ -35,6 +34,10 @@ vi.mock("@/lib/contracts/blog.contract", async (importarOriginal) => ({
   runBlogGeneration: vi.fn(),
 }));
 
+vi.mock("@/lib/conteudo/blog-post.functions", () => ({
+  salvarPostDoBlog: mocks.salvar,
+  mudarPublicacaoDoPost: vi.fn(),
+}));
 vi.mock("@/lib/conteudo/imagem-do-blog.functions", () => ({ enviarImagemDoBlog: mocks.enviar }));
 vi.mock("@/lib/loja/preparar-foto-da-loja", () => ({
   FOTO_NAO_ACEITA: "não",
@@ -114,9 +117,9 @@ describe("Blog do admin: abas e categorias", () => {
 
   it("salvar que falha e se repete envia a capa uma vez só, e grava o endereço dela", async () => {
     mocks.enviar.mockResolvedValue({ url: "https://banco.test/capa.webp" });
-    mocks.inserir
-      .mockResolvedValueOnce({ error: { message: "rede" } })
-      .mockResolvedValueOnce({ error: null });
+    mocks.salvar
+      .mockRejectedValueOnce(new Error("rede"))
+      .mockResolvedValueOnce({ id: "p1", falhas: [] });
     renderizar();
     fireEvent.click(await screen.findByRole("button", { name: "Novo post" }));
     fireEvent.change(screen.getAllByRole("textbox")[0]!, { target: { value: "Corte" } });
@@ -126,13 +129,13 @@ describe("Blog do admin: abas e categorias", () => {
     await screen.findByAltText("Foto escolhida, ainda não salva");
     const salvar = screen.getByRole("button", { name: "Salvar" });
     fireEvent.click(salvar);
-    await waitFor(() => expect(mocks.inserir).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mocks.salvar).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(salvar).toBeEnabled());
     fireEvent.click(salvar);
-    await waitFor(() => expect(mocks.inserir).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(mocks.salvar).toHaveBeenCalledTimes(2));
     expect(mocks.enviar).toHaveBeenCalledTimes(1);
-    expect(mocks.inserir.mock.calls[1]![0]).toMatchObject({
-      cover_url: "https://banco.test/capa.webp",
+    expect(mocks.salvar.mock.calls[1]![0]).toMatchObject({
+      data: { cover_url: "https://banco.test/capa.webp" },
     });
   });
 });

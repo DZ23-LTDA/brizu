@@ -50,6 +50,13 @@ import {
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { CampoDeFoto, type FotoEscolhida } from "@/components/admin/campo-de-foto";
 import { enviarImagemDoBlog } from "@/lib/conteudo/imagem-do-blog.functions";
+import { mudarPublicacaoDoPost, salvarPostDoBlog } from "@/lib/conteudo/blog-post.functions";
+import {
+  minutosDeLeitura,
+  motivoDaFalha,
+  avisoDoQueFalta,
+  oQueFaltaParaPublicar,
+} from "@/lib/conteudo/texto-do-post";
 import { FOTO_NAO_ACEITA, prepararFotoDaLoja } from "@/lib/loja/preparar-foto-da-loja";
 import { imagemDaCasa } from "@/lib/media/imagem-da-casa";
 
@@ -89,6 +96,7 @@ type Post = {
   reading_minutes: number | null;
   views_count: number;
   updated_at: string;
+  failure_reason?: string | null;
 };
 
 function slugify(s: string) {
@@ -101,11 +109,6 @@ function slugify(s: string) {
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-")
     .slice(0, 80);
-}
-
-function readingMinutes(md: string) {
-  const words = md.trim().split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.ceil(words / 220));
 }
 
 function BlogAdminPage() {
@@ -155,14 +158,8 @@ function BlogAdminPage() {
 
   const publishMut = useMutation({
     mutationFn: async ({ id, publish }: { id: string; publish: boolean }) => {
-      const { error } = await supabase
-        .from("blog_posts")
-        .update({
-          status: publish ? "published" : "draft",
-          published_at: publish ? new Date().toISOString() : null,
-        })
-        .eq("id", id);
-      if (error) throw error;
+      const { falhas } = await mudarPublicacaoDoPost({ data: { id, publicar: publish } });
+      if (falhas.length > 0) throw new Error(oQueFaltaParaPublicar(falhas));
     },
     onSuccess: (_d, v) => {
       toast.success(v.publish ? "Post publicado" : "Post despublicado");
@@ -346,6 +343,7 @@ function AdminPostRow({
 }) {
   const { origin, vertical, status } = postMeta(post);
   const isPublished = status === "published";
+  const falta = avisoDoQueFalta({ ...post, temCapa: Boolean(imagemDaCasa(post.cover_url)) });
   const [confirmandoApagar, setConfirmandoApagar] = useState(false);
 
   return (
@@ -372,6 +370,12 @@ function AdminPostRow({
             : "sem data de publicação"}
           , atualizado em {new Date(post.updated_at).toLocaleDateString("pt-BR")}
         </div>
+        {status === "failed" && motivoDaFalha(post.failure_reason) ? (
+          <p className="text-xs text-destructive">{motivoDaFalha(post.failure_reason)}</p>
+        ) : null}
+        {status === "draft" && falta ? (
+          <p className="text-xs text-muted-foreground">{falta}</p>
+        ) : null}
       </div>
 
       {isPublished ? (
@@ -472,7 +476,6 @@ function PostForm({
   onClose: () => void;
   onSaved: () => void;
 }) {
-  const { user } = useAuth();
   const [title, setTitle] = useState(initial?.title ?? "");
   const [slug, setSlug] = useState(initial?.slug ?? "");
   const [excerpt, setExcerpt] = useState(initial?.excerpt ?? "");
@@ -480,7 +483,10 @@ function PostForm({
   const [capa, setCapa] = useState<FotoEscolhida>(undefined);
   const [categoryId, setCategoryId] = useState(initial?.category_id ?? "");
   const [authorName, setAuthorName] = useState(initial?.author_name ?? defaultAuthor);
-  const [status, setStatus] = useState<string>(initial?.status ?? "draft");
+  const [status, setStatus] = useState<string>(
+    // "falhou" não é escolha: editar volta a rascunho
+    initial?.status && initial.status !== "failed" ? initial.status : "draft",
+  );
   const [seoTitle, setSeoTitle] = useState(initial?.seo_title ?? "");
   const [seoDesc, setSeoDesc] = useState(initial?.seo_description ?? "");
   const [compartilhar, setCompartilhar] = useState<FotoEscolhida>(undefined);
@@ -493,6 +499,17 @@ function PostForm({
   const enviadas = useRef(new Map<string, string>());
 
   const autoSlug = useMemo(() => slugify(title), [title]);
+  const aviso =
+    avisoDoQueFalta({
+      title,
+      slug: slug || autoSlug,
+      excerpt,
+      content_md: content,
+      category_id: categoryId,
+      temCapa: capa === undefined ? Boolean(imagemDaCasa(initial?.cover_url)) : capa !== null,
+      seo_title: seoTitle,
+      seo_description: seoDesc,
+    }) ?? motivoDaFalha(initial?.failure_reason);
   const finalSlug = slug.trim() || autoSlug;
 
   async function handleSave() {
@@ -516,32 +533,24 @@ function PostForm({
         compartilhar === undefined && eraACapa
           ? coverUrl
           : await enviar(compartilhar, initial?.og_image_url);
-      const payload = {
-        title: title.trim(),
-        slug: finalSlug,
-        excerpt: excerpt.trim() || null,
-        content_md: content,
-        cover_url: coverUrl,
-        category_id: categoryId || null,
-        author_id: user?.id ?? null,
-        author_name: authorName.trim() || null,
-        status,
-        published_at:
-          status === "published" ? (initial?.published_at ?? new Date().toISOString()) : null,
-        seo_title: seoTitle.trim() || null,
-        seo_description: seoDesc.trim() || null,
-        og_image_url: ogUrl,
-        reading_minutes: readingMinutes(content),
-      };
-      if (initial) {
-        const { error } = await supabase.from("blog_posts").update(payload).eq("id", initial.id);
-        if (error) throw error;
-        toast.success("Post atualizado");
-      } else {
-        const { error } = await supabase.from("blog_posts").insert(payload);
-        if (error) throw error;
-        toast.success("Post criado");
-      }
+      const { falhas } = await salvarPostDoBlog({
+        data: {
+          id: initial?.id,
+          title: title.trim(),
+          slug: finalSlug,
+          excerpt: excerpt.trim() || null,
+          content_md: content,
+          cover_url: coverUrl,
+          og_image_url: ogUrl,
+          category_id: categoryId || null,
+          author_name: authorName.trim() || null,
+          status: normalizeBlogStatus(status),
+          seo_title: seoTitle.trim() || null,
+          seo_description: seoDesc.trim() || null,
+        },
+      });
+      if (falhas.length > 0) toast.error(oQueFaltaParaPublicar(falhas));
+      else toast.success(initial ? "Post atualizado" : "Post criado");
       onSaved();
     } catch (e) {
       toast.error(mensagemDeErroParaTela(e));
@@ -560,6 +569,11 @@ function PostForm({
       </div>
 
       <div className="grid md:grid-cols-2 gap-3">
+        {aviso ? (
+          <p role="status" className="md:col-span-2 text-sm text-muted-foreground">
+            {aviso}
+          </p>
+        ) : null}
         <div className="md:col-span-2">
           <Label>Título</Label>
           <Input value={title} onChange={(e) => setTitle(e.target.value)} />
@@ -581,6 +595,9 @@ function PostForm({
             <SelectContent>
               <SelectItem value="draft">Rascunho</SelectItem>
               <SelectItem value="published">Publicado</SelectItem>
+              {initial?.status === "scheduled" ? (
+                <SelectItem value="scheduled">Agendado</SelectItem>
+              ) : null}
               <SelectItem value="archived">Arquivado</SelectItem>
             </SelectContent>
           </Select>
@@ -641,7 +658,7 @@ function PostForm({
             placeholder="# Título\n\nEscreva em Markdown…"
           />
           <p className="text-xs text-muted-foreground mt-1">
-            ~{readingMinutes(content)} min de leitura
+            ~{minutosDeLeitura(content)} min de leitura
           </p>
         </div>
         <div>
