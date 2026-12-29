@@ -132,16 +132,6 @@ export function opcoesDaRemarcacao(
  * madrugada seguinte volta à lista quando a noite de ontem fecha: juntas, as duas mostrariam "00:45"
  * duas vezes, uma para agora e outra para amanhã.
  */
-function comANoiteDeOntem(
-  noite: readonly OcupadoOut[],
-  hoje: readonly OcupadoOut[],
-  proximaMeiaNoite: string,
-): OcupadoOut[];
-function comANoiteDeOntem<T extends OcupadoOut>(
-  noite: readonly T[],
-  hoje: readonly T[],
-  proximaMeiaNoite: string,
-): T[];
 function comANoiteDeOntem<T extends OcupadoOut>(
   noite: readonly T[],
   hoje: readonly T[],

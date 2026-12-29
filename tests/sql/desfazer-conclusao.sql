@@ -267,7 +267,8 @@ END $papeis$;
 
 -- 7: trocar o serviço só com a conclusão desfeita, e concluir de novo pelo serviço que ficou
 CREATE FUNCTION pg_temp.troca(_nome text, _servico text) RETURNS text LANGUAGE plpgsql AS $f$
-DECLARE r jsonb; v_chama constant text := format('SELECT public.brizu_trocar_servico(%L, %L, true, true, %%L, %%L)::text', pg_temp.id(_nome), pg_temp.id(_servico));
+DECLARE r jsonb; v_chama constant text := format('SELECT public.brizu_trocar_servico(%L, %L, %L, true, true, %%L, %%L)::text', pg_temp.id(_nome), pg_temp.id(_servico),
+    (SELECT a.service_id FROM public.appointments a WHERE a.id = pg_temp.id(_nome)));
 BEGIN
   r := pg_temp.como('dona', format(v_chama, NULL, NULL))::jsonb;
   IF r ->> 'code' = 'VALOR_DIFERENTE' THEN
