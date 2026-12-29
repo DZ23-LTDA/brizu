@@ -8,6 +8,11 @@
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste: npm run test:db-local
 BEGIN;
 
+-- quem roda precisa poder trocar de sessão (supabase_admin). Sem isso, a prova para aqui: pg_temp.tenta guardaria a recusa, e a
+-- gaveta pareceria errada
+SET LOCAL SESSION AUTHORIZATION authenticator;
+RESET SESSION AUTHORIZATION;
+
 -- a sessão também vira a da API (authenticator): dz23_can_write olha session_user
 CREATE FUNCTION pg_temp.como(_quem text) RETURNS void LANGUAGE plpgsql AS $f$
 BEGIN
