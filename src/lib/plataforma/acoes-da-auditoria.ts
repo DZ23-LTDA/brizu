@@ -13,6 +13,7 @@ export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: bool
   "user.unbanned": { rotulo: "Conta reativada", sensivel: true },
   "support.session_opened": { rotulo: "Suporte entrou na conta de uma pessoa", sensivel: true },
   "support.session_closed": { rotulo: "Acesso do suporte encerrado", sensivel: false },
+  "shop.support_open": { rotulo: "Ficha do estabelecimento aberta pelo suporte", sensivel: true },
   "user.password_reset": { rotulo: "E-mail de nova senha enviado", sensivel: true },
   "user.password_reset_failed": { rotulo: "E-mail de nova senha não enviado", sensivel: true },
   "user.role_granted": { rotulo: "Função concedida", sensivel: true },

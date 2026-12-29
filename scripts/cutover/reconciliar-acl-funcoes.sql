@@ -619,6 +619,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_ficha_sinais(uuid[]) FROM PUBLIC, anon, a
 GRANT EXECUTE ON ROUTINE public.brizu_ficha_sinais(uuid[]) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_fichas_a_conferir(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_fichas_a_conferir(uuid[]) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_fichas_da_conta(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_fichas_da_conta(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_fichas_sem_nome_na_mensagem(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_fichas_sem_nome_na_mensagem(uuid[]) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_fila_disponivel(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -1171,10 +1173,14 @@ REVOKE EXECUTE ON ROUTINE public.brizu_soltar_reserva_sem_cobranca(uuid,uuid,uui
 GRANT EXECUTE ON ROUTINE public.brizu_soltar_reserva_sem_cobranca(uuid,uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_soltar_trava(text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_soltar_trava(text,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_suporte_abrir(uuid,uuid,text,text,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_suporte_abrir(uuid,uuid,text,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_suporte_da_conta(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_suporte_da_conta(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_suporte_encerrar(uuid,uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_suporte_encerrar(uuid,uuid,boolean) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_suporte_ficha(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_suporte_ficha(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_suporte_ligar(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_suporte_ligar(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_suporte_preparar(uuid,uuid,uuid,uuid,text,text,text) FROM PUBLIC, anon, authenticated, service_role;

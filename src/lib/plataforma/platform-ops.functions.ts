@@ -617,10 +617,13 @@ export const platformSecurityOverview = createServerFn({ method: "GET" })
     await assertSuperAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const [auditR, sensiveisR, users] = await Promise.all([
+    const [totalR, auditR, sensiveisR, users] = await Promise.all([
+      supabaseAdmin.from("platform_audit_log").select("id", { count: "exact", head: true }),
+      // atender é abrir muitas fichas: a abertura fica registrada, mas não conta para os IPs com muitas ações
       supabaseAdmin
         .from("platform_audit_log")
-        .select("ip_address", { count: "exact" })
+        .select("ip_address")
+        .neq("action", "shop.support_open")
         .order("created_at", { ascending: false })
         .limit(300),
       // consulta própria: um evento sensível não some atrás de 300 eventos comuns
@@ -634,6 +637,7 @@ export const platformSecurityOverview = createServerFn({ method: "GET" })
       todasAsContas(supabaseAdmin),
     ]);
 
+    const eventos = lido({ data: totalR.count, error: totalR.error }, "a auditoria");
     const audit = lido(auditR, "a auditoria");
     const sensiveis = lido(sensiveisR, "os eventos sensíveis");
 
@@ -657,7 +661,7 @@ export const platformSecurityOverview = createServerFn({ method: "GET" })
       suspicious_ips: suspiciousIps,
       banned_users: banned.map((u) => ({ id: u.id, email: u.email, banned_until: u.banned_until })),
       totals: {
-        events: auditR.count ?? audit.length,
+        events: eventos,
         banned: banned.length,
         sensitive: sensiveisR.count ?? sensiveis.length,
       },

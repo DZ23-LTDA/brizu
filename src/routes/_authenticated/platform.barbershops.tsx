@@ -382,6 +382,11 @@ function BarbershopsPage() {
                           </DropdownMenuItem>
                           <DropdownMenuSeparator />
                           <DropdownMenuItem asChild>
+                            <Link to="/platform/ficha-do-estabelecimento" search={{ loja: s.id }}>
+                              Abrir a ficha
+                            </Link>
+                          </DropdownMenuItem>
+                          <DropdownMenuItem asChild>
                             <a
                               href={`/platform/entrar-na-conta?loja=${s.id}`}
                               target="_blank"

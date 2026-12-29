@@ -3433,6 +3433,22 @@ A anonimização passa a trocar o nome nas avaliações por "Cliente", tirar e-m
 - **Depois da migração:** o passo 130 do `pos-voo-migracoes.sql` responde `ok`.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003368-desfaz-anonimizar-fora-da-ficha.sql`; o que foi anonimizado não volta.
 
+### 1.139 Ficha do estabelecimento para o suporte (migração 003401, R64)
+
+Em Empresas, o menu da linha ganha "Abrir a ficha": plano e cobrança, mensalidades, limite, última atividade, envios que falharam e pedidos
+sobre dados pessoais abertos, numa tela só. Não mostra clientes, conversas, saúde nem valores de venda. Só quem é da plataforma, com segundo
+fator. A abertura pede motivo, é registrada antes da leitura e vale 30 minutos. Quem é responsável pelo estabelecimento vê a data e o motivo
+em "Acessos do suporte" e em "Baixar meus dados".
+
+- **Ordem:** antes do app novo, que chama as funções. Sobe no mesmo lote da 003453.
+- **Depois da migração:** o passo 139 do `pos-voo-migracoes.sql` responde `ok`.
+- **Teste:** abra a ficha de um estabelecimento de teste e confira, na conta de quem é responsável, a data e o motivo.
+- **Limites:** as mensalidades vêm da leitura que a tela de cobrança já faz, sem depender da abertura. O WhatsApp mostra a situação gravada, com
+  a data, sem perguntar ao provedor. Erros do sistema e pedidos de ajuda ainda não aparecem aqui.
+- **ACL do corte:** `scripts/cutover/reconciliar-acl-funcoes.sql` já está regerado.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003401-desfaz-ficha-do-suporte.sql`. O registro das aberturas continua na
+  auditoria.
+
 ### 1.142 Cliente só ganha ficha pelo servidor (migração 003404, R64)
 
 Sai a política que deixava uma conta logada criar a própria ficha direto pela API. O caminho já estava barrado por um gatilho e

@@ -242,6 +242,8 @@ const CHAVE_SEM_LOJA_NEM_PAPEL: Record<string, string> = {
       "só cancela o pedido pendente da conta da sessão",
     "plataforma/suporte-na-conta.functions.ts#suportesDaMinhaConta":
       "acessos à conta da sessão, ou ao estabelecimento dela",
+    "plataforma/ficha-do-suporte.functions.ts#fichasDaMinhaConta":
+      "só dos estabelecimentos de que a conta da sessão é responsável, dito pelo banco",
 
     // resgate: não há sessão, e quem confere é a função do banco, pelo resumo do código ou do link
     "conta/resgate.functions.ts#pedirResgate": "só abre o pedido, que a plataforma analisa",

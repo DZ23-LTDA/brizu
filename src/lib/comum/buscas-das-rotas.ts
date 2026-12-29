@@ -66,3 +66,6 @@ export const buscaDoAtendimento = esquemaDeBusca((b) =>
 export const buscaDoSuporte = esquemaDeBusca((b) =>
   semAusentes({ usuario: uuidOuAusente(b.usuario), loja: uuidOuAusente(b.loja) }, b),
 );
+
+/** /platform/ficha-do-estabelecimento: o estabelecimento, como UUID; fora disso vira ausente. */
+export const buscaDaFicha = esquemaDeBusca((b) => semAusentes({ loja: uuidOuAusente(b.loja) }, b));

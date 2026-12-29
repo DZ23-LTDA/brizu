@@ -1798,6 +1798,23 @@ select case
       from pg_proc where oid = 'public.lgpd_anonimizar_ficha(uuid,uuid)'::regprocedure
   ) passo130;
 
+-- 139) TRAVA: a ficha do estabelecimento para o suporte (20261124003401, roteiro item 1.139). Dá ERRO se a sessão alcança uma das três
+--      funções, se a ficha não confere a abertura e o papel, ou se as aberturas não saem em "Baixar meus dados".
+select case
+         when servidor and not api and trava and exporta then 'ok: o suporte só lê com abertura registrada, e quem é responsável vê'
+         else ('BLOQUEADOR ficha do suporte: servidor=' || coalesce(servidor::text, 'sem rotina') || ' api=' || coalesce(api::text, 'sem rotina')
+               || ' trava=' || coalesce(trava::text, 'sem rotina') || ' exporta=' || coalesce(exporta::text, 'sem rotina'))::int::text
+       end as resultado
+  from (
+    select bool_and(has_function_privilege('service_role', f.rotina, 'EXECUTE')) as servidor,
+           bool_or(has_function_privilege('anon', f.rotina, 'EXECUTE') or has_function_privilege('authenticated', f.rotina, 'EXECUTE')) as api,
+           pg_get_functiondef(to_regprocedure('public.brizu_suporte_ficha(uuid,uuid)')) like '%brizu_suporte_exigir_papel%SUPORTE_SEM_ABERTURA%' as trava,
+           pg_get_functiondef(to_regprocedure('public.exportar_dados_do_titular(uuid,text,text)')) like '%brizu_exportar_fichas_abertas%' as exporta
+      from (values (to_regprocedure('public.brizu_suporte_ficha(uuid,uuid)')::oid),
+                   (to_regprocedure('public.brizu_suporte_abrir(uuid,uuid,text,text,text)')::oid),
+                   (to_regprocedure('public.brizu_fichas_da_conta(uuid)')::oid)) as f (rotina)
+  ) passo139;
+
 -- 142) TRAVA: só a equipe cria ficha direto pela API (20261124003404). Dá ERRO e mostra a política a mais, ou se a da equipe falta ou a RLS está desligada
 select case
          when a_mais is null and equipe and rls then 'ok: só a equipe cria ficha direto pela API'

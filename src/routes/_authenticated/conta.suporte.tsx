@@ -1,6 +1,7 @@
 /** Os acessos do suporte do Brizu à conta da pessoa (e ao estabelecimento de que ela é dona). */
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AcessosDoSuporte } from "@/components/conta/acessos-do-suporte";
+import { FichasAbertasPeloSuporte } from "@/components/conta/fichas-abertas-pelo-suporte";
 import { Button } from "@/components/ui/button";
 import { privatePageMeta } from "@/lib/conteudo/seo";
 
@@ -21,6 +22,7 @@ function ContaSuportePage() {
         </p>
       </div>
       <AcessosDoSuporte />
+      <FichasAbertasPeloSuporte />
       <Button asChild variant="outline">
         <Link to="/escolher-contexto">Voltar</Link>
       </Button>

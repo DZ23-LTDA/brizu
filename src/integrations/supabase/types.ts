@@ -18657,6 +18657,24 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: { user_id: string; ultimo_acesso: string | null }[];
       };
+      brizu_fichas_da_conta: {
+        Args: { _quem: string }
+        Returns: { aberta_em: string; loja: string; motivo: string }[]
+      }
+      brizu_suporte_abrir: {
+        Args: {
+          _ator: string
+          _ip: string | null
+          _motivo: string
+          _navegador: string | null
+          _shop_id: string
+        }
+        Returns: string
+      }
+      brizu_suporte_ficha: {
+        Args: { _ator: string; _shop_id: string }
+        Returns: Json
+      }
       brizu_suporte_da_conta: {
         Args: { _quem: string }
         Returns: {

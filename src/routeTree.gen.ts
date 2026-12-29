@@ -134,6 +134,7 @@ import { Route as AuthenticatedPlatformDenunciasRouteImport } from './routes/_au
 import { Route as AuthenticatedPlatformEntrarNaContaRouteImport } from './routes/_authenticated/platform.entrar-na-conta'
 import { Route as AuthenticatedPlatformErrorsRouteImport } from './routes/_authenticated/platform.errors'
 import { Route as AuthenticatedPlatformExclusoesRouteImport } from './routes/_authenticated/platform.exclusoes'
+import { Route as AuthenticatedPlatformFichaDoEstabelecimentoRouteImport } from './routes/_authenticated/platform.ficha-do-estabelecimento'
 import { Route as AuthenticatedPlatformHealthRouteImport } from './routes/_authenticated/platform.health'
 import { Route as AuthenticatedPlatformImportsRouteImport } from './routes/_authenticated/platform.imports'
 import { Route as AuthenticatedPlatformLicensesRouteImport } from './routes/_authenticated/platform.licenses'
@@ -939,6 +940,12 @@ const AuthenticatedPlatformExclusoesRoute =
   AuthenticatedPlatformExclusoesRouteImport.update({
     id: '/exclusoes',
     path: '/exclusoes',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformFichaDoEstabelecimentoRoute =
+  AuthenticatedPlatformFichaDoEstabelecimentoRouteImport.update({
+    id: '/ficha-do-estabelecimento',
+    path: '/ficha-do-estabelecimento',
     getParentRoute: () => AuthenticatedPlatformRoute,
   } as any)
 const AuthenticatedPlatformHealthRoute =
@@ -1781,6 +1788,7 @@ export interface FileRoutesByFullPath {
   '/platform/entrar-na-conta': typeof AuthenticatedPlatformEntrarNaContaRoute
   '/platform/errors': typeof AuthenticatedPlatformErrorsRoute
   '/platform/exclusoes': typeof AuthenticatedPlatformExclusoesRoute
+  '/platform/ficha-do-estabelecimento': typeof AuthenticatedPlatformFichaDoEstabelecimentoRoute
   '/platform/health': typeof AuthenticatedPlatformHealthRoute
   '/platform/imports': typeof AuthenticatedPlatformImportsRoute
   '/platform/licenses': typeof AuthenticatedPlatformLicensesRoute
@@ -2026,6 +2034,7 @@ export interface FileRoutesByTo {
   '/platform/entrar-na-conta': typeof AuthenticatedPlatformEntrarNaContaRoute
   '/platform/errors': typeof AuthenticatedPlatformErrorsRoute
   '/platform/exclusoes': typeof AuthenticatedPlatformExclusoesRoute
+  '/platform/ficha-do-estabelecimento': typeof AuthenticatedPlatformFichaDoEstabelecimentoRoute
   '/platform/health': typeof AuthenticatedPlatformHealthRoute
   '/platform/imports': typeof AuthenticatedPlatformImportsRoute
   '/platform/licenses': typeof AuthenticatedPlatformLicensesRoute
@@ -2279,6 +2288,7 @@ export interface FileRoutesById {
   '/_authenticated/platform/entrar-na-conta': typeof AuthenticatedPlatformEntrarNaContaRoute
   '/_authenticated/platform/errors': typeof AuthenticatedPlatformErrorsRoute
   '/_authenticated/platform/exclusoes': typeof AuthenticatedPlatformExclusoesRoute
+  '/_authenticated/platform/ficha-do-estabelecimento': typeof AuthenticatedPlatformFichaDoEstabelecimentoRoute
   '/_authenticated/platform/health': typeof AuthenticatedPlatformHealthRoute
   '/_authenticated/platform/imports': typeof AuthenticatedPlatformImportsRoute
   '/_authenticated/platform/licenses': typeof AuthenticatedPlatformLicensesRoute
@@ -2532,6 +2542,7 @@ export interface FileRouteTypes {
     | '/platform/entrar-na-conta'
     | '/platform/errors'
     | '/platform/exclusoes'
+    | '/platform/ficha-do-estabelecimento'
     | '/platform/health'
     | '/platform/imports'
     | '/platform/licenses'
@@ -2777,6 +2788,7 @@ export interface FileRouteTypes {
     | '/platform/entrar-na-conta'
     | '/platform/errors'
     | '/platform/exclusoes'
+    | '/platform/ficha-do-estabelecimento'
     | '/platform/health'
     | '/platform/imports'
     | '/platform/licenses'
@@ -3029,6 +3041,7 @@ export interface FileRouteTypes {
     | '/_authenticated/platform/entrar-na-conta'
     | '/_authenticated/platform/errors'
     | '/_authenticated/platform/exclusoes'
+    | '/_authenticated/platform/ficha-do-estabelecimento'
     | '/_authenticated/platform/health'
     | '/_authenticated/platform/imports'
     | '/_authenticated/platform/licenses'
@@ -4178,6 +4191,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPlatformExclusoesRouteImport
       parentRoute: typeof AuthenticatedPlatformRoute
     }
+    '/_authenticated/platform/ficha-do-estabelecimento': {
+      id: '/_authenticated/platform/ficha-do-estabelecimento'
+      path: '/ficha-do-estabelecimento'
+      fullPath: '/platform/ficha-do-estabelecimento'
+      preLoaderRoute: typeof AuthenticatedPlatformFichaDoEstabelecimentoRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
     '/_authenticated/platform/health': {
       id: '/_authenticated/platform/health'
       path: '/health'
@@ -5259,6 +5279,7 @@ interface AuthenticatedPlatformRouteChildren {
   AuthenticatedPlatformEntrarNaContaRoute: typeof AuthenticatedPlatformEntrarNaContaRoute
   AuthenticatedPlatformErrorsRoute: typeof AuthenticatedPlatformErrorsRoute
   AuthenticatedPlatformExclusoesRoute: typeof AuthenticatedPlatformExclusoesRoute
+  AuthenticatedPlatformFichaDoEstabelecimentoRoute: typeof AuthenticatedPlatformFichaDoEstabelecimentoRoute
   AuthenticatedPlatformHealthRoute: typeof AuthenticatedPlatformHealthRoute
   AuthenticatedPlatformImportsRoute: typeof AuthenticatedPlatformImportsRoute
   AuthenticatedPlatformLicensesRoute: typeof AuthenticatedPlatformLicensesRoute
@@ -5294,6 +5315,8 @@ const AuthenticatedPlatformRouteChildren: AuthenticatedPlatformRouteChildren = {
     AuthenticatedPlatformEntrarNaContaRoute,
   AuthenticatedPlatformErrorsRoute: AuthenticatedPlatformErrorsRoute,
   AuthenticatedPlatformExclusoesRoute: AuthenticatedPlatformExclusoesRoute,
+  AuthenticatedPlatformFichaDoEstabelecimentoRoute:
+    AuthenticatedPlatformFichaDoEstabelecimentoRoute,
   AuthenticatedPlatformHealthRoute: AuthenticatedPlatformHealthRoute,
   AuthenticatedPlatformImportsRoute: AuthenticatedPlatformImportsRoute,
   AuthenticatedPlatformLicensesRoute: AuthenticatedPlatformLicensesRoute,
