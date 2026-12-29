@@ -11,6 +11,8 @@ import { test, expect } from "@playwright/test";
 
 const LOJA = process.env.E2E_SHOP_SLUG ?? "qa-fase110-base";
 const NOME_LOJA = process.env.E2E_SHOP_NAME ?? "QA-Fase110 Base";
+// a loja da semente do CI fica fora dos buscadores (seo_indexable = false): rode com E2E_SHOP_INDEXAVEL=0
+const LOJA_INDEXAVEL = process.env.E2E_SHOP_INDEXAVEL !== "0";
 
 test("@smoke home pública carrega e mostra a marca", async ({ page }) => {
   const res = await page.goto("/");
@@ -55,17 +57,24 @@ test("agendamento público chega aos horários e ao formulário sem criar reserv
   await serviceStep.locator("..").getByRole("button").first().click();
 
   const professionalStep = page.getByRole("heading", { name: /escolha o profissional/i });
-  await expect(professionalStep).toBeVisible();
-  await professionalStep.locator("..").getByRole("button").first().click();
-
   const dateStep = page.getByRole("heading", { name: /escolha a data/i });
+  await expect(professionalStep.or(dateStep)).toBeVisible();
+  // um profissional só para o serviço já vem escolhido, e a etapa não aparece
+  if (await professionalStep.isVisible()) {
+    await professionalStep.locator("..").getByRole("button").first().click();
+  }
   await expect(dateStep).toBeVisible();
-  const dates = dateStep.locator("..").getByRole("button");
+  await expect(page.getByText(/^✓?\s*Profissional:/)).toBeVisible();
+  // os dias em que a loja fecha aparecem, desligados
+  const dates = dateStep.locator("..").getByRole("button", { disabled: false });
   let slotSelected = false;
 
+  // data e horário são uma tela só: o dia sem horário livre é trocado ali mesmo
   for (let index = 0; index < (await dates.count()); index += 1) {
     await dates.nth(index).click();
+    await expect(dates.nth(index)).toHaveAttribute("aria-pressed", "true");
     await expect(page.getByRole("heading", { name: /escolha o horário/i })).toBeVisible();
+    await expect(dateStep).toBeVisible();
     const slots = page.getByRole("button", { name: /^\d{2}:\d{2}$/ });
     await expect
       .poll(
@@ -79,7 +88,6 @@ test("agendamento público chega aos horários e ao formulário sem criar reserv
       slotSelected = true;
       break;
     }
-    await page.getByRole("button", { name: /voltar/i }).click();
   }
 
   expect(slotSelected, "a loja pública deve oferecer ao menos um horário em 14 dias").toBe(true);
@@ -126,9 +134,14 @@ test("/buscar antigo redireciona 301 para /sou-cliente levando os filtros", asyn
   await expect(page).toHaveURL(/cidade=Campinas/);
 });
 
-test("sitemap sai com as lojas reais", async ({ request }) => {
-  const res = await request.get("/sitemap.xml");
+test("sitemap leva a loja que os buscadores podem mostrar, e deixa de fora a que não", async ({
+  page,
+}) => {
+  await page.goto(`/${LOJA}`);
+  const robots = await page.locator('meta[name="robots"]').getAttribute("content");
+  expect(robots?.includes("noindex") ?? false).toBe(!LOJA_INDEXAVEL);
+  const res = await page.request.get("/sitemap.xml");
   expect(res.status()).toBe(200);
   const xml = await res.text();
-  expect(xml).toContain(`/${LOJA}`);
+  expect(xml.includes(`/${LOJA}</loc>`)).toBe(LOJA_INDEXAVEL);
 });

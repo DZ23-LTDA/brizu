@@ -11,6 +11,8 @@ import { test, expect, type Page } from "@playwright/test";
  */
 
 const BLOG_SLUG = "como-reduzir-no-show-na-barbearia";
+// o artigo vem do banco, e a semente do CI não o tem: rode com E2E_BLOG_PUBLICADO=0
+const ARTIGO_PUBLICADO = process.env.E2E_BLOG_PUBLICADO !== "0";
 
 const HEADER_ITEMS: { name: RegExp; path: string }[] = [
   { name: /^funcionalidades$/i, path: "/funcionalidades" },
@@ -63,7 +65,6 @@ test.describe("Barber — deep links diretos (refresh-safe)", () => {
   const DEEP = [
     "/",
     "/blog",
-    `/blog/${BLOG_SLUG}`,
     "/planos",
     "/funcionalidades",
     "/sobre",
@@ -81,6 +82,16 @@ test.describe("Barber — deep links diretos (refresh-safe)", () => {
       await expect(page.getByRole("heading").first()).toBeVisible();
     });
   }
+
+  // publicado, abre e está no sitemap; sem ele, 404 de verdade, e não uma tela vazia
+  test(`@smoke deep link /blog/${BLOG_SLUG}`, async ({ page }) => {
+    const sitemap = await page.request.get("/sitemap.xml");
+    expect(sitemap.status()).toBe(200);
+    expect((await sitemap.text()).includes(`/blog/${BLOG_SLUG}</loc>`)).toBe(ARTIGO_PUBLICADO);
+    const resp = await page.goto(`/blog/${BLOG_SLUG}`);
+    expect(resp?.status()).toBe(ARTIGO_PUBLICADO ? 200 : 404);
+    await expect(page.getByRole("heading").first()).toBeVisible();
+  });
 });
 
 test("@smoke Barber — back/forward preserva rota", async ({ page }) => {

@@ -19,8 +19,8 @@ test.use({ trace: "off" });
  * com `super_admin` criar cada loja à mão.
  *
  * A régua é a mesma de sempre: não basta a tela abrir. Depois de criar, a loja
- * precisa existir no banco — provado aqui pela página pública `/b/<slug>`, que
- * é servida por SSR e só responde 200 para loja que existe de verdade.
+ * precisa existir no banco — provado aqui pelo painel do dono, que a lê de lá.
+ * Preencher o assistente e publicar a loja não é deste teste.
  */
 
 test.setTimeout(120_000);
@@ -59,21 +59,26 @@ test.describe("cadastro pelo site", () => {
     // acabou — não existe caminho para o painel.
     await expect(page).toHaveURL(/\/comecar/, { timeout: 30_000 });
 
+    await page
+      .getByTestId("comecar-ramos")
+      .getByRole("checkbox", { name: /^barbearia/i })
+      .check();
     await page.getByTestId("comecar-nome").fill("Barbearia do Teste E2E");
     await page.getByTestId("comecar-slug").fill(slug);
     await page.getByTestId("comecar-criar").click();
 
-    // Termina NO PAINEL. Antes da quest243 o dono chegava aqui e era devolvido
-    // para /app, porque nada escrevia em user_roles.
-    await expect(page).toHaveURL(/\/admin/, { timeout: 40_000 });
+    // Criada a empresa, o assistente recebe o dono, e o painel já é dele. Antes da
+    // quest243 ele era devolvido para /app, porque nada escrevia em user_roles.
+    await expect(page).toHaveURL(/\/configurar/, { timeout: 40_000 });
+    await expect(page.getByRole("list", { name: "Passos" })).toBeVisible({ timeout: 30_000 });
+    await page.goto("/admin");
     await expect(page.getByText(/Barbearia do Teste E2E/i).first()).toBeVisible({
       timeout: 30_000,
     });
+    await expect(page).toHaveURL(/\/admin/);
 
-    // E a loja existe de verdade: a página pública é SSR e só responde 200 para
-    // loja que está no banco.
+    // Criada não é publicada: até aqui a página pública não abre para ninguém.
     const publica = await page.request.get(`/b/${slug}`);
-    expect(publica.status()).toBe(200);
-    expect(await publica.text()).toContain("Barbearia do Teste E2E");
+    expect(publica.status()).toBe(404);
   });
 });
