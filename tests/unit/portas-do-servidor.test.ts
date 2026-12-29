@@ -31,6 +31,8 @@ const FUNCAO_SEM_SESSAO = comPasta(LIB, {
     "dias fechados que a página de agendamento mostra",
   "availability.functions.ts#getPublicAvailability":
     "horários livres da página de agendamento; limite por IP",
+  "atendimento/prova-do-numero.functions.ts#situacaoDaProva":
+    "o segredo do pedido é a credencial; limite por IP",
   "conta/auth-otp.functions.ts#sendWhatsAppOtp": "é o login; limite por telefone e por IP",
   "conta/auth-otp.functions.ts#verifyWhatsAppOtp": "é o login; tentativas contadas no banco",
   "conta/auth-otp.functions.ts#confirmarEntradaPorEmail":
@@ -70,12 +72,16 @@ const FUNCAO_SEM_SESSAO = comPasta(LIB, {
   "conteudo/newsletter.functions.ts#inscreverNaNewsletter":
     "inscrição do visitante; limite por IP e nada volta",
   "conteudo/novidades.functions.ts#listarNovidades": "novidades publicadas",
+  "loja/abrir-retorno.functions.ts#abrirRetorno":
+    "o código do convite de retorno é a credencial; limite por IP",
   "loja/barber-catalog.server.ts#searchBarberCatalog": "busca da vitrine",
   "loja/barber-catalog.server.ts#getBarberCatalogProfile": "página pública do estabelecimento",
   "loja/barber-catalog.server.ts#getIdentidadeDaLojaPublicada": "nome e marca da página pública",
   "loja/barber-catalog.server.ts#getVitrineDaLoja": "página pública do estabelecimento",
   "loja/barber-catalog.server.ts#getBarberClaimProfile": "nome e situação do perfil a reivindicar",
   "loja/catalogo-perto.functions.ts#buscarCatalogoPerto": "busca da vitrine por perto",
+  "loja/comunicado-ao-cliente.functions.ts#lerAvisoAoCliente":
+    "aviso de parada que a plataforma marcou para o cliente ver; limite por IP",
   "loja/convite-de-equipe.functions.ts#abrirConviteDeEquipe":
     "o token do convite é a credencial; o e-mail sai mascarado",
   "loja/politica-publica.functions.ts#lerPoliticaPublica":
@@ -267,6 +273,12 @@ const CHAVE_SEM_LOJA_NEM_PAPEL: Record<string, string> = {
       "é o login: ainda não há quem conferir",
     "conta/passkeys.functions.ts#finishPasskeyAuthentication":
       "é o login: a assinatura da passkey é a credencial",
+    "atendimento/prova-do-numero.functions.ts#situacaoDaProva":
+      "o banco exige o segredo do pedido e só devolve a situação dele",
+    "atendimento/prova-do-numero.functions.ts#confirmacaoDoNumero":
+      "o banco exige a gestão para ler e a dona para mudar, com a sessão, antes da chave",
+    "loja/abrir-retorno.functions.ts#abrirRetorno":
+      "o banco exige o código do convite e só devolve o serviço público",
     "loja/convite-de-equipe.functions.ts#abrirConviteDeEquipe": "o token do convite é a credencial",
     "loja/convite-de-equipe.functions.ts#aceitarConviteDeEquipe":
       "o banco exige o token e o e-mail convidado, confirmado",
@@ -287,6 +299,8 @@ const CHAVE_SEM_LOJA_NEM_PAPEL: Record<string, string> = {
     "loja/barber-catalog.server.ts#requestBarberProfileClaim":
       "só pede análise de perfil publicado, em nome da sessão",
     "loja/catalogo-perto.functions.ts#buscarCatalogoPerto": "só perfil publicado, sem a coordenada",
+    "loja/comunicado-ao-cliente.functions.ts#lerAvisoAoCliente":
+      "só o aviso marcado para o cliente ver e o fuso da página pública",
     "loja/politica-publica.functions.ts#lerPoliticaPublica": "só estabelecimento da vitrine",
     "loja/tem-horario.functions.ts#consultarTemHorario": "só sim ou não, de loja da vitrine",
     "marketplace/cidades-do-catalogo.functions.ts#buscarSugestoesDeCidade":
@@ -319,6 +333,8 @@ const CHAVE_SEM_LOJA_NEM_PAPEL: Record<string, string> = {
 /** Portas públicas que podem gravar e não passam pelo limite de chamadas antes de usar o banco. */
 const PUBLICA_SEM_LIMITE = comPasta("src/", {
   "routes/api/push/register-token.ts#POST": "desligada: responde 503 sem ler nada",
+  "lib/atendimento/prova-do-numero.functions.ts#situacaoDaProva":
+    "só lê, por um segredo de 32 bytes; o limite só sai quando o proxy não informa o endereço",
   "lib/availability.functions.ts#getPublicAvailability":
     "só lê; o limite corre junto com a primeira leitura e barra a parte cara",
   "lib/loja/convite-de-equipe.functions.ts#abrirConviteDeEquipe":
