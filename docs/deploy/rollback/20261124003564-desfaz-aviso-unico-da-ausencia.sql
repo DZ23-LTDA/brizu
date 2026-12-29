@@ -25,6 +25,8 @@ STABLE
 SECURITY DEFINER
 SET search_path TO 'pg_catalog'
 AS $$ SELECT EXISTS (SELECT 1 FROM private.brizu_atrasos_do_horario AS t WHERE t.appointment_id = _appointment_id) $$;
+COMMENT ON FUNCTION private.brizu_movido_pelo_atraso(uuid) IS
+  'A hora do atendimento é a que o atraso do profissional pôs. Verdadeiro ou falso, nunca vazio.';
 
 DROP TRIGGER trg_z_brizu_cancelado_da_ausencia ON public.appointments;
 DROP TRIGGER brizu_enfileirar_aviso_da_ausencia ON public.appointment_status_history;

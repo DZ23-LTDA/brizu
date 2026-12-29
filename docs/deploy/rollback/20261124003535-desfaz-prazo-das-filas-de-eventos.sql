@@ -26,6 +26,7 @@ DROP FUNCTION pg_temp.trocar(regprocedure, text, text);
 DROP FUNCTION private.brizu_podar_filas(integer);
 DROP FUNCTION private.brizu_evento_encerrado(uuid, timestamptz);
 DROP FUNCTION private.brizu_so_ids(jsonb);
+COMMENT ON COLUMN public.whatsapp_campaign_delivery_reconciliations.evidence IS NULL;
 DROP INDEX IF EXISTS public.brizu_conciliacoes_outbox_idx;
 DROP INDEX IF EXISTS public.brizu_filas_encerradas_sem_entrega_idx;
 COMMIT;
