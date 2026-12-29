@@ -133,14 +133,16 @@ export function RemoverEstabelecimento({ slug, nome }: { slug: string; nome: str
               </p>
             </div>
             {temContato ? (
-              <div className="flex items-start gap-3">
+              <div className="flex min-h-11 items-center gap-3">
                 <Checkbox
                   id={`${id}-consentimento`}
                   checked={consentimento}
                   onCheckedChange={(v) => setConsentimento(v === true)}
-                  className="mt-0.5"
                 />
-                <Label htmlFor={`${id}-consentimento`} className="font-normal leading-snug">
+                <Label
+                  htmlFor={`${id}-consentimento`}
+                  className="flex min-h-11 items-center font-normal leading-snug"
+                >
                   Autorizo o Brizu a usar este contato só para falar sobre este pedido.
                 </Label>
               </div>

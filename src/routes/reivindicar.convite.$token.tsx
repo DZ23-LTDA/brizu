@@ -298,11 +298,10 @@ function ClaimPage() {
               desligado={submitting}
             />
 
-            <label className="flex items-start gap-2 text-sm">
+            <label className="flex min-h-11 items-center gap-3 text-sm">
               <Checkbox
                 checked={accepted}
                 onCheckedChange={(v) => setAccepted(v === true)}
-                className="mt-0.5"
                 aria-label="Aceitar termos"
               />
               <span className="text-muted-foreground">

@@ -306,7 +306,7 @@ function CreateShopWizardPage() {
           <div className="space-y-2">
             <Label>Módulos ativos</Label>
             {FLAGS.map((f) => (
-              <label key={f} className="flex items-center gap-2 capitalize">
+              <label key={f} className="flex min-h-11 items-center gap-3 capitalize">
                 <Checkbox checked={form.flags.includes(f)} onCheckedChange={() => toggleFlag(f)} />
                 {f}
               </label>

@@ -327,7 +327,7 @@ export function RepetirAtendimento({
                           <p className="text-status-aviso-fg">
                             Atenção: {d.avisos.map((a) => AVISO[a] ?? a).join(" e ")}.
                           </p>
-                          <div className="flex items-center gap-2">
+                          <div className="flex min-h-11 items-center gap-3">
                             <Checkbox
                               id={idCaixa}
                               checked={confirmadas.has(d.starts_at)}
@@ -340,7 +340,12 @@ export function RepetirAtendimento({
                                 })
                               }
                             />
-                            <Label htmlFor={idCaixa}>Marcar mesmo assim</Label>
+                            <Label
+                              htmlFor={idCaixa}
+                              className="flex min-h-11 items-center font-normal leading-snug"
+                            >
+                              Marcar mesmo assim
+                            </Label>
                           </div>
                         </div>
                       )}

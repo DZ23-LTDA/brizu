@@ -307,14 +307,17 @@ export function DevolucoesDaComanda({
               </div>
               {naoVoltaram.length > 0 ? (
                 <div className="space-y-1">
-                  <div className="flex min-h-11 items-center gap-2">
+                  <div className="flex min-h-11 items-center gap-3">
                     <Checkbox
                       id="devolucao-gorjeta"
                       checked={comGorjeta}
                       onCheckedChange={(v) => setComGorjeta(v === true)}
                       disabled={enviando}
                     />
-                    <Label htmlFor="devolucao-gorjeta">
+                    <Label
+                      htmlFor="devolucao-gorjeta"
+                      className="flex min-h-11 items-center font-normal leading-snug"
+                    >
                       Devolver também a gorjeta de{" "}
                       {formatCents(naoVoltaram.reduce((soma, g) => soma + g.centavos, 0))}?
                     </Label>
