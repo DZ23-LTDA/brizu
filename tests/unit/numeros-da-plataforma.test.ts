@@ -76,11 +76,10 @@ describe("MRR pelo catálogo vendido", () => {
     for (const c of ["semiannual", "six_month", "sixmonth"]) expect(mrr(c)).toBe(mrr("sixMonth"));
   });
 
-  it("liberado, grátis, vencido, sem origem e sem preço ficam fora da soma e são contados", () => {
+  it("liberado, vencido, sem origem e sem preço ficam fora da soma e são contados", () => {
     const n = contas([
       grupo({ quantidade: 2 }),
       grupo({ origem: "manual", quantidade: 3 }),
-      grupo({ plano: "free", ciclo: null, origem: null, quantidade: 4 }),
       grupo({ vencida: true, quantidade: 9 }),
       grupo({ origem: null, quantidade: 10 }),
       grupo({ origem: "stripe", preco: Object.keys(LEGACY_PRICE_IDS)[0], quantidade: 5 }),
@@ -91,13 +90,12 @@ describe("MRR pelo catálogo vendido", () => {
     expect(n.mrr_cents).toBe(2 * 10990);
     expect(n.fora_do_mrr).toEqual({
       liberadas: 3,
-      gratis: 4,
       vencidas: 9,
       sem_origem: 10,
       preco_antigo: 5,
       sem_preco: 21,
     });
-    expect(n.counts.active).toBe(54);
+    expect(n.counts.active).toBe(50);
     // ARPU só com quem paga um valor conhecido
     expect(n.arpu_cents).toBe(10990);
     expect(explicacoes(n).mrr).toEqual([
@@ -108,9 +106,8 @@ describe("MRR pelo catálogo vendido", () => {
       "9 com o período pago vencido",
     ]);
     expect(explicacoes(n).ativos).toEqual([
-      "Estabelecimentos com o plano ativo.",
+      "Com o plano pago valendo, contando a carência do atraso.",
       "3 liberados sem cobrança",
-      "4 no plano Grátis",
     ]);
   });
 
@@ -160,7 +157,7 @@ describe("sem dados, cancelamento e movimento", () => {
     const n = contas([grupo({ origem: "manual" })], { suspensas: 2 });
     expect(explicacoes(n).ativos.slice(1)).toEqual([
       "1 liberado sem cobrança",
-      "2 suspensos pela plataforma",
+      "2 suspensos pela plataforma, fora da conta",
     ]);
   });
 });

@@ -62,11 +62,21 @@ STABLE
 SECURITY DEFINER
 SET search_path TO 'pg_catalog'
 AS $$
+  -- "ativa" é quem tem o plano pago valendo pela regra do plano (carência e concessão contam; teste, suspensa e sem
+  -- acesso, não). A situação gravada sozinha deixaria de fora o atrasado que ainda está no período pago.
+  WITH regra AS MATERIALIZED (
+    SELECT s.id, coalesce(p.access IN ('FULL', 'GRACE'), false) AS vale,
+           -- o acesso pode vir de uma concessão da plataforma com a cobrança parada: é ativa, mas não é receita
+           coalesce(s.plan_status, 'active') IN ('canceled', 'cancelled', 'unpaid', 'incomplete', 'paused', 'trialing')
+             AS sem_cobranca
+      FROM public.shops s
+      LEFT JOIN LATERAL private.brizu_plano_acesso(s.id) p ON true
+  )
   SELECT jsonb_build_object(
     'lojas', (
       SELECT jsonb_build_object(
                'total', count(*),
-               'ativas', count(*) FILTER (WHERE s.plan_status = 'active'),
+               'ativas', count(*) FILTER (WHERE r.vale),
                'em_teste', count(*) FILTER (WHERE s.plan_status = 'trialing'),
                'atrasadas', count(*) FILTER (WHERE s.plan_status = 'past_due'),
                'canceladas', count(*) FILTER (WHERE s.plan_status = 'canceled'),
@@ -77,11 +87,11 @@ AS $$
                -- pré-cadastro que ninguém assumiu ganha a data de teste por padrão, mas nunca testou
                'testes_terminados', count(*) FILTER (WHERE s.trial_ends_at < now() AND s.claim_status = 'claimed'),
                'testes_que_ficaram', count(*) FILTER (WHERE s.trial_ends_at < now() AND s.claim_status = 'claimed'
-                                                        AND s.plan_status = 'active'),
+                                                        AND r.vale),
                -- aproximado: updated_at muda por qualquer edição; a data real do cancelamento não é guardada
                'canceladas_30d_aprox', count(*) FILTER (WHERE s.plan_status = 'canceled'
                                                           AND s.updated_at >= now() - interval '30 days'))
-        FROM public.shops s),
+        FROM public.shops s JOIN regra r ON r.id = s.id),
     -- 30 dias no horário de Brasília, hoje incluído
     'movimento_30d', (
       SELECT jsonb_build_object(
@@ -93,8 +103,9 @@ AS $$
       SELECT coalesce(jsonb_agg(to_jsonb(g) ORDER BY g.plano, g.ciclo, g.origem, g.preco, g.vencida), '[]'::jsonb)
         FROM (
           SELECT s.plan AS plano, s.plan_cycle AS ciclo, s.plan_origem AS origem, a.price_id AS preco,
-                 coalesce(s.plan_expires_at <= now(), false) AS vencida, count(*) AS quantidade
+                 coalesce(s.plan_expires_at <= now(), false) AS vencida, r.sem_cobranca, count(*) AS quantidade
             FROM public.shops s
+            JOIN regra r ON r.id = s.id AND r.vale
             -- o preço que a assinatura do cartão usa: a de verdade antes da de teste, a em vigor antes das outras
             LEFT JOIN LATERAL (
               SELECT ss.price_id
@@ -104,8 +115,7 @@ AS $$
                         ss.updated_at DESC NULLS LAST, ss.id
                LIMIT 1
             ) a ON true
-           WHERE s.plan_status = 'active'
-           GROUP BY s.plan, s.plan_cycle, s.plan_origem, a.price_id, coalesce(s.plan_expires_at <= now(), false)
+           GROUP BY s.plan, s.plan_cycle, s.plan_origem, a.price_id, coalesce(s.plan_expires_at <= now(), false), r.sem_cobranca
         ) g))
 $$;
 COMMENT ON FUNCTION public.brizu_plataforma_resumo() IS

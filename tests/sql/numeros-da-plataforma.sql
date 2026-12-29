@@ -75,7 +75,9 @@ BEGIN
     ) AS x(nome, plano, ciclo, origem, situacao, teste, idade, mexida, fuso);
   UPDATE public.shops SET plan_expires_at = now() - interval '1 day' WHERE id = pg_temp.id('vencida');
   UPDATE public.shops SET plan_expires_at = now() + interval '20 days' WHERE id = pg_temp.id('cartao');
-  UPDATE public.shops SET suspensa_em = now() WHERE id = pg_temp.id('manual');
+  UPDATE public.shops SET suspensa_em = now() WHERE id = pg_temp.id('cartao_sem_espelho');
+  -- atrasada com o período pago ainda correndo: o plano vale, e ela é ativa
+  UPDATE public.shops SET plan_expires_at = now() + interval '5 days' WHERE id = pg_temp.id('atrasada');
   -- mais lojas do que uma resposta da API traz
   INSERT INTO public.shops (owner_id, name, slug, plan, plan_cycle, plan_origem, plan_status, trial_ends_at, created_at, ramos)
   SELECT pg_temp.id('dona'), 'Prova massa', 'prova-plataforma-massa-' || i, 'prova-massa', 'monthly', 'woovi', 'active', NULL,
@@ -137,7 +139,7 @@ INSERT INTO fotos VALUES ('depois', public.brizu_plataforma_resumo());
 -- 1) as contagens, com 1.200 lojas a mais
 SELECT pg_temp.igual('lojas.' || c.campo, pg_temp.cresceu('lojas', c.campo), c.certo)
   FROM (VALUES ('total', 1200::bigint), ('ativas', 1196), ('suspensas', 1), ('em_teste', 1), ('atrasadas', 1), ('canceladas', 2),
-               ('novas_30d', 1), ('novas_30d_anteriores', 1), ('testes_terminados', 3), ('testes_que_ficaram', 1),
+               ('novas_30d', 1), ('novas_30d_anteriores', 1), ('testes_terminados', 3), ('testes_que_ficaram', 2),
                ('canceladas_30d_aprox', 1)) AS c(campo, certo);
 
 -- 2) o movimento: 3.000 x 1,00 + 70,00 da grande e 0,24 da outra, nos dias de Brasília; só a devolução de verdade

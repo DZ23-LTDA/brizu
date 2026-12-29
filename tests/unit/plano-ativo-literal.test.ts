@@ -26,11 +26,6 @@ const FICAM: Record<string, string> = {
     "rotina que marca o atraso: procura quem ainda consta como em dia e venceu",
 };
 
-const FICAM_NO_BANCO: Record<string, string> = {
-  "20261124003592_brizu_numeros_da_plataforma.sql":
-    "painel da plataforma: conta por situação da cobrança, não decide acesso",
-};
-
 const arquivos = readdirSync("src", { recursive: true, encoding: "utf8" })
   .map((f) => join("src", f).replaceAll("\\", "/"))
   .filter((f) => /\.tsx?$/.test(f) && f !== "src/integrations/supabase/types.ts");
@@ -44,7 +39,7 @@ describe("plan_status = 'active' escrito à mão", () => {
   it("nenhuma migração depois da 3410 traz de volta", () => {
     const depois = MIGRACOES.filter((m) => m > "20261124003411");
     const voltaram = depois.filter((m) => semComentarios(migracao(m)).match(NO_BANCO));
-    expect(voltaram).toEqual(Object.keys(FICAM_NO_BANCO));
+    expect(voltaram).toEqual([]);
   });
 
   it("a conferência acusa cada forma de escrever", () => {

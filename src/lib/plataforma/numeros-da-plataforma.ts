@@ -33,6 +33,7 @@ export type ResumoDaPlataforma = {
     preco: string | null;
     /** o período pago já acabou */
     vencida: boolean;
+    sem_cobranca?: boolean;
     quantidade: number;
   }>;
 };
@@ -61,15 +62,13 @@ export function numerosDaPlataforma({ lojas, movimento_30d, ativas }: ResumoDaPl
   let comValor = 0;
   const fora = {
     liberadas: 0,
-    gratis: 0,
     vencidas: 0,
     sem_origem: 0,
     sem_preco: 0,
     preco_antigo: 0,
   };
   for (const g of ativas) {
-    if (g.origem === "manual") fora.liberadas += g.quantidade;
-    else if (g.plano === "free") fora.gratis += g.quantidade;
+    if (g.origem === "manual" || g.sem_cobranca) fora.liberadas += g.quantidade;
     else if (g.vencida) fora.vencidas += g.quantidade;
     else if (!g.origem) fora.sem_origem += g.quantidade;
     else if (g.preco && Object.hasOwn(LEGACY_PRICE_IDS, g.preco)) fora.preco_antigo += g.quantidade;
@@ -140,13 +139,18 @@ export function explicacoes({ fora_do_mrr: fora, gmv_30d_cents, counts }: Numero
     churn: [
       "Cancelados em 30 dias sobre ativos mais cancelados. Aproximado: vale a última mudança no cadastro.",
     ],
-    conversao: ["Dos testes já terminados, quantos estão ativos hoje. Pré-cadastro não conta."],
+    conversao: [
+      "Dos testes já terminados, quantos têm plano pago valendo hoje. Pré-cadastro não conta.",
+    ],
     novos: ["Criados nos últimos 30 dias; entre parênteses, nos 30 anteriores."],
     ativos: [
-      "Estabelecimentos com o plano ativo.",
+      "Com o plano pago valendo, contando a carência do atraso.",
       ...se(fora.liberadas, "liberado sem cobrança", "liberados sem cobrança"),
-      ...se(fora.gratis, "no plano Grátis"),
-      ...se(counts.suspended, "suspenso pela plataforma", "suspensos pela plataforma"),
+      ...se(
+        counts.suspended,
+        "suspenso pela plataforma, fora da conta",
+        "suspensos pela plataforma, fora da conta",
+      ),
     ],
   };
 }
