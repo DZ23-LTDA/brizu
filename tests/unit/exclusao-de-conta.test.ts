@@ -126,6 +126,8 @@ const FALHA = { ...PENDENTE, porque: "falha" };
 
 type Tabelas = Record<string, Record<string, unknown>[]>;
 type Extra = Parameters<typeof makeSupabaseMock>[1];
+/** Erro na consulta dos acessos do suporte; nenhum é o padrão. */
+const banco = { erroSuporte: null as { message: string } | null };
 /**
  * Toda tabela de vínculo tem uma linha de OUTRA conta (user-2); `ajuste`
  * acrescenta o que a conta user-1 tem.
@@ -146,7 +148,7 @@ function montar(ajuste: (t: Tabelas) => void = () => {}, extra: Extra = {}) {
     unicas: { account_deletion_requests: ["user_id", "status"] },
     padroes: { account_deletion_requests: { id: "pedido-novo", status: "pendente" } },
     rpc: {
-      brizu_suporte_da_conta: () => ({ data: m.acessosDoSuporte, error: null }),
+      brizu_suporte_da_conta: () => ({ data: m.acessosDoSuporte, error: banco.erroSuporte }),
       excluir_conta_de_cliente: (args) => {
         const a = args as { _pedido_id: string; _so_conferir?: boolean };
         // conferência (decisão C): mesmas regras, nada apagado
@@ -203,6 +205,8 @@ describe("excluirMinhaConta", () => {
     m.liberadas = [];
     m.acessosDoSuporte = [];
     m.adiantados = 0;
+    banco.erroSuporte = null;
+    m.numero = { situacao: "liberado" };
     montar();
   });
 
@@ -217,6 +221,22 @@ describe("excluirMinhaConta", () => {
     ];
     expect(await chamar({ confirmacao: "EXCLUIR" })).toEqual({ resultado: "excluida" });
   });
+
+  it("não conferiu o suporte: na dúvida recusa, sem registrar pedido", async () => {
+    banco.erroSuporte = { message: "fora do ar" };
+    await expect(chamar({ confirmacao: "EXCLUIR" })).rejects.toThrow(/Tente de novo/);
+    nadaFeito();
+  });
+
+  it.each(["a_confirmar", "aparelho_desconhecido"])(
+    "número herdado em conta com vínculo (%s): nenhum pedido é aberto para a equipe",
+    async (resultado) => {
+      m.numero = { situacao: resultado };
+      montar((t) => t.shop_members!.push({ user_id: "user-1" }));
+      expect(await chamar({ confirmacao: "EXCLUIR" })).toEqual({ resultado });
+      expect(pedidos()).toEqual([]);
+    },
+  );
 
   it("LGPD: confere sem apagar, registra a limpeza, apaga a conta e SÓ DEPOIS as fotos", async () => {
     const r = await chamar({ confirmacao: "EXCLUIR" });

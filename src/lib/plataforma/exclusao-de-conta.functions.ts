@@ -211,21 +211,25 @@ async function excluirOuRegistrar(
 ): Promise<ResultadoExclusao> {
   // com a equipe do Brizu dentro da conta o banco recusa a exclusão: diz por quê antes de registrar o pedido
   const acessos = await supabaseAdmin.rpc("brizu_suporte_da_conta", { _quem: userId });
+  if (acessos.error) {
+    logger.error("[exclusao-de-conta] não conferiu o suporte", { code: acessos.error.code });
+    throw new Error(TENTE_DE_NOVO);
+  }
   if (acessos.data?.some((a) => a.aberta && a.na_minha_conta)) {
     return { resultado: "suporte_aberto" };
   }
+
+  // quem herdou o número não apaga a conta da pessoa de antes, nem deixa pedido para a equipe apagar: só aparelho confirmado
+  const numero = await liberarPeloNumero(userId, aparelho, "exclusao");
+  if (numero.situacao === "aparelho_desconhecido") return { resultado: "aparelho_desconhecido" };
+  if (numero.situacao === "a_confirmar") return { resultado: "a_confirmar" };
+  if (numero.situacao !== "liberado") throw new Error(TENTE_DE_NOVO);
 
   // vínculo (loja, equipe, profissional, assinatura, papel): pedido pendente
   if (await temVinculo(userId)) {
     await abrirPedido(userId, email, "pendente", motivo);
     return { resultado: "pendente", prazoDias: PRAZO_EXCLUSAO_DIAS, porque: "vinculo" };
   }
-
-  // quem herdou o número não apaga a conta da pessoa de antes: só aparelho confirmado, e o tempo não basta
-  const numero = await liberarPeloNumero(userId, aparelho, "exclusao");
-  if (numero.situacao === "aparelho_desconhecido") return { resultado: "aparelho_desconhecido" };
-  if (numero.situacao === "a_confirmar") return { resultado: "a_confirmar" };
-  if (numero.situacao !== "liberado") throw new Error(TENTE_DE_NOVO);
 
   // cliente: registra o pedido e apaga NA MESMA TRANSAÇÃO em que confere os
   // vínculos (excluir_conta_de_cliente trava a linha do usuário: um vínculo
