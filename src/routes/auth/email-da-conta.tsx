@@ -19,9 +19,9 @@ export const Route = createFileRoute("/auth/email-da-conta")({
 /** "Continuar por aqui", do e-mail com o código. O e-mail vai para a conta de quem abriu; quem pediu não ganha nada. */
 function EmailDaConta() {
   const link = useTokenDoEndereco();
-  const { user, loading } = useAuth();
-  if (link === undefined || loading) return null;
+  if (link === undefined) return null;
 
+  // o link vem antes da sessão: sem ele não há o que perguntar à conta, e o aviso aparece mesmo com o Auth fora do ar
   const lido = lerLinkDaCaixa(link);
   if (!lido || venceu(lido)) {
     return (
@@ -35,6 +35,13 @@ function EmailDaConta() {
       </Moldura>
     );
   }
+  return <ComLink link={link} email={lido.email} />;
+}
+
+function ComLink({ link, email }: { link: string; email: string }) {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+
   if (!user) {
     return (
       <Moldura
@@ -62,7 +69,7 @@ function EmailDaConta() {
   return (
     <main className="mx-auto max-w-md p-4 pt-10">
       <h1 className="sr-only">Colocar o e-mail na conta</h1>
-      <CartaoEmailDaConta doLink={{ link, email: lido.email }} />
+      <CartaoEmailDaConta doLink={{ link, email }} />
       <Button asChild variant="ghost" className="mt-2 min-h-11 w-full">
         <Link to="/app/perfil">Pedir outro código no perfil</Link>
       </Button>

@@ -5,11 +5,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /** "Continuar por aqui" do primeiro e-mail: vale para a conta de quem abriu, e só com o toque da pessoa. */
 const m = vi.hoisted(() => ({
   user: null as unknown,
+  semSessao: false,
   pedir: vi.fn(),
   confirmar: vi.fn(),
   navegar: vi.fn(),
 }));
-vi.mock("@/hooks/use-auth", () => ({ useAuth: () => ({ user: m.user, loading: false }) }));
+vi.mock("@/hooks/use-auth", () => ({
+  useAuth: () => {
+    if (m.semSessao) throw new Error("Supabase configuration missing");
+    return { user: m.user, loading: false };
+  },
+}));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: { auth: { signOut: async () => ({ error: null }) } },
 }));
@@ -56,6 +62,7 @@ function abrir(fragmento: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   m.user = DO_WHATSAPP;
+  m.semSessao = false;
   m.confirmar.mockResolvedValue({ ok: true });
 });
 afterEach(cleanup);
@@ -94,6 +101,18 @@ describe("primeiro e-mail pelo link", () => {
     preparar();
     abrir(fragmento());
     expect(await screen.findByText(titulo)).toBeTruthy();
+  });
+
+  it.each([
+    ["vencido", () => token(1)],
+    ["incompleto", () => "abc"],
+    ["sem nada", () => ""],
+  ])("%s: o aviso não depende da sessão, que pode nem estar no ar", async (_nome, fragmento) => {
+    m.semSessao = true;
+    abrir(fragmento());
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Este link não vale mais" }),
+    ).toBeTruthy();
   });
 
   it("link recusado pelo servidor: diz por quê e oferece outro código", async () => {
