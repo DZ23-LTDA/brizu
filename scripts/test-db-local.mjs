@@ -489,6 +489,8 @@ const USUARIO = new Map([
   // matriz-de-papeis: cada ação x papel da loja pela API (R59 itens 11 a 15,
   // R24), a matriz em tests/fixtures/matriz-de-papeis.json, via authenticator
   ["tests/sql/matriz-de-papeis.sql", "supabase_admin"],
+  // conversas-por-papel: quem lê as conversas do WhatsApp (20261124003360), via authenticator
+  ["tests/sql/conversas-por-papel.sql", "supabase_admin"],
   // ficha-telefone-e-conta: cliente salva o nome, não troca telefone nem conta
   // (20261124002250, R4), via authenticator
   ["tests/sql/ficha-telefone-e-conta.sql", "supabase_admin"],
