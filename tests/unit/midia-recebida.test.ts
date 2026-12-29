@@ -313,6 +313,15 @@ describe("o que o estabelecimento enviou", () => {
     expect(baixar).not.toHaveBeenCalled();
   });
 
+  it("enviada pelo painel e apagada: o arquivo guardado não é servido", async () => {
+    for (const banco of [estado.sb!, estado.sessao!])
+      banco.tabelas.whatsapp_messages!.find((m) => m.id === ENVIADO)!.apagada_em =
+        "2031-01-01T00:00:00Z";
+    await expect(pedir({ messageId: ENVIADO })).rejects.toThrow(MIDIA_INDISPONIVEL);
+    expect(baixar).not.toHaveBeenCalled();
+    expect(estado.provedor).not.toHaveBeenCalled();
+  });
+
   it.each(["professional", null])("%s não abre", async (papel) => {
     estado.papel = papel;
     await expect(pedir({ messageId: ENVIADO })).rejects.toThrow(RECUSA_SEM_EQUIPE);
@@ -405,15 +414,6 @@ describe("foto, figurinha, vídeo e documento", () => {
     for (const banco of [estado.sb!, estado.sessao!])
       banco.tabelas.whatsapp_messages![0]!.apagada_em = "2031-01-01T00:00:00Z";
     await expect(pedir()).rejects.toThrow(MIDIA_INDISPONIVEL);
-    expect(estado.provedor).not.toHaveBeenCalled();
-  });
-
-  it("enviada pelo painel e apagada: o arquivo guardado não é servido", async () => {
-    for (const banco of [estado.sb!, estado.sessao!])
-      banco.tabelas.whatsapp_messages!.find((m) => m.id === ENVIADO)!.apagada_em =
-        "2031-01-01T00:00:00Z";
-    await expect(pedir({ messageId: ENVIADO })).rejects.toThrow(MIDIA_INDISPONIVEL);
-    expect(baixar).not.toHaveBeenCalled();
     expect(estado.provedor).not.toHaveBeenCalled();
   });
 
