@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   comoPagou,
   type Assinante,
+  type BeneficioDoClube,
   type ClubesDoEstabelecimento,
   type MeuClube,
 } from "@/lib/financeiro/clube";
@@ -20,6 +21,7 @@ const mocks = vi.hoisted(() => ({
   pedidos: [] as Array<{ nome: string; args: Record<string, unknown> }>,
   gravados: [] as unknown[],
   responder: {} as Record<string, () => unknown>,
+  beneficiosDoPlano: [] as BeneficioDoClube[],
   toast: { success: vi.fn(), error: vi.fn() },
 }));
 
@@ -81,7 +83,7 @@ vi.mock("@/components/admin/simple-crud", () => ({
     const linha = {
       id: "plano-1",
       name: "Clube prova",
-      benefits: [{ service_id: "corte", servico: "Corte", quantidade: 2 }],
+      benefits: mocks.beneficiosDoPlano,
     };
     return <div>{columns.find((c) => c.key === "benefits")?.render?.(linha.benefits, linha)}</div>;
   },
@@ -124,6 +126,7 @@ await import("@/routes/_authenticated/admin/clubes");
 const Tela = mocks.componente as unknown as () => ReactNode;
 const { MeusClubes } = await import("@/components/clube/meus-clubes");
 
+const CORTE_2X: BeneficioDoClube = { service_id: "corte", servico: "Corte", quantidade: 2 };
 const ok = (data: unknown): Resposta => ({ data, error: null });
 const assinante = (extra: Partial<Assinante> = {}): Assinante => ({
   id: "clube-1",
@@ -145,7 +148,7 @@ const PLANO = {
   nome: "Clube prova",
   preco_centavos: 90_00,
   ciclo: "monthly" as const,
-  beneficios: [{ service_id: "corte", servico: "Corte", quantidade: 2 }],
+  beneficios: [CORTE_2X],
 };
 async function abrir(extra: Partial<ClubesDoEstabelecimento> = {}) {
   mocks.responder.brizu_clubes_do_estabelecimento = () =>
@@ -178,6 +181,7 @@ beforeEach(() => {
   mocks.pedidos.length = 0;
   mocks.gravados.length = 0;
   mocks.responder = {};
+  mocks.beneficiosDoPlano = [CORTE_2X];
   mocks.toast.success.mockReset();
   mocks.toast.error.mockReset();
 });
@@ -338,9 +342,18 @@ it.each(PESSOAS)("o clube fala a palavra do ramo (%s)", async (ramo, pessoa) => 
 });
 
 describe("benefícios do plano", () => {
+  it.each([
+    { caso: "com benefício", beneficios: [CORTE_2X], visivel: "2 de Corte" },
+    { caso: "sem benefício", beneficios: [], visivel: "Escolher serviços" },
+  ])("o nome do botão traz o texto visível e o plano, $caso", async ({ beneficios, visivel }) => {
+    mocks.beneficiosDoPlano = beneficios;
+    await abrir({ assinantes: [] });
+    expect(botao(`${visivel}: benefícios de Clube prova`).textContent).toBe(visivel);
+  });
+
   it("grava serviço e quantidade; número inválido não sai da tela", async () => {
     await abrir({ assinantes: [] });
-    fireEvent.click(botao("Benefícios de Clube prova"));
+    fireEvent.click(botao("2 de Corte: benefícios de Clube prova"));
     const barba = await screen.findByLabelText("Barba");
     fireEvent.change(barba, { target: { value: "0" } });
     expect((botao("Salvar benefícios") as HTMLButtonElement).disabled).toBe(true);

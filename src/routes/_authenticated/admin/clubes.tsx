@@ -129,15 +129,18 @@ function Planos({ loja }: { loja: string }) {
             render: (v, linha) => {
               const beneficios = v as BeneficioDoClube[];
               const nome = String(linha.name);
+              const rotulo =
+                beneficios.length > 0 ? textoDosBeneficios(beneficios) : "Escolher serviços";
               return (
                 <Button
                   size="sm"
                   variant="outline"
                   className="h-auto whitespace-normal text-left"
-                  aria-label={`Benefícios de ${nome}`}
+                  // o nome acessível começa pelo texto visível (WCAG 2.5.3) e diz de qual plano é
+                  aria-label={`${rotulo}: benefícios de ${nome}`}
                   onClick={() => setAberto({ id: String(linha.id), nome, beneficios })}
                 >
-                  {beneficios.length > 0 ? textoDosBeneficios(beneficios) : "Escolher serviços"}
+                  {rotulo}
                 </Button>
               );
             },
