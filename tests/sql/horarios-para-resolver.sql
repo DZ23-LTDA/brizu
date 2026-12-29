@@ -4,6 +4,9 @@
 --   três horários da mesma pessoa viram uma linha na fila; a hora nova não sai junto; a ausência não cobra taxa.
 -- Só em banco local/de teste: npm run test:db-local
 BEGIN;
+-- a lista de fusos do Brasil (shops_fuso_chk, 003548) sai só dentro desta transação, que termina em ROLLBACK: o fuso sorteado
+-- abaixo, escolhido pela hora de agora, fica fora dela
+ALTER TABLE public.shops DROP CONSTRAINT shops_fuso_chk;
 
 CREATE FUNCTION pg_temp.confere(_ok boolean, _msg text) RETURNS void LANGUAGE plpgsql AS $f$
 BEGIN

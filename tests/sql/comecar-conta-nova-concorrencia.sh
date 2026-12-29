@@ -36,6 +36,7 @@ delete from public.business_hours where shop_id = '$LOJA';
 delete from public.services where shop_id = '$LOJA';
 delete from public.professionals where shop_id = '$LOJA';
 delete from public.shop_members where shop_id = '$LOJA';
+delete from private.brizu_termos_dona_desde where shop_id = '$LOJA';
 delete from public.shops where id = '$LOJA';
 delete from private.brizu_contas_separadas where conta_antiga in ($CONTAS);
 delete from private.brizu_mudancas_de_conta where conta_antiga in ($CONTAS);

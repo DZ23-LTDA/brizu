@@ -32,8 +32,44 @@ CONTAR_MARCADOR="select (select count(*) from public.shops where id='$LOJA' and 
   + (select count(*) from public.appointments where shop_id='$LOJA')
   + (select count(*) from public.domain_events where tenant_id='$LOJA')
   + (select count(*) from public.outbox_events where tenant_id='$LOJA')
+  + (select count(*) from pg_class where oid = to_regclass('provas_concorrencia.fusos_do_atraso'))
   + (select count(*) from auth.users where id in ('$DONA','$BIA') and email in ($EMAILS))"
+# Devolve a lista de fusos do Brasil (shops_fuso_chk, 003548), que esta prova tira para o fuso sorteado, no banco descartável. Uma
+# instrução só: ou a trava volta igual à de antes e validada, ou nada muda e o texto dela continua guardado.
+# $1 = sem-trinco: esta execução perdeu o trinco; só mexe se nenhuma outra o tiver.
+devolver_fuso() {
+  $DB -q >/dev/null <<SQL
+DO \$fuso\$
+DECLARE v_def text; v_agora text;
+BEGIN
+  IF to_regclass('provas_concorrencia.fusos_do_atraso') IS NULL THEN
+    -- nada foi tirado por esta prova: ainda assim a trava tem de estar lá, validada
+    PERFORM 1 FROM pg_constraint WHERE conrelid = 'public.shops'::regclass AND conname = 'shops_fuso_chk' AND convalidated;
+    IF NOT FOUND THEN RAISE EXCEPTION 'a lista de fusos não está no banco, e não há texto guardado dela'; END IF;
+    RETURN;
+  END IF;
+  IF '${1:-}' = 'sem-trinco' AND NOT pg_try_advisory_xact_lock(hashtextextended('estou-atrasado-concorrencia', 0)) THEN
+    RAISE NOTICE 'outra execução desta prova está com a lista de fusos';
+    RETURN;
+  END IF;
+  SELECT t.def INTO STRICT v_def FROM provas_concorrencia.fusos_do_atraso t;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.shops'::regclass AND conname = 'shops_fuso_chk') THEN
+    SET LOCAL session_replication_role = replica;
+    UPDATE public.shops SET timezone = 'America/Sao_Paulo' WHERE id = '$LOJA' AND slug = '$SLUG';
+    SET LOCAL session_replication_role = origin;
+    EXECUTE 'ALTER TABLE public.shops ADD CONSTRAINT shops_fuso_chk ' || v_def;
+  END IF;
+  SELECT pg_get_constraintdef(oid) INTO v_agora FROM pg_constraint
+   WHERE conrelid = 'public.shops'::regclass AND conname = 'shops_fuso_chk' AND convalidated;
+  IF v_agora IS DISTINCT FROM v_def THEN
+    RAISE EXCEPTION 'a lista de fusos não voltou como era: %', coalesce(v_agora, 'ausente ou sem validar');
+  END IF;
+  DROP TABLE provas_concorrencia.fusos_do_atraso;
+END \$fuso\$;
+SQL
+}
 apagar_sobras() {
+  devolver_fuso || { echo "FALHOU: a lista de fusos não voltou; rode de novo com --limpar"; return 1; }
   ALHEIO=$($DB -c "select (select count(*) from auth.users where id in ('$DONA','$BIA') and email not in ($EMAILS))
                  + (select count(*) from public.shops where id='$LOJA' and slug <> '$SLUG')")
   [ "$ALHEIO" = "0" ] || { echo "AVISO: um id desta prova é de outro dono; nada apagado"; return 1; }
@@ -81,7 +117,10 @@ limpar() {
   for J in $(jobs -p); do
     [ "$J" = "${PT:-}" ] || [ "$J" = "${PVIDA:-}" ] || kill "$J" 2>/dev/null
   done
-  if [ "$DA_VEZ" = "1" ] && { ! trinco_ainda_desta estou-atrasado-concorrencia || ! apagar_sobras; }; then OK=0; ST=1; fi
+  if [ "$DA_VEZ" = "1" ]; then
+    if ! trinco_ainda_desta estou-atrasado-concorrencia; then devolver_fuso sem-trinco; OK=0; ST=1
+    elif ! apagar_sobras; then OK=0; ST=1; fi
+  fi
   for _ in $(seq 1 40); do
     $DB -c "select pg_terminate_backend(pid) from pg_stat_activity where $(registrada_desta) and pid <> pg_backend_pid()" >/dev/null 2>&1
     N=$($DB -c "select count(*) from pg_stat_activity where $(registrada_desta) and pid <> pg_backend_pid()" 2>/dev/null || echo 0)
@@ -125,6 +164,14 @@ DA_VEZ=1
 montar() {
   apagar_sobras || { echo "FALHOU: não consegui limpar antes de montar"; exit 1; }
   R=$(reg_db -q <<SQL | tail -1
+-- o texto da trava fica guardado antes de ela sair, na mesma transação: uma prova morta não a perde
+BEGIN;
+CREATE TABLE provas_concorrencia.fusos_do_atraso (def text NOT NULL);
+INSERT INTO provas_concorrencia.fusos_do_atraso
+  VALUES ((SELECT pg_get_constraintdef(oid) FROM pg_constraint
+            WHERE conrelid = 'public.shops'::regclass AND conname = 'shops_fuso_chk' AND convalidated));
+ALTER TABLE public.shops DROP CONSTRAINT shops_fuso_chk;
+COMMIT;
 SET session_replication_role = replica;
 INSERT INTO auth.users (id, email, email_confirmed_at) VALUES ('$DONA', 'conc-atraso-dona@teste.invalid', now()),
   ('$BIA', 'conc-atraso-bia@teste.invalid', now());
