@@ -367,7 +367,10 @@ async function processMessagesUpsert(
         const { podeTranscreverNaEntrada } = await import("@/lib/sofia/teto-da-ia.server");
         if (await podeTranscreverNaEntrada(shopId, conv.id, externalId)) {
           const { transcribeWhatsAppAudio } = await import("@/lib/atendimento/stt.server");
-          const transcript = await transcribeWhatsAppAudio(instanceName, msg.key);
+          const transcript = await transcribeWhatsAppAudio(instanceName, msg.key, {
+            shopId,
+            userId: null,
+          });
           if (transcript) {
             body = `🎙️ ${transcript}`;
             preview = body.slice(0, 120);

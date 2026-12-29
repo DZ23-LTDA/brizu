@@ -39,6 +39,9 @@ export type UsoDeIa = {
   errorMessage?: string | null;
 };
 
+/** Quem gasta: o estabelecimento e, quando há conta, a pessoa. O chamador os lê da sessão ou do próprio banco. */
+export type QuemUsa = Pick<UsoDeIa, "shopId" | "userId">;
+
 /**
  * Tokens que o provedor cobra como saída. O raciocínio é cobrado como saída, mas a documentação do Gemini não diz se a API
  * compatível com a OpenAI o põe em completion_tokens; quando ele fica de fora, só o total do provedor o mostra.

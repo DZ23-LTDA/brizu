@@ -386,11 +386,15 @@ export async function sofiaBarberReply(
   if (audioSemTexto && tetoDoAudio === "liberado" && latestInbound.external_id && instancia) {
     try {
       const { transcribeWhatsAppAudio } = await import("../atendimento/stt.server");
-      const transcript = await transcribeWhatsAppAudio(instancia, {
-        id: latestInbound.external_id,
-        remoteJid: `${c.phone}@s.whatsapp.net`,
-        fromMe: false,
-      });
+      const transcript = await transcribeWhatsAppAudio(
+        instancia,
+        {
+          id: latestInbound.external_id,
+          remoteJid: `${c.phone}@s.whatsapp.net`,
+          fromMe: false,
+        },
+        { shopId, userId: null },
+      );
       if (transcript) {
         latestInbound.body = `🎙️ ${transcript}`;
         await supabaseAdmin
@@ -1306,6 +1310,7 @@ export async function sofiaBarberReply(
       const { generateSpeechBase64 } = await import("../atendimento/tts.server");
       const audio = await generateSpeechBase64(finalText.replace(/[*_`#]/g, ""), {
         voice: voiceId,
+        quem: { shopId, userId: null },
       });
       if (!audio) {
         if (!textoSaiu)

@@ -37,7 +37,10 @@ export const previewVoice = createServerFn({ method: "POST" })
     const text =
       data.text?.trim() ||
       "Olá! Sou a Sofia, sua atendente virtual. Posso agendar, remarcar e tirar suas dúvidas a qualquer hora.";
-    const out = await generateSpeechBase64(text, { voice: voiceByProfile[data.profile] });
+    const out = await generateSpeechBase64(text, {
+      voice: voiceByProfile[data.profile],
+      quem: { shopId: data.shopId, userId: context.userId },
+    });
     if (!out) return { ok: false as const, error: "TTS indisponível" };
     return { ok: true as const, base64: out.base64, mimetype: out.mimetype };
   });

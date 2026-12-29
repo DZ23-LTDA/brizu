@@ -2,6 +2,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { baixarMidiaDoWhatsApp, transcribeAudioBase64 } from "../../src/lib/atendimento/stt.server";
 import { generateSpeechBase64 } from "../../src/lib/atendimento/tts.server";
 
+const usos = vi.hoisted(() => [] as Array<Record<string, unknown>>);
+vi.mock("@/lib/sofia/registro-de-uso-de-ia.server", async (original) => ({
+  ...(await original<typeof import("@/lib/sofia/registro-de-uso-de-ia.server")>()),
+  registrarUsoDeIa: async (uso: Record<string, unknown>) => void usos.push(uso),
+}));
+const quem = { shopId: "loja-1", userId: null };
+
 const originalEnv = { ...process.env };
 
 describe("Sofia local speech gateway", () => {
@@ -10,6 +17,7 @@ describe("Sofia local speech gateway", () => {
     process.env.SOFIA_SPEECH_TOKEN = "test-token";
     delete process.env.LOVABLE_API_KEY;
     delete process.env.DEEPGRAM_API_KEY;
+    usos.length = 0;
   });
 
   afterEach(() => {
@@ -27,7 +35,7 @@ describe("Sofia local speech gateway", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    const transcript = await transcribeAudioBase64(btoa("fake-audio"), "audio/ogg");
+    const transcript = await transcribeAudioBase64(btoa("fake-audio"), "audio/ogg", quem);
 
     expect(transcript).toBe("Quero marcar um corte amanhã.");
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -53,7 +61,7 @@ describe("Sofia local speech gateway", () => {
       );
     vi.stubGlobal("fetch", fetchMock);
 
-    const transcript = await transcribeAudioBase64(btoa("fake-audio"), "audio/ogg");
+    const transcript = await transcribeAudioBase64(btoa("fake-audio"), "audio/ogg", quem);
 
     expect(transcript).toBe("Transcrição externa.");
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -68,7 +76,7 @@ describe("Sofia local speech gateway", () => {
       const fetchMock = vi.fn(async (_url: string) => new Response("fora", { status: 503 }));
       vi.stubGlobal("fetch", fetchMock);
 
-      await expect(transcribeAudioBase64(btoa("audio"), "audio/ogg")).resolves.toBeNull();
+      await expect(transcribeAudioBase64(btoa("audio"), "audio/ogg", quem)).resolves.toBeNull();
       expect(fetchMock.mock.calls.map(([url]) => new URL(url).host)).toEqual(["dz23-speech:8090"]);
     },
   );
@@ -83,7 +91,7 @@ describe("Sofia local speech gateway", () => {
       );
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(transcribeAudioBase64(btoa("audio"), "audio/ogg")).resolves.toBe("Oi");
+    await expect(transcribeAudioBase64(btoa("audio"), "audio/ogg", quem)).resolves.toBe("Oi");
     const url = new URL(fetchMock.mock.calls[1]![0]);
     expect(url.host).toBe("api.deepgram.com");
     expect(url.searchParams.get("mip_opt_out")).toBe("true");
@@ -105,9 +113,9 @@ describe("Sofia local speech gateway", () => {
       vi.fn(async () => new Response("o cliente disse: moro na rua tal", { status: 400 })),
     );
 
-    await transcribeAudioBase64(btoa("audio"), "audio/ogg");
+    await transcribeAudioBase64(btoa("audio"), "audio/ogg", quem);
     await baixarMidiaDoWhatsApp("conexao", { id: "m-1" }, "audio/ogg");
-    await generateSpeechBase64("Resposta");
+    await generateSpeechBase64("Resposta", { quem });
     const tudo = JSON.stringify(linhas);
     for (const codigo of [
       "stt_lovable_recusou",
@@ -129,7 +137,7 @@ describe("Sofia local speech gateway", () => {
       );
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await generateSpeechBase64("Olá, posso ajudar?", { voice: "sage" });
+    const result = await generateSpeechBase64("Olá, posso ajudar?", { voice: "sage", quem });
 
     expect(result).toEqual({ base64: "SUQzBAA=", mimetype: "audio/mpeg" });
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -147,7 +155,7 @@ describe("Sofia local speech gateway", () => {
     const fetchMock = vi.fn(async (_url: string) => new Response("fora", { status: 503 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    await expect(generateSpeechBase64("Ana, seu corte é às 14h")).resolves.toBeNull();
+    await expect(generateSpeechBase64("Ana, seu corte é às 14h", { quem })).resolves.toBeNull();
     expect(fetchMock.mock.calls.map(([url]) => new URL(url).host)).toEqual(["dz23-speech:8090"]);
   });
 
@@ -161,9 +169,89 @@ describe("Sofia local speech gateway", () => {
       .mockResolvedValueOnce(new Response(audio, { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
-    const result = await generateSpeechBase64("Resposta por voz");
+    const result = await generateSpeechBase64("Resposta por voz", { quem });
 
     expect(result).toEqual({ base64: "SUQz", mimetype: "audio/mpeg" });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  const medida = { ...quem, status: "ok" };
+
+  it("voz: anota os caracteres de cada provedor, nunca o texto", async () => {
+    Object.assign(process.env, { LOVABLE_API_KEY: "k", AI_ALLOW_LOVABLE_FALLBACK: "true" });
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(new Response("fora", { status: 503 }))
+        .mockResolvedValueOnce(new Response(new Uint8Array([1]), { status: 200 })),
+    );
+    await generateSpeechBase64("Resposta por voz", { quem });
+    expect(usos).toEqual([
+      expect.objectContaining({ provider: "local", status: "error" }),
+      expect.objectContaining({ ...medida, feature: "voz", provider: "lovable", caracteres: 16 }),
+    ]);
+    expect(JSON.stringify(usos)).not.toContain("Resposta por voz");
+
+    usos.length = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(new Uint8Array([1]), { status: 200 })),
+    );
+    await generateSpeechBase64("Oi", { quem });
+    expect(usos).toEqual([expect.objectContaining({ provider: "local", caracteres: 2 })]);
+  });
+
+  it("transcrição: anota os segundos que a Deepgram informa e a chamada recusada como erro", async () => {
+    Object.assign(process.env, {
+      LOVABLE_API_KEY: "k",
+      AI_ALLOW_LOVABLE_FALLBACK: "true",
+      DEEPGRAM_API_KEY: "d",
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(new Response("fora", { status: 503 }))
+        .mockResolvedValueOnce(new Response("recusado", { status: 429 }))
+        .mockResolvedValueOnce(
+          Response.json({
+            metadata: { duration: 12.5 },
+            results: { channels: [{ alternatives: [{ transcript: "Oi" }] }] },
+          }),
+        ),
+    );
+    await expect(transcribeAudioBase64(btoa("audio"), "audio/ogg", quem)).resolves.toBe("Oi");
+    expect(usos).toEqual([
+      expect.objectContaining({ provider: "local", errorMessage: "HTTP 503" }),
+      expect.objectContaining({
+        ...quem,
+        feature: "transcricao",
+        provider: "lovable",
+        status: "error",
+        errorMessage: "HTTP 429",
+      }),
+      expect.objectContaining({ ...medida, provider: "deepgram", audioSegundos: 12.5 }),
+    ]);
+  });
+
+  it("uma linha por chamada: resposta ilegível e recusa do servidor próprio saem como erro", async () => {
+    process.env.DEEPGRAM_API_KEY = "d";
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(new Response("fora", { status: 503 }))
+        .mockResolvedValueOnce(new Response("isto não é JSON", { status: 200 })),
+    );
+    await expect(transcribeAudioBase64(btoa("audio"), "audio/ogg", quem)).rejects.toThrow();
+    expect(usos).toEqual([
+      expect.objectContaining({ provider: "local", status: "error", errorMessage: "HTTP 503" }),
+      expect.objectContaining({
+        provider: "deepgram",
+        status: "error",
+        errorMessage: "SyntaxError",
+      }),
+    ]);
   });
 });
