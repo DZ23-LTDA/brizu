@@ -2165,7 +2165,7 @@ select case
              to_regprocedure('private.brizu_emitente(uuid)'), 'EXECUTE'), false) as ajudante
   ) passo167;
 
--- 200) TRAVA: a anotação do horário e a observação da fila de espera fora da API (20261124003460 e 20261124003514, roteiro item 1.200)
+-- 200) TRAVA: a anotação do horário e a observação da fila de espera fora da API (20261124003460, 20261124003514 e 20261124003590, roteiro item 1.200)
 --      e o código de chegada só para a equipe (20261124003580, item 1.308).
 --      Dá ERRO se authenticated ou anon lê a coluna notes de uma das duas ou o código, se a função dele falta ou não recusa o suporte, se o servidor deixou de ler, se alguma outra coluna ficou
 --      sem leitura (coluna nova sem GRANT: a tela que a pede mostra erro), se a visão da equipe falta ou aceita gravação,
@@ -2174,7 +2174,7 @@ select case
 --      Sem a condição da equipe, sem a do suporte ou com OR ou UNION, é erro em qualquer versão.
 select case when not aberta and codigo and servidor and faltam is null and visao and not texto and versao <> 17
             then 'CONFERIR À MÃO: o Postgres aqui é o ' || versao || ' e pode escrever a visão fila_de_espera de outro jeito. Compare o '
-                 || 'pg_get_viewdef dela com a 20261124003514: só a equipe, e a observação vazia para o suporte'
+                 || 'pg_get_viewdef dela com a 20261124003590: só a equipe, e a observação vazia para o suporte'
             when not aberta and codigo and servidor and faltam is null and visao and texto
             then 'ok: anotação do horário só no servidor, observação da fila e código de chegada só para a equipe; as outras colunas continuam lendo'
             else ('BLOQUEADOR anotação do horário e da fila: aberta=' || aberta || ' codigo=' || codigo || ' servidor=' || servidor || ' visao=' || visao || ' texto=' || texto
@@ -2205,7 +2205,7 @@ select case when not aberta and codigo and servidor and faltam is null and visao
            -- de quem roda. Quem mudar a visão muda este texto junto: tests/unit/pos-voo-migracoes.test.ts cobra
            coalesce(regexp_replace(pg_get_viewdef(to_regclass('public.fila_de_espera')), '\m(public|private|auth|f)\.|\s+|[();]', '', 'g')
                         = 'SELECTid,shop_id,client_id,service_id,professional_id,window_start,window_end,status,offered_at,offered_appointment_id,'
-                          || 'CASEWHENNOTSELECTbrizu_em_suporteASbrizu_em_suporteTHENnotesELSENULL::textENDASnotes,created_at,updated_at'
+                          || 'CASEWHENNOTSELECTbrizu_em_suporteASbrizu_em_suporteTHENnotesELSENULL::textENDASnotes,created_at,updated_at,pedido_por'
                           || 'FROMbarber_waiting_listfWHEREis_shop_staffshop_id,SELECTuidASuid', false) as texto,
            current_setting('server_version_num')::int / 10000 as versao,
            (select string_agg(a.attrelid::regclass || '.' || a.attname, ', ' order by a.attrelid, a.attnum)

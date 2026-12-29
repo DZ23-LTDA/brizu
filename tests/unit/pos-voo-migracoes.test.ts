@@ -168,6 +168,17 @@ describe("pós-voo: a visão da fila de espera", () => {
     expect(passo).toMatch(/'g'\)\s+= 'SELECTid,/);
   });
 
+  it("coluna sem GRANT de leitura é acusada: só a observação e o código de chegada ficam de fora", () => {
+    expect(passo).toContain(
+      "not has_column_privilege('authenticated', a.attrelid, a.attnum, 'SELECT')) as faltam",
+    );
+    expect([...passo.matchAll(/a\.attname (?:<>|=) '(\w+)'/g)].map((m) => m[1])).toEqual([
+      "notes",
+      "check_in_token",
+    ]);
+    expect(passo).toContain("('public.barber_waiting_list'::regclass)) t (tabela)");
+  });
+
   it("nenhuma migração muda, apaga ou cria a visão de um jeito que este teste não lê", () => {
     const porFora = migracoes.filter(
       ({ texto }) =>
