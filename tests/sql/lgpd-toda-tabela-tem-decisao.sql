@@ -53,6 +53,7 @@ INSERT INTO excecao (regra, tabela, colunas, tipo, prova, motivo) VALUES
   ('apagar', 'private.brizu_sessoes_do_aparelho', '{user_id}', 'cascata', 'private.brizu_aparelhos', 'o aparelho apagado com a conta leva as sessões dele'),
   ('apagar', 'public.whatsapp_delivery_outbox', '{phone}', 'cascata', 'public.whatsapp_messages', 'a conversa apagada leva a mensagem e a fila dela'),
   ('apagar', 'public.stripe_subscriptions', '{stripe_customer_id}', 'empresa', NULL, 'assinatura do estabelecimento no Brizu; cai com a conta de quem assina'),
+  ('apagar', 'private.brizu_emissor_historico', '{feito_por}', 'so_id', NULL, 'quem mexeu na chave da nota fiscal (migração 3600): só o id, para o estabelecimento apurar'),
   ('apagar', 'private.brizu_r43_fichas_desligadas', '{client_id,user_id}', 'so_id', NULL, 'conferência da migração 2440: só ids e data'),
   ('apagar', 'private.brizu_fora_a_apagar', '{client_id}', 'so_id', NULL, 'fila do que falta apagar na Stripe e no Google; a linha sai quando eles confirmam'),
   ('apagar', 'private.lgpd_descarte_em_curso', '{client_id}', 'so_id', NULL, 'controle do próprio descarte'),
@@ -190,6 +191,7 @@ INSERT INTO excecao (regra, tabela, colunas, tipo, prova, motivo) VALUES
   ('exportar', 'public.brizu_tentativas_cobranca_falta', '{}', 'declarada', 'Credenciais e identificadores técnicos', 'identificador do provedor de pagamento'),
   ('exportar', 'public.whatsapp_delivery_outbox', '{}', 'coberta', 'public.whatsapp_messages', 'fila de envio; o texto está nas conversas'),
   -- sem tratamento hoje: o titular não recebe e o arquivo não avisa
+  ('exportar', 'private.brizu_notas', '{}', 'interno', NULL, 'a nota de verdade sai no arquivo por public.brizu_minhas_notas (20261124003603), que o servidor junta; a de teste não é do titular'),
   ('exportar', 'public.ficha_acessos', '{}', 'lacuna', NULL, 'quem da equipe abriu a ficha de saúde e quando');
 
 DO $$

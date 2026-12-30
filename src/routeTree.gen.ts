@@ -95,6 +95,7 @@ import { Route as AuthenticatedAdminLembretesRouteImport } from './routes/_authe
 import { Route as AuthenticatedAdminMarketplaceRouteImport } from './routes/_authenticated/admin/marketplace'
 import { Route as AuthenticatedAdminMensagensRouteImport } from './routes/_authenticated/admin/mensagens'
 import { Route as AuthenticatedAdminMetasRouteImport } from './routes/_authenticated/admin/metas'
+import { Route as AuthenticatedAdminNotaFiscalRouteImport } from './routes/_authenticated/admin/nota-fiscal'
 import { Route as AuthenticatedAdminPacotesRouteImport } from './routes/_authenticated/admin/pacotes'
 import { Route as AuthenticatedAdminPacotesVendidosRouteImport } from './routes/_authenticated/admin/pacotes-vendidos'
 import { Route as AuthenticatedAdminPedidosLgpdRouteImport } from './routes/_authenticated/admin/pedidos-lgpd'
@@ -179,6 +180,7 @@ import { Route as AuthenticatedAdminConfiguracoesIntegracoesRouteImport } from '
 import { Route as AuthenticatedAdminConfiguracoesRecebimentosRouteImport } from './routes/_authenticated/admin/configuracoes/recebimentos'
 import { Route as AuthenticatedAdminFinanceiroCartoesRouteImport } from './routes/_authenticated/admin/financeiro.cartoes'
 import { Route as AuthenticatedAdminFinanceiroRecebimentosRouteImport } from './routes/_authenticated/admin/financeiro.recebimentos'
+import { Route as AuthenticatedAdminNotaFiscalNotasRouteImport } from './routes/_authenticated/admin/nota-fiscal.notas'
 import { Route as AuthenticatedAdminSofiaThreadIdRouteImport } from './routes/_authenticated/admin/sofia.$threadId'
 import { Route as AuthenticatedAppPagamentoFalhaRouteImport } from './routes/_authenticated/app/pagamento.falha'
 import { Route as AuthenticatedAppPagamentoPendenteRouteImport } from './routes/_authenticated/app/pagamento.pendente'
@@ -189,6 +191,7 @@ import { Route as ApiGoogleCalendarInvitesInviteIdRouteImport } from './routes/a
 import { Route as ApiInternalPlatformInventoryRouteImport } from './routes/api/internal/platform/inventory'
 import { Route as ApiInternalSofiaReplyRouteImport } from './routes/api/internal/sofia/reply'
 import { Route as ApiInternalWhatsappProvaDePosseRouteImport } from './routes/api/internal/whatsapp/prova-de-posse'
+import { Route as ApiNotasNotaIdArquivoRouteImport } from './routes/api/notas/$notaId/arquivo'
 import { Route as ApiPaymentsPaymentIdRefundRouteImport } from './routes/api/payments/$paymentId/refund'
 import { Route as ApiPublicBlogIndexRouteImport } from './routes/api/public/blog/index'
 import { Route as ApiPublicBlogSlugRouteImport } from './routes/api/public/blog/$slug'
@@ -216,6 +219,7 @@ import { Route as ApiPublicHooksGoogleEncerrarRouteImport } from './routes/api/p
 import { Route as ApiPublicHooksLgpdArquivosRouteImport } from './routes/api/public/hooks/lgpd-arquivos'
 import { Route as ApiPublicHooksListaDeApagamentosRouteImport } from './routes/api/public/hooks/lista-de-apagamentos'
 import { Route as ApiPublicHooksLimpezaFotosPerfilRouteImport } from './routes/api/public/hooks/limpeza-fotos-perfil'
+import { Route as ApiPublicHooksNotasFiscaisRouteImport } from './routes/api/public/hooks/notas-fiscais'
 import { Route as ApiPublicHooksPlatformCleanupRouteImport } from './routes/api/public/hooks/platform-cleanup'
 import { Route as ApiPublicHooksReviewRequestsRouteImport } from './routes/api/public/hooks/review-requests'
 import { Route as ApiPublicHooksSofiaAutoInsightsRouteImport } from './routes/api/public/hooks/sofia-auto-insights'
@@ -229,6 +233,7 @@ import { Route as ApiPublicHooksWhatsappMediaRetentionRouteImport } from './rout
 import { Route as ApiPublicHooksWooviWebhookRouteImport } from './routes/api/public/hooks/woovi-webhook'
 import { Route as ApiPublicLojaImagemSlugRouteImport } from './routes/api/public/loja-imagem/$slug'
 import { Route as ApiPublicManifestoLojaSlugRouteImport } from './routes/api/public/manifesto-loja/$slug'
+import { Route as ApiPublicNotaAvisadaReferenciaRouteImport } from './routes/api/public/nota-avisada/$referencia'
 import { Route as ApiPublicPreRegistrationTokenRouteImport } from './routes/api/public/pre-registration/$token'
 import { Route as ApiPublicSitemapXmlRouteImport } from './routes/api/public/sitemap.xml'
 import { Route as ApiAdminBlogIdPublishRouteImport } from './routes/api/admin/blog/$id/publish'
@@ -715,6 +720,12 @@ const AuthenticatedAdminMetasRoute = AuthenticatedAdminMetasRouteImport.update({
   path: '/metas',
   getParentRoute: () => AuthenticatedAdminRouteRoute,
 } as any)
+const AuthenticatedAdminNotaFiscalRoute =
+  AuthenticatedAdminNotaFiscalRouteImport.update({
+    id: '/nota-fiscal',
+    path: '/nota-fiscal',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
 const AuthenticatedAdminPacotesRoute =
   AuthenticatedAdminPacotesRouteImport.update({
     id: '/pacotes',
@@ -1195,6 +1206,12 @@ const AuthenticatedAdminFinanceiroRecebimentosRoute =
     path: '/recebimentos',
     getParentRoute: () => AuthenticatedAdminFinanceiroRoute,
   } as any)
+const AuthenticatedAdminNotaFiscalNotasRoute =
+  AuthenticatedAdminNotaFiscalNotasRouteImport.update({
+    id: '/notas',
+    path: '/notas',
+    getParentRoute: () => AuthenticatedAdminNotaFiscalRoute,
+  } as any)
 const AuthenticatedAdminSofiaThreadIdRoute =
   AuthenticatedAdminSofiaThreadIdRouteImport.update({
     id: '/$threadId',
@@ -1252,6 +1269,11 @@ const ApiInternalWhatsappProvaDePosseRoute =
     path: '/api/internal/whatsapp/prova-de-posse',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiNotasNotaIdArquivoRoute = ApiNotasNotaIdArquivoRouteImport.update({
+  id: '/api/notas/$notaId/arquivo',
+  path: '/api/notas/$notaId/arquivo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPaymentsPaymentIdRefundRoute =
   ApiPaymentsPaymentIdRefundRouteImport.update({
     id: '/refund',
@@ -1407,6 +1429,12 @@ const ApiPublicHooksLimpezaFotosPerfilRoute =
     path: '/api/public/hooks/limpeza-fotos-perfil',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksNotasFiscaisRoute =
+  ApiPublicHooksNotasFiscaisRouteImport.update({
+    id: '/api/public/hooks/notas-fiscais',
+    path: '/api/public/hooks/notas-fiscais',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksPlatformCleanupRoute =
   ApiPublicHooksPlatformCleanupRouteImport.update({
     id: '/api/public/hooks/platform-cleanup',
@@ -1482,6 +1510,12 @@ const ApiPublicManifestoLojaSlugRoute =
   ApiPublicManifestoLojaSlugRouteImport.update({
     id: '/api/public/manifesto-loja/$slug',
     path: '/api/public/manifesto-loja/$slug',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicNotaAvisadaReferenciaRoute =
+  ApiPublicNotaAvisadaReferenciaRouteImport.update({
+    id: '/api/public/nota-avisada/$referencia',
+    path: '/api/public/nota-avisada/$referencia',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicPreRegistrationTokenRoute =
@@ -1751,6 +1785,7 @@ export interface FileRoutesByFullPath {
   '/admin/marketplace': typeof AuthenticatedAdminMarketplaceRoute
   '/admin/mensagens': typeof AuthenticatedAdminMensagensRoute
   '/admin/metas': typeof AuthenticatedAdminMetasRoute
+  '/admin/nota-fiscal': typeof AuthenticatedAdminNotaFiscalRouteWithChildren
   '/admin/pacotes': typeof AuthenticatedAdminPacotesRoute
   '/admin/pacotes-vendidos': typeof AuthenticatedAdminPacotesVendidosRoute
   '/admin/pedidos-lgpd': typeof AuthenticatedAdminPedidosLgpdRoute
@@ -1836,6 +1871,7 @@ export interface FileRoutesByFullPath {
   '/admin/configuracoes/recebimentos': typeof AuthenticatedAdminConfiguracoesRecebimentosRoute
   '/admin/financeiro/cartoes': typeof AuthenticatedAdminFinanceiroCartoesRoute
   '/admin/financeiro/recebimentos': typeof AuthenticatedAdminFinanceiroRecebimentosRoute
+  '/admin/nota-fiscal/notas': typeof AuthenticatedAdminNotaFiscalNotasRoute
   '/admin/sofia/$threadId': typeof AuthenticatedAdminSofiaThreadIdRoute
   '/app/pagamento/falha': typeof AuthenticatedAppPagamentoFalhaRoute
   '/app/pagamento/pendente': typeof AuthenticatedAppPagamentoPendenteRoute
@@ -1845,6 +1881,7 @@ export interface FileRoutesByFullPath {
   '/api/internal/platform/inventory': typeof ApiInternalPlatformInventoryRoute
   '/api/internal/sofia/reply': typeof ApiInternalSofiaReplyRoute
   '/api/internal/whatsapp/prova-de-posse': typeof ApiInternalWhatsappProvaDePosseRoute
+  '/api/notas/$notaId/arquivo': typeof ApiNotasNotaIdArquivoRoute
   '/api/payments/$paymentId/refund': typeof ApiPaymentsPaymentIdRefundRoute
   '/api/public/blog/$slug': typeof ApiPublicBlogSlugRoute
   '/api/public/diag/billing': typeof ApiPublicDiagBillingRoute
@@ -1871,6 +1908,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/lgpd-arquivos': typeof ApiPublicHooksLgpdArquivosRoute
   '/api/public/hooks/lista-de-apagamentos': typeof ApiPublicHooksListaDeApagamentosRoute
   '/api/public/hooks/limpeza-fotos-perfil': typeof ApiPublicHooksLimpezaFotosPerfilRoute
+  '/api/public/hooks/notas-fiscais': typeof ApiPublicHooksNotasFiscaisRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
   '/api/public/hooks/review-requests': typeof ApiPublicHooksReviewRequestsRoute
   '/api/public/hooks/sofia-auto-insights': typeof ApiPublicHooksSofiaAutoInsightsRoute
@@ -1884,6 +1922,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/woovi-webhook': typeof ApiPublicHooksWooviWebhookRoute
   '/api/public/loja-imagem/$slug': typeof ApiPublicLojaImagemSlugRoute
   '/api/public/manifesto-loja/$slug': typeof ApiPublicManifestoLojaSlugRoute
+  '/api/public/nota-avisada/$referencia': typeof ApiPublicNotaAvisadaReferenciaRoute
   '/api/public/pre-registration/$token': typeof ApiPublicPreRegistrationTokenRoute
   '/api/public/sitemap/xml': typeof ApiPublicSitemapXmlRoute
   '/api/admin/blog/': typeof ApiAdminBlogIndexRoute
@@ -1997,6 +2036,7 @@ export interface FileRoutesByTo {
   '/admin/marketplace': typeof AuthenticatedAdminMarketplaceRoute
   '/admin/mensagens': typeof AuthenticatedAdminMensagensRoute
   '/admin/metas': typeof AuthenticatedAdminMetasRoute
+  '/admin/nota-fiscal': typeof AuthenticatedAdminNotaFiscalRouteWithChildren
   '/admin/pacotes': typeof AuthenticatedAdminPacotesRoute
   '/admin/pacotes-vendidos': typeof AuthenticatedAdminPacotesVendidosRoute
   '/admin/pedidos-lgpd': typeof AuthenticatedAdminPedidosLgpdRoute
@@ -2082,6 +2122,7 @@ export interface FileRoutesByTo {
   '/admin/configuracoes/recebimentos': typeof AuthenticatedAdminConfiguracoesRecebimentosRoute
   '/admin/financeiro/cartoes': typeof AuthenticatedAdminFinanceiroCartoesRoute
   '/admin/financeiro/recebimentos': typeof AuthenticatedAdminFinanceiroRecebimentosRoute
+  '/admin/nota-fiscal/notas': typeof AuthenticatedAdminNotaFiscalNotasRoute
   '/admin/sofia/$threadId': typeof AuthenticatedAdminSofiaThreadIdRoute
   '/app/pagamento/falha': typeof AuthenticatedAppPagamentoFalhaRoute
   '/app/pagamento/pendente': typeof AuthenticatedAppPagamentoPendenteRoute
@@ -2091,6 +2132,7 @@ export interface FileRoutesByTo {
   '/api/internal/platform/inventory': typeof ApiInternalPlatformInventoryRoute
   '/api/internal/sofia/reply': typeof ApiInternalSofiaReplyRoute
   '/api/internal/whatsapp/prova-de-posse': typeof ApiInternalWhatsappProvaDePosseRoute
+  '/api/notas/$notaId/arquivo': typeof ApiNotasNotaIdArquivoRoute
   '/api/payments/$paymentId/refund': typeof ApiPaymentsPaymentIdRefundRoute
   '/api/public/blog/$slug': typeof ApiPublicBlogSlugRoute
   '/api/public/diag/billing': typeof ApiPublicDiagBillingRoute
@@ -2117,6 +2159,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/lgpd-arquivos': typeof ApiPublicHooksLgpdArquivosRoute
   '/api/public/hooks/lista-de-apagamentos': typeof ApiPublicHooksListaDeApagamentosRoute
   '/api/public/hooks/limpeza-fotos-perfil': typeof ApiPublicHooksLimpezaFotosPerfilRoute
+  '/api/public/hooks/notas-fiscais': typeof ApiPublicHooksNotasFiscaisRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
   '/api/public/hooks/review-requests': typeof ApiPublicHooksReviewRequestsRoute
   '/api/public/hooks/sofia-auto-insights': typeof ApiPublicHooksSofiaAutoInsightsRoute
@@ -2130,6 +2173,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/woovi-webhook': typeof ApiPublicHooksWooviWebhookRoute
   '/api/public/loja-imagem/$slug': typeof ApiPublicLojaImagemSlugRoute
   '/api/public/manifesto-loja/$slug': typeof ApiPublicManifestoLojaSlugRoute
+  '/api/public/nota-avisada/$referencia': typeof ApiPublicNotaAvisadaReferenciaRoute
   '/api/public/pre-registration/$token': typeof ApiPublicPreRegistrationTokenRoute
   '/api/public/sitemap/xml': typeof ApiPublicSitemapXmlRoute
   '/api/admin/blog': typeof ApiAdminBlogIndexRoute
@@ -2251,6 +2295,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/marketplace': typeof AuthenticatedAdminMarketplaceRoute
   '/_authenticated/admin/mensagens': typeof AuthenticatedAdminMensagensRoute
   '/_authenticated/admin/metas': typeof AuthenticatedAdminMetasRoute
+  '/_authenticated/admin/nota-fiscal': typeof AuthenticatedAdminNotaFiscalRouteWithChildren
   '/_authenticated/admin/pacotes': typeof AuthenticatedAdminPacotesRoute
   '/_authenticated/admin/pacotes-vendidos': typeof AuthenticatedAdminPacotesVendidosRoute
   '/_authenticated/admin/pedidos-lgpd': typeof AuthenticatedAdminPedidosLgpdRoute
@@ -2336,6 +2381,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/configuracoes/recebimentos': typeof AuthenticatedAdminConfiguracoesRecebimentosRoute
   '/_authenticated/admin/financeiro/cartoes': typeof AuthenticatedAdminFinanceiroCartoesRoute
   '/_authenticated/admin/financeiro/recebimentos': typeof AuthenticatedAdminFinanceiroRecebimentosRoute
+  '/_authenticated/admin/nota-fiscal/notas': typeof AuthenticatedAdminNotaFiscalNotasRoute
   '/_authenticated/admin/sofia/$threadId': typeof AuthenticatedAdminSofiaThreadIdRoute
   '/_authenticated/app/pagamento/falha': typeof AuthenticatedAppPagamentoFalhaRoute
   '/_authenticated/app/pagamento/pendente': typeof AuthenticatedAppPagamentoPendenteRoute
@@ -2345,6 +2391,7 @@ export interface FileRoutesById {
   '/api/internal/platform/inventory': typeof ApiInternalPlatformInventoryRoute
   '/api/internal/sofia/reply': typeof ApiInternalSofiaReplyRoute
   '/api/internal/whatsapp/prova-de-posse': typeof ApiInternalWhatsappProvaDePosseRoute
+  '/api/notas/$notaId/arquivo': typeof ApiNotasNotaIdArquivoRoute
   '/api/payments/$paymentId/refund': typeof ApiPaymentsPaymentIdRefundRoute
   '/api/public/blog/$slug': typeof ApiPublicBlogSlugRoute
   '/api/public/diag/billing': typeof ApiPublicDiagBillingRoute
@@ -2371,6 +2418,7 @@ export interface FileRoutesById {
   '/api/public/hooks/lgpd-arquivos': typeof ApiPublicHooksLgpdArquivosRoute
   '/api/public/hooks/lista-de-apagamentos': typeof ApiPublicHooksListaDeApagamentosRoute
   '/api/public/hooks/limpeza-fotos-perfil': typeof ApiPublicHooksLimpezaFotosPerfilRoute
+  '/api/public/hooks/notas-fiscais': typeof ApiPublicHooksNotasFiscaisRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
   '/api/public/hooks/review-requests': typeof ApiPublicHooksReviewRequestsRoute
   '/api/public/hooks/sofia-auto-insights': typeof ApiPublicHooksSofiaAutoInsightsRoute
@@ -2384,6 +2432,7 @@ export interface FileRoutesById {
   '/api/public/hooks/woovi-webhook': typeof ApiPublicHooksWooviWebhookRoute
   '/api/public/loja-imagem/$slug': typeof ApiPublicLojaImagemSlugRoute
   '/api/public/manifesto-loja/$slug': typeof ApiPublicManifestoLojaSlugRoute
+  '/api/public/nota-avisada/$referencia': typeof ApiPublicNotaAvisadaReferenciaRoute
   '/api/public/pre-registration/$token': typeof ApiPublicPreRegistrationTokenRoute
   '/api/public/sitemap/xml': typeof ApiPublicSitemapXmlRoute
   '/api/admin/blog/': typeof ApiAdminBlogIndexRoute
@@ -2505,6 +2554,7 @@ export interface FileRouteTypes {
     | '/admin/marketplace'
     | '/admin/mensagens'
     | '/admin/metas'
+    | '/admin/nota-fiscal'
     | '/admin/pacotes'
     | '/admin/pacotes-vendidos'
     | '/admin/pedidos-lgpd'
@@ -2590,6 +2640,7 @@ export interface FileRouteTypes {
     | '/admin/configuracoes/recebimentos'
     | '/admin/financeiro/cartoes'
     | '/admin/financeiro/recebimentos'
+    | '/admin/nota-fiscal/notas'
     | '/admin/sofia/$threadId'
     | '/app/pagamento/falha'
     | '/app/pagamento/pendente'
@@ -2599,6 +2650,7 @@ export interface FileRouteTypes {
     | '/api/internal/platform/inventory'
     | '/api/internal/sofia/reply'
     | '/api/internal/whatsapp/prova-de-posse'
+    | '/api/notas/$notaId/arquivo'
     | '/api/payments/$paymentId/refund'
     | '/api/public/blog/$slug'
     | '/api/public/diag/billing'
@@ -2625,6 +2677,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/lgpd-arquivos'
     | '/api/public/hooks/lista-de-apagamentos'
     | '/api/public/hooks/limpeza-fotos-perfil'
+    | '/api/public/hooks/notas-fiscais'
     | '/api/public/hooks/platform-cleanup'
     | '/api/public/hooks/review-requests'
     | '/api/public/hooks/sofia-auto-insights'
@@ -2638,6 +2691,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/woovi-webhook'
     | '/api/public/loja-imagem/$slug'
     | '/api/public/manifesto-loja/$slug'
+    | '/api/public/nota-avisada/$referencia'
     | '/api/public/pre-registration/$token'
     | '/api/public/sitemap/xml'
     | '/api/admin/blog/'
@@ -2751,6 +2805,7 @@ export interface FileRouteTypes {
     | '/admin/marketplace'
     | '/admin/mensagens'
     | '/admin/metas'
+    | '/admin/nota-fiscal'
     | '/admin/pacotes'
     | '/admin/pacotes-vendidos'
     | '/admin/pedidos-lgpd'
@@ -2836,6 +2891,7 @@ export interface FileRouteTypes {
     | '/admin/configuracoes/recebimentos'
     | '/admin/financeiro/cartoes'
     | '/admin/financeiro/recebimentos'
+    | '/admin/nota-fiscal/notas'
     | '/admin/sofia/$threadId'
     | '/app/pagamento/falha'
     | '/app/pagamento/pendente'
@@ -2845,6 +2901,7 @@ export interface FileRouteTypes {
     | '/api/internal/platform/inventory'
     | '/api/internal/sofia/reply'
     | '/api/internal/whatsapp/prova-de-posse'
+    | '/api/notas/$notaId/arquivo'
     | '/api/payments/$paymentId/refund'
     | '/api/public/blog/$slug'
     | '/api/public/diag/billing'
@@ -2871,6 +2928,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/lgpd-arquivos'
     | '/api/public/hooks/lista-de-apagamentos'
     | '/api/public/hooks/limpeza-fotos-perfil'
+    | '/api/public/hooks/notas-fiscais'
     | '/api/public/hooks/platform-cleanup'
     | '/api/public/hooks/review-requests'
     | '/api/public/hooks/sofia-auto-insights'
@@ -2884,6 +2942,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/woovi-webhook'
     | '/api/public/loja-imagem/$slug'
     | '/api/public/manifesto-loja/$slug'
+    | '/api/public/nota-avisada/$referencia'
     | '/api/public/pre-registration/$token'
     | '/api/public/sitemap/xml'
     | '/api/admin/blog'
@@ -3004,6 +3063,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/marketplace'
     | '/_authenticated/admin/mensagens'
     | '/_authenticated/admin/metas'
+    | '/_authenticated/admin/nota-fiscal'
     | '/_authenticated/admin/pacotes'
     | '/_authenticated/admin/pacotes-vendidos'
     | '/_authenticated/admin/pedidos-lgpd'
@@ -3089,6 +3149,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/configuracoes/recebimentos'
     | '/_authenticated/admin/financeiro/cartoes'
     | '/_authenticated/admin/financeiro/recebimentos'
+    | '/_authenticated/admin/nota-fiscal/notas'
     | '/_authenticated/admin/sofia/$threadId'
     | '/_authenticated/app/pagamento/falha'
     | '/_authenticated/app/pagamento/pendente'
@@ -3098,6 +3159,7 @@ export interface FileRouteTypes {
     | '/api/internal/platform/inventory'
     | '/api/internal/sofia/reply'
     | '/api/internal/whatsapp/prova-de-posse'
+    | '/api/notas/$notaId/arquivo'
     | '/api/payments/$paymentId/refund'
     | '/api/public/blog/$slug'
     | '/api/public/diag/billing'
@@ -3124,6 +3186,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/lgpd-arquivos'
     | '/api/public/hooks/lista-de-apagamentos'
     | '/api/public/hooks/limpeza-fotos-perfil'
+    | '/api/public/hooks/notas-fiscais'
     | '/api/public/hooks/platform-cleanup'
     | '/api/public/hooks/review-requests'
     | '/api/public/hooks/sofia-auto-insights'
@@ -3137,6 +3200,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/woovi-webhook'
     | '/api/public/loja-imagem/$slug'
     | '/api/public/manifesto-loja/$slug'
+    | '/api/public/nota-avisada/$referencia'
     | '/api/public/pre-registration/$token'
     | '/api/public/sitemap/xml'
     | '/api/admin/blog/'
@@ -3243,6 +3307,7 @@ export interface RootRouteChildren {
   ApiInternalPlatformInventoryRoute: typeof ApiInternalPlatformInventoryRoute
   ApiInternalSofiaReplyRoute: typeof ApiInternalSofiaReplyRoute
   ApiInternalWhatsappProvaDePosseRoute: typeof ApiInternalWhatsappProvaDePosseRoute
+  ApiNotasNotaIdArquivoRoute: typeof ApiNotasNotaIdArquivoRoute
   ApiPublicBlogSlugRoute: typeof ApiPublicBlogSlugRoute
   ApiPublicDiagBillingRoute: typeof ApiPublicDiagBillingRoute
   ApiPublicDiagEvolutionWebhookRoute: typeof ApiPublicDiagEvolutionWebhookRoute
@@ -3268,6 +3333,7 @@ export interface RootRouteChildren {
   ApiPublicHooksLgpdArquivosRoute: typeof ApiPublicHooksLgpdArquivosRoute
   ApiPublicHooksListaDeApagamentosRoute: typeof ApiPublicHooksListaDeApagamentosRoute
   ApiPublicHooksLimpezaFotosPerfilRoute: typeof ApiPublicHooksLimpezaFotosPerfilRoute
+  ApiPublicHooksNotasFiscaisRoute: typeof ApiPublicHooksNotasFiscaisRoute
   ApiPublicHooksPlatformCleanupRoute: typeof ApiPublicHooksPlatformCleanupRoute
   ApiPublicHooksReviewRequestsRoute: typeof ApiPublicHooksReviewRequestsRoute
   ApiPublicHooksSofiaAutoInsightsRoute: typeof ApiPublicHooksSofiaAutoInsightsRoute
@@ -3281,6 +3347,7 @@ export interface RootRouteChildren {
   ApiPublicHooksWooviWebhookRoute: typeof ApiPublicHooksWooviWebhookRoute
   ApiPublicLojaImagemSlugRoute: typeof ApiPublicLojaImagemSlugRoute
   ApiPublicManifestoLojaSlugRoute: typeof ApiPublicManifestoLojaSlugRoute
+  ApiPublicNotaAvisadaReferenciaRoute: typeof ApiPublicNotaAvisadaReferenciaRoute
   ApiPublicPreRegistrationTokenRoute: typeof ApiPublicPreRegistrationTokenRoute
   ApiPublicSitemapXmlRoute: typeof ApiPublicSitemapXmlRoute
   ApiAdminBlogIndexRoute: typeof ApiAdminBlogIndexRoute
@@ -3918,6 +3985,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminMetasRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/admin/nota-fiscal': {
+      id: '/_authenticated/admin/nota-fiscal'
+      path: '/nota-fiscal'
+      fullPath: '/admin/nota-fiscal'
+      preLoaderRoute: typeof AuthenticatedAdminNotaFiscalRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
     '/_authenticated/admin/pacotes': {
       id: '/_authenticated/admin/pacotes'
       path: '/pacotes'
@@ -4506,6 +4580,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminFinanceiroRecebimentosRouteImport
       parentRoute: typeof AuthenticatedAdminFinanceiroRoute
     }
+    '/_authenticated/admin/nota-fiscal/notas': {
+      id: '/_authenticated/admin/nota-fiscal/notas'
+      path: '/notas'
+      fullPath: '/admin/nota-fiscal/notas'
+      preLoaderRoute: typeof AuthenticatedAdminNotaFiscalNotasRouteImport
+      parentRoute: typeof AuthenticatedAdminNotaFiscalRoute
+    }
     '/_authenticated/admin/sofia/$threadId': {
       id: '/_authenticated/admin/sofia/$threadId'
       path: '/$threadId'
@@ -4574,6 +4655,13 @@ declare module '@tanstack/react-router' {
       path: '/api/internal/whatsapp/prova-de-posse'
       fullPath: '/api/internal/whatsapp/prova-de-posse'
       preLoaderRoute: typeof ApiInternalWhatsappProvaDePosseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/notas/$notaId/arquivo': {
+      id: '/api/notas/$notaId/arquivo'
+      path: '/api/notas/$notaId/arquivo'
+      fullPath: '/api/notas/$notaId/arquivo'
+      preLoaderRoute: typeof ApiNotasNotaIdArquivoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/payments/$paymentId/refund': {
@@ -4765,6 +4853,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksLimpezaFotosPerfilRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/notas-fiscais': {
+      id: '/api/public/hooks/notas-fiscais'
+      path: '/api/public/hooks/notas-fiscais'
+      fullPath: '/api/public/hooks/notas-fiscais'
+      preLoaderRoute: typeof ApiPublicHooksNotasFiscaisRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/platform-cleanup': {
       id: '/api/public/hooks/platform-cleanup'
       path: '/api/public/hooks/platform-cleanup'
@@ -4854,6 +4949,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/manifesto-loja/$slug'
       fullPath: '/api/public/manifesto-loja/$slug'
       preLoaderRoute: typeof ApiPublicManifestoLojaSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/nota-avisada/$referencia': {
+      id: '/api/public/nota-avisada/$referencia'
+      path: '/api/public/nota-avisada/$referencia'
+      fullPath: '/api/public/nota-avisada/$referencia'
+      preLoaderRoute: typeof ApiPublicNotaAvisadaReferenciaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/pre-registration/$token': {
@@ -5112,6 +5214,21 @@ const AuthenticatedAdminFinanceiroRouteWithChildren =
     AuthenticatedAdminFinanceiroRouteChildren,
   )
 
+interface AuthenticatedAdminNotaFiscalRouteChildren {
+  AuthenticatedAdminNotaFiscalNotasRoute: typeof AuthenticatedAdminNotaFiscalNotasRoute
+}
+
+const AuthenticatedAdminNotaFiscalRouteChildren: AuthenticatedAdminNotaFiscalRouteChildren =
+  {
+    AuthenticatedAdminNotaFiscalNotasRoute:
+      AuthenticatedAdminNotaFiscalNotasRoute,
+  }
+
+const AuthenticatedAdminNotaFiscalRouteWithChildren =
+  AuthenticatedAdminNotaFiscalRoute._addFileChildren(
+    AuthenticatedAdminNotaFiscalRouteChildren,
+  )
+
 interface AuthenticatedAdminSofiaRouteChildren {
   AuthenticatedAdminSofiaThreadIdRoute: typeof AuthenticatedAdminSofiaThreadIdRoute
 }
@@ -5155,6 +5272,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminMarketplaceRoute: typeof AuthenticatedAdminMarketplaceRoute
   AuthenticatedAdminMensagensRoute: typeof AuthenticatedAdminMensagensRoute
   AuthenticatedAdminMetasRoute: typeof AuthenticatedAdminMetasRoute
+  AuthenticatedAdminNotaFiscalRoute: typeof AuthenticatedAdminNotaFiscalRouteWithChildren
   AuthenticatedAdminPacotesRoute: typeof AuthenticatedAdminPacotesRoute
   AuthenticatedAdminPacotesVendidosRoute: typeof AuthenticatedAdminPacotesVendidosRoute
   AuthenticatedAdminPedidosLgpdRoute: typeof AuthenticatedAdminPedidosLgpdRoute
@@ -5206,6 +5324,8 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminMarketplaceRoute: AuthenticatedAdminMarketplaceRoute,
     AuthenticatedAdminMensagensRoute: AuthenticatedAdminMensagensRoute,
     AuthenticatedAdminMetasRoute: AuthenticatedAdminMetasRoute,
+    AuthenticatedAdminNotaFiscalRoute:
+      AuthenticatedAdminNotaFiscalRouteWithChildren,
     AuthenticatedAdminPacotesRoute: AuthenticatedAdminPacotesRoute,
     AuthenticatedAdminPacotesVendidosRoute:
       AuthenticatedAdminPacotesVendidosRoute,
@@ -5530,6 +5650,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiInternalPlatformInventoryRoute: ApiInternalPlatformInventoryRoute,
   ApiInternalSofiaReplyRoute: ApiInternalSofiaReplyRoute,
   ApiInternalWhatsappProvaDePosseRoute: ApiInternalWhatsappProvaDePosseRoute,
+  ApiNotasNotaIdArquivoRoute: ApiNotasNotaIdArquivoRoute,
   ApiPublicBlogSlugRoute: ApiPublicBlogSlugRoute,
   ApiPublicDiagBillingRoute: ApiPublicDiagBillingRoute,
   ApiPublicDiagEvolutionWebhookRoute: ApiPublicDiagEvolutionWebhookRoute,
@@ -5560,6 +5681,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksLgpdArquivosRoute: ApiPublicHooksLgpdArquivosRoute,
   ApiPublicHooksListaDeApagamentosRoute: ApiPublicHooksListaDeApagamentosRoute,
   ApiPublicHooksLimpezaFotosPerfilRoute: ApiPublicHooksLimpezaFotosPerfilRoute,
+  ApiPublicHooksNotasFiscaisRoute: ApiPublicHooksNotasFiscaisRoute,
   ApiPublicHooksPlatformCleanupRoute: ApiPublicHooksPlatformCleanupRoute,
   ApiPublicHooksReviewRequestsRoute: ApiPublicHooksReviewRequestsRoute,
   ApiPublicHooksSofiaAutoInsightsRoute: ApiPublicHooksSofiaAutoInsightsRoute,
@@ -5577,6 +5699,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksWooviWebhookRoute: ApiPublicHooksWooviWebhookRoute,
   ApiPublicLojaImagemSlugRoute: ApiPublicLojaImagemSlugRoute,
   ApiPublicManifestoLojaSlugRoute: ApiPublicManifestoLojaSlugRoute,
+  ApiPublicNotaAvisadaReferenciaRoute: ApiPublicNotaAvisadaReferenciaRoute,
   ApiPublicPreRegistrationTokenRoute: ApiPublicPreRegistrationTokenRoute,
   ApiPublicSitemapXmlRoute: ApiPublicSitemapXmlRoute,
   ApiAdminBlogIndexRoute: ApiAdminBlogIndexRoute,

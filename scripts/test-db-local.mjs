@@ -403,6 +403,20 @@ const USUARIO = new Map([
   ["tests/sql/plano-na-gravacao.sql", "supabase_admin"],
   // plano-toda-porta-tem-decisao: confere, com a sessão da API, que ela não vira a do banco (20261124003409)
   ["tests/sql/plano-toda-porta-tem-decisao.sql", "supabase_admin"],
+  // emissor-de-nota: cada papel, outro estabelecimento e a API diante da chave do emissor (20261124003600, R66)
+  ["tests/sql/emissor-de-nota.sql", "supabase_admin"],
+  // nota-da-comanda: uma nota viva por comanda, resposta perdida em conferência e o valor só do serviço (20261124003601, R66)
+  ["tests/sql/nota-da-comanda.sql", "supabase_admin"],
+  // entrega-da-nota: quem baixa e quem não vê a nota, o registro obrigatório e o suporte recusado (20261124003603, R66)
+  ["tests/sql/entrega-da-nota.sql", "supabase_admin"],
+  // cancelar-nota: só dona e sócia, só o emissor confirma, a consulta tem fim e a cancelada libera outra (20261124003604, R66)
+  ["tests/sql/cancelar-nota.sql", "supabase_admin"],
+  // preciso-emitir-nota: com profissional parceiro a comanda não emite, nem liga a emissão de verdade (20261124003605, R66)
+  ["tests/sql/preciso-emitir-nota.sql", "supabase_admin"],
+  // notas-do-mes: os grupos somam as comandas do mês, a marca impede nota em dobro e o arquivo do contador não muda de total (20261124003606, R66)
+  ["tests/sql/notas-do-mes.sql", "supabase_admin"],
+  // cnpj-valido-no-banco: CNPJ torto não entra nem direto pela API, e o antigo não trava outra edição (20261124003602, R66)
+  ["tests/sql/cnpj-valido-no-banco.sql", "supabase_admin"],
   // convite-de-posse: conta sem e-mail provado e loja já reivindicada não resgatam, e revogar não a reabre
   // (20261124003321, R64-A)
   ["tests/sql/convite-de-posse.sql", "supabase_admin"],

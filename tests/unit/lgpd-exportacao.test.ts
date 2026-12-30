@@ -14,6 +14,8 @@ const m = vi.hoisted(() => ({
   resposta: null as unknown,
   parcial: null as unknown,
   teste: { data: [], error: null } as unknown,
+  notas: null as unknown,
+  daPessoa: [] as unknown[],
   origem: "https://projeto.supabase.co" as string | undefined,
   logs: [] as unknown[][],
   cabecalhos: {
@@ -79,7 +81,16 @@ type Chamada = (a: { data: unknown; context: unknown }) => Promise<unknown>;
 const chamar = (data: unknown = undefined, userId = "user-1") =>
   (baixarMeusDados as unknown as Chamada)({
     data,
-    context: { userId, claims: { session_id: "sessao-1" } },
+    context: {
+      userId,
+      claims: { session_id: "sessao-1" },
+      supabase: {
+        rpc: async (nome: string, args: unknown) => {
+          m.daPessoa.push({ nome, args });
+          return m.notas;
+        },
+      },
+    },
   });
 
 const ARQUIVO = {
@@ -100,6 +111,8 @@ beforeEach(() => {
   };
   m.teste = { data: [], error: null };
   m.parcial = null;
+  m.notas = { data: { ok: true, notas: [], downloads: [] }, error: null };
+  m.daPessoa = [];
   m.sb = makeSupabaseMock(
     {},
     {
@@ -178,6 +191,47 @@ describe("baixarMeusDados", () => {
     await expect(chamar()).rejects.toThrow(FALHA_EXPORTACAO);
     expect(m.sb!.chamadasRpc).toHaveLength(2);
     expect(JSON.stringify(m.logs)).not.toContain("detalhe interno");
+  });
+
+  it("as notas fiscais entram com a sessão da pessoa; sem número, o arquivo diz", async () => {
+    const nota = {
+      id: "n1",
+      estabelecimento: "Estúdio",
+      numero: "12",
+      emitida_em: "2026-12-26T10:00:00Z",
+      dia_do_servico: "2026-12-26",
+      valor_centavos: 7200,
+      estado: "emitida",
+    };
+    m.notas = {
+      data: {
+        ok: true,
+        notas: [nota, { ...nota, numero: null, estado: "cancelada" }],
+        downloads: ["2026-12-27T10:00:00Z"],
+      },
+      error: null,
+    };
+    const r = (await chamar()) as { arquivo: Record<string, unknown> };
+    expect(m.daPessoa).toEqual([{ nome: "brizu_minhas_notas", args: { _com_downloads: true } }]);
+    expect(r.arquivo.notas_fiscais).toMatchObject({
+      notas: [
+        { loja: "Estúdio", numero: "12", valor_centavos: 7200, situacao: "emitida" },
+        { numero: "número não disponível", situacao: "cancelada" },
+      ],
+      downloads_feitos_por_voce: { quantos: 1, quando: ["2026-12-27T10:00:00Z"] },
+    });
+  });
+
+  it.each([
+    ["erro", { data: null, error: { code: "57014" } }],
+    ["recusa", { data: { ok: false, notas: [], downloads: [] }, error: null }],
+  ])("notas fiscais com %s: nada sai e o pedido da hora não é gasto", async (_n, notas) => {
+    m.notas = notas;
+    await expect(chamar()).rejects.toThrow(FALHA_EXPORTACAO);
+    expect(m.sb!.chamadasRpc.map((c) => c.nome)).toEqual([
+      "brizu_exportar_deste_aparelho",
+      "brizu_registro_do_teste_gratis",
+    ]);
   });
 
   it("limite do banco vira tempo de espera, sem arquivo", async () => {

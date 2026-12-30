@@ -66,6 +66,10 @@ export const SH_PERMITIDOS = new Map([
   ],
   // a mesma planilha duas vezes, e desfazer com horário, análise ou contato nascendo (20261124003597 e 003530)
   ["tests/sql/importar-clientes-concorrencia.sh", "ok: importar clientes concorrência"],
+  // dois pedidos, duas rotinas e a resposta atrasada da mesma nota fiscal, o mesmo no cancelamento, e a marca "resolvi fora"
+  // contra o pedido e a rotina (20261124003601, 20261124003604 e 20261124003606, R66)
+  ["tests/sql/nota-da-comanda-concorrencia.sh", "ok: nota da comanda concorrência"],
+  ["tests/sql/entrega-da-nota-conexoes.sh", "ok: entrega da nota, conexões"],
   // dois resgates e uma revogação ao mesmo tempo na mesma loja (20261124003321, R64-A)
   ["tests/sql/convite-de-posse-concorrencia.sh", "ok: convite de posse concorrência"],
   // a marca do gancho não passa de um pedido para o outro na mesma conexão (20261124003453)

@@ -4350,6 +4350,139 @@ A dona e as sócias veem quem entrou, saiu ou mudou de papel, quando e por quem.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003590-desfaz-cliente-entra-na-fila.sql`, antes do
   da 003417; regere a ACL do corte. Ninguém sai da lista: some só a marca de quem pediu.
 
+### 1.168 Configurar o emissor de nota fiscal (migração 003600, R66)
+
+A tela Nota fiscal guarda a chave do emissor de cada estabelecimento, cifrada, e o texto e o código de cada serviço. Dona, sócia
+e administração cadastram, testam e trocam; só dona e sócia removem. Nenhuma nota é emitida nesta fatia, e a chave precisa
+estar no ambiente de testes do emissor.
+
+- **Ordem:** migração antes do app: sem ela, a tela Nota fiscal mostra erro ao abrir. O resto do app não muda.
+- **`MOTOR_FISCAL_URL`:** só a plataforma define. Sem ela, a tela diz que a configuração ainda não está disponível e não aceita chave:
+  é o estado certo até o motor estar no ar, com cópia de segurança. Exige `https`.
+- **Confirmação extra:** cadastrar, testar, trocar e remover a chave pedem a confirmação da 003415. O app ainda não está ligado
+  a ela (`src/lib/fiscal/confirmacao-extra.server.ts`): recusa tudo isso, mesmo com `MOTOR_FISCAL_URL`, e a tela mostra o mesmo
+  "ainda não está disponível". Ligar é uma entrega à parte.
+- **Cofre:** usa a mesma chave mestra das outras credenciais (`QUEST_TOKEN_ENCRYPTION_KEY`, no Vault). Trocá-la sem recifrar
+  invalida as chaves cadastradas: a tela passa a pedir que a chave seja cadastrada de novo.
+- **Depois da migração:** o passo 168 do `pos-voo-migracoes.sql` responde `ok`. Regere a ACL do corte (Etapa 4): entram seis
+  funções, só para `service_role`.
+- **Não abrir a emissão de verdade** antes da 003453 (o suporte que entra como a dona), do contador e da homologação.
+- **BLOQUEIA a emissão de verdade: `&`, `<` e `>` no nome do serviço.** Quem monta o XML é o motor, e o Brizu manda o texto como
+  está. No ambiente de testes do emissor, cadastre um serviço chamado `Corte & barba <teste>`, feche uma comanda com ele, peça a
+  nota e baixe o XML. Só passa se a nota sair autorizada, o XML abrir sem erro e a descrição, lida por um leitor de XML, for
+  exatamente `Corte & barba <teste>`. Nota recusada, XML quebrado ou texto diferente: **não ligue** e corrija o motor antes.
+- **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003600-desfaz-emissor-de-nota-da-loja.sql`. As chaves
+  cadastradas se perdem.
+
+### 1.169 A nota fiscal da comanda (migração 003601, R66)
+
+A equipe de atendimento pede a nota de uma comanda fechada. A rotina `brizu-notas-fiscais`, a cada minuto, envia ao emissor do
+estabelecimento, confere o que ficou sem resposta e guarda o XML e o PDF. Nesta fatia toda nota é de teste, sem valor fiscal, e a
+tela diz isso. Quem não cadastrou emissor não vê nada novo na comanda.
+
+- **Ordem:** a 003600, depois a 003601, depois o app. Entre a migração e o app, a rotina chama um endereço que ainda não existe
+  e recebe 404: é inofensivo, não há nota na fila.
+- **Depois da migração:** o passo 169 do `pos-voo-migracoes.sql` responde `ok`. Regere a ACL do corte (Etapa 4): entram doze
+  funções, só para `service_role`.
+- **Rotina:** se `CRON_SECRET` ou o endereço do app mudarem, `select public.brizu_agendar_notas_fiscais();` tem de devolver true.
+- **Monitorar:** `/api/public/hooks/notas-fiscais` responde 503 quando há falha ou nota em conferência há mais de 24 horas. Nessa
+  situação a dona recebe um e-mail por nota; se ele não sair, a rotina repete a cada hora. Nunca apague a linha nem peça outra nota: a primeira pode ter saído. Confira
+  no emissor.
+- **Quantas por minuto:** cinco por chamada da rotina, que roda uma vez por minuto para a plataforma inteira: perto de 300 por
+  hora. Duas chamadas ao mesmo tempo levam cinco cada, sem repetir nota. O número está só em `NOTAS_POR_VEZ`, em
+  `src/lib/fiscal/rotina-das-notas.server.ts`. Passou disso, a nota espera na fila e a comanda diz "Nota na fila"; nenhuma se
+  perde. Olhe num sábado à tarde:
+  `select count(*), now() - min(proxima_em) as espera from private.brizu_notas where estado = 'na_fila' and proxima_em <= now();`
+  Com espera acima de 15 minutos, passe para 10, e depois para 20, que é o teto do banco. Antes de cada aumento, confira o limite
+  de pedidos do emissor. Acima de 20 é preciso migração.
+- **Aviso do emissor:** ao passar no teste, a chave cadastra sozinha o endereço `/api/public/nota-avisada/<referência>`. Se o
+  estabelecimento já usa o aviso com outro sistema, o Brizu não mexe, e a nota é conferida só pela rotina.
+- **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003601-desfaz-nota-da-comanda.sql`. Leia o cabeçalho: as notas
+  guardadas se perdem no Brizu e continuam no emissor.
+
+### 1.196 O banco confere o CNPJ do estabelecimento (migração 003602, R66)
+
+Quem gerencia o estabelecimento podia gravar um CNPJ inválido direto pela API, e ele sairia no comprovante e na nota. O banco
+passa a recusar, com a mesma regra da tela, inclusive o CNPJ novo, com letras. Vazio continua permitido.
+
+- **Antes:** rode o passo 196 do `pre-voo-migracoes.sql`. Ele conta os CNPJs inválidos que já existem. A migração não mexe neles, e
+  eles não travam nenhuma outra edição: só são conferidos quando alguém os troca. Se houver algum, avise a dona.
+- **Ordem:** migração antes do app. Na importação de planilha, o app novo cria o estabelecimento sem o CNPJ inválido e anota isso
+  no histórico; o app antigo, só até ser trocado, perde a linha inteira.
+- **Depois da migração:** o passo 196 do `pos-voo-migracoes.sql` responde `ok`. Nada muda na lista de permissões do corte.
+- **Restaurar cópia:** a cópia inteira põe os gatilhos depois dos dados, e nada muda. Restaurar só os dados por cima do banco pronto
+  pede `pg_restore --data-only --disable-triggers`, ou um CNPJ antigo inválido interrompe a carga de `shops`.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003602-desfaz-cnpj-valido-no-banco.sql`. Nenhum dado se perde.
+
+### 1.201 A entrega da nota fiscal (migração 003603, R66)
+
+A equipe de atendimento baixa o XML e o PDF na comanda. A cliente vê e baixa, em Histórico, só as notas de verdade da própria
+conta. Enquanto toda nota for de teste, ela não vê nada sobre nota. O arquivo da equipe leva "teste-sem-valor-fiscal" no nome.
+
+- **Ordem:** a 003601, as que somam prazos ao descarte (003432, 003433, 003434 e 003445) e a 003453 (sessão de suporte)
+  antes; depois a 003603; depois o app. Sem a 003453 a migração para com
+  "Falta private.brizu_em_suporte()", e nada muda.
+- **Entre a migração e o app:** o app antigo continua guardando os arquivos; só o número da nota fica vazio.
+- **Depois da migração:** o passo 201 do `pos-voo-migracoes.sql` responde `ok`. Regere a ACL do corte (Etapa 4): entram duas
+  funções só para `authenticated`, e `brizu_nota_guardar` muda de assinatura.
+- **Quem baixou:** cada download fica em `private.brizu_nota_downloads` por 12 meses e sai pela rotina
+  `brizu-descarte-do-que-venceu`. O limite é de 60 por pessoa por hora.
+- **Configuração do emissor:** quem entra por link ou código passa a poder configurar. O que se recusa agora é a sessão aberta
+  pelo suporte, pela 003453.
+- **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003603-desfaz-entrega-da-nota.sql`. O registro de quem baixou
+  e o número da nota se perdem; os arquivos ficam. Para desfazer também a 003601, desfaça esta primeiro.
+
+### 1.222 Cancelar a nota fiscal e o profissional parceiro (migrações 003604 e 003605, R66)
+
+A dona e a sócia pedem o cancelamento de uma nota emitida, com motivo e explicação. A nota só aparece cancelada quando o emissor
+confirma, e o XML e o PDF continuam guardados. Depois disso a comanda aceita outra nota. Devolver dinheiro não cancela a nota nem
+depende dela: a comanda só avisa que a nota continua valendo.
+
+- **Ordem:** a 003603 antes; depois a 003604; depois o app. O app antigo funciona com o banco novo.
+- **Enquanto a nota não estiver ligada à confirmação extra (003415),** a tela manda cancelar direto no emissor, e o servidor recusa o pedido.
+- **Depois da migração:** o passo 222 do `pos-voo-migracoes.sql` responde `ok`. Regere a ACL do corte (Etapa 4): entram cinco
+  funções só para `service_role`.
+- **Sem resposta do emissor:** a rotina `brizu-notas-fiscais` pergunta por 24 horas e para. A tela manda conferir no emissor, a dona
+  recebe um e-mail, e a rotina responde 503 por um dia, com `cancelamentosSemDefinicao` no corpo. Para ver os casos:
+  `select shop_id, nota_id, motivo, tentativas, mudou_em from private.brizu_nota_cancelamentos where estado = 'sem_definicao';`
+- **O que fica guardado:** quem pediu, quando, por quê e a resposta, junto da nota e pelo mesmo tempo. A explicação foi para o
+  emissor e não é apagada com a ficha do cliente; a tela pede para não escrever nome, CPF nem telefone.
+- **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003604-desfaz-cancelar-nota.sql`. O registro dos cancelamentos
+  se perde. O arquivo para, sem mudar nada, se alguma comanda já fez outra nota depois da cancelada.
+
+A 003605 traz "Preciso emitir nota?" e a pergunta do profissional parceiro, em Nota fiscal. Quem trabalha com parceiro não emite
+pela comanda, porque a nota precisa separar a parte de cada um.
+
+- **Ordem:** a 003604, depois a 003605, depois o app. Entre a migração e o app, quem tem mais de um profissional ativo e pede nota
+  lê "Não encontramos esta comanda"; nada é gravado. A nota que já estava na fila espera a resposta.
+- **Janela conhecida:** da reserva da nota até o envio. Se o "sim" chegar nesse instante, a nota ainda não enviada sai. A tela Nota
+  fiscal diz qual foi e leva à comanda, onde a dona ou a sócia cancela. Conferir de novo antes do envio não fecharia a janela.
+- **Depois da migração:** o passo 222b responde `ok`. Regere a ACL do corte: entram duas funções só para `service_role`.
+- **Emissão de verdade:** o gatilho `brizu_producao_exige_resposta` recusa ligar para quem não respondeu que não tem parceiro. Não
+  o desligue para contornar uma recusa: peça a resposta.
+- **Voltar atrás:** desfaça antes da 003604: `docs/deploy/rollback/20261124003605-desfaz-preciso-emitir-nota.sql`. As respostas se
+  perdem. O arquivo para se houver emissão de verdade ligada. Depois, gere a ACL do corte
+  de novo a partir do banco: a lista do repositório cita as duas funções, que deixaram de existir, e daria erro.
+
+### 1.298 Notas do mês (migração 003606, R66)
+
+A dona, a sócia e a administração veem num lugar só as comandas fechadas do mês e em que pé está a nota de cada uma. Marcam "Já
+resolvi fora do Brizu" quando a nota saiu direto no emissor ou o contador dispensou, com quem, quando e desfazer. O dia combinado
+com o contador é o que o estabelecimento informa. O arquivo do contador passa a dizer o número e a situação da nota, sem mudar
+valor, linha nem total. Nada aqui emite nota, e a comanda com devolução continua sem emitir pelo app.
+
+- **Ordem:** a 003598 (que já depende da 003433, da 003465 e da 003494) e a 003605 antes; depois a 003606; depois o app. A migração
+  para com mensagem se faltar uma das duas. O arquivo do contador só mostra as colunas novas com o app que as conhece; o app de
+  antes ignora o que vem a mais.
+- **Quem for mexer em `brizu_exportar_para_o_contador` depois** (a frente do vale-presente): troque só o trecho, e não recrie a
+  função, ou a nota some do arquivo.
+- **Com o envio de notas fechado:** a tela diz isso e serve para conferir o mês. Não é defeito.
+- **Depois da migração:** o passo 298 do `pos-voo-migracoes.sql` responde `ok`. Regere a ACL do corte (Etapa 4): entram quatro
+  funções, só para `service_role`.
+- **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003606-desfaz-notas-do-mes.sql`, antes de
+  desfazer a 003605 ou a 003598. O arquivo para, sem mudar nada, se houver comanda marcada como resolvida fora: sem a marca, ela emitiria em dobro. O dia
+  do contador e o registro das marcas desfeitas se perdem. Depois, gere a ACL do corte de novo a partir do banco.
+
 ## Etapa 2 — Abrir a janela
 
 ### 2.1 Parar o app antigo

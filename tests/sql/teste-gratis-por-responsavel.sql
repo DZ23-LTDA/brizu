@@ -106,11 +106,11 @@ DO $$ BEGIN
   PERFORM pg_temp.confere('mesmo telefone', pg_temp.cria('bia_fone', 'bia2'), 'com teste');
   PERFORM pg_temp.confere('caso do telefone', pg_temp.casos('bia2'), 'telefone');
   PERFORM pg_temp.confere('a dona não vê o caso do telefone', pg_temp.aviso('bia_fone', 'bia2'), 'nada');
-  -- 4) documento: inválido não conta; filial do mesmo CNPJ encurta o segundo, não o primeiro
+  -- 4) documento: inválido nem grava (20261124003602); filial do mesmo CNPJ encurta o segundo, não o primeiro
   PERFORM pg_temp.confere('caio', pg_temp.cria('caio', 'caio1'), 'com teste');
   PERFORM pg_temp.confere('davi', pg_temp.cria('davi', 'davi1'), 'com teste');
   PERFORM pg_temp.confere('caio grava', pg_temp.documento('caio', 'caio1', '11.222.333/0001-81'), 'gravou');
-  PERFORM pg_temp.confere('inválido grava', pg_temp.documento('davi', 'davi1', '11.222.333/0001-80'), 'gravou');
+  PERFORM pg_temp.confere('inválido não grava', pg_temp.documento('davi', 'davi1', '11.222.333/0001-80'), 'erro:23514');
   PERFORM pg_temp.confere('inválido não corta', pg_temp.teste('davi1'), 'com teste');
   PERFORM pg_temp.confere('filial grava', pg_temp.documento('davi', 'davi1', '11222333000262'), 'gravou');
   PERFORM pg_temp.confere('filial corta em 3 dias', pg_temp.teste('davi1'), 'três dias');

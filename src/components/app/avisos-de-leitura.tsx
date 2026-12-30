@@ -16,6 +16,18 @@ export function FalhaAoCarregar({ oQue, onTentar }: { oQue: string; onTentar: ()
   );
 }
 
+/** Uma parte da tela não carregou, sem dizer qual: quem não tem direito a ela também lê isto. */
+export function FaltouUmaParte({ onTentar }: { onTentar: () => void }) {
+  return (
+    <p className="text-sm text-muted-foreground" role="status">
+      Não foi possível carregar tudo agora.{" "}
+      <Button variant="link" className="h-auto p-0 any-pointer-coarse:min-h-11" onClick={onTentar}>
+        Tentar de novo
+      </Button>
+    </p>
+  );
+}
+
 /** O nome da loja é só rótulo: a lista aparece sem ele, com este aviso discreto. */
 export function SemNomeDaLoja({ onTentar }: { onTentar: () => void }) {
   return (

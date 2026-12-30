@@ -10,6 +10,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { salvarArquivo } from "@/lib/comum/salvar-arquivo";
 import {
   avisosDoArquivo,
   contaSemCadastros,
@@ -25,19 +26,6 @@ type Estado =
   | { tipo: "pronto"; vazio: boolean; avisos: string[] }
   | { tipo: "erro" }
   | { tipo: "limite"; espera: string; segundos: number };
-
-function salvarNoAparelho(texto: string, nome: string) {
-  const url = URL.createObjectURL(new Blob([texto], { type: "application/json" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = nome;
-  a.rel = "noopener";
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  // o navegador do celular pode ler o link depois do clique: solta só em seguida
-  setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
 
 export function CartaoBaixarMeusDados() {
   const baixar = useServerFn(baixarMeusDados);
@@ -68,7 +56,10 @@ export function CartaoBaixarMeusDados() {
         });
         return;
       }
-      salvarNoAparelho(textoDoArquivo(r.arquivo), nomeDoArquivo());
+      salvarArquivo(
+        new Blob([textoDoArquivo(r.arquivo)], { type: "application/json" }),
+        nomeDoArquivo(),
+      );
       setEstado({
         tipo: "pronto",
         vazio: contaSemCadastros(r.arquivo),
@@ -86,9 +77,10 @@ export function CartaoBaixarMeusDados() {
         <h2 className="font-semibold">Seus dados</h2>
         <p className="mt-1 text-xs text-muted-foreground">
           Baixe um arquivo com sua conta, seus cadastros nos estabelecimentos, agendamentos,
-          pagamentos, anamnese, fichas técnicas, fotos, conversas de WhatsApp e o que a assistente
-          calculou sobre você. Ele pode ter dados de saúde: guarde com cuidado. Notas internas dos
-          estabelecimentos, senhas e dados de outras pessoas não entram.
+          pagamentos, número, data e valor das notas fiscais, anamnese, fichas técnicas, fotos,
+          conversas de WhatsApp e o que a assistente calculou sobre você. Ele pode ter dados de
+          saúde: guarde com cuidado. Notas internas dos estabelecimentos, senhas e dados de outras
+          pessoas não entram.
         </p>
       </div>
       <Button

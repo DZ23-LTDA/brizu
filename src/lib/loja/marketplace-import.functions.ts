@@ -5,6 +5,7 @@ import { montarLinhasDeHorario } from "@/lib/loja/horarios-do-marketplace";
 import { RamosEscolhidos, ramosDoTexto } from "@/lib/loja/ramos-escolhidos";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 import { valorEntreAspas } from "@/lib/comum/busca-segura";
+import { cnpjValido } from "@/lib/comum/cnpj";
 import { sha256Hex, tokenAleatorioHex } from "@/lib/seguranca/hash-de-token";
 
 /* ---------------- Mapping ---------------- */
@@ -568,6 +569,8 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
         const ratingNum = toNum(r.rating ?? null);
         const rating = ratingNum === null ? null : Math.max(0, Math.min(5, ratingNum));
 
+        // o banco recusa CNPJ inválido (20261124003602): o estabelecimento entra sem ele, e o histórico diz
+        const cnpjTorto = !!r.cnpj?.trim() && !cnpjValido(r.cnpj);
         // estabelecimento só nasce pelo servidor: a API recusa o INSERT até do administrador
         const { data: createdRow, error: insErr } = await supabaseAdmin
           .from("shops")
@@ -580,7 +583,7 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
             phone,
             whatsapp: r.whatsapp ?? null,
             email: r.email,
-            cnpj: r.cnpj,
+            cnpj: cnpjTorto ? null : r.cnpj,
             address: r.address,
             neighborhood: r.neighborhood ?? null,
             city: r.city,
@@ -615,6 +618,7 @@ export const runMarketplaceImport = createServerFn({ method: "POST" })
           continue;
         }
         created++;
+        if (cnpjTorto) errorLog.push({ row: r, error: "CNPJ inválido: entrou sem CNPJ" });
         const shopId = createdRow.id;
 
         // Seed business hours (per-row validation, never break batch)

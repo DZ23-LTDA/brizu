@@ -385,6 +385,8 @@ BEGIN
       ('brizu-limpeza-sofia', '30 3 * * *', 'b1c1cadce2ba2200085e9cce89e20cea'),
       -- lista de apagamentos fora do banco (20261124003437)
       ('brizu-lista-de-apagamentos', '7 * * * *', '7fa2492809f6de11f6717f3581e0a4e3'),
+      -- nota fiscal das comandas (20261124003601)
+      ('brizu-notas-fiscais', '* * * * *', 'c5ff02958c6f3292e2d903f3ede4831a'),
       -- ligação conta-cliente que falhou no cadastro/confirmação (20261124002020)
       ('brizu-religar-cadastros', '*/10 * * * *', '9cb758278b2747fa430b5ebd6fe547da'),
       ('brizu-renovar-canais-google', '15 * * * *', 'be155a1d7cba692f9439de45c39f460c'),

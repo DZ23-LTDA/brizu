@@ -15,6 +15,7 @@ type Resposta = { data: unknown; error: unknown };
 
 const m = vi.hoisted(() => ({
   shop: null as null | Loja,
+  // CNPJ e razão social, que só a dona lê: uma resposta por leitura; vazia, nada cadastrado
   sensiveis: [] as Array<Promise<Resposta>>,
   updates: [] as unknown[],
   // leituras da loja depois do Salvar tudo, na ordem; vazia: resposta nula
@@ -207,8 +208,11 @@ describe("Configurações: Salvar tudo só com o formulário desta loja", () => 
         (u) => u.tabela === "shops",
       )!.v;
       expect(gravado.name).toBe("Loja f");
-      if (pode) expect(gravado).toMatchObject({ cnpj: "11222333000181", legal_name: "Razão F" });
-      else expect(["cnpj" in gravado, "legal_name" in gravado]).toEqual([false, false]);
+      // o CNPJ que ninguém trocou não vai; trocado, é o teste do CNPJ antigo inválido
+      expect(["cnpj" in gravado, gravado.legal_name]).toEqual([
+        false,
+        pode ? "Razão F" : undefined,
+      ]);
     },
     60_000,
   );
@@ -233,6 +237,37 @@ describe("Configurações: Salvar tudo só com o formulário desta loja", () => 
     });
     expect(m.erro).toHaveBeenCalledWith(expect.stringMatching(/^Segunda: Horário inválido/));
     expect(m.updates).toHaveLength(0);
+  }, 60_000);
+
+  it("CNPJ antigo inválido não trava o resto; trocado, só vai se valer", async () => {
+    m.sensiveis = [
+      Promise.resolve({
+        data: [{ cnpj: "11.222.333/0001-82", legal_name: "Razão", pode_editar: true }],
+        error: null,
+      }),
+    ];
+    m.shop = loja("a");
+    render(<Pagina />);
+    await waitFor(() => expect(salvar().disabled).toBe(false));
+    const gravados = () => (m.updates as Array<{ v: Record<string, unknown> }>).map((u) => u.v);
+    const clicar = () => act(async () => void fireEvent.click(salvar()));
+    await clicar();
+    await waitFor(() => expect(gravados()).toHaveLength(1));
+    expect(gravados()[0]).toMatchObject({ legal_name: "Razão" });
+    expect(gravados()[0]).not.toHaveProperty("cnpj");
+
+    fireEvent.mouseDown(screen.getByRole("tab", { name: /contato/i }), { button: 0 });
+    const campo = await screen.findByPlaceholderText("00.000.000/0000-00");
+    await waitFor(() => expect(salvar().disabled).toBe(false));
+    fireEvent.change(campo, { target: { value: "11.222.333/0001-83" } });
+    await clicar();
+    expect(m.erro).toHaveBeenCalledWith(expect.stringMatching(/^CNPJ inválido/));
+    expect(gravados()).toHaveLength(1);
+
+    fireEvent.change(campo, { target: { value: "11.222.333/0001-81" } });
+    await clicar();
+    await waitFor(() => expect(gravados()).toHaveLength(2));
+    expect(gravados()[1]).toMatchObject({ cnpj: "11222333000181" });
   }, 60_000);
 
   it("relógio respondido enquanto a releitura vem: a leitura de antes da resposta não apaga a resposta", async () => {

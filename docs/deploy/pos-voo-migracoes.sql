@@ -1894,6 +1894,187 @@ select case when porta = 1 and internas = 0 and evento
              where c.conrelid = 'public.appointment_status_history'::regclass and c.conname = 'appointment_status_history_evento_check') as evento
   ) passo162;
 
+-- 168) TRAVA: a chave do emissor de nota só passa pelo servidor (20261124003600, roteiro item 1.168). Dá ERRO se a API lê
+--      uma das três tabelas ou executa uma das seis funções, ou se o servidor não as executa. Tudo certo = uma linha "ok".
+select case
+         when funcoes = 6 and servidor and not api and not tabelas then 'ok: a chave do emissor de nota só passa pelo servidor'
+         else ('BLOQUEADOR emissor de nota: funcoes=' || funcoes || ' servidor=' || coalesce(servidor::text, '-')
+               || ' api=' || coalesce(api::text, '-') || ' tabelas=' || coalesce(tabelas::text, '-'))::int::text
+       end as resultado
+  from (
+    select count(*) as funcoes,
+           bool_and(has_function_privilege('service_role', p.oid, 'EXECUTE')) as servidor,
+           bool_or(has_function_privilege('anon', p.oid, 'EXECUTE')
+                   or has_function_privilege('authenticated', p.oid, 'EXECUTE')) as api,
+           (select bool_or(has_table_privilege(papel, tabela, 'SELECT, INSERT, UPDATE, DELETE'))
+              from unnest(array['anon', 'authenticated', 'service_role']) as papel,
+                   unnest(array['private.brizu_emissor_da_loja', 'private.brizu_emissor_historico',
+                                'private.brizu_servico_na_nota']) as tabela) as tabelas
+      from pg_proc p
+     where p.pronamespace = 'public'::regnamespace
+       and p.proname in ('brizu_emissor_ver', 'brizu_emissor_gravar', 'brizu_emissor_para_testar', 'brizu_emissor_testado',
+                         'brizu_emissor_remover', 'brizu_servico_na_nota_gravar')
+  ) passo168;
+-- 169) TRAVA: a nota da comanda só passa pelo servidor e a rotina está no ar (20261124003601, roteiro item 1.169). Dá ERRO
+--      se a API lê uma das três tabelas ou executa uma das doze funções, se o servidor não as executa, se falta o índice
+--      que impede duas notas da mesma comanda, ou se a rotina não está ativa. Tudo certo = uma linha "ok".
+select case
+         when funcoes = 12 and servidor and not api and not tabelas and uma_viva and rotina
+           then 'ok: a nota da comanda só passa pelo servidor'
+         else ('BLOQUEADOR nota da comanda: funcoes=' || funcoes || ' servidor=' || coalesce(servidor::text, '-')
+               || ' api=' || coalesce(api::text, '-') || ' tabelas=' || coalesce(tabelas::text, '-')
+               || ' uma_viva=' || uma_viva || ' rotina=' || rotina)::int::text
+       end as resultado
+  from (
+    select count(*) as funcoes,
+           bool_and(has_function_privilege('service_role', p.oid, 'EXECUTE')) as servidor,
+           bool_or(has_function_privilege('anon', p.oid, 'EXECUTE')
+                   or has_function_privilege('authenticated', p.oid, 'EXECUTE')) as api,
+           (select bool_or(has_table_privilege(papel, tabela, 'SELECT, INSERT, UPDATE, DELETE'))
+              from unnest(array['anon', 'authenticated', 'service_role']) as papel,
+                   unnest(array['private.brizu_notas', 'private.brizu_nota_arquivos',
+                                'private.brizu_emissor_aviso']) as tabela) as tabelas,
+           exists (select 1 from pg_index i
+                    where i.indexrelid = to_regclass('private.brizu_notas_uma_viva') and i.indisunique and i.indisvalid) as uma_viva,
+           exists (select 1 from cron.job j where j.jobname = 'brizu-notas-fiscais' and j.active) as rotina
+      from pg_proc p
+     where p.pronamespace = 'public'::regnamespace
+       and p.proname in ('brizu_nota_ver', 'brizu_nota_pedir', 'brizu_notas_reservar', 'brizu_nota_resultado',
+                         'brizu_notas_a_baixar', 'brizu_nota_guardar', 'brizu_notas_presas', 'brizu_nota_presa_avisada',
+                         'brizu_emissor_aviso_gravar', 'brizu_emissor_aviso_segredo', 'brizu_notas_conferir_ja',
+                         'brizu_agendar_notas_fiscais')
+  ) passo169;
+
+-- 196) TRAVA: o banco recusa CNPJ inválido (20261124003602, roteiro item 1.196). Dá ERRO se falta o gatilho ou se a regra
+--      responde errado. Tudo certo = uma linha "ok".
+select case
+         when gatilho and regra then 'ok: o banco recusa CNPJ inválido'
+         -- o texto leva os valores: sozinho seria constante, e o Postgres daria o erro mesmo com tudo certo
+         else ('BLOQUEADOR CNPJ inválido: gatilho=' || gatilho || ' regra=' || coalesce(regra::text, '-'))::int::text
+       end as resultado
+  from (
+    select exists (select 1 from pg_trigger t where t.tgrelid = 'public.shops'::regclass
+                      and t.tgname = 'brizu_shops_cnpj_valido' and t.tgenabled = 'O') as gatilho,
+           private.brizu_cnpj_valido('12.ABC.345/01DE-35') and private.brizu_cnpj_valido('11222333000181')
+             and not private.brizu_cnpj_valido('11222333000182') and not private.brizu_cnpj_valido('11222333000181!') as regra
+  ) passo196;
+
+-- 201) TRAVA: a nota só sai com registro, e nunca para a sessão do suporte (20261124003603, roteiro item 1.201). Dá ERRO se
+--      quem não entrou executa as duas funções, se a API lê o registro, se uma delas não confere o suporte, ou se o descarte
+--      de 12 meses não está na rotina. Tudo certo = uma linha "ok".
+select case
+         when funcoes = 2 and pessoa and not outros and suporte and not tabela and descarte
+           then 'ok: a nota só sai com registro'
+         else ('BLOQUEADOR entrega da nota: funcoes=' || funcoes || ' pessoa=' || coalesce(pessoa::text, '-')
+               || ' outros=' || coalesce(outros::text, '-') || ' suporte=' || coalesce(suporte::text, '-')
+               || ' tabela=' || coalesce(tabela::text, '-') || ' descarte=' || coalesce(descarte::text, '-'))::int::text
+       end as resultado
+  from (
+    select count(*) as funcoes,
+           bool_and(has_function_privilege('authenticated', p.oid, 'EXECUTE')) as pessoa,
+           bool_or(has_function_privilege('anon', p.oid, 'EXECUTE')
+                   or has_function_privilege('service_role', p.oid, 'EXECUTE')) as outros,
+           bool_and(p.prosrc like '%private.brizu_em_suporte() IS NOT FALSE%') as suporte,
+           (select bool_or(has_table_privilege(papel, 'private.brizu_nota_downloads', 'SELECT, INSERT, UPDATE, DELETE'))
+              from unnest(array['anon', 'authenticated', 'service_role']) as papel) as tabela,
+           (select position($l$('private.brizu_nota_downloads', 'baixada_em < pg_catalog.now() - interval ''12 months'''),$l$ in d.prosrc) > 0
+              from pg_proc d
+             where d.oid = 'private.brizu_descartar_vencidos(integer)'::regprocedure) as descarte
+      from pg_proc p
+     where p.pronamespace = 'public'::regnamespace and p.proname in ('brizu_nota_baixar', 'brizu_minhas_notas')
+  ) passo201;
+
+-- 222) TRAVA: cancelar a nota só passa pelo servidor, e a cancelada libera outra (20261124003604, roteiro item 1.222). Dá ERRO
+--      se a API executa ou lê o cancelamento, se pedir cancelamento não confere dona e sócia, ou se o índice e o pedido da
+--      nota não usam a mesma regra. Tudo certo = uma linha "ok".
+select case
+         when funcoes = 5 and servidor and not api and not tabela and dona and um_vivo and mesma_regra
+           then 'ok: cancelar a nota só passa pelo servidor'
+         else ('BLOQUEADOR cancelar a nota: funcoes=' || funcoes || ' servidor=' || coalesce(servidor::text, '-')
+               || ' api=' || coalesce(api::text, '-') || ' tabela=' || coalesce(tabela::text, '-')
+               || ' dona=' || coalesce(dona::text, '-') || ' um_vivo=' || um_vivo
+               || ' mesma_regra=' || coalesce(mesma_regra::text, '-'))::int::text
+       end as resultado
+  from (
+    select count(*) as funcoes,
+           bool_and(has_function_privilege('service_role', p.oid, 'EXECUTE')) as servidor,
+           bool_or(has_function_privilege('anon', p.oid, 'EXECUTE')
+                   or has_function_privilege('authenticated', p.oid, 'EXECUTE')) as api,
+           (select bool_or(has_table_privilege(papel, 'private.brizu_nota_cancelamentos', 'SELECT, INSERT, UPDATE, DELETE'))
+              from unnest(array['anon', 'authenticated', 'service_role']) as papel) as tabela,
+           bool_or(p.proname = 'brizu_cancelamento_pedir'
+                   and p.prosrc like '%public.brizu_dona_da_loja(_shop_id, _quem) IS NOT TRUE%') as dona,
+           exists (select 1 from pg_index i where i.indexrelid = to_regclass('private.brizu_nota_cancelamentos_um_vivo')
+                      and i.indisunique and i.indisvalid) as um_vivo,
+           (select pg_get_indexdef(to_regclass('private.brizu_notas_uma_viva')) like '%cancelada%'
+                   and d.prosrc like '%NOT IN (''recusada'', ''cancelada'') DO NOTHING%'
+              from pg_proc d
+             where d.oid = 'public.brizu_nota_pedir(uuid,uuid,uuid,text,text)'::regprocedure) as mesma_regra
+      from pg_proc p
+     where p.pronamespace = 'public'::regnamespace
+       and p.proname in ('brizu_cancelamento_pedir', 'brizu_cancelamentos_reservar', 'brizu_cancelamento_resultado',
+                         'brizu_cancelamentos_sem_definicao', 'brizu_cancelamento_avisado')
+  ) passo222;
+
+-- 222b) TRAVA: profissional parceiro (20261124003605, roteiro item 1.222). Dá ERRO se o pedido da nota não confere a resposta,
+--      se a nota da fila não espera por ela, se a emissão de verdade pode ligar sem ela, ou se a API lê ou grava as respostas. Tudo certo = uma linha "ok".
+select case
+         when conta and fila and gatilho and funcoes = 2 and servidor and not api and not tabela
+           then 'ok: com profissional parceiro a comanda não emite'
+         else ('BLOQUEADOR profissional parceiro: conta=' || coalesce(conta::text, '-') || ' fila=' || coalesce(fila::text, '-') || ' gatilho=' || gatilho
+               || ' funcoes=' || funcoes || ' servidor=' || coalesce(servidor::text, '-')
+               || ' api=' || coalesce(api::text, '-') || ' tabela=' || coalesce(tabela::text, '-'))::int::text
+       end as resultado
+  from (
+    select (select d.prosrc like '%THEN ''parceiro''%' and d.prosrc like '%WHEN private.brizu_falta_parceiro(c.shop_id) THEN ''responda_parceiro''%'
+                   and p2.prosrc like '%private.brizu_nota_conta(%'
+              from pg_proc d, pg_proc p2
+             where d.oid = 'private.brizu_nota_conta(uuid)'::regprocedure
+               and p2.oid = 'public.brizu_nota_pedir(uuid,uuid,uuid,text,text)'::regprocedure) as conta,
+           (select d.prosrc like '%OR NOT private.brizu_falta_parceiro(n.shop_id)%'
+              from pg_proc d where d.oid = 'public.brizu_notas_reservar(integer)'::regprocedure) as fila,
+           exists (select 1 from pg_trigger t join pg_proc g on g.oid = t.tgfoid and g.prosrc like '%r.parceiro IS FALSE%'
+                    where t.tgrelid = 'private.brizu_emissor_da_loja'::regclass
+                      and t.tgname = 'brizu_producao_exige_resposta' and t.tgenabled = 'O') as gatilho,
+           count(*) as funcoes,
+           bool_and(has_function_privilege('service_role', p.oid, 'EXECUTE')) as servidor,
+           bool_or(has_function_privilege('anon', p.oid, 'EXECUTE')
+                   or has_function_privilege('authenticated', p.oid, 'EXECUTE')) as api,
+           (select bool_or(has_table_privilege(papel, 'private.brizu_nota_respostas', 'SELECT, INSERT, UPDATE, DELETE'))
+              from unnest(array['anon', 'authenticated', 'service_role']) as papel) as tabela
+      from pg_proc p
+     where p.pronamespace = 'public'::regnamespace
+       and p.proname in ('brizu_nota_resposta_ver', 'brizu_nota_resposta_gravar')
+  ) passo222b;
+
+-- 298) TRAVA: Notas do mês (20261124003606, roteiro item 1.298). Dá ERRO se a comanda resolvida fora ainda aceita nota, se o
+--      arquivo do contador não diz a nota, se a leitura não confere dona, sócia ou administração, ou se a API executa as funções
+--      ou lê a tabela. Tudo certo = uma linha "ok".
+select case
+         when conta and arquivo and papel and funcoes = 4 and servidor and not api and not tabela
+           then 'ok: Notas do mês só pelo servidor, e a comanda resolvida fora não emite'
+         else ('BLOQUEADOR notas do mês: conta=' || coalesce(conta::text, '-') || ' arquivo=' || coalesce(arquivo::text, '-')
+               || ' papel=' || coalesce(papel::text, '-') || ' funcoes=' || funcoes || ' servidor=' || coalesce(servidor::text, '-')
+               || ' api=' || coalesce(api::text, '-') || ' tabela=' || coalesce(tabela::text, '-'))::int::text
+       end as resultado
+  from (
+    select (select d.prosrc like '%f.desfeita_em IS NULL) THEN ''resolvida_fora''%'
+              from pg_proc d where d.oid = 'private.brizu_nota_conta(uuid)'::regprocedure) as conta,
+           (select d.prosrc like '%private.brizu_nota_no_arquivo(_shop_id, l.comanda)%'
+              from pg_proc d where d.oid = 'public.brizu_exportar_para_o_contador(uuid,date,date)'::regprocedure) as arquivo,
+           bool_and(p.prosrc like '%public.is_shop_owner(_shop_id, _quem) IS NOT TRUE%') as papel,
+           count(*) as funcoes,
+           bool_and(has_function_privilege('service_role', p.oid, 'EXECUTE')) as servidor,
+           bool_or(has_function_privilege('anon', p.oid, 'EXECUTE')
+                   or has_function_privilege('authenticated', p.oid, 'EXECUTE')) as api,
+           (select bool_or(has_table_privilege(papel, 'private.brizu_nota_resolvida_fora', 'SELECT, INSERT, UPDATE, DELETE'))
+              from unnest(array['anon', 'authenticated', 'service_role']) as papel) as tabela
+      from pg_proc p
+     where p.pronamespace = 'public'::regnamespace
+       and p.proname in ('brizu_notas_do_mes', 'brizu_nota_resolver_fora', 'brizu_nota_resolver_fora_desfazer',
+                         'brizu_nota_dia_do_contador_gravar')
+  ) passo298;
+
 -- 102) Contadores de limite vencidos (20261124003322). Dá "ok" quando nenhum contador passou de 2 horas do vencimento;
 --      senão, a rotina brizu-limpeza-baldes-vencidos não está rodando. A folga é de 2 horas
 --      porque ela roda de hora em hora. Só vale 2 horas ou mais depois da migração.

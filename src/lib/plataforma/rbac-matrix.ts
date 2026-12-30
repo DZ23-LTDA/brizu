@@ -75,6 +75,9 @@ const OWNER_ONLY_PATHS = [
   "/admin/relatorios",
 ];
 
+// Dona, sócia e administração; gerência e recepção não veem (decisão da dona, 26/12/2026, R66)
+const OWNER_AND_ADMIN_PATHS = ["/admin/nota-fiscal"];
+
 // Recursos institucionais sem shop_id pertencem a plataforma. Um papel
 // `admin` de loja e global por compatibilidade, portanto nao basta para abrir
 // estas telas.
@@ -117,6 +120,13 @@ export function assertAdminAccess(
   if (isOwnerOnlyPath(pathname)) {
     const isOwner = roles.some((r) => OWNER_ONLY.includes(r));
     if (!isOwner) return { ok: false, redirect: "/admin" };
+  }
+
+  if (
+    OWNER_AND_ADMIN_PATHS.some((p) => pathname === p || pathname.startsWith(p + "/")) &&
+    !roles.some((r) => r === "admin" || OWNER_ONLY.includes(r))
+  ) {
+    return { ok: false, redirect: "/admin" };
   }
 
   // reception sem privilégio: só rotas allow-listadas

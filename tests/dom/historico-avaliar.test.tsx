@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -17,9 +17,11 @@ vi.mock("@tanstack/react-router", () => ({
   },
   Link: ({ children }: { children: ReactNode }) => <a>{children}</a>,
 }));
-vi.mock("@/hooks/use-auth", () => ({
-  useAuth: () => ({ user: { id: "11111111-2222-4333-8444-555555555555" } }),
-}));
+vi.mock("@/hooks/use-auth", () => {
+  // o mesmo objeto sempre, como no app: outro a cada desenho faria a tela reler sem parar
+  const sessao = { user: { id: "11111111-2222-4333-8444-555555555555" } };
+  return { useAuth: () => sessao };
+});
 vi.mock("@/hooks/use-appointments-realtime", () => ({ useAppointmentsRealtime: () => {} }));
 vi.mock("@/hooks/use-contexts", () => ({
   useUserContexts: () => ({ contexts: [], loading: false }),
@@ -27,7 +29,15 @@ vi.mock("@/hooks/use-contexts", () => ({
 vi.mock("@/components/app/appointment-actions", () => ({ AppointmentActions: () => null }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    rpc: () => Promise.resolve(mocks.respostas.clients ?? { data: [], error: null }),
+    rpc: (nome: string) =>
+      Promise.resolve(
+        nome === "brizu_minhas_notas"
+          ? (mocks.respostas[nome] ?? {
+              data: { ok: true, notas: [], downloads: [] },
+              error: null,
+            })
+          : (mocks.respostas.clients ?? { data: [], error: null }),
+      ),
     from: (tabela: string) => {
       const chamada: (typeof mocks.chamadas)[number] = { tabela, select: "" };
       mocks.chamadas.push(chamada);
@@ -153,5 +163,49 @@ describe("/app/historico — Avaliar", () => {
     render(<Historico />);
     await screen.findAllByText("Massagem relaxante");
     expect(await screen.findAllByRole("link", { name: /^Avaliar/ })).toHaveLength(2);
+  });
+});
+
+describe("/app/historico — notas fiscais", () => {
+  const FALTOU = /Não foi possível carregar tudo agora/;
+  const abrir = async () => {
+    const tela = render(<Historico />);
+    await screen.findByText("Massagem relaxante");
+    await act(async () => void (await new Promise((ok) => setTimeout(ok, 20))));
+    return tela;
+  };
+
+  it("a leitura falhou: avisa sem falar em nota, e tentar de novo traz a nota", async () => {
+    mocks.respostas.brizu_minhas_notas = { data: null, error: { code: "57014" } };
+    const { container } = await abrir();
+    expect(screen.getByText(FALTOU)).toBeTruthy();
+    expect(container.textContent).not.toMatch(/nota|fiscal/i);
+    const nota = {
+      id: "n1",
+      agendamento_id: "ag-1",
+      estabelecimento: "Studio Bela Forma",
+      numero: "123",
+      dia_do_servico: "2020-01-10",
+      estado: "emitida",
+      tem_xml: true,
+      tem_pdf: true,
+    };
+    mocks.respostas.brizu_minhas_notas = {
+      data: { ok: true, notas: [nota], downloads: [] },
+      error: null,
+    };
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByText("Nota fiscal nº 123")).toBeTruthy();
+    expect(screen.queryByText(FALTOU)).toBeNull();
+  });
+
+  it.each([
+    ["sem direito", { ok: false, notas: [], downloads: [] }],
+    ["sem nota", { ok: true, notas: [], downloads: [] }],
+  ])("%s: nem aviso, nem menção a nota", async (_n, data) => {
+    mocks.respostas.brizu_minhas_notas = { data, error: null };
+    const { container } = await abrir();
+    expect(screen.queryByText(FALTOU)).toBeNull();
+    expect(container.textContent).not.toMatch(/nota|fiscal/i);
   });
 });

@@ -856,6 +856,20 @@
       "arquivo": "src/lib/loja/fora-do-ar.ts"
     }
   },
+  "brizu_minhas_notas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/fiscal/baixar-nota.ts"
+    }
+  },
+  "brizu_nota_baixar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/api/notas/$notaId/arquivo.ts"
+    }
+  },
   "brizu_passar_o_caixa": {
     "papeis": ["authenticated"],
     "chamador": {

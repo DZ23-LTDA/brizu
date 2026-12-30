@@ -187,6 +187,8 @@ export const NAV_DADOS: NavEntryDados[] = [
       { to: "/admin/configuracoes/integracoes", label: "Integrações", icone: "Sparkles" },
       // A conta que recebe (Stripe). O que os clientes pagaram está em /admin/financeiro/recebimentos.
       { to: "/admin/configuracoes/recebimentos", label: "Como receber", icone: "Wallet" },
+      // fora de /admin/configuracoes porque a administração também configura (rbac-matrix)
+      { to: "/admin/nota-fiscal", label: "Nota fiscal", icone: "Receipt" },
       // WhatsApp é CONFIGURAÇÃO do salão, não comunicação: conectar número,
       // escanear QR, conferir número ativo, mensagem de teste e templates.
       // Antes estava dividido -- "WhatsApp Unificado" em Comunicação e
@@ -218,6 +220,8 @@ const TELAS_FORA_DO_MENU: { to: string; label: string; soAbaixo?: boolean }[] = 
   { to: "/admin/blog", label: "Blog" },
   // sem o identificador do agendamento não há tela
   { to: "/admin/checkin-qr", label: "Chegada por QR", soAbaixo: true },
+  // abre pela tela Nota fiscal
+  { to: "/admin/nota-fiscal/notas", label: "Notas do mês" },
   { to: "/admin/sofia", label: "Sofia" },
   // fechada até o I1 fechar: sem item de menu, mas com nome próprio para o título e o anúncio
   // (ao reabrir, o item volta ao menu e esta entrada sai, para a rota ter uma fonte só)

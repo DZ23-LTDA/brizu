@@ -117,6 +117,8 @@ INSERT INTO livre(porta, motivo) VALUES
    'cria só fichas novas; recusa sem gestão e sem escrita (dz23_can_write) por brizu_exige_gestao_para_importar'),
   ('função brizu_desfazer_importacao_de_clientes(uuid,uuid)',
    'desfazer um erro não exige plano; só apaga as fichas intocadas que a importação criou'),
+  ('função brizu_nota_baixar(uuid,text)',
+   'a nota já emitida é documento fiscal de quem a recebeu e do estabelecimento; grava só o registro de quem baixou'),
   ('função brizu_incluir_no_clube(uuid,uuid,uuid,text,uuid)',
    'private.brizu_clube_aceita_receber, chamada nela, confere'),
   ('função brizu_meus_consentimentos()',

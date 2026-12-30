@@ -14,8 +14,10 @@ import { nomesDasLojas } from "@/lib/cliente/nomes-das-lojas";
 import { lojasJaAvaliadas } from "@/lib/cliente/lojas-avaliadas";
 import { slugsParaAgendar } from "@/lib/cliente/slugs-para-agendar";
 import { linkDeAgendarDeNovo } from "@/lib/link-de-agendamento";
+import { NotasDoHorario, OutrasNotas } from "@/components/app/notas-do-cliente";
+import { useMinhasNotas } from "@/hooks/use-minhas-notas";
 import type { StatusAgendamento } from "@/lib/estados-agendamento";
-import { FalhaAoCarregar, SemNomeDaLoja } from "@/components/app/avisos-de-leitura";
+import { FalhaAoCarregar, FaltouUmaParte, SemNomeDaLoja } from "@/components/app/avisos-de-leitura";
 import { DadosDoAgendamento } from "@/components/app/dados-do-agendamento";
 import { ComprovanteDoSinal } from "@/components/app/comprovante-do-sinal";
 import { ReciboDoCliente } from "@/components/app/recibo-do-cliente";
@@ -79,6 +81,7 @@ function History() {
   const [erro, setErro] = useState(false);
   const [tentativa, setTentativa] = useState(0);
   const [semNomeDaLoja, setSemNomeDaLoja] = useState(false);
+  const { notas, falhou: faltouUmaParte, tentar } = useMinhasNotas(user?.id);
 
   useEffect(() => {
     if (!user) return;
@@ -215,11 +218,14 @@ function History() {
                   <span className="min-w-0 break-words">{rotuloDeNovo(r)}</span>
                 </a>
               )}
+              <NotasDoHorario notas={notas} agendamentoId={r.id} />
             </Card>
           ))}
           <p className="text-xs text-muted-foreground">{ONDE_PEDIR_O_COMPROVANTE}</p>
         </div>
       )}
+      {!loading && !erro && faltouUmaParte && <FaltouUmaParte onTentar={tentar} />}
+      {!loading && !erro && <OutrasNotas notas={notas} mostrados={rows.map((r) => r.id)} />}
     </div>
   );
 }

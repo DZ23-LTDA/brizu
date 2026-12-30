@@ -82,7 +82,12 @@ export function DevolucoesDaComanda({
   const qc = useQueryClient();
   const chaveDoCache = ["comanda-devolucoes", shopId, comandaId, acesso];
   const leitura = useQuery({ queryKey: chaveDoCache, queryFn: () => lerDevolucoes(comandaId) });
-  const reler = () => qc.invalidateQueries({ queryKey: chaveDoCache });
+  const reler = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: chaveDoCache }),
+      // a nota ao lado avisa que continua valendo depois da devolução
+      qc.invalidateQueries({ queryKey: ["comanda-nota", shopId, comandaId] }),
+    ]);
 
   const [aberto, setAberto] = useState(false);
   const [valor, setValor] = useState("");

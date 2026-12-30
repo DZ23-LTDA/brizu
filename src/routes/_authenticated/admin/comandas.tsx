@@ -62,6 +62,7 @@ import { RecebidoEmDinheiro } from "@/components/comandas/recebido-em-dinheiro";
 import { EditorDeGorjeta } from "@/components/gorjetas/editor-de-gorjeta";
 import { FormasDaComanda } from "@/components/comandas/formas-da-comanda";
 import { QuemFez } from "@/components/comandas/quem-fez";
+import { NotaDaComanda } from "@/components/comandas/nota-da-comanda";
 import { PrecosDiferentes } from "@/components/comandas/precos-diferentes";
 import { JaCobertoPeloClube } from "@/components/clube/ja-coberto-pelo-clube";
 import { CampoDeReais } from "@/components/campo-de-reais";
@@ -948,22 +949,25 @@ function ComandaDetail({
         />
       ) : null}
       {comanda.status === "closed" ? (
-        <DevolucoesDaComanda
-          shopId={shopId}
-          comandaId={comanda.id}
-          formaDaVenda={comanda.payment_method}
-          pagoOnline={comanda.pago_online_cents}
-          contestado={online.data?.contestado ?? false}
-          perdida={online.data?.perdida ?? false}
-          conferirContestacao={async () => {
-            if (!comanda.appointment_id) return { contestado: false, perdida: false };
-            const lido = await lerPagoOnline(shopId, comandaId);
-            qc.setQueryData(["comanda-online", shopId, comandaId, acesso], lido);
-            return lido;
-          }}
-          fuso={fuso}
-          acesso={acesso}
-        />
+        <>
+          <DevolucoesDaComanda
+            shopId={shopId}
+            comandaId={comanda.id}
+            formaDaVenda={comanda.payment_method}
+            pagoOnline={comanda.pago_online_cents}
+            contestado={online.data?.contestado ?? false}
+            perdida={online.data?.perdida ?? false}
+            conferirContestacao={async () => {
+              if (!comanda.appointment_id) return { contestado: false, perdida: false };
+              const lido = await lerPagoOnline(shopId, comandaId);
+              qc.setQueryData(["comanda-online", shopId, comandaId, acesso], lido);
+              return lido;
+            }}
+            fuso={fuso}
+            acesso={acesso}
+          />
+          <NotaDaComanda shopId={shopId} comandaId={comanda.id} fuso={fuso} acesso={acesso} />
+        </>
       ) : null}
 
       {isOpen && (

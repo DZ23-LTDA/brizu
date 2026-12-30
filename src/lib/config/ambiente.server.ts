@@ -121,6 +121,16 @@ export const ESQUEMA = {
   // SMS (código do Auth pelo Send SMS Hook; sem as duas, nenhum SMS sai)
   SMSDEV_API_KEY: r("sms"),
   SUPABASE_SEND_SMS_HOOK_SECRET: r("sms", segredosDoGancho),
+  // Nota fiscal: a chave do estabelecimento vai neste endereço, então só com https (http só na própria máquina)
+  MOTOR_FISCAL_URL: r(
+    "fiscal",
+    z
+      .string()
+      .regex(
+        /^(https:\/\/[a-z0-9.-]+(:\d+)?|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/i,
+        "use só a origem, com https",
+      ),
+  ),
   // E-mail
   RESEND_API_KEY: r("email"),
   EMAIL_FROM: r("email"),

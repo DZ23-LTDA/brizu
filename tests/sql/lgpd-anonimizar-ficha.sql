@@ -109,7 +109,8 @@ BEGIN
        WHERE c.conrelid = _tabela AND c.contype = 'c'
          AND pg_get_constraintdef(c.oid) ~ ('\m' || r.attname || '\M') AND pg_get_constraintdef(c.oid) ~ '''[^'']*'''
        LIMIT 1;
-      v_lit := substring(v_chk FROM '''([^'']*)''');
+      -- vazio não é valor: vem do CHECK (btrim(coluna) <> '')
+      v_lit := nullif(substring(v_chk FROM '''([^'']*)'''), '');
       IF v_lit IS NOT NULL AND r.tipo IN ('text', 'character varying') THEN
         vals := array_append(vals, quote_literal(v_lit));
       ELSIF r.typtype = 'e' THEN

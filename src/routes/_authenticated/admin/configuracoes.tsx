@@ -227,6 +227,8 @@ function ConfiguracoesGerais() {
   enderecoRef.current = `${city}|${stateUf}|${codigoIbge ?? ""}`;
   const [zip, setZip] = useState("");
   const [cnpj, setCnpj] = useState("");
+  // como está no banco: o cadastro antigo inválido só é cobrado de quem o troca
+  const [cnpjGravado, setCnpjGravado] = useState("");
   const [legalName, setLegalName] = useState("");
 
   // Lookup states (opcionais — não bloqueiam o salvar)
@@ -412,6 +414,7 @@ function ConfiguracoesGerais() {
     });
     setZip((s.zip as string) ?? "");
     setCnpj("");
+    setCnpjGravado("");
     setLegalName("");
     setInstagram((s.instagram_url as string) ?? "");
     setFacebook((s.facebook_url as string) ?? "");
@@ -461,6 +464,7 @@ function ConfiguracoesGerais() {
         const sens = Array.isArray(sensRows) ? sensRows[0] : null;
         if (sens) {
           setCnpj(sens.cnpj ?? "");
+          setCnpjGravado(sens.cnpj ?? "");
           setLegalName(sens.legal_name ?? "");
           if (sens.pode_editar === true) setSensiveisDaLoja(shop.id);
         }
@@ -526,9 +530,10 @@ function ConfiguracoesGerais() {
       toast.error(`${nome}: ${erroDoDia(diaComErro)}`);
       return;
     }
-    // CNPJ inválido não é gravado: antes o salvamento aceitava qualquer texto
-    // (revisão DeepSeek, TEC-09). Vazio continua valendo como "sem CNPJ".
-    if (sensiveisDaLoja === shop.id && cnpj.trim() && !cnpjValido(cnpj)) {
+    // CNPJ inválido não é gravado, e vazio vale como "sem CNPJ". O que ninguém trocou não vai: um cadastro antigo
+    // inválido travaria o resto da tela, aqui e no banco (20261124003602)
+    const trocouCnpj = sensiveisDaLoja === shop.id && cnpj.trim() !== cnpjGravado.trim();
+    if (trocouCnpj && cnpj.trim() && !cnpjValido(cnpj)) {
       setCnpjError(CNPJ_INVALIDO);
       toast.error(CNPJ_INVALIDO);
       return;
@@ -582,12 +587,8 @@ function ConfiguracoesGerais() {
         codigo_ibge: codigoIbge,
         zip: zip || null,
         // só com os valores reais lidos desta loja (senão ficam como estão no banco)
-        ...(sensiveisDaLoja === shop.id
-          ? {
-              cnpj: normalizarCnpj(cnpj) || null,
-              legal_name: legalName || null,
-            }
-          : {}),
+        ...(sensiveisDaLoja === shop.id ? { legal_name: legalName || null } : {}),
+        ...(trocouCnpj ? { cnpj: normalizarCnpj(cnpj) || null } : {}),
         instagram_url: instagram || null,
         facebook_url: facebook || null,
         tiktok_url: tiktok || null,
@@ -600,6 +601,7 @@ function ConfiguracoesGerais() {
         ai_voice_enabled: voiceEnabled,
       })
       .eq("id", shop.id);
+    if (!error && trocouCnpj) setCnpjGravado(cnpj);
 
     // Expediente: a tabela business_hours é a fonte única (motor de horários,
     // Funcionamento, página pública via espelho no banco). Só grava se a dona

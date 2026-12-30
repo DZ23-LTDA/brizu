@@ -37,7 +37,12 @@ vi.mock("@/integrations/supabase/client", () => ({
     rpc: (nome: string) => {
       mocks.chamadas.push({ tabela: nome, select: "" });
       if (nome !== "brizu_minhas_fichas")
-        return Promise.resolve(mocks.respostas[nome] ?? { data: [], error: null });
+        return Promise.resolve(
+          mocks.respostas[nome] ?? {
+            data: nome === "brizu_minhas_notas" ? { ok: true, notas: [], downloads: [] } : [],
+            error: null,
+          },
+        );
       const r = mocks.respostas.clients ?? { data: [], error: null };
       return r.rejeita ? Promise.reject(new Error("rede caiu")) : Promise.resolve(r);
     },

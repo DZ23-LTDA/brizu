@@ -164,6 +164,25 @@ describe("duplicadas", () => {
     await expect(importar()).resolves.toMatchObject({ created: 0, errors: 1 });
   });
 
+  it.each([
+    ["11.222.333/0001-81", "11.222.333/0001-81"],
+    ["11.222.333/0001-82", null],
+  ])("CNPJ %s na planilha: grava %s, e a linha entra", async (veio, fica) => {
+    banco([]);
+    await expect(
+      chamar(imp.runMarketplaceImport, {
+        rows: [{ ...arquivo.rows[0], doc: veio }],
+        mapping: { ...arquivo.mapping, doc: "cnpj" },
+        ramos: ["salao"],
+        filename: "prova.csv",
+        geocode: false,
+      }),
+    ).resolves.toMatchObject({ created: 1, errors: 0 });
+    expect(await ler("shops")).toEqual([expect.objectContaining({ cnpj: fica })]);
+    const historico = JSON.stringify(await ler("marketplace_imports"));
+    expect(historico.includes("entrou sem CNPJ")).toBe(fica === null);
+  });
+
   it("novo de verdade é criado pelo servidor e entra no histórico", async () => {
     banco([]);
     await expect(importar()).resolves.toMatchObject({ created: 1, errors: 0 });

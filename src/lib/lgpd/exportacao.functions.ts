@@ -259,6 +259,39 @@ export function comRegistroDoTeste(
   };
 }
 
+type NotasLidas = {
+  ok: boolean;
+  notas: {
+    estabelecimento: string;
+    numero: string | null;
+    emitida_em: string;
+    dia_do_servico: string;
+    valor_centavos: number;
+    estado: string;
+  }[];
+  downloads: string[];
+};
+
+/** As notas de verdade (as de teste não saem do banco) e quando esta conta baixou arquivos de nota. */
+export function comNotasFiscais(arquivo: ArquivoDoTitular, lidas: NotasLidas): ArquivoDoTitular {
+  return {
+    ...arquivo,
+    notas_fiscais: {
+      o_que_e:
+        "Notas fiscais dos seus atendimentos. O XML e o PDF você baixa no Brizu, em Histórico. O registro de quem baixou arquivos de nota é guardado por 12 meses; aqui aparecem só os downloads feitos por esta conta.",
+      notas: lidas.notas.map((n) => ({
+        loja: n.estabelecimento,
+        numero: n.numero ?? "número não disponível",
+        emitida_em: n.emitida_em,
+        dia_do_servico: n.dia_do_servico,
+        valor_centavos: n.valor_centavos,
+        situacao: n.estado,
+      })),
+      downloads_feitos_por_voce: { quantos: lidas.downloads.length, quando: lidas.downloads },
+    },
+  };
+}
+
 const LOTE_DE_LINKS = 100;
 
 /** Assina em lotes de 100: um lote que falha deixa só as fotos dele sem link. */
@@ -282,7 +315,7 @@ async function linksDoBucket(caminhos: string[]): Promise<(string | null)[]> {
 export const baixarMeusDados = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<ResultadoExportacao> => {
-    const { userId } = context;
+    const { userId, supabase } = context;
     // aparelho a confirmar (20261124003496): só o que ele enxerga, sem gastar os pedidos da pessoa. null = o arquivo inteiro
     const parcial = await supabaseAdmin.rpc("brizu_exportar_deste_aparelho", {
       _user_id: userId,
@@ -313,6 +346,13 @@ export const baixarMeusDados = createServerFn({ method: "POST" })
       });
       throw new Error(FALHA_EXPORTACAO);
     }
+    // com a sessão da pessoa: a função não responde ao servidor nem ao suporte
+    const notas = await supabase.rpc("brizu_minhas_notas", { _com_downloads: true });
+    const lidas = notas.data as unknown as NotasLidas | null;
+    if (notas.error || !lidas?.ok) {
+      logger.error("[lgpd-exportacao] notas fiscais falharam", { codigo: notas.error?.code });
+      throw new Error(FALHA_EXPORTACAO);
+    }
     const { data, error } = await supabaseAdmin.rpc("exportar_dados_do_titular", {
       _user_id: userId,
       ...(ip ? { _ip: ip } : {}),
@@ -334,7 +374,7 @@ export const baixarMeusDados = createServerFn({ method: "POST" })
     return {
       resultado: "ok",
       arquivo: await trocarArquivosPorLinks(
-        comRegistroDoTeste(lida.arquivo, teste.data),
+        comNotasFiscais(comRegistroDoTeste(lida.arquivo, teste.data), lidas),
         linksDoBucket,
         lerAmbiente("SUPABASE_URL"),
       ),

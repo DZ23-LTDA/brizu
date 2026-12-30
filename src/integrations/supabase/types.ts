@@ -18684,6 +18684,232 @@ export type Database = {
         Args: { _comanda_id: string; _shop_id: string }
         Returns: string
       }
+      brizu_agendar_notas_fiscais: { Args: never; Returns: boolean }
+      brizu_emissor_aviso_gravar: {
+        Args: {
+          _quem: string
+          _referencia: string
+          _segredo_cifrado: string
+          _shop_id: string
+          _versao: string
+        }
+        Returns: boolean
+      }
+      brizu_emissor_aviso_segredo: {
+        Args: { _referencia: string }
+        Returns: {
+          ambiente: string
+          emissor: string
+          segredo_cifrado: string
+          shop_id: string
+        }[]
+      }
+      brizu_emissor_gravar: {
+        Args: {
+          _chave_cifrada: string
+          _emissor: string
+          _final: string
+          _quem: string
+          _shop_id: string
+          _versao: string | null
+        }
+        Returns: string
+      }
+      brizu_emissor_para_testar: {
+        Args: { _quem: string; _shop_id: string }
+        Returns: {
+          ambiente: string
+          chave_cifrada: string
+          cnpj: string | null
+          emissor: string
+          versao: string
+        }[]
+      }
+      brizu_emissor_remover: {
+        Args: { _quem: string; _shop_id: string; _versao: string }
+        Returns: string
+      }
+      brizu_emissor_testado: {
+        Args: {
+          _cnpj: string | null
+          _codigo: string | null
+          _motivo: string | null
+          _quem: string
+          _shop_id: string
+          _versao: string
+        }
+        Returns: boolean
+      }
+      brizu_emissor_ver: {
+        Args: { _quem: string; _shop_id: string }
+        Returns: Json
+      }
+      brizu_nota_baixar: {
+        Args: { _nota_id: string; _tipo: string }
+        Returns: Json
+      }
+      brizu_nota_guardar: {
+        Args: { _id: string; _numero?: string | null; _pdf_base64: string | null; _xml: string | null }
+        Returns: undefined
+      }
+      brizu_cancelamento_avisado: {
+        Args: { _shop_id: string }
+        Returns: undefined
+      }
+      brizu_cancelamento_pedir: {
+        Args: {
+          _explicacao: string | null
+          _nota_id: string
+          _quem: string
+          _razao: string | null
+          _shop_id: string
+        }
+        Returns: string
+      }
+      brizu_cancelamento_resultado: {
+        Args: {
+          _detalhe: string | null
+          _espera_segundos: number
+          _id: string
+          _motivo: string | null
+          _reserva: string
+          _resposta: string
+        }
+        Returns: boolean
+      }
+      brizu_cancelamentos_reservar: {
+        Args: { _limite: number }
+        Returns: {
+          ambiente: string
+          chave_cifrada: string
+          emissor: string
+          explicacao: string
+          id: string
+          id_no_emissor: string
+          razao: string
+          reserva: string
+          shop_id: string
+        }[]
+      }
+      brizu_cancelamentos_sem_definicao: { Args: never; Returns: Json }
+      brizu_nota_dia_do_contador_gravar: {
+        Args: { _dia: number | null; _quem: string; _shop_id: string }
+        Returns: boolean
+      }
+      brizu_nota_pedir: {
+        Args: {
+          _comanda_id: string
+          _documento: string | null
+          _nome: string | null
+          _quem: string
+          _shop_id: string
+        }
+        Returns: string
+      }
+      brizu_nota_presa_avisada: {
+        Args: { _shop_id: string }
+        Returns: undefined
+      }
+      brizu_nota_resolver_fora: {
+        Args: {
+          _comanda_id: string
+          _como: string
+          _numero: string | null
+          _quem: string
+          _shop_id: string
+        }
+        Returns: string
+      }
+      brizu_nota_resolver_fora_desfazer: {
+        Args: { _id: string; _quem: string; _shop_id: string }
+        Returns: string
+      }
+      brizu_nota_resposta_gravar: {
+        Args: {
+          _parceiro: boolean | null
+          _quem: string
+          _shop_id: string
+          _situacao: string | null
+        }
+        Returns: boolean
+      }
+      brizu_nota_resposta_ver: {
+        Args: { _quem: string; _shop_id: string }
+        Returns: Json
+      }
+      brizu_nota_resultado: {
+        Args: {
+          _detalhe: string | null
+          _espera_segundos: number
+          _id: string
+          _id_no_emissor: string | null
+          _motivo: string | null
+          _reserva: string
+          _resposta: string
+        }
+        Returns: boolean
+      }
+      brizu_nota_ver: {
+        Args: { _comanda_id: string; _quem: string; _shop_id: string }
+        Returns: Json
+      }
+      brizu_notas_a_baixar: {
+        Args: { _limite: number }
+        Returns: {
+          ambiente: string
+          chave_cifrada: string
+          emissor: string
+          falta_pdf: boolean
+          falta_xml: boolean
+          id: string
+          id_no_emissor: string
+          shop_id: string
+        }[]
+      }
+      brizu_notas_conferir_ja: {
+        Args: { _shop_id: string }
+        Returns: undefined
+      }
+      brizu_notas_do_mes: {
+        Args: {
+          _antes_de: string | null
+          _antes_id: string | null
+          _grupo: string | null
+          _mes: string | null
+          _quem: string
+          _shop_id: string
+        }
+        Returns: Json
+      }
+      brizu_notas_presas: { Args: never; Returns: Json }
+      brizu_notas_reservar: {
+        Args: { _limite: number }
+        Returns: {
+          ambiente: string
+          chave_cifrada: string
+          cpf_ou_cnpj: string | null
+          descricao: string
+          dia_do_servico: string
+          emissor: string
+          estado: string
+          id: string
+          id_no_emissor: string | null
+          nome_na_nota: string | null
+          reserva: string
+          shop_id: string
+          valor_centavos: number
+        }[]
+      }
+      brizu_servico_na_nota_gravar: {
+        Args: {
+          _codigo: string | null
+          _quem: string
+          _service_id: string
+          _shop_id: string
+          _texto: string | null
+        }
+        Returns: string
+      }
       brizu_sessao_viva: { Args: never; Returns: boolean }
       brizu_situacao_apagar_fora: {
         Args: never
@@ -18894,6 +19120,10 @@ export type Database = {
       };
       brizu_titular_da_ficha: {
         Args: { _client: string };
+        Returns: Json;
+      };
+      brizu_minhas_notas: {
+        Args: { _com_downloads?: boolean };
         Returns: Json;
       };
       brizu_minhas_confirmacoes: {
