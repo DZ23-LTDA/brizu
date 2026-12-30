@@ -4073,6 +4073,8 @@ select case when equipe and not anonimo and existe and not corpo and usa_corpo
                     or has_function_privilege('service_role', to_regprocedure('private.brizu_cupom_dados(uuid)'), 'EXECUTE'),
                     false) as corpo,
            coalesce(pg_get_functiondef(to_regprocedure('public.brizu_cupom_da_comanda(uuid)')) like '%brizu_cupom_dados%'
+                    -- a recepção continua só no dia
+                    and pg_get_functiondef(to_regprocedure('public.brizu_cupom_da_comanda(uuid)')) like '%brizu_inicio_do_dia_da_loja%'
                     and pg_get_functiondef(to_regprocedure('public.brizu_meu_recibo(uuid)')) like '%brizu_cupom_dados%'
                     and pg_get_functiondef(to_regprocedure('public.brizu_meu_recibo(uuid)')) like '%agendado_por = auth.uid()%'
                     and pg_get_functiondef(to_regprocedure('public.brizu_meu_recibo(uuid)')) like '%brizu_sessao_ve%',
