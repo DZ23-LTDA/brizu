@@ -141,6 +141,7 @@ describe("vitrine só com atendimento individual (home)", () => {
   it("a página inicial, o rodapé, o login e os textos de SEO não citam os termos de fora", () => {
     const arquivos = [
       "src/routes/index.tsx",
+      "src/components/marketing/carrossel-da-home.tsx",
       "src/components/public/public-footer.tsx",
       "src/routes/login.tsx",
       "src/routes/__root.tsx",

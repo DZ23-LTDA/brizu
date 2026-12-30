@@ -38,6 +38,8 @@ export type Conferido = {
   medidas: Record<"desktop" | "celular", { claro: number; escuro: number }>;
   pagina: string;
   seletor: string;
+  /** tela do carrossel da home a medir (a primeira dispensa) */
+  tela?: number;
   /**
    * Prazo próprio do caso no e2e contraste-foto, só para mais (nunca abaixo do
    * padrão de 30 s do Playwright). Para blocos com muitas unidades, medidas uma
@@ -141,25 +143,44 @@ export const CONFERIDOS_NA_TELA: Conferido[] = [
     pagina: "/funcionalidades",
     seletor: "[data-conferido='funcionalidades-hero'] a:has-text('Testar grátis')",
   },
-  // home, hero: foto sob degradê marinho (mais escuro no celular). O meio do
-  // degradê no desktop foi de 80% a 90% quando o balance dos títulos públicos
-  // (reservas métricas, CLS) levou "perto de você." ao meio da foto (3,22), medido
-  // de novo (2026-12-17)
+  // home, topo: três fotos sob degradê marinho (carrossel). Cada tela é medida à parte: o e2e
+  // pausa o carrossel e escolhe a tela antes de medir
   {
-    camada: "8ce4600de6",
+    camada: "0a5737214d",
     id: "home-hero",
-    chaves: ["white|", "gold|", "white/80|", "white/90|", "white/90|white/10"],
+    chaves: ["foreground|", "white|"],
     modo: "bloco",
-    medidas: m(4.43, 4.43, 3.8, 3.8),
+    medidas: m(4.95, 4.95, 3.69, 3.69),
     pagina: "/",
     seletor: '[data-conferido="home-hero"]',
   },
   {
-    camada: "8ce4600de6",
-    chaves: ["white/90|white/10"],
+    camada: "0a5737214d",
+    id: "home-hero",
+    tela: 2,
+    chaves: ["foreground|", "white|"],
+    modo: "bloco",
+    medidas: m(4.71, 4.71, 4.43, 4.43),
+    pagina: "/",
+    seletor: '[data-conferido="home-hero"]',
+  },
+  {
+    camada: "0a5737214d",
+    id: "home-hero",
+    tela: 3,
+    chaves: ["foreground|", "white|"],
+    modo: "bloco",
+    medidas: m(4.96, 4.96, 4.26, 4.26),
+    pagina: "/",
+    seletor: '[data-conferido="home-hero"]',
+  },
+  {
+    camada: "0a5737214d",
+    // os atalhos vêm de routes/index.tsx (children do carrossel): a cor cruzada aqui é a do bloco
+    chaves: ["white|"],
     modo: "elemento",
     minimo: 4.5,
-    medidas: m(8.3, 8.3, 9.02, 9.02),
+    medidas: m(8.19, 8.19, 9.43, 9.43),
     pagina: "/",
     seletor: "ul[aria-label='Buscas populares'] a",
   },

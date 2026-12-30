@@ -908,6 +908,72 @@ html:is([data-fontes="adiadas"], [data-fontes="adiadas-inter"])
   }
 }
 
+/* Carrossel do topo da home: as telas ocupam a mesma célula (a altura é a da maior, sem pulo)
+   e as peças de cada tela entram e saem com o próprio atraso (--atraso). */
+.carrossel-tela {
+  grid-area: 1 / 1;
+  display: grid;
+  align-items: center;
+  visibility: hidden;
+}
+
+.carrossel-tela[data-estado="ativo"] {
+  visibility: visible;
+  z-index: 1;
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  /* primeiro a tela atual sai (no próprio fundo), depois a nova entra: o texto nunca
+     passa sobre o fundo da outra */
+  .carrossel-tela[data-anima] {
+    animation: carrossel-surge 0s linear 0.5s backwards;
+  }
+
+  .carrossel-tela[data-anima] .carrossel-peca {
+    animation: carrossel-entra 0.65s cubic-bezier(0.22, 0.8, 0.25, 1)
+      calc(var(--atraso, 0ms) + 0.5s) both;
+  }
+
+  /* visível só enquanto a animação roda: se ela não rodar, a tela velha fica escondida */
+  .carrossel-tela[data-estado="saindo"] {
+    z-index: 2;
+    pointer-events: none;
+    animation: carrossel-fica 0.5s linear;
+  }
+
+  .carrossel-tela[data-estado="saindo"] .carrossel-peca {
+    animation: carrossel-sai 0.38s cubic-bezier(0.6, 0, 0.8, 0.3) calc(var(--atraso, 0ms) * 0.28)
+      both;
+  }
+}
+
+@keyframes carrossel-entra {
+  from {
+    transform: translateX(calc(var(--sentido, 1) * 100vw));
+    opacity: 0;
+  }
+}
+
+@keyframes carrossel-sai {
+  to {
+    transform: translateX(calc(var(--sentido, 1) * -100vw));
+    opacity: 0;
+  }
+}
+
+@keyframes carrossel-surge {
+  from {
+    visibility: hidden;
+  }
+}
+
+@keyframes carrossel-fica {
+  from,
+  to {
+    visibility: visible;
+  }
+}
+
 @keyframes revela-sobe {
   from {
     transform: translateY(2rem);

@@ -54,5 +54,6 @@ describe("revelação por rolagem", () => {
       .map((a) => join("src", a));
     expect(arquivos.length).toBeGreaterThan(50);
     expect(arquivos.flatMap((a) => presos(a, readFileSync(a, "utf8")))).toEqual([]);
-  });
+    // lê e analisa todo o src: passa dos 5 s padrão com a suíte inteira em paralelo
+  }, 30_000);
 });

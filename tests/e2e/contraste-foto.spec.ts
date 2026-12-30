@@ -560,6 +560,8 @@ test("a matriz mede desktop e celular, claro e escuro, com blocos registrados", 
   expect(CONFERIDOS_NA_TELA.map((c) => `${c.modo} ${c.pagina} ${c.seletor}`).sort()).toEqual(
     [
       'bloco / [data-conferido="home-hero"]',
+      'bloco / [data-conferido="home-hero"]',
+      'bloco / [data-conferido="home-hero"]',
       'bloco / [data-conferido="home-segmento"]',
       'bloco /contato [data-conferido="contato-hero"]',
       'bloco /faq [data-conferido="faq-final"]',
@@ -639,11 +641,29 @@ async function abrir(
 }
 
 /** Carrega a página no tema pedido, sem transição, animação nem rolagem suave. */
-async function carregar(page: Page, pagina: string, seletor: string, tema: Tema) {
+async function carregar(page: Page, pagina: string, seletor: string, tema: Tema, tela?: number) {
   await page.goto(pagina, { waitUntil: "domcontentloaded" });
   await page.locator(seletor).first().waitFor({ timeout: 90_000 });
   // o tema pedido foi aplicado mesmo (o escuro vem de :root[data-theme="dark"])
   await expect(page.locator("html")).toHaveAttribute("data-theme", tema);
+  // o carrossel da home troca sozinho: parado, e na tela pedida, antes de medir
+  const botao = page.locator(seletor).locator("[data-tocar]");
+  if (await botao.count()) {
+    // antes da hidratação o clique se perde: repete até o botão dizer que parou
+    await expect(async () => {
+      if ((await botao.getAttribute("aria-label")) === "Pausar o carrossel") await botao.click();
+      await expect(botao).toHaveAttribute("aria-label", "Tocar o carrossel", { timeout: 500 });
+    }).toPass();
+    if (tela) {
+      const ponto = page.getByRole("button", { name: `Ir para o destaque ${tela}` });
+      await ponto.click();
+      await expect(ponto).toHaveAttribute("aria-current", "true");
+    }
+    await page.waitForFunction(
+      (s) => [...document.querySelectorAll<HTMLImageElement>(`${s} img`)].every((i) => i.complete),
+      seletor,
+    );
+  }
   // hover e captura no estado final
   await page.addStyleTag({
     content:
@@ -654,12 +674,15 @@ async function carregar(page: Page, pagina: string, seletor: string, tema: Tema)
 for (const t of TAMANHOS)
   for (const tema of TEMAS)
     for (const c of CONFERIDOS_NA_TELA) {
-      test(`${t.nome}, ${tema}: ${c.modo} ${c.seletor} em ${c.pagina}`, async ({ browser }) => {
+      const qual = c.tela ? `, tela ${c.tela}` : "";
+      test(`${t.nome}, ${tema}: ${c.modo} ${c.seletor} em ${c.pagina}${qual}`, async ({
+        browser,
+      }) => {
         if (c.prazoMs !== undefined) test.setTimeout(c.prazoMs);
         const ctx = await abrir(browser, t, tema, { escolheuCookies: true });
         const page = await ctx.newPage();
         try {
-          await carregar(page, c.pagina, c.seletor, tema);
+          await carregar(page, c.pagina, c.seletor, tema, c.tela);
           // a página como fica depois da escolha: o aviso não abre (se abrir,
           // a gravação da escolha deixou de valer e cobriria o bloco)
           await page.waitForLoadState("networkidle", { timeout: 10_000 }).catch(() => {});

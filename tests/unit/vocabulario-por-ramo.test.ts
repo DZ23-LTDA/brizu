@@ -190,6 +190,7 @@ describe("painel", () => {
   const CITA_RAMOS: Record<string, string> = {
     "components/marketing/vitrine-sistema.tsx":
       "demonstração do site, com estabelecimento inventado",
+    "components/marketing/carrossel-da-home.tsx": "topo da home: apresenta os ramos atendidos",
     "components/public/public-footer.tsx": "lista os ramos atendidos",
     "routes/_authenticated/admin/configuracoes.tsx": "lista os ramos do cadastro",
     "routes/_authenticated/admin/equipamentos.tsx": "cadeira é equipamento de qualquer ramo",

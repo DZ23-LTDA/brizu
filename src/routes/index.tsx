@@ -27,6 +27,7 @@ import { PublicFooter } from "@/components/public/public-footer";
 import { AppPromoSection } from "@/components/marketing/app-promo-section";
 import { VitrineSistema } from "@/components/marketing/vitrine-sistema";
 import { BrizuLogo } from "@/components/ui/BrandIdentity";
+import { CarrosselDaHome } from "@/components/marketing/carrossel-da-home";
 
 /*
  * Página inicial do Brizu, a partir do protótipo aprovado (projects/brizu-prototipo/
@@ -255,35 +256,12 @@ function Hero() {
   }
 
   return (
-    <section
-      aria-labelledby="hero-titulo"
-      data-conferido="home-hero"
-      className="relative isolate overflow-hidden bg-marinho pb-16 pt-32 text-white sm:pb-24 sm:pt-40"
-    >
-      <img
-        src={`${IMG}/hero-1600.webp`}
-        srcSet={`${IMG}/hero-900.webp 900w, ${IMG}/hero-1600.webp 1600w`}
-        sizes="100vw"
-        width={1600}
-        height={893}
-        alt="Cliente sorrindo na cadeira do barbeiro e cliente rindo enquanto finaliza o cabelo, num estúdio de beleza iluminado"
-        fetchPriority="high"
-        className="absolute inset-0 -z-20 h-full w-full object-cover"
-      />
-      <div
-        aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-gradient-to-r from-marinho/95 via-marinho/90 to-marinho/30 max-sm:via-marinho/85 max-sm:to-marinho/80"
-      />
-      <div className="mx-auto w-full max-w-6xl px-4">
+    <section aria-labelledby="hero-titulo" className="bg-marinho text-white">
+      <h1 id="hero-titulo" className="sr-only">
+        Brizu: salão, barbearia, estética e bem-estar perto de você
+      </h1>
+      <CarrosselDaHome>
         <div className="max-w-2xl">
-          <h1 id="hero-titulo" className="titulo-hero mt-4">
-            Agende beleza, estética e bem-estar <span className="text-gold">perto de você.</span>
-          </h1>
-          <p className="mt-5 max-w-xl text-lg leading-relaxed text-white/80">
-            Cabelo, barba, unhas, estética, tattoo e massagem, com atendimento individual. Veja
-            serviços e horários livres e agende em poucos toques.
-          </p>
-
           <div role="search">
             <form
               onSubmit={buscar}
@@ -339,7 +317,7 @@ function Hero() {
             ))}
           </ul>
         </div>
-      </div>
+      </CarrosselDaHome>
     </section>
   );
 }
