@@ -53,7 +53,7 @@ const Resposta = z
     comissoes_pagas: z.array(ComissaoPaga),
     totais: z.object({
       receitas_centavos: z.number().int(),
-      /** com as devoluções dentro, como no Financeiro */
+      /** com as devoluções dentro; EXCLUI os pagamentos de comissão (vão em comissoes_pagas_centavos) */
       despesas_centavos: z.number().int(),
       devolucoes_centavos: z.number().int(),
       comissoes_centavos: z.number().int(),
@@ -64,12 +64,23 @@ const Resposta = z
   .refine(({ lancamentos, comissoes, comissoes_pagas, totais }) => {
     const de = (...tipos: string[]) => soma(lancamentos.filter((l) => tipos.includes(l.tipo)));
     const liquidoPago = comissoes_pagas.reduce((total, c) => total + c.liquido, 0);
+    // por linha: valores não negativos, devolvido e líquido dentro do bruto (o líquido não iguala
+    // bruto − devolvido quando houve desconto de adiantamento; só não pode passar do bruto)
+    const pagasCoerentes = comissoes_pagas.every(
+      (c) =>
+        c.bruto >= 0 &&
+        c.devolvido >= 0 &&
+        c.liquido >= 0 &&
+        c.devolvido <= c.bruto &&
+        c.liquido <= c.bruto,
+    );
     return (
       de("receita") === totais.receitas_centavos &&
       de("devolucao", "contestacao") === totais.devolucoes_centavos &&
       de("despesa", "devolucao", "contestacao") === totais.despesas_centavos &&
       soma(comissoes) === totais.comissoes_centavos &&
-      liquidoPago === totais.comissoes_pagas_centavos
+      liquidoPago === totais.comissoes_pagas_centavos &&
+      pagasCoerentes
     );
   });
 
@@ -141,10 +152,12 @@ function codigo(atendimento: string | null, comanda: string | null): string {
 }
 
 /**
- * Uma linha por lançamento. A comissão acumulada (pela data do serviço) tem coluna própria e NÃO entra em "Saída":
- * somá-la lá faria o arquivo deixar de fechar com o Financeiro. Já a comissão PAGA (pela data do pagamento, líquida do
- * serviço devolvido) é saída de caixa de verdade e entra em "Saída" — é assim que ela fecha com o Financeiro, que
- * desde a 003555 conta o pagamento como despesa. As duas visões ficam em linhas de "Tipo" distinto, sem se somarem.
+ * Uma linha por lançamento. A comissão aparece em DUAS colunas que NÃO se somam entre si: "Comissão (R$)" é a
+ * competência (pela data do serviço, valor bruto, com a situação paga/a pagar) e "Comissão paga (R$)" é o caixa
+ * (pela data do pagamento, o líquido efetivamente lançado como despesa). Nenhuma das duas entra em "Saída", que fica
+ * só com as despesas comuns — assim nenhuma coluna conta a mesma comissão duas vezes. O contador escolhe uma régua:
+ * caixa = Saída + Comissão paga; competência = Saída + Comissão. As despesas comuns somadas às comissões pagas fecham
+ * com o Financeiro, que desde a 003555 conta o pagamento como despesa.
  */
 export function csvDoContador({
   lancamentos,
@@ -163,6 +176,7 @@ export function csvDoContador({
         l.tipo === "receita" ? reais(l.centavos) : "",
         l.tipo === "receita" ? "" : reais(l.centavos),
         "",
+        "",
         codigo(l.atendimento, l.comanda),
         "",
         "",
@@ -179,6 +193,7 @@ export function csvDoContador({
         "",
         "",
         reais(c.centavos),
+        "",
         codigo(c.atendimento, null),
         c.profissional ?? "Profissional sem nome",
         c.paga ? (c.paga_em ? `Paga em ${dataPuraBR(c.paga_em)}` : "Paga") : "A pagar",
@@ -195,15 +210,16 @@ export function csvDoContador({
           : `Bruto ${reais(c.bruto)}`,
         "",
         "",
-        reais(c.liquido),
         "",
+        "",
+        reais(c.liquido),
         "",
         c.profissional ?? "Profissional sem nome",
         "Paga",
       ],
     })),
   ];
-  // a ordenação é estável: no mesmo dia, os lançamentos do livro vêm antes das comissões
+  // a ordenação é estável: no mesmo dia, os lançamentos do livro vêm antes das comissões e estas antes das pagas
   linhas.sort((a, b) => (a.dia < b.dia ? -1 : a.dia > b.dia ? 1 : 0));
   return gerarCsv([
     [
@@ -215,6 +231,7 @@ export function csvDoContador({
       "Entrada (R$)",
       "Saída (R$)",
       "Comissão (R$)",
+      "Comissão paga (R$)",
       "Atendimento ou comanda",
       "Profissional",
       "Situação da comissão",

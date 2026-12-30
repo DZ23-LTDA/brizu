@@ -61,7 +61,8 @@ const ARQUIVO: ArquivoDoContador = {
   ],
   comissoes_pagas: [
     { dia: "2026-11-20", profissional: "Bia", bruto: 4050, devolvido: 0, liquido: 4050 },
-    { dia: "2026-11-21", profissional: "Bia", bruto: 10000, devolvido: 4000, liquido: 6000 },
+    // líquido (6000) vem do lançamento real, menor que bruto − devolvido (8500): houve desconto de adiantamento
+    { dia: "2026-11-21", profissional: "Bia", bruto: 10000, devolvido: 1500, liquido: 6000 },
   ],
   totais: {
     receitas_centavos: 123456,
@@ -91,11 +92,11 @@ describe("arquivo do contador", () => {
     const linhas = lido(csvDoContador(ARQUIVO));
     expect(linhas).toHaveLength(8);
     expect(coluna(linhas, "Entrada (R$)")).toBe(ARQUIVO.totais.receitas_centavos);
-    // a comissão PAGA (líquida) é saída de caixa e entra em "Saída"; a comissão lançada fica só em "Comissão"
-    expect(coluna(linhas, "Saída (R$)")).toBe(
-      ARQUIVO.totais.despesas_centavos + ARQUIVO.totais.comissoes_pagas_centavos,
-    );
+    // "Saída" fica só com as despesas comuns; a comissão lançada (competência) e a paga (caixa) têm cada uma sua
+    // coluna, e nenhuma entra em "Saída" — assim nenhuma coluna conta a mesma comissão duas vezes
+    expect(coluna(linhas, "Saída (R$)")).toBe(ARQUIVO.totais.despesas_centavos);
     expect(coluna(linhas, "Comissão (R$)")).toBe(ARQUIVO.totais.comissoes_centavos);
+    expect(coluna(linhas, "Comissão paga (R$)")).toBe(ARQUIVO.totais.comissoes_pagas_centavos);
   });
 
   it("devolução e contestação aparecem uma vez, com nome próprio", () => {
@@ -132,18 +133,20 @@ describe("arquivo do contador", () => {
       Profissional: "Profissional sem nome",
       "Situação da comissão": "A pagar",
     });
-    // a comissão paga: o líquido em "Saída", o bruto e o devolvido na descrição
+    // a comissão paga: o líquido na coluna própria "Comissão paga" (não em "Saída"), bruto/devolvido na descrição
     expect(comissaoPaga).toMatchObject({
       Data: "20/11/2026",
       Tipo: "Comissão paga",
       Descrição: "Bruto 40,50",
-      "Saída (R$)": "40,50",
+      "Saída (R$)": "",
+      "Comissão paga (R$)": "40,50",
       Profissional: "Bia",
     });
     expect(comissaoPagaDev).toMatchObject({
       Data: "21/11/2026",
-      Descrição: "Bruto 100,00; devolvido 40,00",
-      "Saída (R$)": "60,00",
+      Descrição: "Bruto 100,00; devolvido 15,00",
+      "Saída (R$)": "",
+      "Comissão paga (R$)": "60,00",
     });
     expect(devolucao!["Atendimento ou comanda"]).toBe("Comanda cccc3333");
     // texto que parece fórmula não vira fórmula

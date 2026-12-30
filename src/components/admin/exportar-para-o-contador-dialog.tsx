@@ -54,9 +54,9 @@ function Totais({ totais }: { totais: ArquivoDoContador["totais"] }) {
     ["Receitas", totais.receitas_centavos],
     ["Devoluções e contestações", devolucoes],
     ["Despesas", despesas],
-    ["Resultado", resultado],
-    ["Comissões, à parte", totais.comissoes_centavos],
-    ["Comissões pagas (saída de caixa)", totais.comissoes_pagas_centavos],
+    ["Resultado (antes das comissões)", resultado],
+    ["Comissões lançadas (competência)", totais.comissoes_centavos],
+    ["Comissões pagas (caixa)", totais.comissoes_pagas_centavos],
   ] as const;
   return (
     <dl className="space-y-1">
@@ -206,7 +206,7 @@ export function ExportarParaOContadorDialog({ shopId, fuso }: { shopId: string; 
 
         <p className="text-sm text-muted-foreground">
           {doRamo(
-            "Nome, telefone e e-mail de cliente não vão: só o código do atendimento ou da comanda. A descrição das despesas vai como foi escrita. A comissão lançada tem coluna própria e não entra nas saídas; a comissão paga aparece à parte, com o líquido (o que saiu do caixa) nas saídas.",
+            "Nome, telefone e e-mail de cliente não vão: só o código do atendimento ou da comanda. A descrição das despesas vai como foi escrita. A comissão tem duas colunas próprias — lançada (competência) e paga (caixa) — e nenhuma entra nas saídas, para o contador não contar a mesma comissão duas vezes.",
           )}
         </p>
 

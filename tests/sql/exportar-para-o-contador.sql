@@ -119,11 +119,12 @@ BEGIN
     (v_loja, v_ficha, gen_random_uuid(), 6.66, 'pending', NULL, '2026-11-01 02:30:00+00'),
     (v_loja, v_ficha, gen_random_uuid(), 7.77, 'canceled', NULL, '2026-11-10 15:00:00+00');
   -- os pagamentos que apontam para as despesas acima: o arquivo os tira das despesas e os lista em comissoes_pagas.
-  -- o 2o tem devolução (bruto 10000, devolvido 4000 → líquido 6000 = o lançamento), para provar bruto/devolvido/líquido.
-  -- ambos com comissoes = '{}' (órfãos do período): provam que o pagamento NÃO some do arquivo (fica em comissoes_pagas)
+  -- o 2o tem desconto de adiantamento (4000) MAIOR que o devolvido (1500): o caixa saiu total-desconto = 6000 (o
+  -- lançamento v_pg_lanc2), então o líquido do arquivo tem de vir de f.amount_cents (6000) e NÃO de total-devolvida
+  -- (8500). ambos com comissoes = '{}' (órfãos do período): provam que o pagamento NÃO some do arquivo.
   INSERT INTO private.brizu_pagamentos_de_comissao (id, shop_id, profissional_id, comissoes, total_cents, desconto_cents, devolvida_cents, forma, pago_por, lancamento_id)
     VALUES (gen_random_uuid(), v_loja, v_ficha, ARRAY[]::uuid[], 4050, 0, 0, 'pix', v_dona, v_pg_lanc),
-           (gen_random_uuid(), v_loja, v_ficha, ARRAY[]::uuid[], 10000, 4000, 4000, 'pix', v_dona, v_pg_lanc2);
+           (gen_random_uuid(), v_loja, v_ficha, ARRAY[]::uuid[], 10000, 4000, 1500, 'pix', v_dona, v_pg_lanc2);
   SET LOCAL session_replication_role = origin;
 
   -- quem não pode, e nada fica registrado
@@ -199,7 +200,7 @@ BEGIN
      OR v_res -> 'comissoes_pagas' -> 0 IS DISTINCT FROM jsonb_build_object('dia', '2026-11-20',
           'profissional', 'Bia 3495', 'bruto', 4050, 'devolvido', 0, 'liquido', 4050)
      OR v_res -> 'comissoes_pagas' -> 1 IS DISTINCT FROM jsonb_build_object('dia', '2026-11-21',
-          'profissional', 'Bia 3495', 'bruto', 10000, 'devolvido', 4000, 'liquido', 6000) THEN
+          'profissional', 'Bia 3495', 'bruto', 10000, 'devolvido', 1500, 'liquido', 6000) THEN
     RAISE EXCEPTION 'comissões pagas erradas: %', v_res -> 'comissoes_pagas';
   END IF;
 

@@ -105,9 +105,11 @@ BEGIN
     -- os pagamentos de comissão que saíram no período, pela DATA DO PAGAMENTO, com bruto, devolvido e
     -- líquido: a comissão sai das despesas comuns (não some nem dobra) e aparece aqui, no mês em que o
     -- caixa saiu. lancamento_id nulo (comissão toda devolvida, sem o que lançar, 003559) não tem caixa a mostrar
+    -- o líquido é o PRÓPRIO lançamento (f.amount_cents = total - desconto, menos o devolvido): a fonte da verdade do
+    -- que saiu do caixa. Não recalcular por fórmula aqui — desconto_cents (adiantamento) não é devolução (003555/003559)
     SELECT f.entry_date AS dia, pr.name AS profissional,
            p.total_cents AS bruto, p.devolvida_cents AS devolvido,
-           (p.total_cents - p.devolvida_cents) AS liquido, p.id, p.pago_em
+           f.amount_cents AS liquido, p.id, p.pago_em
       FROM private.brizu_pagamentos_de_comissao p
       JOIN public.finance_entries f ON f.id = p.lancamento_id AND f.shop_id = _shop_id
       LEFT JOIN public.professionals pr ON pr.id = p.profissional_id AND pr.shop_id = _shop_id
