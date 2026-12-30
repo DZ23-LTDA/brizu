@@ -18733,6 +18733,7 @@ export type Database = {
         Args: {
           _cnpj: string | null
           _codigo: string | null
+          _conta?: string | null
           _motivo: string | null
           _quem: string
           _shop_id: string
@@ -18781,7 +18782,6 @@ export type Database = {
         Args: { _limite: number }
         Returns: {
           ambiente: string
-          chave_atual: string | null
           chave_cifrada: string
           emissor: string
           explicacao: string
@@ -18858,7 +18858,6 @@ export type Database = {
         Args: { _limite: number }
         Returns: {
           ambiente: string
-          chave_atual: string | null
           chave_cifrada: string
           emissor: string
           falta_pdf: boolean
@@ -18888,7 +18887,6 @@ export type Database = {
         Args: { _limite: number }
         Returns: {
           ambiente: string
-          chave_atual: string | null
           chave_cifrada: string
           cpf_ou_cnpj: string | null
           descricao: string

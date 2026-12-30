@@ -4,8 +4,10 @@
 -- deixava sem resposta a nota que estava em conferência, prendia a comanda e perdia o XML e o PDF que faltavam.
 --
 --  - A chave entra na nota no mesmo comando que a reserva para envio, ainda cifrada para este estabelecimento, emissor e ambiente.
---    Quem confere, baixa ou cancela usa a da nota. A de hoje, se for do mesmo CNPJ, vai junto como segunda opção
---    (chave_atual): o servidor só recorre a ela quando o emissor recusa a primeira.
+--    Quem confere, baixa ou cancela usa a da nota.
+--  - A chave trocada por outra da MESMA conta no emissor, depois de passar no teste, passa a valer para as notas em aberto dessa
+--    conta: a antiga pode ter sido cancelada. A de outra conta nunca, nem com o mesmo CNPJ: a referência da nota só é única dentro
+--    da conta, e repetir o pedido em outra faria uma segunda nota. O teste da chave grava a conta (id de /v1/me).
 --  - A nota que o emissor nunca viu não sai com chave antiga: vale a configuração de hoje, como antes.
 --  - A chave sai da nota, em até um minuto, quando não há mais o que perguntar: sem resposta pendente, arquivo faltando nem
 --    cancelamento aberto.
@@ -25,6 +27,11 @@ END $ordem$;
 ALTER TABLE private.brizu_notas ADD COLUMN chave_cifrada text CHECK (chave_cifrada LIKE 'enc1:%');
 COMMENT ON COLUMN private.brizu_notas.chave_cifrada IS
   'A chave do emissor com que a nota saiu, cifrada (20261124003607). Vazia antes do envio e depois que não há mais o que perguntar.';
+ALTER TABLE private.brizu_notas ADD COLUMN conta_no_emissor uuid;
+COMMENT ON COLUMN private.brizu_notas.conta_no_emissor IS 'A conta do emissor em que a nota foi pedida (20261124003607).';
+ALTER TABLE private.brizu_emissor_da_loja ADD COLUMN conta_no_emissor uuid;
+COMMENT ON COLUMN private.brizu_emissor_da_loja.conta_no_emissor IS
+  'A conta dona da chave, segundo o emissor, no teste que deu certo (20261124003607).';
 CREATE INDEX brizu_notas_com_chave ON private.brizu_notas (id) WHERE chave_cifrada IS NOT NULL;
 
 -- Ainda há o que perguntar ao emissor sobre esta nota?
@@ -52,10 +59,42 @@ UPDATE private.brizu_notas n SET chave_cifrada = e.chave_cifrada
  WHERE e.shop_id = n.shop_id AND e.emissor = n.emissor AND e.ambiente = n.ambiente AND e.cnpj_conferido = n.cnpj_prestador
    AND private.brizu_nota_em_aberto(n.id);
 
+-- Igual à da 20261124003600, com a conta. O app de antes não a manda: a chave fica sem conta, e nenhuma nota troca de chave.
+DROP FUNCTION public.brizu_emissor_testado(uuid, uuid, uuid, text, text, text);
+CREATE FUNCTION public.brizu_emissor_testado(
+  _shop_id uuid, _quem uuid, _versao uuid, _motivo text, _cnpj text, _codigo text, _conta uuid DEFAULT NULL)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
+DECLARE
+  v_e private.brizu_emissor_da_loja%ROWTYPE;
+BEGIN
+  UPDATE private.brizu_emissor_da_loja e
+     SET testada_em = now(), motivo = _motivo,
+         cnpj_conferido = CASE WHEN _motivo IS NULL THEN _cnpj END,
+         codigo_no_emissor = CASE WHEN _motivo IS NULL THEN _codigo END,
+         conta_no_emissor = CASE WHEN _motivo IS NULL THEN _conta END
+   WHERE e.shop_id = _shop_id AND e.versao = _versao AND public.is_shop_owner(_shop_id, _quem)
+  RETURNING * INTO v_e;
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+  -- só a mesma conta; a nota que saiu com esta mesma chave, antes de se saber a conta, fica sabendo
+  UPDATE private.brizu_notas n SET chave_cifrada = v_e.chave_cifrada, conta_no_emissor = v_e.conta_no_emissor
+   WHERE n.shop_id = _shop_id AND n.emissor = v_e.emissor AND n.ambiente = v_e.ambiente AND n.chave_cifrada IS NOT NULL
+     AND (n.conta_no_emissor = v_e.conta_no_emissor
+          OR (n.conta_no_emissor IS NULL AND v_e.conta_no_emissor IS NOT NULL AND n.chave_cifrada = v_e.chave_cifrada));
+  RETURN true;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.brizu_emissor_testado(uuid, uuid, uuid, text, text, text, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.brizu_emissor_testado(uuid, uuid, uuid, text, text, text, uuid) TO service_role;
+
 -- Igual à em vigor (20261124003601 com a condição da 20261124003605), com a chave da nota.
-DROP FUNCTION public.brizu_notas_reservar(integer);
-CREATE FUNCTION public.brizu_notas_reservar(_limite integer)
-RETURNS TABLE(id uuid, reserva uuid, shop_id uuid, estado text, emissor text, ambiente text, chave_cifrada text, chave_atual text,
+CREATE OR REPLACE FUNCTION public.brizu_notas_reservar(_limite integer)
+RETURNS TABLE(id uuid, reserva uuid, shop_id uuid, estado text, emissor text, ambiente text, chave_cifrada text,
               valor_centavos integer, descricao text, dia_do_servico date, cpf_ou_cnpj text, nome_na_nota text, id_no_emissor uuid)
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -95,13 +134,14 @@ BEGIN
 
   RETURN QUERY
   WITH vez AS (
-    SELECT n.id, k.chave, e.chave_cifrada AS atual FROM private.brizu_notas n
+    SELECT n.id, k.chave, k.conta FROM private.brizu_notas n
       JOIN public.shops s ON s.id = n.shop_id
       LEFT JOIN private.brizu_emissor_da_loja e ON e.shop_id = n.shop_id AND e.emissor = n.emissor AND e.ambiente = n.ambiente
                                                AND e.cnpj_conferido = n.cnpj_prestador
-      -- a que o emissor nunca viu sai com a chave de hoje; as outras continuam com a delas
-      CROSS JOIN LATERAL (SELECT CASE WHEN n.estado = 'na_fila' AND n.id_no_emissor IS NULL THEN e.chave_cifrada
-                                      ELSE coalesce(n.chave_cifrada, e.chave_cifrada) END AS chave) k
+      -- a que o emissor nunca viu sai com a chave de hoje; a que pode ter saído, só com a dela
+      CROSS JOIN LATERAL (SELECT n.estado = 'na_fila' AND n.id_no_emissor IS NULL AS nova) t
+      CROSS JOIN LATERAL (SELECT CASE WHEN t.nova THEN e.chave_cifrada ELSE n.chave_cifrada END AS chave,
+                                 CASE WHEN t.nova THEN e.conta_no_emissor ELSE n.conta_no_emissor END AS conta) k
      WHERE n.estado IN ('na_fila', 'enviando', 'conferindo') AND n.proxima_em <= now() AND k.chave IS NOT NULL
        AND (n.reservada_ate IS NULL OR n.reservada_ate < now())
        -- suspensa não emite, mas o que já saiu continua sendo conferido
@@ -117,28 +157,28 @@ BEGIN
     UPDATE private.brizu_notas n
        SET reserva = gen_random_uuid(), reservada_ate = now() + interval '5 minutes', tentativas = n.tentativas + 1,
            primeira_em = coalesce(n.primeira_em, now()), chave_cifrada = vez.chave,
+           conta_no_emissor = vez.conta,
            -- achada em "enviando": o servidor caiu no meio, e ninguém sabe se o pedido chegou
            estado = CASE WHEN n.estado = 'na_fila' THEN 'enviando' ELSE 'conferindo' END
       FROM vez WHERE n.id = vez.id
-    RETURNING n.*, vez.atual
+    RETURNING n.*
   )
-  SELECT m.id, m.reserva, m.shop_id, m.estado, m.emissor, m.ambiente, m.chave_cifrada, nullif(m.atual, m.chave_cifrada),
-         m.valor_centavos, m.descricao, m.dia_do_servico, m.cpf_ou_cnpj, m.nome_na_nota, m.id_no_emissor
+  SELECT m.id, m.reserva, m.shop_id, m.estado, m.emissor, m.ambiente, m.chave_cifrada, m.valor_centavos, m.descricao,
+         m.dia_do_servico, m.cpf_ou_cnpj, m.nome_na_nota, m.id_no_emissor
     FROM minha m;
 END;
 $$;
 
 -- Igual à da 20261124003601, com a chave da nota.
-DROP FUNCTION public.brizu_notas_a_baixar(integer);
-CREATE FUNCTION public.brizu_notas_a_baixar(_limite integer)
-RETURNS TABLE(id uuid, shop_id uuid, emissor text, ambiente text, chave_cifrada text, chave_atual text, id_no_emissor uuid,
+CREATE OR REPLACE FUNCTION public.brizu_notas_a_baixar(_limite integer)
+RETURNS TABLE(id uuid, shop_id uuid, emissor text, ambiente text, chave_cifrada text, id_no_emissor uuid,
               falta_xml boolean, falta_pdf boolean)
 LANGUAGE sql
 SECURITY DEFINER
 SET search_path TO ''
 AS $$
   WITH vez AS (
-    SELECT a.nota_id, coalesce(n.chave_cifrada, e.chave_cifrada) AS chave, e.chave_cifrada AS atual
+    SELECT a.nota_id, coalesce(n.chave_cifrada, e.chave_cifrada) AS chave
       FROM private.brizu_nota_arquivos a
       JOIN private.brizu_notas n ON n.id = a.nota_id
       LEFT JOIN private.brizu_emissor_da_loja e ON e.shop_id = n.shop_id AND e.emissor = n.emissor AND e.ambiente = n.ambiente
@@ -153,16 +193,15 @@ AS $$
        SET tentativas = a.tentativas + 1,
            proxima_em = now() + CASE WHEN a.tentativas < 5 THEN interval '10 minutes' ELSE interval '6 hours' END
       FROM vez WHERE a.nota_id = vez.nota_id
-    RETURNING a.nota_id, a.xml IS NULL AS falta_xml, a.pdf IS NULL AS falta_pdf, vez.chave, vez.atual
+    RETURNING a.nota_id, a.xml IS NULL AS falta_xml, a.pdf IS NULL AS falta_pdf, vez.chave
   )
-  SELECT n.id, n.shop_id, n.emissor, n.ambiente, m.chave, nullif(m.atual, m.chave), n.id_no_emissor, m.falta_xml, m.falta_pdf
+  SELECT n.id, n.shop_id, n.emissor, n.ambiente, m.chave, n.id_no_emissor, m.falta_xml, m.falta_pdf
     FROM minha m JOIN private.brizu_notas n ON n.id = m.nota_id;
 $$;
 
 -- Igual à da 20261124003604, com a chave da nota.
-DROP FUNCTION public.brizu_cancelamentos_reservar(integer);
-CREATE FUNCTION public.brizu_cancelamentos_reservar(_limite integer)
-RETURNS TABLE(id uuid, reserva uuid, shop_id uuid, emissor text, ambiente text, chave_cifrada text, chave_atual text,
+CREATE OR REPLACE FUNCTION public.brizu_cancelamentos_reservar(_limite integer)
+RETURNS TABLE(id uuid, reserva uuid, shop_id uuid, emissor text, ambiente text, chave_cifrada text,
               id_no_emissor uuid, razao text, explicacao text)
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -172,7 +211,7 @@ AS $$
 BEGIN
   RETURN QUERY
   WITH vez AS (
-    SELECT c.id, coalesce(n.chave_cifrada, e.chave_cifrada) AS chave, e.chave_cifrada AS atual
+    SELECT c.id, coalesce(n.chave_cifrada, e.chave_cifrada) AS chave
       FROM private.brizu_nota_cancelamentos c
       JOIN private.brizu_notas n ON n.id = c.nota_id
       LEFT JOIN private.brizu_emissor_da_loja e ON e.shop_id = n.shop_id AND e.emissor = n.emissor AND e.ambiente = n.ambiente
@@ -190,9 +229,9 @@ BEGIN
            tentativas = c.tentativas + 1,
            mudou_em = CASE WHEN c.estado = 'pedido' THEN now() ELSE c.mudou_em END
       FROM vez WHERE c.id = vez.id
-    RETURNING c.*, vez.chave, vez.atual
+    RETURNING c.*, vez.chave
   )
-  SELECT m.id, m.reserva, m.shop_id, n.emissor, n.ambiente, m.chave, nullif(m.atual, m.chave), n.id_no_emissor, m.razao, m.explicacao
+  SELECT m.id, m.reserva, m.shop_id, n.emissor, n.ambiente, m.chave, n.id_no_emissor, m.razao, m.explicacao
     FROM minha m JOIN private.brizu_notas n ON n.id = m.nota_id;
 END;
 $$;
@@ -208,7 +247,7 @@ BEGIN
     RAISE EXCEPTION '20261124003607: a conferência da chave não está uma única vez em public.brizu_cancelamento_pedir(). Nada mudou; acerte a âncora desta migração';
   END IF;
   EXECUTE replace(v_antes, v_regra,
-    E'  UPDATE private.brizu_notas x SET chave_cifrada = e.chave_cifrada\n'
+    E'  UPDATE private.brizu_notas x SET chave_cifrada = e.chave_cifrada, conta_no_emissor = e.conta_no_emissor\n'
     || E'    FROM private.brizu_emissor_pronto(_shop_id) e\n'
     || E'   WHERE x.id = n.id AND x.chave_cifrada IS NULL\n'
     || E'     AND e.emissor = n.emissor AND e.ambiente = n.ambiente AND e.cnpj_conferido = n.cnpj_prestador;\n'
@@ -248,19 +287,6 @@ BEGIN
   RETURN v_presas;
 END;
 $$;
-
-DO $permissoes$
-DECLARE
-  v_rotina text;
-BEGIN
-  FOREACH v_rotina IN ARRAY ARRAY[
-    'public.brizu_notas_reservar(integer)',
-    'public.brizu_notas_a_baixar(integer)',
-    'public.brizu_cancelamentos_reservar(integer)'] LOOP
-    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated', v_rotina);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO service_role', v_rotina);
-  END LOOP;
-END $permissoes$;
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;

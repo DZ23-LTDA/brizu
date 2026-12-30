@@ -145,7 +145,7 @@ BEGIN
     IF has_function_privilege(v_papel, 'public.brizu_emissor_ver(uuid,uuid)', 'EXECUTE')
        OR has_function_privilege(v_papel, 'public.brizu_emissor_gravar(uuid,uuid,text,text,text,uuid)', 'EXECUTE')
        OR has_function_privilege(v_papel, 'public.brizu_emissor_para_testar(uuid,uuid)', 'EXECUTE')
-       OR has_function_privilege(v_papel, 'public.brizu_emissor_testado(uuid,uuid,uuid,text,text,text)', 'EXECUTE')
+       OR has_function_privilege(v_papel, 'public.brizu_emissor_testado(uuid,uuid,uuid,text,text,text,uuid)', 'EXECUTE')
        OR has_function_privilege(v_papel, 'public.brizu_emissor_remover(uuid,uuid,uuid)', 'EXECUTE')
        OR has_function_privilege(v_papel, 'public.brizu_servico_na_nota_gravar(uuid,uuid,uuid,text,text)', 'EXECUTE')
        OR has_table_privilege(v_papel, 'private.brizu_emissor_da_loja', 'SELECT') THEN

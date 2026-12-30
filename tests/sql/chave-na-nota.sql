@@ -2,7 +2,7 @@
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
 --   npm run test:db-local
 -- Contraprova: sem a 20261124003607, com a chave de hoje no lugar da chave da nota, com a nota nova saindo pela chave antiga,
--- ou sem apagar a chave das encerradas, este arquivo REPROVA.
+-- com a chave de outra conta alcançando nota já enviada, ou sem apagar a chave das encerradas, este arquivo REPROVA.
 BEGIN;
 
 DO $$
@@ -10,14 +10,18 @@ DECLARE
   v_dona constant uuid := gen_random_uuid();
   v_cnpj constant text := '11222333000181';
   v_outro constant text := '11444777000161';
+  v_conta constant uuid := gen_random_uuid();
+  v_outra_conta constant uuid := gen_random_uuid();
   v_porque constant text := 'O valor saiu errado na nota';
-  v_cenario text; v_loja uuid; v_corte uuid; v_ficha uuid; v_c uuid[]; v_n uuid[]; v_versao uuid; i int; n record; r record;
+  v_cenario text; v_loja uuid; v_corte uuid; v_ficha uuid; v_c uuid[]; v_n uuid[]; v_versao uuid; v_vale text; i int; n record; r record;
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email) VALUES (v_dona, 'chave-' || v_dona || '@teste.invalid');
   SET LOCAL session_replication_role = origin;
 
-  FOREACH v_cenario IN ARRAY ARRAY['troca de CNPJ', 'chave removida', 'mesmo CNPJ, chave nova'] LOOP
+  FOREACH v_cenario IN ARRAY ARRAY['troca de CNPJ', 'chave removida', 'mesmo CNPJ, outra conta', 'chave nova da mesma conta'] LOOP
+    -- a chave que atende, depois do ataque, a nota que já saiu: só a mesma conta troca
+    v_vale := CASE WHEN v_cenario = 'chave nova da mesma conta' THEN 'enc1:nova' ELSE 'enc1:velha' END;
     SET LOCAL session_replication_role = replica;
     INSERT INTO public.shops (owner_id, name, slug, cnpj, ramos)
     VALUES (v_dona, 'Estúdio Chave', 'prova-chave-' || gen_random_uuid(), v_cnpj, ARRAY['salao']) RETURNING id INTO v_loja;
@@ -34,7 +38,7 @@ BEGIN
     SET LOCAL session_replication_role = origin;
     PERFORM public.brizu_emissor_gravar(v_loja, v_dona, 'motor_brizu', 'enc1:velha', '1111', NULL);
     v_versao := (public.brizu_emissor_ver(v_loja, v_dona)->'emissor'->>'versao')::uuid;
-    PERFORM public.brizu_emissor_testado(v_loja, v_dona, v_versao, NULL, v_cnpj, '060101');
+    PERFORM public.brizu_emissor_testado(v_loja, v_dona, v_versao, NULL, v_cnpj, '060101', v_conta);
 
     -- 1 sem resposta; 2 emitida sem arquivo; 3 emitida com arquivo e cancelamento pedido; 4 emitida e completa; 5 recusada;
     -- 6 parada, e o emissor já conhece o pedido; 7 sem resposta, com o servidor caído no meio; 8 na fila, nunca enviada
@@ -49,7 +53,7 @@ BEGIN
       RAISE EXCEPTION 'FALHOU (%): nota que não saiu já guarda chave', v_cenario;
     END IF;
     FOR n IN SELECT * FROM public.brizu_notas_reservar(20) x WHERE x.shop_id = v_loja LOOP
-      IF n.chave_cifrada IS DISTINCT FROM 'enc1:velha' OR n.chave_atual IS NOT NULL THEN
+      IF n.chave_cifrada IS DISTINCT FROM 'enc1:velha' THEN
         RAISE EXCEPTION 'FALHOU (%): chave do envio: %', v_cenario, n;
       END IF;
       i := array_position(v_n, n.id);
@@ -75,12 +79,13 @@ BEGIN
       END IF;
       PERFORM public.brizu_emissor_gravar(v_loja, v_dona, 'motor_brizu', 'enc1:nova', '2222', v_versao);
       PERFORM public.brizu_emissor_testado(v_loja, v_dona, (public.brizu_emissor_ver(v_loja, v_dona)->'emissor'->>'versao')::uuid, NULL,
-                                           CASE WHEN v_cenario = 'troca de CNPJ' THEN v_outro ELSE v_cnpj END, '060101');
+                                           CASE WHEN v_cenario = 'troca de CNPJ' THEN v_outro ELSE v_cnpj END, '060101',
+                                           CASE WHEN v_cenario = 'chave nova da mesma conta' THEN v_conta ELSE v_outra_conta END);
     END IF;
     -- a limpeza de cada minuto não leva a chave de quem ainda está em aberto, e leva a das encerradas
     PERFORM public.brizu_notas_presas();
     IF (SELECT array_agg(k ORDER BY k) FROM generate_subscripts(v_n, 1) k JOIN private.brizu_notas x ON x.id = v_n[k]
-         WHERE x.chave_cifrada = 'enc1:velha') IS DISTINCT FROM ARRAY[1, 2, 3, 6, 7] THEN
+         WHERE x.chave_cifrada = v_vale) IS DISTINCT FROM ARRAY[1, 2, 3, 6, 7] THEN
       RAISE EXCEPTION 'FALHOU (%): quem guarda a chave: %', v_cenario, (SELECT array_agg(k ORDER BY k) FROM generate_subscripts(v_n, 1) k
         JOIN private.brizu_notas x ON x.id = v_n[k] WHERE x.chave_cifrada IS NOT NULL);
     END IF;
@@ -90,32 +95,36 @@ BEGIN
     CREATE TEMP TABLE levadas ON COMMIT DROP AS SELECT * FROM public.brizu_notas_reservar(20) x WHERE x.shop_id = v_loja;
     FOREACH i IN ARRAY ARRAY[1, 7] LOOP
       SELECT * INTO r FROM levadas l WHERE l.id = v_n[i];
-      IF r.chave_cifrada IS DISTINCT FROM 'enc1:velha' OR r.estado IS DISTINCT FROM 'conferindo'
-         OR r.chave_atual IS DISTINCT FROM (CASE WHEN v_cenario = 'mesmo CNPJ, chave nova' THEN 'enc1:nova' END) THEN
+      IF r.chave_cifrada IS DISTINCT FROM v_vale OR r.estado IS DISTINCT FROM 'conferindo' THEN
         RAISE EXCEPTION 'FALHOU (%): a nota % ficou sem conferência: %', v_cenario, i, r;
       END IF;
     END LOOP;
+    -- enviada e sem chave guardada (de antes da migração): a de hoje pode ser de outra conta, então não vai
+    UPDATE private.brizu_notas SET chave_cifrada = NULL, reservada_ate = NULL WHERE id = v_n[7];
+    IF EXISTS (SELECT 1 FROM public.brizu_notas_reservar(20) x WHERE x.id = v_n[7]) THEN
+      RAISE EXCEPTION 'FALHOU (%): nota enviada foi repetida com a chave de hoje', v_cenario;
+    END IF;
     -- a parada que o emissor já conhece também: sem isto, a comanda ficava presa
     SELECT * INTO r FROM levadas l WHERE l.id = v_n[6];
-    IF r.id IS NULL OR r.chave_cifrada IS DISTINCT FROM 'enc1:velha' THEN
+    IF r.chave_cifrada IS DISTINCT FROM v_vale THEN
       RAISE EXCEPTION 'FALHOU (%): a nota parada que o emissor conhece: %', v_cenario, r;
     END IF;
     -- a que nunca saiu não vai com chave antiga
     SELECT * INTO r FROM levadas l WHERE l.id = v_n[8];
-    IF r.chave_cifrada IS DISTINCT FROM (CASE WHEN v_cenario = 'mesmo CNPJ, chave nova' THEN 'enc1:nova' END) THEN
+    IF r.chave_cifrada IS DISTINCT FROM (CASE WHEN v_cenario NOT IN ('troca de CNPJ', 'chave removida') THEN 'enc1:nova' END) THEN
       RAISE EXCEPTION 'FALHOU (%): a nota que nunca saiu: %', v_cenario, r;
     END IF;
 
     -- o XML e o PDF continuam baixáveis
     SELECT * INTO r FROM public.brizu_notas_a_baixar(20) b WHERE b.id = v_n[2];
-    IF r.chave_cifrada IS DISTINCT FROM 'enc1:velha' OR r.falta_xml IS NOT TRUE OR r.falta_pdf IS NOT TRUE THEN
+    IF r.chave_cifrada IS DISTINCT FROM v_vale OR r.falta_xml IS NOT TRUE OR r.falta_pdf IS NOT TRUE THEN
       RAISE EXCEPTION 'FALHOU (%): arquivo que faltava: %', v_cenario, r;
     END IF;
     PERFORM public.brizu_nota_guardar(v_n[2], '<NFSe/>', encode('%PDF-1.7'::bytea, 'base64'), '8');
 
     -- o cancelamento aberto também, inclusive depois das 24 horas
     SELECT * INTO r FROM public.brizu_cancelamentos_reservar(20) x WHERE x.shop_id = v_loja;
-    IF r.chave_cifrada IS DISTINCT FROM 'enc1:velha' THEN
+    IF r.chave_cifrada IS DISTINCT FROM v_vale THEN
       RAISE EXCEPTION 'FALHOU (%): cancelamento aberto: %', v_cenario, r;
     END IF;
     UPDATE private.brizu_nota_cancelamentos SET ate = now(), reservada_ate = NULL WHERE nota_id = v_n[3];
@@ -125,7 +134,7 @@ BEGIN
       RAISE EXCEPTION 'FALHOU (%): não deu para conferir o cancelamento de novo', v_cenario;
     END IF;
     SELECT * INTO r FROM public.brizu_cancelamentos_reservar(20) x WHERE x.shop_id = v_loja;
-    IF r.chave_cifrada IS DISTINCT FROM 'enc1:velha'
+    IF r.chave_cifrada IS DISTINCT FROM v_vale
        OR public.brizu_cancelamento_resultado(r.id, r.reserva, 'cancelada', NULL, NULL, 0) IS NOT TRUE THEN
       RAISE EXCEPTION 'FALHOU (%): cancelamento conferido de novo: %', v_cenario, r;
     END IF;
@@ -156,10 +165,10 @@ BEGIN
 
   -- a chave não sai pela leitura da comanda, e a API não chega à função nova
   IF public.brizu_nota_ver(v_loja, v_c[1], v_dona)::text LIKE '%enc1:%'
-     OR has_function_privilege('authenticated', 'private.brizu_nota_em_aberto(uuid)', 'EXECUTE')
-     OR has_function_privilege('anon', 'public.brizu_notas_reservar(integer)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.brizu_notas_a_baixar(integer)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.brizu_cancelamentos_reservar(integer)', 'EXECUTE') THEN
+     OR EXISTS (SELECT 1 FROM unnest(ARRAY['anon', 'authenticated']) p, unnest(ARRAY[
+          'private.brizu_nota_em_aberto(uuid)', 'public.brizu_notas_reservar(integer)', 'public.brizu_notas_a_baixar(integer)',
+          'public.brizu_cancelamentos_reservar(integer)', 'public.brizu_notas_presas()',
+          'public.brizu_emissor_testado(uuid, uuid, uuid, text, text, text, uuid)']) f WHERE has_function_privilege(p, f, 'EXECUTE')) THEN
     RAISE EXCEPTION 'FALHOU: a chave ou a fila ao alcance da API';
   END IF;
 END $$;

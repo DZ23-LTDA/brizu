@@ -567,8 +567,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_emissor_para_testar(uuid,uuid) FROM PUBLI
 GRANT EXECUTE ON ROUTINE public.brizu_emissor_para_testar(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_emissor_remover(uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_emissor_remover(uuid,uuid,uuid) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_emissor_testado(uuid,uuid,uuid,text,text,text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_emissor_testado(uuid,uuid,uuid,text,text,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_emissor_testado(uuid,uuid,uuid,text,text,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_emissor_testado(uuid,uuid,uuid,text,text,text,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_emissor_ver(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_emissor_ver(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_emitente_da_comanda(uuid) FROM PUBLIC, anon, authenticated, service_role;

@@ -178,6 +178,7 @@ export const testarChaveDoEmissor = createServerFn({ method: "POST" })
       _motivo: motivo,
       _cnpj: c.ok ? c.cnpj : null,
       _codigo: c.ok ? c.codigo : null,
+      _conta: c.ok ? c.conta : null,
     });
     if (erroAoGravar) throw falhaDoBanco("não gravou o teste", erroAoGravar.code);
     if (valeu !== true) return recusar("mudou");

@@ -80,8 +80,10 @@ export function jsonDoMotor(r: RespostaDoMotor): unknown {
   }
 }
 
+export const UUID_DO_MOTOR = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 export type Conferencia =
-  | { ok: true; cnpj: string; codigo: string }
+  | { ok: true; cnpj: string; codigo: string; conta: string }
   | { ok: false; motivo: MotivoDaChave | "emissor_fora" };
 
 const recusada = (r: RespostaDoMotor | null): MotivoDaChave | "emissor_fora" => {
@@ -107,6 +109,10 @@ export async function conferirChaveNoMotor(
   const situacao = campo(jsonDoMotor(conta), "status");
   if (typeof situacao !== "string") return { ok: false, motivo: "emissor_fora" };
   if (situacao !== "active") return { ok: false, motivo: "conta_parada" };
+  // de quem é a chave: a referência da nota só é única dentro da conta
+  const dono = campo(jsonDoMotor(conta), "id");
+  if (typeof dono !== "string" || !UUID_DO_MOTOR.test(dono))
+    return { ok: false, motivo: "emissor_fora" };
 
   const fiscal = await pedirAoMotor(origem, chave, "/v1/me/config-fiscal");
   if (fiscal?.status !== 200) return { ok: false, motivo: recusada(fiscal) };
@@ -124,5 +130,5 @@ export async function conferirChaveNoMotor(
   const codigo = campo(cadastros[0], "codigo_tributacao_nacional");
   const limpo = typeof codigo === "string" ? codigoDeServico(codigo) : null;
   if (!limpo) return { ok: false, motivo: "falta_codigo" };
-  return { ok: true, cnpj: cnpjDaLoja, codigo: limpo };
+  return { ok: true, cnpj: cnpjDaLoja, codigo: limpo, conta: dono };
 }

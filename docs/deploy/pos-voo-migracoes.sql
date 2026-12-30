@@ -2076,15 +2076,18 @@ select case
   ) passo298;
 
 -- 299) TRAVA: a nota guarda a chave com que saiu (20261124003607, roteiro item 1.299). Dá ERRO se quem confere, baixa ou cancela
---      não usa a chave da nota, se a das notas encerradas não é apagada, ou se a API executa as três funções. Tudo certo = uma linha "ok".
+--      não usa a chave da nota, se a chave de outra conta alcança nota já enviada,
+--      se a das notas encerradas não é apagada, ou se a API executa as funções. Tudo certo = uma linha "ok".
 select case
-         when filas = 3 and pedido and limpeza and servidor and not api
+         when filas = 4 and pedido and limpeza and servidor and not api
            then 'ok: a nota em aberto usa a chave com que saiu'
          else ('BLOQUEADOR chave na nota: filas=' || filas || ' pedido=' || coalesce(pedido::text, '-') || ' limpeza=' || coalesce(limpeza::text, '-')
                || ' servidor=' || coalesce(servidor::text, '-') || ' api=' || coalesce(api::text, '-'))::int::text
        end as resultado
   from (
-    select count(*) filter (where p.prosrc like '%coalesce(n.chave_cifrada, e.chave_cifrada)%') as filas,
+    select count(distinct p.proname) filter (where p.prosrc like '%n.chave_cifrada, e.chave_cifrada)%'
+                                                    or p.prosrc like '%WHEN t.nova THEN e.chave_cifrada ELSE n.chave_cifrada END%'
+                                                    or p.prosrc like '%(n.conta_no_emissor = v_e.conta_no_emissor%') as filas,
            bool_and(has_function_privilege('service_role', p.oid, 'EXECUTE')) as servidor,
            bool_or(has_function_privilege('anon', p.oid, 'EXECUTE')
                    or has_function_privilege('authenticated', p.oid, 'EXECUTE')) as api,
@@ -2094,7 +2097,7 @@ select case
               from pg_proc d where d.oid = 'public.brizu_notas_presas()'::regprocedure) as limpeza
       from pg_proc p
      where p.pronamespace = 'public'::regnamespace
-       and p.proname in ('brizu_notas_reservar', 'brizu_notas_a_baixar', 'brizu_cancelamentos_reservar')
+       and p.proname in ('brizu_notas_reservar', 'brizu_notas_a_baixar', 'brizu_cancelamentos_reservar', 'brizu_emissor_testado')
   ) passo299;
 
 -- 102) Contadores de limite vencidos (20261124003322). Dá "ok" quando nenhum contador passou de 2 horas do vencimento;

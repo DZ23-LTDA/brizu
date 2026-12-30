@@ -73,6 +73,7 @@ const { codigoDeServico, mostrarCodigo } = await import("@/lib/fiscal/emissor");
 const { encryptSecret } = await import("@/lib/infra/secrets.server");
 
 const LOJA = "11111111-1111-4111-8111-111111111111";
+const CONTA = "66666666-6666-4666-8666-666666666666";
 const OUTRA = "22222222-2222-4222-8222-222222222222";
 const VERSAO = "33333333-3333-4333-8333-333333333333";
 const SERVICO = "44444444-4444-4444-8444-444444444444";
@@ -116,7 +117,7 @@ function motor(respostas: Record<string, { status?: number; corpo?: unknown } | 
 }
 const motorCerto = (cadastros: unknown = [CADASTRO]) =>
   motor({
-    "/v1/me": { corpo: { status: "active" } },
+    "/v1/me": { corpo: { id: CONTA, status: "active" } },
     "/v1/me/config-fiscal": { corpo: cadastros },
   });
 
@@ -161,7 +162,12 @@ describe("conferir a chave no motor", () => {
 
   it("chave deste CNPJ, no ambiente de testes e com código: certa", async () => {
     motorCerto();
-    expect(await conferir()).toEqual({ ok: true, cnpj: CNPJ, codigo: "060101" });
+    expect(await conferir()).toEqual({
+      ok: true,
+      cnpj: CNPJ,
+      codigo: "060101",
+      conta: CONTA,
+    });
     for (const p of pedidos) {
       expect(p.init.redirect).toBe("error");
       expect(p.init.signal).toBeInstanceOf(AbortSignal);
@@ -202,6 +208,9 @@ describe("conferir a chave no motor", () => {
   it("conta suspensa, corpo ilegível, corpo enorme e queda de rede", async () => {
     motor({ "/v1/me": { corpo: { status: "suspended" } } });
     expect(await conferir()).toEqual({ ok: false, motivo: "conta_parada" });
+    // sem saber de quem é a chave, não aprova
+    motor({ "/v1/me": { corpo: { status: "active" } } });
+    expect(await conferir()).toEqual({ ok: false, motivo: "emissor_fora" });
     motor({ "/v1/me": { corpo: "<html>" } });
     expect(await conferir()).toEqual({ ok: false, motivo: "emissor_fora" });
     motor({ "/v1/me": { corpo: { status: "active", lixo: "x".repeat(300_000) } } });
@@ -348,6 +357,7 @@ describe("testar", () => {
       _motivo: null,
       _cnpj: CNPJ,
       _codigo: "060101",
+      _conta: CONTA,
     });
   });
 

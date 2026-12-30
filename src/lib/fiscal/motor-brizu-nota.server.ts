@@ -12,6 +12,7 @@ import {
   jsonDoMotor,
   pedirAoMotor,
   type RespostaDoMotor,
+  UUID_DO_MOTOR,
 } from "@/lib/fiscal/motor-brizu.server";
 import {
   CNPJ_NO_TEXTO,
@@ -42,7 +43,6 @@ export type DesfechoDaNota = {
   esperaSegundos: number;
 };
 
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const XML_MAX = 1024 * 1024;
 const PDF_MAX = 2 * 1024 * 1024;
 
@@ -74,7 +74,7 @@ const DESFECHO_DO_MOTIVO: Record<string, [DesfechoDaNota["resposta"], MotivoDaNo
 function interpretar(r: RespostaDoMotor | null, p: PedidoDeNota): DesfechoDaNota {
   const corpo = r ? jsonDoMotor(r) : null;
   const id = campo(corpo, "invoice_id") ?? campo(corpo, "id");
-  const idNoEmissor = typeof id === "string" && UUID.test(id) ? id : p.idNoEmissor;
+  const idNoEmissor = typeof id === "string" && UUID_DO_MOTOR.test(id) ? id : p.idNoEmissor;
   const desfecho = (
     resposta: DesfechoDaNota["resposta"],
     motivo: MotivoDaNota | null = null,
@@ -126,7 +126,7 @@ export async function emitirNoMotor(
   chave: string,
   p: PedidoDeNota,
 ): Promise<DesfechoDaNota> {
-  if (p.idNoEmissor && UUID.test(p.idNoEmissor)) {
+  if (p.idNoEmissor && UUID_DO_MOTOR.test(p.idNoEmissor)) {
     const caminho = `/v1/emissoes/${p.idNoEmissor}`;
     const atual = await pedirAoMotor(origem, chave, caminho, { max: XML_MAX * 2 });
     if (atual?.status !== 200) return interpretar(atual, p);
@@ -190,7 +190,7 @@ export async function baixarXmlDoMotor(
   chave: string,
   idNoEmissor: string,
 ): Promise<string | null> {
-  if (!UUID.test(idNoEmissor)) return null;
+  if (!UUID_DO_MOTOR.test(idNoEmissor)) return null;
   const r = await pedirAoMotor(origem, chave, `/v1/emissoes/${idNoEmissor}`, { max: XML_MAX * 2 });
   const xml = r?.status === 200 ? campo(jsonDoMotor(r), "xml_autorizado") : null;
   return typeof xml === "string" && xmlEhDeNota(xml) && Buffer.byteLength(xml) <= XML_MAX
@@ -216,7 +216,7 @@ export async function baixarPdfDoMotor(
   chave: string,
   idNoEmissor: string,
 ): Promise<string | null> {
-  if (!UUID.test(idNoEmissor)) return null;
+  if (!UUID_DO_MOTOR.test(idNoEmissor)) return null;
   const r = await pedirAoMotor(origem, chave, `/v1/emissoes/${idNoEmissor}/danfse`, {
     max: PDF_MAX,
   });
@@ -271,7 +271,7 @@ export async function cancelarNoMotor(
     const r = await pedirAoMotor(origem, chave, caminho, { max: XML_MAX * 2 });
     return { r, situacao: r?.status === 200 ? campo(jsonDoMotor(r), "status") : null };
   };
-  if (!UUID.test(p.idNoEmissor)) return desfecho(null, "incerta", "resposta_estranha");
+  if (!UUID_DO_MOTOR.test(p.idNoEmissor)) return desfecho(null, "incerta", "resposta_estranha");
 
   const antes = await perguntar();
   if (antes.situacao === "cancelled") return desfecho(antes.r, "cancelada");

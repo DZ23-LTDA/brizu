@@ -4364,7 +4364,8 @@ estar no ambiente de testes do emissor.
   "ainda não está disponível". Ligar é uma entrega à parte.
 - **Cofre:** usa a mesma chave mestra das outras credenciais (`QUEST_TOKEN_ENCRYPTION_KEY`, no Vault). Trocá-la sem recifrar
   invalida as chaves cadastradas: a tela passa a pedir que a chave seja cadastrada de novo. Vale também para as que estão nas notas
-  em aberto (`private.brizu_notas.chave_cifrada`, item 1.299): sem recifrar, só a chave cadastrada de novo, do mesmo CNPJ, as atende.
+  em aberto (`private.brizu_notas.chave_cifrada`, item 1.299): sem recifrar, só a chave cadastrada e testada de novo, da mesma
+  conta, as atende.
 - **Depois da migração:** o passo 168 do `pos-voo-migracoes.sql` responde `ok`. Regere a ACL do corte (Etapa 4): entram seis
   funções, só para `service_role`.
 - **Não abrir a emissão de verdade** antes da 003453 (o suporte que entra como a dona), do contador e da homologação.
@@ -4494,16 +4495,20 @@ que faltavam. Agora a chave fica na nota, cifrada, desde o envio, e é com ela q
   funciona com o banco novo.
 - **Por quanto tempo a chave fica:** até não haver resposta, arquivo ou cancelamento pendente. A rotina de cada minuto a apaga,
   mesmo com o motor desligado. Quem remove a chave é avisado disso na tela.
-- **A chave de hoje como segunda opção:** só a do mesmo CNPJ, e só quando o emissor recusa a da nota (401). Fora disso, repetir o
-  pedido com outra chave poderia fazer uma segunda nota.
-- **O que continua sem saída pelo app:** a chave da nota foi cancelada no emissor, e não há outra do mesmo CNPJ cadastrada. Ninguém
-  sabe se a nota saiu, então a comanda não aceita outra, e a dona recebe o e-mail de nota sem resposta. Cadastrar de novo uma chave
-  daquele CNPJ resolve. Para ver as notas em aberto de CNPJ que já não é o da chave cadastrada:
-  `select n.shop_id, n.id, n.estado, n.motivo from private.brizu_notas n where n.chave_cifrada is not null and private.brizu_nota_em_aberto(n.id) and not exists (select 1 from private.brizu_emissor_da_loja e where e.shop_id = n.shop_id and e.emissor = n.emissor and e.ambiente = n.ambiente and e.cnpj_conferido = n.cnpj_prestador);`
-  É consulta de acompanhamento: linha aqui não é erro. A nota em `falta_configurar` que o emissor nunca viu não aparece, de
+- **Chave nova da mesma conta no emissor:** ao passar no teste, substitui a das notas em aberto daquela conta, e a antiga pode ser
+  cancelada. Chave de outra conta nunca alcança nota já enviada, nem com o mesmo CNPJ: no motor a referência só é única dentro da
+  conta (`uq_invoices_tenant_idempotency_key`), e repetir o pedido em outra faria uma segunda nota. A conta é o `id` de `/v1/me`.
+  Chave testada antes desta migração não tem conta gravada: teste de novo.
+- **O que continua sem saída pelo app:** a chave da nota foi cancelada no emissor, e não há outra da mesma conta cadastrada. Ninguém
+  sabe se a nota saiu, então a comanda não aceita outra, e a dona recebe o e-mail de nota sem resposta. Cadastrar e testar uma chave
+  daquela conta resolve. Para ver as notas em aberto que a chave de hoje
+  não atende, e as que ficaram sem chave (paradas desde antes desta migração, com a chave já trocada):
+  `select n.shop_id, n.id, n.estado, n.motivo, n.chave_cifrada is null as sem_chave from private.brizu_notas n where private.brizu_nota_em_aberto(n.id) and (n.chave_cifrada is null or not exists (select 1 from private.brizu_emissor_da_loja e where e.shop_id = n.shop_id and e.chave_cifrada = n.chave_cifrada));`
+  É consulta de acompanhamento: linha com `sem_chave` falso não é erro, a rotina segue com a chave da nota. A nota em `falta_configurar` que o emissor nunca viu não aparece, de
   propósito: ela não saiu, e o próximo pedido da comanda a substitui (`tests/sql/nota-da-comanda.sql`, caso do CNPJ que mudou, e
   `tests/sql/chave-na-nota.sql`, nota 8). O parecer do Codex de 30/12/2026 que pedia para incluí-la na consulta antiga era falso-positivo.
-- **Depois da migração:** o passo 299 do `pos-voo-migracoes.sql` responde `ok`. Nada muda na lista de permissões do corte.
+- **Depois da migração:** o passo 299 do `pos-voo-migracoes.sql` responde `ok`. Regere a ACL do corte (Etapa 4): `brizu_emissor_testado` muda
+  de assinatura, só para `service_role`.
 - **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003607-desfaz-chave-na-nota.sql`, antes de desfazer a 003606, a
   003605, a 003604 ou a 003601. O arquivo para, sem mudar nada, se houver nota em aberto que só a chave dela atende.
 

@@ -34,37 +34,16 @@ type Endereco = {
   ambiente: string;
   /** a chave com que a nota saiu (20261124003607) */
   chave_cifrada: string;
-  /** a de hoje, se for outra e do mesmo CNPJ */
-  chave_atual: string | null;
 };
 
-/** As chaves que atendem a nota, a dela primeiro. Vazia: nenhuma abriu. */
-async function chavesDe(n: Endereco): Promise<string[]> {
-  if (n.emissor !== EMISSOR_DO_BRIZU) return [];
-  const endereco = { loja: n.shop_id, emissor: n.emissor, ambiente: n.ambiente };
-  const abertas = await Promise.all(
-    [n.chave_cifrada, n.chave_atual].map((c) => (c ? abrirChave(endereco, c) : null)),
+async function chaveDe(n: Endereco): Promise<string | null> {
+  if (n.emissor !== EMISSOR_DO_BRIZU) return null;
+  const chave = await abrirChave(
+    { loja: n.shop_id, emissor: n.emissor, ambiente: n.ambiente },
+    n.chave_cifrada,
   );
-  const chaves = abertas.filter((c) => c !== null);
-  if (!chaves.length) logger.error("[nota-fiscal] a chave do emissor não abriu", { id: n.id });
-  return chaves;
-}
-
-/**
- * Pergunta com a chave da nota. A de hoje só entra se a primeira não abrir ou se o emissor a recusar, antes de olhar o
- * pedido: com outra chave ele pode não reconhecer a referência da nota, e ela sairia em dobro.
- */
-async function comAChaveDaNota<T extends { motivo: string | null }>(
-  n: Endereco,
-  semChave: T,
-  perguntar: (chave: string) => Promise<T>,
-): Promise<T> {
-  let d = semChave;
-  for (const chave of await chavesDe(n)) {
-    d = await perguntar(chave);
-    if (d.motivo !== "chave_recusada") break;
-  }
-  return d;
+  if (!chave) logger.error("[nota-fiscal] a chave do emissor não abriu", { id: n.id });
+  return chave;
 }
 
 const sem = (motivo: DesfechoDaNota["motivo"]): DesfechoDaNota => ({
@@ -85,18 +64,19 @@ async function enviarAsDaVez(origem: string): Promise<{ feitas: number; falhas: 
   }
   const resultados = await Promise.all(
     (data ?? []).map(async (n) => {
-      // sem chave, o cofre pode estar só fora do ar: repete, e o prazo de 24 h decide
-      const d = await comAChaveDaNota(n, sem("sem_resposta"), (chave) =>
-        emitirNoMotor(origem, chave, {
-          id: n.id,
-          valorCentavos: n.valor_centavos,
-          descricao: n.descricao,
-          dia: n.dia_do_servico,
-          documento: n.cpf_ou_cnpj,
-          nome: n.nome_na_nota,
-          idNoEmissor: n.id_no_emissor,
-        }),
-      );
+      const chave = await chaveDe(n);
+      const d = chave
+        ? await emitirNoMotor(origem, chave, {
+            id: n.id,
+            valorCentavos: n.valor_centavos,
+            descricao: n.descricao,
+            dia: n.dia_do_servico,
+            documento: n.cpf_ou_cnpj,
+            nome: n.nome_na_nota,
+            idNoEmissor: n.id_no_emissor,
+          })
+        : // o cofre pode estar só fora do ar: repete, e o prazo de 24 h decide
+          sem("sem_resposta");
       const { error: erro } = await supabaseAdmin.rpc("brizu_nota_resultado", {
         _id: n.id,
         _reserva: n.reserva,
@@ -127,18 +107,11 @@ async function guardarArquivos(origem: string): Promise<number> {
   }
   const falhas = await Promise.all(
     (data ?? []).map(async (n) => {
-      const chaves = await chavesDe(n);
-      if (!chaves.length) return true;
-      // só leitura: tenta com as duas ao mesmo tempo, para caber no minuto da rotina
-      const primeiro = async (
-        baixar: (origem: string, chave: string, id: string) => Promise<string | null>,
-      ) => {
-        const vieram = await Promise.all(chaves.map((c) => baixar(origem, c, n.id_no_emissor)));
-        return vieram.find((a) => a !== null) ?? null;
-      };
+      const chave = await chaveDe(n);
+      if (!chave) return true;
       const [xml, pdf] = await Promise.all([
-        n.falta_xml ? primeiro(baixarXmlDoMotor) : null,
-        n.falta_pdf ? primeiro(baixarPdfDoMotor) : null,
+        n.falta_xml ? baixarXmlDoMotor(origem, chave, n.id_no_emissor) : null,
+        n.falta_pdf ? baixarPdfDoMotor(origem, chave, n.id_no_emissor) : null,
       ]);
       if (xml === null && pdf === null) return false;
       const { error: erro } = await supabaseAdmin.rpc("brizu_nota_guardar", {
@@ -172,13 +145,14 @@ async function cancelarAsDaVez(origem: string): Promise<number> {
   }
   const falhas = await Promise.all(
     (data ?? []).map(async (c) => {
-      const d = await comAChaveDaNota(c, CHAVE_NAO_ABRE, (chave) =>
-        cancelarNoMotor(origem, chave, {
-          idNoEmissor: c.id_no_emissor,
-          razao: c.razao as RazaoDoCancelamento,
-          explicacao: c.explicacao,
-        }),
-      );
+      const chave = await chaveDe(c);
+      const d = chave
+        ? await cancelarNoMotor(origem, chave, {
+            idNoEmissor: c.id_no_emissor,
+            razao: c.razao as RazaoDoCancelamento,
+            explicacao: c.explicacao,
+          })
+        : CHAVE_NAO_ABRE;
       if (d.codigos.length)
         logger.warn("[nota-fiscal] o emissor não cancelou", { id: c.id, codigos: d.codigos });
       const { data: valeu, error: erro } = await supabaseAdmin.rpc("brizu_cancelamento_resultado", {

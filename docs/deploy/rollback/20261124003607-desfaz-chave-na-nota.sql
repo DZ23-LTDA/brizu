@@ -1,6 +1,8 @@
 -- Rollback da 20261124003607 (a chave na nota). Volte o app ANTES. Desfaça esta antes da 20261124003606, 003605, 003604 e 003601.
--- As chaves guardadas nas notas se perdem. O arquivo para, sem mudar nada, se alguma nota em aberto depende da chave dela: sem a
--- chave, ninguém mais a confere, e o XML e o PDF que faltam não chegam. Espere ela terminar, ou recadastre a chave daquele CNPJ.
+-- As chaves guardadas nas notas se perdem. O arquivo para, sem mudar nada, se alguma nota em aberto tem chave diferente da que o
+-- estabelecimento usa hoje, mesmo com o mesmo CNPJ: a de outra conta não a atende, e repetir o pedido com ela faria outra nota.
+-- Espere a nota terminar, ou cadastre e teste de novo uma chave da conta dela.
+-- Regere a ACL do corte depois.
 BEGIN;
 SET LOCAL lock_timeout = '10s';
 
@@ -13,14 +15,13 @@ BEGIN
    WHERE n.chave_cifrada IS NOT NULL AND private.brizu_nota_em_aberto(n.id)
      AND NOT EXISTS (SELECT 1 FROM private.brizu_emissor_da_loja e
                       WHERE e.shop_id = n.shop_id AND e.emissor = n.emissor AND e.ambiente = n.ambiente
-                        AND e.cnpj_conferido = n.cnpj_prestador);
+                        AND e.cnpj_conferido = n.cnpj_prestador AND e.chave_cifrada = n.chave_cifrada);
   IF v_abertas > 0 THEN
     RAISE EXCEPTION 'Há % nota(s) em aberto que só a chave guardada nela(s) atende. Nada mudou', v_abertas;
   END IF;
 END $abertas$;
 
-DROP FUNCTION public.brizu_notas_reservar(integer);
-CREATE FUNCTION public.brizu_notas_reservar(_limite integer)
+CREATE OR REPLACE FUNCTION public.brizu_notas_reservar(_limite integer)
 RETURNS TABLE(id uuid, reserva uuid, shop_id uuid, estado text, emissor text, ambiente text, chave_cifrada text,
               valor_centavos integer, descricao text, dia_do_servico date, cpf_ou_cnpj text, nome_na_nota text, id_no_emissor uuid)
 LANGUAGE plpgsql
@@ -81,8 +82,7 @@ BEGIN
 END;
 $$;
 
-DROP FUNCTION public.brizu_notas_a_baixar(integer);
-CREATE FUNCTION public.brizu_notas_a_baixar(_limite integer)
+CREATE OR REPLACE FUNCTION public.brizu_notas_a_baixar(_limite integer)
 RETURNS TABLE(id uuid, shop_id uuid, emissor text, ambiente text, chave_cifrada text, id_no_emissor uuid, falta_xml boolean, falta_pdf boolean)
 LANGUAGE sql
 SECURITY DEFINER
@@ -110,8 +110,7 @@ AS $$
     JOIN private.brizu_emissor_da_loja e ON e.shop_id = n.shop_id;
 $$;
 
-DROP FUNCTION public.brizu_cancelamentos_reservar(integer);
-CREATE FUNCTION public.brizu_cancelamentos_reservar(_limite integer)
+CREATE OR REPLACE FUNCTION public.brizu_cancelamentos_reservar(_limite integer)
 RETURNS TABLE(id uuid, reserva uuid, shop_id uuid, emissor text, ambiente text, chave_cifrada text, id_no_emissor uuid,
               razao text, explicacao text)
 LANGUAGE plpgsql
@@ -151,7 +150,7 @@ $$;
 DO $cancelar$
 DECLARE
   v_antes text := pg_get_functiondef('public.brizu_cancelamento_pedir(uuid, uuid, uuid, text, text)'::regprocedure);
-  v_regra constant text := E'  UPDATE private.brizu_notas x SET chave_cifrada = e.chave_cifrada\n'
+  v_regra constant text := E'  UPDATE private.brizu_notas x SET chave_cifrada = e.chave_cifrada, conta_no_emissor = e.conta_no_emissor\n'
     || E'    FROM private.brizu_emissor_pronto(_shop_id) e\n'
     || E'   WHERE x.id = n.id AND x.chave_cifrada IS NULL\n'
     || E'     AND e.emissor = n.emissor AND e.ambiente = n.ambiente AND e.cnpj_conferido = n.cnpj_prestador;\n'
@@ -183,20 +182,28 @@ AS $$
 $$;
 
 DROP FUNCTION private.brizu_nota_em_aberto(uuid);
-ALTER TABLE private.brizu_notas DROP COLUMN chave_cifrada;
-
-DO $permissoes$
-DECLARE
-  v_rotina text;
+DROP FUNCTION public.brizu_emissor_testado(uuid, uuid, uuid, text, text, text, uuid);
+CREATE FUNCTION public.brizu_emissor_testado(
+  _shop_id uuid, _quem uuid, _versao uuid, _motivo text, _cnpj text, _codigo text)
+RETURNS boolean
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO ''
+AS $$
 BEGIN
-  FOREACH v_rotina IN ARRAY ARRAY[
-    'public.brizu_notas_reservar(integer)',
-    'public.brizu_notas_a_baixar(integer)',
-    'public.brizu_cancelamentos_reservar(integer)'] LOOP
-    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated', v_rotina);
-    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO service_role', v_rotina);
-  END LOOP;
-END $permissoes$;
+  UPDATE private.brizu_emissor_da_loja e
+     SET testada_em = now(), motivo = _motivo,
+         cnpj_conferido = CASE WHEN _motivo IS NULL THEN _cnpj END,
+         codigo_no_emissor = CASE WHEN _motivo IS NULL THEN _codigo END
+   WHERE e.shop_id = _shop_id AND e.versao = _versao AND public.is_shop_owner(_shop_id, _quem);
+  RETURN FOUND;
+END;
+$$;
+REVOKE ALL ON FUNCTION public.brizu_emissor_testado(uuid, uuid, uuid, text, text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.brizu_emissor_testado(uuid, uuid, uuid, text, text, text) TO service_role;
+
+ALTER TABLE private.brizu_notas DROP COLUMN chave_cifrada, DROP COLUMN conta_no_emissor;
+ALTER TABLE private.brizu_emissor_da_loja DROP COLUMN conta_no_emissor;
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;

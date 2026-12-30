@@ -6,12 +6,11 @@ import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { origemDoSite } from "@/lib/config/publico";
 import { abrirChave, fecharChave } from "@/lib/fiscal/cofre-do-emissor.server";
-import { campo, jsonDoMotor, pedirAoMotor } from "@/lib/fiscal/motor-brizu.server";
+import { campo, jsonDoMotor, pedirAoMotor, UUID_DO_MOTOR } from "@/lib/fiscal/motor-brizu.server";
 import { lerCorpoAte } from "@/lib/infra/corpo-limitado";
 import { logger } from "@/lib/infra/logger";
 import { conferirAssinaturaStandardWebhooks } from "@/lib/seguranca/assinatura.server";
 
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const CORPO_MAX = 64 * 1024;
 
 /** O segredo do aviso no cofre: outro "ambiente", para nunca abrir como se fosse a chave. */
@@ -68,7 +67,7 @@ export async function cadastrarAvisoNoEmissor(p: {
 export async function receberAvisoDaNota(request: Request, referencia: string): Promise<Response> {
   // a mesma resposta para endereço desconhecido e assinatura errada: não diz se o endereço existe
   const naoAceito = () => new Response(null, { status: 401 });
-  if (!UUID.test(referencia)) return naoAceito();
+  if (!UUID_DO_MOTOR.test(referencia)) return naoAceito();
   // grande demais ou ilegível: nenhum aviso de verdade é assim
   const corpo = await lerCorpoAte(request, CORPO_MAX).catch(() => null);
   if (corpo === null) return new Response(null, { status: 413 });
