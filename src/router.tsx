@@ -2,6 +2,7 @@ import "@/lib/infra/zod-sem-eval";
 import { QueryClient } from "@tanstack/react-query";
 import { createRouter } from "@tanstack/react-router";
 import { nonceDoPedido } from "@/lib/infra/nonce-do-pedido";
+import { temTiposDeTransicao, tiposDaTransicao } from "@/lib/infra/transicao-de-tela";
 import { routeTree } from "./routeTree.gen";
 
 /**
@@ -30,6 +31,11 @@ export const getRouter = () => {
     // CSP: o TanStack põe este código em todo script que escreve na página
     ssr: { nonce: nonceDoPedido() },
     scrollRestoration: true,
+    // Só a conta do cliente anima a troca de tela; nas demais a função devolve false.
+    defaultViewTransition: temTiposDeTransicao() && {
+      types: ({ fromLocation, toLocation }) =>
+        tiposDaTransicao(fromLocation?.pathname, toLocation.pathname),
+    },
     defaultPreload: "intent",
     // Reaproveita o resultado do preload por 30s em vez de refazer tudo no clique.
     defaultPreloadStaleTime: 30_000,

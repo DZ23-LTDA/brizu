@@ -71,8 +71,8 @@ function ClientAppLayout() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
-      <header className="border-b border-border bg-background">
+    <div data-app-cliente className="min-h-screen bg-background flex flex-col">
+      <header data-cabecalho-do-app className="border-b border-border bg-background">
         <div className="mx-auto max-w-3xl px-4 py-4 flex items-center justify-between">
           <Link
             to="/app"
@@ -117,11 +117,19 @@ function ClientAppLayout() {
                 // sem isto o "Início" (/app) também se anunciava como página atual nas outras
                 activeOptions={{ exact: item.exact }}
                 className={[
-                  "flex flex-col items-center gap-1 py-2",
+                  "group flex flex-col items-center gap-1 py-1.5",
                   active ? "font-semibold text-primary" : "text-muted-foreground",
                 ].join(" ")}
               >
-                <Icon className="h-4 w-4" aria-hidden="true" />
+                <span
+                  aria-hidden="true"
+                  className={[
+                    "grid h-6 w-12 place-items-center rounded-full transition-[background-color,scale] motion-safe:group-active:scale-[0.86]",
+                    active ? "bg-primary/15" : "",
+                  ].join(" ")}
+                >
+                  <Icon className="h-4 w-4" />
+                </span>
                 <span>{item.label}</span>
               </Link>
             );

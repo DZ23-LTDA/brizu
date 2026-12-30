@@ -1005,6 +1005,94 @@ html:has(nav[data-barra-de-abas]) {
   scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom));
 }
 
+/* Conta do cliente (/app): resposta ao toque. Na camada base para as classes de cada componente
+   continuarem mandando nas transições delas. */
+@layer base {
+  [data-app-cliente] :is(a[href], button) {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      scale 0.12s ease,
+      filter 0.12s ease;
+  }
+}
+
+[data-app-cliente] main :is(a[href], button):active:not(:disabled) {
+  filter: brightness(0.95);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-app-cliente] main :is(a[href], button):active:not(:disabled) {
+    scale: 0.96;
+  }
+}
+
+/* Troca de tela da conta do cliente (src/lib/infra/transicao-de-tela.ts). Tudo preso aos tipos
+   "frente" e "tras": outra transição que o site venha a ter não é afetada. */
+:root:active-view-transition-type(frente, tras)::view-transition {
+  pointer-events: none; /* o toque vai para a tela nova; a que sai é só uma imagem */
+}
+:root:active-view-transition-type(frente, tras)::view-transition-group(*),
+:root:active-view-transition-type(frente, tras)::view-transition-old(*),
+:root:active-view-transition-type(frente, tras)::view-transition-new(*) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+/* cabeçalho e abas trocam na hora, sem a imagem antiga por cima */
+:root:active-view-transition-type(frente, tras)::view-transition-old(*) {
+  display: none;
+}
+
+/* cabeçalho e abas ficam parados enquanto o conteúdo desliza por baixo */
+:root:active-view-transition-type(frente, tras) [data-cabecalho-do-app] {
+  view-transition-name: cabecalho-do-app;
+}
+:root:active-view-transition-type(frente, tras) [data-barra-de-abas] {
+  view-transition-name: abas-do-app;
+}
+
+:root:active-view-transition-type(frente, tras)::view-transition-old(root) {
+  display: block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:active-view-transition-type(frente)::view-transition-old(root) {
+    animation: tela-recua 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  :root:active-view-transition-type(frente)::view-transition-new(root) {
+    animation: tela-entra 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  :root:active-view-transition-type(tras)::view-transition-old(root) {
+    z-index: 1;
+    animation: tela-sai 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  :root:active-view-transition-type(tras)::view-transition-new(root) {
+    animation: tela-volta 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+}
+
+@keyframes tela-entra {
+  from {
+    transform: translateX(100%);
+  }
+}
+@keyframes tela-recua {
+  to {
+    transform: translateX(-25%);
+    opacity: 0.5;
+  }
+}
+@keyframes tela-volta {
+  from {
+    transform: translateX(-25%);
+    opacity: 0.5;
+  }
+}
+@keyframes tela-sai {
+  to {
+    transform: translateX(100%);
+  }
+}
+
 /* Bloqueio na agenda (v1 1.1): cinza listrado, diferente do cinza liso de "fora do
    expediente". As duas cores vêm dos tokens neutros, então valem nos dois temas. */
 .faixa-bloqueio {

@@ -257,7 +257,7 @@ function Hero() {
 
   return (
     <section aria-labelledby="hero-titulo" className="bg-marinho text-white">
-      <h1 id="hero-titulo" className="sr-only">
+      <h1 id="hero-titulo" className="titulo-pagina sr-only">
         Brizu: salão, barbearia, estética e bem-estar perto de você
       </h1>
       <CarrosselDaHome>
