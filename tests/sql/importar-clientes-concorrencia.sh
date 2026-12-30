@@ -1,5 +1,5 @@
 #!/bin/sh
-# Importar clientes (migrações 20261124003325 e 20261124003530) com outra coisa acontecendo ao mesmo tempo: a mesma planilha
+# Importar clientes (migrações 20261124003597 e 20261124003599) com outra coisa acontecendo ao mesmo tempo: a mesma planilha
 # em dois envios juntos entra uma vez; desfazer enquanto alguém marca um horário, a Sofia grava uma análise ou o contato
 # está sendo criado no Google nunca deixa linha apontando para uma ficha que sumiu. A segunda espera a primeira.
 # E a trava que a análise da Sofia passou a pegar não prende a anonimização nem a exclusão da conta, nas duas ordens.

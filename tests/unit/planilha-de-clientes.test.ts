@@ -1,5 +1,5 @@
 /**
- * A planilha de clientes lida no navegador (20261124003325). Só dados sintéticos.
+ * A planilha de clientes lida no navegador (20261124003597). Só dados sintéticos.
  */
 import { describe, expect, it } from "vitest";
 import * as XLSX from "xlsx";

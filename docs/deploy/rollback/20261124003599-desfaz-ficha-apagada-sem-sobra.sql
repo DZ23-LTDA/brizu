@@ -1,5 +1,5 @@
--- Rollback da 20261124003530 (a ficha apagada não deixa sobra). Sobe e volta JUNTO com a 20261124003325: volte o app, depois
--- este arquivo, e em seguida o da 20261124003325. Entre os dois, desfazer uma importação com contato no Google dá erro.
+-- Rollback da 20261124003599 (a ficha apagada não deixa sobra). Sobe e volta JUNTO com a 20261124003597: volte o app, depois
+-- este arquivo, e em seguida o da 20261124003597. Entre os dois, desfazer uma importação com contato no Google dá erro.
 -- Contato de importação desfeita que ainda está na fila NÃO se perde: a linha fica, a rotina segue apagando no Google, e o
 -- motivo continua aceito. O aviso no fim diz quantos são; com a fila vazia, rode este arquivo de novo para tirar o
 -- motivo. Motivo que outra migração acrescentou também fica.

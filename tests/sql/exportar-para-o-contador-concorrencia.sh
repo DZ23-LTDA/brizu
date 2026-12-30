@@ -1,5 +1,5 @@
 #!/bin/sh
-# Exportar para o contador (migração 20261124003495): o teto de cinco por hora vale também para pedidos simultâneos.
+# Exportar para o contador (migração 20261124003598): o teto de cinco por hora vale também para pedidos simultâneos.
 #   1) com quatro registros, o quinto pedido segura a trava e o sexto espera, conta o quinto e é recusado;
 #   2) seis pedidos da sócia largam no mesmo instante: cinco saem e um é recusado.
 # Rodar: sh tests/sql/exportar-para-o-contador-concorrencia.sh   (apaga os dados no fim)

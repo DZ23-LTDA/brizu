@@ -11,7 +11,7 @@
 -- LGPD: brizu_fichas_importadas só tem ids e carimbos, e cai com a ficha. A decisão está em
 -- tests/sql/lgpd-toda-tabela-tem-decisao.sql: a lista private.lgpd_decisao_por_tabela() é recriada por migração de número
 -- maior (3350, 3368 e 3400), que apagaria a linha posta aqui, e a 3400 recusa uma lista diferente da que espera.
--- Roteiro: item 1.238. Rollback: docs/deploy/rollback/20261124003325-desfaz-importar-clientes.sql.
+-- Roteiro: item 1.238. Rollback: docs/deploy/rollback/20261124003597-desfaz-importar-clientes.sql.
 BEGIN;
 
 SET LOCAL lock_timeout = '5s';
@@ -313,7 +313,7 @@ BEGIN
    WHERE NOT EXISTS (SELECT 1 FROM public.clientes_telefone_conciliacao k WHERE k.client_ids @> ARRAY[x]);
 
   -- o contato que o Brizu criou no Google sai também, pela fila da 20261124003391. Sem referência, ele ainda estava sendo
-  -- criado: a rotina o acha pela marca do Brizu. O motivo novo é aceito a partir da 20261124003530
+  -- criado: a rotina o acha pela marca do Brizu. O motivo novo é aceito a partir da 20261124003599
   INSERT INTO private.brizu_fora_a_apagar (tipo, motivo, referencia, shop_id, client_id, professional_id, conta)
   SELECT 'google_contato', 'importacao_desfeita', g.resource_name, g.shop_id, g.client_id, g.professional_id,
          private.brizu_conta_em_codigo(g.conta_google)
@@ -365,5 +365,33 @@ COMMENT ON FUNCTION public.brizu_importacoes_de_clientes(uuid) IS
   'As 20 últimas importações de clientes do estabelecimento, para a gestão, e se ainda dá para desfazer.';
 REVOKE ALL ON FUNCTION public.brizu_importacoes_de_clientes(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.brizu_importacoes_de_clientes(uuid) TO authenticated;
+
+-- LGPD: private.brizu_fichas_importadas (client_id) passa a ter decisão por tabela ('apagar') e a anonimização
+-- da ficha a apaga. Como esta migração é posterior à última recriação da lista (20261124003400) e da anonimização
+-- (20261124003368), o acréscimo é por troca de trecho sobre a definição atual: preserva todo o resto (a lista nunca é
+-- reescrita à mão) e o desfazer remove só o que entrou aqui.
+DO $patch$
+DECLARE d text; anc constant text := $q$('private.brizu_r49_antes', 'client_id', 'apagar'),$q$;
+BEGIN
+  d := pg_get_functiondef('private.lgpd_decisao_por_tabela()'::regprocedure);
+  IF d NOT LIKE '%brizu_fichas_importadas%' THEN
+    IF position(anc IN d) = 0 THEN
+      RAISE EXCEPTION 'ancora da lista LGPD nao encontrada (20261124003597); revisar';
+    END IF;
+    EXECUTE replace(d, anc, anc || E'\n    ' || $q$('private.brizu_fichas_importadas', 'client_id', 'apagar'),$q$);
+  END IF;
+END $patch$;
+
+DO $patch$
+DECLARE d text; anc constant text := 'DELETE FROM public.sofia_return_predictions WHERE customer_id = v_ficha.id;';
+BEGIN
+  d := pg_get_functiondef('public.lgpd_anonimizar_ficha(uuid,uuid)'::regprocedure);
+  IF d NOT LIKE '%brizu_fichas_importadas%' THEN
+    IF position(anc IN d) = 0 THEN
+      RAISE EXCEPTION 'ancora da anonimizacao nao encontrada (20261124003597); revisar';
+    END IF;
+    EXECUTE replace(d, anc, anc || E'\n    DELETE FROM private.brizu_fichas_importadas WHERE client_id = v_ficha.id;');
+  END IF;
+END $patch$;
 
 COMMIT;

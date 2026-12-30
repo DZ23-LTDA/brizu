@@ -439,7 +439,7 @@ it("a rotina agendada é a mesma na migração, na trava do deploy e no roteiro"
 });
 
 // A regra dos motivos é uma lista. Escrita inteira por duas migrações, a de número maior apaga o motivo da outra sem
-// conflito nenhum. Quem acrescenta parte da lista que está no banco, como a 20261124003530.
+// conflito nenhum. Quem acrescenta parte da lista que está no banco, como a 20261124003599.
 it("nenhuma migração depois da fila escreve a lista de motivos inteira", () => {
   const pasta = "supabase/migrations";
   const fixas = readdirSync(pasta)

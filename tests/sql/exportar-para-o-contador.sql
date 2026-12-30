@@ -1,4 +1,4 @@
--- O arquivo do contador fecha com os Relatórios, e a saída fica registrada (20261124003495).
+-- O arquivo do contador fecha com os Relatórios, e a saída fica registrada (20261124003598).
 --
 -- Como a API vê: session_user = authenticator. Prova:
 --   * dona e sócia exportam; admin, gerente, recepção, profissional, cliente, ex-sócia, estranha, dona de OUTRO

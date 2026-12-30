@@ -94,6 +94,13 @@ insert into auth.users (id, email, email_confirmed_at) values ('$DONA', 'retenca
 insert into public.shops (ramos, id, owner_id, name, slug, trial_ends_at)
 values (ARRAY['barbearia'], '$LOJA', '$DONA', 'Prova retenção 2990', 'prova-retencao-2990', now() + interval '10 days');
 
+-- fichas reais para as análises da Sofia que exigem ficha existente
+-- (trigger exige_ficha_que_existe da 20261124003599): cada tabela com customer_id
+-- planta uma linha "sai" (ficha A) e uma "fica" (ficha B), e UNIQUE(shop_id, customer_id) exige ids distintos
+insert into public.clients (id, shop_id, name, phone) values
+  ('c2000000-0000-4000-8000-0000000029a1', '$LOJA', 'Ficha prova 2990 A', '5523900029901'),
+  ('c2000000-0000-4000-8000-0000000029a2', '$LOJA', 'Ficha prova 2990 B', '5523900029902');
+
 -- fila: o payload da entregue há mais de 7 dias (da chegada) é zerado; o da
 -- de 6 dias fica
 insert into public.whatsapp_conversations (id, shop_id, phone, contact_name)
@@ -155,8 +162,8 @@ insert into plantio select 'relationship_hint_events', 'public.sofia_relationshi
 
 with ins as (
   insert into public.sofia_customer_profiles (shop_id, customer_id, updated_at) values
-    ('$LOJA', gen_random_uuid(), now() - interval '366 days'),
-    ('$LOJA', gen_random_uuid(), now() - interval '364 days')
+    ('$LOJA', 'c2000000-0000-4000-8000-0000000029a1', now() - interval '366 days'),
+    ('$LOJA', 'c2000000-0000-4000-8000-0000000029a2', now() - interval '364 days')
   returning id, updated_at < now() - interval '365 days' as sai)
 insert into plantio select 'customer_profiles', 'public.sofia_customer_profiles', sai, id from ins;
 
@@ -170,8 +177,8 @@ insert into plantio select 'manager_snapshots', 'public.sofia_manager_snapshots'
 with ins as (
   insert into public.sofia_relationship_health
     (shop_id, customer_id, relationship_score, relationship_band, updated_at) values
-    ('$LOJA', gen_random_uuid(), 50, 'good', now() - interval '366 days'),
-    ('$LOJA', gen_random_uuid(), 50, 'good', now() - interval '364 days')
+    ('$LOJA', 'c2000000-0000-4000-8000-0000000029a1', 50, 'good', now() - interval '366 days'),
+    ('$LOJA', 'c2000000-0000-4000-8000-0000000029a2', 50, 'good', now() - interval '364 days')
   returning id, updated_at < now() - interval '365 days' as sai)
 insert into plantio select 'relationship_health', 'public.sofia_relationship_health', sai, id from ins;
 
@@ -184,8 +191,8 @@ insert into plantio select 'return_drift_snapshots', 'public.sofia_return_drift_
 with ins as (
   insert into public.sofia_return_predictions
     (shop_id, customer_id, predicted_return_date, prediction_confidence, created_at) values
-    ('$LOJA', gen_random_uuid(), current_date, 50, now() - interval '366 days'),
-    ('$LOJA', gen_random_uuid(), current_date, 50, now() - interval '364 days')
+    ('$LOJA', 'c2000000-0000-4000-8000-0000000029a1', current_date, 50, now() - interval '366 days'),
+    ('$LOJA', 'c2000000-0000-4000-8000-0000000029a2', current_date, 50, now() - interval '364 days')
   returning id, created_at < now() - interval '365 days' as sai)
 insert into plantio select 'return_predictions', 'public.sofia_return_predictions', sai, id from ins;
 

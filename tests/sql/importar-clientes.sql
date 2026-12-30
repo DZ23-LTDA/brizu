@@ -1,4 +1,4 @@
--- A gestão importa clientes por planilha, com prévia e desfazer (20261124003325).
+-- A gestão importa clientes por planilha, com prévia e desfazer (20261124003597).
 --
 -- Como a API vê: session_user = authenticator. Prova:
 --   * dona, sócia, administração e gerência importam; recepção, profissional, cliente, estranho, ex-membro, a dona de OUTRA
@@ -81,7 +81,7 @@ DECLARE
   v_linhas constant jsonb := '[
     {"linha": 2,  "nome": "  Nova   Um ", "telefone": "(11) 95555-0001", "email": " NOVA@Teste.invalid ", "aniversario": "1904-02-29"},
     {"linha": 3,  "nome": "Repetida", "telefone": "+55 11 95555-0001"},
-    {"linha": 4,  "nome": "Já cliente", "telefone": "1195550002"},
+    {"linha": 4,  "nome": "Já cliente", "telefone": "(11) 95555-0002"},
     {"linha": 5,  "nome": "Arquivada", "telefone": "11955550003"},
     {"linha": 6,  "nome": "Em conciliação", "telefone": "11955550004"},
     {"linha": 7,  "nome": " ", "telefone": "11955550005"},

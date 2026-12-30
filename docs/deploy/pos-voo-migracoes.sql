@@ -1592,7 +1592,7 @@ select case when funcoes = 2 and antigas_fechadas = 3 and portas = 2 and tabela_
            (select count(*) from private.brizu_pagamentos_de_comissao p
               left join public.finance_entries f on f.id = p.lancamento_id and f.shop_id = p.shop_id and f.kind = 'expense'
              where p.total_cents > p.devolvida_cents and f.amount_cents is distinct from p.total_cents - p.devolvida_cents) as sem_despesa,
-           -- sem o arquivo do contador (003495) no banco, nada a conferir
+           -- sem o arquivo do contador (003598) no banco, nada a conferir
            coalesce((select p.prosrc ~ 'brizu_pagamentos_de_comissao' from pg_proc p
                       where p.oid = to_regprocedure('public.brizu_exportar_para_o_contador(uuid,date,date)')), true) as contador
   ) passo291;

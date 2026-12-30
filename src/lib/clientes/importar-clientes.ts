@@ -7,7 +7,7 @@ import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { MENSAGEM_TELEFONE_INVALIDO } from "@/lib/comum/phone";
 
 /**
- * Importar clientes (migração 20261124003325). A prévia e a gravação usam a mesma regra, no banco: a tela só mostra.
+ * Importar clientes (migração 20261124003597). A prévia e a gravação usam a mesma regra, no banco: a tela só mostra.
  */
 
 /** Mudou o texto, muda a data: ela fica gravada com cada importação. */

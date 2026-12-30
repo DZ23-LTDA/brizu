@@ -1,5 +1,5 @@
 /**
- * A planilha de clientes, lida no navegador (G0 da 20261124003325). O arquivo não sai do aparelho: daqui só seguem nome,
+ * A planilha de clientes, lida no navegador (G0 da 20261124003597). O arquivo não sai do aparelho: daqui só seguem nome,
  * telefone, e-mail e aniversário. Quem decide o que entra é o banco; aqui só se lê e se arruma.
  */
 import { gerarCsv } from "@/lib/comum/csv";

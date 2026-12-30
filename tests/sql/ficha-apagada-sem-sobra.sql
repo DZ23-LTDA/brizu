@@ -1,4 +1,4 @@
--- Análise da Sofia só entra para ficha que existe (20261124003530).
+-- Análise da Sofia só entra para ficha que existe (20261124003599).
 --
 -- Prova:
 --   * as sete tabelas recusam o id de uma ficha que não existe e o de uma anonimizada, e a recusa vem do gatilho;
@@ -58,7 +58,7 @@ BEGIN
   EXCEPTION WHEN check_violation THEN NULL;
   END;
 
-  SELECT string_agg(r.oid::regclass::text || '.' || a.attname, ', ' ORDER BY 1) INTO v_soltas
+  SELECT string_agg(n.nspname || '.' || r.relname || '.' || a.attname, ', ' ORDER BY 1) INTO v_soltas
     FROM pg_class r
     JOIN pg_namespace n ON n.oid = r.relnamespace AND n.nspname IN ('public', 'private')
     JOIN pg_attribute a ON a.attrelid = r.oid AND a.attnum > 0 AND NOT a.attisdropped
@@ -68,7 +68,7 @@ BEGIN
                         AND k.confrelid = 'public.clients'::regclass AND a.attnum = ANY (k.conkey))
      AND NOT EXISTS (SELECT 1 FROM pg_trigger g WHERE g.tgrelid = r.oid AND g.tgenabled <> 'D'
                         AND g.tgfoid = 'private.brizu_analise_exige_ficha()'::regprocedure)
-     AND r.oid::regclass::text <> ALL (ARRAY[
+     AND (n.nspname || '.' || r.relname) <> ALL (ARRAY[
        'public.customer_payments',            -- nasce de um atendimento, que tem a chave
        'private.brizu_fora_a_apagar',         -- a fila existe para depois que a ficha some
        'private.brizu_r43_fichas_desligadas', -- conferência da 20261124002440

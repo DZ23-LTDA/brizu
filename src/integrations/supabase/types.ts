@@ -17952,6 +17952,35 @@ export type Database = {
         Args: { _ate: string; _de: string; _shop_id: string }
         Returns: Json
       }
+      brizu_conferir_importacao_de_clientes: {
+        Args: { _linhas: Json; _shop_id: string }
+        Returns: Json
+      }
+      brizu_desfazer_importacao_de_clientes: {
+        Args: { _importacao_id: string; _shop_id: string }
+        Returns: Json
+      }
+      brizu_importacoes_de_clientes: {
+        Args: { _shop_id: string }
+        Returns: {
+          apagadas: number | null
+          criadas: number
+          desfeita_em: string | null
+          id: string
+          pode_desfazer: boolean
+          quando: string
+          quem: string | null
+        }[]
+      }
+      brizu_importar_clientes: {
+        Args: {
+          _chave: string
+          _declaracao: string
+          _linhas: Json
+          _shop_id: string
+        }
+        Returns: Json
+      }
       brizu_ficha_corrigir_telefone: {
         Args: { _ficha: string; _telefone: string }
         Returns: undefined

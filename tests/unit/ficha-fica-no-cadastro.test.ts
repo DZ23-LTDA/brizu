@@ -26,10 +26,10 @@ describe("a ficha de saúde não se separa do cadastro", () => {
   it("só o desfazer da importação apaga a linha de um cliente, e depois de procurar uso", () => {
     const apaga = /DELETE\s+FROM\s+(ONLY\s+)?(public\.)?clients\b/gi;
     expect(com(new RegExp(apaga.source, "i"))).toEqual([
-      "20261124003325_brizu_importar_clientes.sql",
+      "20261124003597_brizu_importar_clientes.sql",
     ]);
     // a prova de que ficha de saúde e registro de leitura prendem o cadastro: tests/sql/importar-clientes.sql
-    const { sql } = migracoes.find((m) => m.nome.startsWith("20261124003325"))!;
+    const { sql } = migracoes.find((m) => m.nome.startsWith("20261124003597"))!;
     expect(sql.match(apaga)).toHaveLength(1);
     expect(sql).toContain("DELETE FROM public.clients c WHERE c.id = ANY (v_livres)");
     expect(sql.indexOf("k.confrelid = 'public.clients'::regclass")).toBeGreaterThan(0);

@@ -189,7 +189,7 @@ DO $$
 DECLARE
   v_t uuid := gen_random_uuid(); v_p uuid := gen_random_uuid(); v_g1 uuid := gen_random_uuid();
   v_d1 uuid := gen_random_uuid(); v_r1 uuid := gen_random_uuid(); v_g2 uuid := gen_random_uuid();
-  v_l1 uuid; v_l2 uuid; v_f1 uuid; v_f2 uuid; v_fp uuid; v_fx uuid; d record; v_nao text := '';
+  v_l1 uuid; v_l2 uuid; v_f1 uuid; v_f2 uuid; v_fp uuid; v_fx uuid; v_imp uuid; d record; v_nao text := '';
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
@@ -221,10 +221,19 @@ BEGIN
          (v_l1, v_fp, v_fp, 'prova-' || gen_random_uuid());
   INSERT INTO public.clientes_telefone_conciliacao (shop_id, motivo, client_ids, titular_id)
   VALUES (v_l1, 'duplicada', ARRAY[v_f1, v_fp], v_f1), (v_l1, 'duplicada', ARRAY[v_fp], v_fp);
+  -- brizu_fichas_importadas (fora do laço genérico: o pai exige declaracao no formato data):
+  -- a ficha da F1 some ao anonimizar; a da FP (outra pessoa) fica
+  INSERT INTO private.brizu_importacoes_de_clientes (shop_id, chave, declaracao, linhas)
+  VALUES (v_l1, gen_random_uuid(), '2026-01-01', 2) RETURNING id INTO v_imp;
+  INSERT INTO private.brizu_fichas_importadas (client_id, importacao_id, versao_ao_nascer)
+  VALUES (v_f1, v_imp, now()), (v_fp, v_imp, now());
   -- uma linha em cada tabela da lista, para a F1 e para a FP
   FOR d IN SELECT * FROM private.lgpd_decisao_por_tabela()
             WHERE decisao IN ('apagar', 'manter', 'reter', 'desligar')
-              AND tabela NOT IN ('public.client_consents', 'public.referrals', 'public.clientes_telefone_conciliacao') LOOP
+              AND tabela NOT IN ('public.client_consents', 'public.referrals', 'public.clientes_telefone_conciliacao',
+                                 -- a semente genérica não monta a cadeia da importação (o pai exige declaracao no formato data);
+                                 -- a ficha importada é apagada pela própria lgpd_anonimizar_ficha (20261124003597)
+                                 'private.brizu_fichas_importadas') LOOP
     IF NOT pg_temp.semear(d.tabela::regclass, d.coluna, v_f1, v_l1) THEN v_nao := v_nao || d.tabela || ' '; END IF;
     PERFORM pg_temp.semear(d.tabela::regclass, d.coluna, v_fp, v_l1);
   END LOOP;

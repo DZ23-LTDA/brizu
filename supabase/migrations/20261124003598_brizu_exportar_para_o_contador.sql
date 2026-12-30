@@ -17,7 +17,7 @@
 --
 -- Depende da 20261124003433 (login recente e fila de avisos por e-mail); sem ela, esta migração para com a mensagem abaixo.
 -- Prova: tests/sql/exportar-para-o-contador.sql. Roteiro: item 1.237.
--- Rollback: docs/deploy/rollback/20261124003495-desfaz-exportar-para-o-contador.sql.
+-- Rollback: docs/deploy/rollback/20261124003598-desfaz-exportar-para-o-contador.sql.
 BEGIN;
 
 SET LOCAL lock_timeout = '5s';

@@ -35,6 +35,7 @@ import {
   type Periodo,
 } from "@/lib/financeiro/exportar-para-o-contador";
 import { diaNaLoja, horarioNaLoja } from "@/lib/shop-clock";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 const ESCOLHAS = [
   { valor: "passado", rotulo: "Mês passado" },
@@ -70,6 +71,7 @@ function Totais({ totais }: { totais: ArquivoDoContador["totais"] }) {
 
 /** Botão e janela do arquivo do contador. Só para a dona e a sócia: quem confere é o banco. */
 export function ExportarParaOContadorDialog({ shopId, fuso }: { shopId: string; fuso: string }) {
+  const doRamo = useTextoDoRamo();
   const [aberto, setAberto] = useState(false);
   const [escolha, setEscolha] = useState<(typeof ESCOLHAS)[number]["valor"]>("passado");
   const [outro, setOutro] = useState<Periodo>(() => mesPassado(new Date(), fuso));
@@ -197,9 +199,9 @@ export function ExportarParaOContadorDialog({ shopId, fuso }: { shopId: string; 
         </fieldset>
 
         <p className="text-sm text-muted-foreground">
-          Nome, telefone e e-mail de cliente não vão: só o código do atendimento ou da comanda. A
-          descrição das despesas vai como foi escrita. As comissões têm coluna própria e não entram
-          nas saídas.
+          {doRamo(
+            "Nome, telefone e e-mail de cliente não vão: só o código do atendimento ou da comanda. A descrição das despesas vai como foi escrita. As comissões têm coluna própria e não entram nas saídas.",
+          )}
         </p>
 
         {entrarDeNovo && (

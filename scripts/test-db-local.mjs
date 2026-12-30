@@ -418,6 +418,10 @@ const USUARIO = new Map([
   ["tests/sql/conta-parada-e-email-na-conta.sql", "supabase_admin"],
   // exportar-clientes: a lista inteira só para dona e sócia, com registro e teto por hora (20261124003324), via authenticator
   ["tests/sql/exportar-clientes.sql", "supabase_admin"],
+  // exportar-para-o-contador: linhas iguais aos totais do Financeiro, só dona e sócia (20261124003598), via authenticator
+  ["tests/sql/exportar-para-o-contador.sql", "supabase_admin"],
+  // importar-clientes: prévia, gravação de uma vez e desfazer, só para a gestão (20261124003597), via authenticator
+  ["tests/sql/importar-clientes.sql", "supabase_admin"],
   // ramo-por-papel: quem muda e quem confirma o ramo, nos nove papéis (20261124003451), via authenticator
   ["tests/sql/ramo-por-papel.sql", "supabase_admin"],
   // textos-fora-do-suporte: o texto livre não chega à sessão de suporte, e ninguém mais perde leitura (20261124003578); grava em auth

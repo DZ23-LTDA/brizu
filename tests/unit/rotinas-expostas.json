@@ -707,6 +707,34 @@
       "arquivo": "src/lib/financeiro/exportar-para-o-contador.ts"
     }
   },
+  "brizu_conferir_importacao_de_clientes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/importar-clientes.ts"
+    }
+  },
+  "brizu_desfazer_importacao_de_clientes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/importar-clientes.ts"
+    }
+  },
+  "brizu_importacoes_de_clientes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/importar-clientes.ts"
+    }
+  },
+  "brizu_importar_clientes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/importar-clientes.ts"
+    }
+  },
   "brizu_feriados_nacionais": {
     "papeis": ["PUBLIC"],
     "chamador": {

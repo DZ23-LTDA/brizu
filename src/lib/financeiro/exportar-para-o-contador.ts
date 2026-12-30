@@ -8,7 +8,7 @@ import { rotuloMetodoPagamento } from "@/lib/financeiro/metodo-pagamento";
 import { dataValida, hojeNaLoja, inicioDoMes, somarDias } from "@/lib/shop-clock";
 
 /**
- * O arquivo do contador. O banco (migração 20261124003495) confere quem pede, grava o registro e devolve linhas e totais
+ * O arquivo do contador. O banco (migração 20261124003598) confere quem pede, grava o registro e devolve linhas e totais
  * do mesmo instante. Os totais seguem a régua dos Relatórios; se a soma das linhas não fechar com eles, não há arquivo.
  * Nenhum nome, telefone ou e-mail de cliente vem do banco.
  */

@@ -386,6 +386,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_conferir_contestacoes_perdidas(jsonb,text
 GRANT EXECUTE ON ROUTINE public.brizu_conferir_contestacoes_perdidas(jsonb,text[],jsonb) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_conferir_email_da_conta(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_conferir_email_da_conta(uuid,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_conferir_importacao_de_clientes(uuid,jsonb) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_conferir_importacao_de_clientes(uuid,jsonb) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_conferir_o_caixa(uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_conferir_o_caixa(uuid,integer) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_conferir_venda_sem_estoque(bigint) FROM PUBLIC, anon, authenticated, service_role;
@@ -504,6 +506,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_desfazer_entrega_da_gorjeta(uuid) FROM PU
 GRANT EXECUTE ON ROUTINE public.brizu_desfazer_entrega_da_gorjeta(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_desfazer_falta(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_desfazer_falta(uuid,text) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_desfazer_importacao_de_clientes(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_desfazer_importacao_de_clientes(uuid,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_desfeita_so_pela_funcao() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_desfeita_so_pela_funcao() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_desistir_do_resgate_sem_envio(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -580,10 +584,14 @@ REVOKE EXECUTE ON ROUTINE public.brizu_expirar_pedidos_de_midia_whatsapp() FROM 
 GRANT EXECUTE ON ROUTINE public.brizu_expirar_pedidos_de_midia_whatsapp() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_exportacoes_de_clientes(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_exportacoes_de_clientes(uuid) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_exportacoes_para_o_contador(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_exportacoes_para_o_contador(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_exportar_clientes(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_exportar_clientes(uuid,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_exportar_deste_aparelho(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_exportar_deste_aparelho(uuid,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_exportar_para_o_contador(uuid,date,date) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_exportar_para_o_contador(uuid,date,date) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_falhas_apagar_fora() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_falhas_apagar_fora() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_falta_em_cobranca_congelada() FROM PUBLIC, anon, authenticated, service_role;
@@ -699,6 +707,10 @@ REVOKE EXECUTE ON ROUTINE public.brizu_idempotencia_renovar(text,uuid) FROM PUBL
 GRANT EXECUTE ON ROUTINE public.brizu_idempotencia_renovar(text,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_idempotencia_retomar(text,uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_idempotencia_retomar(text,uuid,integer) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_importacoes_de_clientes(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_importacoes_de_clientes(uuid) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_importar_clientes(uuid,uuid,text,jsonb) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_importar_clientes(uuid,uuid,text,jsonb) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_importar_contatos_pendentes(boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_importar_contatos_pendentes(boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_incluir_no_clube(uuid,uuid,uuid,text,uuid) FROM PUBLIC, anon, authenticated, service_role;

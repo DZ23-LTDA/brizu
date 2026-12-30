@@ -174,7 +174,11 @@ BEGIN
                                                    'public.brizu_confirmar_pelo_codigo(uuid,text,boolean)'::regprocedure,
                                                    'public.brizu_mover_horario_para_a_ficha(uuid,uuid)'::regprocedure,
                                                    -- cria a ficha do número provado de quem chama, como a reserva (20261124003590)
-                                                   'public.brizu_entrar_na_fila(uuid,date,uuid,uuid)'::regprocedure)), '{}')
+                                                   'public.brizu_entrar_na_fila(uuid,date,uuid,uuid)'::regprocedure,
+                                                   -- a gestão importa fichas por planilha (cria) e desfaz a importação (apaga só as intocadas),
+                                                   -- com papel (is_shop_manager), plano e posse conferidos; não mexe em conta nem telefone de ficha que já existe (20261124003597)
+                                                   'public.brizu_importar_clientes(uuid,uuid,text,jsonb)'::regprocedure,
+                                                   'public.brizu_desfazer_importacao_de_clientes(uuid,uuid)'::regprocedure)), '{}')
        FROM w JOIN f ON f.oid = w.oid
       WHERE f.prosecdef
         AND (has_function_privilege('anon', f.oid, 'EXECUTE')
@@ -190,6 +194,8 @@ BEGIN
     AND NOT has_function_privilege('anon', 'public.brizu_confirmar_pelo_codigo(uuid,text,boolean)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.brizu_mover_horario_para_a_ficha(uuid,uuid)', 'EXECUTE')
     AND NOT has_function_privilege('anon', 'public.brizu_entrar_na_fila(uuid,date,uuid,uuid)', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'public.brizu_importar_clientes(uuid,uuid,text,jsonb)', 'EXECUTE')
+    AND NOT has_function_privilege('anon', 'public.brizu_desfazer_importacao_de_clientes(uuid,uuid)', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.brizu_ficha_corrigir_telefone(uuid,text)', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.brizu_conciliacao_da_loja(uuid)', 'EXECUTE')
     AND has_function_privilege('authenticated', 'public.brizu_mover_horario_para_a_ficha(uuid,uuid)', 'EXECUTE'),
@@ -212,7 +218,10 @@ BEGIN
         AND (has_function_privilege('anon', p.oid, 'EXECUTE')
              OR has_function_privilege('authenticated', p.oid, 'EXECUTE'))
         AND p.oid NOT IN ('public.beauty_team_has_dependencies(uuid,uuid[])'::regprocedure,
-                          'public.brizu_mover_horario_para_a_ficha(uuid,uuid)'::regprocedure))
+                          'public.brizu_mover_horario_para_a_ficha(uuid,uuid)'::regprocedure,
+                          -- varre as tabelas com client_id por nome (format %I/%s) só com identificadores do catálogo,
+                          -- nunca de texto do cliente, para achar as fichas intocadas a apagar (20261124003597)
+                          'public.brizu_desfazer_importacao_de_clientes(uuid,uuid)'::regprocedure))
     = '{}'::text[],
     'função SECURITY DEFINER exposta ao cliente com SQL dinâmico fora da lista revisada: revisar');
 END $$;

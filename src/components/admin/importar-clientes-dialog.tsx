@@ -39,9 +39,12 @@ import {
 import { baixarCsv } from "@/lib/comum/csv";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { diaNaLoja, horarioNaLoja } from "@/lib/shop-clock";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
+import type { TextoDoRamo } from "@/lib/loja/ramos";
 
 const numero = (n: number) => n.toLocaleString("pt-BR");
-const clientes = (n: number) => `${numero(n)} ${n === 1 ? "cliente" : "clientes"}`;
+const clientes = (n: number, doRamo: TextoDoRamo) =>
+  `${numero(n)} ${doRamo(n === 1 ? "cliente" : "clientes")}`;
 
 /** Quantas linhas de fora aparecem na tela; a lista inteira vai no arquivo. */
 const NA_TELA = 50;
@@ -64,6 +67,7 @@ export function ImportarClientesDialog({
   fuso: string;
   onMudou: () => void;
 }) {
+  const doRamo = useTextoDoRamo();
   const id = useId();
   const qc = useQueryClient();
   const [aberto, setAberto] = useState(false);
@@ -163,10 +167,11 @@ export function ImportarClientesDialog({
       </DialogTrigger>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle>Importar clientes</DialogTitle>
+          <DialogTitle>{doRamo("Importar clientes")}</DialogTitle>
           <DialogDescription>
-            Traga sua lista do Excel ou em CSV, com até {numero(LIMITE_DE_LINHAS)} clientes. Você vê
-            o que vai entrar antes de confirmar. Quem já é cliente não muda.
+            {doRamo(
+              `Traga sua lista do Excel ou em CSV, com até ${numero(LIMITE_DE_LINHAS)} clientes. Você vê o que vai entrar antes de confirmar. Quem já é cliente não muda.`,
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -174,10 +179,10 @@ export function ImportarClientesDialog({
           <div role="status" className="space-y-1 text-sm">
             <p className="text-base font-medium">
               {entraram === 0
-                ? "Nenhum cliente entrou"
+                ? doRamo("Nenhum cliente entrou")
                 : entraram === 1
-                  ? "1 cliente cadastrado"
-                  : `${clientes(entraram)} cadastrados`}
+                  ? doRamo("1 cliente cadastrado")
+                  : `${clientes(entraram, doRamo)} cadastrados`}
             </p>
             <p className="text-muted-foreground">
               {entraram === 0
@@ -252,7 +257,9 @@ export function ImportarClientesDialog({
             {conferida && (
               <section aria-labelledby={`${id}-previa`} className="space-y-3 text-sm">
                 <h3 id={`${id}-previa`} role="status" className="text-base font-medium">
-                  {novas === 0 ? "Nenhum cliente novo" : `${clientes(novas)} para cadastrar`}
+                  {novas === 0
+                    ? doRamo("Nenhum cliente novo")
+                    : `${clientes(novas, doRamo)} para cadastrar`}
                   {deFora.length > 0 &&
                     `, ${numero(deFora.length)} ${deFora.length === 1 ? "linha fica" : "linhas ficam"} de fora`}
                 </h3>
@@ -308,7 +315,7 @@ export function ImportarClientesDialog({
         {(fazendo === "lendo" || fazendo === "conferindo") && (
           <p role="status" className="flex items-center gap-2 text-sm">
             <Loader2 className="size-4 animate-spin" aria-hidden />
-            {fazendo === "lendo" ? "Lendo a planilha…" : "Conferindo os clientes…"}
+            {fazendo === "lendo" ? "Lendo a planilha…" : doRamo("Conferindo os clientes…")}
           </p>
         )}
         {erro && (
@@ -325,7 +332,13 @@ export function ImportarClientesDialog({
         )}
 
         {(planilha === null || entraram !== null) && (
-          <ImportacoesFeitas shopId={shopId} fuso={fuso} aberto={aberto} onMudou={onMudou} />
+          <ImportacoesFeitas
+            shopId={shopId}
+            fuso={fuso}
+            aberto={aberto}
+            onMudou={onMudou}
+            doRamo={doRamo}
+          />
         )}
 
         <DialogFooter>
@@ -351,7 +364,7 @@ export function ImportarClientesDialog({
               {novas > 0 && (
                 <Button disabled={!declarou || fazendo !== null} onClick={() => void importar()}>
                   {fazendo === "importando" && <Loader2 className="animate-spin" aria-hidden />}
-                  {fazendo === "importando" ? "Importando…" : `Importar ${clientes(novas)}`}
+                  {fazendo === "importando" ? "Importando…" : `Importar ${clientes(novas, doRamo)}`}
                 </Button>
               )}
             </>
@@ -367,11 +380,13 @@ function ImportacoesFeitas({
   fuso,
   aberto,
   onMudou,
+  doRamo,
 }: {
   shopId: string;
   fuso: string;
   aberto: boolean;
   onMudou: () => void;
+  doRamo: TextoDoRamo;
 }) {
   const id = useId();
   const [confirmando, setConfirmando] = useState<string | null>(null);
@@ -388,11 +403,11 @@ function ImportacoesFeitas({
     setErro(null);
     try {
       const { apagadas, mantidas } = await desfazerImportacao(shopId, importacaoId);
-      const feito = `${clientes(apagadas)} ${apagadas === 1 ? "apagado" : "apagados"}.`;
+      const feito = `${clientes(apagadas, doRamo)} ${apagadas === 1 ? "apagado" : "apagados"}.`;
       toast.success(
         mantidas === 0
           ? feito
-          : `${feito} ${clientes(mantidas)} ${mantidas === 1 ? "ficou" : "ficaram"}, por já ter uso, alteração ou conta.`,
+          : `${feito} ${clientes(mantidas, doRamo)} ${mantidas === 1 ? "ficou" : "ficaram"}, por já ter uso, alteração ou conta.`,
       );
       setConfirmando(null);
       onMudou();
@@ -419,7 +434,7 @@ function ImportacoesFeitas({
           </Button>
         </div>
       ) : feitas.data.length === 0 ? (
-        <p className="text-muted-foreground">Ninguém importou clientes ainda.</p>
+        <p className="text-muted-foreground">{doRamo("Ninguém importou clientes ainda.")}</p>
       ) : (
         <ul className="space-y-2">
           {feitas.data.map((x) => {
@@ -428,8 +443,8 @@ function ImportacoesFeitas({
               <li key={x.id} className="space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span>
-                    {quando}, {x.quem ?? "Pessoa sem nome no perfil"}: {clientes(x.criadas)}
-                    {x.desfeita_em && ` (desfeita: ${clientes(x.apagadas ?? 0)} a menos)`}
+                    {quando}, {x.quem ?? "Pessoa sem nome no perfil"}: {clientes(x.criadas, doRamo)}
+                    {x.desfeita_em && ` (desfeita: ${clientes(x.apagadas ?? 0, doRamo)} a menos)`}
                   </span>
                   {x.pode_desfazer && confirmando !== x.id && (
                     <Button
@@ -450,10 +465,9 @@ function ImportacoesFeitas({
                     className="space-y-2 rounded-md border border-border p-3"
                   >
                     <p>
-                      Apaga os clientes desta importação que ainda não foram usados. Quem já tem
-                      agendamento, compra, alteração na ficha ou conta fica. Não dá para voltar
-                      atrás. O contato que o Brizu criou no Google sai também, em algumas horas, se
-                      a conta ainda estiver ligada.
+                      {doRamo(
+                        "Apaga os clientes desta importação que ainda não foram usados. Quem já tem agendamento, compra, alteração na ficha ou conta fica. Não dá para voltar atrás. O contato que o Brizu criou no Google sai também, em algumas horas, se a conta ainda estiver ligada.",
+                      )}
                     </p>
                     <div className="flex flex-wrap gap-2">
                       <Button
@@ -462,7 +476,7 @@ function ImportacoesFeitas({
                         disabled={desfazendo}
                         onClick={() => void desfazer(x.id)}
                       >
-                        {desfazendo ? "Apagando…" : "Apagar os clientes importados"}
+                        {desfazendo ? "Apagando…" : doRamo("Apagar os clientes importados")}
                       </Button>
                       <Button
                         size="sm"

@@ -1,5 +1,5 @@
 -- =============================================================================
--- BRIZU: a ficha apagada ao desfazer uma importação não deixa sobra (completa a 20261124003325)
+-- BRIZU: a ficha apagada ao desfazer uma importação não deixa sobra (completa a 20261124003597)
 --
 -- 1) o contato que o Brizu criou no Google sai pela fila da 20261124003391: ela passa a aceitar o motivo da importação;
 -- 2) as sete tabelas de análise da Sofia guardam o id da ficha sem chave estrangeira. Uma análise gravada no instante do
@@ -10,7 +10,7 @@
 -- Não é chave estrangeira porque a limpeza da LGPD decide tabela por tabela o que acontece com estas linhas.
 -- public.customer_payments também não tem chave e fica como está: pagamento nasce de um atendimento, que já trava a ficha, e
 -- recusar o registro de um dinheiro recebido seria pior.
--- Voltar atrás: docs/deploy/rollback/20261124003530-desfaz-ficha-apagada-sem-sobra.sql
+-- Voltar atrás: docs/deploy/rollback/20261124003599-desfaz-ficha-apagada-sem-sobra.sql
 -- =============================================================================
 BEGIN;
 
