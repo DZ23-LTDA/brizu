@@ -18,6 +18,8 @@ function rodar(
   posse = true,
   chavePublica = "chave-publica-de-teste",
   grupo = "todos",
+  chaveServico = "chave-servico-de-teste",
+  baseUrl = "http://127.0.0.1:1",
 ) {
   const pasta = barras(mkdtempSync(join(tmpdir(), "limite-local-")));
   pastas.push(pasta);
@@ -56,11 +58,17 @@ function rodar(
     env: {
       ...process.env,
       TMPDIR: pasta,
-      E2E_BASE_URL: "http://127.0.0.1:1",
+      E2E_BASE_URL: baseUrl,
       E2E_SUPABASE_URL: "http://127.0.0.1:2",
       // o login dos specs é pela API: o executor exige a chave pública
       SUPABASE_PUBLISHABLE_KEY: chavePublica,
       E2E_SUPABASE_PUBLISHABLE_KEY: "",
+      // o R094 (grupo 3 e "todos") exige a chave de serviço do Supabase local antes de
+      // semear; o zerar do limite vem depois dela, então o teste a fornece. Sobrescreve
+      // o ambiente para não depender de uma chave herdada do CI ou do PC.
+      SUPABASE_SERVICE_ROLE_KEY: chaveServico,
+      // a prova do trace não está em jogo aqui: mantém o guarda da chave de serviço ativo
+      E2E_PROVA_TRACE: "0",
       E2E_BANCO_DESCARTAVEL: "0",
       E2E_GRUPO: grupo,
       // uma chave herdada não troca a trava dos executores
@@ -92,6 +100,13 @@ describe("limite de reservas zerado só no banco local", { timeout: 90_000 }, ()
     expect(r.sql).toBe("");
   });
 
+  it("sem a chave de serviço do Supabase, recusa antes de tocar no banco", () => {
+    const r = rodar("true", true, "chave-publica-de-teste", "todos", "");
+    expect(r.status).not.toBe(0);
+    expect(r.erro).toContain("precisa da SUPABASE_SERVICE_ROLE_KEY");
+    expect(r.sql).toBe("");
+  });
+
   it("com um grupo que não existe, recusa antes de tocar no banco", () => {
     const r = rodar("true", true, "chave-publica-de-teste", "4");
     expect(r.status).not.toBe(0);
@@ -108,6 +123,23 @@ describe("limite de reservas zerado só no banco local", { timeout: 90_000 }, ()
     expect(r.sql).not.toContain("DELETE");
   });
 
+  it("com uma URL que não é loopback, recusa antes das marcas e do DELETE", () => {
+    const r = rodar(
+      "true",
+      true,
+      "chave-publica-de-teste",
+      "todos",
+      "chave-servico-de-teste",
+      "http://brizu-falso.exemplo:1",
+    );
+    expect(r.status).not.toBe(0);
+    expect(r.erro).toContain("não é loopback");
+    // a trava já foi conferida, mas o loopback barra antes das marcas e de qualquer apagamento
+    expect(r.sql).toContain("pg_locks");
+    expect(r.sql).not.toContain("ambiente_local");
+    expect(r.sql).not.toContain("DELETE");
+  });
+
   it("com as marcas, apaga só as chaves do acesso local", () => {
     const { sql } = rodar("true");
     // passou pela conferência da trava antes de qualquer outra consulta
@@ -116,6 +148,9 @@ describe("limite de reservas zerado só no banco local", { timeout: 90_000 }, ()
     expect(sql).toContain("hashtext('brizu-test-db-local')");
     expect(sql).not.toContain("brizu-trava-teste-outra");
     expect(sql.split("DELETE FROM public.rate_limit_buckets")).toHaveLength(2);
+    // e nenhum outro DELETE, em tabela alguma, no caminho exercitado: o único
+    // DELETE emitido é o de rate_limit_buckets acima
+    expect(sql.match(/DELETE FROM/g)).toHaveLength(1);
     // a lista inteira, e nada além dela: nenhuma outra condição amplia o escopo
     const exclusao = sql.slice(sql.indexOf("DELETE FROM public.rate_limit_buckets")).split(";")[0]!;
     expect(exclusao).toMatch(
