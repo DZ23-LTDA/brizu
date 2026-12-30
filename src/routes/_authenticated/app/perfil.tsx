@@ -1,5 +1,6 @@
 import { MinhasConfirmacoes } from "@/components/app/minhas-confirmacoes";
 import { CartaoAvisosEOfertas } from "@/components/conta/cartao-avisos-e-ofertas";
+import { CartaoInstalarApp } from "@/components/pwa/convite-instalar";
 import { CartaoAvisosNoCelular } from "@/components/conta/cartao-avisos-no-celular";
 import { CartaoBaixarMeusDados } from "@/components/conta/cartao-baixar-meus-dados";
 import { CartaoDadosNasLojas } from "@/components/conta/cartao-dados-nas-lojas";
@@ -261,6 +262,7 @@ function ProfilePage() {
       <CartaoEmailDaConta />
       <CartaoAvisosEOfertas />
       <CartaoLembretes />
+      <CartaoInstalarApp />
       <CartaoAvisosNoCelular />
       <CartaoSegundoFator />
       <CartaoPasskeys />

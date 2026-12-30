@@ -1,4 +1,5 @@
 import { AvisoAoCliente } from "@/components/comunicados/aviso-ao-cliente";
+import { registrarHorarioMarcado } from "@/lib/infra/convite-instalar";
 import { buscarEstadoDiasFechados } from "@/lib/agenda/expediente/dias-fechados.functions";
 import {
   dataEfetivaDoRascunho,
@@ -1610,6 +1611,7 @@ function BookingWizard() {
                 contato ? { contato, lojaId: shop.id, usuarioId: authedUser?.id ?? null } : null,
               );
               setNovoDepoisDaReserva(false);
+              registrarHorarioMarcado();
               setConfirmation(c);
             }}
             onHorarioOcupado={(dados) =>

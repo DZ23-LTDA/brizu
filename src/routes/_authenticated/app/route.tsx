@@ -8,6 +8,7 @@ import { Calendar, Clock, Gift, History, LogOut, Package, Scissors, User } from 
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { ContextSwitcher } from "@/components/context-switcher";
+import { ConviteInstalar } from "@/components/pwa/convite-instalar";
 import { AvisoAoCliente } from "@/components/comunicados/aviso-ao-cliente";
 import { CadastroAConferir } from "@/components/app/cadastro-a-conferir";
 import { useAuth } from "@/hooks/use-auth";
@@ -97,6 +98,7 @@ function ClientAppLayout() {
         <AvisoAoCliente />
         <CadastroAConferir userId={user?.id} />
         <Outlet />
+        {pathname === "/app" ? <ConviteInstalar /> : null}
       </main>
       <nav
         aria-label="Minha conta"
