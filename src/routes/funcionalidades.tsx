@@ -7,9 +7,7 @@ import { Card } from "@/components/ui/card";
 import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
 import { REAL_FEATURES, type FeatureMetadata } from "@/lib/plataforma/features-inventory";
-import { m } from "framer-motion";
 import { BotaoTestarGratis } from "@/components/public/botao-testar-gratis";
-import { MovimentoSobDemanda } from "@/components/motion/movimento-sob-demanda";
 
 export const Route = createFileRoute("/funcionalidades")({
   head: () => ({
@@ -31,22 +29,13 @@ export const Route = createFileRoute("/funcionalidades")({
       },
     ],
   }),
-  component: PaginaDeFuncionalidades,
+  component: FeaturesPage,
 });
 
 const CORE_FEATURES = REAL_FEATURES.filter((f) => f.category === "CORE");
 const MANAGEMENT_FEATURES = REAL_FEATURES.filter((f) => f.category === "MANAGEMENT");
 const GROWTH_FEATURES = REAL_FEATURES.filter((f) => f.category === "GROWTH");
 const EXPERIENCE_FEATURES = REAL_FEATURES.filter((f) => f.category === "EXPERIENCE");
-
-/** A página com os recursos de animação sob demanda (dimensão 5, F5c). */
-function PaginaDeFuncionalidades() {
-  return (
-    <MovimentoSobDemanda>
-      <FeaturesPage />
-    </MovimentoSobDemanda>
-  );
-}
 
 function FeaturesPage() {
   return (
@@ -84,22 +73,22 @@ function FeaturesPage() {
         <section className="py-24">
           <div className="container mx-auto px-4">
             <div className="text-center mb-16">
-              <h2 className="titulo-secao">O coração do seu negócio</h2>
+              <h2 className="titulo-secao revela-titulo">O coração do seu negócio</h2>
             </div>
 
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 max-w-7xl mx-auto mb-24">
-              {CORE_FEATURES.map((f, i) => (
-                <FeatureCard key={f.id} feature={f} index={i} />
+              {CORE_FEATURES.map((f) => (
+                <FeatureCard key={f.id} feature={f} />
               ))}
             </div>
 
             {/* Management */}
             <div className="text-center mb-16">
-              <h2 className="titulo-secao">Gestão do dia a dia</h2>
+              <h2 className="titulo-secao revela-titulo">Gestão do dia a dia</h2>
             </div>
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 max-w-7xl mx-auto mb-24">
-              {MANAGEMENT_FEATURES.map((f, i) => (
-                <FeatureCard key={f.id} feature={f} index={i} />
+              {MANAGEMENT_FEATURES.map((f) => (
+                <FeatureCard key={f.id} feature={f} />
               ))}
             </div>
 
@@ -110,8 +99,8 @@ function FeaturesPage() {
                   <h3 className="titulo-bloco">Fidelize e escalone</h3>
                 </div>
                 <div className="space-y-4">
-                  {GROWTH_FEATURES.map((f, i) => (
-                    <FeatureCard key={f.id} feature={f} small index={i} />
+                  {GROWTH_FEATURES.map((f) => (
+                    <FeatureCard key={f.id} feature={f} small />
                   ))}
                 </div>
               </div>
@@ -120,8 +109,8 @@ function FeaturesPage() {
                   <h3 className="titulo-bloco">Para o seu cliente</h3>
                 </div>
                 <div className="space-y-4">
-                  {EXPERIENCE_FEATURES.map((f, i) => (
-                    <FeatureCard key={f.id} feature={f} small index={i} />
+                  {EXPERIENCE_FEATURES.map((f) => (
+                    <FeatureCard key={f.id} feature={f} small />
                   ))}
                 </div>
               </div>
@@ -130,9 +119,9 @@ function FeaturesPage() {
         </section>
 
         {/* CTA Section */}
-        <section className="py-24 bg-primary text-primary-foreground relative overflow-hidden">
+        <section className="py-24 bg-primary text-primary-foreground relative overflow-clip">
           <div className="container mx-auto px-4 text-center relative z-10">
-            <h2 className="titulo-secao mb-8 text-primary-foreground">
+            <h2 className="titulo-secao revela-titulo mb-8 text-primary-foreground">
               Pronto para elevar o nível?
             </h2>
             <div className="flex flex-wrap gap-4 justify-center">
@@ -190,25 +179,12 @@ const TELAS_REAIS = new Set([
   "relatorios",
 ]);
 
-function FeatureCard({
-  feature: f,
-  small = false,
-  index = 0,
-}: {
-  feature: FeatureMetadata;
-  small?: boolean;
-  index?: number;
-}) {
+function FeatureCard({ feature: f, small = false }: { feature: FeatureMetadata; small?: boolean }) {
   const Icon = f.icon;
 
   if (small) {
     return (
-      <m.div
-        initial={{ opacity: 0, x: -20 }}
-        whileInView={{ opacity: 1, x: 0 }}
-        viewport={{ once: true }}
-        transition={{ delay: index * 0.1 }}
-      >
+      <div className="revela">
         <Card className="p-6 border-border bg-surface/30 hover:bg-surface/50 hover:border-gold/20 transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-300 group flex items-start gap-4 cursor-default">
           <div className="h-10 w-10 shrink-0 flex items-center justify-center rounded-xl bg-gold/10 text-gold-ink group-hover:scale-110 transition-transform">
             <Icon className="h-5 w-5" aria-hidden="true" />
@@ -220,17 +196,12 @@ function FeatureCard({
             <p className="text-xs text-muted-foreground leading-relaxed">{f.description}</p>
           </div>
         </Card>
-      </m.div>
+      </div>
     );
   }
 
   return (
-    <m.div
-      initial={{ opacity: 0, y: 20 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true }}
-      transition={{ delay: index * 0.1 }}
-    >
+    <div className="revela h-full">
       <Card className="p-8 border-border bg-surface/50 hover:border-gold/30 transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-300 group overflow-hidden cursor-default h-full">
         <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-gold/10 text-gold-ink mb-6 group-hover:rotate-12 transition-transform">
           <Icon className="h-6 w-6" aria-hidden="true" />
@@ -261,6 +232,6 @@ function FeatureCard({
         </h3>
         <p className="text-sm text-muted-foreground leading-relaxed">{f.description}</p>
       </Card>
-    </m.div>
+    </div>
   );
 }

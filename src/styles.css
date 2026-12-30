@@ -889,15 +889,10 @@ html:is([data-fontes="adiadas"], [data-fontes="adiadas-inter"])
   }
 }
 
-/* Home: a foto do topo assenta uma vez (5 s, abaixo do limite da WCAG 2.2.2) e títulos e
-   cartões se revelam com a rolagem. Só transform e clip-path, nunca opacidade: texto pela
+/* Páginas públicas: títulos e cartões se revelam com a rolagem. Só transform e clip-path, nunca opacidade: texto pela
    metade não perde contraste. Sem JavaScript, sem suporte a view() ou com menos movimento,
    tudo aparece parado no lugar. */
 @media screen and (prefers-reduced-motion: no-preference) {
-  .foto-viva {
-    animation: foto-viva 5s ease-out both;
-  }
-
   @supports (animation-timeline: view()) {
     .revela {
       animation: revela-sobe linear both;
@@ -910,12 +905,6 @@ html:is([data-fontes="adiadas"], [data-fontes="adiadas-inter"])
       animation-timeline: view();
       animation-range: entry 0% cover 25%;
     }
-  }
-}
-
-@keyframes foto-viva {
-  from {
-    transform: scale(1.06);
   }
 }
 

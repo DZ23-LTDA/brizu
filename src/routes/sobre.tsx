@@ -106,7 +106,7 @@ function AboutPage() {
                 <div className="space-y-4">
                   <img
                     src="/marketing/brizu/sobre-estetica.webp"
-                    className="rounded-2xl w-full aspect-[3/4] object-cover border border-white/5"
+                    className="revela rounded-2xl w-full aspect-[3/4] object-cover border border-white/5"
                     alt="Esteticista fazendo limpeza de pele em uma cliente"
                     loading="lazy"
                     width={800}
@@ -114,7 +114,7 @@ function AboutPage() {
                   />
                   <img
                     src="/marketing/brizu/sobre-unhas.webp"
-                    className="rounded-2xl w-full aspect-square object-cover border border-white/5"
+                    className="revela rounded-2xl w-full aspect-square object-cover border border-white/5"
                     alt="Manicure pintando as unhas de uma cliente em tom coral"
                     loading="lazy"
                     width={800}
@@ -124,7 +124,7 @@ function AboutPage() {
                 <div className="space-y-4 pt-8">
                   <img
                     src="/marketing/brizu/massagem.webp"
-                    className="rounded-2xl w-full aspect-square object-cover border border-white/5"
+                    className="revela rounded-2xl w-full aspect-square object-cover border border-white/5"
                     alt="Massagista fazendo massagem com pedras quentes em uma cliente"
                     loading="lazy"
                     width={600}
@@ -132,7 +132,7 @@ function AboutPage() {
                   />
                   <img
                     src="/marketing/brizu/sobre-salao.webp"
-                    className="rounded-2xl w-full aspect-[3/4] object-cover border border-white/5"
+                    className="revela rounded-2xl w-full aspect-[3/4] object-cover border border-white/5"
                     alt="Cabeleireira finalizando o cabelo cacheado de uma cliente"
                     loading="lazy"
                     width={800}
@@ -182,7 +182,7 @@ function AboutCard({
   desc: string;
 }) {
   return (
-    <Card className="rounded-[2rem] border-border bg-surface/50 p-8 group hover:border-gold/30 transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-500">
+    <Card className="revela rounded-[2rem] border-border bg-surface/50 p-8 group hover:border-gold/30 transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-500">
       <div className="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-gold/10 text-gold-ink group-hover:scale-110 transition-transform">
         <Icon className="h-6 w-6" />
       </div>

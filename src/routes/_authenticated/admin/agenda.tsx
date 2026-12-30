@@ -1294,7 +1294,9 @@ function AgendaPage() {
         mostrarPagamento
         onUpdate={async (id, status) => {
           const resposta = await updateStatus(id, status);
-          if (mountedRef.current && resposta !== SEM_RESPOSTA) setSelectedAppointmentId(null);
+          // sem resposta do servidor, o detalhe fica aberto para conferir
+          if (resposta === SEM_RESPOSTA) return;
+          if (mountedRef.current) setSelectedAppointmentId(null);
         }}
         onFaltaDesfeita={
           gerencia

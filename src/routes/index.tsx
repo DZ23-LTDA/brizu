@@ -268,7 +268,7 @@ function Hero() {
         height={893}
         alt="Cliente sorrindo na cadeira do barbeiro e cliente rindo enquanto finaliza o cabelo, num estúdio de beleza iluminado"
         fetchPriority="high"
-        className="foto-viva absolute inset-0 -z-20 h-full w-full object-cover"
+        className="absolute inset-0 -z-20 h-full w-full object-cover"
       />
       <div
         aria-hidden="true"

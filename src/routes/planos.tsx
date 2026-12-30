@@ -287,7 +287,7 @@ function PlansPage() {
         <section className="py-24 bg-surface/30">
           <div className="container mx-auto px-4 max-w-6xl">
             <div className="text-center mb-16">
-              <h2 className="titulo-secao mb-4">Compare os planos</h2>
+              <h2 className="titulo-secao revela-titulo mb-4">Compare os planos</h2>
               <p className="mx-auto max-w-2xl text-muted-foreground">
                 Todos os planos pagos têm as mesmas funções. Muda só quantos profissionais cabem na
                 agenda.
@@ -350,7 +350,7 @@ function PlansPage() {
             <div className="max-w-5xl mx-auto bg-surface rounded-[32px] p-8 md:p-16 border border-border shadow-xl">
               <div className="grid lg:grid-cols-2 gap-16 items-center">
                 <div>
-                  <h2 className="titulo-secao mb-6">
+                  <h2 className="titulo-secao revela-titulo mb-6">
                     Quanto a falta sem aviso <br className="hidden md:block" />
                     custa para você?
                   </h2>
@@ -443,7 +443,9 @@ function PlansPage() {
         <section className="py-24 bg-background">
           <div className="container mx-auto px-4 max-w-3xl">
             <div className="text-center mb-16">
-              <h2 className="titulo-secao mb-4 text-foreground">Tudo o que você precisa saber</h2>
+              <h2 className="titulo-secao revela-titulo mb-4 text-foreground">
+                Tudo o que você precisa saber
+              </h2>
               <p className="mx-auto max-w-2xl text-muted-foreground">
                 Transparência total sobre cobrança e funcionamento.
               </p>

@@ -50,7 +50,7 @@ export function TituloDaSecao({
   children: string;
 }) {
   return (
-    <h2 id={id} className="titulo-bloco flex items-center gap-2">
+    <h2 id={id} className="titulo-bloco revela-titulo flex items-center gap-2">
       <Icone className="h-5 w-5 shrink-0 text-gold-ink" aria-hidden="true" /> {children}
     </h2>
   );
