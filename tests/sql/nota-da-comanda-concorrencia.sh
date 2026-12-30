@@ -3,7 +3,7 @@
 # uma nota só; duas rotinas ao mesmo tempo nunca levam a mesma nota; a resposta atrasada de uma rotina não vale depois que
 # outra pegou a nota; e a fila maior que a vez da rotina só atrasa, sem perder nem repetir. O mesmo no cancelamento
 # (20261124003604), com os papéis perguntados como o servidor pergunta, em conexão nova. E a marca "resolvi fora do Brizu"
-# (20261124003606) contra o pedido e a rotina, nos dois sentidos.
+# (20261124003606) contra o pedido e a rotina, nos dois sentidos; e a limpeza das chaves (20261124003607) contra o cancelamento.
 # O que fica de fora: se o emissor recebe o mesmo id duas vezes, quem evita a segunda nota é ele.
 # Rodar: sh tests/sql/nota-da-comanda-concorrencia.sh   (apaga os dados no fim)
 set -eu
@@ -386,6 +386,22 @@ $DB -q -c "update private.brizu_notas set ambiente = 'producao' where comanda_id
 segurar "" "UPDATE private.brizu_notas SET estado = 'enviando', mudou_em = now() WHERE comanda_id = '$C13'" instrucao
 no_meio "" "$(marcar "$C13");" "a rotina antes da marca"
 espera "$RA:$R:$(marcas_de "$C13")" "ok:nota_no_emissor:0" "a rotina antes da marca"
+encerra
+
+# 14) a limpeza das chaves (20261124003607) não espera nem leva a chave da nota que está ganhando um cancelamento
+C14=$(vende 1)
+$DB -q -c "$(pedir "$C14")" >/dev/null
+$DB -q -c "update private.brizu_notas set estado = 'emitida', emitida_em = now(), id_no_emissor = gen_random_uuid(), chave_cifrada = 'enc1:da-nota' where comanda_id = '$C14'"
+NOTA=$(nota_de "$C14")
+LIMPAR="SELECT public.brizu_notas_presas()->>'quantas'"
+chave_de() { $DB -c "select coalesce(chave_cifrada, 'nenhuma') from private.brizu_notas where id = '$NOTA'"; }
+segurar "" "$(cancelar "'$DONO'")"
+no_meio "" "$LIMPAR;" "a limpeza durante o cancelamento" na-hora
+espera "$RA:$(chave_de)" "ok:enc1:da-nota" "a limpeza durante o cancelamento"
+$DB -q -c "$LIMPAR" >/dev/null
+espera "$(chave_de)" "enc1:da-nota" "a limpeza depois do pedido"
+$DB -q -c "update private.brizu_nota_cancelamentos set estado = 'recusada' where nota_id = '$NOTA'; $LIMPAR" >/dev/null
+espera "$(chave_de)" "nenhuma" "a limpeza da nota encerrada"
 encerra
 
 # o "ok" sai no limpar, depois de conferida a limpeza

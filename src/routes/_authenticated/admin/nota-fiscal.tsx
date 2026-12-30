@@ -351,7 +351,7 @@ function Configuracao({ shopId, fuso, emissor, chaveDaConsulta }: PropsDaConfigu
         aberto={removendo}
         onFechar={() => setRemovendo(false)}
         titulo="Remover a chave do emissor?"
-        descricao="O estabelecimento deixa de poder pedir nota pelo Brizu. A chave continua valendo no emissor: se ela vazou, cancele lá também."
+        descricao="O estabelecimento deixa de poder pedir nota pelo Brizu. A nota que ainda espera resposta, arquivo ou cancelamento usa a chave até terminar, e depois o Brizu a apaga. A chave continua valendo no emissor: se ela vazou, cancele lá também."
         rotuloConfirmar="Remover chave"
         onConfirmar={confirmarRemocao}
       />

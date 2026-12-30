@@ -4363,7 +4363,8 @@ estar no ambiente de testes do emissor.
   a ela (`src/lib/fiscal/confirmacao-extra.server.ts`): recusa tudo isso, mesmo com `MOTOR_FISCAL_URL`, e a tela mostra o mesmo
   "ainda não está disponível". Ligar é uma entrega à parte.
 - **Cofre:** usa a mesma chave mestra das outras credenciais (`QUEST_TOKEN_ENCRYPTION_KEY`, no Vault). Trocá-la sem recifrar
-  invalida as chaves cadastradas: a tela passa a pedir que a chave seja cadastrada de novo.
+  invalida as chaves cadastradas: a tela passa a pedir que a chave seja cadastrada de novo. Vale também para as que estão nas notas
+  em aberto (`private.brizu_notas.chave_cifrada`, item 1.299): sem recifrar, só a chave cadastrada de novo, do mesmo CNPJ, as atende.
 - **Depois da migração:** o passo 168 do `pos-voo-migracoes.sql` responde `ok`. Regere a ACL do corte (Etapa 4): entram seis
   funções, só para `service_role`.
 - **Não abrir a emissão de verdade** antes da 003453 (o suporte que entra como a dona), do contador e da homologação.
@@ -4395,11 +4396,7 @@ tela diz isso. Quem não cadastrou emissor não vê nada novo na comanda.
   `select count(*), now() - min(proxima_em) as espera from private.brizu_notas where estado = 'na_fila' and proxima_em <= now();`
   Com espera acima de 15 minutos, passe para 10, e depois para 20, que é o teto do banco. Antes de cada aumento, confira o limite
   de pedidos do emissor. Acima de 20 é preciso migração.
-- **BLOQUEIA a emissão de verdade: trocar de CNPJ, ou remover a chave, com nota em aberto.** A nota não guarda a chave com que saiu.
-  Se o estabelecimento muda de CNPJ e cadastra a chave nova, a nota do CNPJ antigo que estava em conferência não é mais conferida,
-  e o XML e o PDF que faltavam não são mais baixados. A nota não sai em dobro, mas a comanda fica presa e o arquivo se perde no
-  Brizu. Antes de ligar, decida: guardar a chave antiga até a última nota dela terminar, ou outra saída. Para ver os casos:
-  `select n.shop_id, n.id, n.estado from private.brizu_notas n left join private.brizu_nota_arquivos a on a.nota_id = n.id left join private.brizu_emissor_da_loja e on e.shop_id = n.shop_id and e.emissor = n.emissor and e.ambiente = n.ambiente and e.cnpj_conferido = n.cnpj_prestador where e.shop_id is null and (n.estado in ('enviando', 'conferindo') or (n.estado in ('na_fila', 'falta_configurar') and n.id_no_emissor is not null) or (a.nota_id is not null and (a.xml is null or a.pdf is null)) or exists (select 1 from private.brizu_nota_cancelamentos k where k.nota_id = n.id and k.estado in ('pedido', 'conferindo', 'sem_definicao')));`
+- **Trocar de CNPJ ou remover a chave com nota em aberto:** resolvido pela 003607 (item 1.299). As duas sobem juntas.
 - **Aviso do emissor:** ao passar no teste, a chave cadastra sozinha o endereço `/api/public/nota-avisada/<referência>`. Se o
   estabelecimento já usa o aviso com outro sistema, o Brizu não mexe, e a nota é conferida só pela rotina.
 - **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003601-desfaz-nota-da-comanda.sql`. Leia o cabeçalho: as notas
@@ -4487,6 +4484,28 @@ valor, linha nem total. Nada aqui emite nota, e a comanda com devolução contin
 - **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003606-desfaz-notas-do-mes.sql`, antes de
   desfazer a 003605 ou a 003598. O arquivo para, sem mudar nada, se houver comanda marcada como resolvida fora: sem a marca, ela emitiria em dobro. O dia
   do contador e o registro das marcas desfeitas se perdem. Depois, gere a ACL do corte de novo a partir do banco.
+
+### 1.299 A nota guarda a chave com que saiu (migração 003607, R66)
+
+Trocar de CNPJ, ou remover a chave, com nota em aberto deixava essa nota sem conferência, prendia a comanda e perdia o XML e o PDF
+que faltavam. Agora a chave fica na nota, cifrada, desde o envio, e é com ela que a rotina confere, baixa e cancela.
+
+- **Ordem:** a 003604 e a 003605 antes (a migração para com mensagem se faltarem); depois a 003607; depois o app. O app de antes
+  funciona com o banco novo.
+- **Por quanto tempo a chave fica:** até não haver resposta, arquivo ou cancelamento pendente. A rotina de cada minuto a apaga,
+  mesmo com o motor desligado. Quem remove a chave é avisado disso na tela.
+- **A chave de hoje como segunda opção:** só a do mesmo CNPJ, e só quando o emissor recusa a da nota (401). Fora disso, repetir o
+  pedido com outra chave poderia fazer uma segunda nota.
+- **O que continua sem saída pelo app:** a chave da nota foi cancelada no emissor, e não há outra do mesmo CNPJ cadastrada. Ninguém
+  sabe se a nota saiu, então a comanda não aceita outra, e a dona recebe o e-mail de nota sem resposta. Cadastrar de novo uma chave
+  daquele CNPJ resolve. Para ver as notas em aberto de CNPJ que já não é o da chave cadastrada:
+  `select n.shop_id, n.id, n.estado, n.motivo from private.brizu_notas n where n.chave_cifrada is not null and private.brizu_nota_em_aberto(n.id) and not exists (select 1 from private.brizu_emissor_da_loja e where e.shop_id = n.shop_id and e.emissor = n.emissor and e.ambiente = n.ambiente and e.cnpj_conferido = n.cnpj_prestador);`
+  É consulta de acompanhamento: linha aqui não é erro. A nota em `falta_configurar` que o emissor nunca viu não aparece, de
+  propósito: ela não saiu, e o próximo pedido da comanda a substitui (`tests/sql/nota-da-comanda.sql`, caso do CNPJ que mudou, e
+  `tests/sql/chave-na-nota.sql`, nota 8). O parecer do Codex de 30/12/2026 que pedia para incluí-la na consulta antiga era falso-positivo.
+- **Depois da migração:** o passo 299 do `pos-voo-migracoes.sql` responde `ok`. Nada muda na lista de permissões do corte.
+- **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003607-desfaz-chave-na-nota.sql`, antes de desfazer a 003606, a
+  003605, a 003604 ou a 003601. O arquivo para, sem mudar nada, se houver nota em aberto que só a chave dela atende.
 
 ## Etapa 2 — Abrir a janela
 

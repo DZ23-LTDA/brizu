@@ -59,14 +59,23 @@ const PEDIDO = {
 type Resposta = { status?: number; corpo?: unknown; cabecalhos?: Record<string, string> } | Error;
 const pedidos: Array<{ metodo: string; caminho: string; corpo: Record<string, unknown> | null }> =
   [];
-/** o motor falso: por método e caminho; lista = uma resposta por vez */
-function motor(respostas: Record<string, Resposta | Resposta[]>) {
+/** com que chave cada pedido foi feito */
+const chaves: string[] = [];
+/** o motor falso: por método e caminho; lista = uma resposta por vez; função = conforme a chave */
+function motor(respostas: Record<string, Resposta | Resposta[] | ((chave: string) => Resposta)>) {
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
     const caminho = new URL(url).pathname;
     const metodo = init.method ?? "GET";
     pedidos.push({ metodo, caminho, corpo: init.body ? JSON.parse(String(init.body)) : null });
     const achado = respostas[`${metodo} ${caminho}`];
-    const r = Array.isArray(achado) ? achado.shift() : achado;
+    const chave = String(new Headers(init.headers).get("x-api-key"));
+    chaves.push(chave);
+    const r =
+      typeof achado === "function"
+        ? achado(chave)
+        : Array.isArray(achado)
+          ? achado.shift()
+          : achado;
     if (!r) throw new Error(`caminho inesperado ${metodo} ${caminho}`);
     if (r instanceof Error) throw r;
     const corpo = typeof r.corpo === "string" ? r.corpo : JSON.stringify(r.corpo ?? {});
@@ -77,6 +86,7 @@ const emitir = (p: Partial<typeof PEDIDO> = {}) => emitirNoMotor(MOTOR, CHAVE, {
 
 beforeEach(() => {
   pedidos.length = 0;
+  chaves.length = 0;
   m.registro = [];
   m.presa.mockReset().mockResolvedValue(true);
   m.rpc.mockReset().mockResolvedValue({ data: null, error: null });
@@ -263,6 +273,79 @@ describe("a rotina", () => {
     await rodarNotasFiscais();
     expect(pedidos).toEqual([]);
     expect(resultados()[0]).toMatchObject({ _resposta: "repetir" });
+  });
+
+  describe("a chave da nota e a de hoje, do mesmo CNPJ", () => {
+    const HOJE = "onb_teste_hoje";
+    const comAsDuas = async () => ({
+      ...(await linha()),
+      chave_atual: await fecharChave({ loja: LOJA, ...DO_BRIZU }, HOJE),
+    });
+
+    it("a da nota responde: a de hoje não é usada, nem quando fica a dúvida", async () => {
+      for (const resposta of [
+        { corpo: { status: "authorized", invoice_id: NO_EMISSOR } },
+        { status: 500 },
+        { status: 403 },
+        new Error("rede"),
+      ]) {
+        chaves.length = 0;
+        motor({ [`POST ${ENVIO}`]: resposta });
+        banco([await comAsDuas()]);
+        await rodarNotasFiscais();
+        expect(chaves).toEqual([CHAVE]);
+      }
+    });
+
+    it("o emissor recusou a da nota: vale o que ele diz à de hoje", async () => {
+      motor({
+        [`POST ${ENVIO}`]: (chave) =>
+          chave === HOJE
+            ? { corpo: { status: "authorized", invoice_id: NO_EMISSOR } }
+            : { status: 401 },
+      });
+      banco([await comAsDuas()]);
+      await rodarNotasFiscais();
+      expect(chaves).toEqual([CHAVE, HOJE]);
+      expect(resultados()).toEqual([expect.objectContaining({ _resposta: "emitida" })]);
+    });
+
+    it("sem a de hoje, a recusa é a resposta", async () => {
+      motor({ [`POST ${ENVIO}`]: { status: 401 } });
+      banco([{ ...(await linha()), chave_atual: null }]);
+      await rodarNotasFiscais();
+      expect(chaves).toEqual([CHAVE]);
+      expect(resultados()[0]).toMatchObject({ _motivo: "chave_recusada" });
+    });
+
+    it("arquivo que a da nota não traz vem pela de hoje", async () => {
+      motor({
+        [`GET ${CONSULTA}`]: (chave) =>
+          chave === HOJE
+            ? { corpo: { xml_autorizado: "<NFSe><nNFSe>9</nNFSe></NFSe>" } }
+            : { status: 401 },
+      });
+      const nota = { ...(await comAsDuas()), id_no_emissor: NO_EMISSOR };
+      m.rpc.mockImplementation(async (nome: string) => ({
+        data: nome === "brizu_notas_a_baixar" ? [{ ...nota, falta_xml: true }] : null,
+        error: null,
+      }));
+      await rodarNotasFiscais();
+      expect(m.rpc.mock.calls.find(([n]) => n === "brizu_nota_guardar")?.[1]).toMatchObject({
+        _numero: "9",
+      });
+    });
+
+    it("arquivo cuja chave não abre: acusa, sem ficar em silêncio", async () => {
+      motor({});
+      const nota = { ...(await linha(NOTA, REFERENCIA)), id_no_emissor: NO_EMISSOR };
+      m.rpc.mockImplementation(async (nome: string) => ({
+        data: nome === "brizu_notas_a_baixar" ? [{ ...nota, falta_xml: true }] : null,
+        error: null,
+      }));
+      expect((await rodarNotasFiscais()).falhas).toBe(1);
+      expect(chaves).toEqual([]);
+    });
   });
 
   it("XML e PDF: guardados, nada a acusar; o banco não gravou, acusa", async () => {

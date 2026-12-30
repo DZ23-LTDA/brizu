@@ -415,6 +415,8 @@ const USUARIO = new Map([
   ["tests/sql/preciso-emitir-nota.sql", "supabase_admin"],
   // notas-do-mes: os grupos somam as comandas do mês, a marca impede nota em dobro e o arquivo do contador não muda de total (20261124003606, R66)
   ["tests/sql/notas-do-mes.sql", "supabase_admin"],
+  // chave-na-nota: trocar de CNPJ ou remover a chave não deixa nota em aberto para trás nem prende a comanda (20261124003607, R66)
+  ["tests/sql/chave-na-nota.sql", "supabase_admin"],
   // cnpj-valido-no-banco: CNPJ torto não entra nem direto pela API, e o antigo não trava outra edição (20261124003602, R66)
   ["tests/sql/cnpj-valido-no-banco.sql", "supabase_admin"],
   // convite-de-posse: conta sem e-mail provado e loja já reivindicada não resgatam, e revogar não a reabre
