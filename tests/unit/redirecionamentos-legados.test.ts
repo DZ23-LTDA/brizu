@@ -48,14 +48,15 @@ describe("redirecionamentos legados do marketplace (tabela única)", () => {
     expect(r.options.statusCode).toBe(301);
   });
 
-  it("/esteticas e /saloes vão para /sou-cliente com o status padrão do router (307, não 301)", () => {
+  it("/esteticas e /saloes vão para /sou-cliente com 301 (permanente, verticais movidas em definitivo)", () => {
     const esteticas = ver(REDIRECIONAMENTOS_LEGADOS.esteticas());
     const saloes = ver(REDIRECIONAMENTOS_LEGADOS.saloes());
     expect(esteticas.options.to).toBe("/sou-cliente");
-    expect(esteticas.options.statusCode).toBe(307);
+    expect(esteticas.options.statusCode).toBe(301);
     expect(esteticas.options.replace).toBe(true);
     expect(saloes.options.to).toBe("/sou-cliente");
-    expect(saloes.options.statusCode).toBe(307);
+    expect(saloes.options.statusCode).toBe(301);
+    expect(saloes.options.replace).toBe(true);
   });
 
   it.each([
