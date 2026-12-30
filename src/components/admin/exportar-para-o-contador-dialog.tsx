@@ -206,7 +206,7 @@ export function ExportarParaOContadorDialog({ shopId, fuso }: { shopId: string; 
 
         <p className="text-sm text-muted-foreground">
           {doRamo(
-            "Nome, telefone e e-mail de cliente não vão: só o código do atendimento ou da comanda. A descrição das despesas vai como foi escrita. A comissão tem duas colunas próprias — lançada (competência) e paga (despesa realizada) — e nenhuma entra nas saídas, para o contador não contar a mesma comissão duas vezes.",
+            "Nome, telefone e e-mail de cliente não vão: só o código do atendimento ou da comanda. A descrição das despesas vai como foi escrita. A comissão tem duas colunas próprias — lançada (competência) e paga (despesa realizada) — e nenhuma entra nas saídas, para o contador não contar a mesma comissão duas vezes. A comissão paga é a despesa reconhecida, não o dinheiro desembolsado (um adiantamento pode reduzir o desembolso); somada às saídas, ela fecha com as despesas do Financeiro.",
           )}
         </p>
 

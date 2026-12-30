@@ -58,21 +58,24 @@ const Resposta = z
       despesas_centavos: z.number().int(),
       devolucoes_centavos: z.number().int(),
       comissoes_centavos: z.number().int(),
-      /** soma dos líquidos de comissoes_pagas: o que saiu do caixa em comissão no período */
+      /** soma da despesa reconhecida (bruto − devolvido) das comissões pagas no período */
       comissoes_pagas_centavos: z.number().int(),
     }),
   })
   .refine(({ lancamentos, comissoes, comissoes_pagas, totais }) => {
     const de = (...tipos: string[]) => soma(lancamentos.filter((l) => tipos.includes(l.tipo)));
     const liquidoPago = comissoes_pagas.reduce((total, c) => total + c.liquido, 0);
-    // por linha: a despesa reconhecida é exatamente bruto − devolvido (003559). O desconto de adiantamento é
-    // tesouraria e não entra nela, então o líquido não depende dele; conferimos essa relação exata.
+    // sanidade de linha, sem travar o arquivo inteiro: a relação exata (líquido = bruto − devolvido) é do
+    // servidor (003559 + passo 291 do pós-voo). Uma linha divergente — lançamento editado, devolução lançada
+    // depois do pagamento, dado legado — não deve bloquear a exportação do período inteiro; aqui só conferimos
+    // limites (não negativos, devolvido e líquido dentro do bruto).
     const pagasCoerentes = comissoes_pagas.every(
       (c) =>
         c.bruto >= 0 &&
         c.devolvido >= 0 &&
+        c.liquido >= 0 &&
         c.devolvido <= c.bruto &&
-        c.liquido === c.bruto - c.devolvido,
+        c.liquido <= c.bruto,
     );
     return (
       de("receita") === totais.receitas_centavos &&

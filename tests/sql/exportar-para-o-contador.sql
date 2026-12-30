@@ -157,8 +157,8 @@ BEGIN
   v_res := pg_temp.exporta(v_socia, v_loja, '2026-11-01', '2026-11-30');
   IF v_res ? 'erro' THEN RAISE EXCEPTION 'a sócia devia exportar: %', v_res; END IF;
   v_livro := pg_temp.como(v_dona, format('SELECT public.brizu_relatorio_da_loja(%L, %L, %L) -> ''livro''', v_loja, '2026-11-01', '2026-11-30'));
-  -- a comissão paga virou despesa no relatório interno (003555: despesas 59050); o arquivo do
-  -- contador a separa (ela vai só na lista de comissões, 5050), senão o contador a somaria duas vezes
+  -- a comissão paga virou despesa no relatório interno (003555: despesas 67550); o arquivo do
+  -- contador a separa (competência em comissões 5050, despesa realizada em comissões pagas 12550), sem somar em dobro
   IF v_livro IS DISTINCT FROM '{"receitas_centavos": 160000, "despesas_centavos": 67550, "devolucoes_centavos": 5000}'::jsonb
      OR (v_res -> 'totais') - ARRAY['comissoes_centavos', 'comissoes_pagas_centavos'] IS DISTINCT FROM '{"receitas_centavos": 160000, "despesas_centavos": 55000, "devolucoes_centavos": 5000}'::jsonb THEN
     RAISE EXCEPTION 'o contador devia separar as comissões pagas das despesas: relatorio=% x exportar=%', v_livro, v_res -> 'totais';
@@ -193,7 +193,7 @@ BEGIN
   END IF;
 
   -- comissões pagas: as duas despesas de pagamento viraram seção própria, pela data do pagamento,
-  -- com bruto/devolvido/líquido; o líquido (= o que saiu do caixa) soma 10050. Nenhuma some do arquivo,
+  -- com bruto/devolvido/líquido; o líquido (a despesa reconhecida = bruto − devolvido) soma 12550. Nenhuma some do arquivo,
   -- nenhuma entra nas despesas comuns (a soma de 'despesa' acima segue 50000).
   IF jsonb_array_length(v_res -> 'comissoes_pagas') <> 2
      OR (v_res -> 'totais' ->> 'comissoes_pagas_centavos')::bigint IS DISTINCT FROM 12550
