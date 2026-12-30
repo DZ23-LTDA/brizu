@@ -32,15 +32,23 @@ function posicao(caminho: string) {
 
 const dentroDaConta = (caminho: string) => caminho === "/app" || caminho.startsWith("/app/");
 
+/** O que o roteador informa de cada lado; `__TSR_index` é a posição no histórico. */
+type Local = { pathname: string; state?: { __TSR_index?: number } };
+
+/** Voltar (botão ou gesto do aparelho) é sempre "tras", seja qual for a aba de destino. */
+const voltouNoHistorico = (de: Local, para: Local) =>
+  (para.state?.__TSR_index ?? Infinity) < (de.state?.__TSR_index ?? -Infinity);
+
 /** `false` = troca sem animação: fora da conta, mesma tela ou pedido de menos movimento. */
 export function tiposDaTransicao(
-  de: string | undefined,
-  para: string,
+  de: Local | undefined,
+  para: Local,
 ): Array<"frente" | "tras"> | false {
   if (de === undefined) return false;
-  const origem = semBarraFinal(de);
-  const destino = semBarraFinal(para);
+  const origem = semBarraFinal(de.pathname);
+  const destino = semBarraFinal(para.pathname);
   if (origem === destino || !dentroDaConta(origem) || !dentroDaConta(destino)) return false;
   if (window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches) return false;
-  return [posicao(destino) < posicao(origem) ? "tras" : "frente"];
+  const tras = voltouNoHistorico(de, para) || posicao(destino) < posicao(origem);
+  return [tras ? "tras" : "frente"];
 }

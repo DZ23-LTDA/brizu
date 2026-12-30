@@ -33,8 +33,7 @@ export const getRouter = () => {
     scrollRestoration: true,
     // Só a conta do cliente anima a troca de tela; nas demais a função devolve false.
     defaultViewTransition: temTiposDeTransicao() && {
-      types: ({ fromLocation, toLocation }) =>
-        tiposDaTransicao(fromLocation?.pathname, toLocation.pathname),
+      types: ({ fromLocation, toLocation }) => tiposDaTransicao(fromLocation, toLocation),
     },
     defaultPreload: "intent",
     // Reaproveita o resultado do preload por 30s em vez de refazer tudo no clique.
