@@ -559,3 +559,48 @@ describe("Agenda: a tabela única das ações por situação", () => {
     expect(mocks.status.mock.calls[0]![0].data).not.toHaveProperty("devolver");
   });
 });
+
+describe("Agenda: confirmar na hora e carregamento", () => {
+  it("o cartão muda antes da resposta do servidor", async () => {
+    AGENDAMENTO.status = "pending";
+    mocks.status.mockReturnValue(new Promise(() => {}));
+    const cartao = await abrirQuadro();
+    fireEvent.click(within(cartao).getByText("Confirmar", { selector: "button" }));
+    expect(await screen.findByText("Chegou", { selector: "button" })).toBeTruthy();
+    expect(screen.queryByText("Confirmar", { selector: "button" })).toBeNull();
+    expect(mocks.toastOk).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["sem rede", () => Promise.reject(new Error("rede"))],
+    ["recusado", () => Promise.resolve({ ok: false, code: "INVALID_STATE" })],
+  ])("%s: volta a Confirmar e avisa", async (_caso, resposta) => {
+    AGENDAMENTO.status = "pending";
+    mocks.status.mockImplementation(resposta);
+    const cartao = await abrirQuadro();
+    fireEvent.click(within(cartao).getByText("Confirmar", { selector: "button" }));
+    await waitFor(() => expect(mocks.toastErro).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText("Confirmar", { selector: "button" })).toBeTruthy();
+    expect(screen.queryByText("Chegou", { selector: "button" })).toBeNull();
+  });
+
+  it("sem rede no detalhe: ele fica aberto, ainda com Confirmar", async () => {
+    AGENDAMENTO.status = "pending";
+    mocks.status.mockRejectedValue(new Error("rede"));
+    const detalhe = await abrirDetalhe();
+    fireEvent.click(within(detalhe).getByText("Confirmar", { selector: "button" }));
+    await waitFor(() => expect(mocks.toastErro).toHaveBeenCalledTimes(1));
+    expect(await within(detalhe).findByText("Confirmar", { selector: "button" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Detalhes do atendimento" })).toBeTruthy();
+  });
+
+  it("carregando mostra o esqueleto, anunciado por um status", async () => {
+    AGENDAMENTO.status = "pending";
+    const Tela = mocks.componente!;
+    render(<Tela />);
+    expect(screen.getByRole("status", { name: "Carregando a agenda" })).toBeTruthy();
+    expect(screen.getByTestId("esqueleto-da-agenda-dia")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "abrir Ana" })).toBeTruthy();
+    expect(screen.queryByRole("status", { name: "Carregando a agenda" })).toBeNull();
+  });
+});

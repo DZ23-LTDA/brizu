@@ -27,6 +27,7 @@ import {
   type RespostaMover,
   type VistoNaTela,
 } from "@/lib/agenda-acoes";
+import { EsqueletoDaAgenda } from "@/components/agenda/esqueleto-da-agenda";
 import {
   ConfirmarConflitoGoogle,
   type MotivoDoAviso,
@@ -41,7 +42,6 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Loader2,
   MoreHorizontal,
   Plus,
 } from "lucide-react";
@@ -282,6 +282,9 @@ const SEM_EXPEDIENTE: Array<{
 const KANBAN_COLUMNS: { status: UiAppointmentStatus; label: string }[] = (
   ["pending", "confirmed", "arrived", "completed", "no_show", "canceled"] as const
 ).map((status) => ({ status, label: getStatusDef(status).label }));
+
+/** A gravação não respondeu: não se sabe o que valeu, então o detalhe fica aberto. */
+const SEM_RESPOSTA: RespostaDoCancelamento = { ok: false };
 
 function AgendaPage() {
   const doRamo = useTextoDoRamo();
@@ -1027,16 +1030,47 @@ function AgendaPage() {
         logger.warn("policy preview failed", e);
       }
     }
-    const result = await statusFn({
-      data: {
-        shopId: lojaDaAcao,
-        appointmentId: id,
-        status,
-        ...(devolucao ? { devolver: devolucao } : {}),
-        ...(adiantar ? { adiantar } : {}),
-      },
-    });
+    // confirmar é reversível e não mexe em dinheiro: o cartão muda na hora
+    const antes = status === "confirmed" ? apt?.status : undefined;
+    // só troca se o cartão ainda estiver como foi deixado: uma releitura pode ter trazido outra coisa
+    const pintar = (de: AppointmentStatus, para: AppointmentStatus) =>
+      setLinhasLidas((lidas) =>
+        lidas.loja === lojaDaAcao
+          ? {
+              ...lidas,
+              rows: lidas.rows.map((r) =>
+                r.id === id && r.status === de ? { ...r, status: para } : r,
+              ),
+            }
+          : lidas,
+      );
+    if (antes) pintar(antes, status);
+    let result: Awaited<ReturnType<typeof statusFn>>;
+    try {
+      result = await statusFn({
+        data: {
+          shopId: lojaDaAcao,
+          appointmentId: id,
+          status,
+          ...(devolucao ? { devolver: devolucao } : {}),
+          ...(adiantar ? { adiantar } : {}),
+        },
+      });
+    } catch (e) {
+      // com devolução, quem chama avisa que o resultado é incerto (cancelarComDevolucao)
+      if (devolucao) throw e;
+      logger.warn("[agenda] mudança de situação falhou", resumoDoErro(e));
+      if (!mountedRef.current) return SEM_RESPOSTA;
+      if (antes) pintar(status, antes);
+      toast.error("Não foi possível atualizar o atendimento. Confira a conexão.");
+      // a resposta pode ter se perdido depois de gravada: a releitura diz o que valeu
+      focoAposAcaoRef.current = id;
+      // a leitura da loja em vigor agora, que pode não ser a de quando o pedido saiu
+      void loadRef.current({ silencioso: true });
+      return SEM_RESPOSTA;
+    }
     if (!mountedRef.current) return result;
+    if (antes && !result.ok) pintar(status, antes);
     if (!result.ok && result.code === "CONFIRM_EARLY" && apt) {
       setAdiantarPara({ shopId: lojaDaAcao, appointmentId: id, inicio: apt.starts_at });
       return result;
@@ -1259,8 +1293,8 @@ function AgendaPage() {
         a={selectedAppointment}
         mostrarPagamento
         onUpdate={async (id, status) => {
-          await updateStatus(id, status);
-          if (mountedRef.current) setSelectedAppointmentId(null);
+          const resposta = await updateStatus(id, status);
+          if (mountedRef.current && resposta !== SEM_RESPOSTA) setSelectedAppointmentId(null);
         }}
         onFaltaDesfeita={
           gerencia
@@ -1611,7 +1645,7 @@ function AgendaPage() {
 
         <TabsContent value="lista" className="mt-4">
           {carregandoNoCelular ? (
-            <LoadingState />
+            <EsqueletoDaAgenda formato="lista" />
           ) : erroDaGrade ? (
             erroDaGrade
           ) : (
@@ -1633,7 +1667,7 @@ function AgendaPage() {
 
         <TabsContent value="day" className="mt-4">
           {carregandoNoCelular ? (
-            <LoadingState />
+            <EsqueletoDaAgenda formato="dia" />
           ) : erroDaGrade ? (
             erroDaGrade
           ) : (
@@ -1733,7 +1767,7 @@ function AgendaPage() {
 
         <TabsContent value="week" className="mt-4">
           {loading ? (
-            <LoadingState />
+            <EsqueletoDaAgenda formato="semana" />
           ) : erroDaGrade ? (
             erroDaGrade
           ) : celular ? (
@@ -1796,7 +1830,7 @@ function AgendaPage() {
 
         <TabsContent value="mes" className="mt-4">
           {loading || !shop ? (
-            <LoadingState />
+            <EsqueletoDaAgenda formato="mes" />
           ) : erroDaGrade ? (
             erroDaGrade
           ) : (
@@ -1814,7 +1848,7 @@ function AgendaPage() {
 
         <TabsContent value="kanban" className="mt-4">
           {loading ? (
-            <LoadingState />
+            <EsqueletoDaAgenda formato="situacao" />
           ) : erroDaGrade ? (
             erroDaGrade
           ) : (
@@ -1921,14 +1955,6 @@ function AgendaPage() {
         professionals={professionals}
         onProfessionalChange={(profId) => setBookingSlot((atual) => ({ ...atual, profId }))}
       />
-    </div>
-  );
-}
-
-function LoadingState() {
-  return (
-    <div className="flex justify-center p-12">
-      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
     </div>
   );
 }

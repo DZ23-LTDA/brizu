@@ -13,6 +13,7 @@ function Barra({ className }: { className: string }) {
 export function EsqueletoDeClientes({ rotulo }: { rotulo: string }) {
   return (
     <div role="status" aria-label={rotulo}>
+      <span className="sr-only">{rotulo}</span>
       <div aria-hidden="true" className="divide-y divide-border/60 max-md:space-y-2">
         {[0, 1, 2, 3, 4].map((i) => (
           <div
