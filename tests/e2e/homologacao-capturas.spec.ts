@@ -65,7 +65,8 @@ async function agendaNaAba(page: Page, tema: Tema, aba: string) {
   if (aba === "Dia") {
     await expect(colunaDoRafael(page)).toBeVisible({ timeout: 30_000 });
   } else {
-    await expect(page.getByRole("tabpanel").first()).toContainText(/Exemplo|\d+ agend\./, {
+    // o mês usa sr-only "N agendamentos" (WCAG 2.5.3); a semana mostra "N agend." — ambos casam
+    await expect(page.getByRole("tabpanel").first()).toContainText(/Exemplo|[1-9]\d* agend/, {
       timeout: 30_000,
     });
   }
