@@ -5,6 +5,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: { rpc: vi.fn() } })
 
 import { reciboDosDados } from "@/lib/financeiro/cupom";
 import { cupomDoRecibo, NOTA_DA_GORJETA } from "@/lib/financeiro/recibo-da-comanda";
+import { textoDoRamo } from "@/lib/loja/ramos";
 
 const DADOS = {
   estabelecimento: "Salão",
@@ -30,9 +31,14 @@ const DADOS = {
 };
 const semEspacoFixo = (t: unknown) => JSON.stringify(t).replace(/\u00a0/g, " ");
 
-function cupom(mudancas: Record<string, unknown> = {}) {
+function cupom(mudancas: Record<string, unknown> = {}, ramos: string[] = []) {
   const r = reciboDosDados({ ...DADOS, ...mudancas }, null);
-  return cupomDoRecibo({ ...r, fechamento: null, emissao: "Emitido agora" });
+  return cupomDoRecibo({
+    ...r,
+    fechamento: null,
+    emissao: "Emitido agora",
+    doRamo: textoDoRamo(ramos),
+  });
 }
 
 describe("cupom do recibo", () => {
@@ -62,5 +68,9 @@ describe("cupom do recibo", () => {
     expect(c.dados).toEqual(["Comanda #abcdef12", "Cliente: Maria", "Atendimento com Ana"]);
     expect(c.itens[0]!.descricao).toBe("Barba, pago pelo pacote Dez");
     expect(c.notas).toEqual([NOTA_DA_GORJETA]);
+  });
+
+  it("no PDF da clínica, a linha de quem foi atendido diz paciente", () => {
+    expect(cupom({ cliente: "Maria" }, ["clinica"]).dados).toContain("Paciente: Maria");
   });
 });
