@@ -13,15 +13,18 @@ DECLARE
   v_conta constant uuid := gen_random_uuid();
   v_outra_conta constant uuid := gen_random_uuid();
   v_porque constant text := 'O valor saiu errado na nota';
-  v_cenario text; v_loja uuid; v_corte uuid; v_ficha uuid; v_c uuid[]; v_n uuid[]; v_versao uuid; v_vale text; i int; n record; r record;
+  v_cenario text; v_loja uuid; v_corte uuid; v_ficha uuid; v_c uuid[]; v_n uuid[]; v_versao uuid; v_vale text; v_mesma boolean; v_troca boolean; i int; n record; r record;
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email) VALUES (v_dona, 'chave-' || v_dona || '@teste.invalid');
   SET LOCAL session_replication_role = origin;
 
-  FOREACH v_cenario IN ARRAY ARRAY['troca de CNPJ', 'chave removida', 'mesmo CNPJ, outra conta', 'chave nova da mesma conta'] LOOP
+  FOREACH v_cenario IN ARRAY ARRAY['troca de CNPJ', 'chave removida', 'chave nova sem teste', 'mesmo CNPJ, outra conta',
+                                  'chave nova da mesma conta', 'mesma conta, outro CNPJ'] LOOP
     -- a chave que atende, depois do ataque, a nota que já saiu: só a mesma conta troca
-    v_vale := CASE WHEN v_cenario = 'chave nova da mesma conta' THEN 'enc1:nova' ELSE 'enc1:velha' END;
+    v_mesma := v_cenario IN ('chave nova da mesma conta', 'mesma conta, outro CNPJ');
+    v_troca := v_cenario IN ('troca de CNPJ', 'mesma conta, outro CNPJ');
+    v_vale := CASE WHEN v_mesma THEN 'enc1:nova' ELSE 'enc1:velha' END;
     SET LOCAL session_replication_role = replica;
     INSERT INTO public.shops (owner_id, name, slug, cnpj, ramos)
     VALUES (v_dona, 'Estúdio Chave', 'prova-chave-' || gen_random_uuid(), v_cnpj, ARRAY['salao']) RETURNING id INTO v_loja;
@@ -74,13 +77,15 @@ BEGIN
         RAISE EXCEPTION 'FALHOU: a montagem não removeu a chave';
       END IF;
     ELSE
-      IF v_cenario = 'troca de CNPJ' THEN
+      IF v_troca THEN
         UPDATE public.shops SET cnpj = v_outro WHERE id = v_loja;
       END IF;
       PERFORM public.brizu_emissor_gravar(v_loja, v_dona, 'motor_brizu', 'enc1:nova', '2222', v_versao);
-      PERFORM public.brizu_emissor_testado(v_loja, v_dona, (public.brizu_emissor_ver(v_loja, v_dona)->'emissor'->>'versao')::uuid, NULL,
-                                           CASE WHEN v_cenario = 'troca de CNPJ' THEN v_outro ELSE v_cnpj END, '060101',
-                                           CASE WHEN v_cenario = 'chave nova da mesma conta' THEN v_conta ELSE v_outra_conta END);
+      IF v_cenario <> 'chave nova sem teste' THEN
+        PERFORM public.brizu_emissor_testado(v_loja, v_dona, (public.brizu_emissor_ver(v_loja, v_dona)->'emissor'->>'versao')::uuid,
+                                             NULL, CASE WHEN v_troca THEN v_outro ELSE v_cnpj END, '060101',
+                                             CASE WHEN v_mesma THEN v_conta ELSE v_outra_conta END);
+      END IF;
     END IF;
     -- a limpeza de cada minuto não leva a chave de quem ainda está em aberto, e leva a das encerradas
     PERFORM public.brizu_notas_presas();
@@ -96,7 +101,7 @@ BEGIN
     END IF;
     -- cancelar a nota já completa: só com chave da mesma conta. Sem motivo, nada é gravado além da chave
     IF public.brizu_cancelamento_pedir(v_loja, v_n[4], v_dona, NULL, NULL) IS DISTINCT FROM
-         (CASE WHEN v_cenario = 'chave nova da mesma conta' THEN 'motivo_invalido' ELSE 'falta_configurar' END) THEN
+         (CASE WHEN v_mesma THEN 'motivo_invalido' ELSE 'falta_configurar' END) THEN
       RAISE EXCEPTION 'FALHOU (%): cancelamento da nota completa', v_cenario;
     END IF;
 
@@ -124,7 +129,7 @@ BEGIN
     END IF;
     -- a que nunca saiu não vai com chave antiga
     SELECT * INTO r FROM levadas l WHERE l.id = v_n[8];
-    IF r.chave_cifrada IS DISTINCT FROM (CASE WHEN v_cenario NOT IN ('troca de CNPJ', 'chave removida') THEN 'enc1:nova' END) THEN
+    IF r.chave_cifrada IS DISTINCT FROM (CASE WHEN v_cenario IN ('mesmo CNPJ, outra conta', 'chave nova da mesma conta') THEN 'enc1:nova' END) THEN
       RAISE EXCEPTION 'FALHOU (%): a nota que nunca saiu: %', v_cenario, r;
     END IF;
 
@@ -159,6 +164,8 @@ BEGIN
     DROP TABLE levadas;
     IF v_cenario = 'chave removida' THEN
       PERFORM public.brizu_emissor_gravar(v_loja, v_dona, 'motor_brizu', 'enc1:nova', '2222', NULL);
+    END IF;
+    IF v_cenario IN ('chave removida', 'chave nova sem teste') THEN
       PERFORM public.brizu_emissor_testado(v_loja, v_dona, (public.brizu_emissor_ver(v_loja, v_dona)->'emissor'->>'versao')::uuid,
                                            NULL, v_cnpj, '060101');
     END IF;

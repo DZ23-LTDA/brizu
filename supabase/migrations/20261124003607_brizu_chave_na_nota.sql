@@ -109,16 +109,15 @@ BEGIN
    WHERE n.estado = 'falta_configurar' AND e.shop_id = n.shop_id AND e.testada_em > n.mudou_em
      AND e.motivo IS NULL AND e.emissor = n.emissor AND e.ambiente = n.ambiente
      AND e.cnpj_conferido = n.cnpj_prestador AND e.cnpj_conferido = private.brizu_cnpj_da_loja(n.shop_id);
-  -- o emissor já conhece o pedido, e a chave de hoje saiu ou é de outro CNPJ: a configuração não volta mais para esta nota.
-  -- Quem diz o que aconteceu é o emissor, com a chave que ficou nela
+  -- o emissor já conhece o pedido, e a chave de hoje saiu, não passou no teste ou é de outro CNPJ: a nota não espera por ela.
+  -- Quem diz o que aconteceu é o emissor, com a chave que ficou na nota
   UPDATE private.brizu_notas n
      SET estado = 'conferindo', motivo = NULL, detalhe = NULL, proxima_em = now(), tentativas = 0, primeira_em = now(),
          mudou_em = now()
    WHERE n.estado IN ('na_fila', 'falta_configurar', 'emissor_fora') AND n.id_no_emissor IS NOT NULL AND n.chave_cifrada IS NOT NULL
      AND NOT EXISTS (
-       SELECT 1 FROM private.brizu_emissor_da_loja e
-        WHERE e.shop_id = n.shop_id AND e.emissor = n.emissor AND e.ambiente = n.ambiente
-          AND private.brizu_cnpj_da_loja(n.shop_id) = n.cnpj_prestador);
+       SELECT 1 FROM private.brizu_emissor_pronto(n.shop_id) e
+        WHERE e.emissor = n.emissor AND e.ambiente = n.ambiente AND e.cnpj_conferido = n.cnpj_prestador);
   -- a chave saiu, está com problema ou é de outro CNPJ: a nota que ainda não foi enviada para aqui
   UPDATE private.brizu_notas n
      SET estado = 'falta_configurar', motivo = 'emissor_mudou', mudou_em = now()
@@ -243,8 +242,9 @@ BEGIN
     E'  UPDATE private.brizu_notas x SET chave_cifrada = e.chave_cifrada\n'
     || E'    FROM private.brizu_emissor_pronto(_shop_id) e\n'
     || E'   WHERE x.id = n.id AND x.chave_cifrada IS NULL\n'
-    || E'     AND e.emissor = n.emissor AND e.ambiente = n.ambiente AND e.cnpj_conferido = n.cnpj_prestador\n'
-    || E'     AND e.conta_no_emissor IS NOT DISTINCT FROM n.conta_no_emissor;\n'
+    || E'     AND e.emissor = n.emissor AND e.ambiente = n.ambiente\n'
+    || E'     AND CASE WHEN n.conta_no_emissor IS NULL THEN e.conta_no_emissor IS NULL AND e.cnpj_conferido = n.cnpj_prestador\n'
+    || E'              ELSE e.conta_no_emissor = n.conta_no_emissor END;\n'
     || E'  IF NOT FOUND AND n.chave_cifrada IS NULL THEN\n');
 END $cancelar$;
 

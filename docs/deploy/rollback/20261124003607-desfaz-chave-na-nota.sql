@@ -153,8 +153,9 @@ DECLARE
   v_regra constant text := E'  UPDATE private.brizu_notas x SET chave_cifrada = e.chave_cifrada\n'
     || E'    FROM private.brizu_emissor_pronto(_shop_id) e\n'
     || E'   WHERE x.id = n.id AND x.chave_cifrada IS NULL\n'
-    || E'     AND e.emissor = n.emissor AND e.ambiente = n.ambiente AND e.cnpj_conferido = n.cnpj_prestador\n'
-    || E'     AND e.conta_no_emissor IS NOT DISTINCT FROM n.conta_no_emissor;\n'
+    || E'     AND e.emissor = n.emissor AND e.ambiente = n.ambiente\n'
+    || E'     AND CASE WHEN n.conta_no_emissor IS NULL THEN e.conta_no_emissor IS NULL AND e.cnpj_conferido = n.cnpj_prestador\n'
+    || E'              ELSE e.conta_no_emissor = n.conta_no_emissor END;\n'
     || E'  IF NOT FOUND AND n.chave_cifrada IS NULL THEN\n';
 BEGIN
   IF position(v_regra IN v_antes) = 0 THEN

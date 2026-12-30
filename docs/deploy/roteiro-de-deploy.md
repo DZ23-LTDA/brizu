@@ -4507,7 +4507,8 @@ que faltavam. Agora a chave fica na nota, cifrada, desde o envio, e é com ela q
   daquela conta resolve. Para ver as notas em aberto que a chave de hoje
   não atende, e as que ficaram sem chave (paradas desde antes desta migração, com a chave já trocada):
   `select n.shop_id, n.id, n.estado, n.motivo, n.chave_cifrada is null as sem_chave from private.brizu_notas n where private.brizu_nota_em_aberto(n.id) and (n.chave_cifrada is null or not exists (select 1 from private.brizu_emissor_da_loja e where e.shop_id = n.shop_id and e.chave_cifrada = n.chave_cifrada));`
-  É consulta de acompanhamento: linha com `sem_chave` falso não é erro, a rotina segue com a chave da nota. A nota em `falta_configurar` que o emissor nunca viu não aparece, de
+  É consulta de acompanhamento: linha com `sem_chave` falso não é erro, a rotina segue com a chave da nota. Com `sem_chave`
+  verdadeiro, a rotina não a atende: confira a nota direto no emissor. A nota em `falta_configurar` que o emissor nunca viu não aparece, de
   propósito: ela não saiu, e o próximo pedido da comanda a substitui (`tests/sql/nota-da-comanda.sql`, caso do CNPJ que mudou, e
   `tests/sql/chave-na-nota.sql`, nota 8). O parecer do Codex de 30/12/2026 que pedia para incluí-la na consulta antiga era falso-positivo.
 - **Depois da migração:** o passo 299 do `pos-voo-migracoes.sql` responde `ok`. Regere a ACL do corte (Etapa 4): `brizu_emissor_testado` muda

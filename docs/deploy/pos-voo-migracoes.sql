@@ -2091,7 +2091,7 @@ select case
            bool_and(has_function_privilege('service_role', p.oid, 'EXECUTE')) as servidor,
            bool_or(has_function_privilege('anon', p.oid, 'EXECUTE')
                    or has_function_privilege('authenticated', p.oid, 'EXECUTE')) as api,
-           (select d.prosrc like '%e.conta_no_emissor IS NOT DISTINCT FROM n.conta_no_emissor;%IF NOT FOUND AND n.chave_cifrada IS NULL THEN%'
+           (select d.prosrc like '%ELSE e.conta_no_emissor = n.conta_no_emissor END;%IF NOT FOUND AND n.chave_cifrada IS NULL THEN%'
               from pg_proc d where d.oid = 'public.brizu_cancelamento_pedir(uuid,uuid,uuid,text,text)'::regprocedure) as pedido,
            (select d.prosrc like '%SET chave_cifrada = NULL%'
               from pg_proc d where d.oid = 'public.brizu_notas_presas()'::regprocedure) as limpeza
