@@ -66,7 +66,7 @@ BEGIN
           NULL, NULL, CASE WHEN i IN (2, 3, 4, 6) THEN gen_random_uuid() END, 0);
       END IF;
     END LOOP;
-    PERFORM public.brizu_nota_guardar(v_n[k], '<NFSe/>', encode('%PDF-1.7'::bytea, 'base64'), '7') FROM unnest(ARRAY[3, 4]) k;
+    PERFORM public.brizu_nota_guardar(v_n[u.k], '<NFSe/>', encode('%PDF-1.7'::bytea, 'base64'), '7') FROM unnest(ARRAY[3, 4]) AS u(k);
     IF public.brizu_cancelamento_pedir(v_loja, v_n[3], v_dona, 'erro', v_porque) IS DISTINCT FROM 'ok' THEN
       RAISE EXCEPTION 'FALHOU (%): a montagem não pediu o cancelamento', v_cenario;
     END IF;
@@ -87,12 +87,16 @@ BEGIN
                                              CASE WHEN v_mesma THEN v_conta ELSE v_outra_conta END);
       END IF;
     END IF;
+    -- a chave nova não é gravada em nota encerrada, nem até a limpeza passar
+    IF EXISTS (SELECT 1 FROM private.brizu_notas x WHERE x.id IN (v_n[4], v_n[5]) AND x.chave_cifrada = 'enc1:nova') THEN
+      RAISE EXCEPTION 'FALHOU (%): a chave nova foi gravada em nota encerrada', v_cenario;
+    END IF;
     -- a limpeza de cada minuto não leva a chave de quem ainda está em aberto, e leva a das encerradas
     PERFORM public.brizu_notas_presas();
-    IF (SELECT array_agg(k ORDER BY k) FROM generate_subscripts(v_n, 1) k JOIN private.brizu_notas x ON x.id = v_n[k]
+    IF (SELECT array_agg(u.k ORDER BY u.k) FROM generate_subscripts(v_n, 1) AS u(k) JOIN private.brizu_notas x ON x.id = v_n[u.k]
          WHERE x.chave_cifrada = v_vale) IS DISTINCT FROM ARRAY[1, 2, 3, 6, 7] THEN
-      RAISE EXCEPTION 'FALHOU (%): quem guarda a chave: %', v_cenario, (SELECT array_agg(k ORDER BY k) FROM generate_subscripts(v_n, 1) k
-        JOIN private.brizu_notas x ON x.id = v_n[k] WHERE x.chave_cifrada IS NOT NULL);
+      RAISE EXCEPTION 'FALHOU (%): quem guarda a chave: %', v_cenario, (SELECT array_agg(u.k ORDER BY u.k) FROM generate_subscripts(v_n, 1) AS u(k)
+        JOIN private.brizu_notas x ON x.id = v_n[u.k] WHERE x.chave_cifrada IS NOT NULL);
     END IF;
 
     -- ela não sai pela leitura da comanda

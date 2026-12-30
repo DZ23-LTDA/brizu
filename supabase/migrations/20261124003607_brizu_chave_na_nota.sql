@@ -85,7 +85,8 @@ BEGIN
   UPDATE private.brizu_notas n SET chave_cifrada = v_e.chave_cifrada, conta_no_emissor = v_e.conta_no_emissor
    WHERE n.shop_id = _shop_id AND n.emissor = v_e.emissor AND n.ambiente = v_e.ambiente AND n.chave_cifrada IS NOT NULL
      AND (n.conta_no_emissor = v_e.conta_no_emissor
-          OR (n.conta_no_emissor IS NULL AND v_e.conta_no_emissor IS NOT NULL AND n.chave_cifrada = v_e.chave_cifrada));
+          OR (n.conta_no_emissor IS NULL AND v_e.conta_no_emissor IS NOT NULL AND n.chave_cifrada = v_e.chave_cifrada))
+     AND private.brizu_nota_em_aberto(n.id);
   RETURN true;
 END;
 $$;
