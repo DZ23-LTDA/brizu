@@ -2,6 +2,7 @@
 -- As chaves guardadas nas notas se perdem. O arquivo para, sem mudar nada, se alguma nota em aberto não tem a mesma chave que o
 -- estabelecimento usa hoje, mesmo com o mesmo CNPJ: a de outra conta não a atende, e repetir o pedido com ela faria outra nota.
 -- Espere a nota terminar, ou cadastre e teste de novo uma chave da conta dela.
+-- Desfeita, volta o defeito de antes: trocar de CNPJ ou remover a chave com nota em aberto a deixa sem conferência.
 -- Regere a ACL do corte depois.
 BEGIN;
 SET LOCAL lock_timeout = '10s';
