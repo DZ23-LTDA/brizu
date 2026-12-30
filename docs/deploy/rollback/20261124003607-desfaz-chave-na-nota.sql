@@ -1,23 +1,23 @@
 -- Rollback da 20261124003607 (a chave na nota). Volte o app ANTES. Desfaça esta antes da 20261124003606, 003605, 003604 e 003601.
--- As chaves guardadas nas notas se perdem. O arquivo para, sem mudar nada, se alguma nota em aberto tem chave diferente da que o
+-- As chaves guardadas nas notas se perdem. O arquivo para, sem mudar nada, se alguma nota em aberto não tem a mesma chave que o
 -- estabelecimento usa hoje, mesmo com o mesmo CNPJ: a de outra conta não a atende, e repetir o pedido com ela faria outra nota.
 -- Espere a nota terminar, ou cadastre e teste de novo uma chave da conta dela.
 -- Regere a ACL do corte depois.
 BEGIN;
 SET LOCAL lock_timeout = '10s';
 
-LOCK TABLE private.brizu_notas IN ACCESS EXCLUSIVE MODE;
+LOCK TABLE private.brizu_emissor_da_loja, private.brizu_notas IN ACCESS EXCLUSIVE MODE;
 DO $abertas$
 DECLARE
   v_abertas bigint;
 BEGIN
   SELECT count(*) INTO v_abertas FROM private.brizu_notas n
-   WHERE n.chave_cifrada IS NOT NULL AND private.brizu_nota_em_aberto(n.id)
+   WHERE private.brizu_nota_em_aberto(n.id)
      AND NOT EXISTS (SELECT 1 FROM private.brizu_emissor_da_loja e
                       WHERE e.shop_id = n.shop_id AND e.emissor = n.emissor AND e.ambiente = n.ambiente
                         AND e.cnpj_conferido = n.cnpj_prestador AND e.chave_cifrada = n.chave_cifrada);
   IF v_abertas > 0 THEN
-    RAISE EXCEPTION 'Há % nota(s) em aberto que só a chave guardada nela(s) atende. Nada mudou', v_abertas;
+    RAISE EXCEPTION 'Há % nota(s) em aberto que a chave de hoje não atende. Nada mudou', v_abertas;
   END IF;
 END $abertas$;
 
@@ -150,10 +150,11 @@ $$;
 DO $cancelar$
 DECLARE
   v_antes text := pg_get_functiondef('public.brizu_cancelamento_pedir(uuid, uuid, uuid, text, text)'::regprocedure);
-  v_regra constant text := E'  UPDATE private.brizu_notas x SET chave_cifrada = e.chave_cifrada, conta_no_emissor = e.conta_no_emissor\n'
+  v_regra constant text := E'  UPDATE private.brizu_notas x SET chave_cifrada = e.chave_cifrada\n'
     || E'    FROM private.brizu_emissor_pronto(_shop_id) e\n'
     || E'   WHERE x.id = n.id AND x.chave_cifrada IS NULL\n'
-    || E'     AND e.emissor = n.emissor AND e.ambiente = n.ambiente AND e.cnpj_conferido = n.cnpj_prestador;\n'
+    || E'     AND e.emissor = n.emissor AND e.ambiente = n.ambiente AND e.cnpj_conferido = n.cnpj_prestador\n'
+    || E'     AND e.conta_no_emissor IS NOT DISTINCT FROM n.conta_no_emissor;\n'
     || E'  IF NOT FOUND AND n.chave_cifrada IS NULL THEN\n';
 BEGIN
   IF position(v_regra IN v_antes) = 0 THEN

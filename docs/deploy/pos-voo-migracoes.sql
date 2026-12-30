@@ -2085,13 +2085,13 @@ select case
                || ' servidor=' || coalesce(servidor::text, '-') || ' api=' || coalesce(api::text, '-'))::int::text
        end as resultado
   from (
-    select count(distinct p.proname) filter (where p.prosrc like '%n.chave_cifrada, e.chave_cifrada)%'
+    select count(distinct p.proname) filter (where p.prosrc like '%n.chave_cifrada IS NOT NULL%' and p.prosrc not like '%e.chave_cifrada%'
                                                     or p.prosrc like '%WHEN t.nova THEN e.chave_cifrada ELSE n.chave_cifrada END%'
                                                     or p.prosrc like '%(n.conta_no_emissor = v_e.conta_no_emissor%') as filas,
            bool_and(has_function_privilege('service_role', p.oid, 'EXECUTE')) as servidor,
            bool_or(has_function_privilege('anon', p.oid, 'EXECUTE')
                    or has_function_privilege('authenticated', p.oid, 'EXECUTE')) as api,
-           (select d.prosrc like '%IF NOT FOUND AND n.chave_cifrada IS NULL THEN%'
+           (select d.prosrc like '%e.conta_no_emissor IS NOT DISTINCT FROM n.conta_no_emissor;%IF NOT FOUND AND n.chave_cifrada IS NULL THEN%'
               from pg_proc d where d.oid = 'public.brizu_cancelamento_pedir(uuid,uuid,uuid,text,text)'::regprocedure) as pedido,
            (select d.prosrc like '%SET chave_cifrada = NULL%'
               from pg_proc d where d.oid = 'public.brizu_notas_presas()'::regprocedure) as limpeza

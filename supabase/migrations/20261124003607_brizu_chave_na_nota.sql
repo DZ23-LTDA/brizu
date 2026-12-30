@@ -178,13 +178,9 @@ SECURITY DEFINER
 SET search_path TO ''
 AS $$
   WITH vez AS (
-    SELECT a.nota_id, coalesce(n.chave_cifrada, e.chave_cifrada) AS chave
-      FROM private.brizu_nota_arquivos a
+    SELECT a.nota_id FROM private.brizu_nota_arquivos a
       JOIN private.brizu_notas n ON n.id = a.nota_id
-      LEFT JOIN private.brizu_emissor_da_loja e ON e.shop_id = n.shop_id AND e.emissor = n.emissor AND e.ambiente = n.ambiente
-                                               AND e.cnpj_conferido = n.cnpj_prestador
-     WHERE (a.xml IS NULL OR a.pdf IS NULL) AND a.proxima_em <= now()
-       AND coalesce(n.chave_cifrada, e.chave_cifrada) IS NOT NULL
+     WHERE (a.xml IS NULL OR a.pdf IS NULL) AND a.proxima_em <= now() AND n.chave_cifrada IS NOT NULL
      ORDER BY a.proxima_em
      LIMIT least(greatest(coalesce(_limite, 0), 0), 20)
        FOR UPDATE OF a SKIP LOCKED
@@ -193,9 +189,9 @@ AS $$
        SET tentativas = a.tentativas + 1,
            proxima_em = now() + CASE WHEN a.tentativas < 5 THEN interval '10 minutes' ELSE interval '6 hours' END
       FROM vez WHERE a.nota_id = vez.nota_id
-    RETURNING a.nota_id, a.xml IS NULL AS falta_xml, a.pdf IS NULL AS falta_pdf, vez.chave
+    RETURNING a.nota_id, a.xml IS NULL AS falta_xml, a.pdf IS NULL AS falta_pdf
   )
-  SELECT n.id, n.shop_id, n.emissor, n.ambiente, m.chave, n.id_no_emissor, m.falta_xml, m.falta_pdf
+  SELECT n.id, n.shop_id, n.emissor, n.ambiente, n.chave_cifrada, n.id_no_emissor, m.falta_xml, m.falta_pdf
     FROM minha m JOIN private.brizu_notas n ON n.id = m.nota_id;
 $$;
 
@@ -211,14 +207,10 @@ AS $$
 BEGIN
   RETURN QUERY
   WITH vez AS (
-    SELECT c.id, coalesce(n.chave_cifrada, e.chave_cifrada) AS chave
-      FROM private.brizu_nota_cancelamentos c
+    SELECT c.id FROM private.brizu_nota_cancelamentos c
       JOIN private.brizu_notas n ON n.id = c.nota_id
-      LEFT JOIN private.brizu_emissor_da_loja e ON e.shop_id = n.shop_id AND e.emissor = n.emissor AND e.ambiente = n.ambiente
-                                               AND e.cnpj_conferido = n.cnpj_prestador
      WHERE c.estado IN ('pedido', 'conferindo') AND c.proxima_em <= now() AND c.ate > now()
-       AND (c.reservada_ate IS NULL OR c.reservada_ate < now())
-       AND coalesce(n.chave_cifrada, e.chave_cifrada) IS NOT NULL
+       AND (c.reservada_ate IS NULL OR c.reservada_ate < now()) AND n.chave_cifrada IS NOT NULL
      ORDER BY c.proxima_em, c.id
      LIMIT least(greatest(coalesce(_limite, 0), 0), 20)
        FOR UPDATE OF c SKIP LOCKED
@@ -229,14 +221,15 @@ BEGIN
            tentativas = c.tentativas + 1,
            mudou_em = CASE WHEN c.estado = 'pedido' THEN now() ELSE c.mudou_em END
       FROM vez WHERE c.id = vez.id
-    RETURNING c.*, vez.chave
+    RETURNING c.*
   )
-  SELECT m.id, m.reserva, m.shop_id, n.emissor, n.ambiente, m.chave, n.id_no_emissor, m.razao, m.explicacao
+  SELECT m.id, m.reserva, m.shop_id, n.emissor, n.ambiente, n.chave_cifrada, n.id_no_emissor, m.razao, m.explicacao
     FROM minha m JOIN private.brizu_notas n ON n.id = m.nota_id;
 END;
 $$;
 
--- O pedido de cancelamento guarda a chave na nota, ou usa a que ainda está nela.
+-- O pedido de cancelamento usa a chave que ainda está na nota, ou guarda nela a de hoje, se for da mesma conta. Sem uma nem outra,
+-- responde "falta_configurar": a nota se cancela direto no emissor.
 DO $cancelar$
 DECLARE
   v_antes text := pg_get_functiondef('public.brizu_cancelamento_pedir(uuid, uuid, uuid, text, text)'::regprocedure);
@@ -247,10 +240,11 @@ BEGIN
     RAISE EXCEPTION '20261124003607: a conferência da chave não está uma única vez em public.brizu_cancelamento_pedir(). Nada mudou; acerte a âncora desta migração';
   END IF;
   EXECUTE replace(v_antes, v_regra,
-    E'  UPDATE private.brizu_notas x SET chave_cifrada = e.chave_cifrada, conta_no_emissor = e.conta_no_emissor\n'
+    E'  UPDATE private.brizu_notas x SET chave_cifrada = e.chave_cifrada\n'
     || E'    FROM private.brizu_emissor_pronto(_shop_id) e\n'
     || E'   WHERE x.id = n.id AND x.chave_cifrada IS NULL\n'
-    || E'     AND e.emissor = n.emissor AND e.ambiente = n.ambiente AND e.cnpj_conferido = n.cnpj_prestador;\n'
+    || E'     AND e.emissor = n.emissor AND e.ambiente = n.ambiente AND e.cnpj_conferido = n.cnpj_prestador\n'
+    || E'     AND e.conta_no_emissor IS NOT DISTINCT FROM n.conta_no_emissor;\n'
     || E'  IF NOT FOUND AND n.chave_cifrada IS NULL THEN\n');
 END $cancelar$;
 

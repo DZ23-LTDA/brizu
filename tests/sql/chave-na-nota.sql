@@ -90,6 +90,16 @@ BEGIN
         JOIN private.brizu_notas x ON x.id = v_n[k] WHERE x.chave_cifrada IS NOT NULL);
     END IF;
 
+    -- ela não sai pela leitura da comanda
+    IF public.brizu_nota_ver(v_loja, v_c[1], v_dona)::text LIKE '%enc1:%' THEN
+      RAISE EXCEPTION 'FALHOU (%): a leitura da comanda mostra a chave', v_cenario;
+    END IF;
+    -- cancelar a nota já completa: só com chave da mesma conta. Sem motivo, nada é gravado além da chave
+    IF public.brizu_cancelamento_pedir(v_loja, v_n[4], v_dona, NULL, NULL) IS DISTINCT FROM
+         (CASE WHEN v_cenario = 'chave nova da mesma conta' THEN 'motivo_invalido' ELSE 'falta_configurar' END) THEN
+      RAISE EXCEPTION 'FALHOU (%): cancelamento da nota completa', v_cenario;
+    END IF;
+
     -- a conferência continua, com a chave da nota
     UPDATE private.brizu_notas SET proxima_em = now(), reservada_ate = NULL, mudou_em = now() - interval '1 hour' WHERE shop_id = v_loja;
     CREATE TEMP TABLE levadas ON COMMIT DROP AS SELECT * FROM public.brizu_notas_reservar(20) x WHERE x.shop_id = v_loja;
@@ -100,10 +110,13 @@ BEGIN
       END IF;
     END LOOP;
     -- enviada e sem chave guardada (de antes da migração): a de hoje pode ser de outra conta, então não vai
-    UPDATE private.brizu_notas SET chave_cifrada = NULL, reservada_ate = NULL WHERE id = v_n[7];
-    IF EXISTS (SELECT 1 FROM public.brizu_notas_reservar(20) x WHERE x.id = v_n[7]) THEN
-      RAISE EXCEPTION 'FALHOU (%): nota enviada foi repetida com a chave de hoje', v_cenario;
+    UPDATE private.brizu_notas SET chave_cifrada = NULL, reservada_ate = NULL WHERE id IN (v_n[2], v_n[3], v_n[7]);
+    IF EXISTS (SELECT 1 FROM public.brizu_notas_reservar(20) x WHERE x.id = v_n[7])
+       OR EXISTS (SELECT 1 FROM public.brizu_notas_a_baixar(20) x WHERE x.id = v_n[2])
+       OR EXISTS (SELECT 1 FROM public.brizu_cancelamentos_reservar(20) x WHERE x.shop_id = v_loja) THEN
+      RAISE EXCEPTION 'FALHOU (%): nota enviada foi atendida com a chave de hoje', v_cenario;
     END IF;
+    UPDATE private.brizu_notas SET chave_cifrada = v_vale WHERE id IN (v_n[2], v_n[3]);
     -- a parada que o emissor já conhece também: sem isto, a comanda ficava presa
     SELECT * INTO r FROM levadas l WHERE l.id = v_n[6];
     IF r.chave_cifrada IS DISTINCT FROM v_vale THEN
@@ -163,13 +176,12 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- a chave não sai pela leitura da comanda, e a API não chega à função nova
-  IF public.brizu_nota_ver(v_loja, v_c[1], v_dona)::text LIKE '%enc1:%'
-     OR EXISTS (SELECT 1 FROM unnest(ARRAY['anon', 'authenticated']) p, unnest(ARRAY[
+  -- a API não chega à fila nem à função nova
+  IF EXISTS (SELECT 1 FROM unnest(ARRAY['anon', 'authenticated']) p, unnest(ARRAY[
           'private.brizu_nota_em_aberto(uuid)', 'public.brizu_notas_reservar(integer)', 'public.brizu_notas_a_baixar(integer)',
           'public.brizu_cancelamentos_reservar(integer)', 'public.brizu_notas_presas()',
           'public.brizu_emissor_testado(uuid, uuid, uuid, text, text, text, uuid)']) f WHERE has_function_privilege(p, f, 'EXECUTE')) THEN
-    RAISE EXCEPTION 'FALHOU: a chave ou a fila ao alcance da API';
+    RAISE EXCEPTION 'FALHOU: a fila ao alcance da API';
   END IF;
 END $$;
 

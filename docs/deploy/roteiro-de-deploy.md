@@ -4498,7 +4498,10 @@ que faltavam. Agora a chave fica na nota, cifrada, desde o envio, e é com ela q
 - **Chave nova da mesma conta no emissor:** ao passar no teste, substitui a das notas em aberto daquela conta, e a antiga pode ser
   cancelada. Chave de outra conta nunca alcança nota já enviada, nem com o mesmo CNPJ: no motor a referência só é única dentro da
   conta (`uq_invoices_tenant_idempotency_key`), e repetir o pedido em outra faria uma segunda nota. A conta é o `id` de `/v1/me`.
-  Chave testada antes desta migração não tem conta gravada: teste de novo.
+  Chave testada antes desta migração não tem conta gravada: teste de novo antes de trocá-la.
+- **Cancelar uma nota já completa depois de trocar de conta ou remover a chave:** o Brizu já não tem a chave dela, e o app responde
+  que falta configurar. Cancele direto no emissor, ou cadastre e teste uma chave da conta que emitiu. É o preço de não guardar chave
+  sem uso.
 - **O que continua sem saída pelo app:** a chave da nota foi cancelada no emissor, e não há outra da mesma conta cadastrada. Ninguém
   sabe se a nota saiu, então a comanda não aceita outra, e a dona recebe o e-mail de nota sem resposta. Cadastrar e testar uma chave
   daquela conta resolve. Para ver as notas em aberto que a chave de hoje
@@ -4510,7 +4513,8 @@ que faltavam. Agora a chave fica na nota, cifrada, desde o envio, e é com ela q
 - **Depois da migração:** o passo 299 do `pos-voo-migracoes.sql` responde `ok`. Regere a ACL do corte (Etapa 4): `brizu_emissor_testado` muda
   de assinatura, só para `service_role`.
 - **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003607-desfaz-chave-na-nota.sql`, antes de desfazer a 003606, a
-  003605, a 003604 ou a 003601. O arquivo para, sem mudar nada, se houver nota em aberto que só a chave dela atende.
+  003605, a 003604 ou a 003601. O arquivo para, sem mudar nada, se houver nota em aberto que a chave de hoje não atende.
+  Regere a ACL do corte depois: a assinatura de `brizu_emissor_testado` volta.
 
 ## Etapa 2 — Abrir a janela
 
