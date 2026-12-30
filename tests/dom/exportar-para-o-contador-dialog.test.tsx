@@ -124,7 +124,7 @@ describe("exportar para o contador", () => {
     expect(pedidos()[0]![1]).toEqual({ _shop_id: "loja", _de: "2026-10-01", _ate: "2026-10-31" });
     expect(mocks.baixar.mock.calls[0]![0]).toBe("contador-2026-10-01-a-2026-10-31.csv");
     expect(totais.textContent?.replace(/\s/g, " ")).toBe(
-      "Arquivo de 01/10/2026 a 31/10/2026ReceitasR$ 100,00Devoluções e contestaçõesR$ 30,00DespesasR$ 0,00Resultado (antes das comissões)R$ 70,00Comissões lançadas (competência)R$ 40,00Comissões pagas (caixa)R$ 20,00",
+      "Arquivo de 01/10/2026 a 31/10/2026ReceitasR$ 100,00Devoluções e contestaçõesR$ 30,00DespesasR$ 0,00Resultado (antes das comissões)R$ 70,00Comissões lançadas (competência)R$ 40,00Comissões pagas (despesa)R$ 20,00",
     );
   });
 

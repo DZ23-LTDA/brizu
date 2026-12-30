@@ -32,8 +32,9 @@ const Comissao = z.object({
 });
 /**
  * A comissão paga virou despesa no livro (migração 20261124003555). O arquivo a tira das despesas comuns
- * e a traz aqui, pela DATA DO PAGAMENTO, com bruto, devolvido (serviço devolvido, 003559) e líquido (o que
- * saiu do caixa) — assim ela não some nem conta duas vezes, mesmo quando o serviço é de um mês e o pagamento de outro.
+ * e a traz aqui, pela DATA DO PAGAMENTO, com bruto, devolvido (serviço devolvido, 003559) e líquido — a DESPESA
+ * reconhecida (= bruto − devolvido; não é o dinheiro entregue, que o adiantamento pode reduzir, mas a despesa que o
+ * contador lança). Assim ela não some nem conta duas vezes, mesmo quando serviço e pagamento caem em meses diferentes.
  */
 const ComissaoPaga = z.object({
   dia: z.string(),
@@ -64,15 +65,14 @@ const Resposta = z
   .refine(({ lancamentos, comissoes, comissoes_pagas, totais }) => {
     const de = (...tipos: string[]) => soma(lancamentos.filter((l) => tipos.includes(l.tipo)));
     const liquidoPago = comissoes_pagas.reduce((total, c) => total + c.liquido, 0);
-    // por linha: valores não negativos, devolvido e líquido dentro do bruto (o líquido não iguala
-    // bruto − devolvido quando houve desconto de adiantamento; só não pode passar do bruto)
+    // por linha: a despesa reconhecida é exatamente bruto − devolvido (003559). O desconto de adiantamento é
+    // tesouraria e não entra nela, então o líquido não depende dele; conferimos essa relação exata.
     const pagasCoerentes = comissoes_pagas.every(
       (c) =>
         c.bruto >= 0 &&
         c.devolvido >= 0 &&
-        c.liquido >= 0 &&
         c.devolvido <= c.bruto &&
-        c.liquido <= c.bruto,
+        c.liquido === c.bruto - c.devolvido,
     );
     return (
       de("receita") === totais.receitas_centavos &&
@@ -153,11 +153,11 @@ function codigo(atendimento: string | null, comanda: string | null): string {
 
 /**
  * Uma linha por lançamento. A comissão aparece em DUAS colunas que NÃO se somam entre si: "Comissão (R$)" é a
- * competência (pela data do serviço, valor bruto, com a situação paga/a pagar) e "Comissão paga (R$)" é o caixa
- * (pela data do pagamento, o líquido efetivamente lançado como despesa). Nenhuma das duas entra em "Saída", que fica
- * só com as despesas comuns — assim nenhuma coluna conta a mesma comissão duas vezes. O contador escolhe uma régua:
- * caixa = Saída + Comissão paga; competência = Saída + Comissão. As despesas comuns somadas às comissões pagas fecham
- * com o Financeiro, que desde a 003555 conta o pagamento como despesa.
+ * competência (pela data do serviço, valor bruto, com a situação paga/a pagar) e "Comissão paga (R$)" é a despesa
+ * realizada (pela data do pagamento, o líquido de fato lançado = bruto − devolvido). Nenhuma das duas entra em
+ * "Saída", que fica só com as despesas comuns — assim nenhuma coluna conta a mesma comissão duas vezes. O contador
+ * escolhe uma visão: realizado = Saída + Comissão paga; competência = Saída + Comissão. As despesas comuns somadas às
+ * comissões pagas fecham com o Financeiro, que desde a 003555 conta o pagamento como despesa.
  */
 export function csvDoContador({
   lancamentos,

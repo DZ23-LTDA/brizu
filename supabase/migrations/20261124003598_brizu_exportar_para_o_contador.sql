@@ -105,8 +105,10 @@ BEGIN
     -- os pagamentos de comissão que saíram no período, pela DATA DO PAGAMENTO, com bruto, devolvido e
     -- líquido: a comissão sai das despesas comuns (não some nem dobra) e aparece aqui, no mês em que o
     -- caixa saiu. lancamento_id nulo (comissão toda devolvida, sem o que lançar, 003559) não tem caixa a mostrar
-    -- o líquido é o PRÓPRIO lançamento (f.amount_cents = total - desconto, menos o devolvido): a fonte da verdade do
-    -- que saiu do caixa. Não recalcular por fórmula aqui — desconto_cents (adiantamento) não é devolução (003555/003559)
+    -- o líquido é o PRÓPRIO lançamento (f.amount_cents): a DESPESA de comissão reconhecida, que a 003559 fixa em
+    -- total_cents - devolvida_cents (o serviço devolvido reduz a despesa). O desconto de adiantamento NÃO entra aqui:
+    -- é tesouraria, já lançado quando o adiantamento saiu. É este valor que o contador registra e que, somado às
+    -- despesas comuns, fecha com as despesas do Financeiro. Não recalcular por fórmula — ler do lançamento
     SELECT f.entry_date AS dia, pr.name AS profissional,
            p.total_cents AS bruto, p.devolvida_cents AS devolvido,
            f.amount_cents AS liquido, p.id, p.pago_em

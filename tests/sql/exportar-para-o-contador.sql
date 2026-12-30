@@ -103,7 +103,7 @@ BEGIN
     (gen_random_uuid(), v_loja, v_cat, 'expense', 50000, 'Aluguel de novembro', '2026-11-30', NULL, NULL, NULL, NULL, NULL),
     -- despesas que são pagamento de comissão (003555): o contador as separa (seção comissoes_pagas), senão somam duas vezes
     (v_pg_lanc, v_loja, NULL, 'expense', 4050, 'Comissão paga à Bia', '2026-11-20', NULL, NULL, NULL, NULL, NULL),
-    (v_pg_lanc2, v_loja, NULL, 'expense', 6000, 'Comissão paga à Bia (líquido, com devolução)', '2026-11-21', NULL, NULL, NULL, NULL, NULL),
+    (v_pg_lanc2, v_loja, NULL, 'expense', 8500, 'Comissão paga à Bia (despesa, com devolução)', '2026-11-21', NULL, NULL, NULL, NULL, NULL),
     -- fora do período e de outro estabelecimento
     (gen_random_uuid(), v_loja, NULL, 'income', 777, 'antes', '2026-10-31', 'cash', NULL, NULL, NULL, NULL),
     (gen_random_uuid(), v_loja, NULL, 'income', 888, 'depois', '2026-12-01', 'cash', NULL, NULL, NULL, NULL),
@@ -119,9 +119,9 @@ BEGIN
     (v_loja, v_ficha, gen_random_uuid(), 6.66, 'pending', NULL, '2026-11-01 02:30:00+00'),
     (v_loja, v_ficha, gen_random_uuid(), 7.77, 'canceled', NULL, '2026-11-10 15:00:00+00');
   -- os pagamentos que apontam para as despesas acima: o arquivo os tira das despesas e os lista em comissoes_pagas.
-  -- o 2o tem desconto de adiantamento (4000) MAIOR que o devolvido (1500): o caixa saiu total-desconto = 6000 (o
-  -- lançamento v_pg_lanc2), então o líquido do arquivo tem de vir de f.amount_cents (6000) e NÃO de total-devolvida
-  -- (8500). ambos com comissoes = '{}' (órfãos do período): provam que o pagamento NÃO some do arquivo.
+  -- o 2o tem desconto de adiantamento (4000) além do devolvido (1500): a DESPESA lançada é total-devolvida = 8500 (o
+  -- adiantamento é tesouraria, não reduz a despesa), e o líquido do arquivo vem de f.amount_cents (8500) = bruto-
+  -- devolvido. ambos com comissoes = '{}' (órfãos do período): provam que o pagamento NÃO some do arquivo.
   INSERT INTO private.brizu_pagamentos_de_comissao (id, shop_id, profissional_id, comissoes, total_cents, desconto_cents, devolvida_cents, forma, pago_por, lancamento_id)
     VALUES (gen_random_uuid(), v_loja, v_ficha, ARRAY[]::uuid[], 4050, 0, 0, 'pix', v_dona, v_pg_lanc),
            (gen_random_uuid(), v_loja, v_ficha, ARRAY[]::uuid[], 10000, 4000, 1500, 'pix', v_dona, v_pg_lanc2);
@@ -159,7 +159,7 @@ BEGIN
   v_livro := pg_temp.como(v_dona, format('SELECT public.brizu_relatorio_da_loja(%L, %L, %L) -> ''livro''', v_loja, '2026-11-01', '2026-11-30'));
   -- a comissão paga virou despesa no relatório interno (003555: despesas 59050); o arquivo do
   -- contador a separa (ela vai só na lista de comissões, 5050), senão o contador a somaria duas vezes
-  IF v_livro IS DISTINCT FROM '{"receitas_centavos": 160000, "despesas_centavos": 65050, "devolucoes_centavos": 5000}'::jsonb
+  IF v_livro IS DISTINCT FROM '{"receitas_centavos": 160000, "despesas_centavos": 67550, "devolucoes_centavos": 5000}'::jsonb
      OR (v_res -> 'totais') - ARRAY['comissoes_centavos', 'comissoes_pagas_centavos'] IS DISTINCT FROM '{"receitas_centavos": 160000, "despesas_centavos": 55000, "devolucoes_centavos": 5000}'::jsonb THEN
     RAISE EXCEPTION 'o contador devia separar as comissões pagas das despesas: relatorio=% x exportar=%', v_livro, v_res -> 'totais';
   END IF;
@@ -196,11 +196,11 @@ BEGIN
   -- com bruto/devolvido/líquido; o líquido (= o que saiu do caixa) soma 10050. Nenhuma some do arquivo,
   -- nenhuma entra nas despesas comuns (a soma de 'despesa' acima segue 50000).
   IF jsonb_array_length(v_res -> 'comissoes_pagas') <> 2
-     OR (v_res -> 'totais' ->> 'comissoes_pagas_centavos')::bigint IS DISTINCT FROM 10050
+     OR (v_res -> 'totais' ->> 'comissoes_pagas_centavos')::bigint IS DISTINCT FROM 12550
      OR v_res -> 'comissoes_pagas' -> 0 IS DISTINCT FROM jsonb_build_object('dia', '2026-11-20',
           'profissional', 'Bia 3495', 'bruto', 4050, 'devolvido', 0, 'liquido', 4050)
      OR v_res -> 'comissoes_pagas' -> 1 IS DISTINCT FROM jsonb_build_object('dia', '2026-11-21',
-          'profissional', 'Bia 3495', 'bruto', 10000, 'devolvido', 1500, 'liquido', 6000) THEN
+          'profissional', 'Bia 3495', 'bruto', 10000, 'devolvido', 1500, 'liquido', 8500) THEN
     RAISE EXCEPTION 'comissões pagas erradas: %', v_res -> 'comissoes_pagas';
   END IF;
 

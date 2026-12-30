@@ -61,15 +61,15 @@ const ARQUIVO: ArquivoDoContador = {
   ],
   comissoes_pagas: [
     { dia: "2026-11-20", profissional: "Bia", bruto: 4050, devolvido: 0, liquido: 4050 },
-    // líquido (6000) vem do lançamento real, menor que bruto − devolvido (8500): houve desconto de adiantamento
-    { dia: "2026-11-21", profissional: "Bia", bruto: 10000, devolvido: 1500, liquido: 6000 },
+    // a despesa reconhecida = bruto − devolvido (8500); o desconto de adiantamento é tesouraria e não entra
+    { dia: "2026-11-21", profissional: "Bia", bruto: 10000, devolvido: 1500, liquido: 8500 },
   ],
   totais: {
     receitas_centavos: 123456,
     despesas_centavos: 55001,
     devolucoes_centavos: 5000,
     comissoes_centavos: 5050,
-    comissoes_pagas_centavos: 10050,
+    comissoes_pagas_centavos: 12550,
   },
 };
 const NOVEMBRO = { de: "2026-11-01", ate: "2026-11-30" };
@@ -146,7 +146,7 @@ describe("arquivo do contador", () => {
       Data: "21/11/2026",
       Descrição: "Bruto 100,00; devolvido 15,00",
       "Saída (R$)": "",
-      "Comissão paga (R$)": "60,00",
+      "Comissão paga (R$)": "85,00",
     });
     expect(devolucao!["Atendimento ou comanda"]).toBe("Comanda cccc3333");
     // texto que parece fórmula não vira fórmula
