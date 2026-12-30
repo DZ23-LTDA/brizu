@@ -4395,6 +4395,11 @@ tela diz isso. Quem não cadastrou emissor não vê nada novo na comanda.
   `select count(*), now() - min(proxima_em) as espera from private.brizu_notas where estado = 'na_fila' and proxima_em <= now();`
   Com espera acima de 15 minutos, passe para 10, e depois para 20, que é o teto do banco. Antes de cada aumento, confira o limite
   de pedidos do emissor. Acima de 20 é preciso migração.
+- **BLOQUEIA a emissão de verdade: trocar de CNPJ, ou remover a chave, com nota em aberto.** A nota não guarda a chave com que saiu.
+  Se o estabelecimento muda de CNPJ e cadastra a chave nova, a nota do CNPJ antigo que estava em conferência não é mais conferida,
+  e o XML e o PDF que faltavam não são mais baixados. A nota não sai em dobro, mas a comanda fica presa e o arquivo se perde no
+  Brizu. Antes de ligar, decida: guardar a chave antiga até a última nota dela terminar, ou outra saída. Para ver os casos:
+  `select n.shop_id, n.id, n.estado from private.brizu_notas n left join private.brizu_nota_arquivos a on a.nota_id = n.id left join private.brizu_emissor_da_loja e on e.shop_id = n.shop_id and e.cnpj_conferido = n.cnpj_prestador where e.shop_id is null and (n.estado in ('enviando', 'conferindo') or a.xml is null and n.estado = 'emitida');`
 - **Aviso do emissor:** ao passar no teste, a chave cadastra sozinha o endereço `/api/public/nota-avisada/<referência>`. Se o
   estabelecimento já usa o aviso com outro sistema, o Brizu não mexe, e a nota é conferida só pela rotina.
 - **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003601-desfaz-nota-da-comanda.sql`. Leia o cabeçalho: as notas
