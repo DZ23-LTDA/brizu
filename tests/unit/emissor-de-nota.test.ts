@@ -503,6 +503,27 @@ describe("cancelar a nota: o que barra antes do banco", () => {
     expect(m.rpc).not.toHaveBeenCalled();
   });
 
+  it.each([
+    "Emitida para o CPF 529.982.247-25 por engano",
+    "Emitida para 529 982 247 25 por engano",
+    "Era para a empresa 11.222.333/0001-81",
+    "Era para a empresa 11 222 333 0001 81",
+    "Falar com ela no (11) 98765-4321 amanhã",
+    "Falar com ela no 98765-4321 amanhã",
+  ])("explicação com documento ou telefone é recusada antes do banco: %s", async (explicacao) => {
+    expect(await cancelar({ ...PEDIDO, explicacao })).toEqual({
+      ok: false,
+      porque: "explicacao_com_dado",
+    });
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it("número da nota, data, hora e valor não são confundidos com documento", async () => {
+    const explicacao =
+      "A nota 1234 de 10/11/2026 às 14:30 saiu com R$ 1.250,00 em vez de R$ 125,00";
+    expect(await cancelar({ ...PEDIDO, explicacao })).toEqual({ ok: true });
+  });
+
   it("motivo inventado ou explicação curta não passa", async () => {
     await expect(cancelar({ ...PEDIDO, razao: "x" })).rejects.toThrow();
     await expect(cancelar({ ...PEDIDO, explicacao: "  curta demais  " })).rejects.toThrow();

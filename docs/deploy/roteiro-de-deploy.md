@@ -4446,7 +4446,7 @@ depende dela: a comanda só avisa que a nota continua valendo.
   recebe um e-mail, e a rotina responde 503 por um dia, com `cancelamentosSemDefinicao` no corpo. Para ver os casos:
   `select shop_id, nota_id, motivo, tentativas, mudou_em from private.brizu_nota_cancelamentos where estado = 'sem_definicao';`
 - **O que fica guardado:** quem pediu, quando, por quê e a resposta, junto da nota e pelo mesmo tempo. A explicação foi para o
-  emissor e não é apagada com a ficha do cliente; a tela pede para não escrever nome, CPF nem telefone.
+  emissor e não é apagada com a ficha do cliente; a tela pede para não escrever nome, e CPF, CNPJ e telefone são recusados.
 - **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003604-desfaz-cancelar-nota.sql`. O registro dos cancelamentos
   se perde. O arquivo para, sem mudar nada, se alguma comanda já fez outra nota depois da cancelada.
 

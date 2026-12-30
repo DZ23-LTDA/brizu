@@ -230,6 +230,28 @@ BEGIN
     RAISE EXCEPTION 'FALHOU: nota saiu com chave sem teste';
   END IF;
 
+  -- e se o CNPJ também mudou, a nota parada nunca mais serve: pedir de novo faz outra, com o CNPJ de hoje e o documento já dado
+  UPDATE private.brizu_notas SET nome_na_nota = 'Cliente Nota', cpf_ou_cnpj = '52998224725'
+   WHERE comanda_id = v_devolvida AND estado = 'falta_configurar';
+  UPDATE public.shops SET cnpj = '11444777000161' WHERE id = v_loja;
+  IF public.brizu_nota_pedir(v_loja, v_devolvida, v_dona, NULL, NULL) IS DISTINCT FROM 'falta_configurar' THEN
+    RAISE EXCEPTION 'FALHOU: pediu nota com a chave nova sem teste';
+  END IF;
+  PERFORM public.brizu_emissor_testado(v_loja, v_dona, (SELECT e.versao FROM private.brizu_emissor_da_loja e WHERE e.shop_id = v_loja),
+                                       NULL, '11444777000161', '060101');
+  IF EXISTS (SELECT 1 FROM public.brizu_notas_reservar(20) r WHERE r.shop_id = v_loja) THEN
+    RAISE EXCEPTION 'FALHOU: a nota do CNPJ antigo saiu com a chave do novo';
+  END IF;
+  IF public.brizu_nota_pedir(v_loja, v_devolvida, v_dona, NULL, NULL) IS DISTINCT FROM 'ok' THEN
+    RAISE EXCEPTION 'FALHOU: a nota parada pelo CNPJ antigo prendeu a comanda';
+  END IF;
+  IF (SELECT count(*) FROM private.brizu_notas x WHERE x.comanda_id = v_devolvida AND x.estado <> 'recusada') IS DISTINCT FROM 1
+     OR NOT EXISTS (SELECT 1 FROM private.brizu_notas x WHERE x.comanda_id = v_devolvida AND x.estado = 'recusada' AND x.motivo = 'emissor_mudou')
+     OR NOT EXISTS (SELECT 1 FROM private.brizu_notas x WHERE x.comanda_id = v_devolvida AND x.estado = 'na_fila'
+                       AND x.cnpj_prestador = '11444777000161' AND x.cpf_ou_cnpj = '52998224725' AND x.nome_na_nota = 'Cliente Nota') THEN
+    RAISE EXCEPTION 'FALHOU: a nota nova depois da troca de CNPJ';
+  END IF;
+
   FOREACH v_papel IN ARRAY ARRAY['anon', 'authenticated'] LOOP
     FOR v_f IN SELECT fn.oid::regprocedure::text FROM pg_proc fn WHERE fn.pronamespace = 'public'::regnamespace
                  AND fn.proname <> 'brizu_nota_baixar'  -- é da pessoa: tests/sql/entrega-da-nota.sql

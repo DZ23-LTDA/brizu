@@ -39,14 +39,14 @@ REVOKE ALL ON TABLE private.brizu_nota_downloads FROM PUBLIC, anon, authenticate
 -- As notas de verdade que são desta conta.
 CREATE FUNCTION private.brizu_notas_do_titular(_quem uuid)
 RETURNS TABLE(id uuid, agendamento_id uuid, estabelecimento text, numero text, emitida_em timestamptz, dia_do_servico date,
-              valor_centavos integer, estado text, tem_xml boolean, tem_pdf boolean)
+              valor_centavos integer, estado text, tem_xml boolean, tem_pdf boolean, nome_na_nota text, cpf_ou_cnpj text)
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path TO ''
 AS $$
   SELECT n.id, c.appointment_id, s.name, a.numero, n.emitida_em, n.dia_do_servico, n.valor_centavos, n.estado,
-         a.xml IS NOT NULL, a.pdf IS NOT NULL
+         a.xml IS NOT NULL, a.pdf IS NOT NULL, n.nome_na_nota, n.cpf_ou_cnpj
     FROM public.clients f
     JOIN private.brizu_notas n ON n.client_id = f.id
     -- a comanda que passou para outra ficha depois da nota não mostra a nota a ninguém
@@ -61,7 +61,7 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION private.brizu_notas_do_titular(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
--- As notas da conta que chama, para o histórico e para a exportação. ok = false: suporte, ou sem conta.
+-- As notas da conta que chama, para o histórico e para a exportação (_com_downloads), que leva também o nome e o documento da nota. ok = false: suporte, ou sem conta.
 CREATE FUNCTION public.brizu_minhas_notas(_com_downloads boolean DEFAULT false)
 RETURNS jsonb
 LANGUAGE sql
@@ -73,7 +73,8 @@ AS $$
     THEN '{"ok": false, "notas": [], "downloads": []}'::jsonb
     ELSE jsonb_build_object(
       'ok', true,
-      'notas', coalesce((SELECT jsonb_agg(to_jsonb(n) ORDER BY n.emitida_em DESC, n.id)
+      'notas', coalesce((SELECT jsonb_agg(to_jsonb(n) - CASE WHEN _com_downloads THEN '{}'::text[] ELSE '{nome_na_nota,cpf_ou_cnpj}' END
+                                            ORDER BY n.emitida_em DESC, n.id)
                            FROM private.brizu_notas_do_titular(auth.uid()) n), '[]'::jsonb),
       'downloads', coalesce((SELECT jsonb_agg(d.baixada_em ORDER BY d.baixada_em DESC)
                                FROM private.brizu_nota_downloads d

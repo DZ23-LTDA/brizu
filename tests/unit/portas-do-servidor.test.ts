@@ -136,6 +136,8 @@ const ROTA_SEM_LOJA = {
     "billing/plans.ts#GET": "tabela de planos, igual para todos",
     "push/register-token.ts#POST": "desligada: responde 503 sem ler nada",
     "push/register-token.ts#DELETE": "só desativa o aparelho da própria pessoa",
+    "notas/$notaId/arquivo.ts#POST":
+      "brizu_nota_baixar confere, com a sessão, a equipe da nota ou o titular dela",
   }),
 };
 
@@ -176,12 +178,42 @@ const CONFERE_DEPOIS_DE_LER: Record<string, string> = {
     "payments/$paymentId/refund.ts#POST": "a loja vem do pagamento",
     "public/evolution-webhook/$instanceId.ts#POST": "o segredo é um por loja",
     "public/meta-webhook.ts#POST": "o segredo é o da loja dona do número",
+    "public/nota-avisada/$referencia.ts#POST": "o segredo é um por loja",
   }),
 };
 
 /** Usam a chave de serviço sem conferir loja nem papel: o que as protege está no motivo. */
 const CHAVE_SEM_LOJA_NEM_PAPEL: Record<string, string> = {
   ...comPasta(LIB, {
+    // R66: o servidor passa ao banco o id da sessão, e cada função confere antes de responder
+    "fiscal/emissor.functions.ts#verEmissorDeNota":
+      "a rotina do banco confere is_shop_owner com o id da sessão",
+    "fiscal/emissor.functions.ts#gravarChaveDoEmissor":
+      "a rotina do banco confere is_shop_owner com o id da sessão",
+    "fiscal/emissor.functions.ts#testarChaveDoEmissor":
+      "a rotina do banco confere is_shop_owner com o id da sessão",
+    "fiscal/emissor.functions.ts#removerChaveDoEmissor":
+      "a rotina do banco confere is_shop_owner com o id da sessão",
+    "fiscal/emissor.functions.ts#gravarServicoNaNota":
+      "a rotina do banco confere is_shop_owner com o id da sessão",
+    "fiscal/emissor.functions.ts#verRespostaSobreNota":
+      "a rotina do banco confere is_shop_owner com o id da sessão",
+    "fiscal/emissor.functions.ts#responderSobreNota":
+      "a rotina do banco confere is_shop_owner com o id da sessão",
+    "fiscal/nota.functions.ts#verNotaDaComanda":
+      "a rotina do banco confere is_shop_staff com o id da sessão",
+    "fiscal/nota.functions.ts#pedirNotaDaComanda":
+      "a rotina do banco confere is_shop_staff com o id da sessão",
+    "fiscal/nota.functions.ts#cancelarNota":
+      "a rotina do banco confere brizu_dona_da_loja com o id da sessão",
+    "fiscal/notas-do-mes.functions.ts#verNotasDoMes":
+      "a rotina do banco confere is_shop_owner com o id da sessão",
+    "fiscal/notas-do-mes.functions.ts#resolverForaDoBrizu":
+      "a rotina do banco confere is_shop_owner com o id da sessão",
+    "fiscal/notas-do-mes.functions.ts#desfazerResolvidaFora":
+      "a rotina do banco confere is_shop_owner com o id da sessão",
+    "fiscal/notas-do-mes.functions.ts#gravarDiaDoContador":
+      "a rotina do banco confere is_shop_owner com o id da sessão",
     "ausencia.functions.ts#naoVouHoje":
       "a rotina brizu_nao_vou_hoje autoriza com a sessão antes; o servidor só avisa a equipe",
     "ausencia.functions.ts#pedirFolga":
@@ -359,6 +391,8 @@ const CHAVE_SEM_LOJA_NEM_PAPEL: Record<string, string> = {
 
 /** Portas públicas que podem gravar e não passam pelo limite de chamadas antes de usar o banco. */
 const PUBLICA_SEM_LIMITE = comPasta("src/", {
+  "routes/api/public/nota-avisada/$referencia.ts#POST":
+    "antes da assinatura só lê, por um UUID aleatório; depois dela, só adianta a conferência das notas da loja",
   "routes/api/push/register-token.ts#POST": "desligada: responde 503 sem ler nada",
   "lib/atendimento/prova-do-numero.functions.ts#situacaoDaProva":
     "só lê, por um segredo de 32 bytes; o limite só sai quando o proxy não informa o endereço",

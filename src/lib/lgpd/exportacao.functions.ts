@@ -268,6 +268,8 @@ type NotasLidas = {
     dia_do_servico: string;
     valor_centavos: number;
     estado: string;
+    nome_na_nota: string | null;
+    cpf_ou_cnpj: string | null;
   }[];
   downloads: string[];
 };
@@ -286,6 +288,8 @@ export function comNotasFiscais(arquivo: ArquivoDoTitular, lidas: NotasLidas): A
         dia_do_servico: n.dia_do_servico,
         valor_centavos: n.valor_centavos,
         situacao: n.estado,
+        nome_na_nota: n.nome_na_nota ?? "não informado",
+        cpf_ou_cnpj_na_nota: n.cpf_ou_cnpj ?? "não informado",
       })),
       downloads_feitos_por_voce: { quantos: lidas.downloads.length, quando: lidas.downloads },
     },

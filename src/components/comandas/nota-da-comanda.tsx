@@ -8,6 +8,7 @@ import { ArquivosDaNota } from "@/components/fiscal/arquivos-da-nota";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { formatCents } from "@/lib/comum/format";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
@@ -33,6 +34,7 @@ type Props = {
 
 /** A nota fiscal de uma comanda fechada. Quem não usa emissor não vê nada aqui. */
 export function NotaDaComanda({ shopId, comandaId, fuso, acesso }: Props) {
+  const doRamo = useTextoDoRamo();
   const id = useId();
   const qc = useQueryClient();
   const ver = useServerFn(verNotaDaComanda);
@@ -120,7 +122,7 @@ export function NotaDaComanda({ shopId, comandaId, fuso, acesso }: Props) {
         <>
           {n.dinheiroVoltou ? (
             <p className="text-sm">
-              O dinheiro voltou para o cliente, mas a nota fiscal continua valendo.
+              {doRamo("O dinheiro voltou para o cliente, mas a nota fiscal continua valendo.")}
               {n.podeCancelar ? " Fale com o contador se for preciso cancelar." : ""}
             </p>
           ) : null}
@@ -164,7 +166,7 @@ export function NotaDaComanda({ shopId, comandaId, fuso, acesso }: Props) {
                   checked={comCliente}
                   onChange={(e) => setComCliente(e.target.checked)}
                 />
-                O cliente quer CPF ou CNPJ na nota
+                {doRamo("O cliente quer CPF ou CNPJ na nota")}
               </label>
               {comCliente ? (
                 <div className="grid gap-3 sm:grid-cols-2">

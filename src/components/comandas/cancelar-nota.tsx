@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmarAcao } from "@/components/ui/confirmar-acao";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
 import { formatCents } from "@/lib/comum/format";
 import {
@@ -13,6 +14,7 @@ import {
   MOTIVOS_DO_CANCELAMENTO,
   RAZOES_DO_CANCELAMENTO,
   RECUSAS_DO_CANCELAMENTO,
+  temDocumentoOuTelefone,
   TEXTO_DO_CANCELAMENTO,
   type NotaNaTela,
   type RazaoDoCancelamento,
@@ -31,6 +33,7 @@ type Props = {
 
 /** O cancelamento de uma nota emitida: em que pé está e, para a dona e a sócia, pedir ou conferir de novo. */
 export function CancelarNota({ shopId, nota, pode, aberto, onMudou }: Props) {
+  const doRamo = useTextoDoRamo();
   const id = useId();
   const cancelar = useServerFn(cancelarNota);
   const [dialogo, setDialogo] = useState(false);
@@ -51,6 +54,8 @@ export function CancelarNota({ shopId, nota, pode, aberto, onMudou }: Props) {
     const texto = explicacao.trim();
     if (!razao || texto.length < EXPLICACAO.min)
       throw new ErroComMensagemPronta(RECUSAS_DO_CANCELAMENTO.motivo_invalido);
+    if (temDocumentoOuTelefone(texto))
+      throw new ErroComMensagemPronta(RECUSAS_DO_CANCELAMENTO.explicacao_com_dado);
     await enviar({ razao, explicacao: texto });
     toast.success("Cancelamento pedido. Avisamos aqui quando o emissor confirmar.");
     setRazao(null);
@@ -113,8 +118,8 @@ export function CancelarNota({ shopId, nota, pode, aberto, onMudou }: Props) {
           <span className="block space-y-4 text-left">
             <span className="block">
               Nota {nota.numero ? `nº ${nota.numero}, ` : ""}de {formatCents(nota.valorCentavos)}. O
-              cancelamento não tem volta e não devolve dinheiro ao cliente. Na dúvida, fale antes
-              com o contador.
+              cancelamento não tem volta e {doRamo("não devolve dinheiro ao cliente")}. Na dúvida,
+              fale antes com o contador.
             </span>
             <span role="radiogroup" aria-labelledby={`${id}-razao`} className="block space-y-1">
               <span id={`${id}-razao`} className="block font-medium text-foreground">
@@ -145,8 +150,8 @@ export function CancelarNota({ shopId, nota, pode, aberto, onMudou }: Props) {
                 onChange={(e) => setExplicacao(e.target.value)}
               />
               <span id={`${id}-explicacao-ajuda`} className="block">
-                Pelo menos {EXPLICACAO.min} letras. O texto vai para o emissor e a prefeitura: não
-                escreva nome, CPF nem telefone do cliente.
+                Pelo menos {EXPLICACAO.min} letras. O texto vai para o emissor e a prefeitura:{" "}
+                {doRamo("não escreva nome, CPF nem telefone do cliente")}.
               </span>
             </span>
           </span>

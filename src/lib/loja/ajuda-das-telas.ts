@@ -211,6 +211,16 @@ export const AJUDA_DAS_TELAS: Readonly<Record<string, readonly [string, string, 
     "Escolha o período.",
     "Os números aparecem conforme ela atende.",
   ],
+  "/admin/nota-fiscal": [
+    "Guarda a chave do sistema que emite a sua nota fiscal de serviço.",
+    "Comece por Preciso emitir nota? e responda às perguntas.",
+    "A chave é do emissor que você contratou; o código do serviço quem informa é o seu contador.",
+  ],
+  "/admin/nota-fiscal/notas": [
+    "Mostra as comandas fechadas do mês e como está a nota de cada uma.",
+    "Escolha o mês e veja primeiro o que precisa de atenção.",
+    "Se a nota saiu direto no emissor, marque Já resolvi fora do Brizu.",
+  ],
   "/admin/configuracoes": [
     "Guarda os dados do estabelecimento.",
     "Confira nome, telefone e endereço.",

@@ -202,11 +202,22 @@ describe("baixarMeusDados", () => {
       dia_do_servico: "2026-12-26",
       valor_centavos: 7200,
       estado: "emitida",
+      nome_na_nota: "Ana Souza",
+      cpf_ou_cnpj: "52998224725",
     };
     m.notas = {
       data: {
         ok: true,
-        notas: [nota, { ...nota, numero: null, estado: "cancelada" }],
+        notas: [
+          nota,
+          {
+            ...nota,
+            numero: null,
+            estado: "cancelada",
+            nome_na_nota: null,
+            cpf_ou_cnpj: null,
+          },
+        ],
         downloads: ["2026-12-27T10:00:00Z"],
       },
       error: null,
@@ -215,8 +226,20 @@ describe("baixarMeusDados", () => {
     expect(m.daPessoa).toEqual([{ nome: "brizu_minhas_notas", args: { _com_downloads: true } }]);
     expect(r.arquivo.notas_fiscais).toMatchObject({
       notas: [
-        { loja: "Estúdio", numero: "12", valor_centavos: 7200, situacao: "emitida" },
-        { numero: "número não disponível", situacao: "cancelada" },
+        {
+          loja: "Estúdio",
+          numero: "12",
+          valor_centavos: 7200,
+          situacao: "emitida",
+          nome_na_nota: "Ana Souza",
+          cpf_ou_cnpj_na_nota: "52998224725",
+        },
+        {
+          numero: "número não disponível",
+          situacao: "cancelada",
+          nome_na_nota: "não informado",
+          cpf_ou_cnpj_na_nota: "não informado",
+        },
       ],
       downloads_feitos_por_voce: { quantos: 1, quando: ["2026-12-27T10:00:00Z"] },
     });

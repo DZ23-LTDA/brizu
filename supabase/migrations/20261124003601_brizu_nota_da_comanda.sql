@@ -188,7 +188,8 @@ AS $$
 DECLARE
   c public.comandas%ROWTYPE;
   q record;
-  v_estado text;
+  v_nome text;
+  v_documento text;
 BEGIN
   IF public.is_shop_staff(_shop_id, _quem) IS NOT TRUE THEN
     RETURN 'nao_encontrada';
@@ -212,12 +213,23 @@ BEGIN
   IF FOUND THEN
     RETURN 'ok';
   END IF;
+  -- parou, e o CNPJ ou o emissor de hoje já é outro: aquele pedido nunca saiu e não volta. Dá lugar a um novo, que leva o nome
+  -- e o documento que o cliente já tinha dado
+  UPDATE private.brizu_notas n SET estado = 'recusada', motivo = 'emissor_mudou', mudou_em = now()
+    FROM private.brizu_emissor_pronto(_shop_id) e
+   WHERE n.comanda_id = _comanda_id AND n.ambiente = e.ambiente AND n.estado IN ('falta_configurar', 'emissor_fora')
+     AND n.id_no_emissor IS NULL
+  RETURNING n.nome_na_nota, n.cpf_ou_cnpj INTO v_nome, v_documento;
+  IF _documento IS NOT NULL THEN
+    v_nome := _nome;
+    v_documento := _documento;
+  END IF;
 
   INSERT INTO private.brizu_notas
     (shop_id, comanda_id, client_id, emissor, ambiente, cnpj_prestador, valor_centavos, descricao, dia_do_servico,
      cpf_ou_cnpj, nome_na_nota, pedida_por)
   SELECT _shop_id, _comanda_id, c.client_id, e.emissor, e.ambiente, e.cnpj_conferido, q.valor_centavos, q.descricao,
-         private.brizu_dia_da_loja(_shop_id, c.closed_at), _documento, _nome, _quem
+         private.brizu_dia_da_loja(_shop_id, c.closed_at), v_documento, v_nome, _quem
     FROM private.brizu_emissor_pronto(_shop_id) e
   ON CONFLICT (comanda_id, ambiente) WHERE estado <> 'recusada' DO NOTHING;
   RETURN CASE WHEN FOUND THEN 'ok' ELSE 'ja_pedida' END;

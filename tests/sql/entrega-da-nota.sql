@@ -151,6 +151,13 @@ BEGIN
      OR jsonb_array_length(pg_temp.como(v_cliente, 'SELECT public.brizu_minhas_notas()')->'downloads') IS DISTINCT FROM 0 THEN
     RAISE EXCEPTION 'FALHOU: os downloads da própria conta';
   END IF;
+  -- o nome e o documento da nota só saem na exportação: o histórico não os mostra, e não os recebe
+  UPDATE private.brizu_notas SET nome_na_nota = 'Cliente Nota', cpf_ou_cnpj = '52998224725' WHERE id = v_nota;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(pg_temp.como(v_cliente, 'SELECT public.brizu_minhas_notas(true)')->'notas') x
+                  WHERE x->>'id' = v_nota::text AND x->>'cpf_ou_cnpj' = '52998224725' AND x->>'nome_na_nota' = 'Cliente Nota')
+     OR pg_temp.como(v_cliente, 'SELECT public.brizu_minhas_notas()')::text ~ 'cpf_ou_cnpj|nome_na_nota|52998224725' THEN
+    RAISE EXCEPTION 'FALHOU: o documento da nota na exportação e no histórico';
+  END IF;
 
   -- o limite por hora, e a hora seguinte
   INSERT INTO private.brizu_nota_downloads (nota_id, quem, tipo, como)

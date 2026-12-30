@@ -172,16 +172,19 @@ describe("emitir no motor", () => {
     expect((await emitir()).detalhe).toBe("CPF [CPF] inválido");
   });
 
-  it.each(["11.222.333/0001-81", "11222333000181", "12.ABC.345/01DE-35", "12abc34501de35"])(
-    "tira o CNPJ %s do texto para o contador",
-    async (cnpj) => {
-      const mensagem = `tomador ${cnpj} inválido`;
-      motor({
-        [`POST ${ENVIO}`]: { status: 422, corpo: { detail: { motivo: "rejeicao", mensagem } } },
-      });
-      expect((await emitir()).detalhe).toBe("tomador [CNPJ] inválido");
-    },
-  );
+  it.each([
+    "11.222.333/0001-81",
+    "11222333000181",
+    "11 222 333 0001 81",
+    "12.ABC.345/01DE-35",
+    "12abc34501de35",
+  ])("tira o CNPJ %s do texto para o contador", async (cnpj) => {
+    const mensagem = `tomador ${cnpj} inválido`;
+    motor({
+      [`POST ${ENVIO}`]: { status: 422, corpo: { detail: { motivo: "rejeicao", mensagem } } },
+    });
+    expect((await emitir()).detalhe).toBe("tomador [CNPJ] inválido");
+  });
 
   it("com o id em mãos pergunta antes; só reenvia o que o emissor não autorizou", async () => {
     motor({ [`GET ${CONSULTA}`]: { corpo: { id: NO_EMISSOR, status: "authorized" } } });

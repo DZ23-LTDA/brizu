@@ -54,7 +54,10 @@ BEGIN
   IF pg_temp.le(v_dona, v_aberta) IS NOT NULL OR pg_temp.le(v_dona, v_cancelada) IS NOT NULL THEN
     RAISE EXCEPTION 'comanda não fechada devolveu emitente';
   END IF;
+  -- cadastro antigo: hoje o banco recusa CNPJ inválido (20261124003602)
+  SET LOCAL session_replication_role = replica;
   UPDATE public.shops SET cnpj = '123' WHERE id = v_loja;
+  SET LOCAL session_replication_role = origin;
   IF pg_temp.le(v_dona, v_fechada)->>'cnpj' IS NOT NULL THEN RAISE EXCEPTION 'CNPJ inválido saiu'; END IF;
 
   IF has_function_privilege('anon', 'public.brizu_emitente_da_comanda(uuid)', 'EXECUTE')

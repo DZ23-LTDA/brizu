@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import { formatDateTimeLocal } from "@/lib/comum/datetime";
 import { ErroComMensagemPronta } from "@/lib/comum/erro-com-mensagem-pronta";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
@@ -139,6 +140,7 @@ type PropsDaConfiguracao = {
 };
 
 function Configuracao({ shopId, fuso, emissor, chaveDaConsulta }: PropsDaConfiguracao) {
+  const doRamo = useTextoDoRamo();
   const queryClient = useQueryClient();
   const gravar = useServerFn(gravarChaveDoEmissor);
   const testar = useServerFn(testarChaveDoEmissor);
@@ -178,7 +180,9 @@ function Configuracao({ shopId, fuso, emissor, chaveDaConsulta }: PropsDaConfigu
   });
 
   const confirmarRemocao = async () => {
-    const r = await remover({ data: { shopId, versao: chave!.versao } });
+    // outra pessoa removeu com este diálogo aberto
+    if (!chave) throw new ErroComMensagemPronta(RECUSAS.mudou);
+    const r = await remover({ data: { shopId, versao: chave.versao } });
     void reler();
     if (!r.ok) throw new ErroComMensagemPronta(RECUSAS[r.porque]);
     toast.success("Chave removida.");
@@ -300,8 +304,9 @@ function Configuracao({ shopId, fuso, emissor, chaveDaConsulta }: PropsDaConfigu
         <CardHeader>
           <CardTitle>Serviços na nota</CardTitle>
           <CardDescription>
-            Em branco, a nota usa o nome do serviço e o código do emissor. Se o nome revela algo da
-            saúde do cliente, escreva um texto mais geral. O código quem informa é o seu contador.
+            {doRamo(
+              "Em branco, a nota usa o nome do serviço e o código do emissor. Se o nome revela algo da saúde do cliente, escreva um texto mais geral. O código quem informa é o seu contador.",
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent>

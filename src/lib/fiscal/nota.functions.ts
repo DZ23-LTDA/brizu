@@ -16,6 +16,7 @@ import {
   RAZOES_DO_CANCELAMENTO,
   RECUSAS_DA_NOTA,
   RECUSAS_DO_CANCELAMENTO,
+  temDocumentoOuTelefone,
   type EstadoDaNota,
   type EstadoDoCancelamento,
   type MotivoDaNota,
@@ -196,6 +197,8 @@ export const cancelarNota = createServerFn({ method: "POST" })
       data,
       context,
     }): Promise<{ ok: true } | { ok: false; porque: RecusaDoCancelamento }> => {
+      if (data.pedido && temDocumentoOuTelefone(data.pedido.explicacao))
+        return { ok: false, porque: "explicacao_com_dado" };
       const { acaoRecusada, motorAberto } = await import("@/lib/fiscal/guarda-da-nota.server");
       const barrado = await acaoRecusada(context, {
         nome: "cancelar",

@@ -13,7 +13,13 @@ import {
   pedirAoMotor,
   type RespostaDoMotor,
 } from "@/lib/fiscal/motor-brizu.server";
-import type { MotivoDaNota, MotivoDoCancelamento, RazaoDoCancelamento } from "@/lib/fiscal/nota";
+import {
+  CNPJ_NO_TEXTO,
+  CPF_NO_TEXTO,
+  type MotivoDaNota,
+  type MotivoDoCancelamento,
+  type RazaoDoCancelamento,
+} from "@/lib/fiscal/nota";
 
 type PedidoDeNota = {
   id: string;
@@ -37,9 +43,6 @@ export type DesfechoDaNota = {
 };
 
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-/** O CNPJ novo tem letras. Pode levar uma palavra junto, nunca deixar um documento. */
-const CNPJ_NO_TEXTO = /[\dA-Z]{2}\.?[\dA-Z]{3}\.?[\dA-Z]{3}\/?[\dA-Z]{4}-?\d{2}/gi;
-const CPF_NO_TEXTO = /\d{3}\.?\d{3}\.?\d{3}-?\d{2}/g;
 const XML_MAX = 1024 * 1024;
 const PDF_MAX = 2 * 1024 * 1024;
 

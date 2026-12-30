@@ -80,6 +80,16 @@ export const RAZOES_DO_CANCELAMENTO: Record<RazaoDoCancelamento, string> = {
 /** O tamanho que o órgão aceita. */
 export const EXPLICACAO = { min: 15, max: 255 } as const;
 
+/** O CNPJ novo tem letras. Pode levar uma palavra junto, nunca deixar um documento. */
+export const CNPJ_NO_TEXTO =
+  /[\dA-Z]{2}\.?[\dA-Z]{3}\.?[\dA-Z]{3}\/?[\dA-Z]{4}-?\d{2}|\d{2}[. ]?\d{3}[. ]?\d{3}[/ ]?\d{4}[- ]?\d{2}/gi;
+export const CPF_NO_TEXTO = /\d{3}[. ]?\d{3}[. ]?\d{3}[- ]?\d{2}/g;
+const TELEFONE_NO_TEXTO = /\(?\d{2}\)?[ -]?9?\d{4}[- ]?\d{4}|9\d{4}[- ]\d{4}/;
+
+/** A explicação vai para o emissor e a prefeitura, e não se apaga com a ficha: não leva documento nem telefone. */
+export const temDocumentoOuTelefone = (texto: string) =>
+  [CNPJ_NO_TEXTO, CPF_NO_TEXTO, TELEFONE_NO_TEXTO].some((padrao) => texto.search(padrao) >= 0);
+
 export type EstadoDoCancelamento =
   | "pedido"
   | "conferindo"
@@ -117,6 +127,8 @@ export const RECUSAS_DO_CANCELAMENTO = {
   ja_cancelada: "Esta nota já foi cancelada.",
   ja_pedido: "O cancelamento desta nota já foi pedido.",
   falta_configurar: "O emissor não está pronto. Confira a chave em Nota fiscal.",
+  explicacao_com_dado:
+    "Tire da explicação CPF, CNPJ e telefone. Ela vai para o emissor e a prefeitura.",
   motivo_invalido: "Escolha o motivo e explique com pelo menos 15 letras.",
   indisponivel: "O cancelamento pelo app ainda não está disponível. Cancele direto no emissor.",
   entrar_de_novo: "Para sua segurança, entre de novo na sua conta e repita.",
