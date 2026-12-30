@@ -268,7 +268,7 @@ function Hero() {
         height={893}
         alt="Cliente sorrindo na cadeira do barbeiro e cliente rindo enquanto finaliza o cabelo, num estúdio de beleza iluminado"
         fetchPriority="high"
-        className="absolute inset-0 -z-20 h-full w-full object-cover"
+        className="foto-viva absolute inset-0 -z-20 h-full w-full object-cover"
       />
       <div
         aria-hidden="true"
@@ -393,7 +393,7 @@ function Segmentos() {
   const [todas, setTodas] = useState(false);
   return (
     <section aria-labelledby="seg-titulo" className="mx-auto w-full max-w-6xl px-4 py-16">
-      <h2 id="seg-titulo" className="titulo-secao">
+      <h2 id="seg-titulo" className="titulo-secao revela-titulo">
         Para cada estilo, um especialista
       </h2>
       <p className="mt-3 max-w-2xl text-muted-foreground">
@@ -410,7 +410,7 @@ function Segmentos() {
               to="/sou-cliente"
               search={{ q: seg.busca }}
               className={cn(
-                "group relative overflow-hidden rounded-2xl",
+                "revela group relative overflow-hidden rounded-2xl",
                 destaque && "col-span-2 aspect-[16/10] sm:aspect-auto",
               )}
             >
@@ -478,12 +478,12 @@ function Segmentos() {
 function ComoFunciona() {
   return (
     <section aria-labelledby="como-titulo" className="mx-auto w-full max-w-6xl px-4 pb-16">
-      <h2 id="como-titulo" className="titulo-secao">
+      <h2 id="como-titulo" className="titulo-secao revela-titulo">
         Agendar nunca foi tão simples
       </h2>
       <ol className="mt-8 grid gap-4 md:grid-cols-3">
         {PASSOS.map((passo, i) => (
-          <li key={passo.titulo} className="rounded-2xl border border-border bg-card p-6">
+          <li key={passo.titulo} className="revela rounded-2xl border border-border bg-card p-6">
             <span className="grid h-9 w-9 place-items-center rounded-full bg-gold font-bold text-gold-foreground">
               {i + 1}
             </span>
@@ -505,7 +505,7 @@ function ParaNegocios() {
     >
       <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-4 lg:grid-cols-2">
         <div>
-          <h2 id="negocios-titulo" className="titulo-secao">
+          <h2 id="negocios-titulo" className="titulo-secao revela-titulo">
             Falta sem aviso custa caro. Seu tempo no WhatsApp também.
           </h2>
           <p className="mt-3 text-white/75">
@@ -554,7 +554,7 @@ function ParaNegocios() {
           height={747}
           alt="Dona de salão sorrindo enquanto confere a agenda do dia no tablet"
           loading="lazy"
-          className="w-full rounded-2xl object-cover"
+          className="revela w-full rounded-2xl object-cover"
         />
       </div>
     </section>
@@ -564,7 +564,7 @@ function ParaNegocios() {
 function Perguntas() {
   return (
     <section aria-labelledby="faq-titulo" className="mx-auto w-full max-w-3xl px-4 py-16">
-      <h2 id="faq-titulo" className="titulo-secao">
+      <h2 id="faq-titulo" className="titulo-secao revela-titulo">
         Perguntas frequentes
       </h2>
       <div className="mt-6 divide-y divide-border rounded-2xl border border-border bg-card">

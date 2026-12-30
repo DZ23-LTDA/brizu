@@ -200,6 +200,22 @@ describe("F27-5: aba Sumiram", () => {
     expect(mocks.sucesso).toHaveBeenCalledWith("Pessoa 2 não será mais chamado.");
   });
 
+  it("não chamar mais é otimista: sai antes da resposta e volta se a gravação falhar", async () => {
+    mocks.ler.mockResolvedValueOnce({ clientes: [sumido("1"), sumido("2")], proximo: null });
+    // a releitura não responde: quem traz a pessoa de volta é a reversão
+    mocks.ler.mockReturnValue(new Promise(() => {}));
+    let falhar!: (e: Error) => void;
+    mocks.sair.mockReturnValue(new Promise((_, rejeitar) => (falhar = rejeitar)));
+    abrirAba();
+    fireEvent.click(await screen.findByRole("button", { name: "Não chamar mais Pessoa 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Não chamar mais" }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Pessoa 2" })).toBeNull());
+    expect(mocks.sucesso).not.toHaveBeenCalled();
+    falhar(new Error("x"));
+    expect(await screen.findByRole("heading", { name: "Pessoa 2" })).toBeTruthy();
+    expect(mocks.falha).toHaveBeenCalledWith("Não foi possível registrar o pedido. Tente de novo.");
+  });
+
   it("não chamar mais: cancelar não grava; falha avisa e a pessoa fica", async () => {
     mocks.ler.mockResolvedValue({ clientes: [sumido("1")], proximo: null });
     mocks.sair.mockRejectedValue(new Error("x"));

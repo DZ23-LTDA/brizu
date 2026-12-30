@@ -126,6 +126,7 @@ describe("F24: tela de Clientes", () => {
     mocks.lerPagina.mockResolvedValue(pagina(["1", "2", "3"]));
     montar();
     expect(screen.getByRole("status", { name: /carregando clientes/i })).toBeTruthy();
+    expect(screen.getAllByTestId("esqueleto-de-cliente")).toHaveLength(5);
     expect((await screen.findAllByText("Cliente A 1")).length).toBeGreaterThan(0);
     expect(await screen.findByText("Mostrando 3 de 3 clientes.")).toBeTruthy();
   });

@@ -14,6 +14,7 @@ import { ClientGroupsDialog } from "@/components/admin/client-groups-dialog";
 import { ClientesQueSumiram } from "@/components/admin/clientes-que-sumiram";
 import { ClientesPossiveisDuplicadas } from "@/components/admin/clientes-possiveis-duplicadas";
 import { CorrigirTelefoneDialog } from "@/components/admin/corrigir-telefone-dialog";
+import { EsqueletoDeClientes } from "@/components/admin/esqueleto-de-clientes";
 import { ExportarClientesDialog } from "@/components/admin/exportar-clientes-dialog";
 import { FichaDoClienteDialog } from "@/components/admin/ficha-do-cliente-dialog";
 import { ImportarClientesDialog } from "@/components/admin/importar-clientes-dialog";
@@ -471,13 +472,7 @@ function ClientsPage() {
       )}
 
       {semLoja ? null : carregando ? (
-        <div
-          className="flex justify-center p-12"
-          role="status"
-          aria-label={doRamo("Carregando clientes")}
-        >
-          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
-        </div>
+        <EsqueletoDeClientes rotulo={doRamo("Carregando clientes")} />
       ) : erroLista ? (
         <div role="alert" className="py-12 text-center text-sm text-muted-foreground">
           <p>{doRamo("Não foi possível carregar os clientes.")}</p>

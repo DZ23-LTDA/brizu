@@ -1,7 +1,12 @@
 import { useState } from "react";
-import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+  type InfiniteData,
+} from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { BellOff, Copy, Loader2, MessageCircle } from "lucide-react";
+import { BellOff, Copy, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 
 import {
@@ -15,6 +20,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { EsqueletoDeClientes } from "@/components/admin/esqueleto-de-clientes";
 import {
   criterio,
   lerClientesQueSumiram,
@@ -36,6 +42,8 @@ async function copiar(mensagem: string) {
   }
 }
 
+type PaginaDeSumidos = Awaited<ReturnType<typeof lerClientesQueSumiram>>;
+
 /** Lista de quem passou do ciclo de volta. Só montar para quem gerencia a loja. */
 export function ClientesQueSumiram({ loja }: { loja: { id: string; name: string; slug: string } }) {
   const doRamo = useTextoDoRamo();
@@ -48,25 +56,36 @@ export function ClientesQueSumiram({ loja }: { loja: { id: string; name: string;
   const clientes = lista.data?.pages.flatMap((p) => p?.clientes ?? []) ?? [];
   const qc = useQueryClient();
   const [aConfirmar, setAConfirmar] = useState<ClienteQueSumiu | null>(null);
+  // otimista: a pessoa sai da lista na hora e volta se a gravação falhar
   const saida = useMutation({
     mutationFn: (c: ClienteQueSumiu) => naoChamarMais(loja.id, c.client_id),
-    onSuccess: async (_, c) => {
-      toast.success(`${c.nome} não será mais chamado.`);
-      await qc.invalidateQueries({ queryKey: ["clientes-sumidos", loja.id] });
+    onMutate: async (c) => {
+      const queryKey = ["clientes-sumidos", loja.id];
+      // a leitura em andamento traria a pessoa de volta
+      await qc.cancelQueries({ queryKey });
+      const antes = qc.getQueryData<InfiniteData<PaginaDeSumidos>>(queryKey);
+      qc.setQueryData<InfiniteData<PaginaDeSumidos>>(
+        queryKey,
+        (dados) =>
+          dados && {
+            ...dados,
+            pages: dados.pages.map(
+              (p) => p && { ...p, clientes: p.clientes.filter((x) => x.client_id !== c.client_id) },
+            ),
+          },
+      );
+      return { antes };
     },
-    onError: () => toast.error("Não foi possível registrar o pedido. Tente de novo."),
+    onSuccess: (_, c) => toast.success(`${c.nome} não será mais chamado.`),
+    onError: (_erro, _c, contexto) => {
+      if (contexto?.antes) qc.setQueryData(["clientes-sumidos", loja.id], contexto.antes);
+      toast.error("Não foi possível registrar o pedido. Tente de novo.");
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["clientes-sumidos", loja.id] }),
   });
 
   if (lista.isPending) {
-    return (
-      <div
-        className="flex justify-center p-12"
-        role="status"
-        aria-label={doRamo("Carregando clientes que sumiram")}
-      >
-        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" aria-hidden="true" />
-      </div>
-    );
+    return <EsqueletoDeClientes rotulo={doRamo("Carregando clientes que sumiram")} />;
   }
   if (!lista.data) {
     return (
@@ -84,7 +103,8 @@ export function ClientesQueSumiram({ loja }: { loja: { id: string; name: string;
       </div>
     );
   }
-  if (clientes.length === 0) {
+  // com mais páginas, a lista vazia segue oferecendo "Carregar mais"
+  if (clientes.length === 0 && !lista.hasNextPage) {
     return (
       <div className="mx-auto max-w-md py-12 text-center text-sm text-muted-foreground">
         <p className="font-medium text-foreground">Ninguém passou do tempo de voltar.</p>
