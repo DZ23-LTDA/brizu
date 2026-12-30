@@ -134,6 +134,8 @@ INSERT INTO auth.users (id, email) VALUES ('$DONO', '$EMAIL'), ('$SOCIA', '$EMAI
 INSERT INTO public.shops (id, owner_id, name, slug, ramos, timezone, trial_ends_at)
 VALUES ('$LOJA', '$DONO', 'Conc contador', '$SLUG', ARRAY['salao'], 'America/Sao_Paulo', now() + interval '20 days');
 INSERT INTO public.shop_members (shop_id, user_id, role) VALUES ('$LOJA', '$DONO', 'owner'), ('$LOJA', '$SOCIA', 'owner') ON CONFLICT DO NOTHING;
+-- um lançamento no período: sem linha a exportação é vazia e NÃO conta para o teto (a RPC só registra quando há arquivo)
+INSERT INTO public.finance_entries (shop_id, kind, amount_cents, entry_date) VALUES ('$LOJA', 'income', 1000, current_date);
 SET session_replication_role = origin;
 SQL
 [ "$($DB -c "select count(*) from public.shops where id='$LOJA' and slug='$SLUG' and owner_id='$DONO'")" = "1" ] \

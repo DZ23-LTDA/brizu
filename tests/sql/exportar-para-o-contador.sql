@@ -70,6 +70,7 @@ DECLARE
   v_atend constant uuid := gen_random_uuid();
   v_comanda constant uuid := gen_random_uuid();
   v_venda constant uuid := gen_random_uuid();
+  v_pg_lanc constant uuid := gen_random_uuid();
   v_loja uuid; v_loja2 uuid; v_cat uuid; v_ficha uuid;
   v_quem uuid; v_res jsonb; v_livro jsonb; v_linha jsonb;
 BEGIN
@@ -99,6 +100,8 @@ BEGIN
     (gen_random_uuid(), v_loja, NULL, 'expense', 3000, 'Devolução à Fulana Secreta', '2026-11-05', 'online', NULL, NULL, 'estorno:' || gen_random_uuid(), v_venda),
     (gen_random_uuid(), v_loja, NULL, 'expense', 2000, 'Contestação perdida', '2026-11-06', 'online', NULL, NULL, 'contestacao:' || gen_random_uuid(), v_venda),
     (gen_random_uuid(), v_loja, v_cat, 'expense', 50000, 'Aluguel de novembro', '2026-11-30', NULL, NULL, NULL, NULL, NULL),
+    -- despesa que é pagamento de comissão (003555): o contador tem de separá-la, senão soma duas vezes
+    (v_pg_lanc, v_loja, NULL, 'expense', 4050, 'Comissão paga à Bia', '2026-11-20', NULL, NULL, NULL, NULL, NULL),
     -- fora do período e de outro estabelecimento
     (gen_random_uuid(), v_loja, NULL, 'income', 777, 'antes', '2026-10-31', 'cash', NULL, NULL, NULL, NULL),
     (gen_random_uuid(), v_loja, NULL, 'income', 888, 'depois', '2026-12-01', 'cash', NULL, NULL, NULL, NULL),
@@ -113,6 +116,9 @@ BEGIN
     (v_loja, v_ficha, gen_random_uuid(), 5.55, 'pending', NULL, '2026-12-01 03:30:00+00'),
     (v_loja, v_ficha, gen_random_uuid(), 6.66, 'pending', NULL, '2026-11-01 02:30:00+00'),
     (v_loja, v_ficha, gen_random_uuid(), 7.77, 'canceled', NULL, '2026-11-10 15:00:00+00');
+  -- o pagamento que aponta para a despesa acima: o arquivo do contador tem de separá-la da lista de despesas
+  INSERT INTO private.brizu_pagamentos_de_comissao (id, shop_id, profissional_id, comissoes, total_cents, desconto_cents, forma, pago_por, lancamento_id)
+    VALUES (gen_random_uuid(), v_loja, v_ficha, ARRAY[]::uuid[], 4050, 0, 'pix', v_dona, v_pg_lanc);
   SET LOCAL session_replication_role = origin;
 
   -- quem não pode, e nada fica registrado
@@ -145,9 +151,11 @@ BEGIN
   v_res := pg_temp.exporta(v_socia, v_loja, '2026-11-01', '2026-11-30');
   IF v_res ? 'erro' THEN RAISE EXCEPTION 'a sócia devia exportar: %', v_res; END IF;
   v_livro := pg_temp.como(v_dona, format('SELECT public.brizu_relatorio_da_loja(%L, %L, %L) -> ''livro''', v_loja, '2026-11-01', '2026-11-30'));
-  IF (v_res -> 'totais') - 'comissoes_centavos' IS DISTINCT FROM v_livro
-     OR v_livro IS DISTINCT FROM '{"receitas_centavos": 160000, "despesas_centavos": 55000, "devolucoes_centavos": 5000}'::jsonb THEN
-    RAISE EXCEPTION 'os totais não são os dos Relatórios: % x %', v_res -> 'totais', v_livro;
+  -- a comissão paga virou despesa no relatório interno (003555: despesas 59050); o arquivo do
+  -- contador a separa (ela vai só na lista de comissões, 5050), senão o contador a somaria duas vezes
+  IF v_livro IS DISTINCT FROM '{"receitas_centavos": 160000, "despesas_centavos": 59050, "devolucoes_centavos": 5000}'::jsonb
+     OR (v_res -> 'totais') - 'comissoes_centavos' IS DISTINCT FROM '{"receitas_centavos": 160000, "despesas_centavos": 55000, "devolucoes_centavos": 5000}'::jsonb THEN
+    RAISE EXCEPTION 'o contador devia separar a comissão paga: relatorio=% x exportar=%', v_livro, (v_res -> 'totais') - 'comissoes_centavos';
   END IF;
   IF pg_temp.soma(v_res, 'lancamentos', ARRAY['receita']) <> 160000
      OR pg_temp.soma(v_res, 'lancamentos', ARRAY['despesa']) <> 50000

@@ -48,6 +48,7 @@ apagar_sobras() {
     delete from public.outbox_events where tenant_id in $DA_LOJA;
     delete from public.domain_events where tenant_id in $DA_LOJA;
     delete from private.brizu_ficha_criada where client_id in (select id from public.clients where shop_id in $DA_LOJA);
+    delete from private.brizu_fichas_com_pedido_de_exclusao where client_id in (select id from public.clients where shop_id in $DA_LOJA);
     delete from private.brizu_importacoes_de_clientes where shop_id in $DA_LOJA;
     set session_replication_role = replica;
     delete from public.appointment_status_history where appointment_id in

@@ -83,6 +83,9 @@ BEGIN
       LEFT JOIN public.finance_entries r ON r.id = f.devolve_receita_id AND r.shop_id = f.shop_id
      WHERE f.shop_id = _shop_id
        AND f.entry_date BETWEEN _de AND _ate
+       -- comissão paga virou despesa no livro desde a 003555; ela sai daqui porque
+       -- já é relatada à parte na lista de comissões, senão entraria em dobro no arquivo
+       AND NOT EXISTS (SELECT 1 FROM private.brizu_pagamentos_de_comissao p WHERE p.lancamento_id = f.id)
        -- a posse vai de novo na leitura: ela pode ter mudado durante a espera
        AND (SELECT public.brizu_dona_da_loja(_shop_id, v_quem))
   ), comissoes AS MATERIALIZED (
