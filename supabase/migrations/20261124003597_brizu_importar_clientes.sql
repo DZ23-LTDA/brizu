@@ -368,30 +368,39 @@ GRANT EXECUTE ON FUNCTION public.brizu_importacoes_de_clientes(uuid) TO authenti
 
 -- LGPD: private.brizu_fichas_importadas (client_id) passa a ter decisão por tabela ('apagar') e a anonimização
 -- da ficha a apaga. Como esta migração é posterior à última recriação da lista (20261124003400) e da anonimização
--- (20261124003368), o acréscimo é por troca de trecho sobre a definição atual: preserva todo o resto (a lista nunca é
--- reescrita à mão) e o desfazer remove só o que entrou aqui.
-DO $patch$
-DECLARE d text; anc constant text := $q$('private.brizu_r49_antes', 'client_id', 'apagar'),$q$;
+-- (20261124003368), o acréscimo é por troca de trecho sobre a definição vigente, na forma reconhecida
+-- (pg_temp.trocar): o patch é lido tanto pelo banco quanto pela reconstrução de tests/support/schema-brizu.ts,
+-- mantendo a paridade função-a-função (a lista e a anonimização nunca são reescritas à mão). A tabela é permanente,
+-- então a decisão por tabela e a exclusão na anonimização também são permanentes: não há desfazer.
+CREATE OR REPLACE FUNCTION pg_temp.trocar(_funcao regprocedure, _de text, _para text) RETURNS void
+LANGUAGE plpgsql AS $fn$
+DECLARE
+  v_def text := pg_get_functiondef(_funcao);
 BEGIN
-  d := pg_get_functiondef('private.lgpd_decisao_por_tabela()'::regprocedure);
-  IF d NOT LIKE '%brizu_fichas_importadas%' THEN
-    IF position(anc IN d) = 0 THEN
-      RAISE EXCEPTION 'ancora da lista LGPD nao encontrada (20261124003597); revisar';
-    END IF;
-    EXECUTE replace(d, anc, anc || E'\n    ' || $q$('private.brizu_fichas_importadas', 'client_id', 'apagar'),$q$);
+  IF (length(v_def) - length(replace(v_def, _de, ''))) / length(_de) <> 1 THEN
+    RAISE EXCEPTION '20261124003597: trecho não encontrado uma única vez em %', _funcao;
   END IF;
-END $patch$;
+  EXECUTE replace(v_def, _de, _para);
+END $fn$;
 
-DO $patch$
-DECLARE d text; anc constant text := 'DELETE FROM public.sofia_return_predictions WHERE customer_id = v_ficha.id;';
-BEGIN
-  d := pg_get_functiondef('public.lgpd_anonimizar_ficha(uuid,uuid)'::regprocedure);
-  IF d NOT LIKE '%brizu_fichas_importadas%' THEN
-    IF position(anc IN d) = 0 THEN
-      RAISE EXCEPTION 'ancora da anonimizacao nao encontrada (20261124003597); revisar';
-    END IF;
-    EXECUTE replace(d, anc, anc || E'\n    DELETE FROM private.brizu_fichas_importadas WHERE client_id = v_ficha.id;');
-  END IF;
-END $patch$;
+-- O WHERE strpos(...) = 0 é a guarda de "já aplicado" DESTAS DUAS trocas: se a função vigente já cita
+-- brizu_fichas_importadas, o SELECT não devolve linha e pg_temp.trocar nem roda — então o patch LGPD nunca
+-- duplica a entrada da lista nem o DELETE, mesmo que estes SELECTs rodem sobre funções já marcadas (replay
+-- parcial, restore + re-run do patch). A migração inteira continua de aplicação única pelo sistema de migração
+-- (o CREATE TABLE do topo não é reexecutável). A reconstrução de schema-brizu.ts reconhece esta forma (o trecho
+-- novo contém a marca), então a paridade função-a-função segue verde.
+SELECT pg_temp.trocar('private.lgpd_decisao_por_tabela()',
+  $de$('private.brizu_r49_antes', 'client_id', 'apagar'),$de$,
+  $para$('private.brizu_r49_antes', 'client_id', 'apagar'),
+    ('private.brizu_fichas_importadas', 'client_id', 'apagar'),$para$)
+  WHERE strpos(pg_get_functiondef('private.lgpd_decisao_por_tabela()'::regprocedure), 'brizu_fichas_importadas') = 0;
+
+SELECT pg_temp.trocar('public.lgpd_anonimizar_ficha(uuid, uuid)',
+  $de$DELETE FROM public.sofia_return_predictions WHERE customer_id = v_ficha.id;$de$,
+  $para$DELETE FROM public.sofia_return_predictions WHERE customer_id = v_ficha.id;
+    DELETE FROM private.brizu_fichas_importadas WHERE client_id = v_ficha.id;$para$)
+  WHERE strpos(pg_get_functiondef('public.lgpd_anonimizar_ficha(uuid, uuid)'::regprocedure), 'brizu_fichas_importadas') = 0;
+
+DROP FUNCTION pg_temp.trocar(regprocedure, text, text);
 
 COMMIT;

@@ -102,9 +102,9 @@ BEGIN
        AND c.created_at < (_ate + 1)::timestamp AT TIME ZONE s.timezone
        AND (SELECT public.brizu_dona_da_loja(_shop_id, v_quem))
   ), comissoes_pagas AS MATERIALIZED (
-    -- os pagamentos de comissão que saíram no período, pela DATA DO PAGAMENTO, com bruto, devolvido e
-    -- líquido: a comissão sai das despesas comuns (não some nem dobra) e aparece aqui, no mês em que o
-    -- caixa saiu. lancamento_id nulo (comissão toda devolvida, sem o que lançar, 003559) não tem caixa a mostrar
+    -- os pagamentos de comissão lançados no período, pela DATA DO PAGAMENTO, com bruto, devolvido e
+    -- líquido: a comissão sai das despesas comuns (não some nem dobra) e aparece aqui, no mês do lançamento.
+    -- lancamento_id nulo (comissão toda devolvida, sem o que lançar, 003559) não tem despesa a mostrar
     -- o líquido é o PRÓPRIO lançamento (f.amount_cents): a DESPESA de comissão reconhecida, que a 003559 fixa em
     -- total_cents - devolvida_cents (o serviço devolvido reduz a despesa). O desconto de adiantamento NÃO entra aqui:
     -- é tesouraria, já lançado quando o adiantamento saiu. É este valor que o contador registra e que, somado às
