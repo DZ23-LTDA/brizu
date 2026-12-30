@@ -28,11 +28,11 @@ const TELAS: { id: string; texto: ReactNode }[] = [
           Agende beleza, estética e bem-estar <span className="text-gold">perto de você.</span>
         </h2>
         <p
-          className="carrossel-peca mt-5 max-w-xl text-lg leading-relaxed text-white/80"
+          className="carrossel-peca mt-5 max-w-xl text-lg leading-relaxed text-white/80 max-sm:hidden"
           style={atraso(140)}
         >
-          Cabelo, barba, unhas, estética, tattoo e massagem, com atendimento individual. Veja
-          serviços e horários livres e agende em poucos toques.
+          Cabelo, barba, unhas, estética, tattoo e massagem, para homens e mulheres. Veja serviços e
+          horários livres e agende em poucos toques.
         </p>
       </>
     ),
@@ -79,9 +79,13 @@ const TELAS: { id: string; texto: ReactNode }[] = [
   },
 ];
 
-const foto = (visivel: boolean) =>
+// no celular a foto fica numa faixa abaixo do cabeçalho, sem texto por cima: as pessoas aparecem
+// (fora da faixa, o fundo é o bg-marinho da seção em routes/index.tsx)
+const foto = (visivel: boolean, recorte = "max-sm:object-[72%_30%]") =>
   cn(
     "absolute inset-0 -z-20 h-full w-full object-cover motion-safe:transition-opacity motion-safe:duration-700",
+    "max-sm:bottom-auto max-sm:top-32 max-sm:h-60",
+    recorte,
     visivel ? "opacity-100" : "opacity-0",
   );
 
@@ -131,7 +135,7 @@ export function CarrosselDaHome({ children }: { children?: ReactNode }) {
       aria-roledescription="carrossel"
       aria-label="Destaques"
       data-conferido="home-hero"
-      className="relative isolate overflow-clip pb-10 pt-32 sm:pt-40"
+      className="relative isolate overflow-clip pb-10 pt-32 max-sm:pt-80 sm:pt-40"
       style={{ "--sentido": sentido } as CSSProperties}
       // o foco em qualquer parte para a troca; no botão de tocar, não (seria impossível retomar)
       onFocus={(e) => setFoco(!(e.target as HTMLElement).closest("[data-tocar]"))}
@@ -140,12 +144,12 @@ export function CarrosselDaHome({ children }: { children?: ReactNode }) {
       }}
     >
       <img
-        src="/marketing/brizu/hero-1600.webp"
-        srcSet="/marketing/brizu/hero-900.webp 900w, /marketing/brizu/hero-1600.webp 1600w"
+        src="/marketing/brizu/home-clientes-1600.webp"
+        srcSet="/marketing/brizu/home-clientes-900.webp 900w, /marketing/brizu/home-clientes-1600.webp 1600w"
         sizes="100vw"
         width={1600}
-        height={893}
-        alt="Cliente sorrindo na cadeira do barbeiro e cliente rindo enquanto finaliza o cabelo, num estúdio de beleza iluminado"
+        height={900}
+        alt="Homem fazendo a barba e mulher cuidando do cabelo, lado a lado, num salão iluminado"
         aria-hidden={atual !== 0}
         fetchPriority="high"
         className={foto(atual === 0)}
@@ -153,24 +157,32 @@ export function CarrosselDaHome({ children }: { children?: ReactNode }) {
       {montado && (
         <>
           <img
-            src="/marketing/brizu/planos-hero.webp"
-            alt="Gerente conferindo a agenda no tablet, na recepção de um estúdio de beleza"
+            src="/marketing/brizu/home-negocios-1600.webp"
+            srcSet="/marketing/brizu/home-negocios-900.webp 900w, /marketing/brizu/home-negocios-1600.webp 1600w"
+            sizes="100vw"
+            width={1600}
+            height={900}
+            alt="Um homem e uma mulher conferindo juntos o tablet na recepção do estúdio"
             aria-hidden={atual !== 1}
             fetchPriority="low"
             className={foto(atual === 1)}
           />
           <img
-            src="/marketing/brizu/sobre-hero.webp"
-            alt="Salão iluminado com clientes sendo atendidas por profissionais"
+            src="/marketing/brizu/home-categorias-1600.webp"
+            srcSet="/marketing/brizu/home-categorias-900.webp 900w, /marketing/brizu/home-categorias-1600.webp 1600w"
+            sizes="100vw"
+            width={1600}
+            height={900}
+            alt="Homem recebendo massagem no rosto e mulher fazendo as unhas, num estúdio de estética"
             aria-hidden={atual !== 2}
             fetchPriority="low"
-            className={foto(atual === 2)}
+            className={foto(atual === 2, "max-sm:object-[86%_30%]")}
           />
         </>
       )}
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-gradient-to-r from-marinho/95 via-marinho/90 to-marinho/30 max-sm:via-marinho/85 max-sm:to-marinho/80"
+        className="absolute inset-0 -z-10 bg-gradient-to-r from-marinho/95 via-marinho/90 to-marinho/30 max-sm:bottom-auto max-sm:top-32 max-sm:h-60 max-sm:bg-gradient-to-b max-sm:from-transparent max-sm:from-50% max-sm:via-marinho/50 max-sm:via-65% max-sm:to-marinho max-sm:to-80%"
       />
       {/* com o mouse no texto ou na busca, a tela não troca */}
       <div onMouseEnter={() => setSobre(true)} onMouseLeave={() => setSobre(false)}>

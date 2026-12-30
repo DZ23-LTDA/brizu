@@ -39,7 +39,7 @@ import { CarrosselDaHome } from "@/components/marketing/carrossel-da-home";
 const IMG = "/marketing/brizu";
 
 /** Atalhos de busca: caem na vitrine (/sou-cliente) já filtrada pelo termo. */
-const BUSCAS_POPULARES = ["Corte", "Unhas em gel", "Sobrancelha", "Massagem", "Barba"];
+const BUSCAS_POPULARES = ["Corte", "Barba", "Unhas em gel", "Sobrancelha", "Massagem"];
 
 /*
  * O Brizu vende atendimento individual com hora marcada (profissional + serviço +

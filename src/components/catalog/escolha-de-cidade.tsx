@@ -485,7 +485,11 @@ export function EscolhaDeCidade({
                   type="button"
                   aria-pressed={marcado}
                   onClick={() => setRamo(marcado ? "" : nome)}
-                  className={`${ATALHO} ${marcado ? "border-foreground bg-foreground text-background" : ""}`}
+                  // cn resolve o conflito de cores: sem ele o texto escuro vencia e o nome sumia
+                  className={cn(
+                    ATALHO,
+                    marcado && "border-foreground bg-foreground text-background",
+                  )}
                 >
                   {nome}
                 </button>

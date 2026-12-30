@@ -734,3 +734,19 @@ describe("escolha de cidade: páginas das cidades", () => {
     expect(screen.queryByRole("heading", { name: "Estabelecimentos por cidade" })).toBeNull();
   });
 });
+
+describe("ramo escolhido", () => {
+  it("o nome continua legível: fica só a cor clara sobre o fundo escuro", () => {
+    montar();
+    const ramo = within(screen.getByRole("region", { name: "O que você procura?" })).getAllByRole(
+      "button",
+    )[0]!;
+    fireEvent.click(ramo);
+    expect(ramo.getAttribute("aria-pressed")).toBe("true");
+    const classes = ramo.className.split(" ");
+    expect(classes).toContain("text-background");
+    expect(classes).toContain("bg-foreground");
+    expect(classes).not.toContain("text-foreground");
+    expect(classes).not.toContain("bg-background");
+  });
+});
