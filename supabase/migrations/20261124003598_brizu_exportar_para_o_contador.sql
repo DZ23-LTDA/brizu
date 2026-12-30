@@ -101,8 +101,22 @@ BEGIN
        AND c.created_at >= _de::timestamp AT TIME ZONE s.timezone
        AND c.created_at < (_ate + 1)::timestamp AT TIME ZONE s.timezone
        AND (SELECT public.brizu_dona_da_loja(_shop_id, v_quem))
+  ), comissoes_pagas AS MATERIALIZED (
+    -- os pagamentos de comissão que saíram no período, pela DATA DO PAGAMENTO, com bruto, devolvido e
+    -- líquido: a comissão sai das despesas comuns (não some nem dobra) e aparece aqui, no mês em que o
+    -- caixa saiu. lancamento_id nulo (comissão toda devolvida, sem o que lançar, 003559) não tem caixa a mostrar
+    SELECT f.entry_date AS dia, pr.name AS profissional,
+           p.total_cents AS bruto, p.devolvida_cents AS devolvido,
+           (p.total_cents - p.devolvida_cents) AS liquido, p.id, p.pago_em
+      FROM private.brizu_pagamentos_de_comissao p
+      JOIN public.finance_entries f ON f.id = p.lancamento_id AND f.shop_id = _shop_id
+      LEFT JOIN public.professionals pr ON pr.id = p.profissional_id AND pr.shop_id = _shop_id
+     WHERE p.shop_id = _shop_id
+       AND f.entry_date BETWEEN _de AND _ate
+       AND (SELECT public.brizu_dona_da_loja(_shop_id, v_quem))
   )
-  SELECT (SELECT pg_catalog.count(*) FROM livro)::integer + (SELECT pg_catalog.count(*) FROM comissoes)::integer,
+  SELECT (SELECT pg_catalog.count(*) FROM livro)::integer + (SELECT pg_catalog.count(*) FROM comissoes)::integer
+         + (SELECT pg_catalog.count(*) FROM comissoes_pagas)::integer,
          pg_catalog.jsonb_build_object(
            'lancamentos', coalesce((
              SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
@@ -117,12 +131,19 @@ BEGIN
                       'paga_em', c.paga_em, 'atendimento', pg_catalog.left(c.appointment_id::text, 8)
                     ) ORDER BY c.created_at, c.id)
                FROM comissoes c), '[]'::jsonb),
+           'comissoes_pagas', coalesce((
+             SELECT pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+                      'dia', cp.dia, 'profissional', cp.profissional,
+                      'bruto', cp.bruto, 'devolvido', cp.devolvido, 'liquido', cp.liquido
+                    ) ORDER BY cp.dia, cp.pago_em, cp.id)
+               FROM comissoes_pagas cp), '[]'::jsonb),
            -- a conta de brizu_relatorio_da_loja, sem passar pelo "tipo" das linhas: é ela que o arquivo tem de fechar
            'totais', pg_catalog.jsonb_build_object(
              'receitas_centavos', (SELECT coalesce(pg_catalog.sum(l.amount_cents) FILTER (WHERE l.kind = 'income'), 0)::bigint FROM livro l),
              'despesas_centavos', (SELECT coalesce(pg_catalog.sum(l.amount_cents) FILTER (WHERE l.kind = 'expense'), 0)::bigint FROM livro l),
              'devolucoes_centavos', (SELECT coalesce(pg_catalog.sum(l.amount_cents) FILTER (WHERE l.devolve), 0)::bigint FROM livro l),
-             'comissoes_centavos', (SELECT coalesce(pg_catalog.sum(c.centavos), 0)::bigint FROM comissoes c)))
+             'comissoes_centavos', (SELECT coalesce(pg_catalog.sum(c.centavos), 0)::bigint FROM comissoes c),
+             'comissoes_pagas_centavos', (SELECT coalesce(pg_catalog.sum(cp.liquido), 0)::bigint FROM comissoes_pagas cp)))
     INTO v_quantos, v_resposta;
 
   -- sem linha não há arquivo, e não há o que registrar; quem perdeu a posse durante a espera ouve a recusa, não "vazio"

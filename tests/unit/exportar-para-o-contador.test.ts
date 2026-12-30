@@ -59,11 +59,16 @@ const ARQUIVO: ArquivoDoContador = {
       atendimento: null,
     },
   ],
+  comissoes_pagas: [
+    { dia: "2026-11-20", profissional: "Bia", bruto: 4050, devolvido: 0, liquido: 4050 },
+    { dia: "2026-11-21", profissional: "Bia", bruto: 10000, devolvido: 4000, liquido: 6000 },
+  ],
   totais: {
     receitas_centavos: 123456,
     despesas_centavos: 55001,
     devolucoes_centavos: 5000,
     comissoes_centavos: 5050,
+    comissoes_pagas_centavos: 10050,
   },
 };
 const NOVEMBRO = { de: "2026-11-01", ate: "2026-11-30" };
@@ -84,9 +89,12 @@ beforeEach(() => mocks.rpc.mockReset());
 describe("arquivo do contador", () => {
   it("as colunas somam os totais do Financeiro, com a comissão à parte", () => {
     const linhas = lido(csvDoContador(ARQUIVO));
-    expect(linhas).toHaveLength(6);
+    expect(linhas).toHaveLength(8);
     expect(coluna(linhas, "Entrada (R$)")).toBe(ARQUIVO.totais.receitas_centavos);
-    expect(coluna(linhas, "Saída (R$)")).toBe(ARQUIVO.totais.despesas_centavos);
+    // a comissão PAGA (líquida) é saída de caixa e entra em "Saída"; a comissão lançada fica só em "Comissão"
+    expect(coluna(linhas, "Saída (R$)")).toBe(
+      ARQUIVO.totais.despesas_centavos + ARQUIVO.totais.comissoes_pagas_centavos,
+    );
     expect(coluna(linhas, "Comissão (R$)")).toBe(ARQUIVO.totais.comissoes_centavos);
   });
 
@@ -98,12 +106,16 @@ describe("arquivo do contador", () => {
       "Comissão",
       "Devolução",
       "Contestação perdida",
+      "Comissão paga",
+      "Comissão paga",
       "Despesa",
     ]);
   });
 
   it("dia, valor, forma, código, profissional e situação saem legíveis", () => {
-    const [receita, comissao, aPagar, devolucao, , despesa] = lido(csvDoContador(ARQUIVO));
+    const [receita, comissao, aPagar, devolucao, , comissaoPaga, comissaoPagaDev, despesa] = lido(
+      csvDoContador(ARQUIVO),
+    );
     expect(receita).toMatchObject({
       Data: "01/11/2026",
       Categoria: "Serviços",
@@ -119,6 +131,19 @@ describe("arquivo do contador", () => {
     expect(aPagar).toMatchObject({
       Profissional: "Profissional sem nome",
       "Situação da comissão": "A pagar",
+    });
+    // a comissão paga: o líquido em "Saída", o bruto e o devolvido na descrição
+    expect(comissaoPaga).toMatchObject({
+      Data: "20/11/2026",
+      Tipo: "Comissão paga",
+      Descrição: "Bruto 40,50",
+      "Saída (R$)": "40,50",
+      Profissional: "Bia",
+    });
+    expect(comissaoPagaDev).toMatchObject({
+      Data: "21/11/2026",
+      Descrição: "Bruto 100,00; devolvido 40,00",
+      "Saída (R$)": "60,00",
     });
     expect(devolucao!["Atendimento ou comanda"]).toBe("Comanda cccc3333");
     // texto que parece fórmula não vira fórmula

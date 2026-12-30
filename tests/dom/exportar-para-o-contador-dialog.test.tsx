@@ -56,21 +56,27 @@ const CHEIO = {
       atendimento: "aaaa1111",
     },
   ],
+  comissoes_pagas: [
+    { dia: "2026-10-04", profissional: "Bia", bruto: 2000, devolvido: 0, liquido: 2000 },
+  ],
   totais: {
     receitas_centavos: 10000,
     despesas_centavos: 3000,
     devolucoes_centavos: 3000,
     comissoes_centavos: 4000,
+    comissoes_pagas_centavos: 2000,
   },
 };
 const VAZIO = {
   lancamentos: [],
   comissoes: [],
+  comissoes_pagas: [],
   totais: {
     receitas_centavos: 0,
     despesas_centavos: 0,
     devolucoes_centavos: 0,
     comissoes_centavos: 0,
+    comissoes_pagas_centavos: 0,
   },
 };
 let exportar: { data: unknown; error: unknown };
@@ -118,7 +124,7 @@ describe("exportar para o contador", () => {
     expect(pedidos()[0]![1]).toEqual({ _shop_id: "loja", _de: "2026-10-01", _ate: "2026-10-31" });
     expect(mocks.baixar.mock.calls[0]![0]).toBe("contador-2026-10-01-a-2026-10-31.csv");
     expect(totais.textContent?.replace(/\s/g, " ")).toBe(
-      "Arquivo de 01/10/2026 a 31/10/2026ReceitasR$ 100,00Devoluções e contestaçõesR$ 30,00DespesasR$ 0,00ResultadoR$ 70,00Comissões, à parteR$ 40,00",
+      "Arquivo de 01/10/2026 a 31/10/2026ReceitasR$ 100,00Devoluções e contestaçõesR$ 30,00DespesasR$ 0,00ResultadoR$ 70,00Comissões, à parteR$ 40,00Comissões pagas (saída de caixa)R$ 20,00",
     );
   });
 

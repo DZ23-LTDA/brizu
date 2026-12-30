@@ -56,6 +56,7 @@ function Totais({ totais }: { totais: ArquivoDoContador["totais"] }) {
     ["Despesas", despesas],
     ["Resultado", resultado],
     ["Comissões, à parte", totais.comissoes_centavos],
+    ["Comissões pagas (saída de caixa)", totais.comissoes_pagas_centavos],
   ] as const;
   return (
     <dl className="space-y-1">
@@ -109,8 +110,13 @@ export function ExportarParaOContadorDialog({ shopId, fuso }: { shopId: string; 
     setGerando(true);
     try {
       const arquivo = await lerParaOContador(shopId, periodo);
-      if (arquivo.lancamentos.length + arquivo.comissoes.length === 0) {
-        setErro("Não há lançamentos nem comissões neste período. Escolha outras datas.");
+      if (
+        arquivo.lancamentos.length + arquivo.comissoes.length + arquivo.comissoes_pagas.length ===
+        0
+      ) {
+        setErro(
+          "Não há lançamentos, comissões nem comissões pagas neste período. Escolha outras datas.",
+        );
         return;
       }
       baixarCsv(nomeDoArquivoDoContador(periodo), csvDoContador(arquivo));
@@ -200,7 +206,7 @@ export function ExportarParaOContadorDialog({ shopId, fuso }: { shopId: string; 
 
         <p className="text-sm text-muted-foreground">
           {doRamo(
-            "Nome, telefone e e-mail de cliente não vão: só o código do atendimento ou da comanda. A descrição das despesas vai como foi escrita. As comissões têm coluna própria e não entram nas saídas.",
+            "Nome, telefone e e-mail de cliente não vão: só o código do atendimento ou da comanda. A descrição das despesas vai como foi escrita. A comissão lançada tem coluna própria e não entra nas saídas; a comissão paga aparece à parte, com o líquido (o que saiu do caixa) nas saídas.",
           )}
         </p>
 

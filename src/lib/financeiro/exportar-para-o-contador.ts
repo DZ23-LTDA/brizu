@@ -30,6 +30,18 @@ const Comissao = z.object({
   paga_em: z.string().nullable(),
   atendimento: z.string().nullable(),
 });
+/**
+ * A comissão paga virou despesa no livro (migração 20261124003555). O arquivo a tira das despesas comuns
+ * e a traz aqui, pela DATA DO PAGAMENTO, com bruto, devolvido (serviço devolvido, 003559) e líquido (o que
+ * saiu do caixa) — assim ela não some nem conta duas vezes, mesmo quando o serviço é de um mês e o pagamento de outro.
+ */
+const ComissaoPaga = z.object({
+  dia: z.string(),
+  profissional: z.string().nullable(),
+  bruto: z.number().int(),
+  devolvido: z.number().int(),
+  liquido: z.number().int(),
+});
 
 const soma = (linhas: readonly { centavos: number }[]) =>
   linhas.reduce((total, l) => total + l.centavos, 0);
@@ -38,21 +50,26 @@ const Resposta = z
   .object({
     lancamentos: z.array(Lancamento),
     comissoes: z.array(Comissao),
+    comissoes_pagas: z.array(ComissaoPaga),
     totais: z.object({
       receitas_centavos: z.number().int(),
       /** com as devoluções dentro, como no Financeiro */
       despesas_centavos: z.number().int(),
       devolucoes_centavos: z.number().int(),
       comissoes_centavos: z.number().int(),
+      /** soma dos líquidos de comissoes_pagas: o que saiu do caixa em comissão no período */
+      comissoes_pagas_centavos: z.number().int(),
     }),
   })
-  .refine(({ lancamentos, comissoes, totais }) => {
+  .refine(({ lancamentos, comissoes, comissoes_pagas, totais }) => {
     const de = (...tipos: string[]) => soma(lancamentos.filter((l) => tipos.includes(l.tipo)));
+    const liquidoPago = comissoes_pagas.reduce((total, c) => total + c.liquido, 0);
     return (
       de("receita") === totais.receitas_centavos &&
       de("devolucao", "contestacao") === totais.devolucoes_centavos &&
       de("despesa", "devolucao", "contestacao") === totais.despesas_centavos &&
-      soma(comissoes) === totais.comissoes_centavos
+      soma(comissoes) === totais.comissoes_centavos &&
+      liquidoPago === totais.comissoes_pagas_centavos
     );
   });
 
@@ -124,10 +141,16 @@ function codigo(atendimento: string | null, comanda: string | null): string {
 }
 
 /**
- * Uma linha por lançamento. A comissão tem coluna própria: ela não é lançada no livro, e somada às saídas o arquivo
- * deixaria de fechar com o Financeiro.
+ * Uma linha por lançamento. A comissão acumulada (pela data do serviço) tem coluna própria e NÃO entra em "Saída":
+ * somá-la lá faria o arquivo deixar de fechar com o Financeiro. Já a comissão PAGA (pela data do pagamento, líquida do
+ * serviço devolvido) é saída de caixa de verdade e entra em "Saída" — é assim que ela fecha com o Financeiro, que
+ * desde a 003555 conta o pagamento como despesa. As duas visões ficam em linhas de "Tipo" distinto, sem se somarem.
  */
-export function csvDoContador({ lancamentos, comissoes }: ArquivoDoContador): string {
+export function csvDoContador({
+  lancamentos,
+  comissoes,
+  comissoes_pagas,
+}: ArquivoDoContador): string {
   const linhas: { dia: string; celulas: CelulaCsv[] }[] = [
     ...lancamentos.map((l) => ({
       dia: l.dia,
@@ -159,6 +182,24 @@ export function csvDoContador({ lancamentos, comissoes }: ArquivoDoContador): st
         codigo(c.atendimento, null),
         c.profissional ?? "Profissional sem nome",
         c.paga ? (c.paga_em ? `Paga em ${dataPuraBR(c.paga_em)}` : "Paga") : "A pagar",
+      ],
+    })),
+    ...comissoes_pagas.map((c) => ({
+      dia: c.dia,
+      celulas: [
+        dataPuraBR(c.dia),
+        "Comissão paga",
+        "",
+        c.devolvido > 0
+          ? `Bruto ${reais(c.bruto)}; devolvido ${reais(c.devolvido)}`
+          : `Bruto ${reais(c.bruto)}`,
+        "",
+        "",
+        reais(c.liquido),
+        "",
+        "",
+        c.profissional ?? "Profissional sem nome",
+        "Paga",
       ],
     })),
   ];
