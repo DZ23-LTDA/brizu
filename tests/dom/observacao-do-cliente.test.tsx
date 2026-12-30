@@ -2,7 +2,7 @@
  * Observação do cliente (003405): o campo do passo dos dados, o aviso quando não
  * salva e o que a equipe vê no horário.
  */
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
@@ -63,16 +63,29 @@ const resposta = (status: number, corpo: unknown) =>
   Promise.resolve({ ok: status < 300, status, json: () => Promise.resolve(corpo) });
 
 function corpoEnviado(): Record<string, unknown> {
-  const init = vi.mocked(globalThis.fetch).mock.calls[0]![1] as { body: string };
+  // a ÚLTIMA chamada: a deste envio, mesmo que outra tenha ficado registrada antes
+  const calls = vi.mocked(globalThis.fetch).mock.calls;
+  const init = calls[calls.length - 1]![1] as { body: string };
   return JSON.parse(init.body) as Record<string, unknown>;
 }
 
 async function enviar(nomeDoCampo: "Nome" | "Seu nome") {
+  const antes = vi.mocked(globalThis.fetch).mock.calls.length;
   fireEvent.change(screen.getByLabelText(nomeDoCampo), { target: { value: "João Silva" } });
   fireEvent.change(screen.getByLabelText("Telefone"), { target: { value: "61988887777" } });
   await act(async () => {
     fireEvent.submit(screen.getByLabelText(nomeDoCampo).closest("form")!);
   });
+  // sob carga do CI o POST pode cair num tick depois do act; espera a chamada DESTE
+  // envio (uma a mais que antes), sem depender de chamadas anteriores nem mascará-las
+  await waitFor(
+    () => expect(vi.mocked(globalThis.fetch).mock.calls.length).toBeGreaterThan(antes),
+    {
+      timeout: 2000,
+    },
+  );
+  // exatamente UM POST por envio: um submit que dispara dois (bug) é pego aqui
+  expect(vi.mocked(globalThis.fetch).mock.calls.length).toBe(antes + 1);
 }
 
 const criado = { ok: true, appointment_id: "ag-1", token: null, pagamento: null };
