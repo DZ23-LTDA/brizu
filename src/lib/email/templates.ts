@@ -166,9 +166,13 @@ export function renderTemplate(name: TemplateName, data: TemplateData = {}): Ema
         html: layoutDoEmail({
           titulo,
           corpo: `${paragrafos.map((p) => `<p>${escapeHtml(p)}</p>`).join("\n    ")}
-    ${link ? blocoDeLink(link, "Escolher um plano") : ""}`,
+    ${link ? blocoDeLink(link, data.acao ?? "Escolher um plano") : ""}`,
         }),
-        text: [titulo, ...paragrafos, link ? linhaDeLinkEmTexto(link, "Escolher um plano") : ""]
+        text: [
+          titulo,
+          ...paragrafos,
+          link ? linhaDeLinkEmTexto(link, data.acao ?? "Escolher um plano") : "",
+        ]
           .filter(Boolean)
           .join("\n\n"),
       };

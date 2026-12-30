@@ -6062,6 +6062,18 @@ O que a troca faz com cada data e hora do banco:
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003596-desfaz-rastro-do-suporte.sql`. O suporte volta a mudar sem
   rastro; o que já foi registrado fica.
 
+### 1.619 Teste grátis de 30 dias (migração 003619)
+
+- **O que muda:** o teste grátis passa de 7 para 30 dias em cadastro novo, reivindicação de pré-cadastro e teste concedido pelo
+  painel sem data. Sem cartão na entrada, e o fim segue em modo de leitura com os dados intactos. Quem já está em teste mantém o fim
+  que tem. Sai também um aviso no meio do período (15 dias antes do fim).
+- **Anti-abuso, sem mudança:** mesma conta ou e-mail nasce sem teste; documento repetido cai para 3 dias, e não para 30.
+- **Ordem:** o banco primeiro, o app depois.
+- **Depois da migração:** os passos 137 e 619 do `pos-voo-migracoes.sql` respondem "ok".
+- **ACL do corte:** não muda.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003619-desfaz-teste-gratis-30-dias.sql`. Quem já ganhou 30
+  dias mantém.
+
 ### 1.315 A sócia lê o dado fiscal (migração 003585)
 
 - **O que muda:** em Configurações a sócia passa a ver o CNPJ e a razão social, sem editar, com o aviso de que só a dona principal

@@ -47,7 +47,7 @@ export type FeatureKey =
   | "blog"
   | "profissionais_limite";
 
-/** FULL = plano pago em dia · TRIAL = dentro dos 7 dias de teste · GRACE = pagamento
+/** FULL = plano pago em dia · TRIAL = dentro dos 30 dias de teste · GRACE = pagamento
  *  atrasado dentro da tolerância · RESTRICTED = modo de leitura. */
 type EntitlementAccess = "FULL" | "TRIAL" | "GRACE" | "RESTRICTED";
 

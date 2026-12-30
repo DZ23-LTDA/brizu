@@ -261,7 +261,7 @@ async function syncSubscription(
 
   // 4. Estado da loja.
   // incomplete / incomplete_expired = o 1º pagamento nunca foi feito (checkout
-  // abandonado): a loja continua como estava (ex.: no teste grátis de 7 dias).
+  // abandonado): a loja continua como estava (ex.: no teste grátis de 30 dias).
   if (sub.status === "incomplete" || sub.status === "incomplete_expired") {
     logger.warn("[webhook/stripe] assinatura sem 1º pagamento: loja não alterada", {
       shopId,

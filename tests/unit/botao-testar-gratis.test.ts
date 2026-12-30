@@ -3,13 +3,13 @@ import { join, relative } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /*
- * O botão dourado "Testar grátis por 7 dias" é UM componente
+ * O botão dourado "Testar grátis por 30 dias" é UM componente
  * (src/components/public/botao-testar-gratis.tsx). Antes, a home, a vitrine do
  * sistema, /planos e /funcionalidades tinham cada uma a sua marcação: bastava um
  * ajuste numa delas (texto, destino, cor) para as páginas divergirem.
  *
  * Contrato: fora do componente, nenhum arquivo do src escreve o texto do botão.
- * O cartão de plano de /planos ("Testar 7 dias grátis") é outra chamada, com outro
+ * O cartão de plano de /planos ("Testar 30 dias grátis") é outra chamada, com outro
  * texto, e não entra aqui.
  */
 const RAIZ = join(__dirname, "..", "..");

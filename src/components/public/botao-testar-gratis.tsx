@@ -15,7 +15,7 @@ type Props = {
 };
 
 /**
- * O botão dourado "Testar grátis por 7 dias" das páginas públicas: um texto, um
+ * O botão dourado "Testar grátis por 30 dias" das páginas públicas: um texto, um
  * destino (o cadastro em /login) e as mesmas cores em toda página. Página pública
  * nenhuma monta este botão à mão (tests/unit/botao-testar-gratis.test.ts).
  *

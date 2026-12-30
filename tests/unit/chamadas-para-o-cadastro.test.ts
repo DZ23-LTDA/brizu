@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 /*
  * Quem clica em "testar", "começar" ou "cadastrar" numa página pública é visitante
  * novo. O link tem de abrir o CADASTRO (/login com `cadastro: true`), não a tela
- * de entrar: o cartão de plano de /planos ("Testar 7 dias grátis") levava a
+ * de entrar: o cartão de plano de /planos ("Testar 30 dias grátis") levava a
  * /login puro e a pessoa caía num formulário de e-mail e senha que ela não tem.
  *
  * Contrato único, em vez de caçar botão por botão: todo <Link to="/login"> de
@@ -141,7 +141,7 @@ describe("chamadas públicas para o cadastro", () => {
 
   it("a palavra de chamada pega os textos de visitante e deixa os de quem já tem conta", () => {
     for (const t of [
-      "Testar 7 dias grátis",
+      "Testar 30 dias grátis",
       "Teste Grátis",
       "Começar agora",
       "Comece grátis",

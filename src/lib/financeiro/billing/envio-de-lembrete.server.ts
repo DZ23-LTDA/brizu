@@ -116,15 +116,16 @@ export async function enviarUmaVez(
 }
 
 /**
- * E-mail e push à responsável. O push abre a tela da assinatura, nunca a página de planos: no aplicativo não se vende
- * plano (src/lib/infra/app-nativo.ts). Com `soComEmail`, o e-mail que falha segura também o push: os dois saem na rodada
- * seguinte. Sem isso, o push sozinho marcaria como entregue um aviso cujo e-mail nunca sairia.
+ * E-mail e push à responsável. O push abre a tela da assinatura (ou a `push.tela`), nunca a página de planos: no
+ * aplicativo não se vende plano (src/lib/infra/app-nativo.ts). Com `soComEmail`, o e-mail que falha segura também o
+ * push: os dois saem na rodada seguinte. Sem isso, o push sozinho marcaria como entregue um aviso cujo e-mail nunca
+ * sairia.
  */
 export async function avisarDona(
   { shopId, donaId }: { shopId: string; donaId: string },
   tipo: string,
   email: { assunto: string; html: string; text: string },
-  push: { titulo: string; texto: string },
+  push: { titulo: string; texto: string; tela?: "assinaturas" | "hoje" },
   soComEmail = false,
 ): Promise<string[]> {
   const canais: string[] = [];
@@ -157,7 +158,7 @@ export async function avisarDona(
     const r = await sendPushToUser(donaId, {
       title: push.titulo,
       body: push.texto,
-      url: linkParaATelaDaLoja(shopId, "assinaturas"),
+      url: linkParaATelaDaLoja(shopId, push.tela ?? "assinaturas"),
     });
     if (r.sent > 0) canais.push("push");
   } catch {

@@ -4,15 +4,16 @@
  * TRIAL_DAYS é a regra de negócio canônica consumida por landing, pricing,
  * signup, onboarding, e-mails, UI e testes — Barber e Beleza usam o MESMO valor.
  * DEVE permanecer igual ao default de `shops.trial_ends_at` no banco
- * (now() + '7 days', migração 20261124001360) e ao prazo das funções de
- * reivindicação de pré-cadastro. O teste em trial.test.ts trava divergência
- * futura. Mudança comercial de valor exige atualizar ESTE arquivo E o banco.
+ * (now() + '30 days', migração 20261124003619) e ao prazo das funções de
+ * reivindicação de pré-cadastro. O teste em prazos-cobranca-banco.test.ts trava
+ * divergência futura. Mudança comercial de valor exige atualizar ESTE arquivo E o banco.
  *
- * Decisão do dono (2026-11-25): 7 dias, com TODOS os recursos liberados.
+ * Decisão da dona (2026-12-30): 30 dias (um ciclo mensal inteiro), com TODOS os
+ * recursos liberados, sem cartão.
  */
-export const TRIAL_DAYS = 7;
+export const TRIAL_DAYS = 30;
 
-/** Rótulo pronto para copy: "7 dias". */
+/** Rótulo pronto para copy: "30 dias". */
 export const TRIAL_LABEL = `${TRIAL_DAYS} dias`;
 
 /**

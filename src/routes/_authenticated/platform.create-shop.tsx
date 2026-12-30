@@ -26,6 +26,7 @@ import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { PLANO, rotulo } from "@/lib/comum/rotulos";
 import { nomesDosRamos, type RamoId } from "@/lib/loja/ramos";
 import { TIERS } from "@/lib/financeiro/billing/catalog";
+import { TRIAL_DAYS } from "@/lib/financeiro/billing/trial";
 
 export const Route = createFileRoute("/_authenticated/platform/create-shop")({
   component: CreateShopWizardPage,
@@ -52,7 +53,7 @@ function CreateShopWizardPage() {
     owner_phone: "",
     plan: "starter" as (typeof TIERS)[number],
     plan_cycle: "monthly" as "monthly" | "sixMonth" | "yearly",
-    trial_days: 7,
+    trial_days: TRIAL_DAYS,
     flags: [...FLAGS],
     ramos: [] as RamoId[],
   });

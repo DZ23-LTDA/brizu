@@ -363,12 +363,12 @@ BEGIN
   IF v_loja.ramos IS DISTINCT FROM ARRAY['tattoo', 'salao'] OR v_loja.ramos_a_confirmar THEN
     RAISE EXCEPTION 'ramo errado no resgate: % %', v_loja.ramos, v_loja.ramos_a_confirmar;
   END IF;
-  -- a loja nasce com o MESMO slug, do dono, em teste de 7 dias, fora do ar
+  -- a loja nasce com o MESMO slug, do dono, em teste de 30 dias, fora do ar
   IF v_loja.slug IS DISTINCT FROM 'teste-catalogo-visivel-com-slug-bem-comprido-acima-de-51-zz' OR v_loja.owner_id IS DISTINCT FROM v_u1
      OR v_loja.claim_status IS DISTINCT FROM 'claimed' OR v_loja.bookings_enabled OR v_loja.marketplace_visible
-     OR v_loja.trial_ends_at IS NULL OR v_loja.trial_ends_at NOT BETWEEN now() + interval '7 days' - interval '1 minute'
-                                     AND now() + interval '7 days' + interval '1 minute' THEN
-    RAISE EXCEPTION 'a loja reivindicada deveria manter o slug, ser do dono, em teste de 7 dias e fora do ar';
+     OR v_loja.trial_ends_at IS NULL OR v_loja.trial_ends_at NOT BETWEEN now() + interval '30 days' - interval '1 minute'
+                                     AND now() + interval '30 days' + interval '1 minute' THEN
+    RAISE EXCEPTION 'a loja reivindicada deveria manter o slug, ser do dono, em teste de 30 dias e fora do ar';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.shop_members WHERE shop_id = r.shop_id AND user_id = v_u1 AND role = 'owner') THEN
     RAISE EXCEPTION 'o dono não virou membro owner da loja reivindicada';

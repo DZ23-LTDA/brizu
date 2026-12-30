@@ -13,7 +13,7 @@ import { REDIRECIONAMENTOS_LEGADOS } from "@/lib/marketplace/redirecionamentos-l
  *     mídia de terceiros (caminho com appbarber e marca detectada);
  *   - a busca, como visitante: texto, estado, cidade, serviço, "com
  *     agendamento", página limitada a 48 e deslocamento; anon não lê as tabelas;
- *   - a reivindicação: mantém o slug, cria a loja do dono em teste de 7 dias e
+ *   - a reivindicação: mantém o slug, cria a loja do dono em teste de 30 dias e
  *     fora do ar, membro owner, serviços ocultos sem repetir nome, convite
  *     usado, perfil UM só no catálogo, segunda tentativa recusada, slug já
  *     ocupado (slug_conflict) e posse não verificada recusados, só o servidor

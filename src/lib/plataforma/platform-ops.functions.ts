@@ -12,6 +12,7 @@ import { lido, todasAsContas } from "@/lib/plataforma/leitura.server";
 import { logPlatformAudit } from "@/lib/plataforma/platform-audit.server";
 
 import { TIERS } from "@/lib/financeiro/billing/catalog";
+import { TRIAL_DAYS } from "@/lib/financeiro/billing/trial";
 import {
   numerosDaPlataforma,
   type ResumoDaPlataforma,
@@ -56,7 +57,7 @@ export const platformCreateShopWizard = createServerFn({ method: "POST" })
         owner_phone: z.string().optional().nullable(),
         plan: z.enum(TIERS),
         plan_cycle: z.enum(["monthly", "sixMonth", "yearly"]).default("monthly"),
-        trial_days: z.number().int().min(0).max(90).default(7),
+        trial_days: z.number().int().min(0).max(90).default(TRIAL_DAYS),
         flags: z.array(z.string()).default(DEFAULT_FLAGS),
         ramos: RamosEscolhidos,
         // uma chave por envio do assistente (a tela gera): repetir o envio com a

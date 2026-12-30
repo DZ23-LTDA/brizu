@@ -203,6 +203,66 @@ describe("fim do teste: um aviso de cada", () => {
   });
 });
 
+describe("o aviso do meio do teste (30 dias)", () => {
+  // fim em 13/12: o meio é 15 dias antes (28/11); 29/11 só cobre a rodada perdida
+  const fim = new Date(FIM);
+  const em = (dia: string) => avisoDoTeste(fim, new Date(`2026-11-${dia}T12:00:00Z`), SP);
+
+  it("sai 15 dias antes, com um dia de folga, e nunca fora dessa janela", () => {
+    expect(em("27")).toBeNull();
+    expect(em("28")).toBe("teste_na_metade");
+    expect(em("29")).toBe("teste_na_metade");
+    expect(em("30")).toBeNull();
+  });
+
+  it("um só e-mail por fim de teste, mesmo com várias rodadas, e o banco entrega a loja à rotina", async () => {
+    montar();
+    for (const dia of ["27", "28", "29", "30"]) {
+      await rodar(`2026-11-${dia}T12:00:00Z`);
+      await rodar(`2026-11-${dia}T13:00:00Z`);
+    }
+    expect(assuntos()).toEqual(["Faltam 15 dias do seu teste do Brizu"]);
+    expect(reservas()).toMatchObject([{ tipo: "teste_na_metade", entregue: true }]);
+  });
+
+  it("convida a usar o sistema: abre o painel, sem planos, desconto nem urgência", async () => {
+    montar();
+    estado.push.mockResolvedValue({ sent: 1 });
+    await rodar("2026-11-28T12:00:00Z");
+    const envio = estado.email.mock.calls[0]![0] as { html: string; text: string };
+    for (const corpo of [envio.html, envio.text]) {
+      expect(corpo).toContain("Abrir o painel");
+      // o painel abre pelo estabelecimento do aviso, nunca direto em /admin
+      expect(corpo).toContain("/escolher-contexto?loja=loja-1");
+      expect(corpo).toContain("tela=hoje");
+      expect(corpo).not.toContain("/admin");
+      expect(corpo).not.toMatch(/Escolher um plano|\/planos|R\$|desconto|última chance/);
+    }
+    expect(envio.text).toContain("tudo continua liberado");
+    expect(envio.html).toContain("&amp;tela=hoje");
+    expect(estado.push.mock.calls[0]![1]).toMatchObject({
+      body: "Todos os recursos seguem liberados até o fim do teste.",
+      url: "/escolher-contexto?loja=loja-1&tela=hoje",
+    });
+  });
+
+  it("teste encurtado (3 dias) ou de 7 dias antigo nunca chega ao meio", () => {
+    for (const restam of [3, 2, 1, 0, 7, 6, 5, 4]) {
+      const agora = new Date("2026-12-01T12:00:00Z");
+      const curto = new Date(agora.getTime() + restam * 86_400_000);
+      expect(avisoDoTeste(curto, agora, SP)).not.toBe("teste_na_metade");
+    }
+  });
+
+  it("quem assinou antes do meio não recebe", async () => {
+    montar();
+    estado.plano.tier = "pro";
+    await rodar("2026-11-28T12:00:00Z");
+    expect(estado.email).not.toHaveBeenCalled();
+    expect(reservas()).toEqual([]);
+  });
+});
+
 describe("o dia e a hora são os do estabelecimento", () => {
   it("no Acre a rodada das 9h de Brasília é cedo demais; a das 10h vale", () => {
     const fim = new Date(FIM);
@@ -254,8 +314,9 @@ describe("texto", () => {
     expect(t).toMatch(/Planos: .+R\$/);
   });
 
-  it("sem desconto, urgência nem travessão, nos três", () => {
+  it("sem desconto, urgência nem travessão, em nenhum", () => {
     for (const [tipo, quando] of [
+      ["teste_na_metade", "2026-11-28T12:00:00Z"],
       ["teste_em_3_dias", "2026-12-10T12:00:00Z"],
       ["teste_em_1_dia", "2026-12-12T12:00:00Z"],
       ["teste_terminou", "2026-12-13T12:00:00Z"],

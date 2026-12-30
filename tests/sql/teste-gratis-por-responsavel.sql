@@ -56,7 +56,8 @@ BEGIN
 END $f$;
 CREATE FUNCTION pg_temp.teste(_slug text) RETURNS text LANGUAGE sql SECURITY DEFINER AS $f$
   SELECT CASE WHEN trial_ends_at IS NULL THEN 'sem teste'
-              WHEN trial_ends_at > now() + interval '6 days' THEN 'com teste'
+              WHEN trial_ends_at > now() + interval '29 days' THEN 'com teste'
+              WHEN trial_ends_at > now() + interval '6 days' THEN 'sete dias'
               WHEN trial_ends_at > now() + interval '2 days' THEN 'três dias' ELSE 'acabou' END
     FROM public.shops WHERE slug = 'prova-3340-' || _slug
 $f$;
@@ -183,10 +184,16 @@ DO $$ BEGIN
   PERFORM pg_temp.confere('conceder teste', pg_temp.pede('service_role', NULL, format(
     'SELECT public.brizu_criar_override(%L, ''pro'', ''trial'', ''trial'', ''prova'', 0, now() + interval ''7 days'', %L) ->> ''action''',
     pg_temp.loja('davi1'), pg_temp.id('eva'))), 'trial');
-  PERFORM pg_temp.confere('teste devolvido', pg_temp.teste('davi1'), 'com teste');
+  -- a plataforma dá o prazo que pedir (aqui, 7 dias)
+  PERFORM pg_temp.confere('teste devolvido', pg_temp.teste('davi1'), 'sete dias');
   PERFORM pg_temp.confere('sem aviso depois de conceder', pg_temp.aviso('davi', 'davi1'), 'nada');
   PERFORM pg_temp.confere('regravar o CNPJ não corta o concedido', pg_temp.documento('davi', 'davi1', '11222333000262'), 'gravou');
-  PERFORM pg_temp.confere('segue concedido', pg_temp.teste('davi1'), 'com teste');
+  PERFORM pg_temp.confere('segue concedido', pg_temp.teste('davi1'), 'sete dias');
+  -- sem data, a plataforma concede o prazo padrão: 30 dias (003619)
+  PERFORM pg_temp.confere('conceder sem data', pg_temp.pede('service_role', NULL, format(
+    'SELECT public.brizu_criar_override(%L, ''pro'', ''trial'', ''trial'', ''prova'', 0, NULL, %L) ->> ''action''',
+    pg_temp.loja('davi1'), pg_temp.id('eva'))), 'trial');
+  PERFORM pg_temp.confere('padrão do painel é 30 dias', pg_temp.teste('davi1'), 'com teste');
   PERFORM pg_temp.confere('conceder plano', pg_temp.pede('service_role', NULL, format(
     'SELECT public.brizu_criar_override(%L, ''premium'', ''manual'', ''grant'', ''prova'', 0, NULL, %L) ->> ''action''',
     pg_temp.loja('bia1'), pg_temp.id('eva'))), 'grant');
@@ -252,7 +259,7 @@ SELECT pg_temp.reivindica('iris', 'iris1');
 SET SESSION AUTHORIZATION authenticator;
 DO $$ BEGIN
   -- a plataforma cria com CNPJ e teste: o documento conta para o próximo, e o teste que ela deu fica
-  PERFORM pg_temp.confere('plataforma cria com CNPJ', pg_temp.plataforma('flora', 'flora1', '22333444000181', 'starter', 7), 'true');
+  PERFORM pg_temp.confere('plataforma cria com CNPJ', pg_temp.plataforma('flora', 'flora1', '22333444000181', 'starter', 30), 'true');
   PERFORM pg_temp.confere('teste dado pela plataforma', pg_temp.teste('flora1'), 'com teste');
   PERFORM pg_temp.confere('gil', pg_temp.cria('gil', 'gil1'), 'com teste');
   PERFORM pg_temp.confere('gil grava o de flora', pg_temp.documento('gil', 'gil1', '22333444000181'), 'gravou');

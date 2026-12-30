@@ -2604,6 +2604,24 @@ select case when count(*) = 1 then 'ok: avisos de fim do teste'
  where conrelid = 'public.brizu_lembretes_cobranca'::regclass and conname = 'brizu_lembretes_cobranca_tipo_check'
    and pg_get_constraintdef(oid) ~ 'teste_em_3_dias.*teste_em_1_dia.*teste_terminou';
 
+-- 619) TRAVA: o teste grátis é de 30 dias nos três lugares que dão o prazo padrão, o documento repetido continua em 3 dias e
+--      o aviso do meio do teste é aceito (20261124003619, roteiro item 1.619). Tudo certo = uma linha "ok".
+select case when coluna and resgate and painel and teto and aviso then 'ok: teste grátis de 30 dias'
+            else ('BLOQUEADOR teste de 30 dias: coluna=' || coluna || ' resgate=' || resgate || ' painel=' || painel
+                  || ' teto=' || teto || ' aviso=' || aviso)::int::text end as resultado
+  from (
+    select coalesce((select pg_get_expr(d.adbin, d.adrelid) ~ '30 days' from pg_attrdef d
+              join pg_attribute a on a.attrelid = d.adrelid and a.attnum = d.adnum
+             where d.adrelid = 'public.shops'::regclass and a.attname = 'trial_ends_at'), false) as coluna,
+           pg_get_functiondef('public.redeem_pre_registration_claim(text,uuid,text[])'::regprocedure) like '%interval ''30 days''%' as resgate,
+           pg_get_functiondef('public.brizu_criar_override(uuid,text,text,text,text,integer,timestamptz,uuid)'::regprocedure)
+             like '%interval ''30 days''%' as painel,
+           pg_get_functiondef('private.brizu_documento_no_teste_gratis()'::regprocedure) like '%interval ''3 days''%'
+             and pg_get_functiondef('private.brizu_teste_gratis_ao_reivindicar()'::regprocedure) like '%interval ''3 days''%' as teto,
+           exists (select 1 from pg_constraint where conrelid = 'public.brizu_lembretes_cobranca'::regclass
+                    and conname = 'brizu_lembretes_cobranca_tipo_check' and pg_get_constraintdef(oid) ~ 'teste_em_3_dias.*teste_em_1_dia.*teste_terminou.*teste_na_metade') as aviso
+  ) passo619;
+
 -- 149) TRAVA: a vitrine e a reserva online seguem a regra do plano (20261124003410). Dá ERRO e mostra quem ainda decide por
 --      plan_status = 'active'. Tudo certo = uma linha "ok".
 select case when erradas is null then 'ok: vitrine e reserva seguem a regra do plano'
