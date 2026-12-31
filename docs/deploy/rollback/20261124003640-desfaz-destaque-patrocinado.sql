@@ -1,6 +1,8 @@
 -- Rollback da 20261124003640 (destaque patrocinado): a vitrine volta a ler shops.marketplace_premium.
 -- Ordem: primeiro volte o app, depois rode este roteiro.
--- Os destaques concedidos são APAGADOS junto com as tabelas: exporte private.brizu_destaques antes, se houve compra.
+-- "Volte o app" = reverter o commit inteiro: a ACL do corte, os tipos e as listas de teste saem junto.
+-- O histórico (concessões, compras e referências de pagamento) é COPIADO para private.brizu_destaques_arquivados,
+-- sem acesso para ninguém além do dono do banco, antes de as tabelas saírem.
 -- A coluna destaque_posicao FICA nas duas visões, sempre nula: tirá-la exigiria derrubar as visões que dependem
 -- delas (barber/beauty_marketplace_shops e a política das avaliações públicas), e coluna a mais não afeta ninguém.
 BEGIN;
@@ -46,8 +48,15 @@ CREATE OR REPLACE VIEW dz23_public_projection.marketplace_shops WITH (security_b
            FROM private.perfis_escondidos escondido
           WHERE (escondido.shop_id = shop.id)))));
 
+CREATE TABLE IF NOT EXISTS private.brizu_destaques_arquivados (LIKE private.brizu_destaques);
+ALTER TABLE private.brizu_destaques_arquivados ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE private.brizu_destaques_arquivados FROM PUBLIC, anon, authenticated, service_role;
+INSERT INTO private.brizu_destaques_arquivados SELECT * FROM private.brizu_destaques;
+
+-- só o que os destaques gravaram
 UPDATE public.shops SET marketplace_premium = false, marketplace_premium_until = NULL
- WHERE marketplace_premium OR marketplace_premium_until IS NOT NULL;
+ WHERE id IN (SELECT shop_id FROM private.brizu_destaques)
+   AND (marketplace_premium OR marketplace_premium_until IS NOT NULL);
 
 DROP FUNCTION public.brizu_destaque_da_loja(uuid);
 DROP FUNCTION public.brizu_destaque_buscar(text);

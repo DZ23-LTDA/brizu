@@ -1957,7 +1957,7 @@
       "tipo": "sql",
       "arquivo": "supabase/migrations/20261124003640_brizu_destaque_patrocinado.sql",
       "objeto": "VIEW",
-      "nome": "dz23_public_projection.marketplace_shops"
+      "nome": "marketplace_shops"
     }
   },
   "brizu_perfil_esconder": {

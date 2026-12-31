@@ -5,6 +5,8 @@
 -- Regras:
 --   * só perfil assumido (claim_status = 'claimed'), na vitrine e com ramo e cidade;
 --   * um destaque por estabelecimento de cada vez;
+--   * quem fica fora do ar (agenda pausada, mudou de cidade) segue dono do lugar até vencer ou a plataforma encerrar:
+--     o que foi concedido ou pago não é tomado por outro;
 --   * por cidade + ramo: no máximo `vagas` (3) aparecem ao mesmo tempo; até `max_participantes` (9) podem ter destaque
 --     correndo; acima disso, "sem vaga";
 --   * vencimento é lido na consulta (fim > agora): passou o prazo, sai do topo sozinho, sem rotina nem job;
@@ -294,7 +296,8 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended('brizu_destaque_ref|' || v_ref, 0));
   SELECT * INTO v_antigo FROM private.brizu_destaques d WHERE d.referencia_pagamento = v_ref;
   IF FOUND THEN
-    IF v_antigo.shop_id <> _shop_id OR v_antigo.ramo <> _ramo OR v_antigo.dias <> _dias THEN
+    IF v_antigo.shop_id IS DISTINCT FROM _shop_id OR v_antigo.ramo IS DISTINCT FROM _ramo
+       OR v_antigo.dias IS DISTINCT FROM _dias THEN
       RAISE EXCEPTION USING MESSAGE = 'referencia_reutilizada';
     END IF;
     RETURN v_antigo.id;
@@ -445,9 +448,15 @@ BEGIN
       'atual', (
         SELECT jsonb_build_object(
                  'fim', d.fim, 'ramo', d.ramo, 'cidade', s.city, 'uf', d.uf,
+                 -- quem de fato reveza (as mesmas condições do rodízio), contando o próprio
                  'participantes', (SELECT count(*) FROM private.brizu_destaques o
+                                     JOIN public.shops l ON l.id = o.shop_id
                                     WHERE o.uf = d.uf AND o.city_slug = d.city_slug AND o.ramo = d.ramo
-                                      AND o.encerrado_em IS NULL AND o.fim > now()),
+                                      AND o.encerrado_em IS NULL AND o.fim > now()
+                                      AND (o.id = d.id OR (upper(btrim(l.state)) = o.uf
+                                           AND public.brizu_slug_cidade(l.city) = o.city_slug
+                                           AND o.ramo = ANY (l.ramos)
+                                           AND private.brizu_destaque_elegivel(l.id)))),
                  'no_ar', EXISTS (SELECT 1 FROM private.brizu_destaques_em(now()) n WHERE n.destaque_id = d.id),
                  'mudou_de_lugar', upper(btrim(coalesce(s.state, ''))) <> d.uf
                                    OR public.brizu_slug_cidade(s.city) <> d.city_slug

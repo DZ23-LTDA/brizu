@@ -222,6 +222,19 @@ BEGIN
     RAISE EXCEPTION 'grupo com vaga sobrando escondeu o único participante';
   END IF;
 
+  -- quem saiu do ar não entra na conta do revezamento que a responsável vê, mas segue dono do lugar
+  UPDATE public.shops SET marketplace_visible = false WHERE id = v_lojas[2];
+  PERFORM pg_temp.como(v_dona);
+  v_j := public.brizu_destaque_da_loja(v_loja);
+  IF (v_j->'atual'->>'participantes')::int <> 4 THEN
+    RAISE EXCEPTION 'participantes conta quem está fora do ar: %', v_j;
+  END IF;
+  PERFORM pg_temp.voltar();
+  IF NOT EXISTS (SELECT 1 FROM private.brizu_destaques WHERE shop_id = v_lojas[2] AND encerrado_em IS NULL) THEN
+    RAISE EXCEPTION 'quem saiu do ar perdeu o lugar';
+  END IF;
+  UPDATE public.shops SET marketplace_visible = true WHERE id = v_lojas[2];
+
   -- vencimento: passou do fim, sai na própria consulta, sem rotina
   IF EXISTS (SELECT 1 FROM private.brizu_destaques_em(now() + interval '31 days')) THEN
     RAISE EXCEPTION 'destaque vencido continua no topo';
@@ -285,6 +298,7 @@ BEGIN
     RAISE EXCEPTION 'aviso de pagamento repetido criou outro destaque ou o preço veio errado';
   END IF;
   PERFORM pg_temp.recusa(format('SELECT public.brizu_destaque_ativar_compra(%L, %L, 15, %L)', v_lojas[2], 'barbearia', 'pagamento-prova-2'), 'referencia_reutilizada');
+  PERFORM pg_temp.recusa('SELECT public.brizu_destaque_ativar_compra(NULL, NULL, NULL, ''pagamento-prova-2'')', 'referencia_reutilizada');
   PERFORM pg_temp.como(v_dona);
   v_j := public.brizu_destaque_da_loja(v_loja);
   IF jsonb_array_length(v_j->'pacotes') <> 3 OR v_j->'atual' = 'null'::jsonb THEN

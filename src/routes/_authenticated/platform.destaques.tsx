@@ -90,7 +90,17 @@ function PlatformDestaquesPage() {
         <Loader2 className="h-6 w-6 animate-spin" aria-label="Carregando" />
       ) : (
         <>
-          <Configuracao painel={painel} salvo={carregar} />
+          {/* recarregou com outra configuração: o formulário recomeça dela, sem reenviar a antiga */}
+          <Configuracao
+            key={JSON.stringify([
+              painel.venda_ligada,
+              painel.vagas,
+              painel.max_participantes,
+              painel.pacotes,
+            ])}
+            painel={painel}
+            salvo={carregar}
+          />
           <Concessao salvo={carregar} />
           <section aria-labelledby="em-andamento" className="space-y-2">
             <h2 id="em-andamento" className="text-lg font-semibold">
