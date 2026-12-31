@@ -12,7 +12,7 @@ import { LARGURAS_DA_PASSADA, medirTela } from "./support/medidas-de-tela";
 // título próprio de cada tela: um título qualquer aceitaria a tela de erro. A
 // busca (/sou-cliente) lê o banco e fica no spec das telas com banco
 const TELAS = [
-  { caminho: "/", titulo: /Agende beleza, estética e bem-estar/ },
+  { caminho: "/", titulo: /Brizu: salão, barbearia, estética e bem-estar/ },
   { caminho: "/planos", titulo: /O preço de um atendimento/ },
   { caminho: "/funcionalidades", titulo: /Menos falta/ },
   { caminho: "/sobre", titulo: /Sinal via Pix e lembretes no WhatsApp/ },

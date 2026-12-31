@@ -21,7 +21,7 @@ const TOKEN = process.env.E2E_BOOK_TOKEN;
 const NOME_DA_LOJA = new RegExp(TOKEN ?? "CI Semente Barbearia A");
 
 const PUBLICAS = [
-  { caminho: "/", titulo: /Agende beleza, estética e bem-estar/, entrada: true },
+  { caminho: "/", titulo: /Brizu: salão, barbearia, estética e bem-estar/, entrada: true },
   { caminho: "/planos", titulo: /O preço de um atendimento/, entrada: false },
   { caminho: "/login", titulo: /^Acesse sua conta$/, entrada: false },
   { caminho: "/sou-cliente", titulo: /Encontre onde/, entrada: false },

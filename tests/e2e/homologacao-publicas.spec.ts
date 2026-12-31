@@ -55,7 +55,7 @@ const ID_DO_CARTAO = "cartao-da-sofia";
 
 // o título próprio de cada página (um título qualquer aceitaria a tela de erro)
 const TITULOS = {
-  home: /Agende beleza, estética e bem-estar/,
+  home: /Brizu: salão, barbearia, estética e bem-estar/,
   planos: /O preço de um atendimento/,
   funcionalidades: /Menos falta/,
   blog: /Conhecimento para negócios de beleza e bem-estar/,
