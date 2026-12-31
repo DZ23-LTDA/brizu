@@ -76,4 +76,33 @@ describe("gerador de tipos: preserva o | null curado dos args", () => {
     const dois = aplicarNulos(um, nulos).texto;
     expect(dois).toBe(um);
   });
+
+  it("lê os argumentos e as colunas devolvidas separados só por quebra de linha, como no types.ts", () => {
+    const versionado = `
+      brizu_linhas: {
+        Args: {
+          _a: string
+          _b: string | null
+        }
+        Returns: {
+          id: string
+          quem: string | null
+        }[]
+      }
+      brizu_sem_args: {
+        Args: never
+        Returns: {
+          vence_em: string | null
+        }[]
+      }
+`;
+    const nulos = argumentosNulos(versionado);
+    expect([...nulos].sort()).toEqual([
+      "brizu_linhas.<retorno>.quem",
+      "brizu_linhas._b",
+      "brizu_sem_args.<retorno>.vence_em",
+    ]);
+    // regerado sem as marcas, volta igual ao versionado
+    expect(aplicarNulos(versionado.replaceAll(" | null", ""), nulos).texto).toBe(versionado);
+  });
 });

@@ -813,7 +813,9 @@ export type Database = {
           source: string | null
           starts_at: string
           status: Database["public"]["Enums"]["appointment_status"]
-          status_antes_da_falta: Database["public"]["Enums"]["appointment_status"] | null
+          status_antes_da_falta:
+            | Database["public"]["Enums"]["appointment_status"]
+            | null
           survey_sent_at: string | null
           sync_status: Database["public"]["Enums"]["sync_status_type"] | null
           sync_version: number
@@ -857,7 +859,9 @@ export type Database = {
           source?: string | null
           starts_at: string
           status?: Database["public"]["Enums"]["appointment_status"]
-          status_antes_da_falta?: Database["public"]["Enums"]["appointment_status"] | null
+          status_antes_da_falta?:
+            | Database["public"]["Enums"]["appointment_status"]
+            | null
           survey_sent_at?: string | null
           sync_status?: Database["public"]["Enums"]["sync_status_type"] | null
           sync_version?: number
@@ -900,7 +904,9 @@ export type Database = {
           source?: string | null
           starts_at?: string
           status?: Database["public"]["Enums"]["appointment_status"]
-          status_antes_da_falta?: Database["public"]["Enums"]["appointment_status"] | null
+          status_antes_da_falta?:
+            | Database["public"]["Enums"]["appointment_status"]
+            | null
           survey_sent_at?: string | null
           sync_status?: Database["public"]["Enums"]["sync_status_type"] | null
           sync_version?: number
@@ -1024,6 +1030,7 @@ export type Database = {
           id: string
           shop_id: string
         }
+        ComputedFields: never
         Insert: {
           apelido: string
           archived_at?: string | null
@@ -1045,8 +1052,57 @@ export type Database = {
             foreignKeyName: "atendidos_da_ficha_client_id_fkey"
             columns: ["client_id"]
             isOneToOne: false
+            referencedRelation: "birthday_clients_today"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "atendidos_da_ficha_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_intelligence"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "atendidos_da_ficha_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "atendidos_da_ficha_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "customer_360"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "atendidos_da_ficha_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "customer_churn_score"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "atendidos_da_ficha_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "atendidos_da_ficha_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "atendidos_da_ficha_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "atendidos_da_ficha_shop_id_fkey"
@@ -2535,66 +2591,6 @@ export type Database = {
           },
         ]
       }
-      brizu_lembretes_cobranca: {
-        Row: {
-          canais: string[]
-          entregue: boolean
-          entregue_em: string | null
-          reservado_em: string
-          shop_id: string
-          tipo: string
-          vencimento: string
-        }
-        ComputedFields: never
-        Insert: {
-          canais?: string[]
-          entregue?: boolean
-          entregue_em?: string | null
-          reservado_em?: string
-          shop_id: string
-          tipo: string
-          vencimento: string
-        }
-        Update: {
-          canais?: string[]
-          entregue?: boolean
-          entregue_em?: string | null
-          reservado_em?: string
-          shop_id?: string
-          tipo?: string
-          vencimento?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "brizu_lembretes_cobranca_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: false
-            referencedRelation: "business_health_score"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "brizu_lembretes_cobranca_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: false
-            referencedRelation: "client_booked_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "brizu_lembretes_cobranca_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_ranking"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "brizu_lembretes_cobranca_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: false
-            referencedRelation: "shops"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       brizu_feriados_regionais: {
         Row: {
           ano: number
@@ -2638,7 +2634,7 @@ export type Database = {
         Row: {
           ano: number
           carregado_em: string
-          descartados: Json
+          descartados: NonNullable<Json>
           estaduais: number
           fonte: string
           municipais: number
@@ -2648,7 +2644,7 @@ export type Database = {
         Insert: {
           ano: number
           carregado_em?: string
-          descartados: Json
+          descartados: NonNullable<Json>
           estaduais: number
           fonte: string
           municipais: number
@@ -2657,7 +2653,7 @@ export type Database = {
         Update: {
           ano?: number
           carregado_em?: string
-          descartados?: Json
+          descartados?: NonNullable<Json>
           estaduais?: number
           fonte?: string
           municipais?: number
@@ -2766,6 +2762,66 @@ export type Database = {
           },
           {
             foreignKeyName: "brizu_historico_do_livro_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      brizu_lembretes_cobranca: {
+        Row: {
+          canais: string[]
+          entregue: boolean
+          entregue_em: string | null
+          reservado_em: string
+          shop_id: string
+          tipo: string
+          vencimento: string
+        }
+        ComputedFields: never
+        Insert: {
+          canais?: string[]
+          entregue?: boolean
+          entregue_em?: string | null
+          reservado_em?: string
+          shop_id: string
+          tipo: string
+          vencimento: string
+        }
+        Update: {
+          canais?: string[]
+          entregue?: boolean
+          entregue_em?: string | null
+          reservado_em?: string
+          shop_id?: string
+          tipo?: string
+          vencimento?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brizu_lembretes_cobranca_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_lembretes_cobranca_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brizu_lembretes_cobranca_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_lembretes_cobranca_shop_id_fkey"
             columns: ["shop_id"]
             isOneToOne: false
             referencedRelation: "shops"
@@ -2920,7 +2976,43 @@ export type Database = {
           shop_id?: string
           texto?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "brizu_observacoes_do_cliente_appointment_id_fkey"
+            columns: ["appointment_id"]
+            isOneToOne: true
+            referencedRelation: "appointments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brizu_observacoes_do_cliente_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_observacoes_do_cliente_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brizu_observacoes_do_cliente_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_observacoes_do_cliente_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       brizu_rotina_trava: {
         Row: {
@@ -2941,6 +3033,42 @@ export type Database = {
         }
         Relationships: []
       }
+      brizu_tentativas_cobranca_falta: {
+        Row: {
+          chave: string
+          created_at: string
+          customer_id: string
+          event_id: string
+          id: string
+          shop_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          chave: string
+          created_at?: string
+          customer_id: string
+          event_id: string
+          id?: string
+          shop_id: string
+        }
+        Update: {
+          chave?: string
+          created_at?: string
+          customer_id?: string
+          event_id?: string
+          id?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brizu_tentativas_cobranca_falta_event_id_fkey"
+            columns: ["event_id"]
+            isOneToOne: false
+            referencedRelation: "barber_no_show_events"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       brizu_termos_versoes: {
         Row: {
           clausula_contestacao: boolean
@@ -2951,6 +3079,7 @@ export type Database = {
           texto: string
           vale_desde: string
         }
+        ComputedFields: never
         Insert: {
           clausula_contestacao?: boolean
           exige_novo_aceite: boolean
@@ -3493,6 +3622,7 @@ export type Database = {
       cash_movements: {
         Row: {
           amount_cents: number
+          chave: string | null
           created_at: string
           created_by: string | null
           id: string
@@ -3506,6 +3636,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           amount_cents: number
+          chave?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -3518,6 +3649,7 @@ export type Database = {
         }
         Update: {
           amount_cents?: number
+          chave?: string | null
           created_at?: string
           created_by?: string | null
           id?: string
@@ -3683,6 +3815,7 @@ export type Database = {
           status: string
           uf: string | null
         }
+        ComputedFields: never
         Insert: {
           cidade?: string | null
           contato?: string | null
@@ -4469,6 +4602,7 @@ export type Database = {
           shop_id: string
           titular_id: string | null
         }
+        ComputedFields: never
         Insert: {
           client_ids: string[]
           criado_em?: string
@@ -4494,6 +4628,27 @@ export type Database = {
             foreignKeyName: "clientes_telefone_conciliacao_shop_id_fkey"
             columns: ["shop_id"]
             isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "clientes_telefone_conciliacao_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clientes_telefone_conciliacao_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "clientes_telefone_conciliacao_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
@@ -4501,8 +4656,36 @@ export type Database = {
             foreignKeyName: "clientes_telefone_conciliacao_titular_id_fkey"
             columns: ["titular_id"]
             isOneToOne: false
+            referencedRelation: "birthday_clients_today"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "clientes_telefone_conciliacao_titular_id_fkey"
+            columns: ["titular_id"]
+            isOneToOne: false
+            referencedRelation: "client_intelligence"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "clientes_telefone_conciliacao_titular_id_fkey"
+            columns: ["titular_id"]
+            isOneToOne: false
             referencedRelation: "clients"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "clientes_telefone_conciliacao_titular_id_fkey"
+            columns: ["titular_id"]
+            isOneToOne: false
+            referencedRelation: "customer_360"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "clientes_telefone_conciliacao_titular_id_fkey"
+            columns: ["titular_id"]
+            isOneToOne: false
+            referencedRelation: "customer_churn_score"
+            referencedColumns: ["client_id"]
           },
         ]
       }
@@ -5075,13 +5258,6 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "commissions_subscription_id_fkey"
-            columns: ["subscription_id"]
-            isOneToOne: false
-            referencedRelation: "subscriptions"
-            referencedColumns: ["id"]
-          },
-          {
             foreignKeyName: "commissions_appointment_id_fkey"
             columns: ["appointment_id"]
             isOneToOne: false
@@ -5098,7 +5274,7 @@ export type Database = {
           {
             foreignKeyName: "commissions_comanda_item_id_fkey"
             columns: ["comanda_item_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "comanda_items"
             referencedColumns: ["id"]
           },
@@ -5149,6 +5325,13 @@ export type Database = {
             columns: ["shop_id"]
             isOneToOne: false
             referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "commissions_subscription_id_fkey"
+            columns: ["subscription_id"]
+            isOneToOne: false
+            referencedRelation: "subscriptions"
             referencedColumns: ["id"]
           },
         ]
@@ -5490,91 +5673,6 @@ export type Database = {
           },
         ]
       }
-      customer_payment_refund_attempts: {
-        Row: {
-          amount_cents: number
-          confirmed_at: string | null
-          created_at: string
-          expected_refunded_cents: number
-          id: string
-          payment_id: string
-          provider: string
-          provider_error: string | null
-          provider_refund_correlation_id: string
-          provider_refund_end_to_end_id: string | null
-          shop_id: string
-          status: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          amount_cents: number
-          confirmed_at?: string | null
-          created_at?: string
-          expected_refunded_cents: number
-          id?: string
-          payment_id: string
-          provider: string
-          provider_error?: string | null
-          provider_refund_correlation_id: string
-          provider_refund_end_to_end_id?: string | null
-          shop_id: string
-          status?: string
-          updated_at?: string
-        }
-        Update: {
-          amount_cents?: number
-          confirmed_at?: string | null
-          created_at?: string
-          expected_refunded_cents?: number
-          id?: string
-          payment_id?: string
-          provider?: string
-          provider_error?: string | null
-          provider_refund_correlation_id?: string
-          provider_refund_end_to_end_id?: string | null
-          shop_id?: string
-          status?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "customer_payment_refund_attempts_payment_id_fkey"
-            columns: ["payment_id"]
-            isOneToOne: false
-            referencedRelation: "customer_payments"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "customer_payment_refund_attempts_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: false
-            referencedRelation: "business_health_score"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "customer_payment_refund_attempts_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: false
-            referencedRelation: "client_booked_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "customer_payment_refund_attempts_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_ranking"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "customer_payment_refund_attempts_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: false
-            referencedRelation: "shops"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       customer_payment_disputes: {
         Row: {
           aberta_em: string
@@ -5665,6 +5763,91 @@ export type Database = {
           },
           {
             foreignKeyName: "customer_payment_disputes_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      customer_payment_refund_attempts: {
+        Row: {
+          amount_cents: number
+          confirmed_at: string | null
+          created_at: string
+          expected_refunded_cents: number
+          id: string
+          payment_id: string
+          provider: string
+          provider_error: string | null
+          provider_refund_correlation_id: string
+          provider_refund_end_to_end_id: string | null
+          shop_id: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          confirmed_at?: string | null
+          created_at?: string
+          expected_refunded_cents: number
+          id?: string
+          payment_id: string
+          provider: string
+          provider_error?: string | null
+          provider_refund_correlation_id: string
+          provider_refund_end_to_end_id?: string | null
+          shop_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          amount_cents?: number
+          confirmed_at?: string | null
+          created_at?: string
+          expected_refunded_cents?: number
+          id?: string
+          payment_id?: string
+          provider?: string
+          provider_error?: string | null
+          provider_refund_correlation_id?: string
+          provider_refund_end_to_end_id?: string | null
+          shop_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "customer_payment_refund_attempts_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "customer_payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_payment_refund_attempts_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "customer_payment_refund_attempts_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "customer_payment_refund_attempts_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "customer_payment_refund_attempts_shop_id_fkey"
             columns: ["shop_id"]
             isOneToOne: false
             referencedRelation: "shops"
@@ -6456,66 +6639,6 @@ export type Database = {
           },
         ]
       }
-      finance_categories: {
-        Row: {
-          active: boolean
-          color: string | null
-          created_at: string
-          id: string
-          kind: string
-          name: string
-          shop_id: string
-        }
-        ComputedFields: never
-        Insert: {
-          active?: boolean
-          color?: string | null
-          created_at?: string
-          id?: string
-          kind: string
-          name: string
-          shop_id: string
-        }
-        Update: {
-          active?: boolean
-          color?: string | null
-          created_at?: string
-          id?: string
-          kind?: string
-          name?: string
-          shop_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "finance_categories_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: false
-            referencedRelation: "business_health_score"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "finance_categories_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: false
-            referencedRelation: "client_booked_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "finance_categories_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: false
-            referencedRelation: "marketplace_ranking"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "finance_categories_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: false
-            referencedRelation: "shops"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       ficha_acessos: {
         Row: {
           acao: string
@@ -6611,7 +6734,7 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
-          }
+          },
         ]
       }
       ficha_config_loja: {
@@ -6638,31 +6761,91 @@ export type Database = {
           {
             foreignKeyName: "ficha_config_loja_shop_id_fkey"
             columns: ["shop_id"]
-            isOneToOne: false
+            isOneToOne: true
             referencedRelation: "business_health_score"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "ficha_config_loja_shop_id_fkey"
             columns: ["shop_id"]
-            isOneToOne: false
+            isOneToOne: true
             referencedRelation: "client_booked_shops"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "ficha_config_loja_shop_id_fkey"
             columns: ["shop_id"]
-            isOneToOne: false
+            isOneToOne: true
             referencedRelation: "marketplace_ranking"
             referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "ficha_config_loja_shop_id_fkey"
             columns: ["shop_id"]
+            isOneToOne: true
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      finance_categories: {
+        Row: {
+          active: boolean
+          color: string | null
+          created_at: string
+          id: string
+          kind: string
+          name: string
+          shop_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          color?: string | null
+          created_at?: string
+          id?: string
+          kind: string
+          name: string
+          shop_id: string
+        }
+        Update: {
+          active?: boolean
+          color?: string | null
+          created_at?: string
+          id?: string
+          kind?: string
+          name?: string
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "finance_categories_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "finance_categories_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_categories_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "finance_categories_shop_id_fkey"
+            columns: ["shop_id"]
             isOneToOne: false
             referencedRelation: "shops"
             referencedColumns: ["id"]
-          }
+          },
         ]
       }
       finance_entries: {
@@ -6670,10 +6853,10 @@ export type Database = {
           amount_cents: number
           appointment_id: string | null
           cash_session_id: string | null
+          category_id: string | null
           client_package_id: string | null
           clube_periodo_id: string | null
           comanda_id: string | null
-          category_id: string | null
           created_at: string
           created_by: string | null
           description: string | null
@@ -6692,10 +6875,10 @@ export type Database = {
           amount_cents: number
           appointment_id?: string | null
           cash_session_id?: string | null
+          category_id?: string | null
           client_package_id?: string | null
           clube_periodo_id?: string | null
           comanda_id?: string | null
-          category_id?: string | null
           created_at?: string
           created_by?: string | null
           description?: string | null
@@ -6713,10 +6896,10 @@ export type Database = {
           amount_cents?: number
           appointment_id?: string | null
           cash_session_id?: string | null
+          category_id?: string | null
           client_package_id?: string | null
           clube_periodo_id?: string | null
           comanda_id?: string | null
-          category_id?: string | null
           created_at?: string
           created_by?: string | null
           description?: string | null
@@ -6731,27 +6914,6 @@ export type Database = {
           updated_at?: string
         }
         Relationships: [
-          {
-            foreignKeyName: "finance_entries_client_package_id_fkey"
-            columns: ["client_package_id"]
-            isOneToOne: false
-            referencedRelation: "client_packages"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "finance_entries_devolve_receita_id_fkey"
-            columns: ["devolve_receita_id"]
-            isOneToOne: false
-            referencedRelation: "finance_entries"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "finance_entries_comanda_id_fkey"
-            columns: ["comanda_id"]
-            isOneToOne: false
-            referencedRelation: "comandas"
-            referencedColumns: ["id"]
-          },
           {
             foreignKeyName: "finance_entries_appointment_id_fkey"
             columns: ["appointment_id"]
@@ -6771,6 +6933,27 @@ export type Database = {
             columns: ["category_id"]
             isOneToOne: false
             referencedRelation: "finance_categories"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_entries_client_package_id_fkey"
+            columns: ["client_package_id"]
+            isOneToOne: false
+            referencedRelation: "client_packages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_entries_comanda_id_fkey"
+            columns: ["comanda_id"]
+            isOneToOne: false
+            referencedRelation: "comandas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "finance_entries_devolve_receita_id_fkey"
+            columns: ["devolve_receita_id"]
+            isOneToOne: false
+            referencedRelation: "finance_entries"
             referencedColumns: ["id"]
           },
           {
@@ -7344,6 +7527,7 @@ export type Database = {
           nome_do_salao: string
           uf: string | null
         }
+        ComputedFields: never
         Insert: {
           cidade_nome: string
           cidade_slug: string
@@ -7898,7 +8082,71 @@ export type Database = {
           tipo?: string
           user_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "lgpd_pedidos_titular_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "birthday_clients_today"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "lgpd_pedidos_titular_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "client_intelligence"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "lgpd_pedidos_titular_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lgpd_pedidos_titular_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "customer_360"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "lgpd_pedidos_titular_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "customer_churn_score"
+            referencedColumns: ["client_id"]
+          },
+          {
+            foreignKeyName: "lgpd_pedidos_titular_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "lgpd_pedidos_titular_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "lgpd_pedidos_titular_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "lgpd_pedidos_titular_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       loyalty_accounts: {
         Row: {
@@ -8009,10 +8257,10 @@ export type Database = {
           id: string
           idempotency_key: string | null
           notes: string | null
-          points_spent: number
           pela_rpc: boolean
-          reward_id: string
+          points_spent: number
           reward_discount_pct: number | null
+          reward_id: string
           reward_kind: string | null
           reward_service_id: string | null
           shop_id: string
@@ -8028,10 +8276,10 @@ export type Database = {
           id?: string
           idempotency_key?: string | null
           notes?: string | null
-          points_spent?: number
           pela_rpc?: boolean
-          reward_id: string
+          points_spent?: number
           reward_discount_pct?: number | null
+          reward_id: string
           reward_kind?: string | null
           reward_service_id?: string | null
           shop_id: string
@@ -8046,10 +8294,10 @@ export type Database = {
           id?: string
           idempotency_key?: string | null
           notes?: string | null
-          points_spent?: number
           pela_rpc?: boolean
-          reward_id?: string
+          points_spent?: number
           reward_discount_pct?: number | null
+          reward_id?: string
           reward_kind?: string | null
           reward_service_id?: string | null
           shop_id?: string
@@ -9845,6 +10093,81 @@ export type Database = {
         }
         Relationships: []
       }
+      platform_shop_creations: {
+        Row: {
+          atualizado_em: string
+          chave: string
+          concluida_em: string | null
+          criado_em: string
+          criado_por: string | null
+          dados: NonNullable<Json>
+          dados_hash: string
+          owner_email: string
+          owner_id: string | null
+          shop_id: string | null
+          slug: string | null
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          chave: string
+          concluida_em?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          dados: NonNullable<Json>
+          dados_hash: string
+          owner_email: string
+          owner_id?: string | null
+          shop_id?: string | null
+          slug?: string | null
+          status?: string
+        }
+        Update: {
+          atualizado_em?: string
+          chave?: string
+          concluida_em?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          dados?: NonNullable<Json>
+          dados_hash?: string
+          owner_email?: string
+          owner_id?: string | null
+          shop_id?: string | null
+          slug?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "platform_shop_creations_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "platform_shop_creations_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "platform_shop_creations_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "platform_shop_creations_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       pre_registered_businesses: {
         Row: {
           address: string | null
@@ -10322,6 +10645,13 @@ export type Database = {
             referencedColumns: ["client_id"]
           },
           {
+            foreignKeyName: "procedure_records_corrige_id_fkey"
+            columns: ["corrige_id"]
+            isOneToOne: false
+            referencedRelation: "procedure_records"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "procedure_records_protocol_template_id_fkey"
             columns: ["protocol_template_id"]
             isOneToOne: false
@@ -10370,13 +10700,6 @@ export type Database = {
             referencedRelation: "shops"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "procedure_records_corrige_id_fkey"
-            columns: ["corrige_id"]
-            isOneToOne: false
-            referencedRelation: "procedure_records"
-            referencedColumns: ["id"]
-          }
         ]
       }
       products: {
@@ -12654,11 +12977,11 @@ export type Database = {
           plan_origem: string | null
           plan_status: string
           primary_color: string | null
+          primary_image_type: string
           profissional_atende_sem_hora: boolean
           profissional_atraso: boolean
           profissional_folga: boolean
           profissional_pausa: boolean
-          primary_image_type: string
           public_domain: string | null
           ramos: string[]
           ramos_a_confirmar: boolean
@@ -12747,11 +13070,11 @@ export type Database = {
           plan_origem?: string | null
           plan_status?: string
           primary_color?: string | null
+          primary_image_type?: string
           profissional_atende_sem_hora?: boolean
           profissional_atraso?: boolean
           profissional_folga?: boolean
           profissional_pausa?: boolean
-          primary_image_type?: string
           public_domain?: string | null
           ramos: string[]
           ramos_a_confirmar?: boolean
@@ -12839,11 +13162,11 @@ export type Database = {
           plan_origem?: string | null
           plan_status?: string
           primary_color?: string | null
+          primary_image_type?: string
           profissional_atende_sem_hora?: boolean
           profissional_atraso?: boolean
           profissional_folga?: boolean
           profissional_pausa?: boolean
-          primary_image_type?: string
           public_domain?: string | null
           ramos?: string[]
           ramos_a_confirmar?: boolean
@@ -13779,6 +14102,97 @@ export type Database = {
           thread_id?: string | null
         }
         Relationships: []
+      }
+      sofia_reserva_da_mensagem: {
+        Row: {
+          appointment_id: string
+          created_at: string
+          execucao_criacao: string
+          execucao_ultima: string
+          id: string
+          message_id: string
+          ordinal: number
+          pacote_consumido: boolean
+          pacote_erro: string | null
+          pessoa: string | null
+          professional_id: string | null
+          service_id: string
+          sessoes_restantes: number | null
+          shop_id: string
+          starts_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          appointment_id: string
+          created_at?: string
+          execucao_criacao: string
+          execucao_ultima: string
+          id?: string
+          message_id: string
+          ordinal: number
+          pacote_consumido?: boolean
+          pacote_erro?: string | null
+          pessoa?: string | null
+          professional_id?: string | null
+          service_id: string
+          sessoes_restantes?: number | null
+          shop_id: string
+          starts_at: string
+        }
+        Update: {
+          appointment_id?: string
+          created_at?: string
+          execucao_criacao?: string
+          execucao_ultima?: string
+          id?: string
+          message_id?: string
+          ordinal?: number
+          pacote_consumido?: boolean
+          pacote_erro?: string | null
+          pessoa?: string | null
+          professional_id?: string | null
+          service_id?: string
+          sessoes_restantes?: number | null
+          shop_id?: string
+          starts_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sofia_reserva_da_mensagem_message_id_fkey"
+            columns: ["message_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_messages"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sofia_reserva_da_mensagem_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "sofia_reserva_da_mensagem_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sofia_reserva_da_mensagem_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "sofia_reserva_da_mensagem_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       sofia_return_drift_snapshots: {
         Row: {
@@ -15397,6 +15811,7 @@ export type Database = {
           phone: string
           pipeline_status: string
           priority: string
+          segurar_ate: string | null
           shop_id: string
           status: string
           tags: string[] | null
@@ -15429,6 +15844,7 @@ export type Database = {
           phone: string
           pipeline_status?: string
           priority?: string
+          segurar_ate?: string | null
           shop_id: string
           status?: string
           tags?: string[] | null
@@ -15460,6 +15876,7 @@ export type Database = {
           phone?: string
           pipeline_status?: string
           priority?: string
+          segurar_ate?: string | null
           shop_id?: string
           status?: string
           tags?: string[] | null
@@ -15701,6 +16118,27 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "whatsapp_conversations"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_media_pedidos_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "whatsapp_media_pedidos_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_media_pedidos_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
           },
           {
             foreignKeyName: "whatsapp_media_pedidos_shop_id_fkey"
@@ -16075,64 +16513,6 @@ export type Database = {
           zip: string | null
         }
         ComputedFields: never
-        Insert: {
-          address?: string | null
-          amenities?: Json | null
-          branding?: never
-          business_hours?: Json | null
-          business_type?: string | null
-          city?: string | null
-          cover_url?: string | null
-          created_at?: never
-          facebook_url?: string | null
-          id?: string | null
-          instagram_url?: string | null
-          latitude?: number | null
-          logo_url?: string | null
-          longitude?: number | null
-          marketplace_premium?: boolean | null
-          name?: string | null
-          payment_methods?: string[] | null
-          phone?: string | null
-          primary_color?: string | null
-          public_domain?: string | null
-          slug?: string | null
-          state?: string | null
-          tiktok_url?: string | null
-          updated_at?: string | null
-          website_url?: string | null
-          whatsapp_status?: never
-          zip?: string | null
-        }
-        Update: {
-          address?: string | null
-          amenities?: Json | null
-          branding?: never
-          business_hours?: Json | null
-          business_type?: string | null
-          city?: string | null
-          cover_url?: string | null
-          created_at?: never
-          facebook_url?: string | null
-          id?: string | null
-          instagram_url?: string | null
-          latitude?: number | null
-          logo_url?: string | null
-          longitude?: number | null
-          marketplace_premium?: boolean | null
-          name?: string | null
-          payment_methods?: string[] | null
-          phone?: string | null
-          primary_color?: string | null
-          public_domain?: string | null
-          slug?: string | null
-          state?: string | null
-          tiktok_url?: string | null
-          updated_at?: string | null
-          website_url?: string | null
-          whatsapp_status?: never
-          zip?: string | null
-        }
         Relationships: []
       }
       barber_public_professionals: {
@@ -16205,64 +16585,6 @@ export type Database = {
           zip: string | null
         }
         ComputedFields: never
-        Insert: {
-          address?: string | null
-          amenities?: Json | null
-          branding?: never
-          business_hours?: Json | null
-          business_type?: string | null
-          city?: string | null
-          cover_url?: string | null
-          created_at?: never
-          facebook_url?: string | null
-          id?: string | null
-          instagram_url?: string | null
-          latitude?: number | null
-          logo_url?: string | null
-          longitude?: number | null
-          marketplace_premium?: boolean | null
-          name?: string | null
-          payment_methods?: string[] | null
-          phone?: string | null
-          primary_color?: string | null
-          public_domain?: string | null
-          slug?: string | null
-          state?: string | null
-          tiktok_url?: string | null
-          updated_at?: string | null
-          website_url?: string | null
-          whatsapp_status?: never
-          zip?: string | null
-        }
-        Update: {
-          address?: string | null
-          amenities?: Json | null
-          branding?: never
-          business_hours?: Json | null
-          business_type?: string | null
-          city?: string | null
-          cover_url?: string | null
-          created_at?: never
-          facebook_url?: string | null
-          id?: string | null
-          instagram_url?: string | null
-          latitude?: number | null
-          logo_url?: string | null
-          longitude?: number | null
-          marketplace_premium?: boolean | null
-          name?: string | null
-          payment_methods?: string[] | null
-          phone?: string | null
-          primary_color?: string | null
-          public_domain?: string | null
-          slug?: string | null
-          state?: string | null
-          tiktok_url?: string | null
-          updated_at?: string | null
-          website_url?: string | null
-          whatsapp_status?: never
-          zip?: string | null
-        }
         Relationships: []
       }
       beauty_public_professionals: {
@@ -16677,6 +16999,38 @@ export type Database = {
           window_start: string | null
         }
         ComputedFields: never
+        Insert: {
+          client_id?: string | null
+          created_at?: string | null
+          id?: string | null
+          notes?: never
+          offered_appointment_id?: string | null
+          offered_at?: string | null
+          pedido_por?: string | null
+          professional_id?: string | null
+          service_id?: string | null
+          shop_id?: string | null
+          status?: string | null
+          updated_at?: string | null
+          window_end?: string | null
+          window_start?: string | null
+        }
+        Update: {
+          client_id?: string | null
+          created_at?: string | null
+          id?: string | null
+          notes?: never
+          offered_appointment_id?: string | null
+          offered_at?: string | null
+          pedido_por?: string | null
+          professional_id?: string | null
+          service_id?: string | null
+          shop_id?: string | null
+          status?: string | null
+          updated_at?: string | null
+          window_end?: string | null
+          window_start?: string | null
+        }
         Relationships: [
           {
             foreignKeyName: "barber_waiting_list_client_id_fkey"
@@ -16847,74 +17201,6 @@ export type Database = {
           zip: string | null
         }
         ComputedFields: never
-        Insert: {
-          address?: string | null
-          amenities?: Json | null
-          branding?: never
-          business_hours?: Json | null
-          business_type?: string | null
-          city?: string | null
-          city_slug?: never
-          cover_url?: string | null
-          created_at?: never
-          description?: string | null
-          destaque_posicao?: never
-          facebook_url?: string | null
-          id?: string | null
-          instagram_url?: string | null
-          latitude?: number | null
-          logo_url?: string | null
-          longitude?: number | null
-          marketplace_premium?: boolean | null
-          name?: string | null
-          payment_methods?: string[] | null
-          phone?: string | null
-          primary_color?: string | null
-          public_domain?: string | null
-          ramos?: string[] | null
-          seo_indexable?: boolean | null
-          slug?: string | null
-          state?: string | null
-          tiktok_url?: string | null
-          updated_at?: string | null
-          website_url?: string | null
-          whatsapp_status?: never
-          zip?: string | null
-        }
-        Update: {
-          address?: string | null
-          amenities?: Json | null
-          branding?: never
-          business_hours?: Json | null
-          business_type?: string | null
-          city?: string | null
-          city_slug?: never
-          cover_url?: string | null
-          created_at?: never
-          description?: string | null
-          destaque_posicao?: never
-          facebook_url?: string | null
-          id?: string | null
-          instagram_url?: string | null
-          latitude?: number | null
-          logo_url?: string | null
-          longitude?: number | null
-          marketplace_premium?: boolean | null
-          name?: string | null
-          payment_methods?: string[] | null
-          phone?: string | null
-          primary_color?: string | null
-          public_domain?: string | null
-          ramos?: string[] | null
-          seo_indexable?: boolean | null
-          slug?: string | null
-          state?: string | null
-          tiktok_url?: string | null
-          updated_at?: string | null
-          website_url?: string | null
-          whatsapp_status?: never
-          zip?: string | null
-        }
         Relationships: []
       }
       marketplace_top_professionals: {
@@ -17334,6 +17620,30 @@ export type Database = {
           situacao: string
         }[]
       }
+      brizu_abrir_conclusao_do_resgate: {
+        Args: { _link_hash: string }
+        Returns: Json
+      }
+      brizu_abrir_convite_pre_cadastro: {
+        Args: { _invite_id: string }
+        Returns: Json
+      }
+      brizu_abrir_pedido_de_resgate: {
+        Args: {
+          _caixa_provada?: boolean
+          _codigo_hash: string
+          _contato: string
+          _email_novo: string
+          _estabelecimento: string
+          _id: string
+          _informado: string
+        }
+        Returns: boolean
+      }
+      brizu_abrir_retorno: {
+        Args: { _codigo: string; _slug: string }
+        Returns: string | null
+      }
       brizu_aceitar_convite_de_equipe: {
         Args: { _token_hash: string; _user_id: string }
         Returns: Json
@@ -17342,8 +17652,42 @@ export type Database = {
         Args: { p_nonce: string; p_professional: string; p_token_hash: string }
         Returns: string
       }
-      brizu_agendar_apagar_fora: { Args: never; Returns: boolean }
-      brizu_agendar_avisos_de_exclusao: { Args: never; Returns: boolean }
+      brizu_aceitar_termos: {
+        Args: { _shop_id?: string; _tela: string; _versao: number }
+        Returns: undefined
+      }
+      brizu_acessos_sem_o_suporte: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          ultimo_acesso: string | null
+          user_id: string
+        }[]
+      }
+      brizu_adiantamentos_da_equipe: {
+        Args: { _shop_id: string }
+        Returns: Json
+      }
+      brizu_adiantamentos_no_caixa: {
+        Args: { _session_id: string }
+        Returns: Json
+      }
+      brizu_agendamentos_com_comprovante: {
+        Args: { _ids: string[] }
+        Returns: string[]
+      }
+      brizu_agendar_apagar_fora: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      brizu_agendar_avisos_de_exclusao: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      brizu_agendar_blog: { Args: Record<PropertyKey, never>; Returns: boolean }
+      brizu_agendar_bloqueios_semanais: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       brizu_agendar_com_pacote: {
         Args: {
           _client_id: string
@@ -17367,7 +17711,7 @@ export type Database = {
         Returns: boolean
       }
       brizu_agendar_encerramento_google: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: boolean
       }
       brizu_agendar_expiracao_pedidos_de_midia: {
@@ -17375,6 +17719,14 @@ export type Database = {
         Returns: boolean
       }
       brizu_agendar_faxina_fotos: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      brizu_agendar_fila_da_sofia: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      brizu_agendar_lembretes: {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
@@ -17387,6 +17739,22 @@ export type Database = {
         Returns: boolean
       }
       brizu_agendar_limpeza_fotos_perfil: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      brizu_agendar_limpeza_plataforma: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      brizu_agendar_limpeza_sofia: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      brizu_agendar_notas_fiscais: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      brizu_agendar_pedidos_de_avaliacao: {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
@@ -17414,13 +17782,53 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      brizu_agendar_rotinas_da_sofia: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       brizu_agendar_varredura_cobranca_cliente: {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      brizu_ajustar_retorno: {
+        Args: { _appointment_id: string; _data: string | null }
+        Returns: Json
+      }
+      brizu_anotar_aviso_do_atraso: {
+        Args: { _aviso: string; _horarios: Json }
+        Returns: undefined
+      }
+      brizu_anotar_avisos: {
+        Args: { _evento: string; _situacoes: Json }
+        Returns: undefined
+      }
+      brizu_anotar_contestacao: {
+        Args: {
+          _provas_enviadas: boolean
+          _stripe_dispute_id: string
+          _tarifa_cents: number
+        }
+        Returns: undefined
+      }
       brizu_anunciar_horario: { Args: { _evento: string }; Returns: string }
+      brizu_apagar_conversas_vencidas: {
+        Args: { _limite?: number }
+        Returns: Json
+      }
+      brizu_apagar_deste_aparelho: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
       brizu_apagar_fora_em_uso: {
         Args: { _id: string; _reserva: string }
+        Returns: boolean
+      }
+      brizu_apagar_mensagem_para_todos: {
+        Args: { _external_id: string; _shop_id: string }
+        Returns: number
+      }
+      brizu_aparelho_novo_na_conta: {
+        Args: { _segredo: string; _user_id: string }
         Returns: boolean
       }
       brizu_aplicar_bloqueio_google: {
@@ -17456,6 +17864,16 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      brizu_aprovar_resgate: {
+        Args: {
+          _conferido: string[]
+          _conta: string
+          _id: string
+          _motivo: string
+          _sei_que_ninguem_foi_avisado?: boolean
+        }
+        Returns: string
+      }
       brizu_assistente_equipe: {
         Args: {
           _eu_atendo: boolean
@@ -17470,6 +17888,19 @@ export type Database = {
         Args: { _servicos: Json; _shop_id: string }
         Returns: number
       }
+      brizu_atender_agora: {
+        Args: {
+          _client_id?: string
+          _nome?: string
+          _professional_id: string
+          _service_id: string
+        }
+        Returns: Json
+      }
+      brizu_atendimentos_com_falta_desfeita: {
+        Args: { _appointment_ids: string[] }
+        Returns: string[]
+      }
       brizu_atendimentos_no_bloqueio_semanal: {
         Args: {
           _dia_da_semana: number
@@ -17479,56 +17910,6 @@ export type Database = {
           _shop_id: string
           _vale_ate?: string
           _vale_de: string
-        }
-        Returns: Json
-      }
-      brizu_anotar_aviso_do_atraso: {
-        Args: { _aviso: string; _horarios: Json }
-        Returns: undefined
-      }
-      brizu_avisar_atraso: {
-        Args: { _minutos: number; _professional_id: string; _visto: Json }
-        Returns: Json
-      }
-      brizu_aviso_ao_cliente_da_ausencia: {
-        Args: { _ausencia_id: string; _ids: string[] }
-        Returns: Json
-      }
-      brizu_aviso_da_hora_nova: {
-        Args: { _appointment_id: string; _para: string }
-        Returns: Json
-      }
-      brizu_aviso_do_atraso: {
-        Args: { _horarios: Json }
-        Returns: Json
-      }
-      brizu_gravar_observacao_do_cliente: {
-        Args: {
-          _appointment_id: string
-          _chave?: string
-          _texto: string
-          _user_id?: string
-        }
-        Returns: boolean
-      }
-      brizu_horarios_da_ausencia: {
-        Args: { _ausencia_id: string }
-        Returns: Json
-      }
-      brizu_oferecer_novo_horario: {
-        Args: { _appointment_id: string }
-        Returns: Json
-      }
-      brizu_previa_do_atraso: {
-        Args: { _minutos: number; _professional_id: string }
-        Returns: Json
-      }
-      brizu_atender_agora: {
-        Args: {
-          _client_id?: string
-          _nome?: string
-          _professional_id: string
-          _service_id: string
         }
         Returns: Json
       }
@@ -17557,11 +17938,93 @@ export type Database = {
         Args: { _entrega: string; _resultado: string }
         Returns: undefined
       }
-      brizu_auth_sms_reservar: {
-        Args: { _entrega: string }
-        Returns: string
+      brizu_auth_sms_reservar: { Args: { _entrega: string }; Returns: string }
+      brizu_avisar_atraso: {
+        Args: { _minutos: number; _professional_id: string; _visto: Json }
+        Returns: Json
       }
-      brizu_barrar_sessao_revogada: { Args: never; Returns: undefined }
+      brizu_avisar_prazo_dos_termos: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      brizu_aviso_ao_cliente_da_ausencia: {
+        Args: { _ausencia_id: string; _ids: string[] }
+        Returns: Json
+      }
+      brizu_aviso_da_hora_nova: {
+        Args: { _appointment_id: string; _para: string }
+        Returns: Json
+      }
+      brizu_aviso_da_reserva_liberado: {
+        Args: { _appointment_id: string; _tipo: string }
+        Returns: boolean
+      }
+      brizu_aviso_de_excesso: {
+        Args: { _shop_id: string }
+        Returns: {
+          ativos: number
+          limite: number
+          prazo: string
+          vencido: boolean
+        }[]
+      }
+      brizu_aviso_de_saida_enviado: {
+        Args: {
+          _momento: string
+          _pedido_id: string
+          _shop_id: string
+          _user_id: string
+        }
+        Returns: undefined
+      }
+      brizu_aviso_do_atendimento: {
+        Args: { _appointment_id: string }
+        Returns: Json
+      }
+      brizu_aviso_do_atraso: { Args: { _horarios: Json }; Returns: Json }
+      brizu_aviso_do_perfil: { Args: { _shop_id: string }; Returns: Json }
+      brizu_avisos_a_enviar: { Args: { _limite: number }; Returns: Json }
+      brizu_avisos_de_exclusao_a_enviar: {
+        Args: { _limite: number }
+        Returns: Json
+      }
+      brizu_avisos_de_exclusao_falhos: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          pedido_id: string
+          tipo: string
+        }[]
+      }
+      brizu_avisos_do_sino: {
+        Args: { _shop_id: string }
+        Returns: {
+          criado_em: string
+          tipo: string
+        }[]
+      }
+      brizu_barrar_sessao_revogada: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      brizu_bloquear_ficha: {
+        Args: { _client: string; _motivo: string | null }
+        Returns: Json
+      }
+      brizu_bloquear_minha_agenda: {
+        Args: {
+          _detalhe?: string
+          _ends_at: string
+          _professional_id: string
+          _starts_at: string
+          _titulo: string
+        }
+        Returns: Json
+      }
+      brizu_bloqueio_da_ficha: { Args: { _client: string }; Returns: Json }
+      brizu_bloqueios_da_equipe_a_ver: {
+        Args: { _shop_id: string }
+        Returns: number
+      }
       brizu_bloqueios_para_o_suporte: {
         Args: { _shop_id: string }
         Returns: {
@@ -17578,20 +18041,33 @@ export type Database = {
           vale_ate: string | null
         }[]
       }
-
-      brizu_bloquear_minha_agenda: {
-        Args: {
-          _detalhe?: string
-          _ends_at: string
-          _professional_id: string
-          _starts_at: string
-          _titulo: string
-        }
+      brizu_buscar_conta_guardada: {
+        Args: { _estabelecimento: string; _nome: string; _telefone: string }
         Returns: Json
       }
-      brizu_bloqueios_da_equipe_a_ver: {
-        Args: { _shop_id: string }
-        Returns: number
+      brizu_cadastrar_chave: {
+        Args: {
+          _chave_publica: string
+          _contador: number
+          _credencial: string
+          _nome: string | null
+          _sessao: string
+          _transportes: string[] | null
+          _user_id: string
+        }
+        Returns: string
+      }
+      brizu_cadastro_da_stripe_nao_gravado: {
+        Args: { _client_id: string; _customer: string; _shop_id: string }
+        Returns: undefined
+      }
+      brizu_campanha_devolver_a_fila: {
+        Args: {
+          _motivo: string
+          _outbox_event_id: string
+          _recipient_id: string
+        }
+        Returns: string
       }
       brizu_campanha_publico: {
         Args: { _shop_id: string }
@@ -17599,6 +18075,31 @@ export type Database = {
           pulados_recentes: number
           vao_receber: number
         }[]
+      }
+      brizu_cancelamento_avisado: {
+        Args: { _shop_id: string }
+        Returns: undefined
+      }
+      brizu_cancelamento_pedir: {
+        Args: {
+          _explicacao: string | null
+          _nota_id: string
+          _quem: string
+          _razao: string | null
+          _shop_id: string
+        }
+        Returns: string
+      }
+      brizu_cancelamento_resultado: {
+        Args: {
+          _detalhe: string | null
+          _espera_segundos: number
+          _id: string
+          _motivo: string | null
+          _reserva: string
+          _resposta: string
+        }
+        Returns: boolean
       }
       brizu_cancelamentos_dos_pacotes: {
         Args: { _shop_id: string }
@@ -17609,6 +18110,28 @@ export type Database = {
           motivo: string | null
         }[]
       }
+      brizu_cancelamentos_reservar: {
+        Args: { _limite: number }
+        Returns: {
+          ambiente: string
+          chave_cifrada: string
+          emissor: string
+          explicacao: string
+          id: string
+          id_no_emissor: string
+          razao: string
+          reserva: string
+          shop_id: string
+        }[]
+      }
+      brizu_cancelamentos_sem_definicao: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      brizu_cancelar_adiantamento: {
+        Args: { _adiantamento_id: string; _motivo: string }
+        Returns: Json
+      }
       brizu_cancelar_convite_de_equipe: {
         Args: { _ator: string; _convite_id: string; _shop_id: string }
         Returns: boolean
@@ -17616,6 +18139,15 @@ export type Database = {
       brizu_cancelar_desconexao_google: {
         Args: { p_professional: string; p_refresh_enc: string }
         Returns: undefined
+      }
+      brizu_cancelar_do_numero: {
+        Args: {
+          _avisar: boolean
+          _client: string
+          _horarios: string[]
+          _motivo_do_bloqueio?: string
+        }
+        Returns: Json
       }
       brizu_cancelar_e_devolver: {
         Args: {
@@ -17626,23 +18158,28 @@ export type Database = {
         Returns: Json
       }
       brizu_cancelar_lancamento: {
-        Args: {
-          _lancamento_id: string
-          _motivo: string
-        }
+        Args: { _lancamento_id: string; _motivo: string }
         Returns: Json
       }
       brizu_cancelar_pacote: {
         Args: { _client_package_id: string; _motivo: string }
         Returns: Json
       }
-      brizu_cancelar_pelo_checkin: {
-        Args: { _token: string }
+      brizu_cancelar_pelo_checkin: { Args: { _token: string }; Returns: string }
+      brizu_cancelar_resgate_da_conta: {
+        Args: { _id: string }
+        Returns: boolean
+      }
+      brizu_cancelar_resgate_pelo_aviso: {
+        Args: { _id: string; _quem: string }
+        Returns: boolean
+      }
+      brizu_cancelar_saida_do_segundo_fator: {
+        Args: { _provou_email: boolean; _user_id: string }
         Returns: string
       }
-      brizu_cancelar_adiantamento: { Args: { _motivo: string; _adiantamento_id: string }; Returns: Json }
       brizu_casos_do_teste_gratis: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           criado_em: string
           id: string
@@ -17655,41 +18192,56 @@ export type Database = {
         Args: { _data: string; _servico?: string; _shop_id: string }
         Returns: boolean
       }
+      brizu_chave_pede_fator: {
+        Args: { _sessao: string; _user_id: string }
+        Returns: boolean
+      }
       brizu_checkin_atendimento: {
         Args: { _appointment_id: string }
         Returns: Json
       }
-      brizu_cidades_do_catalogo: { Args: Record<PropertyKey, never>; Returns: Json }
       brizu_checkin_por_token: { Args: { _token: string }; Returns: Json }
+      brizu_cidades_do_catalogo: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       brizu_clientes_com_clube: {
         Args: { _client_ids: string[]; _shop_id: string }
         Returns: string[]
       }
       brizu_clientes_que_sumiram: {
         Args: {
-          _shop_id: string
-          _apos_ultima?: string
           _apos_id?: string
+          _apos_ultima?: string
           _limite?: number
+          _shop_id: string
         }
         Returns: {
-          client_id: string
-          nome: string
-          telefone: string
-          visitas: number
-          ultima_visita: string
-          dias_desde_ultima: number
-          dias_desde_primeira: number
           ciclo_dias: number
           ciclo_proprio: boolean
-          ultimo_servico: string | null
-          ultimo_profissional: string | null
+          client_id: string
           conversa_id: string | null
+          dias_desde_primeira: number
+          dias_desde_ultima: number
+          nome: string
+          telefone: string
+          ultima_visita: string
+          ultimo_profissional: string | null
+          ultimo_servico: string | null
+          visitas: number
         }[]
       }
       brizu_clubes_do_estabelecimento: {
         Args: { _shop_id: string }
         Returns: Json
+      }
+      brizu_cobranca_pendencias: {
+        Args: { p_limite: number }
+        Returns: {
+          agendamento_id: string | null
+          pagamento_id: string | null
+          tipo: string
+        }[]
       }
       brizu_cobranca_segue_a_encerrar: {
         Args: { _id: string; _reserva: string }
@@ -17709,902 +18261,23 @@ export type Database = {
           ultimo_erro: string | null
         }[]
       }
-      brizu_conciliacao_da_loja: {
-        Args: { _loja: string }
-        Returns: {
-          criado_em: string
-          fichas: Json
-          grupo: string
-          motivo: string
-        }[]
-      }
-      brizu_cadastro_da_stripe_nao_gravado: {
-        Args: { _client_id: string; _customer: string; _shop_id: string }
-        Returns: undefined
-      }
-      brizu_concluir_apagar_fora: {
-        Args: {
-          _id: string
-          _motivo?: string
-          _reserva: string
-          _resultado: string
-        }
-        Returns: boolean
-      }
-      brizu_concluir_cobranca_a_encerrar: {
-        Args: {
-          _assinatura?: string
-          _dispensar?: boolean
-          _erro?: string
-          _id: string
-          _reserva: string
-        }
-        Returns: boolean
-      }
-      brizu_concluir_encerramento_google: {
-        Args: {
-          _erro?: string
-          _id: string
-          _reserva: string
-          _resultado: string
-        }
-        Returns: boolean
-      }
-      brizu_conferir_o_caixa: {
-        Args: { _contado_cents: number; _session_id: string }
-        Returns: Json
-      }
-      brizu_confirmar_numero_da_ficha: { Args: { _client: string }; Returns: Json }
-      brizu_contar_caixa: {
-        Args: { _contado_cents: number; _session_id: string }
-        Returns: Json
-      }
-      brizu_criar_bloqueio: {
-        Args: {
-          _detalhe?: string
-          _ends_at: string
-          _professional_id?: string
-          _shop_id: string
-          _starts_at: string
-          _titulo: string
-        }
-        Returns: Json
-      }
-      brizu_decidir_folga: {
-        Args: { _aprovar: boolean; _ausencia_id: string }
-        Returns: Json
-      }
-      brizu_desbloquear_minha_agenda: {
-        Args: { _bloqueio_id: string }
-        Returns: Json
-      }
-      brizu_desfazer_ausencia: {
-        Args: { _ausencia_id: string }
-        Returns: Json
-      }
-      brizu_corrigir_lancamento: {
-        Args: {
-          _categoria: string
-          _descricao: string
-          _dia: string
-          _forma: string
-          _lancamento_id: string
-          _motivo: string
-          _valor_cents: number
-        }
-        Returns: Json
-      }
-      brizu_desfazer_entrega_da_gorjeta: {
-        Args: { _gorjeta_id: string }
-        Returns: Json
-      }
-      brizu_despesa_do_caixa: {
-        Args: {
-          _chave: string
-          _descricao: string
-          _session_id: string
-          _valor_cents: number
-        }
-        Returns: Json
-      }
-      brizu_devolver_gorjeta: {
-        Args: { _forma: string; _gorjeta_id: string }
-        Returns: Json
-      }
-      brizu_entregar_gorjetas: {
-        Args: { _forma: string; _ids: string[]; _shop_id: string }
-        Returns: Json
-      }
-      brizu_conferir_venda_sem_estoque: { Args: { _id: number }; Returns: undefined }
-      brizu_marcar_quem_fez: {
-        Args: { _item_id: string; _professional_id: string }
-        Returns: Json
-      }
-      brizu_servicos_sem_quem_fez: { Args: { _shop_id: string }; Returns: Json }
-      brizu_dizer_quem_fez: {
-        Args: { _item_id: string; _professional_id: string }
-        Returns: Json
-      }
-      brizu_vendas_sem_estoque: { Args: { _shop_id: string }; Returns: Json }
-      brizu_gorjetas_da_loja: { Args: { _shop_id: string }; Returns: Json }
-      brizu_gorjetas_do_caixa: {
-        Args: { _session_id: string }
-        Returns: Json
-      }
-      brizu_horarios_de_ausentes: {
-        Args: { _ids: string[] }
-        Returns: string[]
-      }
-      brizu_meus_marcados_no_periodo: {
-        Args: {
-          _ends_at: string
-          _professional_id: string
-          _starts_at: string
-        }
-        Returns: Json
-      }
-      brizu_lancamentos_mudados: {
-        Args: {
-          _antes_de?: string
-          _antes_id?: string
-          _shop_id: string
-        }
-        Returns: Json
-      }
-      brizu_lancar: {
-        Args: {
-          _categoria: string
-          _chave: string
-          _descricao: string
-          _dia: string
-          _forma: string
-          _pelo_caixa: boolean
-          _shop_id: string
-          _tipo: string
-          _valor_cents: number
-        }
-        Returns: Json
-      }
-      brizu_minhas_gorjetas: { Args: { _shop_id: string }; Returns: Json }
-      brizu_corrigir_formas: {
-        Args: { _comanda_id: string; _formas: Json }
-        Returns: Json
-      }
-      brizu_corrigir_formas_do_pacote: {
-        Args: { _client_package_id: string; _formas: Json }
-        Returns: Json
-      }
-      brizu_criar_bloqueio_semanal: {
-        Args: {
-          _detalhe?: string
-          _dia_da_semana: number
-          _fim?: string
-          _inicio?: string
-          _professional_id?: string
-          _shop_id: string
-          _titulo: string
-          _vale_ate?: string
-          _vale_de: string
-        }
-        Returns: Json
-      }
-      brizu_contatos_do_encerramento_google: {
-        Args: { _feitos?: string[]; _id: string; _reserva: string }
-        Returns: string[]
-      }
-      brizu_desligar_google_sem_acesso: {
-        Args: { _professional_id: string; _shop_id: string }
-        Returns: undefined
-      }
-      brizu_destino_da_chave_google: {
-        Args: { _id: string; _reserva: string }
-        Returns: string
-      }
-      brizu_encerrar_bloqueio_semanal: {
-        Args: {
-          _serie_id: string
-        }
-        Returns: Json
-      }
-      brizu_encerrar_clube: {
-        Args: {
-          _agora: boolean
-          _devolver_cents: number
-          _forma: string
-          _motivo: string
-          _pedido_id: string
-          _subscription_id: string
-        }
-        Returns: Json
-      }
-      brizu_eventos_do_encerramento_google: {
-        Args: { _feitos?: string[]; _id: string; _reserva: string }
-        Returns: string[]
-      }
-      brizu_falhas_apagar_fora: {
-        Args: never
-        Returns: {
-          ambiente: string
-          cadastro: string
-          estabelecimento: string
-          motivo: string
-          tipo: string
-        }[]
-      }
-      brizu_ficar_com_o_valor: {
-        Args: { _estorno_id: string }
-        Returns: boolean
-      }
-      brizu_encerrar_sessoes: { Args: { _user_id: string }; Returns: boolean }
-      brizu_exportacoes_de_clientes: {
-        Args: { _shop_id: string }
-        Returns: {
-          filtro: string
-          id: string
-          quando: string
-          quantidade: number
-          quem: string | null
-        }[]
-      }
-      brizu_exportacoes_para_o_contador: {
-        Args: { _shop_id: string }
-        Returns: {
-          ate: string
-          de: string
-          id: string
-          quando: string
-          quantidade: number
-          quem: string | null
-        }[]
-      }
-      brizu_exportar_clientes: {
-        Args: { _shop_id: string; _so_ativos: boolean }
-        Returns: Json
-      }
-      brizu_exportar_para_o_contador: {
-        Args: { _ate: string; _de: string; _shop_id: string }
-        Returns: Json
-      }
-      brizu_conferir_importacao_de_clientes: {
-        Args: { _linhas: Json; _shop_id: string }
-        Returns: Json
-      }
-      brizu_desfazer_importacao_de_clientes: {
-        Args: { _importacao_id: string; _shop_id: string }
-        Returns: Json
-      }
-      brizu_importacoes_de_clientes: {
-        Args: { _shop_id: string }
-        Returns: {
-          apagadas: number | null
-          criadas: number
-          desfeita_em: string | null
-          id: string
-          pode_desfazer: boolean
-          quando: string
-          quem: string | null
-        }[]
-      }
-      brizu_importar_clientes: {
-        Args: {
-          _chave: string
-          _declaracao: string
-          _linhas: Json
-          _shop_id: string
-        }
-        Returns: Json
-      }
-      brizu_ficha_corrigir_telefone: {
-        Args: { _ficha: string; _telefone: string }
-        Returns: undefined
-      }
-      brizu_fichas_a_conferir: {
-        Args: { _client_ids: string[] }
-        Returns: {
-          client_id: string
-          desde: string
-        }[]
-      }
-      brizu_fichas_sem_nome_na_mensagem: { Args: { _client_ids: string[] }; Returns: string[] }
-      brizu_incluir_no_clube: {
-        Args: {
-          _client_id: string
-          _forma: string
-          _pedido_id: string
-          _plan_id: string
-          _shop_id: string
-        }
-        Returns: Json
-      }
-
-      brizu_entrar_na_fila: {
-        Args: {
-          _dia: string
-          _professional_id?: string
-          _service_id: string
-          _shop_id: string
-        }
-        Returns: Json
-      }
-      brizu_fila_disponivel: { Args: { _shop_id: string }; Returns: boolean }
-      brizu_fila_quem_reservou: {
-        Args: { _shop_id: string }
-        Returns: string[]
-      }
-      brizu_ja_usei_o_teste_gratis: { Args: never; Returns: boolean }
-      brizu_google_sem_acesso: {
-        Args: { _shop_id: string }
-        Returns: {
-          ativo: boolean
-          nome: string
-          professional_id: string
-        }[]
-      }
-      brizu_lembretes_da_troca: {
-        Args: never
-        Returns: {
-          appointment_id: string
-          lembrete_id: string | null
-          shop_id: string
-          tipo: string
-        }[]
-      }
-      brizu_nao_vou_hoje: {
-        Args: { _motivo?: string; _professional_id: string }
-        Returns: Json
-      }
-      brizu_o_que_segura_a_saida: { Args: { _pedidos: string[] }; Returns: Json }
-      brizu_passar_o_caixa: {
-        Args: {
-          _contado_cents: number
-          _explicacao?: string
-          _para: string
-          _session_id: string
-        }
-        Returns: Json
-      }
-      brizu_pedir_folga: {
-        Args: {
-          _fim: string
-          _inicio: string
-          _motivo?: string
-          _professional_id: string
-        }
-        Returns: Json
-      }
-      brizu_saidas_da_equipe: { Args: { _shop_id: string }; Returns: Json }
-      brizu_pegar_avisos_de_saida: { Args: { _limite?: number }; Returns: Json }
-      brizu_aviso_de_saida_enviado: {
-        Args: { _momento: string; _pedido_id: string; _shop_id: string; _user_id: string }
-        Returns: undefined
-      }
-      brizu_limpar_baldes_vencidos: {
-        Args: Record<PropertyKey, never>
-        Returns: number
-      }
-      brizu_pagamento_do_pacote: {
-        Args: { _client_package_id: string }
-        Returns: Json
-      }
-      brizu_turnos_do_caixa: { Args: { _shop_id: string }; Returns: Json }
-      brizu_meus_clubes: {
+      brizu_codigo_deste_aparelho: {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
-      brizu_receber_clube: {
-        Args: {
-          _forma: string
-          _pago_ate: string
-          _pedido_id: string
-          _subscription_id: string
-        }
-        Returns: Json
-      }
-      brizu_definir_recepcao_vende_pacote: {
-        Args: { _ligada: boolean; _shop_id: string }
-        Returns: boolean
-      }
-      brizu_corrigir_comissao: {
-        Args: { _centavos: number; _commission_id: string; _resposta: string }
-        Returns: Json
-      }
-      brizu_manter_comissao: {
-        Args: { _questionamento_id: number; _resposta: string }
-        Returns: Json
-      }
-      brizu_questionar_comissao: {
-        Args: { _commission_id: string; _motivo: string; _texto?: string }
-        Returns: Json
-      }
-      brizu_retirar_pedido_de_comissao: {
-        Args: { _pedido_id: number }
-        Returns: boolean
-      }
-      brizu_retirar_questionamento: {
-        Args: { _questionamento_id: number }
-        Returns: boolean
-      }
-      brizu_venda_de_pacotes: { Args: { _shop_id: string }; Returns: Json }
-      brizu_whatsapp_de_quem_administra: { Args: { _fone: string }; Returns: boolean }
-      brizu_avisos_a_enviar: { Args: { _limite: number }; Returns: Json }
-      brizu_reconhecer_aparelho: { Args: { _segredo: string }; Returns: undefined }
-      brizu_registrar_envio_do_aviso: {
-        Args: { _id: string; _resultado: string; _mensagem?: Json; _motivo?: string }
-        Returns: boolean
-      }
-      brizu_sessao_da_conferencia: { Args: { _sessao: string }; Returns: undefined }
-      brizu_confirmacao_recente: { Args: never; Returns: boolean }
-      brizu_liberar_credencial: { Args: { _tipo: string; _valor?: string }; Returns: Json }
-      brizu_liberar_primeiro_email: {
-        Args: { _user_id: string; _email: string }
+      brizu_codigo_do_checkin: {
+        Args: { _appointment_id: string }
         Returns: string | null
       }
-      brizu_registrar_codigo_do_servidor: {
-        Args: { _codigo: string; _user_id: string }
-        Returns: boolean
+      brizu_codigos_de_recuperacao_restantes: {
+        Args: { _user_id: string }
+        Returns: number
       }
-      brizu_registrar_link_do_servidor: { Args: { _token: string }; Returns: boolean }
-      brizu_tentativa_do_fator: {
-        Args: { _user_id: string; _sessao: string; _acao: string; _ip: string }
-        Returns: string
-      }
-      brizu_sms_da_troca: { Args: { _usuario: string; _numero: string }; Returns: string }
-      brizu_loja_em_resgate: { Args: { _shop_id: string }; Returns: string | null }
-      brizu_lista_do_resgate: { Args: never; Returns: string[] }
-      brizu_gravar_lista_do_resgate: { Args: { _itens: string[] }; Returns: undefined }
-      brizu_resgates_da_plataforma: { Args: never; Returns: Json }
-      brizu_aprovar_resgate: {
-        Args: {
-          _id: string
-          _conta: string
-          _conferido: string[]
-          _motivo: string
-          _sei_que_ninguem_foi_avisado?: boolean
-        }
-        Returns: string
-      }
-      brizu_confirmar_resgate: { Args: { _id: string }; Returns: string }
-      brizu_encerrar_resgate: { Args: { _id: string; _motivo: string }; Returns: string }
-      brizu_reenviar_link_do_resgate: { Args: { _id: string }; Returns: undefined }
-      brizu_cancelar_resgate_da_conta: { Args: { _id: string }; Returns: boolean }
-      brizu_cancelar_resgate_pelo_aviso: { Args: { _id: string; _quem: string }; Returns: boolean }
-      brizu_resgates_para_mim: { Args: never; Returns: Json }
-      brizu_entrada_whatsapp: {
-        Args: { _fone: string; _segredo: string; _pedido: string; _codigo_hash: string }
-        Returns: Json
-      }
-      brizu_confirmar_entrada: { Args: { _pedido: string; _codigo_hash: string }; Returns: Json }
       brizu_comecar_conta_nova: {
-        Args: { _user_id: string; _sessao: string; _provado?: string }
+        Args: { _provado?: string; _sessao: string; _user_id: string }
         Returns: Json
       }
       brizu_comecar_conta_vazia: { Args: { _pedido: string }; Returns: Json }
-      brizu_liberar_pelo_numero: {
-        Args: { _user_id: string; _segredo: string; _acao: string }
-        Returns: Json
-      }
-      brizu_meu_aparelho: { Args: never; Returns: Json }
-      brizu_aparelho_novo_na_conta: { Args: { _user_id: string; _segredo: string }; Returns: boolean }
-      brizu_responder_aparelho: { Args: { _aparelho: string; _fui_eu: boolean }; Returns: string }
-      brizu_codigo_deste_aparelho: { Args: never; Returns: Json }
-      brizu_codigo_do_checkin: { Args: { _appointment_id: string }; Returns: string | null }
-      brizu_confirmar_pelo_codigo: { Args: { _client: string; _codigo: string; _passar?: boolean }; Returns: string }
-      brizu_numero_serve_para_troca: { Args: { _conta: string; _fone: string; _internet: string }; Returns: string }
-      brizu_apagar_deste_aparelho: { Args: never; Returns: string }
-      brizu_nome_neste_horario: { Args: { _appointment_id: string; _user_id: string; _sessao: string; _nome: string }; Returns: boolean }
-      brizu_exportar_deste_aparelho: { Args: { _user_id: string; _sessao: string }; Returns: Json }
-      brizu_sessao_ve: { Args: { _client: string; _em: string }; Returns: boolean }
-      brizu_sessao_ve_desde: { Args: never; Returns: string }
-      brizu_situacao_do_numero: { Args: never; Returns: Json }
-      brizu_aceitar_termos: { Args: { _versao: number; _tela: string; _shop_id?: string }; Returns: undefined }
-      brizu_meus_termos: { Args: never; Returns: Json }
-      brizu_termos_da_loja: { Args: { _shop_id: string }; Returns: Json }
-      brizu_termos_situacao: { Args: { _pagina?: number }; Returns: Json }
-      brizu_venda_online_liberada: { Args: { _shop_id: string }; Returns: boolean }
-      brizu_avisar_prazo_dos_termos: { Args: never; Returns: number }
-      brizu_publicar_termos: { Args: { _vale_desde: string; _resumo: string; _texto: string; _exige_novo_aceite: boolean; _clausula_contestacao: boolean }; Returns: number }
-      brizu_conta_ficou_sem_porta: { Args: { _user_id: string }; Returns: boolean }
-      brizu_numero_recebe: { Args: { _shop_id: string; _fone: string }; Returns: boolean }
-      brizu_buscar_conta_guardada: {
-        Args: { _telefone: string; _nome: string; _estabelecimento: string }
-        Returns: Json
-      }
-      brizu_devolver_conta_pela_plataforma: {
-        Args: { _conta: string; _conferido: string[]; _motivo: string }
-        Returns: number
-      }
-      brizu_abrir_pedido_de_resgate: {
-        Args: {
-          _id: string
-          _informado: string
-          _estabelecimento: string
-          _email_novo: string
-          _contato: string
-          _codigo_hash: string
-          _caixa_provada?: boolean
-        }
-        Returns: boolean
-      }
-      brizu_desistir_do_resgate_sem_envio: { Args: { _id: string }; Returns: undefined }
-      brizu_confirmar_pedido_de_resgate: { Args: { _id: string; _codigo_hash: string }; Returns: boolean }
-      brizu_abrir_conclusao_do_resgate: { Args: { _link_hash: string }; Returns: Json }
-      brizu_fechar_resgate: { Args: { _id: string }; Returns: boolean }
-      brizu_tarefas_do_resgate: { Args: never; Returns: Json }
-      brizu_registrar_mensagem_do_resgate: { Args: { _id: string; _enviada: boolean }; Returns: undefined }
-      brizu_gravar_link_do_resgate: { Args: { _id: string; _link_hash: string }; Returns: boolean }
-      brizu_link_do_resgate_enviado: { Args: { _id: string; _link_hash: string }; Returns: undefined }
-      brizu_segundo_fator_pendente: { Args: never; Returns: boolean }
-      brizu_segundo_fator_da_conta: { Args: { _user_id: string }; Returns: string }
-      brizu_sessao_em_recuperacao: { Args: { _user_id: string }; Returns: string | null }
-      brizu_sessao_por_chave: { Args: { _user_id: string; _sessao: string }; Returns: boolean }
-      brizu_pedir_codigo_do_segundo_fator: {
-        Args: { _user_id: string; _sessao: string; _codigo_hash: string }
-        Returns: string
-      }
-      brizu_conferir_codigo_do_segundo_fator: {
-        Args: { _user_id: string; _sessao: string; _codigo_hash: string; _ligar: boolean }
-        Returns: boolean
-      }
-      brizu_desligar_codigo_por_email: { Args: { _user_id: string; _sessao: string }; Returns: boolean }
-      brizu_remover_chave: { Args: { _user_id: string; _chave: string; _sessao: string }; Returns: string }
-      brizu_chave_pede_fator: { Args: { _user_id: string; _sessao: string }; Returns: boolean }
-      brizu_cadastrar_chave: {
-        Args: {
-          _user_id: string
-          _sessao: string
-          _credencial: string
-          _chave_publica: string
-          _contador: number
-          _transportes: string[] | null
-          _nome: string | null
-        }
-        Returns: string
-      }
-      brizu_gravar_codigos_de_recuperacao: { Args: { _user_id: string; _hashes: string[] }; Returns: boolean }
-      brizu_codigos_de_recuperacao_restantes: { Args: { _user_id: string }; Returns: number }
-      brizu_usar_codigo_de_recuperacao: {
-        Args: { _user_id: string; _sessao: string; _codigo_hash: string }
-        Returns: number | null
-      }
-      brizu_desligar_segundo_fator_perdido: { Args: { _user_id: string; _sessao: string }; Returns: boolean }
-      brizu_recusa_do_segundo_fator: { Args: { _user_id: string }; Returns: string }
-      brizu_saida_do_segundo_fator: { Args: { _user_id: string }; Returns: Json }
-      brizu_pedir_saida_do_segundo_fator: { Args: { _user_id: string; _sessao: string }; Returns: Json }
-      brizu_concluir_saida_do_segundo_fator: { Args: { _user_id: string; _sessao: string }; Returns: boolean }
-      brizu_cancelar_saida_do_segundo_fator: { Args: { _user_id: string; _provou_email: boolean }; Returns: string }
-      brizu_conta_do_whatsapp: { Args: { _fone: string }; Returns: string }
-      brizu_pedir_email_da_conta: {
-        Args: { _user_id: string; _email: string; _codigo_hash: string }
-        Returns: string
-      }
-      brizu_conferir_email_da_conta: {
-        Args: { _user_id: string; _codigo_hash: string }
-        Returns: string | null
-      }
-      brizu_nao_chamar_mais: {
-        Args: {
-          _shop_id: string
-          _client_id: string
-        }
-        Returns: undefined
-      }
-      brizu_cobranca_pendencias: {
-        Args: { p_limite: number }
-        Returns: {
-          agendamento_id: string | null
-          pagamento_id: string | null
-          tipo: string
-        }[]
-      }
-      brizu_concluir_envio_do_convite: {
-        Args: { _convite_id: string; _enviado: boolean }
-        Returns: boolean
-      }
-      brizu_conferir_contestacoes_perdidas: {
-        Args: { _assinaturas: Json; _perdidas: Json; _revertidas: string[] }
-        Returns: {
-          assinatura: string
-          dado: string
-          estabelecimento: string
-        }[]
-      }
-      brizu_confirmar_agendamento_pago: {
-        Args: { p_appointment_id: string }
-        Returns: string
-      }
-      brizu_contar_passo: {
-        Args: { _passo: string; _shop_id: string };
-        Returns: undefined;
-      };
-      brizu_destaque_ativar_compra: {
-        Args: { _shop_id: string; _ramo: string; _dias: number; _referencia: string }
-        Returns: string
-      }
-      brizu_destaque_buscar: { Args: { _slug: string }; Returns: Json }
-      brizu_destaque_conceder: {
-        Args: { _shop_id: string; _ramo: string; _dias: number }
-        Returns: string
-      }
-      brizu_destaque_configurar: {
-        Args: {
-          _venda_ligada: boolean
-          _vagas: number
-          _max_participantes: number
-          _preco_7: number | null
-          _preco_15: number | null
-          _preco_30: number | null
-        }
-        Returns: undefined
-      }
-      brizu_destaque_da_loja: { Args: { _shop_id: string }; Returns: Json }
-      brizu_destaque_encerrar: { Args: { _destaque_id: string; _motivo: string }; Returns: undefined }
-      brizu_destaque_painel: { Args: never; Returns: Json }
-      brizu_destaques_no_ar: {
-        Args: never
-        Returns: { shop_id: string; posicao: number }[]
-      }
-      brizu_devolver_tentativa: {
-        Args: { _chaves: string[] }
-        Returns: undefined
-      }
-      brizu_medicao_de_retorno: {
-        Args: { _dias?: number; _shop_id: string };
-        Returns: Json;
-      };
-      brizu_confirmar_telefone_whatsapp: {
-        Args: { _fone: string; _user_id: string }
-        Returns: string
-      }
-      brizu_meus_consentimentos: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          aceito: boolean
-          atualizado_em: string | null
-          impedimento: string | null
-          loja: string
-          shop_id: string
-          texto: string
-          versao: string
-        }[]
-      }
-      brizu_meus_pacotes: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          cancelado_em: string | null
-          comprado_em: string
-          descricao: string | null
-          devolvido_cents: number
-          id: string
-          loja: string
-          loja_fuso: string
-          loja_slug: string
-          pacote: string
-          servicos: string[]
-          sessoes_usadas: number
-          status: string
-          total_sessoes: number
-          vence_em: string | null
-        }[]
-      }
-      brizu_confirmar_fuso_da_loja: {
-        Args: { _fuso: string; _shop_id: string }
-        Returns: string
-      }
-      brizu_confirmar_preco_do_atendimento: {
-        Args: { _appointment_id: string; _preco: number }
-        Returns: Json
-      }
-      brizu_contato_das_minhas_lojas: {
-        Args: Record<PropertyKey, never>
-        Returns: {
-          address: string | null
-          city: string | null
-          latitude: number | null
-          longitude: number | null
-          neighborhood: string | null
-          phone: string | null
-          shop_id: string
-          state: string | null
-          whatsapp: string | null
-        }[]
-      }
-      brizu_confirmar_presenca: {
-        Args: { _shop_id: string; _telefone: string }
-        Returns: Json
-      }
-      brizu_criar_link_do_horario: {
-        Args: { _appointment_id: string; _hash: string }
-        Returns: boolean
-      }
-      brizu_horario_pelo_link: {
-        Args: { _hash: string }
-        Returns: Json
-      }
-      brizu_horarios_da_ficha_a_conferir: {
-        Args: { _ficha: string }
-        Returns: {
-          horario: string
-          inicio: string
-          libera_em: string | null
-          motivo: string | null
-          servico: string | null
-          situacao: string
-        }[]
-      }
-      brizu_mover_horario_para_a_ficha: {
-        Args: { _appointment_id: string; _para: string }
-        Returns: undefined
-      }
-      brizu_horarios_a_conferir: {
-        Args: { _appointment_ids: string[] }
-        Returns: string[]
-      }
-      brizu_reservar_apagar_fora: {
-        Args: { _limite?: number }
-        Returns: {
-          ambiente: string
-          client_id: string
-          conta: string
-          id: string
-          professional_id: string
-          referencia: string
-          reserva: string
-          shop_id: string
-          tipo: string
-        }[]
-      }
-      brizu_reservar_encerramento_google: {
-        Args: { _limite?: number }
-        Returns: {
-          access_expira_em: string
-          access_token_enc: string
-          calendar_id: string
-          canal_id: string
-          canal_recurso: string
-          criado_em: string
-          id: string
-          professional_id: string
-          refresh_token_enc: string
-          reserva: string
-          so_contatos: boolean
-        }[]
-      }
-      brizu_numero_da_ficha: { Args: { _client: string }; Returns: Json }
-      brizu_bloqueio_da_ficha: { Args: { _client: string }; Returns: Json }
-      brizu_cancelar_do_numero: {
-        Args: {
-          _avisar: boolean
-          _client: string
-          _horarios: string[]
-          _motivo_do_bloqueio?: string
-        }
-        Returns: Json
-      }
-      brizu_liberar_faltas: { Args: { _client: string }; Returns: Json }
-      brizu_marcacao_da_ficha: { Args: { _client: string }; Returns: Json }
-      brizu_marcar_de_novo: {
-        Args: { _client: string; _lote: string }
-        Returns: Json
-      }
-      brizu_mudar_regra_de_faltas: {
-        Args: { _ligada: boolean; _limite: number; _shop_id: string }
-        Returns: Json
-      }
-      brizu_regra_de_faltas: { Args: { _shop_id: string }; Returns: Json }
-      brizu_avisos_do_sino: {
-        Args: { _shop_id: string }
-        Returns: { criado_em: string; tipo: string }[]
-      }
-      brizu_bloquear_ficha: {
-        Args: { _client: string; _motivo: string | null }
-        Returns: Json
-      }
-      brizu_numero_bloqueado: {
-        Args: { _shop_id: string; _telefone: string }
-        Returns: boolean
-      }
-      brizu_minhas_esperas: { Args: never; Returns: Json }
-      brizu_ofertas_da_vaga: {
-        Args: { _appointment_id: string; _shop_id: string }
-        Returns: {
-          cliente: string
-          espera_id: string
-          fuso: string
-          inicio: string
-          nome: string
-          reserva_online: boolean
-          servico: string
-          slug: string
-          telefone: string
-        }[]
-      }
-      brizu_responder_pedido_de_comissao: {
-        Args: { _centavos?: number; _pedido_id: number; _resposta: string }
-        Returns: Json
-      }
-      brizu_sair_da_fila: { Args: { _id: string }; Returns: boolean }
-      brizu_resposta_automatica: {
-        Args: { _external_id: string; _shop_id: string }
-        Returns: boolean
-      }
-      brizu_resposta_automatica_vale: {
-        Args: { _message_id: string; _shop_id: string }
-        Returns: boolean
-      }
-      brizu_resposta_a_conferir: {
-        Args: { _conversation_id: string; _shop_id: string; _telefone: string }
-        Returns: boolean
-      }
-      brizu_ficha_aberta_no_atendimento: {
-        Args: { _client: string }
-        Returns: boolean
-      }
-      brizu_ficha_mostra: {
-        Args: { _client: string; _desde: string }
-        Returns: boolean
-      }
-      brizu_horario_mostra: {
-        Args: { _appointment_id: string }
-        Returns: boolean
-      }
-      brizu_minhas_fichas: {
-        Args: never
-        Returns: {
-          aberta: boolean
-          id: string
-          shop_id: string
-        }[]
-      }
-      brizu_link_para_horarios: { Args: { _hash: string }; Returns: Json }
-      brizu_link_remarcar: {
-        Args: { _hash: string; _starts_at: string }
-        Returns: string
-      }
-      brizu_comissoes_pagas: { Args: { _shop_id: string }; Returns: Json }
-      brizu_pagar_comissoes: {
-        Args: {
-          _ate?: string
-          _chave: string
-          _comissoes?: string[]
-          _desconto_cents: number
-          _forma?: string
-          _profissional_id: string
-          _quantidade: number
-          _saldo_cents?: number
-          _shop_id: string
-          _total_cents: number
-        }
-        Returns: Json
-      }
-      brizu_pagar_comissoes_com_adiantamento: {
-        Args: {
-          _ate?: string
-          _comissoes?: string[]
-          _desconto_cents: number
-          _profissional_id: string
-          _quantidade: number
-          _saldo_cents: number
-          _shop_id: string
-          _total_cents: number
-        }
-        Returns: Json
-      }
-      brizu_pago_online_da_comanda: {
-        Args: { _comanda_id: string; _shop_id: string }
-        Returns: {
-          contestado: boolean
-          pago_cents: number
-          perdida: boolean
-        }[]
-      }
-      brizu_pode_enviar_oferta: {
-        Args: { _client_id: string; _shop_id: string }
-        Returns: boolean
-      }
-      brizu_pode_pedir_avaliacao: {
-        Args: { _client_id: string; _shop_id: string }
-        Returns: boolean
-      }
       brizu_comissao_dos_profissionais: {
         Args: { _shop_id: string }
         Returns: {
@@ -18637,102 +18310,611 @@ export type Database = {
         }
         Returns: Json
       }
-      brizu_comissoes_resumo: {
-        Args: { _shop_id: string }
+      brizu_comissoes_pagas: { Args: { _shop_id: string }; Returns: Json }
+      brizu_comissoes_resumo: { Args: { _shop_id: string }; Returns: Json }
+      brizu_comprovante_do_convidado: {
+        Args: { _appointment_id: string; _client_id: string; _shop_id: string }
         Returns: Json
       }
-      brizu_precos_diferentes: {
+      brizu_comprovante_do_sinal: {
+        Args: { _appointment_id: string }
+        Returns: Json
+      }
+      brizu_comprovante_pela_equipe: {
+        Args: { _appointment_id: string }
+        Returns: Json
+      }
+      brizu_comprovantes_a_enviar: { Args: { _limite: number }; Returns: Json }
+      brizu_comunicado_alcance: {
+        Args: { _alvo: string | null; _publico: string }
+        Returns: Json
+      }
+      brizu_comunicado_apagar_rascunho: {
+        Args: { _id: string }
+        Returns: undefined
+      }
+      brizu_comunicado_encerrar: { Args: { _id: string }; Returns: undefined }
+      brizu_comunicado_guardar: {
         Args: {
-          _antes_de?: string
-          _antes_id?: string
-          _shop_id: string
-          _tipo?: string
+          _alvo: string | null
+          _aparece_em: string | null
+          _comeca_em: string
+          _id: string | null
+          _mostrar_ao_cliente: boolean
+          _por_email: boolean
+          _publico: string
+          _termina_em: string | null
+          _texto: string
+          _tipo: string
+          _titulo: string
         }
+        Returns: string
+      }
+      brizu_comunicado_li: {
+        Args: { _id: string; _shop_id: string }
+        Returns: undefined
+      }
+      brizu_comunicado_mudar_fim: {
+        Args: { _id: string; _termina_em: string }
+        Returns: undefined
+      }
+      brizu_comunicado_publicar: {
+        Args: { _id: string; _sem_oferta?: boolean }
+        Returns: undefined
+      }
+      brizu_comunicado_quem_leu: {
+        Args: { _id: string }
         Returns: {
-          cadastro_cents: number | null
-          cobrado_cents: number
-          comanda_id: string
-          item: string
-          item_id: string
-          quando: string
-          quantidade: number
-          quem: string | null
+          email: string
+          estabelecimentos: string[]
+          lido_em: string
         }[]
       }
-      brizu_previa_da_troca_de_fuso: {
-        Args: { _fuso: string; _shop_id: string }
+      brizu_comunicados_a_enviar: { Args: { _limite: number }; Returns: Json }
+      brizu_comunicados_ao_cliente: {
+        Args: { _shop_id?: string }
         Returns: Json
       }
-      brizu_registro_do_teste_gratis: {
-        Args: { _user_id: string }
+      brizu_comunicados_da_plataforma: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      brizu_comunicados_do_painel: { Args: { _shop_id: string }; Returns: Json }
+      brizu_conciliacao_da_loja: {
+        Args: { _loja: string }
         Returns: {
-          dado: string
-          guardado_ate: string
-          usado_em: string
+          criado_em: string
+          fichas: Json
+          grupo: string
+          motivo: string
         }[]
       }
-      brizu_revogar_override: {
+      brizu_concluir_apagar_fora: {
         Args: {
-          _ambientes: string[]
-          _assinatura: string
-          _ciclo: string
-          _motivo: string
-          _override_id: string
-          _plano: string
-          _por: string
-          _preco: string
-          _situacao: string
-        }
-        Returns: Json
-      }
-      brizu_reabrir_cobranca_a_encerrar: {
-        Args: {
-          _ambiente: string
-          _anterior: string
-          _assinatura: string
-          _shop_id: string
+          _id: string
+          _motivo?: string
+          _reserva: string
+          _resultado: string
         }
         Returns: boolean
       }
-      brizu_reservar_avisos: { Args: { _contas: string[]; _evento: string }; Returns: string[] }
-      brizu_reservar_cobrancas_a_encerrar: {
-        Args: { _limite?: number; _shop_id?: string }
+      brizu_concluir_cobranca_a_encerrar: {
+        Args: {
+          _assinatura?: string
+          _dispensar?: boolean
+          _erro?: string
+          _id: string
+          _reserva: string
+        }
+        Returns: boolean
+      }
+      brizu_concluir_encerramento_google: {
+        Args: {
+          _erro?: string
+          _id: string
+          _reserva: string
+          _resultado: string
+        }
+        Returns: boolean
+      }
+      brizu_concluir_envio_do_convite: {
+        Args: { _convite_id: string; _enviado: boolean }
+        Returns: boolean
+      }
+      brizu_concluir_saida_do_segundo_fator: {
+        Args: { _sessao: string; _user_id: string }
+        Returns: boolean
+      }
+      brizu_conexao_da_prova: { Args: { _shop_id: string }; Returns: string | null}
+      brizu_conferir_codigo_do_segundo_fator: {
+        Args: {
+          _codigo_hash: string
+          _ligar: boolean
+          _sessao: string
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      brizu_conferir_contestacoes_perdidas: {
+        Args: { _assinaturas: Json; _perdidas: Json; _revertidas: string[] }
         Returns: {
-          ambiente: string
-          anterior: string
-          id: string
-          nome_da_loja: string | null
-          referencia: string
-          reserva: string
-          shop_id: string
-          tentativas: number
-          tipo: string
+          assinatura: string
+          dado: string
+          estabelecimento: string
         }[]
       }
-      brizu_sair_da_equipe: {
-        Args: { _shop_id: string }
+      brizu_conferir_email_da_conta: {
+        Args: { _codigo_hash: string; _user_id: string }
+        Returns: string | null
+      }
+      brizu_conferir_importacao_de_clientes: {
+        Args: { _linhas: Json; _shop_id: string }
+        Returns: Json
+      }
+      brizu_conferir_o_caixa: {
+        Args: { _contado_cents: number; _session_id: string }
+        Returns: Json
+      }
+      brizu_conferir_venda_sem_estoque: {
+        Args: { _id: number }
         Returns: undefined
       }
-      brizu_sair_das_ofertas: {
+      brizu_confirmacao_do_numero: { Args: { _shop_id: string }; Returns: Json }
+      brizu_confirmacao_recente: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      brizu_confirmar_agendamento_pago: {
+        Args: { p_appointment_id: string }
+        Returns: string
+      }
+      brizu_confirmar_entrada: {
+        Args: { _codigo_hash: string; _pedido: string }
+        Returns: Json
+      }
+      brizu_confirmar_fuso_da_loja: {
+        Args: { _fuso: string; _shop_id: string }
+        Returns: string
+      }
+      brizu_confirmar_numero_da_ficha: {
+        Args: { _client: string }
+        Returns: Json
+      }
+      brizu_confirmar_pedido_de_resgate: {
+        Args: { _codigo_hash: string; _id: string }
+        Returns: boolean
+      }
+      brizu_confirmar_pelo_codigo: {
+        Args: { _client: string; _codigo: string; _passar?: boolean }
+        Returns: string
+      }
+      brizu_confirmar_preco_do_atendimento: {
+        Args: { _appointment_id: string; _preco: number }
+        Returns: Json
+      }
+      brizu_confirmar_presenca: {
         Args: { _shop_id: string; _telefone: string }
         Returns: Json
       }
-      brizu_salvar_ficha: {
+      brizu_confirmar_presenca_do_cliente: {
+        Args: { _appointment_id: string }
+        Returns: string
+      }
+      brizu_confirmar_resgate: { Args: { _id: string }; Returns: string }
+      brizu_confirmar_telefone_whatsapp: {
+        Args: { _fone: string; _user_id: string }
+        Returns: string
+      }
+      brizu_confirmar_titular_da_ficha: {
+        Args: { _client: string }
+        Returns: Json
+      }
+      brizu_conta_do_whatsapp: { Args: { _fone: string }; Returns: string }
+      brizu_conta_ficou_sem_porta: {
+        Args: { _user_id: string }
+        Returns: boolean
+      }
+      brizu_conta_por_email: { Args: { _email: string }; Returns: string }
+      brizu_contar_caixa: {
+        Args: { _contado_cents: number; _session_id: string }
+        Returns: Json
+      }
+      brizu_contar_passo: {
+        Args: { _passo: string; _shop_id: string }
+        Returns: undefined
+      }
+      brizu_contato_das_minhas_lojas: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          address: string | null
+          city: string | null
+          latitude: number | null
+          longitude: number | null
+          neighborhood: string | null
+          phone: string | null
+          shop_id: string
+          state: string | null
+          whatsapp: string | null
+        }[]
+      }
+      brizu_contatos_do_encerramento_google: {
+        Args: { _feitos?: string[]; _id: string; _reserva: string }
+        Returns: string[]
+      }
+      brizu_contestacoes_a_conferir: {
+        Args: { _limite: number }
+        Returns: string[]
+      }
+      brizu_contestacoes_da_loja: {
+        Args: { _shop_id: string }
+        Returns: {
+          atendimento_id: string | null
+          cliente: string | null
+          contestacao_id: string
+          inicio: string | null
+          liquido_cents: number | null
+          pede_provas: boolean
+          provas_ate: string | null
+          repasse: string
+          sai_do_repasse: boolean
+          situacao: string
+          taxa_cents: number | null
+          valor_cents: number
+        }[]
+      }
+      brizu_corrigir_comissao: {
+        Args: { _centavos: number; _commission_id: string; _resposta: string }
+        Returns: Json
+      }
+      brizu_corrigir_formas: {
+        Args: { _comanda_id: string; _formas: Json }
+        Returns: Json
+      }
+      brizu_corrigir_formas_do_pacote: {
+        Args: { _client_package_id: string; _formas: Json }
+        Returns: Json
+      }
+      brizu_corrigir_lancamento: {
         Args: {
-          _aniversario?: string
-          _email?: string
-          _ficha_id: string
-          _nome: string
-          _observacao?: string
-          _versao: string
+          _categoria: string
+          _descricao: string
+          _dia: string
+          _forma: string
+          _lancamento_id: string
+          _motivo: string
+          _valor_cents: number
+        }
+        Returns: Json
+      }
+      brizu_criar_bloqueio: {
+        Args: {
+          _detalhe?: string
+          _ends_at: string
+          _professional_id?: string
+          _shop_id: string
+          _starts_at: string
+          _titulo: string
+        }
+        Returns: Json
+      }
+      brizu_criar_bloqueio_semanal: {
+        Args: {
+          _detalhe?: string
+          _dia_da_semana: number
+          _fim?: string
+          _inicio?: string
+          _professional_id?: string
+          _shop_id: string
+          _titulo: string
+          _vale_ate?: string
+          _vale_de: string
+        }
+        Returns: Json
+      }
+      brizu_criar_empresa: {
+        Args: {
+          _name: string
+          _phone?: string
+          _ramos: string[]
+          _slug: string
         }
         Returns: string
       }
-      brizu_servico_do_clube_na_comanda: {
-        Args: { _comanda_id: string; _shop_id: string }
+      brizu_criar_link_do_horario: {
+        Args: { _appointment_id: string; _hash: string }
+        Returns: boolean
+      }
+      brizu_criar_override: {
+        Args: {
+          _action: string
+          _amount_cents: number
+          _expires_at: string
+          _granted_by: string
+          _new_plan: string
+          _reason: string
+          _shop_id: string
+          _source: string
+        }
+        Returns: Json
+      }
+      brizu_criar_recorrencia: {
+        Args: {
+          _confirmar_expediente_em?: string[]
+          _confirmar_google_em?: string[]
+          _count: number
+          _freq: string
+          _parent_id: string
+        }
+        Returns: Json
+      }
+      brizu_cupom_da_comanda: { Args: { _comanda_id: string }; Returns: Json }
+      brizu_dar_adiantamento: {
+        Args: {
+          _chave: string
+          _forma: string
+          _profissional_id: string
+          _shop_id: string
+          _valor_cents: number
+        }
+        Returns: Json
+      }
+      brizu_decidir_folga: {
+        Args: { _aprovar: boolean; _ausencia_id: string }
+        Returns: Json
+      }
+      brizu_definir_canal_de_aviso: {
+        Args: { _canal: string; _modo: string }
+        Returns: Json
+      }
+      brizu_definir_chaves_do_profissional: {
+        Args: {
+          _atende_sem_hora?: boolean
+          _atraso?: boolean
+          _folga?: boolean
+          _pausa?: boolean
+          _shop_id: string
+        }
+        Returns: Json
+      }
+      brizu_definir_comissao_em_pacote: {
+        Args: { _ligada: boolean; _shop_id: string }
+        Returns: boolean
+      }
+      brizu_definir_dias_fechados: {
+        Args: { _fechado: boolean; _itens: Json; _shop_id: string }
+        Returns: number
+      }
+      brizu_definir_feriados_fechados: {
+        Args: { _fechado: boolean; _itens: Json; _shop_id: string }
+        Returns: number
+      }
+      brizu_definir_inicio_pelo_profissional: {
+        Args: { _shop_id: string; _valor: boolean }
+        Returns: boolean
+      }
+      brizu_definir_meta: {
+        Args: {
+          _atendimentos?: number
+          _mes: string
+          _professional_id: string
+          _shop_id: string
+          _valor_centavos?: number
+        }
+        Returns: undefined
+      }
+      brizu_definir_meu_consentimento: {
+        Args: { _aceito: boolean; _shop_id: string; _versao?: string }
+        Returns: undefined
+      }
+      brizu_definir_recepcao_vende_pacote: {
+        Args: { _ligada: boolean; _shop_id: string }
+        Returns: boolean
+      }
+      brizu_denuncia_agir: {
+        Args: { _ato: string; _denuncia_id: string; _texto: string | null }
+        Returns: Json
+      }
+      brizu_denunciar_perfil: {
+        Args: {
+          _chave: string
+          _contato: string | null
+          _motivo: string
+          _slug: string
+          _texto: string | null
+        }
+        Returns: Json
+      }
+      brizu_denuncias_do_perfil: {
+        Args: {
+          _depois_em: string | null
+          _depois_id: string | null
+          _encerradas: boolean
+          _profile_id: string
+        }
+        Returns: Json
+      }
+      brizu_denuncias_listar: {
+        Args: {
+          _depois_em?: string | null
+          _depois_perfil?: string | null
+          _encerradas?: boolean
+        }
+        Returns: Json
+      }
+      brizu_desbloquear_minha_agenda: {
+        Args: { _bloqueio_id: string }
+        Returns: Json
+      }
+      brizu_desconectar_google: {
+        Args: { p_email: string; p_professional: string; p_refresh_enc: string }
         Returns: string
       }
-      brizu_agendar_notas_fiscais: { Args: never; Returns: boolean }
+      brizu_desfazer_ausencia: { Args: { _ausencia_id: string }; Returns: Json }
+      brizu_desfazer_chegada: {
+        Args: { _appointment_id: string; _motivo: string }
+        Returns: Json
+      }
+      brizu_desfazer_conclusao: {
+        Args: { _appointment_id: string; _motivo: string }
+        Returns: Json
+      }
+      brizu_desfazer_confirmacao_do_titular: {
+        Args: { _client: string }
+        Returns: Json
+      }
+      brizu_desfazer_devolucao: {
+        Args: { _devolucao_id: string }
+        Returns: Json
+      }
+      brizu_desfazer_entrega_da_gorjeta: {
+        Args: { _gorjeta_id: string }
+        Returns: Json
+      }
+      brizu_desfazer_falta: {
+        Args: { _appointment_id: string; _motivo: string }
+        Returns: Json
+      }
+      brizu_desfazer_importacao_de_clientes: {
+        Args: { _importacao_id: string; _shop_id: string }
+        Returns: Json
+      }
+      brizu_desistir_do_resgate_sem_envio: {
+        Args: { _id: string }
+        Returns: undefined
+      }
+      brizu_desligar_codigo_por_email: {
+        Args: { _sessao: string; _user_id: string }
+        Returns: boolean
+      }
+      brizu_desligar_google_sem_acesso: {
+        Args: { _professional_id: string; _shop_id: string }
+        Returns: undefined
+      }
+      brizu_desligar_segundo_fator_perdido: {
+        Args: { _sessao: string; _user_id: string }
+        Returns: boolean
+      }
+      brizu_despesa_do_caixa: {
+        Args: {
+          _chave: string
+          _descricao: string
+          _session_id: string
+          _valor_cents: number
+        }
+        Returns: Json
+      }
+      brizu_destaque_ativar_compra: {
+        Args: {
+          _dias: number
+          _ramo: string
+          _referencia: string
+          _shop_id: string
+        }
+        Returns: string
+      }
+      brizu_destaque_buscar: { Args: { _slug: string }; Returns: Json }
+      brizu_destaque_conceder: {
+        Args: { _dias: number; _ramo: string; _shop_id: string }
+        Returns: string
+      }
+      brizu_destaque_configurar: {
+        Args: {
+          _max_participantes: number
+          _preco_15: number | null
+          _preco_30: number | null
+          _preco_7: number | null
+          _vagas: number
+          _venda_ligada: boolean
+        }
+        Returns: undefined
+      }
+      brizu_destaque_da_loja: { Args: { _shop_id: string }; Returns: Json }
+      brizu_destaque_encerrar: {
+        Args: { _destaque_id: string; _motivo: string }
+        Returns: undefined
+      }
+      brizu_destaque_painel: { Args: Record<PropertyKey, never>; Returns: Json }
+      brizu_destaques_no_ar: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          posicao: number
+          shop_id: string
+        }[]
+      }
+      brizu_destino_da_chave_google: {
+        Args: { _id: string; _reserva: string }
+        Returns: string
+      }
+      brizu_devolucoes_da_comanda: {
+        Args: { _comanda_id: string }
+        Returns: Json
+      }
+      brizu_devolucoes_do_pacote: {
+        Args: { _client_package_id: string }
+        Returns: Json
+      }
+      brizu_devolucoes_que_falharam: {
+        Args: { _shop_id: string }
+        Returns: {
+          atendimento_id: string | null
+          cliente: string | null
+          contestacao: string | null
+          estorno_id: string
+          fora_do_livro_cents: number
+          inicio: string | null
+          pagamento_id: string
+          pode_devolver: boolean
+          precisa_voltar: boolean
+          situacao: string | null
+          valor_cents: number
+        }[]
+      }
+      brizu_devolver_ao_ar: {
+        Args: { _medida: string; _shop_id: string }
+        Returns: undefined
+      }
+      brizu_devolver_conta_pela_plataforma: {
+        Args: { _conferido: string[]; _conta: string; _motivo: string }
+        Returns: number
+      }
+      brizu_devolver_do_pacote: {
+        Args: {
+          _chave: string
+          _ciente?: boolean
+          _client_package_id: string
+          _forma: string
+          _motivo: string
+          _valor_cents: number
+        }
+        Returns: Json
+      }
+      brizu_devolver_gorjeta: {
+        Args: { _forma: string; _gorjeta_id: string }
+        Returns: Json
+      }
+      brizu_devolver_no_balcao: {
+        Args: {
+          _chave: string
+          _ciente?: boolean
+          _comanda_id: string
+          _forma: string
+          _motivo: string
+          _valor_cents: number
+        }
+        Returns: Json
+      }
+      brizu_devolver_tentativa: {
+        Args: { _chaves: string[] }
+        Returns: undefined
+      }
+      brizu_dizer_quem_fez: {
+        Args: { _item_id: string; _professional_id: string }
+        Returns: Json
+      }
+      brizu_dona_da_loja: {
+        Args: { _shop_id: string; _user_id: string }
+        Returns: boolean
+      }
       brizu_emissor_aviso_gravar: {
         Args: {
           _quem: string
@@ -18793,57 +18975,812 @@ export type Database = {
         Args: { _quem: string; _shop_id: string }
         Returns: Json
       }
+      brizu_emitente_da_comanda: {
+        Args: { _comanda_id: string }
+        Returns: Json
+      }
+      brizu_emitir_convite_de_equipe: {
+        Args: {
+          _ator: string
+          _email: string
+          _expira_em: string
+          _papel: Database["public"]["Enums"]["member_role"]
+          _professional_id: string
+          _shop_id: string
+          _token_hash: string
+        }
+        Returns: Json
+      }
+      brizu_emitir_convite_de_posse: {
+        Args: {
+          _ator: string
+          _enviado_para?: string
+          _expira_em: string
+          _shop_id: string
+          _token_hash: string
+        }
+        Returns: undefined
+      }
+      brizu_emitir_convite_pre_cadastro: {
+        Args: {
+          _emitido_por: string
+          _expires_at: string
+          _forcar: boolean
+          _motivo: string
+          _pre_registration_id: string
+          _status_esperado: string
+          _token_hash: string
+          _versao_esperada: number
+        }
+        Returns: Json
+      }
+      brizu_encerrar_adiantamento: {
+        Args: {
+          _forma?: string
+          _motivo: string
+          _profissional_id: string
+          _saldo_cents: number
+          _shop_id: string
+          _tipo: string
+          _valor_cents: number
+        }
+        Returns: Json
+      }
+      brizu_encerrar_bloqueio_semanal: {
+        Args: { _serie_id: string }
+        Returns: Json
+      }
+      brizu_encerrar_clube: {
+        Args: {
+          _agora: boolean
+          _devolver_cents: number
+          _forma: string
+          _motivo: string
+          _pedido_id: string
+          _subscription_id: string
+        }
+        Returns: Json
+      }
+      brizu_encerrar_resgate: {
+        Args: { _id: string; _motivo: string }
+        Returns: string
+      }
+      brizu_encerrar_sessoes: { Args: { _user_id: string }; Returns: boolean }
+      brizu_enfileirar_contatos_da_loja: {
+        Args: { p_limite?: number; p_professional: string }
+        Returns: number
+      }
+      brizu_entrada_whatsapp: {
+        Args: {
+          _codigo_hash: string
+          _fone: string
+          _pedido: string
+          _segredo: string
+        }
+        Returns: Json
+      }
+      brizu_entrar_na_fila: {
+        Args: {
+          _dia: string
+          _professional_id?: string
+          _service_id: string
+          _shop_id: string
+        }
+        Returns: Json
+      }
+      brizu_entregar_gorjetas: {
+        Args: { _forma: string; _ids: string[]; _shop_id: string }
+        Returns: Json
+      }
+      brizu_envios_google_em_voo: {
+        Args: { p_professional: string }
+        Returns: number
+      }
+      brizu_escopo_do_ator_na_agenda: {
+        Args: { _actor_id: string; _professional_id: string; _shop_id: string }
+        Returns: string
+      }
+      brizu_estado_da_sessao: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      brizu_eventos_do_encerramento_google: {
+        Args: { _feitos?: string[]; _id: string; _reserva: string }
+        Returns: string[]
+      }
+      brizu_expirar_pedidos_de_midia_whatsapp: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      brizu_exportacoes_de_clientes: {
+        Args: { _shop_id: string }
+        Returns: {
+          filtro: string
+          id: string
+          quando: string
+          quantidade: number
+          quem: string | null
+        }[]
+      }
+      brizu_exportacoes_para_o_contador: {
+        Args: { _shop_id: string }
+        Returns: {
+          ate: string
+          de: string
+          id: string
+          quando: string
+          quantidade: number
+          quem: string | null
+        }[]
+      }
+      brizu_exportar_clientes: {
+        Args: { _shop_id: string; _so_ativos: boolean }
+        Returns: Json
+      }
+      brizu_exportar_deste_aparelho: {
+        Args: { _sessao: string; _user_id: string }
+        Returns: Json
+      }
+      brizu_exportar_para_o_contador: {
+        Args: { _ate: string; _de: string; _shop_id: string }
+        Returns: Json
+      }
+      brizu_falhas_apagar_fora: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          ambiente: string
+          cadastro: string
+          estabelecimento: string
+          motivo: string
+          tipo: string
+        }[]
+      }
+      brizu_falta_parada_ha: {
+        Args: { _event_id: string; _segundos: number }
+        Returns: boolean
+      }
+      brizu_fazer_checkin: {
+        Args: { _appointment_id: string; _origem: string }
+        Returns: Json
+      }
+      brizu_fechar_resgate: { Args: { _id: string }; Returns: boolean }
+      brizu_feriados_nacionais: { Args: { _ano: number }; Returns: string[] }
+      brizu_ficar_com_o_valor: {
+        Args: { _estorno_id: string }
+        Returns: boolean
+      }
+      brizu_ficha_aberta_no_atendimento: {
+        Args: { _client: string }
+        Returns: boolean
+      }
+      brizu_ficha_config_gravar: {
+        Args: { _recepcao_le: boolean; _shop_id: string }
+        Returns: Json
+      }
+      brizu_ficha_config_ler: { Args: { _shop_id: string }; Returns: Json }
+      brizu_ficha_corrigir_telefone: {
+        Args: { _ficha: string; _telefone: string }
+        Returns: undefined
+      }
+      brizu_ficha_gravar: {
+        Args: { _client_id: string; _respostas: Json }
+        Returns: Json
+      }
+      brizu_ficha_ler: {
+        Args: {
+          _client_id: string
+          _versao_id?: string
+          _versoes_apos_id?: string
+        }
+        Returns: Json
+      }
+      brizu_ficha_mostra: {
+        Args: { _client: string; _desde: string }
+        Returns: boolean
+      }
+      brizu_ficha_pelo_whatsapp: {
+        Args: { _shop_id: string; _telefone: string }
+        Returns: {
+          client_id: string
+          client_name: string
+          motivo: string
+          nacional: string
+        }[]
+      }
+      brizu_ficha_sinais: { Args: { _client_ids: string[] }; Returns: Json }
+      brizu_fichas_a_conferir: {
+        Args: { _client_ids: string[] }
+        Returns: {
+          client_id: string
+          desde: string
+        }[]
+      }
+      brizu_fichas_da_conta: {
+        Args: { _quem: string }
+        Returns: {
+          aberta_em: string
+          loja: string
+          motivo: string
+        }[]
+      }
+      brizu_fichas_sem_nome_na_mensagem: {
+        Args: { _client_ids: string[] }
+        Returns: string[]
+      }
+      brizu_fila_disponivel: { Args: { _shop_id: string }; Returns: boolean }
+      brizu_fila_quem_reservou: {
+        Args: { _shop_id: string }
+        Returns: string[]
+      }
+      brizu_financeiro_do_mes: {
+        Args: { _mes?: string; _shop_id: string }
+        Returns: Json
+      }
+      brizu_financeiro_lancamentos: {
+        Args: {
+          _antes_de?: string
+          _antes_do_dia?: string
+          _antes_id?: string
+          _limite?: number
+          _shop_id: string
+        }
+        Returns: Json
+      }
+      brizu_financeiro_pagamentos: {
+        Args: { _fim: string; _inicio: string; _shop_id: string }
+        Returns: Json
+      }
+      brizu_financeiro_recebimentos_kpis: {
+        Args: {
+          _ate: string
+          _hoje: string
+          _mes: string
+          _semana: string
+          _shop_id: string
+        }
+        Returns: {
+          fechada_sem_data: string | null
+          hoje_cents: number
+          mes_cents: number
+          semana_cents: number
+        }[]
+      }
+      brizu_financeiro_recebimentos_lista: {
+        Args: {
+          _cursor_aberta: string | null
+          _cursor_id: string | null
+          _desde: string
+          _limite: number
+          _shop_id: string
+        }
+        Returns: {
+          cliente: string | null
+          closed_at: string | null
+          id: string
+          opened_at: string
+          payment_method: string | null
+          status: string
+          total_cents: number
+        }[]
+      }
+      brizu_fora_do_ar: {
+        Args: { _shop_id: string }
+        Returns: {
+          motivo_da_ocultacao: string
+          motivo_da_suspensao: string
+          oculta: boolean
+          suspensa: boolean
+        }[]
+      }
+      brizu_fotos_assistente_orfas: {
+        Args: { _horas: number; _limite: number }
+        Returns: string[]
+      }
+      brizu_gerencia_da_loja: {
+        Args: { _shop_id: string; _user_id: string }
+        Returns: boolean
+      }
+      brizu_google_sem_acesso: {
+        Args: { _shop_id: string }
+        Returns: {
+          ativo: boolean
+          nome: string
+          professional_id: string
+        }[]
+      }
+      brizu_gorjetas_da_loja: { Args: { _shop_id: string }; Returns: Json }
+      brizu_gorjetas_do_caixa: { Args: { _session_id: string }; Returns: Json }
+      brizu_gravar_canal_google: {
+        Args: {
+          _canal: string
+          _canal_anterior: string
+          _conexao: string
+          _expira: string
+          _professional_id: string
+          _recurso: string
+        }
+        Returns: string
+      }
+      brizu_gravar_codigos_de_recuperacao: {
+        Args: { _hashes: string[]; _user_id: string }
+        Returns: boolean
+      }
+      brizu_gravar_conexao_da_prova: {
+        Args: { _numero: string | null; _shop_id: string }
+        Returns: undefined
+      }
+      brizu_gravar_conexao_google: {
+        Args: {
+          p_access_enc: string
+          p_email: string
+          p_expires_at: string
+          p_nonce: string
+          p_professional: string
+          p_refresh_enc: string
+          p_scope: string
+        }
+        Returns: string
+      }
+      brizu_gravar_estado_assinatura: {
+        Args: {
+          _cycle: string
+          _esperado_status?: string
+          _esperado_vencimento?: string
+          _fim_periodo: string
+          _inicio_periodo: string
+          _origem?: string
+          _plan: string
+          _rebaixar_so_da_origem?: string
+          _shop_id: string
+          _status: string
+          _versao?: string
+        }
+        Returns: {
+          gravado: boolean
+          vencimento: string
+        }[]
+      }
+      brizu_gravar_evento_de_falta: {
+        Args: {
+          _appointment_id: string
+          _charge_amount: number
+          _charge_percent: number
+          _reason?: string
+          _service_value: number
+        }
+        Returns: Json
+      }
+      brizu_gravar_evento_google: {
+        Args: {
+          p_appointment: string
+          p_event_id: string
+          p_professional: string
+          p_refresh_enc: string
+          p_shop: string
+        }
+        Returns: string
+      }
+      brizu_gravar_link_do_resgate: {
+        Args: { _id: string; _link_hash: string }
+        Returns: boolean
+      }
+      brizu_gravar_lista_do_resgate: {
+        Args: { _itens: string[] }
+        Returns: undefined
+      }
+      brizu_gravar_observacao_do_cliente: {
+        Args: {
+          _appointment_id: string
+          _chave?: string
+          _texto: string
+          _user_id?: string
+        }
+        Returns: boolean
+      }
+      brizu_gravar_saldo: {
+        Args: { _negativo_cents: number; _shop_id: string }
+        Returns: undefined
+      }
+      brizu_guardar_email_do_pagador: {
+        Args: { _email: string; _payment_id: string }
+        Returns: undefined
+      }
+      brizu_ha_sessao_pela_equipe: {
+        Args: { _appointment_id: string }
+        Returns: boolean
+      }
+      brizu_historico_da_equipe: {
+        Args: {
+          _antes_de?: string
+          _antes_do_id?: string
+          _ator: string
+          _shop_id: string
+        }
+        Returns: Json
+      }
+      brizu_historico_do_atendimento: {
+        Args: { _appointment_id: string }
+        Returns: {
+          criado_em: string
+          de: string | null
+          de_profissional: string | null
+          evento: string
+          motivo: string | null
+          mudou_horario: boolean
+          origem: string
+          para: string | null
+          para_profissional: string | null
+          quem: string | null
+          quem_e_cliente: boolean
+        }[]
+      }
+      brizu_horario_mostra: {
+        Args: { _appointment_id: string }
+        Returns: boolean
+      }
+      brizu_horario_pelo_link: { Args: { _hash: string }; Returns: Json }
+      brizu_horarios_a_conferir: {
+        Args: { _appointment_ids: string[] }
+        Returns: string[]
+      }
+      brizu_horarios_da_ausencia: {
+        Args: { _ausencia_id: string }
+        Returns: Json
+      }
+      brizu_horarios_da_ficha_a_conferir: {
+        Args: { _ficha: string }
+        Returns: {
+          horario: string
+          inicio: string
+          libera_em: string | null
+          motivo: string | null
+          servico: string | null
+          situacao: string
+        }[]
+      }
+      brizu_horarios_de_ausentes: {
+        Args: { _ids: string[] }
+        Returns: string[]
+      }
+      brizu_idempotencia_renovar: {
+        Args: { _dono: string; _key: string }
+        Returns: string
+      }
+      brizu_idempotencia_retomar: {
+        Args: { _key: string; _novo_dono: string; _prazo_segundos: number }
+        Returns: string
+      }
+      brizu_importacoes_de_clientes: {
+        Args: { _shop_id: string }
+        Returns: {
+          apagadas: number | null
+          criadas: number
+          desfeita_em: string | null
+          id: string
+          pode_desfazer: boolean
+          quando: string
+          quem: string | null
+        }[]
+      }
+      brizu_importar_clientes: {
+        Args: {
+          _chave: string
+          _declaracao: string
+          _linhas: Json
+          _shop_id: string
+        }
+        Returns: Json
+      }
+      brizu_importar_contatos_pendentes: {
+        Args: { p_varredura_completa?: boolean }
+        Returns: number
+      }
+      brizu_incluir_no_clube: {
+        Args: {
+          _client_id: string
+          _forma: string
+          _pedido_id: string
+          _plan_id: string
+          _shop_id: string
+        }
+        Returns: Json
+      }
+      brizu_indicar_salao: {
+        Args: {
+          _cidade_nome: string
+          _cidade_slug: string
+          _consentimento: boolean
+          _contato: string | null
+          _nome_do_salao: string
+          _uf: string | null
+        }
+        Returns: string
+      }
+      brizu_iniciar_envio_google: {
+        Args: { p_professional: string; p_refresh_enc: string }
+        Returns: string
+      }
+      brizu_iniciar_releitura_google: {
+        Args: { _professional_id: string; _segundos: number }
+        Returns: string
+      }
+      brizu_inicio_do_dia_da_loja: {
+        Args: { _shop_id: string }
+        Returns: string
+      }
+      brizu_ja_usei_o_teste_gratis: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      brizu_lancamentos_mudados: {
+        Args: { _antes_de?: string; _antes_id?: string; _shop_id: string }
+        Returns: Json
+      }
+      brizu_lancar: {
+        Args: {
+          _categoria: string
+          _chave: string
+          _descricao: string
+          _dia: string
+          _forma: string
+          _pelo_caixa: boolean
+          _shop_id: string
+          _tipo: string
+          _valor_cents: number
+        }
+        Returns: Json
+      }
+      brizu_lembretes_da_troca: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          appointment_id: string
+          lembrete_id: string | null
+          shop_id: string
+          tipo: string
+        }[]
+      }
+      brizu_liberar_credencial: {
+        Args: { _tipo: string; _valor?: string }
+        Returns: Json
+      }
+      brizu_liberar_faltas: { Args: { _client: string }; Returns: Json }
+      brizu_liberar_meio: {
+        Args: { _dono: string; _shop_id: string }
+        Returns: undefined
+      }
+      brizu_liberar_pelo_numero: {
+        Args: { _acao: string; _segredo: string; _user_id: string }
+        Returns: Json
+      }
+      brizu_liberar_primeiro_email: {
+        Args: { _email: string; _user_id: string }
+        Returns: string | null
+      }
+      brizu_liberar_renovacao_google: {
+        Args: {
+          _espera_s: number
+          _professional_id: string
+          _reler_pendente: boolean
+          _reserva: string
+        }
+        Returns: undefined
+      }
+      brizu_liberar_reserva_vencida: {
+        Args: { p_appointment_id: string }
+        Returns: string
+      }
+      brizu_ligar_confirmacao_do_numero: {
+        Args: { _ligar: boolean; _shop_id: string }
+        Returns: Json
+      }
+      brizu_ligar_retorno_automatico: {
+        Args: { _ligar: boolean; _shop_id: string }
+        Returns: Json
+      }
+      brizu_limpar_baldes_vencidos: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      brizu_limpar_conteudo_dos_envios: {
+        Args: { _limite?: number }
+        Returns: number
+      }
+      brizu_link_cancelar: { Args: { _hash: string }; Returns: string }
+      brizu_link_confirmar_presenca: {
+        Args: { _hash: string }
+        Returns: boolean
+      }
+      brizu_link_de_saida_do_atendimento: {
+        Args: { _appointment_id: string }
+        Returns: string
+      }
+      brizu_link_do_resgate_enviado: {
+        Args: { _id: string; _link_hash: string }
+        Returns: undefined
+      }
+      brizu_link_para_horarios: { Args: { _hash: string }; Returns: Json }
+      brizu_link_remarcar: {
+        Args: { _hash: string; _starts_at: string }
+        Returns: string
+      }
+      brizu_lista_de_apagamentos: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      brizu_lista_do_resgate: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      brizu_loja_em_resgate: { Args: { _shop_id: string }; Returns: string | null}
+      brizu_manter_comissao: {
+        Args: { _questionamento_id: number; _resposta: string }
+        Returns: Json
+      }
+      brizu_manter_releitura_google: {
+        Args: { _id: string; _professional_id: string; _segundos: number }
+        Returns: boolean
+      }
+      brizu_marcacao_da_ficha: { Args: { _client: string }; Returns: Json }
+      brizu_marcados_sob_bloqueios_da_equipe: {
+        Args: { _shop_id: string }
+        Returns: {
+          bloqueio_id: string
+          marcados: number
+          na_campainha: boolean
+        }[]
+      }
+      brizu_marcar_de_novo: {
+        Args: { _client: string; _lote: string }
+        Returns: Json
+      }
+      brizu_marcar_desconectando_google: {
+        Args: { p_professional: string; p_refresh_enc: string }
+        Returns: boolean
+      }
+      brizu_marcar_quem_fez: {
+        Args: { _item_id: string; _professional_id: string }
+        Returns: Json
+      }
+      brizu_medicao_de_retorno: {
+        Args: { _dias?: number; _shop_id: string }
+        Returns: Json
+      }
+      brizu_metas_da_equipe: {
+        Args: { _mes: string; _shop_id: string }
+        Returns: Json
+      }
+      brizu_meu_aparelho: { Args: Record<PropertyKey, never>; Returns: Json }
+      brizu_meu_recibo: { Args: { _appointment_id: string }; Returns: Json }
+      brizu_meus_adiantamentos: { Args: { _shop_id: string }; Returns: Json }
+      brizu_meus_canais_de_aviso: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      brizu_meus_clubes: { Args: Record<PropertyKey, never>; Returns: Json }
+      brizu_meus_consentimentos: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          aceito: boolean
+          atualizado_em: string | null
+          impedimento: string | null
+          loja: string
+          shop_id: string
+          texto: string
+          versao: string
+        }[]
+      }
+      brizu_meus_marcados_no_periodo: {
+        Args: { _ends_at: string; _professional_id: string; _starts_at: string }
+        Returns: Json
+      }
+      brizu_meus_pacotes: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          cancelado_em: string | null
+          comprado_em: string
+          descricao: string | null
+          devolvido_cents: number
+          id: string
+          loja: string
+          loja_fuso: string
+          loja_slug: string
+          pacote: string
+          servicos: string[]
+          sessoes_usadas: number
+          status: string
+          total_sessoes: number
+          vence_em: string | null
+        }[]
+      }
+      brizu_meus_recibos: { Args: { _ids: string[] }; Returns: string[] }
+      brizu_meus_termos: { Args: Record<PropertyKey, never>; Returns: Json }
+      brizu_minha_meta: { Args: { _shop_id: string }; Returns: Json }
+      brizu_minha_sessao: { Args: { _appointment_id: string }; Returns: Json }
+      brizu_minhas_confirmacoes: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      brizu_minhas_esperas: { Args: Record<PropertyKey, never>; Returns: Json }
+      brizu_minhas_fichas: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          aberta: boolean
+          id: string
+          shop_id: string
+        }[]
+      }
+      brizu_minhas_gorjetas: { Args: { _shop_id: string }; Returns: Json }
+      brizu_minhas_notas: { Args: { _com_downloads?: boolean }; Returns: Json }
+      brizu_minhas_sessoes: { Args: { _ids: string[] }; Returns: string[] }
+      brizu_mover_atendimento: {
+        Args: {
+          _appointment_id: string
+          _confirmar_expediente?: boolean
+          _confirmar_google?: boolean
+          _inicio_visto?: string
+          _professional_id: string
+          _profissional_visto?: string
+          _starts_at: string
+          _valor?: string
+          _visto?: Json
+        }
+        Returns: Json
+      }
+      brizu_mover_horario_para_a_ficha: {
+        Args: { _appointment_id: string; _para: string }
+        Returns: undefined
+      }
+      brizu_movimentar_caixa: {
+        Args: {
+          _chave?: string
+          _motivo?: string
+          _session_id: string
+          _tipo: string
+          _valor_cents: number
+        }
+        Returns: Json
+      }
+      brizu_mudar_regra_de_faltas: {
+        Args: { _ligada: boolean; _limite: number; _shop_id: string }
+        Returns: Json
+      }
+      brizu_mudar_status_atendimento: {
+        Args: { _appointment_id: string; _status: string }
+        Returns: Json
+      }
+      brizu_nao_chamar_mais: {
+        Args: { _client_id: string; _shop_id: string }
+        Returns: undefined
+      }
+      brizu_nao_vou_hoje: {
+        Args: { _motivo?: string; _professional_id: string }
+        Returns: Json
+      }
+      brizu_nome_neste_horario: {
+        Args: {
+          _appointment_id: string
+          _nome: string
+          _sessao: string
+          _user_id: string
+        }
+        Returns: boolean
+      }
       brizu_nota_baixar: {
         Args: { _nota_id: string; _tipo: string }
         Returns: Json
       }
-      brizu_nota_guardar: {
-        Args: { _id: string; _numero?: string | null; _pdf_base64: string | null; _xml: string | null }
-        Returns: undefined
-      }
-      brizu_cancelamento_avisado: {
-        Args: { _shop_id: string }
-        Returns: undefined
-      }
-      brizu_cancelamento_pedir: {
-        Args: {
-          _explicacao: string | null
-          _nota_id: string
-          _quem: string
-          _razao: string | null
-          _shop_id: string
-        }
-        Returns: string
-      }
-      brizu_cancelamento_resultado: {
-        Args: {
-          _detalhe: string | null
-          _espera_segundos: number
-          _id: string
-          _motivo: string | null
-          _reserva: string
-          _resposta: string
-        }
-        Returns: boolean
-      }
-      brizu_cancelamentos_reservar: {
-        Args: { _limite: number }
-        Returns: {
-          ambiente: string
-          chave_cifrada: string
-          emissor: string
-          explicacao: string
-          id: string
-          id_no_emissor: string
-          razao: string
-          reserva: string
-          shop_id: string
-        }[]
-      }
-      brizu_cancelamentos_sem_definicao: { Args: never; Returns: Json }
       brizu_nota_dia_do_contador_gravar: {
         Args: { _dia: number | null; _quem: string; _shop_id: string }
         Returns: boolean
+      }
+      brizu_nota_guardar: {
+        Args: {
+          _id: string
+          _numero?: string | null
+          _pdf_base64: string | null
+          _xml: string | null
+        }
+        Returns: undefined
       }
       brizu_nota_pedir: {
         Args: {
@@ -18930,7 +19867,7 @@ export type Database = {
         }
         Returns: Json
       }
-      brizu_notas_presas: { Args: never; Returns: Json }
+      brizu_notas_presas: { Args: Record<PropertyKey, never>; Returns: Json }
       brizu_notas_reservar: {
         Args: { _limite: number }
         Returns: {
@@ -18949,533 +19886,158 @@ export type Database = {
           valor_centavos: number
         }[]
       }
-      brizu_servico_na_nota_gravar: {
-        Args: {
-          _codigo: string | null
-          _quem: string
-          _service_id: string
-          _shop_id: string
-          _texto: string | null
-        }
-        Returns: string
-      }
-      brizu_sessao_viva: { Args: never; Returns: boolean }
-      brizu_situacao_apagar_fora: {
-        Args: never
-        Returns: {
-          com_falha: number
-          esperando: number
-          google_ligada: boolean
-          na_fila: number
-          sem_acesso: number
-          stripe_ligada: boolean
-        }[]
-      }
-      brizu_estado_da_sessao: { Args: never; Returns: string }
-      brizu_acessos_sem_o_suporte: {
-        Args: Record<PropertyKey, never>;
-        Returns: { user_id: string; ultimo_acesso: string | null }[];
-      };
-      brizu_fichas_da_conta: {
-        Args: { _quem: string }
-        Returns: { aberta_em: string; loja: string; motivo: string }[]
-      }
-      brizu_suporte_abrir: {
-        Args: {
-          _ator: string
-          _ip: string | null
-          _motivo: string
-          _navegador: string | null
-          _shop_id: string
-        }
-        Returns: string
-      }
-      brizu_suporte_consultou_cobranca: {
-        Args: {
-          _ator: string
-          _ip: string | null
-          _navegador: string | null
-          _shop_id: string
-        }
-        Returns: undefined
-      }
-      brizu_suporte_ficha: {
-        Args: { _ator: string; _shop_id: string }
-        Returns: Json
-      }
-      brizu_suporte_da_conta: {
-        Args: { _quem: string }
-        Returns: {
-          aberta: boolean
-          criada_em: string
-          encerrada_em: string | null
-          id: string
-          loja: string | null
-          motivo: string
-          na_minha_conta: boolean
-          vale_ate: string
-        }[]
-      }
-      brizu_suporte_encerrar: {
-        Args: { _id: string; _pelo_suporte?: boolean; _quem: string }
+      brizu_numero_bloqueado: {
+        Args: { _shop_id: string; _telefone: string }
         Returns: boolean
       }
-      brizu_suporte_ligar: {
-        Args: { _id: string; _sessao: string }
-        Returns: string
-      }
-      brizu_suporte_preparar: {
-        Args: {
-          _ator: string
-          _ator_sessao: string
-          _ip?: string
-          _loja: string | null
-          _motivo: string
-          _navegador?: string
-          _usuario: string
-        }
-        Returns: Json
-      }
-      brizu_suporte_situacao: {
-        Args: never
-        Returns: {
-          id: string
-          loja: string | null
-          loja_id: string | null
-          vale_ate: string
-        }[]
-      }
-      brizu_situacao_do_teste_gratis: {
-        Args: { _shop_id: string }
-        Returns: string | null
-      }
-      brizu_situacao_encerramento_google: {
-        Args: never
-        Returns: {
-          guardadas: number
-          ligada: boolean
-          pendentes: number
-          presas: number
-          sem_acesso: number
-        }[]
-      }
-      brizu_trocar_fuso_da_loja: {
-        Args: { _fuso: string; _shop_id: string; _versao: string }
-        Returns: Json
-      }
-      brizu_usar_sessao_do_pacote: {
-        Args: {
-          _client_package_id: string
-          _pedido_id: string
-          _professional_id?: string
-          _service_id?: string
-        }
-        Returns: {
-          error: string
-          ja_usada: boolean
-          ok: boolean
-          sessions_left: number
-        }[]
-      }
-      brizu_uso_das_licencas: {
-        Args: { _desde: string }
-        Returns: {
-          agendamentos: number
-          excesso_ate: string | null
-          id: string
-          name: string
-          plan: string
-          plan_status: string
-          profissionais_ativos: number
-          profissionais_limite: number | null
-          suspensa_em: string | null
-        }[]
-      }
-      brizu_adiantamentos_no_caixa: { Args: { _session_id: string }; Returns: Json }
-      brizu_tirar_comissao_devolvida: {
-        Args: {
-          _comissao_id: string
-          _motivo: string
-          _situacao: string
-          _valor_cents: number
-        }
-        Returns: Json
-      }
-      brizu_adiantamentos_da_equipe: { Args: { _shop_id: string }; Returns: Json }
-      brizu_vender_pacote: {
-        Args: {
-          _client_id: string
-          _formas?: Json
-          _package_id: string
-          _payment_method: string
-          _pedido_id: string
-          _price_paid_cents?: number
-          _shop_id: string
-        }
-        Returns: {
-          caixa_ligado: boolean
-          client_package_id: string
-          erro: string
-          finance_entry_id: string
-          ja_vendido: boolean
-          ok: boolean
-        }[]
-      }
-      brizu_whatsapp_cancelar: {
-        Args: {
-          _appointment_id: string
-          _motivo?: string
-          _shop_id: string
-          _telefone: string
-        }
-        Returns: string
-      }
-      brizu_whatsapp_remarcar: {
-        Args: {
-          _appointment_id: string
-          _shop_id: string
-          _starts_at: string
-          _telefone: string
-        }
-        Returns: string
-      }
-      brizu_link_cancelar: {
-        Args: { _hash: string }
-        Returns: string
-      }
-      brizu_link_confirmar_presenca: {
-        Args: { _hash: string }
+      brizu_numero_da_ficha: { Args: { _client: string }; Returns: Json }
+      brizu_numero_recebe: {
+        Args: { _fone: string; _shop_id: string }
         Returns: boolean
       }
-      brizu_conta_por_email: {
-        Args: { _email: string }
+      brizu_numero_serve_para_troca: {
+        Args: { _conta: string; _fone: string; _internet: string }
         Returns: string
       }
-      brizu_comprovante_do_convidado: {
-        Args: { _appointment_id: string; _client_id: string; _shop_id: string }
+      brizu_o_que_segura_a_saida: {
+        Args: { _pedidos: string[] }
         Returns: Json
       }
-      brizu_comprovante_pela_equipe: {
-        Args: { _appointment_id: string };
-        Returns: Json;
-      };
-      brizu_confirmar_titular_da_ficha: {
-        Args: { _client: string };
-        Returns: Json;
-      };
-      brizu_desfazer_confirmacao_do_titular: {
-        Args: { _client: string };
-        Returns: Json;
-      };
-      brizu_titular_da_ficha: {
-        Args: { _client: string };
-        Returns: Json;
-      };
-      brizu_minhas_notas: {
-        Args: { _com_downloads?: boolean };
-        Returns: Json;
-      };
-      brizu_minhas_confirmacoes: {
-        Args: never;
-        Returns: Json;
-      };
-      brizu_comunicado_alcance: { Args: { _alvo: string | null; _publico: string }; Returns: Json };
-      brizu_comunicado_apagar_rascunho: { Args: { _id: string }; Returns: undefined };
-      brizu_comunicado_encerrar: { Args: { _id: string }; Returns: undefined };
-      brizu_comunicado_guardar: {
-        Args: {
-          _alvo: string | null;
-          _aparece_em: string | null;
-          _comeca_em: string;
-          _id: string | null;
-          _mostrar_ao_cliente: boolean;
-          _por_email: boolean;
-          _publico: string;
-          _termina_em: string | null;
-          _texto: string;
-          _tipo: string;
-          _titulo: string;
-        };
-        Returns: string;
-      };
-      brizu_comunicado_li: { Args: { _id: string; _shop_id: string }; Returns: undefined };
-      brizu_comunicado_mudar_fim: { Args: { _id: string; _termina_em: string }; Returns: undefined };
-      brizu_comunicado_publicar: { Args: { _id: string; _sem_oferta?: boolean }; Returns: undefined };
-      brizu_comunicado_quem_leu: {
-        Args: { _id: string };
-        Returns: { email: string; estabelecimentos: string[]; lido_em: string }[];
-      };
-      brizu_comunicados_a_enviar: { Args: { _limite: number }; Returns: Json };
-      brizu_comunicados_ao_cliente: { Args: { _shop_id?: string }; Returns: Json };
-      brizu_comunicados_da_plataforma: { Args: Record<PropertyKey, never>; Returns: Json };
-      brizu_comunicados_do_painel: { Args: { _shop_id: string }; Returns: Json };
-      brizu_conexao_da_prova: { Args: { _shop_id: string }; Returns: string | null };
-      brizu_confirmacao_do_numero: { Args: { _shop_id: string }; Returns: Json };
-      brizu_gravar_conexao_da_prova: {
-        Args: { _numero: string | null; _shop_id: string };
-        Returns: undefined;
-      };
-      brizu_ligar_confirmacao_do_numero: {
-        Args: { _ligar: boolean; _shop_id: string };
-        Returns: Json;
-      };
-      brizu_pedir_prova_do_numero: {
-        Args: { _shop_id: string; _telefone: string };
-        Returns: Json;
-      };
-      brizu_receber_prova_do_numero: {
-        Args: { _shop_id: string; _telefone: string | null; _texto: string };
-        Returns: string | null;
-      };
-      brizu_situacao_da_prova: {
-        Args: { _pedido: string; _segredo: string; _shop_id?: string };
-        Returns: string;
-      };
-      brizu_abrir_retorno: {
-        Args: { _codigo: string; _slug: string };
-        Returns: string | null;
-      };
-      brizu_ajustar_retorno: {
-        Args: { _appointment_id: string; _data: string | null };
-        Returns: Json;
-      };
-      brizu_ligar_retorno_automatico: {
-        Args: { _ligar: boolean; _shop_id: string };
-        Returns: Json;
-      };
-      brizu_registrar_envio_do_retorno: {
-        Args: { _id: string; _motivo?: string; _resultado: string };
-        Returns: boolean;
-      };
-      brizu_retorno_automatico: {
-        Args: { _shop_id: string };
-        Returns: Json;
-      };
-      brizu_retorno_do_atendimento: {
-        Args: { _appointment_id: string };
-        Returns: Json;
-      };
-      brizu_retornos_a_enviar: {
-        Args: { _limite: number };
-        Returns: Json;
-      };
-      brizu_registrar_envio_do_comunicado: {
-        Args: { _id: string; _mensagem?: Json; _motivo?: string; _resultado: string };
-        Returns: boolean;
-      };
-      brizu_comprovantes_a_enviar: {
-        Args: { _limite: number };
-        Returns: Json;
-      };
-      brizu_guardar_email_do_pagador: {
-        Args: { _email: string; _payment_id: string };
-        Returns: undefined;
-      };
-      brizu_registrar_aviso_de_exclusao: {
-        Args: { _id: string; _resultado: string }
-        Returns: boolean
-      }
-      brizu_registrar_envio_do_comprovante: {
-        Args: { _id: string; _mensagem?: Json; _motivo?: string; _resultado: string };
-        Returns: boolean;
-      };
-      brizu_comprovante_do_sinal: {
+      brizu_oferecer_novo_horario: {
         Args: { _appointment_id: string }
         Returns: Json
       }
-      brizu_aviso_da_reserva_liberado: {
-        Args: { _appointment_id: string; _tipo: string }
+      brizu_ofertas_da_vaga: {
+        Args: { _appointment_id: string; _shop_id: string }
+        Returns: {
+          cliente: string
+          espera_id: string
+          fuso: string
+          inicio: string
+          nome: string
+          reserva_online: boolean
+          servico: string
+          slug: string
+          telefone: string
+        }[]
+      }
+      brizu_operador_da_agenda: {
+        Args: { _shop_id: string; _user_id: string }
         Returns: boolean
       }
-      brizu_aviso_de_excesso: {
-        Args: { _shop_id: string }
-        Returns: {
-          ativos: number
-          limite: number
-          prazo: string
-          vencido: boolean
-        }[]
-      }
-      brizu_avisos_de_exclusao_a_enviar: {
-        Args: { _limite: number }
+      brizu_pagamento_do_pacote: {
+        Args: { _client_package_id: string }
         Returns: Json
       }
-      brizu_avisos_de_exclusao_falhos: {
-        Args: never
-        Returns: {
-          pedido_id: string
-          tipo: string
-        }[]
-      }
-      brizu_aviso_do_atendimento: {
-        Args: { _appointment_id: string }
-        Returns: Json
-      }
-      brizu_dar_adiantamento: {
+      brizu_pagar_comissoes: {
         Args: {
+          _ate?: string
           _chave: string
-          _forma: string
+          _comissoes?: string[]
+          _desconto_cents: number
+          _forma?: string
           _profissional_id: string
+          _quantidade: number
+          _saldo_cents?: number
           _shop_id: string
-          _valor_cents: number
+          _total_cents: number
         }
         Returns: Json
       }
-      brizu_definir_canal_de_aviso: {
-        Args: { _canal: string; _modo: string }
-        Returns: Json
-      }
-      brizu_link_de_saida_do_atendimento: {
-        Args: { _appointment_id: string }
-        Returns: string
-      }
-      brizu_meus_canais_de_aviso: {
-        Args: never
-        Returns: Json
-      }
-      brizu_sair_pelo_link: {
-        Args: { _token: string }
-        Returns: boolean
-      }
-      brizu_agendamentos_com_comprovante: {
-        Args: { _ids: string[] }
-        Returns: string[]
-      }
-      brizu_confirmar_presenca_do_cliente: {
-        Args: { _appointment_id: string }
-        Returns: string
-      }
-      brizu_criar_empresa: {
+      brizu_pagar_comissoes_com_adiantamento: {
         Args: {
-          _name: string
-          _phone?: string
-          _ramos: string[]
+          _ate?: string
+          _comissoes?: string[]
+          _desconto_cents: number
+          _profissional_id: string
+          _quantidade: number
+          _saldo_cents: number
+          _shop_id: string
+          _total_cents: number
+        }
+        Returns: Json
+      }
+      brizu_pago_online_da_comanda: {
+        Args: { _comanda_id: string; _shop_id: string }
+        Returns: {
+          contestado: boolean
+          pago_cents: number
+          perdida: boolean
+        }[]
+      }
+      brizu_passar_o_caixa: {
+        Args: {
+          _contado_cents: number
+          _explicacao?: string
+          _para: string
+          _session_id: string
+        }
+        Returns: Json
+      }
+      brizu_passkey_conta_por_email: {
+        Args: { p_email: string }
+        Returns: string
+      }
+      brizu_pedir_codigo_do_segundo_fator: {
+        Args: { _codigo_hash: string; _sessao: string; _user_id: string }
+        Returns: string
+      }
+      brizu_pedir_comissao: {
+        Args: { _appointment_id: string; _texto?: string }
+        Returns: Json
+      }
+      brizu_pedir_email_da_conta: {
+        Args: { _codigo_hash: string; _email: string; _user_id: string }
+        Returns: string
+      }
+      brizu_pedir_folga: {
+        Args: {
+          _fim: string
+          _inicio: string
+          _motivo?: string
+          _professional_id: string
+        }
+        Returns: Json
+      }
+      brizu_pedir_prova_do_numero: {
+        Args: { _shop_id: string; _telefone: string }
+        Returns: Json
+      }
+      brizu_pedir_remocao_do_catalogo: {
+        Args: {
+          _consentimento: boolean
+          _contato: string | null
+          _motivo: string | null
           _slug: string
         }
-        Returns: string
+        Returns: Json
       }
-      brizu_criar_override: {
+      brizu_pedir_saida_do_segundo_fator: {
+        Args: { _sessao: string; _user_id: string }
+        Returns: Json
+      }
+      brizu_pegar_avisos_de_saida: { Args: { _limite?: number }; Returns: Json }
+      brizu_perfil_esconder: {
         Args: {
-          _action: string
-          _amount_cents: number
-          _expires_at: string
-          _granted_by: string
-          _new_plan: string
-          _reason: string
-          _shop_id: string
-          _source: string
+          _bloquear_agendamento: boolean
+          _denuncia_id: string
+          _o_que_corrigir: string
         }
         Returns: Json
       }
-      brizu_criar_recorrencia: {
-        Args: {
-          _confirmar_expediente_em?: string[]
-          _confirmar_google_em?: string[]
-          _count: number
-          _freq: string
-          _parent_id: string
-        }
+      brizu_perfil_indisponivel: { Args: { _slug: string }; Returns: boolean }
+      brizu_perfil_mostrar: {
+        Args: { _motivo: string; _profile_id: string }
         Returns: Json
       }
-      brizu_definir_meta: {
-        Args: {
-          _atendimentos?: number
-          _mes: string
-          _professional_id: string
-          _shop_id: string
-          _valor_centavos?: number
-        }
-        Returns: undefined
-      }
-      brizu_metas_da_equipe: {
-        Args: { _mes: string; _shop_id: string }
+      brizu_perfis_escondidos: {
+        Args: { _depois_em?: string | null; _depois_perfil?: string | null }
         Returns: Json
       }
-      brizu_meus_adiantamentos: { Args: { _shop_id: string }; Returns: Json }
-      brizu_minha_meta: { Args: { _shop_id: string }; Returns: Json }
-      brizu_repetir_metas: {
-        Args: { _mes: string; _shop_id: string }
-        Returns: number
-      }
-      brizu_definir_chaves_do_profissional: {
-        Args: {
-          _atende_sem_hora?: boolean
-          _atraso?: boolean
-          _folga?: boolean
-          _pausa?: boolean
-          _shop_id: string
-        }
+      brizu_pix_cobre_hoje: { Args: { _shop_id: string }; Returns: boolean }
+      brizu_plataforma_concluir_loja: {
+        Args: { _ator: string; _chave: string; _dono: string }
         Returns: Json
-      }
-      brizu_definir_comissao_em_pacote: {
-        Args: { _ligada: boolean; _shop_id: string }
-        Returns: boolean
-      }
-      brizu_definir_feriados_fechados: {
-        Args: { _fechado: boolean; _itens: Json; _shop_id: string }
-        Returns: number
-      }
-      brizu_definir_meu_consentimento: {
-        Args: { _aceito: boolean; _shop_id: string; _versao?: string }
-        Returns: undefined
-      }
-      brizu_desconectar_google: {
-        Args: { p_email: string; p_professional: string; p_refresh_enc: string }
-        Returns: string
-      }
-      brizu_desfazer_chegada: {
-        Args: { _appointment_id: string; _motivo: string }
-        Returns: Json
-      }
-      brizu_desfazer_conclusao: {
-        Args: { _appointment_id: string; _motivo: string }
-        Returns: Json
-      }
-      brizu_desfazer_devolucao: {
-        Args: { _devolucao_id: string }
-        Returns: Json
-      }
-      brizu_desfazer_falta: {
-        Args: { _appointment_id: string; _motivo: string }
-        Returns: Json
-      }
-      brizu_devolucoes_da_comanda: {
-        Args: { _comanda_id: string }
-        Returns: Json
-      }
-      brizu_contestacoes_a_conferir: {
-        Args: { _limite: number }
-        Returns: string[]
-      }
-      brizu_anotar_avisos: { Args: { _evento: string; _situacoes: Json }; Returns: undefined }
-      brizu_anotar_contestacao: {
-        Args: {
-          _provas_enviadas: boolean
-          _stripe_dispute_id: string
-          _tarifa_cents: number
-        }
-        Returns: undefined
-      }
-      brizu_contestacoes_da_loja: {
-        Args: { _shop_id: string }
-        Returns: {
-          atendimento_id: string | null
-          cliente: string | null
-          contestacao_id: string
-          inicio: string | null
-          liquido_cents: number | null
-          pede_provas: boolean
-          provas_ate: string | null
-          repasse: string
-          sai_do_repasse: boolean
-          situacao: string
-          taxa_cents: number | null
-          valor_cents: number
-        }[]
-      }
-      brizu_gravar_saldo: {
-        Args: { _negativo_cents: number; _shop_id: string }
-        Returns: undefined
       }
       brizu_plataforma_contestacoes: {
         Args: { _limite: number }
@@ -19498,6 +20060,356 @@ export type Database = {
           tarifa_cents: number | null
           valor_cents: number
         }[]
+      }
+      brizu_plataforma_decidir_reivindicacao: {
+        Args: {
+          _ator: string
+          _ator_email?: string
+          _decisao: string
+          _ip?: string
+          _metodo: string
+          _motivo: string
+          _navegador?: string
+          _pedido: string
+        }
+        Returns: {
+          resultado: string
+          shop_id: string
+        }[]
+      }
+      brizu_plataforma_iniciar_loja: {
+        Args: { _ator: string; _chave: string; _dados: Json }
+        Returns: Json
+      }
+      brizu_plataforma_mudar_papeis: {
+        Args: {
+          _ator: string
+          _ator_email?: string
+          _conta: string
+          _ip?: string
+          _modo: string
+          _motivo?: string
+          _navegador?: string
+          _papeis: string[]
+        }
+        Returns: Json
+      }
+      brizu_plataforma_numeros_das_lojas: {
+        Args: { _lojas: string[] }
+        Returns: {
+          atendimentos: number
+          clientes: number
+          devolucoes_centavos: number
+          dona_email: string | null
+          dona_ultimo_login: string | null
+          profissionais: number
+          receitas_centavos: number
+          shop_id: string
+        }[]
+      }
+      brizu_plataforma_pedidos_de_reivindicacao: {
+        Args: { _ator: string }
+        Returns: {
+          cidade: string
+          criado_em: string
+          email: string
+          email_confirmado: boolean
+          id: string
+          mensagem: string
+          nome: string
+          pre_registration_id: string
+          ramos: string[]
+          slug: string
+          telefone: string
+          uf: string
+        }[]
+      }
+      brizu_plataforma_resumo: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      brizu_plataforma_trocar_dona: {
+        Args: {
+          _ator: string
+          _ator_email?: string
+          _caminho: string
+          _dona_esperada: string
+          _ip?: string
+          _motivo?: string
+          _navegador?: string
+          _nova_dona: string
+          _shop_id: string
+        }
+        Returns: string
+      }
+      brizu_plataforma_uso_de_ia: {
+        Args: { _mes: string }
+        Returns: {
+          audio_segundos: number
+          cached_tokens: number
+          caracteres: number
+          chamadas: number
+          completion_tokens: number
+          feature: string
+          model: string
+          perdidos: number
+          prompt_tokens: number
+          provider: string
+          sem_medida: number
+          shop_id: string
+        }[]
+      }
+      brizu_pode_encerrar: { Args: { _shop_id: string }; Returns: boolean }
+      brizu_pode_enviar_oferta: {
+        Args: { _client_id: string; _shop_id: string }
+        Returns: boolean
+      }
+      brizu_pode_pedir_avaliacao: {
+        Args: { _client_id: string; _shop_id: string }
+        Returns: boolean
+      }
+      brizu_precos_diferentes: {
+        Args: {
+          _antes_de?: string
+          _antes_id?: string
+          _shop_id: string
+          _tipo?: string
+        }
+        Returns: {
+          cadastro_cents: number | null
+          cobrado_cents: number
+          comanda_id: string
+          item: string
+          item_id: string
+          quando: string
+          quantidade: number
+          quem: string | null
+        }[]
+      }
+      brizu_prever_recorrencia: {
+        Args: { _count: number; _freq: string; _parent_id: string }
+        Returns: Json
+      }
+      brizu_previa_da_troca_de_fuso: {
+        Args: { _fuso: string; _shop_id: string }
+        Returns: Json
+      }
+      brizu_previa_do_atraso: {
+        Args: { _minutos: number; _professional_id: string }
+        Returns: Json
+      }
+      brizu_profissional_do_atendimento: {
+        Args: { _appointment_id: string; _user_id: string }
+        Returns: boolean
+      }
+      brizu_publicar_termos: {
+        Args: {
+          _clausula_contestacao: boolean
+          _exige_novo_aceite: boolean
+          _resumo: string
+          _texto: string
+          _vale_desde: string
+        }
+        Returns: number
+      }
+      brizu_questionar_comissao: {
+        Args: { _commission_id: string; _motivo: string; _texto?: string }
+        Returns: Json
+      }
+      brizu_ramos_texto: { Args: { _ramos: string[] }; Returns: string }
+      brizu_reabrir_cobranca_a_encerrar: {
+        Args: {
+          _ambiente: string
+          _anterior: string
+          _assinatura: string
+          _shop_id: string
+        }
+        Returns: boolean
+      }
+      brizu_reavaliar_prontidao: { Args: { _limite?: number }; Returns: number }
+      brizu_receber_clube: {
+        Args: {
+          _forma: string
+          _pago_ate: string
+          _pedido_id: string
+          _subscription_id: string
+        }
+        Returns: Json
+      }
+      brizu_receber_prova_do_numero: {
+        Args: { _shop_id: string; _telefone: string | null; _texto: string }
+        Returns: string | null
+      }
+      brizu_reconciliar_campanhas_whatsapp: {
+        Args: { _limite?: number }
+        Returns: number
+      }
+      brizu_reconhecer_aparelho: {
+        Args: { _segredo: string }
+        Returns: undefined
+      }
+      brizu_recurso_liberado: {
+        Args: { _feature: string; _shop_id: string }
+        Returns: boolean
+      }
+      brizu_recusa_do_segundo_fator: {
+        Args: { _user_id: string }
+        Returns: string
+      }
+      brizu_reenviar_link_do_resgate: {
+        Args: { _id: string }
+        Returns: undefined
+      }
+      brizu_registrar_aviso_de_exclusao: {
+        Args: { _id: string; _resultado: string }
+        Returns: boolean
+      }
+      brizu_registrar_codigo_do_servidor: {
+        Args: { _codigo: string; _user_id: string }
+        Returns: boolean
+      }
+      brizu_registrar_contestacao: {
+        Args: {
+          _aberta_em: string
+          _amount_cents: number
+          _charge: string
+          _lida_em: string
+          _payment_intent: string
+          _prazo: string
+          _stripe_dispute_id: string
+          _stripe_status: string
+        }
+        Returns: {
+          loja_id: string
+          pagamento_id: string
+          situacao: string
+        }[]
+      }
+      brizu_registrar_envio_do_aviso: {
+        Args: {
+          _id: string
+          _mensagem?: Json
+          _motivo?: string
+          _resultado: string
+        }
+        Returns: boolean
+      }
+      brizu_registrar_envio_do_comprovante: {
+        Args: {
+          _id: string
+          _mensagem?: Json
+          _motivo?: string
+          _resultado: string
+        }
+        Returns: boolean
+      }
+      brizu_registrar_envio_do_comunicado: {
+        Args: {
+          _id: string
+          _mensagem?: Json
+          _motivo?: string
+          _resultado: string
+        }
+        Returns: boolean
+      }
+      brizu_registrar_envio_do_retorno: {
+        Args: { _id: string; _motivo?: string; _resultado: string }
+        Returns: boolean
+      }
+      brizu_registrar_estorno_do_painel: {
+        Args: {
+          _amount_cents: number
+          _motivo: string
+          _payment_intent: string
+          _repasse_cents: number
+          _stripe_refund_id: string
+          _stripe_status: string
+        }
+        Returns: {
+          loja_id: string
+          pagamento_id: string
+          repasse_a_refazer_cents: number
+          situacao: string
+        }[]
+      }
+      brizu_registrar_link_do_servidor: {
+        Args: { _token: string }
+        Returns: boolean
+      }
+      brizu_registrar_mensagem_do_resgate: {
+        Args: { _enviada: boolean; _id: string }
+        Returns: undefined
+      }
+      brizu_registrar_tentativa_google: {
+        Args: { p_nonce: string; p_professional: string }
+        Returns: undefined
+      }
+      brizu_registro_do_teste_gratis: {
+        Args: { _user_id: string }
+        Returns: {
+          dado: string
+          guardado_ate: string
+          usado_em: string
+        }[]
+      }
+      brizu_registro_gravar: {
+        Args: {
+          _appointment_id: string
+          _area?: string
+          _corrige_id?: string
+          _feito: string
+          _motivo_correcao?: string
+          _observacao?: string
+          _parametros?: string
+          _produtos?: Json
+          _retorno_em?: string
+          _retorno_motivo?: string
+        }
+        Returns: Json
+      }
+      brizu_registro_ler: {
+        Args: {
+          _apos_id?: string
+          _appointment_id?: string
+          _client_id: string
+        }
+        Returns: Json
+      }
+      brizu_regra_de_faltas: { Args: { _shop_id: string }; Returns: Json }
+      brizu_relatorio_da_loja: {
+        Args: { _ate: string; _de: string; _shop_id: string }
+        Returns: Json
+      }
+      brizu_remover_bloqueios_google: {
+        Args: {
+          _ids: string[]
+          _professional_id: string
+          _shop_id: string
+          _time_max: string
+          _time_min: string
+          _trava: string
+        }
+        Returns: string[]
+      }
+      brizu_remover_chave: {
+        Args: { _chave: string; _sessao: string; _user_id: string }
+        Returns: string
+      }
+      brizu_renovar_ativacao_pix: {
+        Args: { _dono: string; _shop_id: string }
+        Returns: boolean
+      }
+      brizu_renovar_reserva_contato: {
+        Args: { p_client: string; p_reserva: string }
+        Returns: boolean
+      }
+      brizu_renovar_trava: {
+        Args: { p_dono: string; p_nome: string; p_segundos: number }
+        Returns: boolean
+      }
+      brizu_reparar_rotina_renovacao_google: {
+        Args: Record<PropertyKey, never>
+        Returns: string
       }
       brizu_repasse_feito: {
         Args: {
@@ -19530,737 +20442,66 @@ export type Database = {
           tipo: string
         }[]
       }
-      brizu_saldo_negativo_da_loja: {
-        Args: { _shop_id: string }
-        Returns: {
-          leitura_falhou: boolean
-          lido_em: string | null
-          negativo_cents: number
-        }[]
-      }
-      brizu_saldos_a_ler: {
-        Args: { _limite: number }
-        Returns: {
-          conta: string
-          loja_id: string
-        }[]
-      }
-      brizu_segurar_conversas_contestadas: { Args: never; Returns: string[] }
-      brizu_devolucoes_que_falharam: {
-        Args: { _shop_id: string }
-        Returns: {
-          atendimento_id: string | null
-          cliente: string | null
-          contestacao: string | null
-          estorno_id: string
-          fora_do_livro_cents: number
-          inicio: string | null
-          pagamento_id: string
-          pode_devolver: boolean
-          precisa_voltar: boolean
-          situacao: string | null
-          valor_cents: number
-        }[]
-      }
-      brizu_devolver_ao_ar: {
-        Args: { _medida: string; _shop_id: string }
-        Returns: undefined
-      }
-      brizu_devolucoes_do_pacote: {
-        Args: { _client_package_id: string }
-        Returns: Json
-      }
-      brizu_devolver_do_pacote: {
-        Args: {
-          _chave: string
-          _ciente?: boolean
-          _client_package_id: string
-          _forma: string
-          _motivo: string
-          _valor_cents: number
-        }
-        Returns: Json
-      }
-      brizu_devolver_no_balcao: {
-        Args: {
-          _chave: string
-          _ciente?: boolean
-          _comanda_id: string
-          _forma: string
-          _motivo: string
-          _valor_cents: number
-        }
-        Returns: Json
-      }
-      brizu_ficha_config_gravar: {
-        Args: { _recepcao_le: boolean; _shop_id: string }
-        Returns: Json
-      }
-      brizu_ficha_config_ler: {
-        Args: { _shop_id: string }
-        Returns: Json
-      }
-      brizu_ficha_gravar: {
-        Args: { _client_id: string; _respostas: Json }
-        Returns: Json
-      }
-      brizu_ficha_ler: {
-        Args: { _client_id: string; _versao_id?: string; _versoes_apos_id?: string }
-        Returns: Json
-      }
-      brizu_ficha_sinais: {
-        Args: { _client_ids: string[] }
-        Returns: Json
-      }
-      brizu_registro_gravar: {
-        Args: {
-          _appointment_id: string
-          _area?: string
-          _corrige_id?: string
-          _feito: string
-          _motivo_correcao?: string
-          _observacao?: string
-          _parametros?: string
-          _produtos?: Json
-          _retorno_em?: string
-          _retorno_motivo?: string
-        }
-        Returns: Json
-      }
-      brizu_registro_ler: {
-        Args: { _apos_id?: string; _appointment_id?: string; _client_id: string }
-        Returns: Json
-      }
-      brizu_dona_da_loja: {
-        Args: { _shop_id: string; _user_id: string }
-        Returns: boolean
-      }
-      brizu_cupom_da_comanda: {
-        Args: { _comanda_id: string }
-        Returns: Json
-      }
-      brizu_emitente_da_comanda: {
-        Args: { _comanda_id: string }
-        Returns: Json
-      }
-      brizu_meu_recibo: {
-        Args: { _appointment_id: string }
-        Returns: Json
-      }
-      brizu_meus_recibos: {
-        Args: { _ids: string[] }
-        Returns: string[]
-      }
-      brizu_ha_sessao_pela_equipe: {
-        Args: { _appointment_id: string }
-        Returns: boolean
-      }
-      brizu_minha_sessao: {
-        Args: { _appointment_id: string }
-        Returns: Json
-      }
-      brizu_minhas_sessoes: {
-        Args: { _ids: string[] }
-        Returns: string[]
-      }
-      brizu_sem_comissao_da_loja: { Args: { _shop_id: string }; Returns: Json }
-      brizu_sem_comissao_minhas: { Args: { _shop_id: string }; Returns: Json }
-      brizu_sessao_da_comanda: {
-        Args: { _comanda_id: string }
-        Returns: Json
-      }
-      brizu_sessao_pela_equipe: {
-        Args: { _appointment_id: string }
-        Returns: Json
-      }
-      brizu_operador_da_agenda: {
-        Args: { _shop_id: string; _user_id: string }
-        Returns: boolean
-      }
-      brizu_profissional_do_atendimento: {
-        Args: { _appointment_id: string; _user_id: string }
-        Returns: boolean
-      }
-      brizu_abrir_convite_pre_cadastro: {
-        Args: { _invite_id: string }
-        Returns: Json
-      }
-      brizu_atendimentos_com_falta_desfeita: {
-        Args: { _appointment_ids: string[] }
-        Returns: string[]
-      }
-      brizu_escopo_do_ator_na_agenda: {
-        Args: { _actor_id: string; _professional_id: string; _shop_id: string }
-        Returns: string
-      }
-      brizu_historico_da_equipe: {
-        Args: {
-          _antes_de?: string
-          _antes_do_id?: string
-          _ator: string
-          _shop_id: string
-        }
-        Returns: Json
-      }
-      brizu_historico_do_atendimento: {
-        Args: { _appointment_id: string }
-        Returns: {
-          criado_em: string
-          de: string | null
-          evento: string
-          motivo: string | null
-          origem: string
-          para: string | null
-          quem: string | null
-          quem_e_cliente: boolean
-          de_profissional: string | null
-          para_profissional: string | null
-          mudou_horario: boolean
-        }[]
-      }
-      brizu_expirar_pedidos_de_midia_whatsapp: {
-        Args: Record<PropertyKey, never>
+      brizu_repetir_metas: {
+        Args: { _mes: string; _shop_id: string }
         Returns: number
       }
-      brizu_ficha_pelo_whatsapp: {
-        Args: { _shop_id: string; _telefone: string }
-        Returns: {
-          client_id: string
-          client_name: string
-          motivo: string
-          nacional: string
-        }[]
-      }
-      brizu_pode_encerrar: {
-        Args: { _shop_id: string }
-        Returns: boolean
-      }
-      brizu_plataforma_concluir_loja: {
-        Args: { _ator: string; _chave: string; _dono: string }
-        Returns: Json
-      }
-      brizu_plataforma_uso_de_ia: {
-        Args: { _mes: string }
-        Returns: {
-          audio_segundos: number
-          cached_tokens: number
-          caracteres: number
-          chamadas: number
-          completion_tokens: number
-          feature: string
-          model: string
-          perdidos: number
-          prompt_tokens: number
-          provider: string
-          sem_medida: number
-          shop_id: string
-        }[]
-      }
-      brizu_plataforma_iniciar_loja: {
-        Args: { _ator: string; _chave: string; _dados: Json }
-        Returns: Json
-      }
-      brizu_emitir_convite_de_equipe: {
-        Args: {
-          _ator: string
-          _email: string
-          _expira_em: string
-          _papel: Database["public"]["Enums"]["member_role"]
-          _professional_id: string
-          _shop_id: string
-          _token_hash: string
-        }
-        Returns: Json
-      }
-      brizu_plataforma_mudar_papeis: {
-        Args: {
-          _ator: string
-          _ator_email?: string
-          _conta: string
-          _ip?: string
-          _modo: string
-          _motivo?: string
-          _navegador?: string
-          _papeis: string[]
-        }
-        Returns: Json
-      }
-      brizu_plataforma_decidir_reivindicacao: {
-        Args: {
-          _ator: string
-          _ator_email?: string
-          _decisao: string
-          _ip?: string
-          _metodo: string
-          _motivo: string
-          _navegador?: string
-          _pedido: string
-        }
-        Returns: {
-          resultado: string
-          shop_id: string
-        }[]
-      }
-      brizu_plataforma_pedidos_de_reivindicacao: {
-        Args: { _ator: string }
-        Returns: {
-          cidade: string
-          criado_em: string
-          email: string
-          email_confirmado: boolean
-          id: string
-          mensagem: string
-          nome: string
-          pre_registration_id: string
-          ramos: string[]
-          slug: string
-          telefone: string
-          uf: string
-        }[]
-      }
-      brizu_plataforma_trocar_dona: {
-        Args: {
-          _ator: string
-          _ator_email?: string
-          _caminho: string
-          _dona_esperada: string
-          _ip?: string
-          _motivo?: string
-          _navegador?: string
-          _nova_dona: string
-          _shop_id: string
-        }
-        Returns: string
-      }
-      brizu_emitir_convite_de_posse: {
-        Args: {
-          _ator: string
-          _enviado_para?: string
-          _expira_em: string
-          _shop_id: string
-          _token_hash: string
-        }
-        Returns: undefined
-      }
-      brizu_emitir_convite_pre_cadastro: {
-        Args: {
-          _emitido_por: string
-          _expires_at: string
-          _forcar: boolean
-          _motivo: string
-          _pre_registration_id: string
-          _status_esperado: string
-          _token_hash: string
-          _versao_esperada: number
-        }
-        Returns: Json
-      }
-      brizu_gravar_evento_de_falta: {
-        Args: {
-          _appointment_id: string
-          _charge_amount: number
-          _charge_percent: number
-          _reason?: string
-          _service_value: number
-        }
-        Returns: Json
-      }
-      brizu_encerrar_adiantamento: {
-        Args: {
-          _forma?: string
-          _motivo: string
-          _profissional_id: string
-          _saldo_cents: number
-          _shop_id: string
-          _tipo: string
-          _valor_cents: number
-        }
-        Returns: Json
-      }
-      brizu_enfileirar_contatos_da_loja: {
-        Args: { p_limite?: number; p_professional: string }
-        Returns: number
-      }
-      brizu_envios_google_em_voo: {
-        Args: { p_professional: string }
-        Returns: number
-      }
-      brizu_feriados_nacionais: { Args: { _ano: number }; Returns: string[] }
-      brizu_registrar_contestacao: {
-        Args: {
-          _aberta_em: string
-          _amount_cents: number
-          _charge: string
-          _lida_em: string
-          _payment_intent: string
-          _prazo: string
-          _stripe_dispute_id: string
-          _stripe_status: string
-        }
-        Returns: {
-          loja_id: string
-          pagamento_id: string
-          situacao: string
-        }[]
-      }
-      brizu_registrar_estorno_do_painel: {
-        Args: {
-          _amount_cents: number
-          _motivo: string
-          _payment_intent: string
-          _repasse_cents: number
-          _stripe_refund_id: string
-          _stripe_status: string
-        }
-        Returns: {
-          loja_id: string
-          pagamento_id: string
-          repasse_a_refazer_cents: number
-          situacao: string
-        }[]
-      }
-      brizu_reter_pagamento_tardio: {
-        Args: { _appointment_id: string }
-        Returns: boolean
-      }
-      brizu_sinal_do_atendimento: {
-        Args: { _appointment_id: string }
-        Returns: number
-      }
-      brizu_sitemap_do_marketplace: {
-        Args: {
-          _maximo_de_lugares: number
-          _maximo_de_perfis: number
-          _slugs_reservados: string[]
-          _tipos: string[]
-        }
-        Returns: Json
-      }
-      brizu_financeiro_do_mes: {
-        Args: { _mes?: string; _shop_id: string }
-        Returns: Json
-      }
-      brizu_financeiro_lancamentos: {
-        Args: {
-          _antes_de?: string
-          _antes_do_dia?: string
-          _antes_id?: string
-          _limite?: number
-          _shop_id: string
-        }
-        Returns: Json
-      }
-      brizu_financeiro_pagamentos: {
-        Args: { _fim: string; _inicio: string; _shop_id: string }
-        Returns: Json
-      }
-      brizu_financeiro_recebimentos_kpis: {
-        Args: {
-          _ate: string
-          _hoje: string
-          _mes: string
-          _semana: string
-          _shop_id: string
-        }
-        Returns: {
-          fechada_sem_data: string | null
-          hoje_cents: number
-          mes_cents: number
-          semana_cents: number
-        }[]
-      }
-      brizu_financeiro_recebimentos_lista: {
-        Args: {
-          _cursor_aberta: string | null
-          _cursor_id: string | null
-          _desde: string
-          _limite: number
-          _shop_id: string
-        }
-        Returns: {
-          cliente: string | null
-          closed_at: string | null
-          id: string
-          opened_at: string
-          payment_method: string | null
-          status: string
-          total_cents: number
-        }[]
-      }
-      brizu_fora_do_ar: {
-        Args: { _shop_id: string }
-        Returns: {
-          motivo_da_ocultacao: string
-          motivo_da_suspensao: string
-          oculta: boolean
-          suspensa: boolean
-        }[]
-      }
-      brizu_fotos_assistente_orfas: {
-        Args: { _horas: number; _limite: number }
-        Returns: string[]
-      }
-      brizu_gravar_canal_google: {
-        Args: {
-          _canal: string
-          _canal_anterior: string
-          _conexao: string
-          _expira: string
-          _professional_id: string
-          _recurso: string
-        }
-        Returns: string
-      }
-      brizu_gravar_conexao_google: {
-        Args: {
-          p_access_enc: string
-          p_email: string
-          p_expires_at: string
-          p_nonce: string
-          p_professional: string
-          p_refresh_enc: string
-          p_scope: string
-        }
-        Returns: string
-      }
-      brizu_gravar_estado_assinatura: {
-        Args: {
-          _cycle: string
-          _esperado_status?: string
-          _esperado_vencimento?: string
-          _fim_periodo: string
-          _inicio_periodo: string
-          _origem?: string
-          _plan: string
-          _rebaixar_so_da_origem?: string
-          _shop_id: string
-          _status: string
-          _versao?: string
-        }
-        Returns: {
-          gravado: boolean
-          vencimento: string
-        }[]
-      }
-      brizu_gravar_evento_google: {
-        Args: {
-          p_appointment: string
-          p_event_id: string
-          p_professional: string
-          p_refresh_enc: string
-          p_shop: string
-        }
-        Returns: string
-      }
-      brizu_importar_contatos_pendentes: {
-        Args: { p_varredura_completa?: boolean }
-        Returns: number
-      }
-      brizu_indicar_salao: {
-        Args: {
-          _cidade_nome: string
-          _cidade_slug: string
-          _consentimento: boolean
-          _contato: string | null
-          _nome_do_salao: string
-          _uf: string | null
-        }
-        Returns: string
-      }
-      brizu_iniciar_envio_google: {
-        Args: { p_professional: string; p_refresh_enc: string }
-        Returns: string
-      }
-      brizu_iniciar_releitura_google: {
-        Args: { _professional_id: string; _segundos: number }
-        Returns: string
-      }
-      brizu_inicio_do_dia_da_loja: {
-        Args: { _shop_id: string }
-        Returns: string
-      }
-      brizu_liberar_meio: {
-        Args: { _dono: string; _shop_id: string }
-        Returns: undefined
-      }
-      brizu_liberar_renovacao_google: {
-        Args: {
-          _espera_s: number
-          _professional_id: string
-          _reler_pendente: boolean
-          _reserva: string
-        }
-        Returns: undefined
-      }
-      brizu_liberar_reserva_vencida: {
-        Args: { p_appointment_id: string }
-        Returns: string
-      }
-      brizu_manter_releitura_google: {
-        Args: { _id: string; _professional_id: string; _segundos: number }
-        Returns: boolean
-      }
-      brizu_marcados_sob_bloqueios_da_equipe: {
-        Args: { _shop_id: string }
-        Returns: {
-          bloqueio_id: string
-          marcados: number
-          na_campainha: boolean
-        }[]
-      }
-      brizu_marcar_desconectando_google: {
-        Args: { p_professional: string; p_refresh_enc: string }
-        Returns: boolean
-      }
-      brizu_movimentar_caixa: {
-        Args: {
-          _chave?: string
-          _motivo?: string
-          _session_id: string
-          _tipo: string
-          _valor_cents: number
-        }
-        Returns: Json
-      }
-      brizu_mover_atendimento: {
-        Args: {
-          _appointment_id: string
-          _confirmar_expediente?: boolean
-          _confirmar_google?: boolean
-          _inicio_visto?: string
-          _professional_id: string
-          _profissional_visto?: string
-          _starts_at: string
-          _valor?: string
-          _visto?: Json
-        }
-        Returns: Json
-      }
-      brizu_mudar_status_atendimento: {
-        Args: { _appointment_id: string; _status: string }
-        Returns: Json
-      }
-      brizu_passkey_conta_por_email: {
-        Args: { p_email: string }
-        Returns: string
-      }
-      brizu_denunciar_perfil: {
-        Args: {
-          _chave: string
-          _contato: string | null
-          _motivo: string
-          _slug: string
-          _texto: string | null
-        }
-        Returns: Json
-      }
-      brizu_aviso_do_perfil: { Args: { _shop_id: string }; Returns: Json }
-      brizu_denuncia_agir: {
-        Args: { _ato: string; _denuncia_id: string; _texto: string | null }
-        Returns: Json
-      }
-      brizu_denuncias_do_perfil: {
-        Args: {
-          _depois_em: string | null
-          _depois_id: string | null
-          _encerradas: boolean
-          _profile_id: string
-        }
-        Returns: Json
-      }
-      brizu_denuncias_listar: {
-        Args: {
-          _depois_em?: string | null
-          _depois_perfil?: string | null
-          _encerradas?: boolean
-        }
-        Returns: Json
-      }
-      brizu_perfil_esconder: {
-        Args: { _bloquear_agendamento: boolean; _denuncia_id: string; _o_que_corrigir: string }
-        Returns: Json
-      }
-      brizu_perfil_indisponivel: { Args: { _slug: string }; Returns: boolean }
-      brizu_perfil_mostrar: { Args: { _motivo: string; _profile_id: string }; Returns: Json }
-      brizu_perfis_escondidos: {
-        Args: { _depois_em?: string | null; _depois_perfil?: string | null }
-        Returns: Json
-      }
-      lgpd_denuncias_do_contato: {
-        Args: { _apagar: boolean; _contato: string }
-        Returns: Json
-      }
-      brizu_pedir_comissao: {
-        Args: { _appointment_id: string; _texto?: string }
-        Returns: Json
-      }
-      brizu_pedir_remocao_do_catalogo: {
-        Args: {
-          _consentimento: boolean
-          _contato: string | null
-          _motivo: string | null
-          _slug: string
-        }
-        Returns: Json
-      }
-      brizu_pix_cobre_hoje: { Args: { _shop_id: string }; Returns: boolean }
-      brizu_ramos_texto: { Args: { _ramos: string[] }; Returns: string }
-      brizu_prever_recorrencia: {
-        Args: { _count: number; _freq: string; _parent_id: string }
-        Returns: Json
-      }
-      brizu_reavaliar_prontidao: {
+      brizu_reservar_apagar_fora: {
         Args: { _limite?: number }
-        Returns: number
-      }
-      brizu_recurso_liberado: {
-        Args: { _feature: string; _shop_id: string }
-        Returns: boolean
-      }
-      brizu_registrar_tentativa_google: {
-        Args: { p_nonce: string; p_professional: string }
-        Returns: undefined
-      }
-      brizu_plataforma_numeros_das_lojas: {
-        Args: { _lojas: string[] }
         Returns: {
-          atendimentos: number
-          clientes: number
-          devolucoes_centavos: number
-          dona_email: string | null
-          dona_ultimo_login: string | null
-          profissionais: number
-          receitas_centavos: number
+          ambiente: string
+          client_id: string
+          conta: string
+          id: string
+          professional_id: string
+          referencia: string
+          reserva: string
           shop_id: string
+          tipo: string
         }[]
       }
-      brizu_plataforma_resumo: { Args: never; Returns: Json }
-      brizu_relatorio_da_loja: {
-        Args: { _ate: string; _de: string; _shop_id: string }
-        Returns: Json
-      }
-      brizu_remover_bloqueios_google: {
-        Args: {
-          _ids: string[]
-          _professional_id: string
-          _shop_id: string
-          _time_max: string
-          _time_min: string
-          _trava: string
-        }
+      brizu_reservar_avisos: {
+        Args: { _contas: string[]; _evento: string }
         Returns: string[]
       }
-      brizu_renovar_ativacao_pix: {
-        Args: { _dono: string; _shop_id: string }
-        Returns: boolean
+      brizu_reservar_cobrancas_a_encerrar: {
+        Args: { _limite?: number; _shop_id?: string }
+        Returns: {
+          ambiente: string
+          anterior: string
+          id: string
+          nome_da_loja: string | null
+          referencia: string
+          reserva: string
+          shop_id: string
+          tentativas: number
+          tipo: string
+        }[]
       }
-      brizu_renovar_reserva_contato: {
-        Args: { p_client: string; p_reserva: string }
-        Returns: boolean
-      }
-      brizu_renovar_trava: {
-        Args: { p_dono: string; p_nome: string; p_segundos: number }
-        Returns: boolean
+      brizu_reservar_com_prova: {
+        Args: {
+          _atendido_nome?: string
+          _auth_user_id?: string
+          _declaracao_versao?: string
+          _ends_at: string
+          _guest_email?: string
+          _guest_name: string
+          _guest_phone: string
+          _idempotency_key?: string
+          _notes?: string
+          _pedido: string
+          _professional_id: string
+          _segredo: string
+          _service_id: string
+          _shop_id: string
+          _starts_at: string
+        }
+        Returns: {
+          appointment_id: string
+          client_id: string
+          error: string
+          ok: boolean
+        }[]
       }
       brizu_reservar_contato_google: {
         Args: {
@@ -20290,6 +20531,22 @@ export type Database = {
           _valor_cents: number
         }
         Returns: boolean
+      }
+      brizu_reservar_encerramento_google: {
+        Args: { _limite?: number }
+        Returns: {
+          access_expira_em: string
+          access_token_enc: string
+          calendar_id: string
+          canal_id: string
+          canal_recurso: string
+          criado_em: string
+          id: string
+          professional_id: string
+          refresh_token_enc: string
+          reserva: string
+          so_contatos: boolean
+        }[]
       }
       brizu_reservar_estorno: {
         Args: {
@@ -20323,6 +20580,14 @@ export type Database = {
           reserva: string
         }[]
       }
+      brizu_resgates_da_plataforma: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      brizu_resgates_para_mim: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       brizu_resolver_pedido_de_remocao: {
         Args: {
           _ator: string
@@ -20332,29 +20597,324 @@ export type Database = {
         }
         Returns: string
       }
+      brizu_responder_aparelho: {
+        Args: { _aparelho: string; _fui_eu: boolean }
+        Returns: string
+      }
+      brizu_responder_pedido_de_comissao: {
+        Args: { _centavos?: number; _pedido_id: number; _resposta: string }
+        Returns: Json
+      }
+      brizu_resposta_a_conferir: {
+        Args: { _conversation_id: string; _shop_id: string; _telefone: string }
+        Returns: boolean
+      }
+      brizu_resposta_automatica: {
+        Args: { _external_id: string; _shop_id: string }
+        Returns: boolean
+      }
+      brizu_resposta_automatica_vale: {
+        Args: { _message_id: string; _shop_id: string }
+        Returns: boolean
+      }
+      brizu_reter_pagamento_tardio: {
+        Args: { _appointment_id: string }
+        Returns: boolean
+      }
+      brizu_retirar_pedido_de_comissao: {
+        Args: { _pedido_id: number }
+        Returns: boolean
+      }
+      brizu_retirar_questionamento: {
+        Args: { _questionamento_id: number }
+        Returns: boolean
+      }
+      brizu_retorno_automatico: { Args: { _shop_id: string }; Returns: Json }
+      brizu_retorno_do_atendimento: {
+        Args: { _appointment_id: string }
+        Returns: Json
+      }
+      brizu_retornos_a_enviar: { Args: { _limite: number }; Returns: Json }
+      brizu_revogar_convite_de_posse: {
+        Args: { _shop_id: string }
+        Returns: number
+      }
+      brizu_revogar_override: {
+        Args: {
+          _ambientes: string[]
+          _assinatura: string
+          _ciclo: string
+          _motivo: string
+          _override_id: string
+          _plano: string
+          _por: string
+          _preco: string
+          _situacao: string
+        }
+        Returns: Json
+      }
+      brizu_saida_do_segundo_fator: {
+        Args: { _user_id: string }
+        Returns: Json
+      }
+      brizu_saidas_da_equipe: { Args: { _shop_id: string }; Returns: Json }
+      brizu_sair_da_equipe: { Args: { _shop_id: string }; Returns: undefined }
+      brizu_sair_da_fila: { Args: { _id: string }; Returns: boolean }
+      brizu_sair_das_ofertas: {
+        Args: { _shop_id: string; _telefone: string }
+        Returns: Json
+      }
+      brizu_sair_pelo_link: { Args: { _token: string }; Returns: boolean }
+      brizu_saldo_negativo_da_loja: {
+        Args: { _shop_id: string }
+        Returns: {
+          leitura_falhou: boolean
+          lido_em: string | null
+          negativo_cents: number
+        }[]
+      }
+      brizu_saldos_a_ler: {
+        Args: { _limite: number }
+        Returns: {
+          conta: string
+          loja_id: string
+        }[]
+      }
+      brizu_salvar_ficha: {
+        Args: {
+          _aniversario?: string
+          _email?: string
+          _ficha_id: string
+          _nome: string
+          _observacao?: string
+          _versao: string
+        }
+        Returns: string
+      }
+      brizu_saude_da_fila_da_sofia: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      brizu_segundo_fator_da_conta: {
+        Args: { _user_id: string }
+        Returns: string
+      }
+      brizu_segundo_fator_pendente: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      brizu_segurar_conversas_contestadas: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      brizu_sem_comissao_da_loja: { Args: { _shop_id: string }; Returns: Json }
+      brizu_sem_comissao_minhas: { Args: { _shop_id: string }; Returns: Json }
+      brizu_servico_do_clube_na_comanda: {
+        Args: { _comanda_id: string; _shop_id: string }
+        Returns: string
+      }
+      brizu_servico_na_nota_gravar: {
+        Args: {
+          _codigo: string | null
+          _quem: string
+          _service_id: string
+          _shop_id: string
+          _texto: string | null
+        }
+        Returns: string
+      }
+      brizu_servicos_sem_quem_fez: { Args: { _shop_id: string }; Returns: Json }
+      brizu_sessao_da_comanda: { Args: { _comanda_id: string }; Returns: Json }
+      brizu_sessao_da_conferencia: {
+        Args: { _sessao: string }
+        Returns: undefined
+      }
+      brizu_sessao_em_recuperacao: {
+        Args: { _user_id: string }
+        Returns: string | null
+      }
+      brizu_sessao_pela_equipe: {
+        Args: { _appointment_id: string }
+        Returns: Json
+      }
+      brizu_sessao_por_chave: {
+        Args: { _sessao: string; _user_id: string }
+        Returns: boolean
+      }
+      brizu_sessao_ve: {
+        Args: { _client: string; _em: string }
+        Returns: boolean
+      }
+      brizu_sessao_ve_desde: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      brizu_sessao_viva: { Args: Record<PropertyKey, never>; Returns: boolean }
+      brizu_sinal_do_atendimento: {
+        Args: { _appointment_id: string }
+        Returns: number
+      }
+      brizu_sitemap_do_marketplace: {
+        Args: {
+          _maximo_de_lugares: number
+          _maximo_de_perfis: number
+          _slugs_reservados: string[]
+          _tipos: string[]
+        }
+        Returns: Json
+      }
+      brizu_situacao_apagar_fora: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          com_falha: number
+          esperando: number
+          google_ligada: boolean
+          na_fila: number
+          sem_acesso: number
+          stripe_ligada: boolean
+        }[]
+      }
+      brizu_situacao_da_prova: {
+        Args: { _pedido: string; _segredo: string; _shop_id?: string }
+        Returns: string
+      }
+      brizu_situacao_do_numero: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      brizu_situacao_do_teste_gratis: {
+        Args: { _shop_id: string }
+        Returns: string | null
+      }
+      brizu_situacao_encerramento_google: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          guardadas: number
+          ligada: boolean
+          pendentes: number
+          presas: number
+          sem_acesso: number
+        }[]
+      }
+      brizu_slug_cidade: { Args: { _cidade: string }; Returns: string }
+      brizu_sms_da_troca: {
+        Args: { _numero: string; _usuario: string }
+        Returns: string
+      }
+      brizu_sofia_cancelar_confirmacao_acao: {
+        Args: {
+          _nonce: string
+          _shop_id: string
+          _thread_id: string
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      brizu_sofia_cancelar_confirmacao_envio: {
+        Args: {
+          _nonce: string
+          _shop_id: string
+          _thread_id: string
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      brizu_sofia_confirmacao_para_equipe: {
+        Args: { p_id: string; p_lock_token: string }
+        Returns: boolean
+      }
+      brizu_sofia_consumir_confirmacao_acao: {
+        Args: {
+          _nonce: string
+          _shop_id: string
+          _thread_id: string
+          _user_id: string
+        }
+        Returns: {
+          acao: string
+          contexto: string
+          motivo: string
+          ok: boolean
+          pedido: Json
+          resultado: Json
+        }[]
+      }
+      brizu_sofia_consumir_confirmacao_envio: {
+        Args: {
+          _nonce: string
+          _shop_id: string
+          _thread_id: string
+          _user_id: string
+        }
+        Returns: {
+          conteudo_hash: string
+          destino: string
+          motivo: string
+          ok: boolean
+          substituto: string
+          substituto_vence_em: string
+          texto: string
+        }[]
+      }
+      brizu_sofia_contexto_da_acao_valido: {
+        Args: {
+          _contexto: string
+          _shop_id: string
+          _thread_id: string
+          _user_id: string
+        }
+        Returns: boolean
+      }
       brizu_sofia_devolvido: {
         Args: { _desde: string; _shop_id: string }
         Returns: number
       }
-      brizu_revogar_convite_de_posse: { Args: { _shop_id: string }; Returns: number }
-      brizu_sofia_receita_atendimentos: {
-        Args: { _desde: string; _shop_id: string }
+      brizu_sofia_emitir_confirmacao_acao: {
+        Args: {
+          _acao: string
+          _contexto: string
+          _pedido: Json
+          _shop_id: string
+          _thread_id: string
+          _user_id: string
+        }
         Returns: {
-          concluidos: number
-          receita: number
+          nonce: string
+          pedido_hash: string
+          vence_em: string
         }[]
       }
-      brizu_soltar_ativacao_pix: {
-        Args: { _dono: string; _shop_id: string }
-        Returns: undefined
+      brizu_sofia_emitir_confirmacao_envio: {
+        Args: {
+          _destino: string
+          _shop_id: string
+          _substitui_nonce?: string
+          _texto: string
+          _thread_id: string
+          _user_id: string
+        }
+        Returns: {
+          conteudo_hash: string
+          destino: string
+          nonce: string
+          vence_em: string
+        }[]
       }
-      brizu_soltar_reserva_sem_cobranca: {
-        Args: { _appointment_id: string; _client_id: string; _shop_id: string }
+      brizu_sofia_hash_conteudo_envio: {
+        Args: { _destino: string; _texto: string }
         Returns: string
       }
-      brizu_soltar_trava: {
-        Args: { p_dono: string; p_nome: string }
-        Returns: undefined
+      brizu_sofia_hash_pedido_acao: {
+        Args: { _acao: string; _pedido: Json }
+        Returns: string
+      }
+      brizu_sofia_liberar_envio: {
+        Args: { p_id: string; p_lock_token: string }
+        Returns: boolean
+      }
+      brizu_sofia_pode_enviar_whatsapp: {
+        Args: { _shop_id: string; _thread_id: string; _user_id: string }
+        Returns: boolean
       }
       brizu_sofia_proposta_agir: {
         Args: {
@@ -20391,10 +20951,152 @@ export type Database = {
         Args: { _externos: string[]; _proposta_id: string }
         Returns: boolean
       }
-      brizu_telefone_da_vitrine: { Args: { _shop_id: string }; Returns: string | null }
+      brizu_sofia_proposta_reservar: {
+        Args: {
+          _conversation_id: string
+          _execucao: string
+          _mensagem_id: string
+          _notes: string
+          _pessoa: string
+          _posicao: number
+          _shop_id: string
+        }
+        Returns: {
+          atendidos: Json
+          erro: string
+          ok: boolean
+          pacote_consumido: boolean
+          pacote_erro: string
+          profissional_id: string
+          reserva_id: string
+          sessoes_restantes: number
+          situacao: string
+          status_reserva: string
+        }[]
+      }
+      brizu_sofia_receita_atendimentos: {
+        Args: { _desde: string; _shop_id: string }
+        Returns: {
+          concluidos: number
+          receita: number
+        }[]
+      }
+      brizu_sofia_registrar_acao: {
+        Args: { p_confirmacao?: string; p_id: string; p_lock_token: string }
+        Returns: boolean
+      }
+      brizu_sofia_registrar_resultado_acao: {
+        Args: {
+          _nonce: string
+          _resultado: Json
+          _shop_id: string
+          _thread_id: string
+          _user_id: string
+        }
+        Returns: boolean
+      }
+      brizu_sofia_reservar_envio: {
+        Args: {
+          p_em_andamento_s: number
+          p_id: string
+          p_lock_token: string
+          p_mensagem_id: string
+        }
+        Returns: string
+      }
+      brizu_sofia_resposta_no_prazo: {
+        Args: { p_id: string; p_lock_token: string; p_modo?: string }
+        Returns: boolean
+      }
+      brizu_soltar_ativacao_pix: {
+        Args: { _dono: string; _shop_id: string }
+        Returns: undefined
+      }
+      brizu_soltar_reserva_sem_cobranca: {
+        Args: { _appointment_id: string; _client_id: string; _shop_id: string }
+        Returns: string
+      }
+      brizu_soltar_trava: {
+        Args: { p_dono: string; p_nome: string }
+        Returns: undefined
+      }
+      brizu_suporte_abrir: {
+        Args: {
+          _ator: string
+          _ip: string | null
+          _motivo: string
+          _navegador: string | null
+          _shop_id: string
+        }
+        Returns: string
+      }
+      brizu_suporte_consultou_cobranca: {
+        Args: {
+          _ator: string
+          _ip: string | null
+          _navegador: string | null
+          _shop_id: string
+        }
+        Returns: undefined
+      }
+      brizu_suporte_da_conta: {
+        Args: { _quem: string }
+        Returns: {
+          aberta: boolean
+          criada_em: string
+          encerrada_em: string | null
+          id: string
+          loja: string | null
+          motivo: string
+          na_minha_conta: boolean
+          vale_ate: string
+        }[]
+      }
+      brizu_suporte_encerrar: {
+        Args: { _id: string; _pelo_suporte?: boolean; _quem: string }
+        Returns: boolean
+      }
+      brizu_suporte_ficha: {
+        Args: { _ator: string; _shop_id: string }
+        Returns: Json
+      }
+      brizu_suporte_ligar: {
+        Args: { _id: string; _sessao: string }
+        Returns: string
+      }
+      brizu_suporte_preparar: {
+        Args: {
+          _ator: string
+          _ator_sessao: string
+          _ip?: string
+          _loja: string | null
+          _motivo: string
+          _navegador?: string
+          _usuario: string
+        }
+        Returns: Json
+      }
+      brizu_suporte_situacao: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          loja: string | null
+          loja_id: string | null
+          vale_ate: string
+        }[]
+      }
+      brizu_tarefas_do_resgate: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      brizu_telefone_da_vitrine: { Args: { _shop_id: string }; Returns: string | null}
       brizu_tentar_trava: {
         Args: { p_nome: string; p_segundos: number }
         Returns: string | null
+      }
+      brizu_tentativa_do_fator: {
+        Args: { _acao: string; _ip: string; _sessao: string; _user_id: string }
+        Returns: string
       }
       brizu_terminar_envio_google: {
         Args: { p_id: string }
@@ -20404,10 +21106,22 @@ export type Database = {
         Args: { _id: string; _ok: boolean; _professional_id: string }
         Returns: boolean
       }
+      brizu_termos_da_loja: { Args: { _shop_id: string }; Returns: Json }
+      brizu_termos_situacao: { Args: { _pagina?: number }; Returns: Json }
+      brizu_tirar_comissao_devolvida: {
+        Args: {
+          _comissao_id: string
+          _motivo: string
+          _situacao: string
+          _valor_cents: number
+        }
+        Returns: Json
+      }
       brizu_tirar_do_ar: {
         Args: { _medida: string; _motivo: string; _shop_id: string }
         Returns: string
       }
+      brizu_titular_da_ficha: { Args: { _client: string }; Returns: Json }
       brizu_tomar_ativacao_pix: {
         Args: { _dono: string; _shop_id: string }
         Returns: boolean
@@ -20416,13 +21130,9 @@ export type Database = {
         Args: { _dono: string; _id: string; _rodada: number }
         Returns: boolean
       }
-      brizu_falta_parada_ha: {
-        Args: { _event_id: string; _segundos: number }
-        Returns: boolean
-      }
-      brizu_gerencia_da_loja: {
-        Args: { _shop_id: string; _user_id: string }
-        Returns: boolean
+      brizu_trocar_fuso_da_loja: {
+        Args: { _fuso: string; _shop_id: string; _versao: string }
+        Returns: Json
       }
       brizu_trocar_servico: {
         Args: {
@@ -20436,6 +21146,68 @@ export type Database = {
         }
         Returns: Json
       }
+      brizu_turnos_do_caixa: { Args: { _shop_id: string }; Returns: Json }
+      brizu_usar_codigo_de_recuperacao: {
+        Args: { _codigo_hash: string; _sessao: string; _user_id: string }
+        Returns: number | null
+      }
+      brizu_usar_sessao_do_pacote: {
+        Args: {
+          _client_package_id: string
+          _pedido_id: string
+          _professional_id?: string
+          _service_id?: string
+        }
+        Returns: {
+          error: string
+          ja_usada: boolean
+          ok: boolean
+          sessions_left: number
+        }[]
+      }
+      brizu_uso_das_licencas: {
+        Args: { _desde: string }
+        Returns: {
+          agendamentos: number
+          excesso_ate: string | null
+          id: string
+          name: string
+          plan: string
+          plan_status: string
+          profissionais_ativos: number
+          profissionais_limite: number | null
+          suspensa_em: string | null
+        }[]
+      }
+      brizu_valor_da_falta: {
+        Args: { _charge_percent: number; _service_value: number }
+        Returns: number
+      }
+      brizu_venda_de_pacotes: { Args: { _shop_id: string }; Returns: Json }
+      brizu_venda_online_liberada: {
+        Args: { _shop_id: string }
+        Returns: boolean
+      }
+      brizu_vendas_sem_estoque: { Args: { _shop_id: string }; Returns: Json }
+      brizu_vender_pacote: {
+        Args: {
+          _client_id: string
+          _formas?: Json
+          _package_id: string
+          _payment_method: string
+          _pedido_id: string
+          _price_paid_cents?: number
+          _shop_id: string
+        }
+        Returns: {
+          caixa_ligado: boolean
+          client_package_id: string
+          erro: string
+          finance_entry_id: string
+          ja_vendido: boolean
+          ok: boolean
+        }[]
+      }
       brizu_ver_desfazer_conclusao: {
         Args: { _appointment_id: string }
         Returns: Json
@@ -20443,6 +21215,60 @@ export type Database = {
       brizu_vitrine_da_loja: {
         Args: { _profile_id?: string; _slug: string }
         Returns: Json
+      }
+      brizu_whatsapp_cancelar: {
+        Args: {
+          _appointment_id: string
+          _motivo?: string
+          _shop_id: string
+          _telefone: string
+        }
+        Returns: string
+      }
+      brizu_whatsapp_concluir_envio: {
+        Args: {
+          _external_id: string
+          _provider_message_id: string
+          _shop_id: string
+        }
+        Returns: boolean
+      }
+      brizu_whatsapp_de_quem_administra: {
+        Args: { _fone: string }
+        Returns: boolean
+      }
+      brizu_whatsapp_iniciar_envio: {
+        Args: { _external_id: string; _shop_id: string; _tentativa: number }
+        Returns: boolean
+      }
+      brizu_whatsapp_liberar_envio: {
+        Args: { _external_id: string; _motivo: string; _shop_id: string }
+        Returns: boolean
+      }
+      brizu_whatsapp_liberar_incerto: {
+        Args: { _external_id: string; _motivo: string; _shop_id: string }
+        Returns: boolean
+      }
+      brizu_whatsapp_marcar_incerto: {
+        Args: { _external_id: string; _motivo: string; _shop_id: string }
+        Returns: boolean
+      }
+      brizu_whatsapp_remarcar: {
+        Args: {
+          _appointment_id: string
+          _shop_id: string
+          _starts_at: string
+          _telefone: string
+        }
+        Returns: string
+      }
+      brizu_whatsapp_reservar_envio: {
+        Args: { _external_id: string; _shop_id: string }
+        Returns: {
+          provider_message_id: string
+          situacao: string
+          tentativa: number
+        }[]
       }
       caller_belongs_to_shop: { Args: { _shop_id: string }; Returns: boolean }
       caller_can_see_professional: {
@@ -20900,6 +21726,7 @@ export type Database = {
           notes: string | null
           opened_at: string
           opened_by: string | null
+          pago_online_cents: number
           payment_method: string | null
           professional_id: string | null
           shop_id: string
@@ -21173,11 +22000,7 @@ export type Database = {
         Returns: Json
       }
       evolution_compensacao_iniciar_reconciliacao: {
-        Args: {
-          _lease_seconds?: number
-          _shop_id: string
-          _token: string
-        }
+        Args: { _lease_seconds?: number; _shop_id: string; _token: string }
         Returns: Json
       }
       evolution_compensacoes_pendentes: {
@@ -21414,11 +22237,18 @@ export type Database = {
         }
         Returns: Json
       }
+      lgpd_denuncias_do_contato: {
+        Args: { _apagar: boolean; _contato: string }
+        Returns: Json
+      }
       lgpd_listar_pedidos_da_loja: {
         Args: { _ator_id: string; _shop_id: string }
         Returns: Json
       }
-      lgpd_listar_pedidos_plataforma: { Args: { _ator_id: string }; Returns: Json }
+      lgpd_listar_pedidos_plataforma: {
+        Args: { _ator_id: string }
+        Returns: Json
+      }
       lgpd_meus_pedidos: { Args: { _user_id: string }; Returns: Json }
       lgpd_pedir_exclusao_na_loja: {
         Args: { _client_id: string; _sessao: string; _user_id: string }
@@ -21469,7 +22299,7 @@ export type Database = {
         Returns: Json
       }
       lgpd_reservar_aviso_de_prazo: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           email: string
           fuso: string
@@ -21485,6 +22315,15 @@ export type Database = {
       liberar_foto_de_perfil: {
         Args: { _reserva: string; _user_id: string }
         Returns: undefined
+      }
+      ligar_conta_ao_profissional: {
+        Args: {
+          _ator: string
+          _professional_id: string
+          _shop_id: string
+          _user_id: string
+        }
+        Returns: Json
       }
       limpezas_de_fotos_pendentes: {
         Args: { _limite?: number; _somente?: string }
@@ -21536,6 +22375,16 @@ export type Database = {
           specialty: string
         }[]
       }
+      list_public_booking_team: {
+        Args: { _shop_id: string }
+        Returns: {
+          id: string
+          name: string
+          photo_url: string
+          service_ids: string[]
+          specialty: string
+        }[]
+      }
       list_services_admin: {
         Args: { _shop_id: string }
         Returns: {
@@ -21547,8 +22396,10 @@ export type Database = {
           duration_minutes: number
           id: string
           name: string
+          preco_tipo: string
           price: number
           public_visible: boolean
+          return_after_days: number | null
           shop_id: string
           updated_at: string
         }[]
@@ -21852,10 +22703,7 @@ export type Database = {
           ok: boolean
         }[]
       }
-      reservar_foto_de_perfil: {
-        Args: { _user_id: string }
-        Returns: string
-      }
+      reservar_foto_de_perfil: { Args: { _user_id: string }; Returns: string }
       reserve_pre_registration_slug: {
         Args: { _pre_registration_id: string }
         Returns: boolean
@@ -21872,15 +22720,6 @@ export type Database = {
           starts_at: string
         }[]
       }
-      ligar_conta_ao_profissional: {
-        Args: {
-          _ator: string
-          _professional_id: string
-          _shop_id: string
-          _user_id: string
-        }
-        Returns: Json
-      }
       revogar_acesso_do_profissional: {
         Args: {
           _ator: string
@@ -21895,7 +22734,7 @@ export type Database = {
         Returns: undefined
       }
       saude_da_troca_de_telefone: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           com_muitas_tentativas: number
           mais_antiga_horas: number
@@ -22015,6 +22854,34 @@ export type Database = {
           _title: string
         }
         Returns: string
+      }
+      sofia_reservar_por_mensagem: {
+        Args: {
+          _client_id: string
+          _ends_at: string
+          _execucao: string
+          _message_id: string
+          _notes?: string
+          _pessoa?: string
+          _price: number
+          _professional_id: string
+          _service_id: string
+          _shop_id: string
+          _so_consultar?: boolean
+          _starts_at: string
+        }
+        Returns: {
+          atendidos: Json
+          erro: string
+          ok: boolean
+          pacote_consumido: boolean
+          pacote_erro: string
+          profissional_id: string
+          reserva_id: string
+          sessoes_restantes: number
+          situacao: string
+          status_reserva: string
+        }[]
       }
       suggest_alternative_professionals: {
         Args: {

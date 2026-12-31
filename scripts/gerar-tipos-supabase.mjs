@@ -44,6 +44,10 @@ function gerar() {
   throw new Error(`o postgres-meta (${META}) não gerou os tipos`);
 }
 
+/** `Returns: { coluna: tipo ... }`: a função que devolve linhas. */
+const RETORNO_EM_LINHAS =
+  /([a-z_0-9]+):(\s*\{\s*Args:\s*(?:\{[^{}]*\}|never|Record<[^>]*>)\s*;?\s*Returns:\s*\{)([^{}]*)(\})/g;
+
 /**
  * (função, argumento) e (função.<retorno>) cujo tipo traz `| null` na seção
  * Functions do types.ts atual. Agnóstico ao formato: lê tanto a função expandida
@@ -52,14 +56,15 @@ function gerar() {
  * havia antes, perdia a curadoria `| null` de toda função colapsada — e cada
  * regeneração perdia mais, deixando o tsc vermelho em quem passava null.
  * Args/Returns gerados não têm chaves aninhadas em tipos escalares/arrays, por
- * isso [^{}] casa o conteúdo de cada bloco; retorno que começa com `{` (tabela)
- * não é escalar e não ganha `| null`.
+ * isso [^{}] casa o conteúdo de cada bloco. Retorno em linhas (`Returns: { coluna: tipo }[]`)
+ * guarda a marca por coluna: `função.<retorno>.coluna`.
  */
 export function argumentosNulos(texto) {
   const nulos = new Set();
   for (const m of texto.matchAll(/([a-z_0-9]+):\s*\{\s*Args:\s*\{([^{}]*)\}/g)) {
     const funcao = m[1];
-    for (const parte of m[2].split(/[;,]/)) {
+    // o types.ts versionado separa os argumentos só pela quebra de linha, sem ponto e vírgula
+    for (const parte of m[2].split(/[;,\n]/)) {
       const a = parte.match(/^\s*([a-z_0-9]+)\??:\s*(.+?)\s*$/);
       if (a && /\| null\b/.test(a[2])) nulos.add(`${funcao}.${a[1]}`);
     }
@@ -68,6 +73,12 @@ export function argumentosNulos(texto) {
     /([a-z_0-9]+):\s*\{\s*Args:\s*\{[^{}]*\}\s*(?:;|,)?\s*Returns:\s*([^\n{};]*)/g,
   )) {
     if (/\| null\b/.test(m[2])) nulos.add(`${m[1]}.<retorno>`);
+  }
+  for (const m of texto.matchAll(RETORNO_EM_LINHAS)) {
+    for (const parte of m[3].split(/[;,\n]/)) {
+      const c = parte.match(/^\s*([a-z_0-9]+)\??:\s*(.+?)\s*$/);
+      if (c && /\| null\b/.test(c[2])) nulos.add(`${m[1]}.<retorno>.${c[1]}`);
+    }
   }
   return nulos;
 }
@@ -79,18 +90,22 @@ export function argumentosNulos(texto) {
  */
 export function aplicarNulos(texto, nulos) {
   let aplicados = 0;
+  const marcar = (campos, chave) =>
+    campos.replace(
+      /([a-z_0-9]+)(\??):(\s*)([^;,\n]+?)(\s*)(?=[;,\n]|$)/g,
+      (seg, nome, opt, sp, tipo, tail) =>
+        nulos.has(`${chave}.${nome}`) && !/\|\s*null\b/.test(tipo)
+          ? ((aplicados += 1), `${nome}${opt}:${sp}${tipo} | null${tail}`)
+          : seg,
+    );
   let out = texto.replace(
     /([a-z_0-9]+):(\s*\{\s*Args:\s*\{)([^{}]*)(\})/g,
-    (todo, funcao, abre, args, fecha) => {
-      const novo = args.replace(
-        /([a-z_0-9]+)(\??):(\s*)([^;,\n]+?)(\s*)(?=[;,\n]|$)/g,
-        (seg, nome, opt, sp, tipo, tail) =>
-          nulos.has(`${funcao}.${nome}`) && !/\|\s*null\b/.test(tipo)
-            ? ((aplicados += 1), `${nome}${opt}:${sp}${tipo} | null${tail}`)
-            : seg,
-      );
-      return `${funcao}:${abre}${novo}${fecha}`;
-    },
+    (todo, funcao, abre, args, fecha) => `${funcao}:${abre}${marcar(args, funcao)}${fecha}`,
+  );
+  out = out.replace(
+    RETORNO_EM_LINHAS,
+    (todo, funcao, abre, colunas, fecha) =>
+      `${funcao}:${abre}${marcar(colunas, `${funcao}.<retorno>`)}${fecha}`,
   );
   out = out.replace(
     /([a-z_0-9]+):(\s*\{\s*Args:\s*\{[^{}]*\}\s*(?:;|,)?\s*Returns:\s*)([^\n{};]*)/g,
