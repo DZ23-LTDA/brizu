@@ -64,7 +64,7 @@ describe("formulário de denúncia", () => {
     fireEvent.change(screen.getByLabelText(/O que aconteceu/), { target: { value: "  foto  " } });
     fireEvent.click(botao());
     await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Recebemos"));
-    expect(document.activeElement).toBe(screen.getByRole("status"));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("status")));
     expect(enviar).toHaveBeenCalledWith({
       data: {
         slug: "barbearia-do-ze",
