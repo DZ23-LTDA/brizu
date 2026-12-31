@@ -237,7 +237,7 @@ export function CarrosselDaHome({ children }: { children?: ReactNode }) {
               aria-label={`Ir para o destaque ${i + 1}`}
               aria-current={i === atual}
               onClick={() => ir(i)}
-              className="grid h-11 w-9 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-ink"
+              className="grid h-11 w-11 place-items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold-ink"
             >
               <span
                 aria-hidden="true"
