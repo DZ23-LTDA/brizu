@@ -23,6 +23,22 @@ DECLARE
   ini timestamptz := (dia::text || ' 00:00 America/Sao_Paulo')::timestamptz;
   fim timestamptz := ((dia + 1)::text || ' 00:00 America/Sao_Paulo')::timestamptz;
   marca text := 'feriado_nacional:' || dia::text;
+  -- um dia garantidamente comum (não feriado nacional) perto do feriado.
+  -- dia+1 pode ser feriado quando há feriados consecutivos (ex.: Carnaval
+  -- segunda/terça), então pegamos o primeiro dia não-feriado em dia+1..dia+20.
+  comum date := (
+    SELECT g::date
+    FROM generate_series(dia + 1, dia + 20, interval '1 day') AS g
+    WHERE NOT EXISTS (
+      SELECT 1
+      FROM generate_series(extract(year FROM dia)::int, extract(year FROM dia)::int + 1) AS y,
+           LATERAL public.brizu_feriados_nacionais(y) AS h
+      WHERE h = g::date
+    )
+    ORDER BY g
+    LIMIT 1);
+  ini_comum timestamptz := (comum::text || ' 00:00 America/Sao_Paulo')::timestamptz;
+  fim_comum timestamptz := ((comum + 1)::text || ' 00:00 America/Sao_Paulo')::timestamptz;
   itens jsonb;
   n integer;
 BEGIN
@@ -75,8 +91,8 @@ BEGIN
   -- dia comum (não feriado) no futuro, com intervalo certo: recusado
   BEGIN
     PERFORM public.brizu_definir_feriados_fechados(loja, true, jsonb_build_array(
-      jsonb_build_object('reason', 'feriado_nacional:' || (dia + 1)::text, 'title', 'Dia comum',
-        'starts_at', ini + interval '1 day', 'ends_at', fim + interval '1 day')));
+      jsonb_build_object('reason', 'feriado_nacional:' || comum::text, 'title', 'Dia comum',
+        'starts_at', ini_comum, 'ends_at', fim_comum)));
     RAISE EXCEPTION 'dia comum foi aceito como feriado';
   EXCEPTION WHEN invalid_parameter_value THEN NULL;
   END;
