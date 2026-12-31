@@ -12,7 +12,7 @@ const LINK_BARRA =
 
 export function PublicFooter() {
   return (
-    <footer className="bg-marinho text-white border-t border-white/5 pt-16 pb-8 relative overflow-hidden">
+    <footer className="bg-marinho text-white border-t border-white/5 pt-16 pb-28 sm:pb-36 relative overflow-hidden">
       {/* Background Noise Effect Sutil */}
       <div className="absolute inset-0 bg-noise pointer-events-none opacity-[0.05]" />
 
