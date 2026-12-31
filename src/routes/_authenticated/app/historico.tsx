@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { precoDoAtendimento } from "@/lib/agenda/valor-do-servico";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, RotateCcw, Star } from "lucide-react";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -25,6 +25,8 @@ import {
   useAgendamentosComRecibo,
   useAgendamentosComSessao,
 } from "@/hooks/use-agendamentos-com-recibo";
+import { PuxarParaAtualizar } from "@/components/app/puxar-para-atualizar";
+import { useAtualizacaoSilenciosa } from "@/hooks/use-atualizacao-silenciosa";
 import { BotaoDaSessao } from "@/components/comandas/comprovante-de-sessao";
 import { lerMinhaSessao } from "@/lib/cliente/recibo";
 import { useAgendamentosComComprovante } from "@/hooks/use-agendamentos-com-comprovante";
@@ -82,21 +84,32 @@ function History() {
   const [tentativa, setTentativa] = useState(0);
   const [semNomeDaLoja, setSemNomeDaLoja] = useState(false);
   const { notas, falhou: faltouUmaParte, tentar } = useMinhasNotas(user?.id);
+  const { atualizar, emAndamento, terminar } = useAtualizacaoSilenciosa(() =>
+    setTentativa((t) => t + 1),
+  );
+  const listaDe = useRef<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
     (async () => {
-      setLoading(true);
-      setErro(false);
-      setSemNomeDaLoja(false);
+      // pedido pela pessoa com a lista já na tela: ela fica, mesmo se a leitura falhar
+      const quieto = emAndamento() && listaDe.current === user.id;
+      if (!quieto) {
+        setLoading(true);
+        setErro(false);
+        setSemNomeDaLoja(false);
+      }
       // Falha de leitura vira aviso, nunca "Sem histórico ainda".
       const falhou = () => {
-        if (!cancelled) {
+        if (cancelled) return;
+        if (!quieto) {
+          listaDe.current = null;
           setRows([]);
           setErro(true);
-          setLoading(false);
         }
+        setLoading(false);
+        terminar(false);
       };
       try {
         const { ids, erro: erroClientes } = await idsDeClienteDoUsuario(user.id);
@@ -155,7 +168,10 @@ function History() {
                   : null,
             })),
           );
+          setErro(false);
           setLoading(false);
+          listaDe.current = user.id;
+          terminar(true);
         }
       } catch {
         // rejeição (rede, cancelamento): mesmo aviso, com tentar de novo
@@ -165,11 +181,10 @@ function History() {
     return () => {
       cancelled = true;
     };
-  }, [user, tentativa]);
+  }, [user, tentativa, emAndamento, terminar]);
 
   return (
-    <div className="space-y-4">
-      <h1 className="titulo-tela">Histórico</h1>
+    <PuxarParaAtualizar titulo={<h1 className="titulo-tela">Histórico</h1>} aoAtualizar={atualizar}>
       {loading ? (
         <div className="flex justify-center p-8">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
@@ -226,6 +241,6 @@ function History() {
       )}
       {!loading && !erro && faltouUmaParte && <FaltouUmaParte onTentar={tentar} />}
       {!loading && !erro && <OutrasNotas notas={notas} mostrados={rows.map((r) => r.id)} />}
-    </div>
+    </PuxarParaAtualizar>
   );
 }

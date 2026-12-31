@@ -1,4 +1,5 @@
 import { AvisoAoCliente } from "@/components/comunicados/aviso-ao-cliente";
+import { vibrar } from "@/lib/infra/vibrar";
 import { registrarHorarioMarcado } from "@/lib/infra/convite-instalar";
 import { buscarEstadoDiasFechados } from "@/lib/agenda/expediente/dias-fechados.functions";
 import {
@@ -1612,6 +1613,7 @@ function BookingWizard() {
               );
               setNovoDepoisDaReserva(false);
               registrarHorarioMarcado();
+              vibrar();
               setConfirmation(c);
             }}
             onHorarioOcupado={(dados) =>

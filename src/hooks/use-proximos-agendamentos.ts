@@ -3,9 +3,10 @@
  * que marcou para outra pessoa. Usado no início do app e antes de excluir a
  * conta. Falha de leitura é `erro`, nunca lista vazia.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useAtualizacaoSilenciosa } from "@/hooks/use-atualizacao-silenciosa";
 import { useAppointmentsRealtime } from "@/hooks/use-appointments-realtime";
 import {
   filtroDeAgendamentosDoUsuario,
@@ -42,23 +43,33 @@ export function useProximosAgendamentos() {
   const [semEndereco, setSemEndereco] = useState(false);
   const [tick, setTick] = useState(0);
   const recarregar = () => setTick((t) => t + 1);
+  const { atualizar, emAndamento, terminar } = useAtualizacaoSilenciosa(recarregar);
+  // de quem é a lista que está na tela
+  const listaDe = useRef<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
     (async () => {
-      setLoading(true);
-      setErro(false);
-      setSemNomeDaLoja(false);
-      setSemEndereco(false);
+      // pedido pela pessoa com a lista já na tela: ela fica, mesmo se a leitura falhar
+      const quieto = emAndamento() && listaDe.current === user.id;
+      if (!quieto) {
+        setLoading(true);
+        setErro(false);
+        setSemNomeDaLoja(false);
+        setSemEndereco(false);
+      }
       // Falha de leitura vira aviso, nunca "Você não tem agendamentos futuros":
       // a lista vazia faria o cliente achar que o horário dele sumiu.
       const falhou = () => {
-        if (!cancelled) {
+        if (cancelled) return;
+        if (!quieto) {
+          listaDe.current = null;
           setRows([]);
           setErro(true);
-          setLoading(false);
         }
+        setLoading(false);
+        terminar(false);
       };
       try {
         const { ids, erro: erroClientes } = await idsDeClienteDoUsuario(user.id);
@@ -101,7 +112,10 @@ export function useProximosAgendamentos() {
               contato: contatos.get(l.shop_id) ?? null,
             })),
           );
+          setErro(false);
           setLoading(false);
+          listaDe.current = user.id;
+          terminar(true);
         }
       } catch {
         // rejeição (rede, cancelamento): mesmo aviso, com tentar de novo
@@ -111,10 +125,10 @@ export function useProximosAgendamentos() {
     return () => {
       cancelled = true;
     };
-  }, [user, tick]);
+  }, [user, tick, emAndamento, terminar]);
 
   // Realtime: refletir mudanças do lock global (qualquer canal) na visão do cliente
   useAppointmentsRealtime({ enabled: !!user }, recarregar);
 
-  return { rows, loading, erro, semNomeDaLoja, semEndereco, recarregar };
+  return { rows, loading, erro, semNomeDaLoja, semEndereco, recarregar, atualizar };
 }

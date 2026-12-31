@@ -25,6 +25,7 @@ import { encerrado } from "@/lib/estados-agendamento";
 import { diaNaLoja, hojeNaLoja } from "@/lib/shop-clock";
 import { useCallback, useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
+import { vibrar } from "@/lib/infra/vibrar";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -226,6 +227,7 @@ function CancelDialog({
       toast.error(traduzir(row?.error ?? error?.message));
       return;
     }
+    vibrar();
     toast.success(
       row.error === "already_canceled"
         ? "Este agendamento já estava cancelado."
@@ -370,6 +372,7 @@ function RemarcarDialog({
       if (row?.error === "slot_taken") void carregar();
       return;
     }
+    vibrar();
     toast.success("Agendamento remarcado.");
     onOpenChange(false);
     onChanged();

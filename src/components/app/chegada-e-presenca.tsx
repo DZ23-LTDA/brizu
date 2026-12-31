@@ -15,6 +15,7 @@ import { AvisarAtraso } from "@/components/horario/avisar-atraso";
 import { ComoChegarECalendario } from "@/components/horario/como-chegar-e-calendario";
 import { Button } from "@/components/ui/button";
 import type { ContatoParaChegar } from "@/lib/cliente/contatos-das-lojas";
+import { vibrar } from "@/lib/infra/vibrar";
 import { confirmarMinhaPresenca } from "@/lib/cliente/confirmar-presenca.functions";
 import { compromissoDaConta, type HorarioDoCliente } from "@/lib/cliente/compromisso-da-conta";
 import { fusoDaLojaParaCliente } from "@/lib/cliente/fuso-da-loja";
@@ -44,8 +45,10 @@ export function ChegadaEPresenca({
     setErro(null);
     try {
       const r = await confirmarMinhaPresenca({ data: { appointmentId: horario.id } });
-      if (r.ok) setConfirmouAqui(true);
-      else setErro(r.motivo);
+      if (r.ok) {
+        vibrar();
+        setConfirmouAqui(true);
+      } else setErro(r.motivo);
     } catch {
       setErro("falha");
     } finally {

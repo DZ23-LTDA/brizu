@@ -1,6 +1,6 @@
 import { precoDoAtendimento } from "@/lib/agenda/valor-do-servico";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
@@ -14,6 +14,7 @@ import {
   SemEnderecoDaLoja,
   SemNomeDaLoja,
 } from "@/components/app/avisos-de-leitura";
+import { PuxarParaAtualizar } from "@/components/app/puxar-para-atualizar";
 import { MinhasEsperas } from "@/components/app/minhas-esperas";
 import { ChegadaEPresenca } from "@/components/app/chegada-e-presenca";
 import { DadosDoAgendamento } from "@/components/app/dados-do-agendamento";
@@ -26,7 +27,10 @@ export const Route = createFileRoute("/_authenticated/app/")({
 });
 
 function AppHome() {
-  const { rows, loading, erro, semNomeDaLoja, semEndereco, recarregar } = useProximosAgendamentos();
+  const { rows, loading, erro, semNomeDaLoja, semEndereco, recarregar, atualizar } =
+    useProximosAgendamentos();
+  // a lista de espera tem leitura própria: remontar é o que a lê de novo
+  const [versao, setVersao] = useState(0);
   const comComprovante = useAgendamentosComComprovante(rows.map((r) => r.id));
   // depois de cancelar ou remarcar, a lista recarrega e o botão que abriu o diálogo
   // some: o foco vai ao título, em vez de cair no <body>
@@ -39,10 +43,18 @@ function AppHome() {
   }, [loading]);
 
   return (
-    <div className="space-y-4">
-      <h1 ref={titulo} tabIndex={-1} className="titulo-tela outline-none">
-        Próximos agendamentos
-      </h1>
+    <PuxarParaAtualizar
+      titulo={
+        <h1 ref={titulo} tabIndex={-1} className="titulo-tela outline-none">
+          Próximos agendamentos
+        </h1>
+      }
+      aoAtualizar={async () => {
+        const ok = await atualizar();
+        if (ok) setVersao((v) => v + 1);
+        return ok;
+      }}
+    >
       <ConviteChaveDeAcesso />
       {loading ? (
         <div className="flex justify-center p-8">
@@ -96,10 +108,10 @@ function AppHome() {
         </div>
       )}
 
-      <MinhasEsperas />
+      <MinhasEsperas key={versao} />
 
       <ConviteParaCriarBarbearia />
-    </div>
+    </PuxarParaAtualizar>
   );
 }
 
