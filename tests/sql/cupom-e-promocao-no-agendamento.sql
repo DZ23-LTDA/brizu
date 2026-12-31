@@ -238,5 +238,17 @@ SELECT pg_temp.igual('J: a redenção anterior (SW30) do ap6 fica intacta',
 SELECT pg_temp.igual('J: SW30 segue com 1 uso (a recusa não devolveu)',
   (SELECT used_count::text FROM public.coupons WHERE id = pg_temp.id('sw30')), '1');
 
+-- K) atendimento cancelado libera o cupom resgatado no agendamento (gatilho): o ap3 tinha FIX5 (seção C, used 1).
+-- Cancelar devolve o uso e apaga a redenção — um horário que não aconteceu não pode queimar um cupom limitado.
+SELECT pg_temp.igual('K: ap3 tinha 1 redenção de agendamento antes do cancelamento',
+  (SELECT count(*)::text FROM public.coupon_redemptions WHERE appointment_id = pg_temp.id('ap3') AND comanda_id IS NULL), '1');
+SELECT pg_temp.igual('K: FIX5 estava usado 1 antes do cancelamento',
+  (SELECT used_count::text FROM public.coupons WHERE id = pg_temp.id('fix5')), '1');
+UPDATE public.appointments SET status = 'canceled' WHERE id = pg_temp.id('ap3');
+SELECT pg_temp.igual('K: cancelar apagou a redenção de agendamento do ap3',
+  (SELECT count(*)::text FROM public.coupon_redemptions WHERE appointment_id = pg_temp.id('ap3') AND comanda_id IS NULL), '0');
+SELECT pg_temp.igual('K: FIX5 teve o uso devolvido (volta a 0)',
+  (SELECT used_count::text FROM public.coupons WHERE id = pg_temp.id('fix5')), '0');
+
 SELECT 'PROVA 3625/3626 OK' AS resultado;
 ROLLBACK;

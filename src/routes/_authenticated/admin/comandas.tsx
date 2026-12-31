@@ -1092,7 +1092,9 @@ function ComandaDetail({
           )}
           {!coberta && couponCode.trim().length > 0 && (
             <p className="text-xs text-muted-foreground">
-              O desconto do cupom é calculado no servidor ao fechar a comanda.
+              O desconto do cupom é calculado no servidor ao fechar a comanda. A comissão do serviço
+              que veio do agendamento já foi gerada na conclusão e não é reduzida por este cupom;
+              para o desconto entrar na comissão, use o cupom no agendamento.
             </p>
           )}
 

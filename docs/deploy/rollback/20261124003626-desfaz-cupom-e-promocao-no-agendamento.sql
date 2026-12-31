@@ -54,8 +54,9 @@ SELECT pg_temp.trocar('public.dz23_redeem_coupon(uuid, text, integer, uuid, uuid
 $de$DECLARE c public.coupons%ROWTYPE; v_disc integer; v_id uuid; v_embed integer := 0;$de$,
 $para$DECLARE c public.coupons%ROWTYPE; v_disc integer; v_id uuid;$para$);
 
+DROP TRIGGER IF EXISTS brizu_libera_cupom_do_agendamento ON public.appointments;
+DROP FUNCTION IF EXISTS private.brizu_libera_cupom_do_agendamento();
 DROP FUNCTION IF EXISTS public.brizu_resgatar_cupom_no_agendamento(uuid, text);
-DROP FUNCTION IF EXISTS private.brizu_cupom_desconto_preview(uuid, text, integer);
 DROP FUNCTION IF EXISTS private.brizu_aplicar_promocao(uuid);
 
 DROP INDEX IF EXISTS public.coupon_redemptions_coupon_appointment_key;

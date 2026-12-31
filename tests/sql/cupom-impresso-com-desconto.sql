@@ -43,11 +43,12 @@ BEGIN
   INSERT INTO public.clients (id, shop_id, name, phone, user_id) VALUES (pg_temp.id('c'), pg_temp.id('loja'), 'Cliente', '61900003609', pg_temp.id('cliente'));
   INSERT INTO public.services (id, shop_id, name, price, duration_minutes, commission_pct)
   VALUES (pg_temp.id('corte'), pg_temp.id('loja'), 'Corte', 100, 30, 40);
-  -- atendimento com desconto de promoção embutido (preço líquido R$80, cheio R$100)
-  INSERT INTO public.appointments (id, shop_id, professional_id, client_id, service_id, starts_at, ends_at, status, price, preco_cheio_cents, desconto_cents)
+  -- atendimento SEM desconto de agendamento: o desconto de R$20 é da COMANDA (manual/cupom no fechamento), para
+  -- o cruzamento ficar coerente — cupom impresso, livro e comissão todos sobre o MESMO desconto de comanda.
+  INSERT INTO public.appointments (id, shop_id, professional_id, client_id, service_id, starts_at, ends_at, status, price)
   VALUES (pg_temp.id('ap'), pg_temp.id('loja'), pg_temp.id('p:ana'), pg_temp.id('c'), pg_temp.id('corte'),
-          now() - interval '1 hour', now() - interval '30 min', 'completed', 80, 10000, 2000);
-  -- comanda JÁ FECHADA com o desconto de R$20 (total líquido R$80)
+          now() - interval '1 hour', now() - interval '30 min', 'completed', 100);
+  -- comanda JÁ FECHADA com o desconto de R$20 (item cheio R$100, desconto da comanda R$20, total líquido R$80)
   INSERT INTO public.comandas (id, shop_id, appointment_id, status, total_cents, discount_cents, closed_at)
   VALUES (pg_temp.id('k'), pg_temp.id('loja'), pg_temp.id('ap'), 'closed', 8000, 2000, now());
   -- item do serviço, incluído pela equipe (ganha comissão no fechamento); valor cheio R$100
@@ -79,5 +80,69 @@ SELECT pg_temp.igual('I+F: desconto impresso (2000) = cheio do item (10000) - l�
      - (private.brizu_cupom_dados(pg_temp.id('k')) #>> '{comanda,total_cents}')::int)::text,
   (private.brizu_cupom_dados(pg_temp.id('k')) #>> '{comanda,discount_cents}'));
 
-SELECT 'PROVA 3609x (cupom impresso + fechamento + comissão com desconto) OK' AS resultado;
+-- L) o LIVRO/contador (brizu_exportar_para_o_contador) mostra o MESMO desconto, cheio e recebido da comanda,
+-- e bate com o cupom impresso. Inclusive depois de um ESTORNO: a linha de receita mantém cheio/desconto; a
+-- linha da devolução sai com desconto 0 (estorno não carrega desconto) e não conta em dobro.
+CREATE FUNCTION pg_temp.como(_uid uuid, _sql text) RETURNS jsonb LANGUAGE plpgsql AS $f$
+DECLARE v jsonb;
+BEGIN
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', _uid, 'role', 'authenticated',
+      'amr', json_build_array(json_build_object('method', 'password', 'timestamp', extract(epoch FROM clock_timestamp())::bigint)))::text, true);
+  SET SESSION AUTHORIZATION authenticator; SET LOCAL ROLE authenticated;
+  BEGIN EXECUTE _sql INTO v; EXCEPTION WHEN OTHERS THEN v := jsonb_build_object('erro', SQLERRM); END;
+  RESET ROLE; RESET SESSION AUTHORIZATION; PERFORM set_config('request.jwt.claims', '', true);
+  RETURN v;
+END $f$;
+
+DO $$
+DECLARE v_receita uuid; v_hoje date := (now() AT TIME ZONE 'America/Sao_Paulo')::date;
+BEGIN
+  SET LOCAL session_replication_role = replica;
+  -- uma receita pelo valor RECEBIDO (líquido 8000) da comanda k, vinculada ao atendimento
+  INSERT INTO public.finance_entries (id, shop_id, kind, amount_cents, entry_date, payment_method, appointment_id, comanda_id)
+  VALUES (gen_random_uuid(), pg_temp.id('loja'), 'income', 8000, v_hoje, 'pix', pg_temp.id('ap'), pg_temp.id('k'))
+  RETURNING id INTO v_receita;
+  INSERT INTO ids (nome, id) VALUES ('receita', v_receita);
+  SET LOCAL session_replication_role = origin;
+END $$;
+
+DO $$
+DECLARE v_res jsonb; v_l jsonb; v_hoje date := (now() AT TIME ZONE 'America/Sao_Paulo')::date;
+BEGIN
+  v_res := pg_temp.como(pg_temp.id('dona'), format('SELECT public.brizu_exportar_para_o_contador(%L, %L, %L)', pg_temp.id('loja'), v_hoje, v_hoje));
+  IF v_res ? 'erro' THEN RAISE EXCEPTION 'L: a dona devia exportar: %', v_res; END IF;
+  SELECT x INTO v_l FROM jsonb_array_elements(v_res -> 'lancamentos') x WHERE (x ->> 'centavos')::int = 8000 AND x ->> 'tipo' = 'receita';
+  -- o livro bate com o cupom impresso: recebido 8000, desconto 2000, cheio 10000
+  IF (v_l ->> 'desconto')::int <> 2000 OR (v_l ->> 'cheio')::int <> 10000 THEN
+    RAISE EXCEPTION 'L: livro não bate com o cupom impresso: %', v_l;
+  END IF;
+  IF (v_l ->> 'desconto')::int <> (private.brizu_cupom_dados(pg_temp.id('k')) #>> '{comanda,discount_cents}')::int THEN
+    RAISE EXCEPTION 'L: desconto do livro != desconto do cupom impresso';
+  END IF;
+END $$;
+
+-- estorno: devolve a receita. A linha da devolução sai com desconto 0; a receita mantém o seu desconto.
+DO $$
+DECLARE v_res jsonb; v_l jsonb; v_hoje date := (now() AT TIME ZONE 'America/Sao_Paulo')::date;
+BEGIN
+  SET LOCAL session_replication_role = replica;
+  -- devolução: despesa positiva que aponta para a receita (como no fluxo real); não é receita negativa
+  INSERT INTO public.finance_entries (shop_id, kind, amount_cents, entry_date, payment_method, external_ref, devolve_receita_id)
+  VALUES (pg_temp.id('loja'), 'expense', 8000, v_hoje, 'pix', 'estorno:' || gen_random_uuid(), pg_temp.id('receita'));
+  SET LOCAL session_replication_role = origin;
+
+  v_res := pg_temp.como(pg_temp.id('dona'), format('SELECT public.brizu_exportar_para_o_contador(%L, %L, %L)', pg_temp.id('loja'), v_hoje, v_hoje));
+  IF v_res ? 'erro' THEN RAISE EXCEPTION 'L-estorno: a dona devia exportar: %', v_res; END IF;
+  -- a devolução sai com desconto 0 e cheio = o próprio valor (estorno não carrega desconto)
+  SELECT x INTO v_l FROM jsonb_array_elements(v_res -> 'lancamentos') x WHERE x ->> 'tipo' = 'devolucao' AND (x ->> 'centavos')::int = 8000;
+  IF v_l IS NULL OR (v_l ->> 'desconto')::int <> 0 OR (v_l ->> 'cheio')::int <> 8000 THEN
+    RAISE EXCEPTION 'L-estorno: a devolução não deveria carregar desconto: %', v_l;
+  END IF;
+  -- a receita original segue com o seu desconto (2000), sem dobrar
+  SELECT x INTO v_l FROM jsonb_array_elements(v_res -> 'lancamentos') x WHERE (x ->> 'centavos')::int = 8000 AND x ->> 'tipo' = 'receita';
+  IF (v_l ->> 'desconto')::int <> 2000 THEN RAISE EXCEPTION 'L-estorno: a receita mudou de desconto: %', v_l; END IF;
+END $$;
+
+SELECT 'PROVA 3609x (cupom impresso + fechamento + comissão + livro/contador + estorno) OK' AS resultado;
 ROLLBACK;

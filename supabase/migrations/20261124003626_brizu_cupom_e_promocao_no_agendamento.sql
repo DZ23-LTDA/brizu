@@ -51,10 +51,13 @@ COMMENT ON COLUMN public.appointments.preco_cheio_cents IS
 COMMENT ON COLUMN public.appointments.desconto_cents IS
   'Desconto de cupom/promoção dado no agendamento (centavos). price = cheio - desconto. Sai só da receita da loja.';
 
--- 2) idempotência do resgate por atendimento (espelha a de comanda). Dois resgates do mesmo cupom no mesmo
--- atendimento não passam.
+-- 2) idempotência do resgate NO AGENDAMENTO por atendimento. Dois resgates do mesmo cupom no mesmo atendimento
+-- não passam. Parcial em comanda_id IS NULL: cobre SÓ a redenção de agendamento — a do FECHAMENTO
+-- (dz23_redeem_coupon, comanda_id NOT NULL, que também grava appointment_id) tem o índice próprio
+-- coupon_redemptions_coupon_comanda_key e NÃO pode colidir com esta (senão a venda abortaria quando o mesmo
+-- cupom é resgatado no agendamento e reaplicado no fechamento sobre itens a mais).
 CREATE UNIQUE INDEX IF NOT EXISTS coupon_redemptions_coupon_appointment_key
-  ON public.coupon_redemptions (coupon_id, appointment_id) WHERE appointment_id IS NOT NULL;
+  ON public.coupon_redemptions (coupon_id, appointment_id) WHERE comanda_id IS NULL AND appointment_id IS NOT NULL;
 
 -- 3) aplica a promoção da loja a um atendimento ainda não cobrado. Idempotente (só se desconto_cents = 0).
 -- Devolve o desconto aplicado (0 se nenhuma vale). Promoção não consome nada.
@@ -90,29 +93,6 @@ $$;
 COMMENT ON FUNCTION private.brizu_aplicar_promocao(uuid) IS
   'Aplica a promoção da loja a um atendimento cobrável sem desconto ainda. Embute no preço líquido. Idempotente.';
 REVOKE ALL ON FUNCTION private.brizu_aplicar_promocao(uuid) FROM PUBLIC, anon, authenticated, service_role;
-
--- 4) prévia do cupom SEM consumir (valida e calcula o desconto). Para a RPC decidir sem gastar o resgate.
-CREATE FUNCTION private.brizu_cupom_desconto_preview(_shop_id uuid, _code text, _subtotal_cents integer)
-    RETURNS TABLE(ok boolean, discount_cents integer, reason text)
-    LANGUAGE plpgsql STABLE SECURITY DEFINER
-    SET search_path TO 'pg_catalog'
-    AS $$
-DECLARE c public.coupons%ROWTYPE;
-BEGIN
-  SELECT * INTO c FROM public.coupons
-   WHERE shop_id = _shop_id AND upper(btrim(code)) = upper(btrim(_code));
-  IF NOT FOUND THEN RETURN QUERY SELECT false, 0, 'nao_encontrado'; RETURN; END IF;
-  IF NOT coalesce(c.active, false) THEN RETURN QUERY SELECT false, 0, 'inativo'; RETURN; END IF;
-  IF c.expires_at IS NOT NULL AND c.expires_at <= now() THEN RETURN QUERY SELECT false, 0, 'expirado'; RETURN; END IF;
-  IF c.max_uses IS NOT NULL AND coalesce(c.used_count, 0) >= c.max_uses THEN
-    RETURN QUERY SELECT false, 0, 'limite_atingido'; RETURN;
-  END IF;
-  RETURN QUERY SELECT true, public.dz23_coupon_discount(c.kind, c.value, greatest(_subtotal_cents, 0)), NULL::text;
-END;
-$$;
-COMMENT ON FUNCTION private.brizu_cupom_desconto_preview(uuid, text, integer) IS
-  'Valida o cupom e calcula o desconto SEM consumir. Para decidir cupom x promoção antes de resgatar.';
-REVOKE ALL ON FUNCTION private.brizu_cupom_desconto_preview(uuid, text, integer) FROM PUBLIC, anon, authenticated, service_role;
 
 -- 5) o cliente dono (ou a equipe) resgata o cupom no agendamento. Consome inline (o redeem de comanda
 -- barraria o cliente no is_shop_member). Não acumula com a promoção: só vale se bate o desconto atual.
@@ -150,7 +130,7 @@ BEGIN
   -- não por aqui. Sem isto, (1) a comanda já copiou appointments.price para os itens e um resgate mudaria
   -- só o atendimento — a comanda fecharia no valor antigo; e (2) a troca de cupom abaixo mexeria na redenção
   -- gravada pelo fechamento (que também tem appointment_id). O resgate no agendamento é só ANTES da comanda.
-  IF EXISTS (SELECT 1 FROM public.comandas k WHERE k.appointment_id = _appointment_id) THEN
+  IF EXISTS (SELECT 1 FROM public.comandas k WHERE k.appointment_id = _appointment_id AND k.status <> 'canceled') THEN
     RETURN QUERY SELECT false, coalesce(a.desconto_cents, 0), a.price, 'ja_tem_comanda'; RETURN;
   END IF;
   IF coalesce(a.price, 0) <= 0 THEN
@@ -170,10 +150,12 @@ BEGIN
     RETURN QUERY SELECT false, 0, a.price, 'expirado'; RETURN;
   END IF;
 
-  -- idempotente por atendimento: já resgatado aqui devolve o mesmo, sem contar de novo
+  -- idempotente por atendimento: já resgatado AQUI (no agendamento, comanda_id IS NULL) devolve o mesmo, sem
+  -- contar de novo. O escopo comanda_id IS NULL casa o da limpeza/troca e o do índice parcial: uma redenção
+  -- de fechamento (comanda_id NOT NULL) nunca é confundida com a de agendamento.
   SELECT r.id INTO v_id
     FROM public.coupon_redemptions r
-   WHERE r.coupon_id = c.id AND r.appointment_id = _appointment_id
+   WHERE r.coupon_id = c.id AND r.appointment_id = _appointment_id AND r.comanda_id IS NULL
    LIMIT 1;
   IF v_id IS NOT NULL THEN
     RETURN QUERY SELECT true, coalesce(a.desconto_cents, 0), a.price, 'ja_resgatado_neste_agendamento'; RETURN;
@@ -218,6 +200,32 @@ COMMENT ON FUNCTION public.brizu_resgatar_cupom_no_agendamento(uuid, text) IS
   'Resgata um cupom no agendamento (cliente dono ou equipe). Embute no preço líquido. Não acumula com promoção (vale o maior). Idempotente por atendimento.';
 REVOKE ALL ON FUNCTION public.brizu_resgatar_cupom_no_agendamento(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.brizu_resgatar_cupom_no_agendamento(uuid, text) TO authenticated;
+
+-- 5b) atendimento cancelado ou no_show libera o cupom resgatado NO AGENDAMENTO (comanda_id IS NULL): devolve o uso
+-- e apaga a redenção, para um cupom limitado não ficar queimado por um horário que não aconteceu (senão dava para
+-- drenar o limite resgatando e cancelando em sequência). Não mexe no price do atendimento (cancelado não cobra; o
+-- price fica como estava, como em qualquer cancelamento). A redenção do FECHAMENTO (comanda_id NOT NULL) não é
+-- tocada — o cancelamento da comanda cuida do cupom dela.
+CREATE FUNCTION private.brizu_libera_cupom_do_agendamento() RETURNS trigger
+    LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
+BEGIN
+  UPDATE public.coupons co
+     SET used_count = greatest(coalesce(co.used_count, 0) - 1, 0), updated_at = now()
+   WHERE co.id IN (SELECT r.coupon_id FROM public.coupon_redemptions r
+                    WHERE r.appointment_id = NEW.id AND r.comanda_id IS NULL);
+  DELETE FROM public.coupon_redemptions
+   WHERE appointment_id = NEW.id AND comanda_id IS NULL;
+  RETURN NEW;
+END;
+$$;
+COMMENT ON FUNCTION private.brizu_libera_cupom_do_agendamento() IS
+  'Gatilho: atendimento cancelado/no_show devolve o uso e apaga a redenção do cupom resgatado no agendamento.';
+REVOKE ALL ON FUNCTION private.brizu_libera_cupom_do_agendamento() FROM PUBLIC, anon, authenticated, service_role;
+CREATE TRIGGER brizu_libera_cupom_do_agendamento
+  AFTER UPDATE OF status ON public.appointments
+  FOR EACH ROW
+  WHEN (OLD.status IS DISTINCT FROM NEW.status AND NEW.status IN ('canceled', 'no_show'))
+  EXECUTE FUNCTION private.brizu_libera_cupom_do_agendamento();
 
 -- 6) vale o maior no fechamento (NÃO acumula): o cupom aplica só o EXCEDENTE sobre o desconto já embutido no
 -- atendimento desta comanda (promoção OU cupom do agendamento, em appointments.desconto_cents). Cupom menor ou
