@@ -123,6 +123,7 @@ function Andamento({
   atual,
   vagas,
   fuso,
+  naVitrine,
 }: {
   atual: NonNullable<Dados["atual"]>;
   vagas: number;
