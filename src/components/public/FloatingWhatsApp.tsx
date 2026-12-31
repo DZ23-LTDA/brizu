@@ -21,6 +21,9 @@ const SAIDA_DO_BALAO_MS = 200;
 const TELA_COM_ESPACO = "(min-width: 640px)";
 const ID_DO_CARTAO = "cartao-da-sofia";
 const ID_DO_TITULO = "cartao-da-sofia-titulo";
+/** O que a pessoa alcança com o Tab. */
+const CONTROLE_DO_TECLADO =
+  'a[href], button, input, select, textarea, summary, [tabindex]:not([tabindex="-1"])';
 const FOCO_VISIVEL =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
@@ -147,7 +150,8 @@ function BotaoDeSuporte() {
     setEscondida(false);
   };
 
-  // Esc e o toque fora fecham o cartão, como em qualquer aviso que não prende a pessoa
+  // Esc, o toque fora e o foco que sai fecham o cartão: aviso que não prende a pessoa e não fica
+  // por cima do que ela alcançou pelo teclado (WCAG 2.4.11)
   useEffect(() => {
     if (!aberto) return;
     const aoTeclar = (e: KeyboardEvent) => {
@@ -157,11 +161,16 @@ function BotaoDeSuporte() {
     const aoApontar = (e: PointerEvent) => {
       if (e.target instanceof Node && !raiz.current?.contains(e.target)) fecharNaHora();
     };
+    const aoFocar = (e: FocusEvent) => {
+      if (e.target instanceof Node && !raiz.current?.contains(e.target)) fecharNaHora();
+    };
     window.addEventListener("keydown", aoTeclar);
     document.addEventListener("pointerdown", aoApontar);
+    document.addEventListener("focusin", aoFocar);
     return () => {
       window.removeEventListener("keydown", aoTeclar);
       document.removeEventListener("pointerdown", aoApontar);
+      document.removeEventListener("focusin", aoFocar);
     };
   }, [aberto, fecharNaHora]);
 
@@ -171,6 +180,10 @@ function BotaoDeSuporte() {
       setIsVisible(true);
       convite = setTimeout(() => {
         if (pessoaDecidiu.current || !window.matchMedia?.(TELA_COM_ESPACO).matches) return;
+        // com o foco num controle da página, o cartão se abriria por cima de quem está no teclado
+        const comFoco = document.activeElement;
+        // (o título focado pela própria tela, com tabindex -1, não conta)
+        if (comFoco?.matches(CONTROLE_DO_TECLADO) && !raiz.current?.contains(comFoco)) return;
         guardarNaSessao(CHAVE_CONVITE, true);
         setAberto(true);
       }, 2000);
@@ -269,7 +282,8 @@ function BotaoDeSuporte() {
               type="button"
               onClick={fecharBalao}
               className={cn(
-                "absolute -top-2 -right-2 h-6 w-6 rounded-full bg-surface border border-border flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-gold",
+                "absolute -top-2 -right-2 h-6 w-6 rounded-full bg-surface border border-border flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors",
+                FOCO_VISIVEL,
                 // 24 px de propósito; em tela de toque a área que recebe o toque é de 44 px
                 ALVO_TOQUE,
               )}

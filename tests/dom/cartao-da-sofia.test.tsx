@@ -537,3 +537,51 @@ describe("onde a mascote não aparece", () => {
     expect(screen.queryByRole("complementary")).toBeNull();
   });
 });
+
+describe("o cartão não cobre quem navega pelo teclado (WCAG 2.4.11)", () => {
+  const linkDaPagina = () => {
+    const a = document.createElement("a");
+    a.href = "/termos";
+    document.body.append(a);
+    return a;
+  };
+
+  it("o foco que sai para a página fecha o cartão e fica onde a pessoa o levou", () => {
+    montar();
+    abrir();
+    const link = linkDaPagina();
+    act(() => link.focus());
+    expect(cartao()).toBeNull();
+    expect(document.activeElement).toBe(link);
+    link.remove();
+  });
+
+  it("o foco dentro da Sofia não fecha o cartão", () => {
+    montar();
+    abrir();
+    act(() => whatsapp().focus());
+    expect(cartao()).not.toBeNull();
+  });
+
+  it("o convite automático não abre sobre quem já está com o foco na página", () => {
+    telaLarga = true;
+    const link = linkDaPagina();
+    montar();
+    link.focus();
+    passar(2000);
+    expect(cartao()).toBeNull();
+    link.remove();
+  });
+
+  it("o título focado pela própria tela não segura o convite", () => {
+    telaLarga = true;
+    const titulo = document.createElement("h1");
+    titulo.tabIndex = -1;
+    document.body.append(titulo);
+    montar();
+    titulo.focus();
+    passar(2000);
+    expect(cartao()).not.toBeNull();
+    titulo.remove();
+  });
+});
