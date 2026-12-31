@@ -4,19 +4,20 @@ import { RESPOSTA } from "@/lib/atendimento/finalidade-do-envio";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { textoDaSaida } from "@/lib/atendimento/pedido-de-sair";
 import { sendText } from "@/lib/atendimento/whatsapp-hub.server";
+import { comTentativas } from "@/lib/infra/com-tentativas";
 import { logger } from "@/lib/infra/logger";
 
 export type Saida = { resultado: "registrado" | "ja_fora" | "sem_ficha"; loja: string };
 
 /**
- * Grava a recusa no banco. Lança quando não gravou: quem chama decide se pede a
- * reentrega ou se deixa a mensagem seguir para a equipe, sem dizer que saiu.
+ * Grava a recusa no banco, insistindo numa falha passageira (repetir não grava
+ * em dobro). Lança quando não gravou: quem chama decide se pede a reentrega ou se
+ * deixa a mensagem seguir para a equipe, sem dizer que saiu.
  */
 export async function registrarSaida(shopId: string, phone: string): Promise<Saida> {
-  const { data, error } = await supabaseAdmin.rpc("brizu_sair_das_ofertas", {
-    _shop_id: shopId,
-    _telefone: phone,
-  });
+  const { data, error } = await comTentativas(() =>
+    supabaseAdmin.rpc("brizu_sair_das_ofertas", { _shop_id: shopId, _telefone: phone }),
+  );
   if (error) throw new Error(`sair_nao_registrado: ${error.message}`);
   return data as unknown as Saida;
 }
@@ -50,16 +51,18 @@ export async function responderSaida(entrada: {
   } catch (e) {
     logger.warn("[sair] a confirmação não saiu", { shopId, erro: (e as Error).message });
   }
-  const { error: semRegistro } = await supabaseAdmin.from("whatsapp_messages").upsert(
-    {
-      conversation_id: conversationId,
-      shop_id: shopId,
-      direction: "outbound",
-      body,
-      status,
-      external_id: externalId ?? `sair:${entrada.mensagemId}`,
-    },
-    { onConflict: "shop_id, external_id" },
+  const { error: semRegistro } = await comTentativas(() =>
+    supabaseAdmin.from("whatsapp_messages").upsert(
+      {
+        conversation_id: conversationId,
+        shop_id: shopId,
+        direction: "outbound",
+        body,
+        status,
+        external_id: externalId ?? `sair:${entrada.mensagemId}`,
+      },
+      { onConflict: "shop_id, external_id" },
+    ),
   );
   const { error: semRastro } = await supabaseAdmin.from("whatsapp_message_logs").insert({
     shop_id: shopId,

@@ -8,6 +8,7 @@ import {
 } from "@/lib/atendimento/prova-do-numero.server";
 import type { Saida } from "@/lib/atendimento/sair-das-ofertas.server";
 import { citadasDoEvento } from "@/lib/atendimento/citadas-do-evento";
+import { comTentativas } from "@/lib/infra/com-tentativas";
 import { logger } from "@/lib/infra/logger";
 import { perguntaSeERobo } from "@/lib/sofia/sofia-apresentacao";
 import { lerCorpoAte } from "@/lib/infra/corpo-limitado";
@@ -156,23 +157,19 @@ async function notifyHumanHandoff(
 
   if ((existing ?? []).length > 0) return;
 
-  await admin
-    .from("platform_notifications")
-    .insert({
-      kind: "whatsapp.human_handoff",
-      severity: "warning",
-      title: "Cliente pediu atendente humano",
-      // sem nome, telefone nem prévia: a cópia sobreviveria à anonimização (R64-C); a conversa é a fonte
-      message: "Um cliente pediu para falar com um atendente no WhatsApp.",
-      source_shop_id: params.shopId,
-      metadata: { conversation_id: params.conversationId },
-    })
-    .then(
-      () => {},
-      (error) => {
-        logger.error("[evolution-webhook] falha ao criar notificação de atendente", error);
-      },
-    );
+  const { error: semAviso } = await admin.from("platform_notifications").insert({
+    kind: "whatsapp.human_handoff",
+    severity: "warning",
+    title: "Cliente pediu atendente humano",
+    // sem nome, telefone nem prévia: a cópia sobreviveria à anonimização (R64-C); a conversa é a fonte
+    message: "Um cliente pediu para falar com um atendente no WhatsApp.",
+    source_shop_id: params.shopId,
+    metadata: { conversation_id: params.conversationId },
+  });
+  // cópia para a plataforma: o pedido já está na conversa
+  if (semAviso) {
+    logger.error("[evolution-webhook] falha ao criar notificação de atendente", semAviso);
+  }
 
   await admin
     .from("whatsapp_message_logs")
@@ -188,6 +185,80 @@ async function notifyHumanHandoff(
       () => {},
       () => {},
     );
+}
+
+/** A mensagem já foi guardada por uma entrega anterior? Sem resposta do banco, reenviar. */
+async function jaGuardada(admin: AdminClient, shopId: string, externalId: string) {
+  const { data, error } = await admin
+    .from("whatsapp_messages")
+    .select("id")
+    .eq("shop_id", shopId)
+    .eq("external_id", externalId)
+    .maybeSingle();
+  if (error) throw new Error("mensagem_guardada_nao_conferida");
+  return !!data;
+}
+
+/**
+ * Pedido de atendente, marcado ANTES de a mensagem ser guardada: se não gravar,
+ * a entrega é recusada e o reenvio chega como mensagem nova, com tudo por fazer.
+ */
+async function marcarPedidoDeAtendente(admin: AdminClient, shopId: string, conversaId: string) {
+  const { error } = await comTentativas(() =>
+    admin
+      .from("whatsapp_conversations")
+      .update({
+        human_requested: true,
+        human_requested_at: new Date().toISOString(),
+        ai_paused_until: new Date(Date.now() + 120 * 60_000).toISOString(),
+        priority: "alto",
+        pipeline_status: "waiting_customer",
+      })
+      .eq("shop_id", shopId)
+      .eq("id", conversaId),
+  );
+  if (error) {
+    logger.error("[evolution-webhook] pedido de atendente não gravado", error);
+    throw new Error("pedido_de_atendente_nao_gravado");
+  }
+}
+
+/**
+ * O SAIR não foi gravado: a conversa vai para a equipe com o que fazer, para o
+ * pedido não depender só do reenvio. Se isto também falhar, o reenvio tenta tudo.
+ */
+async function chamarEquipePeloSair(admin: AdminClient, shopId: string, conversaId: string) {
+  const AVISO =
+    "O cliente pediu para sair das ofertas e houve falha ao registrar. Confira na ficha se elas estão desligadas.";
+  const { data, error } = await admin
+    .from("whatsapp_conversations")
+    .update({ human_requested: true })
+    .eq("shop_id", shopId)
+    .eq("id", conversaId)
+    .select("human_requested_at, aviso_para_equipe, aviso_para_equipe_em")
+    .single();
+  if (error || !data) {
+    logger.error("[evolution-webhook] SAIR: a equipe não foi chamada", error);
+    return;
+  }
+  // o aviso vale enquanto não for anterior ao pedido de atendente
+  const desde = data.human_requested_at ?? new Date().toISOString();
+  const anterior =
+    data.aviso_para_equipe &&
+    data.aviso_para_equipe_em &&
+    Date.parse(data.aviso_para_equipe_em) >= Date.parse(desde)
+      ? data.aviso_para_equipe
+      : null;
+  if (anterior?.includes(AVISO)) return;
+  const { error: semAviso } = await admin
+    .from("whatsapp_conversations")
+    .update({
+      aviso_para_equipe: anterior ? `${anterior} ${AVISO}` : AVISO,
+      aviso_para_equipe_em: desde,
+    })
+    .eq("shop_id", shopId)
+    .eq("id", conversaId);
+  if (semAviso) logger.error("[evolution-webhook] SAIR: aviso à equipe não gravado", semAviso);
 }
 
 /** "duvida": mais de um horário à espera da resposta; o banco já chamou a equipe (3411) */
@@ -407,6 +478,7 @@ async function processMessagesUpsert(
           payload: {},
         });
         if (semRastro) logger.warn("[evolution-webhook] falha do SAIR não anotada", { shopId });
+        await chamarEquipePeloSair(admin, shopId, conv.id);
       }
     }
     const handoffRequested =
@@ -445,6 +517,10 @@ async function processMessagesUpsert(
     // reentrega já vem como "ja_confirmado" e não teria outra chance. O banco diz
     // "confirmado" a quem gravou a presença (nunca duas vezes para a mesma).
     const aviso = presenca ? await enviarAvisoDePresenca(shopId, phone, presenca) : null;
+    // só para mensagem nova: reentrega não reabre o que a equipe já resolveu
+    if (handoffRequested && externalId && !(await jaGuardada(admin, shopId, externalId))) {
+      await marcarPedidoDeAtendente(admin, shopId, conv.id);
+    }
     const { data: persisted, error: persistError } = await callAdminRpc<
       Array<{
         message_id: string;
@@ -510,20 +586,6 @@ async function processMessagesUpsert(
     // polling nem deixar o cliente sem resposta quando a IA é pausada.
     if (handoffRequested && !duplicateMsg) {
       const confirmation = CHAMANDO_ATENDENTE;
-      await admin
-        .from("whatsapp_conversations")
-        .update({
-          human_requested: true,
-          human_requested_at: new Date().toISOString(),
-          ai_paused_until: new Date(Date.now() + 120 * 60_000).toISOString(),
-          priority: "alto",
-          pipeline_status: "waiting_customer",
-        })
-        .eq("id", conv.id)
-        .then(
-          () => {},
-          (error) => logger.error("[evolution-webhook] falha ao marcar handoff", error),
-        );
       // sem o WhatsApp no plano ninguém consegue responder por aqui: prometer atendente seria falso
       const plano = await admin.rpc("brizu_recurso_liberado", {
         _shop_id: shopId,
@@ -539,7 +601,7 @@ async function processMessagesUpsert(
         const sent = await sendTextForShop(shopId, phone, confirmation, {
           finalidade: RESPOSTA,
         });
-        await admin.from("whatsapp_messages").insert({
+        const { error: semRegistro } = await admin.from("whatsapp_messages").insert({
           conversation_id: conv.id,
           shop_id: shopId,
           direction: "outbound",
@@ -547,6 +609,9 @@ async function processMessagesUpsert(
           status: sent.sent ? "sent" : "failed",
           external_id: sent.externalId ?? null,
         });
+        if (semRegistro) {
+          logger.warn("[evolution-webhook] confirmação de atendente não anotada", { shopId });
+        }
         await notifyHumanHandoff(admin, { shopId, conversationId: conv.id });
       } catch (e) {
         logger.error("[evolution-webhook] handoff humano falhou", e);
@@ -563,15 +628,19 @@ async function processContactsUpsert(admin: AdminClient, shopId: string, payload
   const list: Array<{ id?: string; pushName?: string }> = Array.isArray(payload)
     ? (payload as Array<{ id?: string; pushName?: string }>)
     : [];
+  let semGravar = false;
   for (const c of list) {
     const phone = extractPhoneFromJid(c.id);
     if (!phone || !c.pushName) continue;
-    await admin
+    const { error } = await admin
       .from("whatsapp_conversations")
       .update({ contact_name: c.pushName })
       .eq("shop_id", shopId)
       .eq("phone", phone);
+    if (error) semGravar = true;
   }
+  // depois do lote inteiro, para não segurar os outros contatos
+  if (semGravar) throw new Error("contatos_nao_gravados");
 }
 
 async function processConnectionUpdate(shopId: string, payload: unknown) {
@@ -664,6 +733,7 @@ async function processMessagesUpdate(admin: AdminClient, shopId: string, payload
       ? [payload as EvolutionMessageStatusUpdate]
       : [];
 
+  let semGravar = false;
   for (const item of list) {
     // Evolution v2 sends status updates as data.keyId/messageId, while older
     // payloads used data.key.id. Accept both forms, but never fall back to an
@@ -694,13 +764,17 @@ async function processMessagesUpdate(admin: AdminClient, shopId: string, payload
     if (delivered_at) patch.delivered_at = delivered_at;
     if (read_at) patch.read_at = read_at;
 
-    const { data: updated } = await admin
+    const { data: updated, error } = await admin
       .from("whatsapp_messages")
       .update(patch)
       .eq("shop_id", shopId)
       .eq("external_id", externalId)
       .select("id, conversation_id")
       .maybeSingle();
+    if (error) {
+      semGravar = true;
+      continue;
+    }
 
     await admin.from("whatsapp_message_logs").insert({
       shop_id: shopId,
@@ -713,6 +787,7 @@ async function processMessagesUpdate(admin: AdminClient, shopId: string, payload
       payload: { raw, mapped: status },
     });
   }
+  if (semGravar) throw new Error("situacao_das_mensagens_nao_gravada");
 }
 
 /*
@@ -743,22 +818,25 @@ export const Route = createFileRoute("/api/public/evolution-webhook/$instanceId"
           const payload = (raw ? (JSON.parse(raw) as EvolutionEvent) : {}) as EvolutionEvent;
           const admin = await getAdmin();
 
-          const { data: shop } = await admin
+          // falha do banco nunca vira 401: a Evolution não reenvia o que foi recusado
+          const { data: shop, error: semLoja } = await admin
             .from("shops")
             .select("id")
             .eq("whatsapp_instance_name", instanceId)
             .maybeSingle();
+          if (semLoja) throw new Error("loja_do_webhook_nao_lida");
           const { instanciaDaLoja } = await import("@/lib/atendimento/instancia-da-loja.server");
           if (!shop || !instanciaDaLoja(shop.id, instanceId)) {
             logger.warn("[evolution-webhook] instância não autorizada");
             return new Response("Unauthorized", { status: 401 });
           }
 
-          const { data: shopSecret } = await admin
+          const { data: shopSecret, error: semSegredo } = await admin
             .from("shop_secrets")
             .select("evolution_webhook_secret")
             .eq("shop_id", (shop as { id: string }).id)
             .maybeSingle();
+          if (semSegredo) throw new Error("segredo_do_webhook_nao_lido");
 
           // SECURITY: só o segredo POR LOJA é aceito — nada de cair no api key
           // global da Evolution, que quebraria o isolamento entre lojas.

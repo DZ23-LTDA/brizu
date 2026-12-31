@@ -476,6 +476,7 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     ["vencido (20261124003395): chama a equipe e não promete atendente ao cliente", false, 0],
   ])("quero falar com atendente, com o plano %s", async (_caso, comPlano, respostas) => {
     planoComWhatsApp = comPlano;
+    mensagemGravada = null; // mensagem nova: ainda não está guardada
     await receber("quero falar com um atendente");
     expect(rpcCalls.map((c) => c.name)).toContain("persist_whatsapp_message_with_sofia_outbox");
     // sem a chave, nem a Sofia nem a regra da loja respondem (20261124003645)
