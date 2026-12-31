@@ -227,5 +227,16 @@ SELECT pg_temp.igual('I: SW30 conta 1 uso',
 SELECT pg_temp.igual('I: só o resgate de SW30 fica no ap6 (1 linha)',
   (SELECT count(*)::text FROM public.coupon_redemptions WHERE appointment_id = pg_temp.id('ap6')), '1');
 
+-- J) depois que o atendimento vira comanda, o resgate no agendamento é recusado (o cupom vai pelo fechamento):
+-- sem isto, (1) a comanda já copiou o preço e fecharia no valor antigo; (2) a troca mexeria na redenção do fechamento.
+SELECT pg_temp.igual('J: abre comanda do ap6',
+  pg_temp.api('recepcao', format('SELECT ok::text FROM public.brizu_abrir_comanda_do_atendimento(%L, %L)', pg_temp.id('loja'), pg_temp.id('ap6'))), 'true');
+SELECT pg_temp.igual('J: com comanda, o resgate no agendamento recusa (ja_tem_comanda)',
+  pg_temp.api('cliente', format('SELECT reason FROM public.brizu_resgatar_cupom_no_agendamento(%L, ''CUP20'')', pg_temp.id('ap6'))), 'ja_tem_comanda');
+SELECT pg_temp.igual('J: a redenção anterior (SW30) do ap6 fica intacta',
+  (SELECT count(*)::text FROM public.coupon_redemptions WHERE appointment_id = pg_temp.id('ap6') AND comanda_id IS NULL), '1');
+SELECT pg_temp.igual('J: SW30 segue com 1 uso (a recusa não devolveu)',
+  (SELECT used_count::text FROM public.coupons WHERE id = pg_temp.id('sw30')), '1');
+
 SELECT 'PROVA 3625/3626 OK' AS resultado;
 ROLLBACK;

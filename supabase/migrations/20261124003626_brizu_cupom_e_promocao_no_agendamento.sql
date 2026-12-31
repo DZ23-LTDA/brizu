@@ -146,6 +146,13 @@ BEGIN
   IF a.status IN ('completed', 'canceled', 'no_show') THEN
     RETURN QUERY SELECT false, coalesce(a.desconto_cents, 0), a.price, 'agendamento_nao_ajustavel'; RETURN;
   END IF;
+  -- Comanda já aberta/fechada para o atendimento: o cupom vai pelo fechamento (dz23_redeem_coupon),
+  -- não por aqui. Sem isto, (1) a comanda já copiou appointments.price para os itens e um resgate mudaria
+  -- só o atendimento — a comanda fecharia no valor antigo; e (2) a troca de cupom abaixo mexeria na redenção
+  -- gravada pelo fechamento (que também tem appointment_id). O resgate no agendamento é só ANTES da comanda.
+  IF EXISTS (SELECT 1 FROM public.comandas k WHERE k.appointment_id = _appointment_id) THEN
+    RETURN QUERY SELECT false, coalesce(a.desconto_cents, 0), a.price, 'ja_tem_comanda'; RETURN;
+  END IF;
   IF coalesce(a.price, 0) <= 0 THEN
     RETURN QUERY SELECT false, 0, a.price, 'sem_valor'; RETURN;
   END IF;
@@ -188,9 +195,9 @@ BEGIN
   UPDATE public.coupons AS co
      SET used_count = greatest(coalesce(co.used_count, 0) - 1, 0), updated_at = now()
    WHERE co.id IN (SELECT DISTINCT r.coupon_id FROM public.coupon_redemptions r
-                    WHERE r.appointment_id = _appointment_id AND r.coupon_id <> c.id);
+                    WHERE r.appointment_id = _appointment_id AND r.comanda_id IS NULL AND r.coupon_id <> c.id);
   DELETE FROM public.coupon_redemptions
-   WHERE appointment_id = _appointment_id AND coupon_id <> c.id;
+   WHERE appointment_id = _appointment_id AND comanda_id IS NULL AND coupon_id <> c.id;
 
   INSERT INTO public.coupon_redemptions
     (shop_id, coupon_id, comanda_id, appointment_id, client_id, subtotal_cents, discount_cents, redeemed_by)

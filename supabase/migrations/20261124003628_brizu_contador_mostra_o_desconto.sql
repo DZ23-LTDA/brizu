@@ -30,7 +30,10 @@ BEGIN
 END;
 $$;
 
--- 1) junta a comanda e o atendimento da receita e calcula o desconto embutido
+-- 1) junta a comanda e o atendimento da receita e calcula o desconto embutido. A promoção/cupom do
+--    agendamento (ap.desconto_cents) só entra quando o SERVIÇO do atendimento está NESTA comanda
+--    (mesma guarda da 003626): comanda só de produto, ou receita que não inclui o serviço, não herda o
+--    desconto do atendimento — senão ele seria mal atribuído ou contado em dobro entre linhas da comanda.
 SELECT pg_temp.trocar('public.brizu_exportar_para_o_contador(uuid, date, date)',
 $de$      LEFT JOIN public.finance_entries r ON r.id = f.devolve_receita_id AND r.shop_id = f.shop_id
      WHERE f.shop_id = _shop_id$de$,
@@ -40,7 +43,7 @@ $para$      LEFT JOIN public.finance_entries r ON r.id = f.devolve_receita_id AN
       CROSS JOIN LATERAL (
         SELECT CASE
                  WHEN f.kind <> 'income' OR f.devolve_receita_id IS NOT NULL THEN 0
-                 WHEN cm.id IS NOT NULL THEN coalesce(cm.discount_cents, 0) + coalesce(ap.desconto_cents, 0)
+                 WHEN cm.id IS NOT NULL THEN coalesce(cm.discount_cents, 0) + CASE WHEN EXISTS (SELECT 1 FROM public.comanda_items i WHERE i.comanda_id = cm.id AND i.kind = 'service' AND i.service_id = ap.service_id) THEN coalesce(ap.desconto_cents, 0) ELSE 0 END
                  ELSE coalesce(ap.desconto_cents, 0)
                END AS desconto) AS d
      WHERE f.shop_id = _shop_id$para$);

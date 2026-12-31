@@ -251,6 +251,8 @@ DECLARE
   v_ap_s constant uuid := gen_random_uuid();
   v_cm3 constant uuid := gen_random_uuid();
   v_cm4 constant uuid := gen_random_uuid();
+  v_cm5 constant uuid := gen_random_uuid();
+  v_ap_p constant uuid := gen_random_uuid();
   v_loja3 uuid; v_prof3 uuid; v_serv3 uuid;
   v_res jsonb; v_l jsonb;
 BEGIN
@@ -265,17 +267,25 @@ BEGIN
   -- agendamentos com desconto: ap_c entra numa comanda (promo embutida no preço); ap_s é concluído direto
   INSERT INTO public.appointments (id, shop_id, professional_id, service_id, starts_at, ends_at, status, price, preco_cheio_cents, desconto_cents) VALUES
     (v_ap_c, v_loja3, v_prof3, v_serv3, '2026-11-10 12:00-03', '2026-11-10 12:30-03', 'completed', 90, 10000, 1000),
-    (v_ap_s, v_loja3, v_prof3, v_serv3, '2026-11-11 12:00-03', '2026-11-11 12:30-03', 'completed', 85, 10000, 1500);
-  -- comandas: cm3 desconto manual sem agendamento; cm4 do agendamento ap_c (promo 1000) + desconto 2000
+    (v_ap_s, v_loja3, v_prof3, v_serv3, '2026-11-11 12:00-03', '2026-11-11 12:30-03', 'completed', 85, 10000, 1500),
+    (v_ap_p, v_loja3, v_prof3, v_serv3, '2026-11-13 12:00-03', '2026-11-13 12:30-03', 'completed', 90, 10000, 1000);
+  -- comandas: cm3 desconto manual sem agendamento; cm4 do agendamento ap_c (promo 1000) + desconto 2000;
+  -- cm5 vinculada ao agendamento ap_p mas SÓ com produto (venda à parte): NÃO herda o desconto do atendimento
   INSERT INTO public.comandas (id, shop_id, appointment_id, status, total_cents, discount_cents) VALUES
     (v_cm3, v_loja3, NULL,   'closed', 8000, 2000),
-    (v_cm4, v_loja3, v_ap_c, 'closed', 7000, 2000);
+    (v_cm4, v_loja3, v_ap_c, 'closed', 7000, 2000),
+    (v_cm5, v_loja3, v_ap_p, 'closed', 9000,    0);
+  -- itens: cm4 tem o serviço do atendimento (a guarda soma a promo); cm5 só produto (a guarda não soma)
+  INSERT INTO public.comanda_items (comanda_id, shop_id, kind, service_id, name, unit_price_cents, quantity, total_cents) VALUES
+    (v_cm4, v_loja3, 'service', v_serv3, 'Corte',  9000, 1, 9000),
+    (v_cm5, v_loja3, 'product', NULL,    'Pomada', 9000, 1, 9000);
   -- uma receita por venda, pelo valor RECEBIDO (líquido)
   INSERT INTO public.finance_entries (shop_id, kind, amount_cents, entry_date, payment_method, appointment_id, comanda_id) VALUES
     (v_loja3, 'income', 8000, '2026-11-10', 'pix',  NULL,   v_cm3),
     (v_loja3, 'income', 7000, '2026-11-10', 'pix',  NULL,   v_cm4),
     (v_loja3, 'income', 8500, '2026-11-11', 'pix',  v_ap_s, NULL),
-    (v_loja3, 'income', 5000, '2026-11-12', 'cash', NULL,   NULL);
+    (v_loja3, 'income', 5000, '2026-11-12', 'cash', NULL,   NULL),
+    (v_loja3, 'income', 9000, '2026-11-13', 'pix',  NULL,   v_cm5);
   SET LOCAL session_replication_role = origin;
 
   v_res := pg_temp.exporta(v_dona3, v_loja3, '2026-11-01', '2026-11-30');
@@ -293,10 +303,14 @@ BEGIN
   -- receita manual (sem venda): sem desconto, cheio = o próprio valor
   SELECT x INTO v_l FROM jsonb_array_elements(v_res -> 'lancamentos') x WHERE (x ->> 'centavos')::int = 5000 AND x ->> 'tipo' = 'receita';
   IF (v_l ->> 'desconto')::int <> 0 OR (v_l ->> 'cheio')::int <> 5000 THEN RAISE EXCEPTION '3628: receita manual errada: %', v_l; END IF;
+  -- comanda vinculada ao atendimento mas SÓ com produto: NÃO herda o desconto do atendimento (guarda do serviço).
+  -- desconto = 0 (comanda sem desconto manual e o serviço do ap_p não está nesta comanda), cheio = recebido = 9000.
+  SELECT x INTO v_l FROM jsonb_array_elements(v_res -> 'lancamentos') x WHERE (x ->> 'centavos')::int = 9000 AND x ->> 'tipo' = 'receita';
+  IF (v_l ->> 'desconto')::int <> 0 OR (v_l ->> 'cheio')::int <> 9000 THEN RAISE EXCEPTION '3628: comanda só-produto herdou o desconto do atendimento (deveria ser 0): %', v_l; END IF;
 
-  -- o recebido (único valor somado) não muda; descontos_dados é informativo: 2000+3000+1500+0 = 6500
-  IF pg_temp.soma(v_res, 'lancamentos', ARRAY['receita']) <> 28500
-     OR (v_res -> 'totais' ->> 'receitas_centavos')::bigint <> 28500
+  -- o recebido (único valor somado) não muda; descontos_dados é informativo: 2000+3000+1500+0+0 = 6500
+  IF pg_temp.soma(v_res, 'lancamentos', ARRAY['receita']) <> 37500
+     OR (v_res -> 'totais' ->> 'receitas_centavos')::bigint <> 37500
      OR (v_res -> 'totais' ->> 'descontos_dados_centavos')::bigint <> 6500 THEN
     RAISE EXCEPTION '3628: totais do desconto errados: %', v_res -> 'totais';
   END IF;

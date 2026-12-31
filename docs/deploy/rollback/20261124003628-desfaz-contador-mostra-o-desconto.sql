@@ -41,7 +41,7 @@ $de$      LEFT JOIN public.finance_entries r ON r.id = f.devolve_receita_id AND 
       CROSS JOIN LATERAL (
         SELECT CASE
                  WHEN f.kind <> 'income' OR f.devolve_receita_id IS NOT NULL THEN 0
-                 WHEN cm.id IS NOT NULL THEN coalesce(cm.discount_cents, 0) + coalesce(ap.desconto_cents, 0)
+                 WHEN cm.id IS NOT NULL THEN coalesce(cm.discount_cents, 0) + CASE WHEN EXISTS (SELECT 1 FROM public.comanda_items i WHERE i.comanda_id = cm.id AND i.kind = 'service' AND i.service_id = ap.service_id) THEN coalesce(ap.desconto_cents, 0) ELSE 0 END
                  ELSE coalesce(ap.desconto_cents, 0)
                END AS desconto) AS d
      WHERE f.shop_id = _shop_id$de$,

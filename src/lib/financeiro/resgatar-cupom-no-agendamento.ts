@@ -42,6 +42,7 @@ const MENSAGENS: Record<string, string> = {
   ja_resgatado_neste_agendamento: "Este cupom já está aplicado neste agendamento.",
   atendimento_nao_encontrado: "Não encontramos este agendamento.",
   agendamento_nao_ajustavel: "Este agendamento não aceita mais desconto.",
+  ja_tem_comanda: "Este agendamento já virou uma comanda; use o cupom no atendimento com a equipe.",
   sem_valor: "Este agendamento não tem valor para descontar.",
 };
 
