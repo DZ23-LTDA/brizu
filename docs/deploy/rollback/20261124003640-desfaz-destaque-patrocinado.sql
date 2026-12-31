@@ -53,10 +53,11 @@ ALTER TABLE private.brizu_destaques_arquivados ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.brizu_destaques_arquivados FROM PUBLIC, anon, authenticated, service_role;
 INSERT INTO private.brizu_destaques_arquivados SELECT * FROM private.brizu_destaques;
 
--- só o que os destaques gravaram
-UPDATE public.shops SET marketplace_premium = false, marketplace_premium_until = NULL
- WHERE id IN (SELECT shop_id FROM private.brizu_destaques)
-   AND (marketplace_premium OR marketplace_premium_until IS NOT NULL);
+-- Só o que um destaque gravou (a data é o fim dele): valor posto por fora, com outra data ou sem data, fica.
+-- O que uma concessão tenha sobrescrito não volta: antes da 003640 nada no app gravava essas colunas.
+UPDATE public.shops s SET marketplace_premium = false, marketplace_premium_until = NULL
+ WHERE EXISTS (SELECT 1 FROM private.brizu_destaques d
+                WHERE d.shop_id = s.id AND d.fim = s.marketplace_premium_until);
 
 DROP FUNCTION public.brizu_destaque_da_loja(uuid);
 DROP FUNCTION public.brizu_destaque_buscar(text);

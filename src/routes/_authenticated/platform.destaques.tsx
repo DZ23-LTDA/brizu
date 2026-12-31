@@ -289,8 +289,16 @@ function Concessao({ salvo }: { salvo: () => Promise<void> }) {
     setOcupado(true);
     // confere de novo: a vaga vale para a cidade do momento, e é a que a tela mostra que se concede
     const agora = await supabase.rpc("brizu_destaque_buscar", { _slug: link });
+    if (agora.error) {
+      setOcupado(false);
+      return void toast.error(fraseDaRecusa(agora.error));
+    }
     const loja = agora.data as unknown as EstabelecimentoParaDestaque | null;
-    if (agora.error || !loja || loja.cidade !== achado.cidade || loja.uf !== achado.uf) {
+    if (
+      loja?.shop_id !== achado.shop_id ||
+      loja.cidade !== achado.cidade ||
+      loja.uf !== achado.uf
+    ) {
       setOcupado(false);
       setAchado(loja);
       return void toast.error("O estabelecimento mudou desde a busca. Confira e conceda de novo.");
