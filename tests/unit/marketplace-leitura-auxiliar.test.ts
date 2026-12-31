@@ -14,6 +14,8 @@ const estado = vi.hoisted(() => ({
   paginasDeServicos: 0,
   lojas: [] as unknown[],
   servicos: [] as unknown[],
+  /** ordem e corte pedidos ao banco na lista de lojas */
+  corte: [] as unknown[],
 }));
 
 vi.mock("@tanstack/react-start", () => ({
@@ -54,8 +56,10 @@ vi.mock("@/integrations/supabase/client", () => {
     const q: Record<string, unknown> = {
       then: (ok: (r: unknown) => unknown) => Promise.resolve(resposta()).then(ok),
     };
-    for (const m of ["select", "in", "not", "ilike", "eq", "order"]) q[m] = () => q;
-    q["limit"] = (n: number) => ((pedido = n), q);
+    for (const m of ["select", "in", "not", "ilike", "eq"]) q[m] = () => q;
+    const anotar = (item: unknown) => tabela === "marketplace_shops" && estado.corte.push(item);
+    q["order"] = (coluna: string, opcoes?: unknown) => (anotar([coluna, opcoes]), q);
+    q["limit"] = (n: number) => ((pedido = n), anotar(["limit", n]), q);
     q["gt"] = (_coluna: string, id: string) => ((depoisDe = id), q);
     q["maybeSingle"] = () => {
       const r = resposta();
@@ -77,6 +81,7 @@ describe("leitura auxiliar do marketplace", () => {
     estado.falhar.clear();
     estado.falharNaPagina = 0;
     estado.paginasDeServicos = 0;
+    estado.corte.length = 0;
     estado.lojas = [LOJA];
     estado.servicos = [];
     log.mockClear();
@@ -85,6 +90,18 @@ describe("leitura auxiliar do marketplace", () => {
   it("tudo certo: nada no log", async () => {
     await expect(listMarketplaceShops({ data: {} })).resolves.toMatchObject({ ok: true });
     expect(log).not.toHaveBeenCalled();
+  });
+
+  it("o corte da lista é determinístico: patrocinados primeiro e desempate pelo id, sem paginar", async () => {
+    await listMarketplaceShops({ data: {} });
+    // sem nullsFirst: na ordem crescente o banco já deixa quem não tem posição no fim
+    expect(estado.corte).toEqual([
+      ["marketplace_premium", { ascending: false }],
+      ["destaque_posicao", undefined],
+      ["name", undefined],
+      ["id", undefined],
+      ["limit", expect.any(Number)],
+    ]);
   });
 
   it("patrocinados saem na ordem do rodízio; premium sem posição depois; o resto por último", async () => {

@@ -53,6 +53,8 @@ CREATE OR REPLACE VIEW dz23_public_projection.marketplace_shops WITH (security_b
            FROM private.perfis_escondidos escondido
           WHERE (escondido.shop_id = shop.id)))));
 
+-- Histórico que só cresce. A referência de pagamento NÃO é única aqui: aplicar e desfazer de novo pode trazer a mesma
+-- outra vez. Quem impede duas ativações do mesmo pagamento é a tabela viva; a devolução abaixo não lê este arquivo.
 CREATE TABLE IF NOT EXISTS private.brizu_destaques_arquivados (
   id uuid PRIMARY KEY,
   shop_id uuid NOT NULL,
@@ -63,7 +65,7 @@ CREATE TABLE IF NOT EXISTS private.brizu_destaques_arquivados (
   inicio timestamptz NOT NULL,
   fim timestamptz NOT NULL,
   origem text NOT NULL,
-  referencia_pagamento text UNIQUE,
+  referencia_pagamento text,
   preco_cents integer,
   criado_em timestamptz NOT NULL,
   criado_por uuid,
