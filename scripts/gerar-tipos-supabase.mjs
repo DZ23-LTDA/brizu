@@ -18,6 +18,7 @@
  */
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 
 const META = process.env.BRIZU_META_CONTAINER || "brizu-supabase-meta";
 const ARQUIVO = "src/integrations/supabase/types.ts";
@@ -43,57 +44,62 @@ function gerar() {
   throw new Error(`o postgres-meta (${META}) não gerou os tipos`);
 }
 
-/** (função, argumento) cujo tipo traz `| null` na seção Functions. */
-function argumentosNulos(texto) {
+/**
+ * (função, argumento) e (função.<retorno>) cujo tipo traz `| null` na seção
+ * Functions do types.ts atual. Agnóstico ao formato: lê tanto a função expandida
+ * em várias linhas quanto a que o prettier colapsou numa linha só
+ * (`nome: { Args: { ... }; Returns: ... }`). O parser por recuo de linha, que
+ * havia antes, perdia a curadoria `| null` de toda função colapsada — e cada
+ * regeneração perdia mais, deixando o tsc vermelho em quem passava null.
+ * Args/Returns gerados não têm chaves aninhadas em tipos escalares/arrays, por
+ * isso [^{}] casa o conteúdo de cada bloco; retorno que começa com `{` (tabela)
+ * não é escalar e não ganha `| null`.
+ */
+export function argumentosNulos(texto) {
   const nulos = new Set();
-  let emFuncoes = false;
-  let funcao = null;
-  let emArgs = false;
-  for (const linha of texto.split("\n")) {
-    if (/^ {4}Functions: \{/.test(linha)) emFuncoes = true;
-    else if (/^ {4}[A-Za-z]+: \{/.test(linha)) emFuncoes = false;
-    if (!emFuncoes) continue;
-    const f = linha.match(/^ {6}([a-z_0-9]+):/);
-    if (f) funcao = f[1];
-    if (/^ {8}Args: \{/.test(linha)) emArgs = true;
-    else if (/^ {8}\}/.test(linha)) emArgs = false;
-    const a = emArgs && linha.match(/^ {10}([a-z_0-9]+)\??: (.*)$/);
-    if (a && funcao && /\| null\b/.test(a[2])) nulos.add(`${funcao}.${a[1]}`);
-    const ret = linha.match(/^ {8}Returns: ([^{].*)$/);
-    if (ret && funcao && /\| null\b/.test(ret[1])) nulos.add(`${funcao}.<retorno>`);
+  for (const m of texto.matchAll(/([a-z_0-9]+):\s*\{\s*Args:\s*\{([^{}]*)\}/g)) {
+    const funcao = m[1];
+    for (const parte of m[2].split(/[;,]/)) {
+      const a = parte.match(/^\s*([a-z_0-9]+)\??:\s*(.+?)\s*$/);
+      if (a && /\| null\b/.test(a[2])) nulos.add(`${funcao}.${a[1]}`);
+    }
+  }
+  for (const m of texto.matchAll(
+    /([a-z_0-9]+):\s*\{\s*Args:\s*\{[^{}]*\}\s*(?:;|,)?\s*Returns:\s*([^\n{};]*)/g,
+  )) {
+    if (/\| null\b/.test(m[2])) nulos.add(`${m[1]}.<retorno>`);
   }
   return nulos;
 }
 
-function aplicarNulos(texto, nulos) {
-  let emFuncoes = false;
-  let funcao = null;
-  let emArgs = false;
+/**
+ * Reconstrói cada "nome: { Args: { ... } }" a partir dos grupos capturados, em
+ * vez de depender do recuo linha a linha: o postgres-meta gera os Args numa
+ * linha só ("Args: { _a: string; _b: string }"), que o parser antigo não casava.
+ */
+export function aplicarNulos(texto, nulos) {
   let aplicados = 0;
-  const out = texto.split("\n").map((linha) => {
-    if (/^ {4}Functions: \{/.test(linha)) emFuncoes = true;
-    else if (/^ {4}[A-Za-z]+: \{/.test(linha)) emFuncoes = false;
-    if (!emFuncoes) return linha;
-    const f = linha.match(/^ {6}([a-z_0-9]+):/);
-    if (f) funcao = f[1];
-    if (/^ {8}Args: \{/.test(linha)) emArgs = true;
-    else if (/^ {8}\}/.test(linha)) emArgs = false;
-    const ret = linha.match(/^( {8}Returns: )([^{].*)$/);
-    if (ret && funcao && !/\| null\b/.test(ret[2]) && nulos.has(`${funcao}.<retorno>`)) {
-      aplicados++;
-      return `${ret[1]}${ret[2]} | null`;
-    }
-    const a = emArgs && linha.match(/^( {10}[a-z_0-9]+\??: )(.*)$/);
-    if (a && funcao && !/\| null\b/.test(a[2])) {
-      const nome = a[1].trim().replace(/\??:$/, "");
-      if (nulos.has(`${funcao}.${nome}`)) {
-        aplicados++;
-        return `${a[1]}${a[2]} | null`;
-      }
-    }
-    return linha;
-  });
-  return { texto: out.join("\n"), aplicados };
+  let out = texto.replace(
+    /([a-z_0-9]+):(\s*\{\s*Args:\s*\{)([^{}]*)(\})/g,
+    (todo, funcao, abre, args, fecha) => {
+      const novo = args.replace(
+        /([a-z_0-9]+)(\??):(\s*)([^;,\n]+?)(\s*)(?=[;,\n]|$)/g,
+        (seg, nome, opt, sp, tipo, tail) =>
+          nulos.has(`${funcao}.${nome}`) && !/\|\s*null\b/.test(tipo)
+            ? ((aplicados += 1), `${nome}${opt}:${sp}${tipo} | null${tail}`)
+            : seg,
+      );
+      return `${funcao}:${abre}${novo}${fecha}`;
+    },
+  );
+  out = out.replace(
+    /([a-z_0-9]+):(\s*\{\s*Args:\s*\{[^{}]*\}\s*(?:;|,)?\s*Returns:\s*)([^\n{};]*)/g,
+    (todo, funcao, meio, ret) =>
+      nulos.has(`${funcao}.<retorno>`) && ret.trim() !== "" && !/\|\s*null\b/.test(ret)
+        ? ((aplicados += 1), `${funcao}:${meio}${ret.replace(/\s+$/, "")} | null`)
+        : todo,
+  );
+  return { texto: out, aplicados };
 }
 
 function formatar(caminho) {
@@ -104,17 +110,24 @@ function formatar(caminho) {
   return r.status === 0;
 }
 
-const anterior = readFileSync(ARQUIVO, "utf8");
-const nulos = argumentosNulos(anterior);
-// o arquivo gerado vem com 2 espaços e sem ponto e vírgula, como o antigo: a
-// leitura por recuo funciona antes do prettier
-const { texto, aplicados } = aplicarNulos(gerar(), nulos);
-writeFileSync(ARQUIVO, texto);
-console.log(
-  `types.ts gerado do banco local; ${aplicados} de ${nulos.size} argumentos mantidos como "| null"`,
-);
-if (!formatar(ARQUIVO)) {
-  // o arquivo ficou gravado sem o formato do repositório: falha visível
-  console.error("prettier indisponível aqui: rode `npx prettier --write " + ARQUIVO + "`");
-  process.exit(1);
+// Só gera quando rodado direto (node scripts/gerar-tipos-supabase.mjs). Importar o
+// módulo (p.ex. no teste de argumentosNulos/aplicarNulos) não lê nem escreve o types.ts
+// nem chama o docker.
+function main() {
+  const anterior = readFileSync(ARQUIVO, "utf8");
+  const nulos = argumentosNulos(anterior);
+  // argumentosNulos/aplicarNulos são agnósticos ao formato: tanto o types.ts versionado
+  // (que o prettier pode ter colapsado numa linha) quanto o gerado (Args numa linha só).
+  const { texto, aplicados } = aplicarNulos(gerar(), nulos);
+  writeFileSync(ARQUIVO, texto);
+  console.log(
+    `types.ts gerado do banco local; ${aplicados} de ${nulos.size} argumentos mantidos como "| null"`,
+  );
+  if (!formatar(ARQUIVO)) {
+    // o arquivo ficou gravado sem o formato do repositório: falha visível
+    console.error("prettier indisponível aqui: rode `npx prettier --write " + ARQUIVO + "`");
+    process.exit(1);
+  }
 }
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();
