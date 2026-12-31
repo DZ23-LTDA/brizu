@@ -87,6 +87,26 @@ describe("leitura auxiliar do marketplace", () => {
     expect(log).not.toHaveBeenCalled();
   });
 
+  it("patrocinados saem na ordem do rodízio; premium sem posição depois; o resto por último", async () => {
+    const loja = (slug: string, name: string, premium: boolean, posicao: number | null) => ({
+      ...LOJA,
+      id: slug,
+      slug,
+      name,
+      marketplace_premium: premium,
+      destaque_posicao: posicao,
+    });
+    // os nomes puxam para a ordem contrária: só a posição explica o resultado
+    estado.lojas = [
+      loja("comum", "Aaa", false, null),
+      loja("antigo", "Bbb", true, null),
+      loja("segundo", "Ccc", true, 1),
+      loja("primeiro", "Ddd", true, 0),
+    ];
+    const r = (await listMarketplaceShops({ data: {} })) as { shops: { slug: string }[] };
+    expect(r.shops.map((s) => s.slug)).toEqual(["primeiro", "segundo", "antigo", "comum"]);
+  });
+
   it.each([
     ["marketplace_shop_stats", "avaliações da lista"],
     ["public_services", "serviços da lista"],
