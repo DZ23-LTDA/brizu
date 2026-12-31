@@ -4146,3 +4146,112 @@ select case when carencia then 'ok: o encerramento do clube respeita a carência
     select coalesce(pg_get_functiondef(to_regprocedure('public.brizu_encerrar_clube(uuid,boolean,integer,text,text,uuid)'))
                     like '%ELSE private.brizu_clube_pago_ate(x.id) + 30 END%', false) as carencia
   ) passo646;
+
+-- 300) EXECUTE do resgate de cupom no agendamento (20261124003626). Cada linha tem
+--    de sair com "certo" = true: authenticated e service_role executam E têm o grant
+--    DIRETO; anon não executa; PUBLIC sem grant. É uma RPC SECURITY DEFINER que mexe
+--    no VALOR do atendimento (dinheiro do cliente): se anon ou PUBLIC passar a
+--    executá-la, um estranho descontaria agendamento alheio. A 003626 faz REVOKE de
+--    PUBLIC e anon e GRANT EXECUTE a authenticated; o grant a service_role é o do
+--    servidor. Qualquer "certo" = false é BLOQUEADOR; "motivo" diz por quê.
+with fn as (
+  select to_regprocedure('public.brizu_resgatar_cupom_no_agendamento(uuid, text)') as oid
+),
+acl as (
+  select a.grantee, a.privilege_type
+    from fn
+    join pg_proc p on p.oid = fn.oid
+    cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+),
+esperado(papel, deve_executar) as (
+  values ('authenticated', true), ('service_role', true), ('anon', false), ('PUBLIC', false)
+),
+medido as (
+  select e.papel,
+         e.deve_executar,
+         (select oid from fn) is not null as tem_funcao,
+         e.papel = 'PUBLIC' or r.oid is not null as tem_papel,
+         case
+           when (select oid from fn) is null then null
+           when e.papel = 'PUBLIC' then exists (select 1 from acl where grantee = 0::oid and privilege_type = 'EXECUTE')
+           when r.oid is null then null
+           else has_function_privilege(r.oid, (select oid from fn), 'EXECUTE')
+         end as executa,
+         exists (select 1 from acl
+                  where privilege_type = 'EXECUTE'
+                    and grantee = case when e.papel = 'PUBLIC' then 0::oid else r.oid end) as grant_direto
+    from esperado e
+    left join pg_roles r on r.rolname = e.papel
+)
+select papel,
+       deve_executar,
+       executa,
+       grant_direto,
+       coalesce(tem_funcao and tem_papel
+                and executa = deve_executar
+                and (not deve_executar or grant_direto), false) as certo,
+       case
+         when not tem_funcao then 'brizu_resgatar_cupom_no_agendamento(uuid, text) não existe'
+         when not tem_papel then 'papel não existe neste banco'
+         when deve_executar and not executa then 'não executa (falta o GRANT da 003626)'
+         when deve_executar and not grant_direto then 'executa só por herança, sem grant direto'
+         when not deve_executar and executa then 'executa e não devia (anon/PUBLIC resgataria cupom alheio)'
+       end as motivo
+  from medido
+ order by 1;
+
+-- 300b) TRAVA do passo 300: mesmo cálculo; dá ERRO (e, no psql com ON_ERROR_STOP,
+--     código de saída diferente de zero) se alguma das 4 linhas não estiver certa.
+--     O erro mostra papel e motivo. Tudo certo = uma linha "ok".
+select case
+         when count(*) = 4 and bool_and(certo) then 'ok: EXECUTE do resgate de cupom conferido'
+         else ('BLOQUEADOR resgate de cupom: ' ||
+               coalesce(string_agg(case when not certo then papel || ' (' || coalesce(motivo, 'sem motivo') || ')' end, ', '),
+                        'esperadas 4 linhas, vieram ' || count(*)))::int::text
+       end as resultado
+  from (
+with fn as (
+  select to_regprocedure('public.brizu_resgatar_cupom_no_agendamento(uuid, text)') as oid
+),
+acl as (
+  select a.grantee, a.privilege_type
+    from fn
+    join pg_proc p on p.oid = fn.oid
+    cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+),
+esperado(papel, deve_executar) as (
+  values ('authenticated', true), ('service_role', true), ('anon', false), ('PUBLIC', false)
+),
+medido as (
+  select e.papel,
+         e.deve_executar,
+         (select oid from fn) is not null as tem_funcao,
+         e.papel = 'PUBLIC' or r.oid is not null as tem_papel,
+         case
+           when (select oid from fn) is null then null
+           when e.papel = 'PUBLIC' then exists (select 1 from acl where grantee = 0::oid and privilege_type = 'EXECUTE')
+           when r.oid is null then null
+           else has_function_privilege(r.oid, (select oid from fn), 'EXECUTE')
+         end as executa,
+         exists (select 1 from acl
+                  where privilege_type = 'EXECUTE'
+                    and grantee = case when e.papel = 'PUBLIC' then 0::oid else r.oid end) as grant_direto
+    from esperado e
+    left join pg_roles r on r.rolname = e.papel
+)
+select papel,
+       deve_executar,
+       executa,
+       grant_direto,
+       coalesce(tem_funcao and tem_papel
+                and executa = deve_executar
+                and (not deve_executar or grant_direto), false) as certo,
+       case
+         when not tem_funcao then 'brizu_resgatar_cupom_no_agendamento(uuid, text) não existe'
+         when not tem_papel then 'papel não existe neste banco'
+         when deve_executar and not executa then 'não executa (falta o GRANT da 003626)'
+         when deve_executar and not grant_direto then 'executa só por herança, sem grant direto'
+         when not deve_executar and executa then 'executa e não devia (anon/PUBLIC resgataria cupom alheio)'
+       end as motivo
+  from medido
+  ) passo300;

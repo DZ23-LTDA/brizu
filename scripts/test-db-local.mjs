@@ -400,6 +400,8 @@ const USUARIO = new Map([
   ["tests/sql/comissao-sobre-o-recebido.sql", "supabase_admin"],
   // vitrine-mostra-promocoes: a vitrine pública exibe promoções ativas (só dado público); expira/desliga some (20261124003650)
   ["tests/sql/vitrine-mostra-promocoes.sql", "supabase_admin"],
+  // cupom-impresso-com-desconto: cruzamento 003609 x 003627 x fechamento — o desconto aparece igual no cupom impresso, no líquido e na base da comissão
+  ["tests/sql/cupom-impresso-com-desconto.sql", "supabase_admin"],
   // formas-da-comanda: várias formas na mesma comanda, corrigir a forma e devolver por forma (20261124003465)
   ["tests/sql/formas-da-comanda.sql", "supabase_admin"],
   // suspenso-nao-fecha-comanda: suspenso e bloqueado não fecham comanda, vencido fecha, e o caixa fecha sempre (20261124003458)
