@@ -20073,6 +20073,7 @@ export type Database = {
       }
       brizu_movimentar_caixa: {
         Args: {
+          _chave?: string
           _motivo?: string
           _session_id: string
           _tipo: string

@@ -247,10 +247,93 @@ describe("Caixa: dinheiro digitado", () => {
             _tipo: "sangria",
             _valor_cents: 123456,
             _motivo: "",
+            // a sangria comum também leva chave: o banco não lança em dobro num clique duplo/retry
+            _chave: expect.any(String),
           },
         },
       ]),
     );
+  });
+
+  it("repetir a sangria depois de uma resposta perdida reusa a MESMA chave (não lança em dobro)", async () => {
+    mocks.sessoes = [ABERTA];
+    render(<Tela />);
+    fireEvent.click(await screen.findByRole("button", { name: /movimentação/i }));
+    fireEvent.change(await screen.findByLabelText("Valor (R$)"), { target: { value: "30,00" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Não" }));
+    const registrar = screen.getByRole("button", { name: "Registrar" });
+    // 1ª tentativa: o banco não respondeu (erro de rede). A janela fica aberta para tentar de novo.
+    mocks.recusa = { data: null, error: { message: "sem rede" } };
+    await act(async () => {
+      fireEvent.click(registrar);
+    });
+    await waitFor(() => expect(mocks.rpcs).toHaveLength(1));
+    // 2ª tentativa do MESMO conteúdo: agora o banco responde
+    mocks.recusa = null;
+    await act(async () => {
+      fireEvent.click(registrar);
+    });
+    await waitFor(() => expect(mocks.rpcs).toHaveLength(2));
+    const movs = mocks.rpcs.filter((r) => r.nome === "brizu_movimentar_caixa");
+    expect(movs).toHaveLength(2);
+    // mesma chave nas duas → o banco deduplica e não tira o dinheiro duas vezes
+    expect(movs[0]!.args._chave).toBe(movs[1]!.args._chave);
+    expect(typeof movs[0]!.args._chave).toBe("string");
+  });
+
+  it("mudar o valor entre tentativas gera uma chave NOVA (outra operação de verdade)", async () => {
+    mocks.sessoes = [ABERTA];
+    render(<Tela />);
+    fireEvent.click(await screen.findByRole("button", { name: /movimentação/i }));
+    const valor = await screen.findByLabelText("Valor (R$)");
+    fireEvent.change(valor, { target: { value: "30,00" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Não" }));
+    const registrar = screen.getByRole("button", { name: "Registrar" });
+    mocks.recusa = { data: null, error: { message: "sem rede" } };
+    await act(async () => {
+      fireEvent.click(registrar);
+    });
+    // a pessoa corrige o valor e tenta de novo: é outra operação, não a repetição da mesma
+    fireEvent.change(valor, { target: { value: "40,00" } });
+    await act(async () => {
+      fireEvent.click(registrar);
+    });
+    await waitFor(() => expect(mocks.rpcs).toHaveLength(2));
+    const movs = mocks.rpcs.filter((r) => r.nome === "brizu_movimentar_caixa");
+    expect(movs[0]!.args._valor_cents).toBe(3000);
+    expect(movs[1]!.args._valor_cents).toBe(4000);
+    expect(movs[0]!.args._chave).not.toBe(movs[1]!.args._chave);
+  });
+
+  it("duas sangrias iguais em sequência (o diálogo fecha e reabre) geram chaves DIFERENTES e gravam as duas", async () => {
+    // Prova contra a confusão "operação legítima repetida = retry": a chave é um crypto.randomUUID() por
+    // abertura do diálogo (chave-do-pedido.ts), e o diálogo desmonta no sucesso. Reabrir é outra operação,
+    // com chave nova — as duas gravam, nenhuma é deduplicada indevidamente.
+    mocks.sessoes = [ABERTA];
+    render(<Tela />);
+    // 1ª operação: sangria de 30,00 sem despesa, com sucesso → o diálogo fecha
+    fireEvent.click(await screen.findByRole("button", { name: /movimentação/i }));
+    fireEvent.change(await screen.findByLabelText("Valor (R$)"), { target: { value: "30,00" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Não" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Registrar" }));
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    // 2ª operação IDÊNTICA: reabre o diálogo (instância nova do hook → chave nova)
+    fireEvent.click(screen.getByRole("button", { name: /movimentação/i }));
+    fireEvent.change(await screen.findByLabelText("Valor (R$)"), { target: { value: "30,00" } });
+    fireEvent.click(screen.getByRole("radio", { name: "Não" }));
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Registrar" }));
+    });
+    await waitFor(() =>
+      expect(mocks.rpcs.filter((r) => r.nome === "brizu_movimentar_caixa")).toHaveLength(2),
+    );
+    const movs = mocks.rpcs.filter((r) => r.nome === "brizu_movimentar_caixa");
+    expect(movs[0]!.args._valor_cents).toBe(3000);
+    expect(movs[1]!.args._valor_cents).toBe(3000);
+    // mesmo conteúdo, mas operações DISTINTAS: chaves diferentes (o banco grava as duas, sem dedup indevida)
+    expect(movs[0]!.args._chave).not.toBe(movs[1]!.args._chave);
   });
 
   it("sangria que pagou uma despesa: pede o que foi pago e grava a dupla, com chave", async () => {

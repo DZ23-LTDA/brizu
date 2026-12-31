@@ -726,6 +726,7 @@
 ],
 "cash_movements": [
 "amount_cents",
+"chave",
 "created_at",
 "created_by",
 "id",

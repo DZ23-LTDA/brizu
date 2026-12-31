@@ -549,7 +549,8 @@ function MovementDialog({
       return;
     }
     setSaving(true);
-    const r = await movimentarCaixa(sessionId, kind, cents, reason);
+    // a mesma chave num clique duplo ou num retry: o banco não lança duas vezes (chave-do-pedido.ts)
+    const r = await movimentarCaixa(sessionId, kind, cents, reason, chaveDe([kind, cents, reason]));
     setSaving(false);
     if (!r.ok) {
       toast.error(r.mensagem);

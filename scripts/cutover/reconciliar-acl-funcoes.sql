@@ -859,8 +859,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_mover_atendimento(uuid,uuid,timestamp wit
 GRANT EXECUTE ON ROUTINE public.brizu_mover_atendimento(uuid,uuid,timestamp with time zone,boolean,boolean,text,jsonb,uuid,timestamp with time zone) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_mover_horario_para_a_ficha(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_mover_horario_para_a_ficha(uuid,uuid) TO authenticated;
-REVOKE EXECUTE ON ROUTINE public.brizu_movimentar_caixa(uuid,text,integer,text) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_movimentar_caixa(uuid,text,integer,text) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_movimentar_caixa(uuid,text,integer,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_movimentar_caixa(uuid,text,integer,text,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_mudar_regra_de_faltas(uuid,boolean,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_mudar_regra_de_faltas(uuid,boolean,integer) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_mudar_status_atendimento(uuid,text) FROM PUBLIC, anon, authenticated, service_role;

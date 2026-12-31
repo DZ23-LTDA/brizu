@@ -142,6 +142,36 @@ BEGIN
   PERFORM pg_temp.igual('nada entrou depois', (SELECT count(*)::text FROM public.cash_movements WHERE session_id = v), '2');
 END $$;
 
+-- 1c) idempotência da sangria/suprimento COMUM (auditoria A2): clique duplo, reenvio ou retry com a MESMA chave lançam uma
+--     vez só; chave nova é outra operação; recusa não grava nem queima a chave; sem chave (porta interna) segue gravando.
+--     No caixa_b (loja_b, dona_b é a dona), que até aqui não teve movimento.
+DO $idem$
+DECLARE v uuid := pg_temp.id('caixa_b'); k uuid := gen_random_uuid(); k2 uuid := gen_random_uuid();
+BEGIN
+  PERFORM pg_temp.igual('idem: sangria com chave entra',
+    pg_temp.caixa('dona_b', format('brizu_movimentar_caixa(%L, ''sangria'', 700, ''dup'', %L)', v, k)), 'ok');
+  PERFORM pg_temp.igual('idem: repetir a MESMA chave não lança de novo',
+    pg_temp.caixa('dona_b', format('brizu_movimentar_caixa(%L, ''sangria'', 700, ''dup'', %L)', v, k)), 'ok');
+  PERFORM pg_temp.igual('idem: não duplicou', (SELECT count(*)::text FROM public.cash_movements WHERE chave = k), '1');
+  -- a MESMA chave com OUTRO conteúdo (uso indevido do cliente) não casa a dedup (que amarra caixa+tipo+valor) e é barrada
+  -- pelo índice único global em chave: erro (23505), não mascara o movimento de antes nem lança em dobro
+  PERFORM pg_temp.igual('idem: mesma chave com valor diferente é barrada',
+    pg_temp.caixa('dona_b', format('brizu_movimentar_caixa(%L, ''sangria'', 999, ''dup'', %L)', v, k)), '23505');
+  PERFORM pg_temp.igual('idem: a chave reusada não gravou nada novo', (SELECT count(*)::text FROM public.cash_movements WHERE chave = k), '1');
+  -- valor inválido com chave nova: recusa, sem gravar e sem queimar a chave (um retry válido com ela ainda passaria)
+  PERFORM pg_temp.igual('idem: valor inválido recusa',
+    pg_temp.caixa('dona_b', format('brizu_movimentar_caixa(%L, ''sangria'', 0, ''x'', %L)', v, k2)), 'VALOR_INVALIDO');
+  PERFORM pg_temp.igual('idem: a recusa não gravou', (SELECT count(*)::text FROM public.cash_movements WHERE chave = k2), '0');
+  -- chave nova = outra operação de verdade
+  PERFORM pg_temp.igual('idem: chave nova é outra operação',
+    pg_temp.caixa('dona_b', format('brizu_movimentar_caixa(%L, ''suprimento'', 300, ''outro'', %L)', v, gen_random_uuid())), 'ok');
+  PERFORM pg_temp.igual('idem: duas operações distintas', (SELECT count(*)::text FROM public.cash_movements WHERE session_id = v), '2');
+  -- sem chave (a porta interna do lançamento, que já tem a sua) segue gravando sem deduplicar
+  PERFORM pg_temp.igual('idem: sem chave ainda grava',
+    pg_temp.caixa('dona_b', format('brizu_movimentar_caixa(%L, ''sangria'', 50)', v)), 'ok');
+  PERFORM pg_temp.igual('idem: três movimentos no caixa_b', (SELECT count(*)::text FROM public.cash_movements WHERE session_id = v), '3');
+END $idem$;
+
 -- 2b) o ataque de 26/12: a dona e a sócia lançavam direto no livro com a sessão de um caixa já fechado. Desde a 20261124003562
 --     a API não grava no livro de jeito nenhum; o lançamento manual é de brizu_lancar (lancar-com-data-e-caixa.sql)
 CREATE FUNCTION pg_temp.lanca(_quem text, _colunas text, _valores text) RETURNS text LANGUAGE sql AS $f$

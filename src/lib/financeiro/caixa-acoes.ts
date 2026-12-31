@@ -55,11 +55,13 @@ export async function abrirCaixa(shopId: string, aberturaCents: number, observac
   );
 }
 
+/** `chave` identifica o pedido: repetir com a mesma não lança de novo (chave-do-pedido.ts). */
 export async function movimentarCaixa(
   sessionId: string,
   tipo: "sangria" | "suprimento",
   valorCents: number,
   motivo: string,
+  chave: string,
 ) {
   return resultado(
     await supabase.rpc("brizu_movimentar_caixa", {
@@ -67,6 +69,7 @@ export async function movimentarCaixa(
       _tipo: tipo,
       _valor_cents: valorCents,
       _motivo: motivo,
+      _chave: chave,
     }),
   );
 }
