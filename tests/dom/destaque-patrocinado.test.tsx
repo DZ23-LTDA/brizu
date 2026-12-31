@@ -135,6 +135,9 @@ describe("destaque na tela do estabelecimento", () => {
     render(<DestaqueDaLoja shopId="s1" fuso="America/Manaus" />);
     await screen.findByText(/mudou de cidade ou de ramo/);
     expect(screen.getByText("Fora do topo agora")).toBeTruthy();
+    // a contagem é do grupo antigo: com mais participantes que vagas, ela não pode aparecer
+    expect(atual.participantes).toBeGreaterThan(3);
+    expect(screen.queryByText(/revezam|% do tempo/)).toBeNull();
   });
 
   it("destaque vencido diz quando acabou; fora da vitrine explica por que não sai no topo", async () => {

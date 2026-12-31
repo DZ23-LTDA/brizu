@@ -1,7 +1,8 @@
 #!/bin/sh
 # Disputa da última vaga do destaque patrocinado (migração 20261124003640), com duas conexões: com 8 de 9 lugares
 # tomados no mesmo grupo (cidade e ramo), dois estabelecimentos pedem o nono ao mesmo tempo. A segunda conexão
-# ESPERA a primeira e recebe "sem_vaga"; o grupo nunca passa de 9.
+# ESPERA a primeira e recebe "sem_vaga"; o grupo nunca passa de 9. Depois, o MESMO estabelecimento pede destaque em
+# dois ramos ao mesmo tempo: a segunda espera a trava da loja e recebe "ja_tem_destaque"; fica um destaque só.
 # Rodar: sh tests/sql/destaque-vaga-concorrencia.sh   (apaga os dados no fim)
 set -eu
 . "$(dirname "$0")/../../scripts/db/alvo-do-banco.sh"
@@ -119,6 +120,7 @@ BEGIN
     VALUES (v_id, 1, '09:00', '18:00', false);
   END LOOP;
 END \$\$;
+UPDATE public.shops SET ramos = ARRAY['barbearia', 'salao'] WHERE $SLUGS AND slug = 'conc-destaque-10';
 SET session_replication_role = origin;
 SELECT private.brizu_destaque_criar(id, 'barbearia', 7, 'plataforma', NULL, NULL, NULL)
   FROM public.shops WHERE $SLUGS AND substring(slug from '[0-9]+\$')::int <= 8 \g /dev/null
@@ -140,5 +142,19 @@ esac
 N=$($DB -c "select count(*) from private.brizu_destaques where city_slug = 'cidade-conc-destaque' and encerrado_em is null")
 [ "$N" = "9" ] || { echo "FALHOU: o grupo devia ter 9, tem $N"; exit 1; }
 echo "  ok: a última vaga (a segunda esperou ${ESPEROU} ms e recebeu sem_vaga)"
+
+pedir_no_ramo() { echo "private.brizu_destaque_criar((SELECT id FROM public.shops WHERE slug = 'conc-destaque-10'), '$1', 7, 'plataforma', NULL, NULL, NULL)"; }
+# ramos diferentes têm travas de grupo diferentes: quem serializa é a linha do estabelecimento
+NO_MEIO_TRAVA="l.locktype in ('transactionid', 'tuple')"
+segurar "" "$(pedir_no_ramo salao)"
+no_meio "" "SELECT $(pedir_no_ramo barbearia);" "a mesma loja em dois ramos"
+case "$R" in
+  *ja_tem_destaque*) ;;
+  *) echo "FALHOU: a segunda devia receber ja_tem_destaque, veio '$R'"; exit 1 ;;
+esac
+N=$($DB -c "select count(*) from private.brizu_destaques d join public.shops s on s.id = d.shop_id
+  where s.slug = 'conc-destaque-10' and d.encerrado_em is null")
+[ "$N" = "1" ] || { echo "FALHOU: a loja devia ter 1 destaque, tem $N"; exit 1; }
+echo "  ok: a mesma loja em dois ramos (a segunda esperou ${ESPEROU} ms e recebeu ja_tem_destaque)"
 
 OK=1
