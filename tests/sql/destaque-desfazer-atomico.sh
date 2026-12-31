@@ -134,6 +134,26 @@ SQL
   echo 'SELECT pg_temp.comprar();'
   miolo "$ROTEIRO"
   echo 'SELECT pg_temp.conferir(2);'
+  # escrita de fora durante o destaque: DE PROPÓSITO o desfazer não toca nessa loja, e devolve a outra
+  miolo "$MIG"
+  cat <<'SQL'
+SELECT pg_temp.comprar();
+UPDATE public.shops SET marketplace_premium_until = now() + interval '200 days' WHERE slug = 'ciclo-1';
+SQL
+  miolo "$ROTEIRO"
+  cat <<'SQL'
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM public.shops WHERE slug = 'ciclo-1' AND marketplace_premium
+                    AND marketplace_premium_until = now() + interval '200 days') THEN
+    RAISE EXCEPTION 'o desfazer mexeu no premium posto por fora';
+  END IF;
+  IF EXISTS (SELECT 1 FROM antes a JOIN public.shops s ON s.id = a.id WHERE s.slug = 'ciclo-2'
+              AND (s.marketplace_premium IS DISTINCT FROM a.premium OR s.marketplace_premium_until IS DISTINCT FROM a.ate)) THEN
+    RAISE EXCEPTION 'o desfazer não devolveu a loja sem escrita de fora';
+  END IF;
+END $$;
+SQL
   grep -v 'brizu_destaque' "$ACL" | sed '/^BEGIN;/d;/^COMMIT;/d'
   echo "SELECT 'ciclo_conferido'; ROLLBACK;"
 } | $DB 2>&1 ) || falhou "ciclo aplica e desfaz: $(echo "$CICLO" | grep -m3 -E 'ERROR|DETAIL')"
