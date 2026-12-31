@@ -186,10 +186,9 @@ async function preencher(pacote: boolean, fuso = "America/Sao_Paulo") {
   await waitFor(() => expect(screen.getByRole("option", { name: "Ana" })).toBeTruthy());
   fireEvent.click(screen.getByRole("option", { name: "Ana" }));
   fireEvent.change(selects()[1], { target: { value: "svc-1" } });
-  if (pacote) {
-    await waitFor(() => expect(selects()).toHaveLength(3));
-    fireEvent.change(selects()[2], { target: { value: "pac-1" } });
-  }
+  // o Salvar só libera depois que os pacotes do cliente foram lidos
+  await waitFor(() => expect(selects()).toHaveLength(3));
+  if (pacote) fireEvent.change(selects()[2], { target: { value: "pac-1" } });
 }
 
 beforeEach(() => {
@@ -285,6 +284,7 @@ describe("agendamento rápido e a agenda do Google", () => {
     await waitFor(() => expect(screen.getByRole("option", { name: "Ana" })).toBeTruthy());
     fireEvent.click(screen.getByRole("option", { name: "Ana" }));
     fireEvent.change(selects()[1], { target: { value: "svc-1" } });
+    await waitFor(() => expect(selects()).toHaveLength(3));
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(mocks.semPacote).toHaveLength(1));
     // fecha e reabre (outra abertura, mesma loja) com a chamada ainda pendente

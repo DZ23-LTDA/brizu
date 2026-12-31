@@ -98,8 +98,9 @@ vi.mock("@/integrations/supabase/client", () => ({
     rpc: () => Promise.resolve({ data: null, error: null }),
   },
 }));
+const pacotes = vi.hoisted(() => ({ ler: vi.fn<() => Promise<unknown[]>>() }));
 vi.mock("@/lib/financeiro/packages.functions", () => ({
-  listClientPackagesForService: () => Promise.resolve([]),
+  listClientPackagesForService: pacotes.ler,
 }));
 vi.mock("@/lib/booking-admin.functions", () => ({
   bookAppointmentAdmin: (a: { data: Record<string, unknown> }) => {
@@ -151,6 +152,7 @@ beforeEach(() => {
   ];
   banco.lojasConsultadas = [];
   banco.agendados = [];
+  pacotes.ler.mockReset().mockResolvedValue([]);
   globalThis.ResizeObserver ??= class {
     observe() {}
     unobserve() {}
@@ -191,6 +193,18 @@ describe("telefone que já é de outra ficha", () => {
     await waitFor(() => expect(banco.agendados).toHaveLength(1));
     expect(banco.agendados[0]).toMatchObject({ shop_id: "loja-a", client_id: "cli-a" });
     expect(banco.fichas).toHaveLength(2);
+  });
+
+  it.each([
+    ["tem pacote", () => Promise.resolve([{ id: "pac-1" }])],
+    ["a leitura do pacote falha", () => Promise.reject(new Error("banco fora"))],
+  ])("'Marcar para' não grava pelo preço cheio quando %s", async (_caso, resposta) => {
+    pacotes.ler.mockImplementation(resposta);
+    render(<QuickBookingDialog fuso="America/Sao_Paulo" open {...props} />);
+    await preencherNovo("Zeca", "(11) 91111-2222");
+    await clicar("Salvar");
+    await clicar("Marcar para Ana Souza");
+    expect(banco.agendados).toHaveLength(0);
   });
 
   it("'Corrigir telefone' volta ao campo sem marcar", async () => {

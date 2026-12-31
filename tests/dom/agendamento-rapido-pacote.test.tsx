@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   rpcs: [] as Array<{ nome: string; args: Record<string, unknown> }>,
   semPacote: [] as Array<Record<string, unknown>>,
   erro: vi.fn(),
+  leituraDoPacote: "ok" as "ok" | "falha" | "parada",
 }));
 
 vi.mock("sonner", () => ({
@@ -96,8 +97,10 @@ vi.mock("@/integrations/supabase/client", () => {
   };
 });
 vi.mock("@/lib/financeiro/packages.functions", () => ({
-  listClientPackagesForService: () =>
-    Promise.resolve([
+  listClientPackagesForService: () => {
+    if (mocks.leituraDoPacote === "falha") return Promise.reject(new Error("banco fora"));
+    if (mocks.leituraDoPacote === "parada") return new Promise(() => {});
+    return Promise.resolve([
       {
         id: "pac-1",
         total_sessions: 5,
@@ -106,7 +109,8 @@ vi.mock("@/lib/financeiro/packages.functions", () => ({
         status: "active",
         service_packages: { name: "Pacote 5 cortes" },
       },
-    ]),
+    ]);
+  },
 }));
 vi.mock("@/lib/clientes/clients-quick-create", () => ({ findOrCreateClientByPhone: vi.fn() }));
 vi.mock("@/lib/booking-admin.functions", () => ({
@@ -151,6 +155,7 @@ beforeEach(() => {
   mocks.rpcs = [];
   mocks.semPacote = [];
   mocks.erro.mockReset();
+  mocks.leituraDoPacote = "ok";
 });
 beforeEach(() => {
   // o campo de busca de cliente (cmdk) usa o que o jsdom não tem
@@ -184,5 +189,51 @@ describe("agendamento rápido com pacote", () => {
     await waitFor(() => expect(mocks.semPacote).toHaveLength(1));
     expect(mocks.rpcs).toHaveLength(1);
     expect(mocks.semPacote[0].price).toBe(90);
+  });
+
+  async function escolherClienteEServico() {
+    render(<Agenda />);
+    await waitFor(() => expect(screen.getByRole("option", { name: "Ana" })).toBeTruthy());
+    fireEvent.click(screen.getByRole("option", { name: "Ana" }));
+    fireEvent.change(selects()[1], { target: { value: "svc-1" } });
+  }
+  const salvar = () => screen.getByRole("button", { name: "Salvar" }) as HTMLButtonElement;
+
+  it("enquanto confere o pacote, não dá para salvar pelo preço cheio", async () => {
+    mocks.leituraDoPacote = "parada";
+    await escolherClienteEServico();
+    await waitFor(() => expect(screen.getByText(/Conferindo os pacotes/)).toBeTruthy());
+    expect(salvar().disabled).toBe(true);
+    fireEvent.click(salvar());
+    expect(mocks.semPacote).toHaveLength(0);
+  });
+
+  it("leitura que falha avisa e não grava; tentar de novo traz o pacote", async () => {
+    mocks.leituraDoPacote = "falha";
+    await escolherClienteEServico();
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toMatch(/pacote/));
+    expect(salvar().disabled).toBe(true);
+    expect(mocks.semPacote).toHaveLength(0);
+
+    mocks.leituraDoPacote = "ok";
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await waitFor(() => expect(selects()).toHaveLength(3));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(salvar().disabled).toBe(false);
+  });
+
+  it("seguir sem conferir é escolha da equipe, dita na tela, e vale só para aquela abertura", async () => {
+    mocks.leituraDoPacote = "falha";
+    await escolherClienteEServico();
+    await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Marcar sem conferir o pacote" }));
+    expect(screen.getByText(/será cobrado o preço cheio/)).toBeTruthy();
+    fireEvent.click(salvar());
+    await waitFor(() => expect(mocks.semPacote).toHaveLength(1));
+    expect(mocks.rpcs).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole("button", { name: "abrir" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
+    expect(salvar().disabled).toBe(true);
   });
 });

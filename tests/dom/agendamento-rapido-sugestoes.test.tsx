@@ -194,10 +194,9 @@ async function preencher(pacote: boolean) {
   await waitFor(() => expect(screen.getByRole("option", { name: "Ana" })).toBeTruthy());
   fireEvent.click(screen.getByRole("option", { name: "Ana" }));
   fireEvent.change(selects()[1], { target: { value: "svc-1" } });
-  if (pacote) {
-    await waitFor(() => expect(selects()).toHaveLength(3));
-    fireEvent.change(selects()[2], { target: { value: "pac-1" } });
-  }
+  // o Salvar só libera depois que os pacotes do cliente foram lidos
+  await waitFor(() => expect(selects()).toHaveLength(3));
+  if (pacote) fireEvent.change(selects()[2], { target: { value: "pac-1" } });
 }
 
 beforeEach(() => {

@@ -44,6 +44,8 @@ import { useBuscaDeClientes } from "@/hooks/use-busca-de-clientes";
 import { formatPhone, normalizePhone } from "@/lib/comum/format";
 import { MENSAGEM_TELEFONE_INVALIDO, telefoneNacional } from "@/lib/comum/phone";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
 type ClientLite = { id: string; name: string };
@@ -191,6 +193,11 @@ export function QuickBookingDialog({
   }, [open, shopId, retorno]);
   const [packages, setPackages] = useState<PackageOption[]>([]);
   const [usePackageId, setUsePackageId] = useState<string>("");
+  const [leituraDoPacote, setLeituraDoPacote] = useState<{
+    chave: string;
+    estado: "lido" | "falhou" | "dispensado";
+  } | null>(null);
+  const [releituraDoPacote, setReleituraDoPacote] = useState(0);
 
   useEffect(() => {
     setTime(startTime);
@@ -289,22 +296,44 @@ export function QuickBookingDialog({
     };
   }, [open, shopId, releitura]);
 
-  // Carrega pacotes ativos do cliente que cobrem o serviço escolhido
+  // Carrega pacotes ativos do cliente que cobrem o serviço escolhido. Enquanto a
+  // leitura deste pedido não responde, ou se ela falha, não se grava pelo preço
+  // cheio: quem tem pacote pagaria duas vezes. Só a equipe pode seguir sem ela.
   useEffect(() => {
     setUsePackageId("");
     setPackages([]);
-    if (!shopId || !clientId || !serviceId) return;
+    setLeituraDoPacote(null);
+    if (!open || !shopId || !clientId || !serviceId) return;
+    const chave = `${shopId}:${clientId}:${serviceId}`;
+    let vivo = true;
     (async () => {
       try {
         const rows = await listClientPackagesForService({
           data: { shopId, clientId, serviceId },
         });
+        if (!vivo) return;
         setPackages((rows ?? []) as PackageOption[]);
-      } catch {
-        setPackages([]);
+        setLeituraDoPacote({ chave, estado: "lido" });
+      } catch (e) {
+        logger.error("[agenda] pacotes do cliente não carregaram", resumoDoErro(e));
+        if (vivo) setLeituraDoPacote({ chave, estado: "falhou" });
       }
     })();
-  }, [shopId, clientId, serviceId]);
+    return () => {
+      vivo = false;
+    };
+  }, [open, shopId, clientId, serviceId, releituraDoPacote]);
+
+  // o que a leitura diz do pedido que está na tela agora (nunca do anterior)
+  const chaveDoPacote =
+    shopId && clientId && serviceId ? `${shopId}:${clientId}:${serviceId}` : null;
+  const pacote =
+    chaveDoPacote === null
+      ? "lido"
+      : leituraDoPacote?.chave === chaveDoPacote
+        ? leituraDoPacote.estado
+        : "lendo";
+  const pacotePendente = pacote === "lendo" || pacote === "falhou";
 
   // cada serviço com o preço e a duração do profissional deste horário (o que o banco vai gravar)
   const servicosComValor = services.map((s) => ({
@@ -332,6 +361,24 @@ export function QuickBookingDialog({
     }
     // a abertura em que ESTE pedido nasceu, capturada antes de qualquer espera
     const geracao = geracaoRef.current;
+    // "Marcar para…" grava na hora, antes de a tela ler os pacotes dessa ficha: confere
+    // aqui. Com pacote (ou sem resposta) a equipe decide na tela, e nada é gravado.
+    if (confirmado) {
+      setSaving(true);
+      let livre = false;
+      try {
+        const rows = await listClientPackagesForService({
+          data: { shopId, clientId: confirmado, serviceId },
+        });
+        livre = !rows?.length;
+      } catch (e) {
+        logger.error("[agenda] pacotes do cliente não carregaram", resumoDoErro(e));
+      }
+      if (geracao !== geracaoRef.current || !livre) {
+        setSaving(false);
+        return;
+      }
+    } else if (!newClientMode && pacotePendente) return;
     let effectiveClientId = confirmado ?? clientId;
     if (newClientMode && !confirmado) {
       try {
@@ -768,6 +815,33 @@ export function QuickBookingDialog({
               </SelectContent>
             </Select>
           </div>
+          {pacote === "lendo" && (
+            <p role="status" className="text-xs text-muted-foreground">
+              Conferindo os pacotes…
+            </p>
+          )}
+          {pacote === "falhou" && chaveDoPacote && (
+            <div className="grid gap-2">
+              <AvisoDeErro
+                mensagem="Não foi possível conferir se há pacote para este serviço."
+                onTentar={() => setReleituraDoPacote((n) => n + 1)}
+                principal
+              />
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-auto min-h-11 whitespace-normal"
+                onClick={() => setLeituraDoPacote({ chave: chaveDoPacote, estado: "dispensado" })}
+              >
+                Marcar sem conferir o pacote
+              </Button>
+            </div>
+          )}
+          {pacote === "dispensado" && (
+            <p role="status" className="text-xs text-muted-foreground">
+              Pacote não conferido: será cobrado o preço cheio.
+            </p>
+          )}
           {packages.length > 0 && (
             <div className="grid gap-1.5 rounded-md border border-primary/30 bg-primary/5 p-3">
               <Label htmlFor={`${idCampo}-pacote`}>Usar sessão de pacote? (zera o preço)</Label>
@@ -815,7 +889,7 @@ export function QuickBookingDialog({
             Cancelar
           </Button>
           {/* sem argumento: o evento do clique não pode virar uma confirmação */}
-          <Button onClick={() => void save()} disabled={saving}>
+          <Button onClick={() => void save()} disabled={saving || pacotePendente}>
             Salvar
           </Button>
         </DialogFooter>
