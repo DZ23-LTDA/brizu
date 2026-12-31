@@ -5,10 +5,10 @@
  * Provider / Solution Partner). A dona clica "Conectar", a Meta devolve ao
  * navegador um `code` de uso único e o phone_number_id / waba_id da conta dela.
  * O servidor troca o `code` pelo token de System User do negócio DELA (business
- * integration system user access token), inscreve o app do Brizu nos webhooks
- * daquela WABA e, só no caminho Cloud API puro, registra o número. A posse do
- * número (prova de que ele está na WABA com aquele token) fica em
- * `provarPosseDoNumeroMeta`, reusada pela server fn — não se repete aqui.
+ * integration system user access token) e inscreve o app do Brizu nos webhooks
+ * daquela WABA. A posse do número (prova de que ele está na WABA com aquele
+ * token) fica em `provarPosseDoNumeroMeta`, reusada pela server fn — não se
+ * repete aqui.
  *
  * Segurança:
  * - O `client_secret` do app vai no CORPO do POST (urlencoded), nunca na URL,
@@ -16,8 +16,9 @@
  *   cabeçalho Authorization. Nenhum dos dois entra em log nem em mensagem de erro.
  * - Toda falha vira um código fixo (`MotivoFalhaEmbeddedSignup`) com texto fixo
  *   para a tela; o corpo cru da Meta nunca é repassado (pode conter dados).
- * - Coexistência é o padrão: `registrarNumero` fica em false, então o número do
- *   WhatsApp Business do celular segue funcionando e NÃO chamamos /register.
+ * - Só a COEXISTÊNCIA: o número do WhatsApp Business do celular segue funcionando
+ *   e NÃO chamamos /register. O modo Cloud API puro (migrar o número) ficou de
+ *   fora de propósito — ver o cabeçalho de embedded-signup.functions.ts.
  *
  * NOT_VERIFIED contra a Meta real: o formato dos endpoints e os códigos de erro
  * seguem a documentação da Graph API; o handshake vivo é conferido no servidor.
@@ -49,8 +50,6 @@ export type MotivoFalhaEmbeddedSignup =
   | "sem_permissao"
   /** `subscribed_apps` não confirmou a inscrição (sem isso, o webhook não chega). */
   | "nao_inscrito"
-  /** `/register` recusou (caminho Cloud API puro; não ocorre em coexistência). */
-  | "registro_falhou"
   /** Meta fora do ar, prazo estourado ou resposta ilegível: nada se concluiu. */
   | "indisponivel";
 
@@ -66,8 +65,6 @@ export const TEXTO_FALHA_ES: Record<MotivoFalhaEmbeddedSignup, string> = {
     "A Meta não concedeu as permissões necessárias. Refaça a conexão e aceite todas as permissões pedidas no passo a passo da Meta.",
   nao_inscrito:
     "Não foi possível ligar o recebimento de mensagens desta conta ao Brizu. Tente conectar de novo em alguns minutos.",
-  registro_falhou:
-    "Não foi possível registrar o número para o WhatsApp oficial. Tente de novo; se continuar, fale com o suporte.",
   indisponivel:
     "Não foi possível falar com a Meta agora para concluir a conexão. Tente de novo em alguns minutos.",
 };
@@ -194,53 +191,4 @@ export async function inscreverAppNoWaba(
   // a Graph responde { success: true }; corpo fora disso não confirma a inscrição
   if (dados.success === true) return { ok: true };
   return { ok: false, motivo: "nao_inscrito" };
-}
-
-/**
- * Registra o número para o Cloud API (POST /{phone_number_id}/register).
- * SÓ no caminho Cloud API puro — em coexistência (padrão) este passo é pulado,
- * porque o número já está registrado no WhatsApp Business do celular.
- */
-export async function registrarNumeroCloud(
-  config: ConfigDaPlataformaMeta,
-  phoneNumberId: string,
-  businessToken: string,
-  pin: string,
-  fetchImpl: typeof fetch = fetch,
-): Promise<ResultadoPasso> {
-  if (!ID_DA_META.test(phoneNumberId) || !businessToken) {
-    return { ok: false, motivo: "token_invalido" };
-  }
-  if (!/^\d{6}$/.test(pin)) return { ok: false, motivo: "registro_falhou" };
-  let res: Response;
-  let dados: Corpo;
-  try {
-    res = await fetchImpl(`${config.graphBase}/${encodeURIComponent(phoneNumberId)}/register`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${businessToken}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ messaging_product: "whatsapp", pin }),
-      signal: AbortSignal.timeout(PRAZO_MS),
-    });
-    dados = await lerCorpo(res);
-  } catch {
-    return { ok: false, motivo: "indisponivel" };
-  }
-  if (!res.ok) {
-    const codigo = typeof dados.error?.code === "number" ? dados.error.code : null;
-    if (
-      res.status >= 500 ||
-      res.status === 429 ||
-      (codigo !== null && CODIGOS_PASSAGEIROS.has(codigo))
-    ) {
-      return { ok: false, motivo: "indisponivel" };
-    }
-    if (codigo === 190 || codigo === 463 || codigo === 467)
-      return { ok: false, motivo: "token_invalido" };
-    if (codigo === 10 || (codigo !== null && codigo >= 200 && codigo <= 299)) {
-      return { ok: false, motivo: "sem_permissao" };
-    }
-    return { ok: false, motivo: "registro_falhou" };
-  }
-  if (dados.success === true) return { ok: true };
-  return { ok: false, motivo: "registro_falhou" };
 }

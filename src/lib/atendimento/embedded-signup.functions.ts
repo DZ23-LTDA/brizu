@@ -7,13 +7,20 @@
  * - finalizarMetaEmbeddedSignup (POST): recebe o `code` de uso único e o
  *   phone_number_id / waba_id que a Meta devolveu ao navegador, troca o code pelo
  *   token do negócio no SERVIDOR, prova a posse do número (reusando
- *   provarPosseDoNumeroMeta), inscreve o app nos webhooks da WABA, registra o
- *   número quando for Cloud API puro, e só então grava a conexão pelo mesmo
- *   helper do caminho manual. A gravação é o PASSO FINAL — a linha ativa só é
- *   sobrescrita quando todos os efeitos externos já deram certo, então uma
- *   reconexão cujo passo externo falhe não derruba a conexão que já funcionava.
- *   Coexistência é o padrão (não registra o número); o token nunca volta ao
- *   navegador nem entra em log.
+ *   provarPosseDoNumeroMeta), inscreve o app nos webhooks da WABA e só então grava
+ *   a conexão pelo mesmo helper do caminho manual. A gravação é o PASSO FINAL — a
+ *   linha ativa só é sobrescrita depois de a inscrição ter sucesso, então uma
+ *   reconexão cuja inscrição falhe não derruba a conexão que já funcionava. O
+ *   token nunca volta ao navegador nem entra em log.
+ *
+ * ESCOPO (decisão de 2026-12-31): só a COEXISTÊNCIA — o número segue no WhatsApp
+ * Business do celular e passa a receber também pelo Brizu. O modo "Cloud API puro"
+ * (migrar o número para fora do celular com POST /{phone_number_id}/register) foi
+ * DEIXADO DE FORA de propósito: esse passo é um efeito externo irreversível na
+ * Meta e NÃO é atômico com a gravação local — ativá-lo sem compensação/
+ * reconciliação de verdade (desfazer ou gravar em estado pendente) deixaria o
+ * número migrado sem linha, ou a linha sobrescrita sem o número registrado. Ele
+ * volta como frente própria, com essa proteção, quando/se for exposto na tela.
  *
  * Só o dono da loja conecta (is_shop_primary_owner), como no caminho manual.
  */
@@ -27,7 +34,6 @@ import {
   GRAPH_VERSION_PADRAO,
   graphBaseDaVersao,
   inscreverAppNoWaba,
-  registrarNumeroCloud,
   trocarCodePorToken,
   type ConfigDaPlataformaMeta,
 } from "@/lib/atendimento/embedded-signup.server";
@@ -48,9 +54,10 @@ export const getMetaEmbeddedSignupConfig = createServerFn({ method: "GET" })
     const appId = lerAmbiente("META_APP_ID") ?? "";
     const configId = lerAmbiente("META_CONFIG_ID") ?? "";
     const graphVersion = lerAmbiente("META_GRAPH_VERSION") || GRAPH_VERSION_PADRAO;
-    // só anuncia disponível com App ID, Config ID E o segredo do app: sem o
-    // secret o POST recusaria no fim (config_ausente), depois de a dona já ter
-    // gasto o `code` de uso único no passo a passo da Meta. Devolve só o booleano.
+    // só anuncia disponível com App ID, Config ID E o segredo do app: sem o secret
+    // o POST recusaria no fim (config_ausente), depois de a dona já ter gasto o
+    // `code` de uso único. O booleano só indica a PRESENÇA do secret; o valor dele
+    // nunca é devolvido (App ID e Config ID já são públicos pelo SDK).
     const configurado = Boolean(appId && configId && lerAmbiente("META_APP_SECRET"));
     return { configurado, appId, configId, graphVersion };
   });
@@ -64,13 +71,6 @@ export const finalizarMetaEmbeddedSignup = createServerFn({ method: "POST" })
       code: z.string().min(1).max(4096),
       phoneNumberId: z.string().regex(ID_DA_META),
       wabaId: z.string().regex(ID_DA_META),
-      // coexistência é o padrão; true = Cloud API puro (registra o número, exige PIN)
-      registrarNumero: z.boolean().optional(),
-      // PIN de 2 passos do número (só no caminho Cloud API puro)
-      pin: z
-        .string()
-        .regex(/^\d{6}$/)
-        .optional(),
     }),
   )
   .handler(async ({ data, context }) => {
@@ -121,32 +121,14 @@ export const finalizarMetaEmbeddedSignup = createServerFn({ method: "POST" })
     const inscricao = await inscreverAppNoWaba(config, data.wabaId, businessToken);
     if (!inscricao.ok) throw new FalhaNoCadastroIncorporado(inscricao.motivo);
 
-    // 4. register SÓ no Cloud API puro (migra o número do aparelho); coexistência
-    // (padrão) pula e mantém o WhatsApp Business do celular. Vem ANTES da
-    // gravação: a linha só é gravada/sobrescrita quando TODOS os efeitos externos
-    // (subscribed_apps e register) já deram certo.
-    const coexistencia = data.registrarNumero !== true;
-    if (!coexistencia) {
-      if (!data.pin) throw new FalhaNoCadastroIncorporado("registro_falhou");
-      const registro = await registrarNumeroCloud(
-        config,
-        data.phoneNumberId,
-        businessToken,
-        data.pin,
-      );
-      if (!registro.ok) throw new FalhaNoCadastroIncorporado(registro.motivo);
-    }
-
-    // 5. grava a conexão por ÚLTIMO, depois de subscribed_apps e register: a
-    // gravação é o commit final, então a linha ativa só é sobrescrita quando
-    // todos os efeitos externos já tiveram sucesso — uma reconexão cujo passo
-    // externo falhe não derruba a conexão que já funcionava (a gravação nem
-    // roda). A colisão de número (23505) e a corrida de concorrência param aqui,
-    // com o update atômico. SEM verify_token nem appSecret por linha (o webhook
-    // da plataforma assina com o META_APP_SECRET institucional): a linha fica no
-    // modelo de app único. O único resíduo — app inscrito numa WABA da própria
-    // dona sem linha, se a gravação falhar por colisão — é inofensivo (o webhook
-    // descarta o que não tem linha única) e reconectar regrava.
+    // 4. grava a conexão por ÚLTIMO, depois da inscrição: a linha ativa só é
+    // sobrescrita quando o efeito externo já teve sucesso. A colisão de número
+    // (23505) e a corrida de concorrência param aqui, com o update atômico. SEM
+    // verify_token nem appSecret por linha (o webhook da plataforma assina com o
+    // META_APP_SECRET institucional): a linha fica no modelo de app único. O único
+    // resíduo — app inscrito numa WABA da própria dona sem linha, se a gravação
+    // falhar por colisão — é inofensivo (o webhook descarta o que não tem linha
+    // única) e reconectar regrava.
     const { encryptSecret } = await import("@/lib/infra/secrets.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: existing, error: erroLeitura } = await supabaseAdmin
@@ -182,5 +164,5 @@ export const finalizarMetaEmbeddedSignup = createServerFn({ method: "POST" })
       campos,
     });
 
-    return { ok: true as const, coexistencia };
+    return { ok: true as const };
   });

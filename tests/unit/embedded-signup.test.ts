@@ -13,7 +13,6 @@ import {
   TEXTO_FALHA_ES,
   graphBaseDaVersao,
   inscreverAppNoWaba,
-  registrarNumeroCloud,
   trocarCodePorToken,
   type ConfigDaPlataformaMeta,
 } from "@/lib/atendimento/embedded-signup.server";
@@ -25,7 +24,6 @@ const CONFIG: ConfigDaPlataformaMeta = {
 };
 const CODE = "AQD-code-de-uso-unico";
 const BUSINESS_TOKEN = "EAAB-business-token-da-loja";
-const PN = "123456789012345";
 const WABA = "998877665544";
 
 function resposta(status: number, corpo: unknown) {
@@ -166,47 +164,6 @@ describe("inscreverAppNoWaba", () => {
     await expect(
       inscreverAppNoWaba(CONFIG, WABA, BUSINESS_TOKEN, graph(resposta(200, { foo: 1 }))),
     ).resolves.toEqual({ ok: false, motivo: "nao_inscrito" });
-  });
-});
-
-describe("registrarNumeroCloud (só Cloud API puro)", () => {
-  it("success: registrado; body com messaging_product e pin", async () => {
-    const f = graph(resposta(200, { success: true }));
-    await expect(registrarNumeroCloud(CONFIG, PN, BUSINESS_TOKEN, "123456", f)).resolves.toEqual({
-      ok: true,
-    });
-    const [url, init] = f.mock.calls[0]!;
-    expect(String(url)).toBe(`https://graph.facebook.com/v21.0/${PN}/register`);
-    expect(String(url)).not.toContain(BUSINESS_TOKEN);
-    const corpo = JSON.parse(String((init as RequestInit).body));
-    expect(corpo).toEqual({ messaging_product: "whatsapp", pin: "123456" });
-  });
-
-  it("pin fora do formato: registro_falhou, sem chamar a Meta", async () => {
-    const f = graph();
-    await expect(registrarNumeroCloud(CONFIG, PN, BUSINESS_TOKEN, "12", f)).resolves.toEqual({
-      ok: false,
-      motivo: "registro_falhou",
-    });
-    expect(f).not.toHaveBeenCalled();
-  });
-
-  it("phone_number_id inválido: token_invalido, sem chamar a Meta", async () => {
-    const f = graph();
-    await expect(
-      registrarNumeroCloud(CONFIG, "pn-1", BUSINESS_TOKEN, "123456", f),
-    ).resolves.toEqual({ ok: false, motivo: "token_invalido" });
-    expect(f).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    [400, { error: { code: 133016 } }, "registro_falhou"],
-    [403, { error: { code: 200 } }, "sem_permissao"],
-    [500, {}, "indisponivel"],
-  ] as const)("HTTP %i %j → %s", async (status, corpo, motivo) => {
-    await expect(
-      registrarNumeroCloud(CONFIG, PN, BUSINESS_TOKEN, "123456", graph(resposta(status, corpo))),
-    ).resolves.toEqual({ ok: false, motivo });
   });
 });
 
