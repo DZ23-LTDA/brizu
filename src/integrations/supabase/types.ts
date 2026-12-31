@@ -792,6 +792,7 @@ export type Database = {
           client_id: string | null
           confirmation_sent_at: string | null
           created_at: string
+          desconto_cents: number
           ends_at: string
           google_event_id: string | null
           id: string
@@ -799,6 +800,7 @@ export type Database = {
           notes: string | null
           payment_hold_until: string | null
           preco_a_confirmar: boolean
+          preco_cheio_cents: number | null
           price: number
           professional_id: string
           recurrence_parent_id: string | null
@@ -838,6 +840,7 @@ export type Database = {
           client_id?: string | null
           confirmation_sent_at?: string | null
           created_at?: string
+          desconto_cents?: number
           ends_at: string
           google_event_id?: string | null
           id?: string
@@ -845,6 +848,7 @@ export type Database = {
           notes?: string | null
           payment_hold_until?: string | null
           preco_a_confirmar?: boolean
+          preco_cheio_cents?: number | null
           price?: number
           professional_id: string
           recurrence_parent_id?: string | null
@@ -883,6 +887,7 @@ export type Database = {
           client_id?: string | null
           confirmation_sent_at?: string | null
           created_at?: string
+          desconto_cents?: number
           ends_at?: string
           google_event_id?: string | null
           id?: string
@@ -890,6 +895,7 @@ export type Database = {
           notes?: string | null
           payment_hold_until?: string | null
           preco_a_confirmar?: boolean
+          preco_cheio_cents?: number | null
           price?: number
           professional_id?: string
           recurrence_parent_id?: string | null
@@ -12783,6 +12789,81 @@ export type Database = {
           },
         ]
       }
+      shop_promotions: {
+        Row: {
+          active: boolean
+          created_at: string
+          ends_on: string | null
+          id: string
+          kind: string
+          name: string
+          service_ids: string[]
+          shop_id: string
+          starts_on: string | null
+          updated_at: string
+          value: number
+          weekdays: number[]
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          ends_on?: string | null
+          id?: string
+          kind?: string
+          name: string
+          service_ids?: string[]
+          shop_id: string
+          starts_on?: string | null
+          updated_at?: string
+          value: number
+          weekdays?: number[]
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          ends_on?: string | null
+          id?: string
+          kind?: string
+          name?: string
+          service_ids?: string[]
+          shop_id?: string
+          starts_on?: string | null
+          updated_at?: string
+          value?: number
+          weekdays?: number[]
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shop_promotions_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "shop_promotions_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shop_promotions_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "shop_promotions_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       shop_reviews: {
         Row: {
           author_name: string
@@ -20578,6 +20659,15 @@ export type Database = {
           precisa_canal: boolean
           professional_id: string
           reserva: string
+        }[]
+      }
+      brizu_resgatar_cupom_no_agendamento: {
+        Args: { _appointment_id: string; _code: string }
+        Returns: {
+          discount_cents: number
+          ok: boolean
+          price: number
+          reason: string
         }[]
       }
       brizu_resgates_da_plataforma: {

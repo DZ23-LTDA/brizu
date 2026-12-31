@@ -60,6 +60,8 @@ BEGIN
     INSERT INTO public.appointment_reminders (shop_id, name, template, channel, offset_minutes) VALUES (v_loja, v_nome, 'Lembrete {nome}', 'whatsapp', 1440);
     INSERT INTO public.service_packages (shop_id, name, price_cents, total_sessions, validity_days, service_ids) VALUES (v_loja, v_nome, 123456, 12, 365, ARRAY[v_serv]);
     INSERT INTO public.shop_news (shop_id, title, published_at, expires_at) VALUES (v_loja, v_nome, now(), now() + interval '30 days');
+    -- a aba padrão de /admin/promocoes é "Promoções" (shop_promotions): linha de nome comprido com serviço, para medir a tabela COM dados
+    INSERT INTO public.shop_promotions (shop_id, name, kind, value, service_ids, active) VALUES (v_loja, v_nome, 'percent', 10, ARRAY[v_serv], true);
     INSERT INTO public.nps_responses (shop_id, score, category, comment) VALUES (v_loja, 10, 'promoter', 'Atendimento excelente, voltarei sempre que puder porque a equipe é muito atenciosa');
     INSERT INTO public.barber_waiting_list (shop_id, client_id, window_start, window_end, status)
       VALUES (v_loja, v_cli, now() + i * interval '1 day', now() + (i + 1) * interval '1 day', 'waiting');
