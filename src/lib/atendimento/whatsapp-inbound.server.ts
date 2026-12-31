@@ -55,7 +55,11 @@ export async function processWhatsAppInbound(payload: {
         },
       );
       if (leitura.tipo !== "ok") {
-        tracer.emit("whatsapp_inbound_failed", { reason: "shop_lookup_failed" });
+        const erro = leitura.tipo === "erro" ? (leitura.erro as { message?: string } | null) : null;
+        tracer.emit("whatsapp_inbound_failed", {
+          reason: "shop_lookup_failed",
+          error: erro?.message,
+        });
         return { error: "shop_lookup_failed", ok: false };
       }
       // duas lojas com o mesmo número: nenhuma recebe, em vez de uma por sorte
