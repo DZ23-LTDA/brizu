@@ -88,6 +88,8 @@ const FUNCAO_SEM_SESSAO = comPasta(LIB, {
     "aviso de parada que a plataforma marcou para o cliente ver; limite por IP",
   "loja/convite-de-equipe.functions.ts#abrirConviteDeEquipe":
     "o token do convite é a credencial; o e-mail sai mascarado",
+  "loja/noticias.functions.ts#getNoticiasDaLoja":
+    "notícias vigentes da página pública; a RLS só entrega as de perfil publicado",
   "loja/politica-publica.functions.ts#lerPoliticaPublica":
     "política de cancelamento que a vitrine mostra",
   "loja/shop-claim.functions.ts#inspectShopClaimInvite": "o token do convite é a credencial",

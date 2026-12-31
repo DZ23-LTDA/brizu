@@ -50,7 +50,7 @@ describe("mensagens de WhatsApp ao cliente", () => {
     cancelamentoDeVarios: cancelamentoDeVarios({
       nome,
       loja: "Studio Bela",
-      quando: ["10/12 às 14:30", "17/12 às 14:30"],
+      horarios: [{ quando: "10/12 às 14:30" }, { quando: "17/12 às 14:30" }],
     }),
     vaga: ofertaDeVaga({ nome, servico: "Corte", quando: "10/12 às 14:30" }),
     vagaComLink: ofertaDeVaga({

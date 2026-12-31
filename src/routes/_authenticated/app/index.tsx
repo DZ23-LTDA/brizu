@@ -19,6 +19,7 @@ import { MinhasEsperas } from "@/components/app/minhas-esperas";
 import { ChegadaEPresenca } from "@/components/app/chegada-e-presenca";
 import { DadosDoAgendamento } from "@/components/app/dados-do-agendamento";
 import { ComprovanteDoSinal } from "@/components/app/comprovante-do-sinal";
+import { NovidadesDosEstabelecimentos } from "@/components/app/novidades-dos-estabelecimentos";
 import { useAgendamentosComComprovante } from "@/hooks/use-agendamentos-com-comprovante";
 import { ONDE_PEDIR_O_COMPROVANTE } from "@/lib/cliente/comprovante";
 
@@ -109,6 +110,8 @@ function AppHome() {
       )}
 
       <MinhasEsperas key={versao} />
+
+      <NovidadesDosEstabelecimentos key={`novidades-${versao}`} />
 
       <ConviteParaCriarBarbearia />
     </PuxarParaAtualizar>

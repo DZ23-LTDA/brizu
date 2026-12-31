@@ -423,6 +423,63 @@ describe("outbox channel delivery acknowledgements", () => {
     expect(String(state.sendText.mock.calls[1]?.[0]?.text)).toContain("seu agendamento em Loja A");
   });
 
+  describe("vários cancelados de quem marcou para si e para outras pessoas", () => {
+    const horarios = ["2099-01-10T12:00:00Z", "2099-01-10T13:00:00Z", "2099-01-10T14:00:00Z"];
+    const ids = ["meu", "da-filha", "de-outra-loja"];
+    const cancelar = async (
+      horarios_ids: string[] | undefined,
+      ficha: Record<string, unknown> = {},
+      aConferir: string[] = [],
+    ) => {
+      montar({ rpc: { brizu_horarios_a_conferir: () => aConferir } }, (t) => {
+        Object.assign(t.clients![0]!, ficha);
+        t.appointments!.push(
+          { id: "meu", shop_id: "shop-a", client_id: "client-a", atendido_nome: null },
+          { id: "da-filha", shop_id: "shop-a", client_id: "client-a", atendido_nome: "Lia Souza" },
+          { id: "de-outra-loja", shop_id: "shop-b", client_id: "client-b", atendido_nome: "Caio" },
+        );
+      });
+      state.sendText.mockClear();
+      await deliver("whatsapp", {
+        ...event,
+        event_type: "APPOINTMENT_STATUS_CHANGED",
+        payload: {
+          ...event.payload,
+          status: "canceled",
+          starts_at: horarios[0],
+          horarios,
+          horarios_ids,
+        },
+      });
+      return String(state.sendText.mock.calls[0]?.[0]?.text);
+    };
+
+    it("cada horário diz de quem é, e nome de outra loja nunca entra", async () => {
+      const texto = await cancelar(ids);
+      expect(texto).toContain(
+        "• 10/01/2099, 09:00\n• 10/01/2099, 10:00, de Lia\n• 10/01/2099, 11:00\n",
+      );
+      expect(texto).not.toContain("Caio");
+    });
+
+    it("ficha a conferir: nenhum nome", async () => {
+      const texto = await cancelar(ids, { telefone_em_conciliacao: true });
+      expect(texto).not.toContain("Lia");
+    });
+
+    it("horário que pode ser de quem usava o número antes: sem o nome dele", async () => {
+      const texto = await cancelar(ids, {}, ["da-filha"]);
+      expect(texto).toContain("• 10/01/2099, 10:00\n");
+      expect(texto).not.toContain("Lia");
+    });
+
+    it("aviso enfileirado antes da 3691, sem os ids: sai com as datas", async () => {
+      const texto = await cancelar(undefined);
+      expect(texto).toContain("• 10/01/2099, 10:00\n");
+      expect(texto).not.toContain("Lia");
+    });
+  });
+
   it.each(["confirmed", "canceled"])(
     "%s de ficha a conferir: a mensagem não leva o nome que um estranho digitou",
     async (status) => {

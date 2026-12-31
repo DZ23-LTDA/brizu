@@ -163,6 +163,28 @@ registerChannelHandler("google_sync", async (event) => {
   }
 });
 
+/** R61: de quem é cada horário do aviso de vários. O que ainda se confere não leva nome. */
+async function atendidosDosHorarios(
+  shopId: string,
+  ids: string[],
+  dono: string,
+): Promise<Map<string, string | null>> {
+  if (ids.length === 0) return new Map();
+  const { data, error } = await supabaseAdmin
+    .from("appointments")
+    .select("id, atendido_nome")
+    .in("id", ids)
+    .eq("shop_id", shopId);
+  if (error) throw new Error("whatsapp_appointment_read_failed");
+  const aConferir = await horariosAConferir(ids);
+  return new Map(
+    (data ?? []).map((h) => [
+      h.id,
+      atendidoNoAviso({ atendido: h.atendido_nome, dono, aConferir: aConferir.has(h.id) }),
+    ]),
+  );
+}
+
 /** Serviço e profissional do agendamento confirmado, para o link de agendar de novo. */
 async function linhaDeNovoDoAgendamento(
   shopId: string,
@@ -548,6 +570,8 @@ registerChannelHandler("whatsapp", async (event) => {
     devolucao_com_a_loja?: boolean;
     /** Cancelados de uma vez (brizu_cancelar_do_numero): todos os inícios, o de `starts_at` incluído. */
     horarios?: string[];
+    /** 20261124003691: o id de cada item de `horarios`, na mesma ordem. */
+    horarios_ids?: string[];
     conversation_id?: string;
     message_id?: string;
     text?: string;
@@ -766,16 +790,21 @@ registerChannelHandler("whatsapp", async (event) => {
         }
       }
       const varios = payload.horarios ?? [];
-      text =
-        varios.length > 1
-          ? cancelamentoDeVarios({
-              nome,
-              loja: nomeLoja,
-              quando: varios.map(
-                (h) => formatDateTimeLocal(h, loja.timezone) + avisoDoFuso(h, loja.timezone),
-              ),
-            })
-          : cancelamentoDeHorario({ nome, loja: nomeLoja, quando, devolucao, atendido });
+      if (varios.length > 1) {
+        // evento enfileirado antes da 3691 não traz os ids: sai só com as datas
+        const ids = aConferir ? [] : (payload.horarios_ids ?? []);
+        const deQuem = await atendidosDosHorarios(event.tenant_id, ids, daFicha);
+        text = cancelamentoDeVarios({
+          nome,
+          loja: nomeLoja,
+          horarios: varios.map((h, i) => ({
+            quando: formatDateTimeLocal(h, loja.timezone) + avisoDoFuso(h, loja.timezone),
+            atendido: deQuem.get(ids[i] ?? ""),
+          })),
+        });
+      } else {
+        text = cancelamentoDeHorario({ nome, loja: nomeLoja, quando, devolucao, atendido });
+      }
     }
   }
   // outro status mantém o modelo curto (que devolve null quando não se avisa)

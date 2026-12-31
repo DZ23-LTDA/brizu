@@ -316,6 +316,11 @@ BEGIN
   PERFORM pg_temp.confere((SELECT count(*) FROM public.outbox_events WHERE tenant_id = pg_temp.id('loja') AND channel = 'whatsapp') = v_avisos + 1
     AND o.aggregate_id = a AND jsonb_array_length(o.payload -> 'horarios') = 3 AND o.payload ->> 'status' = 'canceled',
     'B1: o aviso não foi um só, com os três horários');
+  PERFORM pg_temp.confere((SELECT count(*) FROM jsonb_array_elements_text(o.payload -> 'horarios_ids') WITH ORDINALITY i(id, n)
+      JOIN jsonb_array_elements_text(o.payload -> 'horarios') WITH ORDINALITY h(inicio, n) USING (n)
+      JOIN public.appointments x ON x.id = i.id::uuid AND x.starts_at = h.inicio::timestamptz
+     WHERE x.id IN (a, b, v_novo)) = 3,
+    'B1: os ids do aviso não batem com as datas, na ordem: ' || o.payload::text);
   PERFORM pg_temp.confere(private.brizu_numero_bloqueado(pg_temp.id('loja'), '11933334362'), 'B1: não bloqueou junto');
   -- a segunda pessoa, com a mesma lista na tela
   PERFORM pg_temp.confere(pg_temp.cancelar('sem', ARRAY[a, b, v_novo]) ->> 'code' = 'lista_mudou', 'B1: cancelou duas vezes');

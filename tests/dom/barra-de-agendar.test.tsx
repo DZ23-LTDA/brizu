@@ -41,6 +41,7 @@ const LOJA = {
   amenities: [],
   payment_methods: [],
   vitrine: { recompensas: [], planos: [], pacotes: [], promocoes: [] },
+  noticias: [],
 };
 
 function abrir(extra: Record<string, unknown> = {}) {

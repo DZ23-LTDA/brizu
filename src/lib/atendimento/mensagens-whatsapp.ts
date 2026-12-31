@@ -176,10 +176,11 @@ export function profissionalAusente(entrada: {
 export function cancelamentoDeVarios(entrada: {
   nome?: string | null;
   loja?: string | null;
-  quando: string[];
+  /** `atendido`: como no cancelamento de um só (atendidoNoAviso), para quem marcou para outra pessoa */
+  horarios: { quando: string; atendido?: string | null }[];
 }): string {
-  return `${saudacao(entrada.nome, ",")} estes agendamentos ${noLugar(entrada.loja)} foram cancelados:\n${entrada.quando
-    .map((q) => `• ${q}`)
+  return `${saudacao(entrada.nome, ",")} estes agendamentos ${noLugar(entrada.loja)} foram cancelados:\n${entrada.horarios
+    .map((h) => `• ${h.quando}${h.atendido ? `, de ${h.atendido}` : ""}`)
     .join("\n")}\nPara marcar outro horário, responda esta mensagem.`;
 }
 

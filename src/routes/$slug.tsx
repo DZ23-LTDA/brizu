@@ -8,6 +8,7 @@ import {
   Clock3,
   CreditCard,
   MapPin,
+  Megaphone,
   Navigation,
   Phone,
   ShieldCheck,
@@ -17,6 +18,9 @@ import { contatosDaLoja } from "@/lib/loja/contato-loja";
 import { PoliticaDaLoja } from "@/components/shop/politica-da-loja";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ListaDeNoticias } from "@/components/shop/lista-de-noticias";
+import { getNoticiasDaLoja } from "@/lib/loja/noticias.functions";
+import type { Noticia } from "@/lib/loja/noticias";
 import { cn } from "@/lib/utils";
 import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
 import { BarraDeAgendar } from "@/components/vitrine/barra-de-agendar";
@@ -113,7 +117,17 @@ export const Route = createFileRoute("/$slug")({
         },
       ),
     );
-    return { ...profile, vitrine };
+    // Notícias são acessório: se a leitura falhar, a página sai sem a seção.
+    const noticias = profile.shop_id
+      ? await getNoticiasDaLoja({ data: { shopId: profile.shop_id } }).catch((erro: unknown) => {
+          console.error("[noticias-da-loja] loader falhou", {
+            slug: params.slug,
+            erro: erro instanceof Error ? erro.message : String(erro),
+          });
+          return [];
+        })
+      : [];
+    return { ...profile, vitrine, noticias };
   },
   head: ({ loaderData, params }) => {
     if (loaderData && "indisponivel" in loaderData) {
@@ -209,6 +223,7 @@ function tituloDoPerfil(profile: BarberCatalogProfile): string {
 
 type PerfilComVitrine = BarberCatalogProfile & {
   vitrine: VitrineDaLoja;
+  noticias: Noticia[];
   professionals?: unknown;
   amenities?: unknown;
   social_links?: unknown;
@@ -390,6 +405,15 @@ function BarberCatalogProfilePage({ profile }: { profile: PerfilComVitrine }) {
             )}
           </Card>
         </section>
+
+        {profile.noticias.length > 0 ? (
+          <section className="mt-10 border-t border-border pt-8">
+            <TituloDaSecao icone={Megaphone}>Novidades</TituloDaSecao>
+            <div className="mt-4">
+              <ListaDeNoticias noticias={profile.noticias} />
+            </div>
+          </section>
+        ) : null}
 
         <section className="mt-10 grid gap-8 border-t border-border pt-8 md:grid-cols-2">
           <ServicosDaLoja servicos={servicos} />

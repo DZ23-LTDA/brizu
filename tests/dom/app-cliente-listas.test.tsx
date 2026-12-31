@@ -31,6 +31,10 @@ vi.mock("@/hooks/use-contexts", () => ({
   useUserContexts: () => ({ contexts: [], loading: false }),
 }));
 vi.mock("@/components/app/appointment-actions", () => ({ AppointmentActions: () => null }));
+// as novidades têm leitura e aviso próprios (novidades-do-estabelecimento.test.tsx)
+vi.mock("@/components/app/novidades-dos-estabelecimentos", () => ({
+  NovidadesDosEstabelecimentos: () => null,
+}));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     // as fichas vêm da função do banco; a resposta continua em "clients"
