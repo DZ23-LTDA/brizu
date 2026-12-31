@@ -89,7 +89,7 @@ SELECT ('00000000-0000-0000-0000-0000000c1c1' || n)::uuid, '00000000-0000-0000-0
   '{barbearia}', 'claimed', premium, ate
   FROM (VALUES (1, 'zz valido', true, now() + interval '90 days'),
                (2, 'zz vencido', true, now() - interval '1 day'),
-               (3, 'aa sem destaque', false, NULL)) AS v(n, nome, premium, ate);
+               (3, 'aa premium por fora', true, now() + interval '90 days')) AS v(n, nome, premium, ate);
 INSERT INTO public.services (shop_id, name, price, duration_minutes, active, public_visible)
   SELECT id, 'Corte', 50, 30, true, true FROM public.shops WHERE slug LIKE 'ciclo-%';
 INSERT INTO public.professionals (shop_id, name, active)
@@ -106,7 +106,8 @@ CREATE TEMP TABLE antes AS
 CREATE FUNCTION pg_temp.comprar() RETURNS void LANGUAGE plpgsql AS $$
 BEGIN
   PERFORM private.brizu_destaque_criar(a.id, 'barbearia', 7, 'compra', 'ciclo-pagamento-' || a.id, 111, NULL) FROM antes a;
-  -- a ordem da vitrine com limite: os patrocinados entram no corte antes de quem não é, apesar do nome
+  -- a ordem da vitrine com limite: os três são premium, e os dois com posição entram no corte antes do premium posto
+  -- por fora (sem posição), apesar de o nome dele vir primeiro
   IF (SELECT count(*) FROM (SELECT destaque_posicao FROM public.marketplace_shops WHERE slug LIKE 'ciclo-%'
         ORDER BY marketplace_premium DESC, destaque_posicao, name, id LIMIT 2) c
        WHERE c.destaque_posicao IS NOT NULL) <> 2 THEN
