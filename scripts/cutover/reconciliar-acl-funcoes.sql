@@ -963,12 +963,16 @@ REVOKE EXECUTE ON ROUTINE public.brizu_plataforma_concluir_loja(uuid,uuid,uuid) 
 GRANT EXECUTE ON ROUTINE public.brizu_plataforma_concluir_loja(uuid,uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_plataforma_contestacoes(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_plataforma_contestacoes(integer) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_plataforma_decidir_reivindicacao(uuid,uuid,text,text,text,text,text,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_plataforma_decidir_reivindicacao(uuid,uuid,text,text,text,text,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_plataforma_iniciar_loja(uuid,uuid,jsonb) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_plataforma_iniciar_loja(uuid,uuid,jsonb) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_plataforma_mudar_papeis(uuid,uuid,text,text[],text,text,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_plataforma_mudar_papeis(uuid,uuid,text,text[],text,text,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_plataforma_numeros_das_lojas(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_plataforma_numeros_das_lojas(uuid[]) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_plataforma_pedidos_de_reivindicacao(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_plataforma_pedidos_de_reivindicacao(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_plataforma_resumo() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_plataforma_resumo() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_plataforma_trocar_dona(uuid,uuid,uuid,uuid,text,text,text,text,text) FROM PUBLIC, anon, authenticated, service_role;

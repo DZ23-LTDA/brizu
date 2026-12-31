@@ -30,6 +30,7 @@ import {
 } from "@/lib/plataforma/pre-registration.server";
 import { getBarberCatalogMetrics, updateCatalogReview } from "@/lib/loja/barber-catalog.server";
 import { EmitirConvite } from "@/components/platform/emitir-convite";
+import { PedidosDeReivindicacao } from "@/components/platform/pedidos-de-reivindicacao";
 import {
   rotulo,
   IDENTIDADE,
@@ -185,6 +186,8 @@ function ActivationsPage() {
           icon={ShieldCheck}
         />
       </div>
+
+      <PedidosDeReivindicacao />
 
       <Card className="p-4">
         <div className="mb-4 flex flex-col gap-3 sm:flex-row">

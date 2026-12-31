@@ -13,6 +13,8 @@ import {
   type LoteDoCatalogo,
 } from "@/lib/loja/lote-do-catalogo";
 import { telefoneDaVitrine } from "@/lib/loja/telefone-da-vitrine.server";
+import { RamosEscolhidos } from "@/lib/loja/ramos-escolhidos";
+import { logger } from "@/lib/infra/logger";
 
 const filtersSchema = z.object({
   query: z.string().trim().max(120).default(""),
@@ -355,6 +357,8 @@ export const requestBarberProfileClaim = createServerFn({ method: "POST" })
       .object({
         preRegistrationId: z.string().uuid(),
         message: z.string().trim().max(1000).optional(),
+        // escolhidos por quem pede: a aprovação não chuta ramo (20261124003632)
+        ramos: RamosEscolhidos,
       })
       .parse(value),
   )
@@ -390,20 +394,33 @@ export const requestBarberProfileClaim = createServerFn({ method: "POST" })
       .eq("requester_id", context.userId)
       .in("status", ["PENDING", "IN_REVIEW", "VERIFIED"])
       .maybeSingle();
-    if (existing) return { ok: true as const, alreadyRequested: true as const };
+    if (existing) {
+      // pedido ainda aberto: vale a escolha de ramo mais recente
+      const { error: erroDoRamo } = await supabaseAdmin
+        .from("pre_registration_claim_requests")
+        .update({ ramos: data.ramos })
+        .eq("id", existing.id)
+        // decidido neste meio-tempo: a escolha antiga fica como foi decidida
+        .in("status", ["PENDING", "IN_REVIEW", "VERIFIED"]);
+      if (erroDoRamo) throw new Error("claim_request_failed");
+      return { ok: true as const, alreadyRequested: true as const };
+    }
     const { error } = await supabaseAdmin.from("pre_registration_claim_requests").insert({
       pre_registration_id: safe.id,
       requester_id: context.userId,
       status: "PENDING",
       message: data.message || null,
+      ramos: data.ramos,
     });
     if (error) throw new Error("claim_request_failed");
-    await supabaseAdmin.from("pre_registration_events").insert({
+    const { error: erroDoEvento } = await supabaseAdmin.from("pre_registration_events").insert({
       pre_registration_id: safe.id,
       event_type: "PUBLIC_CLAIM_REQUESTED",
       actor_id: context.userId,
       metadata: {},
     });
+    // o pedido já está na fila: falta só o histórico, e a pessoa não precisa repetir
+    if (erroDoEvento) logger.error("[reivindicacao] evento do pedido não gravado", erroDoEvento);
     return { ok: true as const, alreadyRequested: false as const };
   });
 

@@ -2828,6 +2828,22 @@ select case when coluna and resgate and painel and teto and aviso then 'ok: test
                     and conname = 'brizu_lembretes_cobranca_tipo_check' and pg_get_constraintdef(oid) ~ 'teste_em_3_dias.*teste_em_1_dia.*teste_terminou.*teste_na_metade') as aviso
   ) passo619;
 
+-- 632) TRAVA: só o servidor lista e decide o pedido de reivindicação, e a fila não é gravada pela pessoa logada
+--      (20261124003632, roteiro item 1.632). Tudo certo = uma linha "ok".
+select case when rotinas = 2 and fora = 0 and not grava then 'ok: reivindicação conferida pela plataforma'
+            else ('BLOQUEADOR reivindicação: rotinas=' || rotinas || ' abertas=' || fora || ' grava=' || grava)::int::text
+       end as resultado
+  from (
+    select count(*) filter (where has_function_privilege('service_role', p.oid, 'EXECUTE')) as rotinas,
+           count(*) filter (where has_function_privilege('authenticated', p.oid, 'EXECUTE')
+                               or has_function_privilege('anon', p.oid, 'EXECUTE')) as fora,
+           has_table_privilege('authenticated', 'public.pre_registration_claim_requests', 'INSERT')
+             or has_table_privilege('authenticated', 'public.pre_registration_claim_requests', 'UPDATE') as grava
+      from pg_proc p
+     where p.pronamespace = 'public'::regnamespace
+       and p.proname in ('brizu_plataforma_decidir_reivindicacao', 'brizu_plataforma_pedidos_de_reivindicacao')
+  ) passo632;
+
 -- 149) TRAVA: a vitrine e a reserva online seguem a regra do plano (20261124003410). Dá ERRO e mostra quem ainda decide por
 --      plan_status = 'active'. Tudo certo = uma linha "ok".
 select case when erradas is null then 'ok: vitrine e reserva seguem a regra do plano'

@@ -142,6 +142,8 @@ export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: bool
   "perfil.escondido": { rotulo: "Perfil escondido do site", sensivel: true },
   "perfil.mostrado": { rotulo: "Perfil de volta ao site", sensivel: true },
   "lgpd.denuncia.apagada": { rotulo: "Contato de quem denunciou apagado", sensivel: false },
+  "catalog_claim.approve": { rotulo: "Reivindicação aprovada", sensivel: true },
+  "catalog_claim.reject": { rotulo: "Reivindicação recusada", sensivel: false },
 };
 
 export const ACOES_SENSIVEIS = Object.keys(ACOES_DA_AUDITORIA).filter(

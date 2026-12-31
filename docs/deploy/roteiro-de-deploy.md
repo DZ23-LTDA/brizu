@@ -6241,6 +6241,19 @@ O que a troca faz com cada data e hora do banco:
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003619-desfaz-teste-gratis-30-dias.sql`. Quem já ganhou 30
   dias mantém.
 
+### 1.632 A plataforma confere o pedido de reivindicação (migração 003632)
+
+- **O que muda:** o pedido de "Reivindicar" pede o ramo, e a plataforma passa a vê-lo em Ativações, com telefone do
+  estabelecimento, conta e mensagem. Aprovar exige dizer como conferiu: grava a verificação e entrega o estabelecimento à pessoa,
+  com o mesmo resgate do convite (serviços, equipe e teste grátis). Recusar não concede nada. As duas decisões ficam na auditoria.
+- **Conta:** sem e-mail confirmado não aprova, e ninguém aprova o próprio pedido. Quem pediu não recebe aviso automático: a
+  plataforma avisa pelo contato que usou para conferir.
+- **Ordem:** o banco primeiro, o app depois.
+- **Depois da migração:** o passo 632 do `pos-voo-migracoes.sql` responde "ok".
+- **ACL do corte:** muda (duas rotinas novas, só `service_role`).
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003632-desfaz-aprovacao-de-reivindicacao.sql`. O que foi
+  aprovado continua; o ramo escolhido nos pedidos pendentes se perde.
+
 ### 1.315 A sócia lê o dado fiscal (migração 003585)
 
 - **O que muda:** em Configurações a sócia passa a ver o CNPJ e a razão social, sem editar, com o aviso de que só a dona principal

@@ -10138,6 +10138,7 @@ export type Database = {
           id: string
           message: string | null
           pre_registration_id: string
+          ramos: string[] | null
           requester_id: string
           reviewed_at: string | null
           reviewed_by: string | null
@@ -10151,6 +10152,7 @@ export type Database = {
           id?: string
           message?: string | null
           pre_registration_id: string
+          ramos?: string[] | null
           requester_id: string
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -10163,6 +10165,7 @@ export type Database = {
           id?: string
           message?: string | null
           pre_registration_id?: string
+          ramos?: string[] | null
           requester_id?: string
           reviewed_at?: string | null
           reviewed_by?: string | null
@@ -19732,6 +19735,39 @@ export type Database = {
           _papeis: string[]
         }
         Returns: Json
+      }
+      brizu_plataforma_decidir_reivindicacao: {
+        Args: {
+          _ator: string
+          _ator_email?: string
+          _decisao: string
+          _ip?: string
+          _metodo: string
+          _motivo: string
+          _navegador?: string
+          _pedido: string
+        }
+        Returns: {
+          resultado: string
+          shop_id: string
+        }[]
+      }
+      brizu_plataforma_pedidos_de_reivindicacao: {
+        Args: { _ator: string }
+        Returns: {
+          cidade: string
+          criado_em: string
+          email: string
+          email_confirmado: boolean
+          id: string
+          mensagem: string
+          nome: string
+          pre_registration_id: string
+          ramos: string[]
+          slug: string
+          telefone: string
+          uf: string
+        }[]
       }
       brizu_plataforma_trocar_dona: {
         Args: {

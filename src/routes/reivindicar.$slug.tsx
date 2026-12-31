@@ -2,11 +2,14 @@ import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { CheckCircle2, ShieldCheck } from "lucide-react";
+import { EscolhaDeRamos } from "@/components/shop/escolha-de-ramos";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { VitrineCabecalho, VitrineRodape } from "@/components/vitrine/vitrine-isolada";
 import { useAuth } from "@/hooks/use-auth";
 import { getBarberClaimProfile, requestBarberProfileClaim } from "@/lib/loja/barber-catalog.server";
+import type { RamoId } from "@/lib/loja/ramos";
+import { ERRO_SEM_RAMO } from "@/lib/loja/ramos-escolhidos";
 
 export const Route = createFileRoute("/reivindicar/$slug")({
   loader: async ({ params }) => {
@@ -46,6 +49,8 @@ function ClaimProfilePage() {
   const navigate = useNavigate();
   const requestClaim = useServerFn(requestBarberProfileClaim);
   const [message, setMessage] = useState("");
+  const [ramos, setRamos] = useState<RamoId[]>([]);
+  const [erroDoRamo, setErroDoRamo] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -56,11 +61,19 @@ function ClaimProfilePage() {
       navigate({ to: "/login", search: { redirect: `/reivindicar/${profile.slug}` } });
       return;
     }
+    if (ramos.length === 0) {
+      setErroDoRamo(ERRO_SEM_RAMO);
+      return;
+    }
     setSubmitting(true);
     setError(null);
     try {
       await requestClaim({
-        data: { preRegistrationId: profile.pre_registration_id, message: message || undefined },
+        data: {
+          preRegistrationId: profile.pre_registration_id,
+          message: message || undefined,
+          ramos,
+        },
       });
       setSubmitted(true);
     } catch {
@@ -94,7 +107,7 @@ function ClaimProfilePage() {
               "Entre com sua conta Brizu.",
               "Envie a solicitação de propriedade.",
               "A equipe valida a propriedade com evidências apropriadas.",
-              "Após a aprovação, você recebe o fluxo seguro de ativação e revisão dos dados.",
+              "Após a aprovação, o estabelecimento aparece na sua conta: entre de novo para revisar os dados.",
             ].map((step, index) => (
               <li key={step} className="flex gap-3">
                 <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-gold font-bold text-gold-foreground">
@@ -147,6 +160,18 @@ function ClaimProfilePage() {
                     ? `Conectado como ${user.email ?? "usuário autenticado"}.`
                     : "Você entrará na sua conta antes de enviar."}
               </p>
+              <div className="mt-6">
+                <EscolhaDeRamos
+                  legenda="Qual é o ramo do estabelecimento?"
+                  ramos={ramos}
+                  aoMudar={(novos) => {
+                    setRamos(novos);
+                    setErroDoRamo(null);
+                  }}
+                  erro={erroDoRamo}
+                  colunas="grid-cols-1"
+                />
+              </div>
               <label htmlFor="claim-message" className="mt-6 block text-sm font-medium">
                 Como podemos confirmar sua relação com o estabelecimento? (opcional)
               </label>
