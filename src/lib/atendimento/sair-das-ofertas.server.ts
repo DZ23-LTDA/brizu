@@ -64,14 +64,16 @@ export async function responderSaida(entrada: {
       { onConflict: "shop_id, external_id" },
     ),
   );
-  const { error: semRastro } = await supabaseAdmin.from("whatsapp_message_logs").insert({
-    shop_id: shopId,
-    conversation_id: conversationId,
-    kind: "marketing:opt_out",
-    level: "info",
-    source: "webhook",
-    payload: { resultado: saida.resultado, confirmacao: status },
-  });
+  const { error: semRastro } = await comTentativas(() =>
+    supabaseAdmin.from("whatsapp_message_logs").insert({
+      shop_id: shopId,
+      conversation_id: conversationId,
+      kind: "marketing:opt_out",
+      level: "info",
+      source: "webhook",
+      payload: { resultado: saida.resultado, confirmacao: status },
+    }),
+  );
   if (semRegistro || semRastro) {
     logger.warn("[sair] resposta ou registro não anotados", {
       shopId,

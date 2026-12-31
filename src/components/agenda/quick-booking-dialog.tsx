@@ -376,6 +376,9 @@ export function QuickBookingDialog({
       }
       if (geracao !== geracaoRef.current || !livre) {
         setSaving(false);
+        if (geracao === geracaoRef.current) {
+          toast.info("Nada foi marcado. Confira o pacote na tela e toque em Salvar.");
+        }
         return;
       }
     } else if (!newClientMode && pacotePendente) return;

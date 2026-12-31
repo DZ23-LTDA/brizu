@@ -3,6 +3,7 @@
 // cadastro; telefone de outra ficha DA LOJA pergunta antes de marcar; reabrir começa limpo.
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 type Ficha = { id: string; shop_id: string; name: string; phone: string };
@@ -205,6 +206,8 @@ describe("telefone que já é de outra ficha", () => {
     await clicar("Salvar");
     await clicar("Marcar para Ana Souza");
     expect(banco.agendados).toHaveLength(0);
+    // o toque não fica sem resposta: a tela diz que nada foi marcado
+    expect(toast.info).toHaveBeenCalledWith(expect.stringContaining("Nada foi marcado"));
   });
 
   it("'Corrigir telefone' volta ao campo sem marcar", async () => {
