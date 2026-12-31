@@ -255,4 +255,5 @@ $para$  ) RETURNING id INTO _appointment;
 
   PERFORM private.brizu_aplicar_promocao(_appointment);$para$);
 
+DROP FUNCTION pg_temp.trocar(regprocedure, text, text);
 COMMIT;
