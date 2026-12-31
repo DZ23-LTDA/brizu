@@ -119,8 +119,8 @@ function PlatformDestaquesPage() {
                         {g.city_slug.replaceAll("-", " ")} ({g.uf}), {nomeDoRamo(g.ramo)}
                       </h3>
                       <p className="text-xs text-muted-foreground">
-                        {g.participantes} de {painel.max_participantes} estabelecimentos para{" "}
-                        {painel.vagas} posições
+                        {g.participantes} de {painel.max_participantes} lugares ocupados (quem está
+                        fora do ar mantém o seu) para {painel.vagas} posições
                         {g.participantes > painel.vagas ? ", revezando a cada hora" : ""}.
                       </p>
                       <ul className="space-y-2">

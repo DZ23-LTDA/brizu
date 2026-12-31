@@ -140,8 +140,8 @@ function Andamento({
         </p>
       ) : atual.participantes > vagas ? (
         <p>
-          São {atual.participantes} estabelecimentos para {vagas} posições na sua cidade e ramo: as
-          posições trocam a cada hora e você aparece em cerca de {parte}% do tempo.
+          Hoje {atual.participantes} estabelecimentos revezam {vagas} posições na sua cidade e ramo:
+          as posições trocam a cada hora e você aparece em cerca de {parte}% do tempo.
         </p>
       ) : null}
     </div>

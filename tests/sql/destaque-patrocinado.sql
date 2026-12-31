@@ -390,11 +390,40 @@ BEGIN
   IF NOT (SELECT marketplace_premium AND marketplace_premium_until = '2032-02-02' FROM public.shops WHERE id = v_lojas[8]) THEN
     RAISE EXCEPTION 'encerrar tocou em valor posto por fora';
   END IF;
-  -- mesmo sem marca, o destaque encerrado sai do topo: a vitrine não lê essas colunas
+  -- encerrado sai do rodízio; o premium posto por fora e válido continua honrado, sem posição
   IF EXISTS (SELECT 1 FROM private.brizu_destaques_em(now()) WHERE shop_id = v_lojas[8])
-     OR EXISTS (SELECT 1 FROM public.marketplace_shops
-                 WHERE id = v_lojas[8] AND (marketplace_premium OR destaque_posicao IS NOT NULL)) THEN
-    RAISE EXCEPTION 'encerrado depois de escrita por fora continua na vitrine';
+     OR NOT EXISTS (SELECT 1 FROM public.marketplace_shops
+                     WHERE id = v_lojas[8] AND marketplace_premium AND destaque_posicao IS NULL) THEN
+    RAISE EXCEPTION 'premium por fora depois do encerramento: fora da vitrine ou ainda no rodízio';
+  END IF;
+
+  -- premium só das colunas antigas: aparece sem prazo ou com prazo futuro, sai vencido ou desligado
+  FOR v_j IN SELECT * FROM jsonb_array_elements(
+      '[{"p":true,"ate":null,"ver":true},{"p":true,"ate":"2099-01-01","ver":true},
+        {"p":true,"ate":"2020-01-01","ver":false},{"p":false,"ate":"2099-01-01","ver":false}]'::jsonb) LOOP
+    UPDATE public.shops SET marketplace_premium = (v_j->>'p')::boolean,
+                            marketplace_premium_until = (v_j->>'ate')::timestamptz WHERE id = v_lojas[7];
+    IF (SELECT marketplace_premium FROM public.marketplace_shops WHERE id = v_lojas[7])
+       IS DISTINCT FROM (v_j->>'ver')::boolean THEN
+      RAISE EXCEPTION 'premium antigo errado na vitrine: %', v_j;
+    END IF;
+  END LOOP;
+
+  -- durante um destaque, vale o anterior: válido segue com selo mesmo fora da vez; o gravado pelo destaque, não
+  UPDATE public.shops SET marketplace_premium = true, marketplace_premium_until = '2099-01-01' WHERE id = v_lojas[7];
+  PERFORM pg_temp.como(v_super);
+  PERFORM public.brizu_destaque_conceder(v_lojas[7], 'barbearia', 7);
+  PERFORM pg_temp.voltar();
+  -- tira do rodízio sem encerrar (venceu): as colunas seguem como o destaque gravou
+  UPDATE private.brizu_destaques SET inicio = now() - interval '8 days', fim = now() - interval '1 second'
+   WHERE shop_id = v_lojas[7] AND encerrado_em IS NULL AND fim > now();
+  IF NOT EXISTS (SELECT 1 FROM public.marketplace_shops
+                  WHERE id = v_lojas[7] AND marketplace_premium AND destaque_posicao IS NULL) THEN
+    RAISE EXCEPTION 'perdeu o premium anterior por causa do destaque';
+  END IF;
+  UPDATE private.brizu_destaque_marcas SET anterior_premium = false WHERE shop_id = v_lojas[7];
+  IF (SELECT marketplace_premium FROM public.marketplace_shops WHERE id = v_lojas[7]) THEN
+    RAISE EXCEPTION 'o que o destaque gravou virou premium antigo';
   END IF;
 
   -- anterior já vencido não é religado

@@ -227,7 +227,7 @@ describe("painel da plataforma", () => {
     await screen.findByText("Desligada");
     expect(screen.getByText("No ar agora")).toBeTruthy();
     expect(screen.getByText("Aguardando a vez")).toBeTruthy();
-    expect(screen.getByText(/4 de 9 estabelecimentos para 3 posições, revezando/)).toBeTruthy();
+    expect(screen.getByText(/4 de 9 lugares ocupados .* para 3 posições, revezando/)).toBeTruthy();
     await semViolacao(container);
   });
 

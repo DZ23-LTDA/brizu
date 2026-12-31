@@ -15,13 +15,15 @@
 --     Fixada a hora, em N dias seguidos o resto percorre 0..N-1 uma vez: cada um aparece em exatamente K dos N dias, em
 --     cada posição uma vez, em TODAS as horas do dia (ninguém fica preso à madrugada).
 --
--- A vitrine pública passa a calcular `marketplace_premium` daqui (e ganha `destaque_posicao`); as colunas
+-- A vitrine pública marca `marketplace_premium` para quem está no ar no rodízio (com `destaque_posicao`) OU tem
+-- premium posto por fora ainda válido (sem posição, sem limite de vagas): ninguém perde o selo que já tinha. O que o
+-- destaque grava nas colunas não conta como "por fora" (tem marca; vale o anterior), senão furaria o rodízio. As colunas
 -- shops.marketplace_premium[_until] seguem sendo o registro da concessão, só graváveis pelo servidor. O que o destaque
 -- grava ali fica MARCADO (brizu_destaque_marcas, com o valor anterior); qualquer escrita de fora apaga a marca. Só o
 -- marcado é devolvido ao encerrar ou desfazer: valor posto por fora não é tocado.
 -- DE PROPÓSITO: depois de uma escrita de fora (mesmo que mude só a data), quem escreveu passa a ser o dono das duas
--- colunas; o destaque não as reverte, nem que isso deixe marketplace_premium ligado. A vitrine não lê essas colunas
--- para o topo (calcula dos destaques), então nada aparece como patrocinado por causa disso.
+-- colunas; o destaque não as reverte, nem que isso deixe marketplace_premium ligado. Esse valor é premium posto por
+-- fora: se ainda válido, a vitrine o honra, mesmo depois de encerrado o destaque.
 --
 -- Ordem: banco antes do app. Rollback: docs/deploy/rollback/20261124003640-desfaz-destaque-patrocinado.sql.
 BEGIN;
@@ -183,7 +185,12 @@ CREATE OR REPLACE VIEW dz23_public_projection.marketplace_shops WITH (security_b
     website_url,
     public_domain,
     business_hours,
-    (dq.posicao IS NOT NULL) AS marketplace_premium,
+    ((dq.posicao IS NOT NULL) OR COALESCE(
+        CASE WHEN marca.shop_id IS NULL
+             THEN shop.marketplace_premium
+                  AND (shop.marketplace_premium_until IS NULL OR shop.marketplace_premium_until > now())
+             ELSE marca.anterior_premium AND (marca.anterior_ate IS NULL OR marca.anterior_ate > now())
+        END, false)) AS marketplace_premium,
     NULL::timestamp with time zone AS created_at,
     updated_at,
     amenities,
@@ -194,8 +201,9 @@ CREATE OR REPLACE VIEW dz23_public_projection.marketplace_shops WITH (security_b
     public.brizu_slug_cidade(city) AS city_slug,
     booking_start_with_professional,
     dq.posicao AS destaque_posicao
-   FROM ((public.shops shop
+   FROM (((public.shops shop
      LEFT JOIN private.brizu_prontidao_loja pr ON ((pr.shop_id = shop.id)))
+     LEFT JOIN private.brizu_destaque_marcas marca ON ((marca.shop_id = shop.id)))
      LEFT JOIN public.brizu_destaques_no_ar() dq ON ((dq.shop_id = shop.id)))
   WHERE ((shop.marketplace_visible = true) AND CASE WHEN (pr.reavaliar_em > now()) THEN pr.pronta ELSE public.dz23_shop_ready_for_booking(shop.id) END AND (NOT (EXISTS ( SELECT 1
            FROM private.perfis_escondidos escondido
@@ -328,6 +336,9 @@ $$;
 
 -- Único caminho de uma compra: só o servidor, depois de o pagamento ser confirmado. Com a venda desligada, recusa.
 -- A mesma referência de pagamento repetida (aviso reentregue) devolve o destaque já criado, sem criar outro.
+-- REQUISITO ANTES DE LIGAR A VENDA (cobrança online): pagamento confirmado que não ativa (venda desligada, sem vaga,
+-- fora da vitrine, já com destaque) hoje não deixa registro, porque a recusa desfaz a transação. Quem integrar o
+-- provedor tem de gravar a referência numa fila de conciliação (devolver ou ativar depois) antes de chamar esta rotina.
 CREATE FUNCTION public.brizu_destaque_ativar_compra(_shop_id uuid, _ramo text, _dias integer, _referencia text)
 RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER
@@ -510,7 +521,8 @@ BEGIN
       'atual', (
         SELECT jsonb_build_object(
                  'fim', d.fim, 'ramo', d.ramo, 'cidade', s.city, 'uf', d.uf,
-                 -- quem de fato reveza (as mesmas condições do rodízio), contando o próprio
+                 -- quem de fato reveza (as mesmas condições do rodízio), contando o próprio. O painel da plataforma
+                 -- conta outra coisa de propósito: os LUGARES ocupados, inclusive de quem está fora do ar
                  'participantes', (SELECT count(*) FROM private.brizu_destaques o
                                      JOIN public.shops l ON l.id = o.shop_id
                                     WHERE o.uf = d.uf AND o.city_slug = d.city_slug AND o.ramo = d.ramo
