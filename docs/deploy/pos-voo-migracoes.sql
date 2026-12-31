@@ -4080,3 +4080,55 @@ select case when equipe and not anonimo and existe and not corpo and usa_corpo
                     and pg_get_functiondef(to_regprocedure('public.brizu_meu_recibo(uuid)')) like '%brizu_sessao_ve%',
                     false) as usa_corpo
   ) passo277;
+
+-- 620) TRAVA: sangria e suprimento não lançam em dobro (20261124003620). Certo = "ok".
+select case when equipe and not anonimo and not antiga and unica
+            then 'ok: a sangria repetida não lança em dobro'
+            else ('BLOQUEADOR caixa: equipe=' || equipe || ' anonimo=' || anonimo || ' funcao_antiga=' || antiga
+                  || ' chave_unica=' || unica)::int::text end as resultado
+  from (
+    select coalesce(has_function_privilege('authenticated', to_regprocedure('public.brizu_movimentar_caixa(uuid,text,integer,text,uuid)'),
+                    'EXECUTE'), false) as equipe,
+           coalesce(has_function_privilege('anon', to_regprocedure('public.brizu_movimentar_caixa(uuid,text,integer,text,uuid)'), 'EXECUTE'),
+                    false) as anonimo,
+           to_regprocedure('public.brizu_movimentar_caixa(uuid,text,integer,text)') is not null as antiga,
+           exists (select 1 from pg_index i
+                    where i.indexrelid = to_regclass('public.cash_movements_chave_idx') and i.indisunique and i.indisvalid) as unica
+  ) passo620;
+
+-- 630) TRAVA: a confirmação da campanha conta o público, só para quem entrou (20261124003630, roteiro item 1.630). Certo = "ok".
+select case when equipe and not outros then 'ok: a campanha mostra quantos vão receber'
+            else ('BLOQUEADOR campanha: equipe=' || equipe || ' anonimo_ou_servidor=' || outros)::int::text end as resultado
+  from (
+    select coalesce(has_function_privilege('authenticated', f, 'EXECUTE'), false) as equipe,
+           coalesce(has_function_privilege('anon', f, 'EXECUTE') or has_function_privilege('service_role', f, 'EXECUTE'), false) as outros
+      from (select to_regprocedure('public.brizu_campanha_publico(uuid)') as f) alvo
+  ) passo630;
+
+-- 640) TRAVA: destaque patrocinado no lugar, com a venda DESLIGADA e a compra só pelo servidor (20261124003640).
+--      Certo = "ok". Dá ERRO também se a venda estiver ligada: ligar é decisão da dona, depois do deploy.
+select case when vitrine and compra_servidor and not compra_api and tabelas_fechadas and not venda
+            then 'ok: destaque pronto, com a venda desligada'
+            else ('BLOQUEADOR destaque: vitrine=' || vitrine || ' compra_servidor=' || compra_servidor || ' compra_api=' || compra_api
+                  || ' tabelas_fechadas=' || tabelas_fechadas || ' venda_ligada=' || venda)::int::text end as resultado
+  from (
+    select coalesce(pg_get_viewdef(to_regclass('dz23_public_projection.marketplace_shops')) like '%brizu_destaques_no_ar%', false)
+             and coalesce(has_function_privilege('anon', to_regprocedure('public.brizu_destaques_no_ar()'), 'EXECUTE'), false) as vitrine,
+           coalesce(has_function_privilege('service_role', c.f, 'EXECUTE'), false) as compra_servidor,
+           coalesce(has_function_privilege('anon', c.f, 'EXECUTE') or has_function_privilege('authenticated', c.f, 'EXECUTE'), false) as compra_api,
+           (select bool_and(coalesce(not has_table_privilege(r.papel, to_regclass('private.' || t.nome), 'SELECT, INSERT, UPDATE, DELETE'), false))
+              from unnest(array['anon', 'authenticated', 'service_role']) as r(papel)
+             cross join unnest(array['brizu_destaques', 'brizu_destaque_config', 'brizu_destaque_pacotes', 'brizu_destaque_marcas']) as t(nome)
+           ) as tabelas_fechadas,
+           coalesce((select bool_or(g.venda_ligada) from private.brizu_destaque_config g), false) as venda
+      from (select to_regprocedure('public.brizu_destaque_ativar_compra(uuid,text,integer,text)') as f) c
+  ) passo640;
+
+-- 646) TRAVA: o clube atrasado que marca o encerramento vai até o fim da carência, e não acaba na hora (20261124003646).
+--      Certo = "ok".
+select case when carencia then 'ok: o encerramento do clube respeita a carência'
+            else ('BLOQUEADOR clube: o encerramento agendado respeita a carência=' || carencia)::int::text end as resultado
+  from (
+    select coalesce(pg_get_functiondef(to_regprocedure('public.brizu_encerrar_clube(uuid,boolean,integer,text,text,uuid)'))
+                    like '%ELSE private.brizu_clube_pago_ate(x.id) + 30 END%', false) as carencia
+  ) passo646;
