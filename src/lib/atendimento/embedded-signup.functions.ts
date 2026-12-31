@@ -7,10 +7,11 @@
  * - finalizarMetaEmbeddedSignup (POST): recebe o `code` de uso único e o
  *   phone_number_id / waba_id que a Meta devolveu ao navegador, troca o code pelo
  *   token do negócio no SERVIDOR, prova a posse do número (reusando
- *   provarPosseDoNumeroMeta), grava a conexão pelo mesmo helper do caminho manual
- *   e só então inscreve o app nos webhooks da WABA — a gravação (onde a colisão
- *   de número para) vem antes de qualquer efeito externo. Coexistência é o padrão
- *   (não registra o número); o token nunca volta ao navegador nem entra em log.
+ *   provarPosseDoNumeroMeta), inscreve o app nos webhooks da WABA e só então grava
+ *   a conexão pelo mesmo helper do caminho manual. A gravação vem por último
+ *   (dos passos da coexistência) para que uma reconexão cuja inscrição falhe não
+ *   derrube a conexão que já funcionava. Coexistência é o padrão (não registra o
+ *   número); o token nunca volta ao navegador nem entra em log.
  *
  * Só o dono da loja conecta (is_shop_primary_owner), como no caminho manual.
  */
@@ -109,11 +110,21 @@ export const finalizarMetaEmbeddedSignup = createServerFn({ method: "POST" })
     });
     if (!prova.ok) throw new PosseDoNumeroNaoProvada(prova.motivo);
 
-    // 3. grava a conexão ANTES de inscrever o webhook ou registrar o número: a
-    // colisão de número (23505) e a corrida de concorrência param aqui, sem
-    // deixar o app inscrito numa WABA sem linha correspondente. SEM verify_token
-    // nem appSecret por linha (o webhook da plataforma assina com o
-    // META_APP_SECRET institucional): a linha fica no modelo de app único.
+    // 3. liga o recebimento ANTES de gravar: a linha ativa só é sobrescrita
+    // depois da inscrição confirmada, então uma reconexão cuja inscrição falhe
+    // NÃO derruba a conexão que já funcionava — a gravação nem chega a rodar.
+    // subscribed_apps é idempotente (reconectar não duplica nada).
+    const inscricao = await inscreverAppNoWaba(config, data.wabaId, businessToken);
+    if (!inscricao.ok) throw new FalhaNoCadastroIncorporado(inscricao.motivo);
+
+    // 4. grava a conexão por último (dos passos do caminho de coexistência): a
+    // colisão de número (23505) e a corrida de concorrência param aqui, com o
+    // update atômico, sem tocar na linha anterior em caso de falha. SEM
+    // verify_token nem appSecret por linha (o webhook da plataforma assina com o
+    // META_APP_SECRET institucional): a linha fica no modelo de app único. O
+    // único resíduo — app inscrito numa WABA da própria dona sem linha, se a
+    // gravação falhar por colisão — é inofensivo (o webhook descarta o que não
+    // tem linha única) e reconectar regrava.
     const { encryptSecret } = await import("@/lib/infra/secrets.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: existing, error: erroLeitura } = await supabaseAdmin
@@ -148,12 +159,6 @@ export const finalizarMetaEmbeddedSignup = createServerFn({ method: "POST" })
       existing: existing ?? null,
       campos,
     });
-
-    // 4. liga o recebimento: inscreve o app da plataforma nos webhooks da WABA.
-    // É idempotente; se falhar, a linha já existe e reconectar religa — por isso
-    // vem depois da gravação, nunca deixando WABA inscrita sem linha.
-    const inscricao = await inscreverAppNoWaba(config, data.wabaId, businessToken);
-    if (!inscricao.ok) throw new FalhaNoCadastroIncorporado(inscricao.motivo);
 
     // 5. register SÓ no Cloud API puro, por último (migra o número do aparelho);
     // coexistência (padrão) pula e mantém o WhatsApp Business do celular.
