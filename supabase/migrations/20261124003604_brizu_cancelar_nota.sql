@@ -50,17 +50,23 @@ REVOKE ALL ON TABLE private.brizu_nota_cancelamentos FROM PUBLIC, anon, authenti
 DROP INDEX private.brizu_notas_uma_viva;
 CREATE UNIQUE INDEX brizu_notas_uma_viva ON private.brizu_notas (comanda_id, ambiente)
   WHERE estado NOT IN ('recusada', 'cancelada');
-DO $pedir$
+-- a troca é na definição que estiver no banco, e falha se o trecho não aparecer exatamente uma vez. Nesta forma ela é lida
+-- também por tests/support/schema-brizu.ts
+CREATE OR REPLACE FUNCTION pg_temp.trocar(_funcao regprocedure, _de text, _para text) RETURNS void
+LANGUAGE plpgsql AS $$
 DECLARE
-  v_antes text := pg_get_functiondef('public.brizu_nota_pedir(uuid, uuid, uuid, text, text)'::regprocedure);
-  v_regra constant text := 'ON CONFLICT (comanda_id, ambiente) WHERE estado <> ''recusada'' DO NOTHING';
+  v_def text := pg_get_functiondef(_funcao);
 BEGIN
-  IF (length(v_antes) - length(replace(v_antes, v_regra, ''))) <> length(v_regra) THEN
-    RAISE EXCEPTION '20261124003604: a regra da nota viva não está uma única vez em public.brizu_nota_pedir(). Nada mudou; acerte a âncora desta migração';
+  IF (length(v_def) - length(replace(v_def, _de, ''))) / length(_de) <> 1 THEN
+    RAISE EXCEPTION '20261124003604: trecho não encontrado uma única vez em %', _funcao;
   END IF;
-  EXECUTE replace(v_antes, v_regra,
-    'ON CONFLICT (comanda_id, ambiente) WHERE estado NOT IN (''recusada'', ''cancelada'') DO NOTHING');
-END $pedir$;
+  EXECUTE replace(v_def, _de, _para);
+END $$;
+
+SELECT pg_temp.trocar('public.brizu_nota_pedir(uuid, uuid, uuid, text, text)',
+  $de$ON CONFLICT (comanda_id, ambiente) WHERE estado <> 'recusada' DO NOTHING$de$,
+  $para$ON CONFLICT (comanda_id, ambiente) WHERE estado NOT IN ('recusada', 'cancelada') DO NOTHING$para$);
+DROP FUNCTION pg_temp.trocar(regprocedure, text, text);
 
 -- Pede o cancelamento. Num pedido "sem definição", volta a conferir o MESMO pedido: _razao e _explicacao não mudam nada.
 CREATE FUNCTION public.brizu_cancelamento_pedir(_shop_id uuid, _nota_id uuid, _quem uuid, _razao text, _explicacao text)

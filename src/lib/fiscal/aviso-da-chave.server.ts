@@ -11,6 +11,7 @@ import { sendEmail } from "@/lib/email/send.server";
 import { renderTemplate } from "@/lib/email/templates";
 import { NOME_DO_EMISSOR } from "@/lib/fiscal/emissor";
 import { logger } from "@/lib/infra/logger";
+import { linkParaATelaDaLoja } from "@/lib/loja/link-para-a-tela";
 
 const FEITO = { gravou: "foi cadastrada ou trocada", removeu: "foi removida" } as const;
 
@@ -64,7 +65,7 @@ export function avisarDonaDaChave(
     return {
       assunto: "A chave da sua nota fiscal mudou",
       tipo: "chave_do_emissor",
-      mensagem: `A chave do ${NOME_DO_EMISSOR} de ${shop.name} ${FEITO[oQue]} ${autor}. Se você não reconhece esta mudança, troque sua senha e confira quem tem acesso à equipe: ${origemDoSite()}/admin/acessos`,
+      mensagem: `A chave do ${NOME_DO_EMISSOR} de ${shop.name} ${FEITO[oQue]} ${autor}. Se você não reconhece esta mudança, troque sua senha e confira quem tem acesso à equipe: ${origemDoSite()}${linkParaATelaDaLoja(loja, "acessos")}`,
     };
   });
 }

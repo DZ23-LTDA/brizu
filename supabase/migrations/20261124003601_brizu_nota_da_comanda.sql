@@ -494,16 +494,24 @@ BEGIN
 END $permissoes$;
 
 -- LGPD: a nota fica (obrigação fiscal). Acrescenta a linha à definição EM VIGOR, sem reescrever as de outras migrações.
-DO $lgpd$
+-- a troca é na definição que estiver no banco, e falha se o trecho não aparecer exatamente uma vez. Nesta forma ela é lida
+-- também por tests/support/schema-brizu.ts
+CREATE OR REPLACE FUNCTION pg_temp.trocar(_funcao regprocedure, _de text, _para text) RETURNS void
+LANGUAGE plpgsql AS $$
 DECLARE
-  v_antes text := pg_get_functiondef('private.lgpd_decisao_por_tabela()'::regprocedure);
-  v_linha constant text := '(''public.comandas'', ''client_id'', ''manter''),';
+  v_def text := pg_get_functiondef(_funcao);
 BEGIN
-  IF (length(v_antes) - length(replace(v_antes, v_linha, ''))) <> length(v_linha) THEN
-    RAISE EXCEPTION 'private.lgpd_decisao_por_tabela() mudou de forma: acrescente a decisão de private.brizu_notas à mão';
+  IF (length(v_def) - length(replace(v_def, _de, ''))) / length(_de) <> 1 THEN
+    RAISE EXCEPTION '20261124003601: trecho não encontrado uma única vez em %', _funcao;
   END IF;
-  EXECUTE replace(v_antes, v_linha, v_linha || E'\n    (''private.brizu_notas'', ''client_id'', ''manter''),');
-END $lgpd$;
+  EXECUTE replace(v_def, _de, _para);
+END $$;
+
+SELECT pg_temp.trocar('private.lgpd_decisao_por_tabela()',
+  $de$('public.comandas', 'client_id', 'manter'),$de$,
+  $para$('public.comandas', 'client_id', 'manter'),
+    ('private.brizu_notas', 'client_id', 'manter'),$para$);
+DROP FUNCTION pg_temp.trocar(regprocedure, text, text);
 
 SELECT public.brizu_agendar_notas_fiscais();
 COMMIT;

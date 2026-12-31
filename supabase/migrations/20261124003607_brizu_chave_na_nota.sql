@@ -230,24 +230,32 @@ $$;
 
 -- O pedido de cancelamento usa a chave que ainda está na nota, ou guarda nela a de hoje, se for da mesma conta. Sem uma nem outra,
 -- responde "falta_configurar": a nota se cancela direto no emissor.
-DO $cancelar$
+-- a troca é na definição que estiver no banco, e falha se o trecho não aparecer exatamente uma vez. Nesta forma ela é lida
+-- também por tests/support/schema-brizu.ts
+CREATE OR REPLACE FUNCTION pg_temp.trocar(_funcao regprocedure, _de text, _para text) RETURNS void
+LANGUAGE plpgsql AS $$
 DECLARE
-  v_antes text := pg_get_functiondef('public.brizu_cancelamento_pedir(uuid, uuid, uuid, text, text)'::regprocedure);
-  v_regra constant text := E'  IF NOT EXISTS (SELECT 1 FROM private.brizu_emissor_pronto(_shop_id) e\n'
-    || E'                  WHERE e.emissor = n.emissor AND e.ambiente = n.ambiente AND e.cnpj_conferido = n.cnpj_prestador) THEN\n';
+  v_def text := pg_get_functiondef(_funcao);
 BEGIN
-  IF (length(v_antes) - length(replace(v_antes, v_regra, ''))) <> length(v_regra) THEN
-    RAISE EXCEPTION '20261124003607: a conferência da chave não está uma única vez em public.brizu_cancelamento_pedir(). Nada mudou; acerte a âncora desta migração';
+  IF (length(v_def) - length(replace(v_def, _de, ''))) / length(_de) <> 1 THEN
+    RAISE EXCEPTION '20261124003607: trecho não encontrado uma única vez em %', _funcao;
   END IF;
-  EXECUTE replace(v_antes, v_regra,
-    E'  UPDATE private.brizu_notas x SET chave_cifrada = e.chave_cifrada\n'
-    || E'    FROM private.brizu_emissor_pronto(_shop_id) e\n'
-    || E'   WHERE x.id = n.id AND x.chave_cifrada IS NULL\n'
-    || E'     AND e.emissor = n.emissor AND e.ambiente = n.ambiente\n'
-    || E'     AND CASE WHEN n.conta_no_emissor IS NULL THEN e.conta_no_emissor IS NULL AND e.cnpj_conferido = n.cnpj_prestador\n'
-    || E'              ELSE e.conta_no_emissor = n.conta_no_emissor END;\n'
-    || E'  IF NOT FOUND AND n.chave_cifrada IS NULL THEN\n');
-END $cancelar$;
+  EXECUTE replace(v_def, _de, _para);
+END $$;
+
+SELECT pg_temp.trocar('public.brizu_cancelamento_pedir(uuid, uuid, uuid, text, text)',
+  $de$  IF NOT EXISTS (SELECT 1 FROM private.brizu_emissor_pronto(_shop_id) e
+                  WHERE e.emissor = n.emissor AND e.ambiente = n.ambiente AND e.cnpj_conferido = n.cnpj_prestador) THEN
+$de$,
+  $para$  UPDATE private.brizu_notas x SET chave_cifrada = e.chave_cifrada
+    FROM private.brizu_emissor_pronto(_shop_id) e
+   WHERE x.id = n.id AND x.chave_cifrada IS NULL
+     AND e.emissor = n.emissor AND e.ambiente = n.ambiente
+     AND CASE WHEN n.conta_no_emissor IS NULL THEN e.conta_no_emissor IS NULL AND e.cnpj_conferido = n.cnpj_prestador
+              ELSE e.conta_no_emissor = n.conta_no_emissor END;
+  IF NOT FOUND AND n.chave_cifrada IS NULL THEN
+$para$);
+DROP FUNCTION pg_temp.trocar(regprocedure, text, text);
 
 -- Igual à da 20261124003601, e tira a chave das notas encerradas: a rotina chama esta a cada minuto, mesmo com o motor desligado.
 CREATE OR REPLACE FUNCTION public.brizu_notas_presas()

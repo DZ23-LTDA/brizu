@@ -51,17 +51,25 @@ COMMENT ON COLUMN private.brizu_nota_respostas.dia_do_contador IS
 CREATE INDEX comandas_fechadas_da_loja ON public.comandas (shop_id, closed_at DESC, id DESC) WHERE status = 'closed';
 
 -- A comanda resolvida fora não emite. Entra na definição EM VIGOR, logo depois de "comanda aberta"
-DO $conta$
+-- a troca é na definição que estiver no banco, e falha se o trecho não aparecer exatamente uma vez. Nesta forma ela é lida
+-- também por tests/support/schema-brizu.ts
+CREATE OR REPLACE FUNCTION pg_temp.trocar(_funcao regprocedure, _de text, _para text) RETURNS void
+LANGUAGE plpgsql AS $$
 DECLARE
-  v_antes text := pg_get_functiondef('private.brizu_nota_conta(uuid)'::regprocedure);
-  v_ancora constant text := E'\n    WHEN c.status <> ''closed'' THEN ''comanda_aberta''';
+  v_def text := pg_get_functiondef(_funcao);
 BEGIN
-  IF length(v_antes) - length(replace(v_antes, v_ancora, '')) <> length(v_ancora) THEN
-    RAISE EXCEPTION '20261124003606: private.brizu_nota_conta() mudou de forma. Nada mudou; acerte a âncora desta migração';
+  IF (length(v_def) - length(replace(v_def, _de, ''))) / length(_de) <> 1 THEN
+    RAISE EXCEPTION '20261124003606: trecho não encontrado uma única vez em %', _funcao;
   END IF;
-  EXECUTE replace(v_antes, v_ancora, v_ancora ||
-    E'\n    WHEN EXISTS (SELECT 1 FROM private.brizu_nota_resolvida_fora f WHERE f.comanda_id = _comanda_id AND f.desfeita_em IS NULL) THEN ''resolvida_fora''');
-END $conta$;
+  EXECUTE replace(v_def, _de, _para);
+END $$;
+
+SELECT pg_temp.trocar('private.brizu_nota_conta(uuid)',
+  $de$
+    WHEN c.status <> 'closed' THEN 'comanda_aberta'$de$,
+  $para$
+    WHEN c.status <> 'closed' THEN 'comanda_aberta'
+    WHEN EXISTS (SELECT 1 FROM private.brizu_nota_resolvida_fora f WHERE f.comanda_id = _comanda_id AND f.desfeita_em IS NULL) THEN 'resolvida_fora'$para$);
 
 -- Em que pé está a nota desta comanda FECHADA. Conta única da tela e do arquivo do contador. Só a nota de verdade vale.
 -- Em plpgsql, e não em sql: o plano fica guardado. Em sql ele seria refeito a cada comanda, e um ano de vendas não caberia
@@ -140,19 +148,14 @@ $$;
 REVOKE ALL ON FUNCTION private.brizu_nota_no_arquivo(uuid, uuid) FROM PUBLIC, anon, authenticated, service_role;
 
 -- Só a receita ligada a uma comanda ganha a chave "nota". Nenhum valor, linha ou total muda
-DO $arquivo$
-DECLARE
-  v_antes text := pg_get_functiondef('public.brizu_exportar_para_o_contador(uuid,date,date)'::regprocedure);
-  v_ancora constant text := E'''comanda'', pg_catalog.left(l.comanda::text, 8)\n                    ) ORDER BY l.entry_date';
-BEGIN
-  IF length(v_antes) - length(replace(v_antes, v_ancora, '')) <> length(v_ancora) THEN
-    RAISE EXCEPTION '20261124003606: public.brizu_exportar_para_o_contador() mudou de forma. Nada mudou; acerte a âncora desta migração';
-  END IF;
-  EXECUTE replace(v_antes, v_ancora, E'''comanda'', pg_catalog.left(l.comanda::text, 8)\n                    )'
-    || E' || CASE WHEN l.tipo = ''receita'' AND l.comanda IS NOT NULL\n'
-    || E'                              THEN pg_catalog.jsonb_build_object(''nota'', private.brizu_nota_no_arquivo(_shop_id, l.comanda))\n'
-    || E'                              ELSE ''{}''::jsonb END ORDER BY l.entry_date');
-END $arquivo$;
+SELECT pg_temp.trocar('public.brizu_exportar_para_o_contador(uuid, date, date)',
+  $de$'comanda', pg_catalog.left(l.comanda::text, 8)
+                    ) ORDER BY l.entry_date$de$,
+  $para$'comanda', pg_catalog.left(l.comanda::text, 8)
+                    ) || CASE WHEN l.tipo = 'receita' AND l.comanda IS NOT NULL
+                              THEN pg_catalog.jsonb_build_object('nota', private.brizu_nota_no_arquivo(_shop_id, l.comanda))
+                              ELSE '{}'::jsonb END ORDER BY l.entry_date$para$);
+DROP FUNCTION pg_temp.trocar(regprocedure, text, text);
 
 -- As comandas fechadas de um mês, no relógio do estabelecimento. Nulo para quem não é dona, sócia ou administração.
 --  - _mes nulo: o mês de hoje; até o dia combinado com o contador, o mês passado, que é o que ainda falta entregar;

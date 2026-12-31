@@ -38,35 +38,39 @@ $$;
 REVOKE ALL ON FUNCTION private.brizu_falta_parceiro(uuid) FROM PUBLIC, anon, authenticated, service_role;
 
 -- As duas recusas novas entram na definição EM VIGOR. "responda_parceiro" é a última: não esconde nenhuma outra.
-DO $conta$
+-- a troca é na definição que estiver no banco, e falha se o trecho não aparecer exatamente uma vez. Nesta forma ela é lida
+-- também por tests/support/schema-brizu.ts
+CREATE OR REPLACE FUNCTION pg_temp.trocar(_funcao regprocedure, _de text, _para text) RETURNS void
+LANGUAGE plpgsql AS $$
 DECLARE
-  v_antes text := pg_get_functiondef('private.brizu_nota_conta(uuid)'::regprocedure);
-  v_inicio constant text := E'\n    WHEN v_codigo IS NULL THEN ''falta_configurar''';
-  v_fim constant text := E'p.refunded_cents > 0) THEN ''houve_devolucao''';
+  v_def text := pg_get_functiondef(_funcao);
 BEGIN
-  IF length(v_antes) - length(replace(v_antes, v_inicio, '')) <> length(v_inicio)
-     OR length(v_antes) - length(replace(v_antes, v_fim, '')) <> length(v_fim) THEN
-    RAISE EXCEPTION '20261124003605: private.brizu_nota_conta() mudou de forma. Nada mudou; acerte as âncoras desta migração';
+  IF (length(v_def) - length(replace(v_def, _de, ''))) / length(_de) <> 1 THEN
+    RAISE EXCEPTION '20261124003605: trecho não encontrado uma única vez em %', _funcao;
   END IF;
-  EXECUTE replace(replace(v_antes, v_inicio,
-    E'\n    WHEN EXISTS (SELECT 1 FROM private.brizu_nota_respostas r WHERE r.shop_id = c.shop_id AND r.parceiro) THEN ''parceiro'''
-    || v_inicio),
-    v_fim, v_fim ||
-    E'\n    WHEN private.brizu_falta_parceiro(c.shop_id) THEN ''responda_parceiro''');
-END $conta$;
+  EXECUTE replace(v_def, _de, _para);
+END $$;
+
+SELECT pg_temp.trocar('private.brizu_nota_conta(uuid)',
+  $de$
+    WHEN v_codigo IS NULL THEN 'falta_configurar'$de$,
+  $para$
+    WHEN EXISTS (SELECT 1 FROM private.brizu_nota_respostas r WHERE r.shop_id = c.shop_id AND r.parceiro) THEN 'parceiro'
+    WHEN v_codigo IS NULL THEN 'falta_configurar'$para$);
+
+SELECT pg_temp.trocar('private.brizu_nota_conta(uuid)',
+  $de$p.refunded_cents > 0) THEN 'houve_devolucao'$de$,
+  $para$p.refunded_cents > 0) THEN 'houve_devolucao'
+    WHEN private.brizu_falta_parceiro(c.shop_id) THEN 'responda_parceiro'$para$);
 
 -- A nota que espera a resposta não é reservada; a que o emissor já conhece continua sendo conferida
-DO $fila$
-DECLARE
-  v_antes text := pg_get_functiondef('public.brizu_notas_reservar(integer)'::regprocedure);
-  v_ancora constant text := E'\n       AND (n.estado <> ''na_fila'' OR s.suspensa_em IS NULL)';
-BEGIN
-  IF length(v_antes) - length(replace(v_antes, v_ancora, '')) <> length(v_ancora) THEN
-    RAISE EXCEPTION '20261124003605: public.brizu_notas_reservar() mudou de forma. Nada mudou; acerte a âncora desta migração';
-  END IF;
-  EXECUTE replace(v_antes, v_ancora, v_ancora ||
-    E'\n       AND (n.estado <> ''na_fila'' OR n.id_no_emissor IS NOT NULL OR NOT private.brizu_falta_parceiro(n.shop_id))');
-END $fila$;
+SELECT pg_temp.trocar('public.brizu_notas_reservar(integer)',
+  $de$
+       AND (n.estado <> 'na_fila' OR s.suspensa_em IS NULL)$de$,
+  $para$
+       AND (n.estado <> 'na_fila' OR s.suspensa_em IS NULL)
+       AND (n.estado <> 'na_fila' OR n.id_no_emissor IS NOT NULL OR NOT private.brizu_falta_parceiro(n.shop_id))$para$);
+DROP FUNCTION pg_temp.trocar(regprocedure, text, text);
 
 -- Igual à da 20261124003601, com uma diferença: a pergunta que ficou por responder não invalida a nota que já estava na fila.
 -- Ela não sai: brizu_notas_reservar a deixa esperando

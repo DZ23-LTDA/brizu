@@ -171,17 +171,24 @@ $$;
 
 -- O registro de downloads vence em 12 meses, na lista do descarte que já roda de hora em hora (20261124003382).
 -- Acrescenta a linha à definição EM VIGOR: 3432, 3433, 3434 e 3445 também somam prazos nela, e todos continuam.
-DO $descarte$
+-- a troca é na definição que estiver no banco, e falha se o trecho não aparecer exatamente uma vez. Nesta forma ela é lida
+-- também por tests/support/schema-brizu.ts
+CREATE OR REPLACE FUNCTION pg_temp.trocar(_funcao regprocedure, _de text, _para text) RETURNS void
+LANGUAGE plpgsql AS $$
 DECLARE
-  v_antes text := pg_get_functiondef('private.brizu_descartar_vencidos(integer)'::regprocedure);
-  v_linha constant text := '(''public.error_logs'', ''created_at < pg_catalog.now() - interval ''''90 days''''''),';
+  v_def text := pg_get_functiondef(_funcao);
 BEGIN
-  IF (length(v_antes) - length(replace(v_antes, v_linha, ''))) <> length(v_linha) THEN
-    RAISE EXCEPTION '20261124003603: a linha de public.error_logs não está uma única vez em private.brizu_descartar_vencidos(). Nada mudou; acerte a âncora desta migração';
+  IF (length(v_def) - length(replace(v_def, _de, ''))) / length(_de) <> 1 THEN
+    RAISE EXCEPTION '20261124003603: trecho não encontrado uma única vez em %', _funcao;
   END IF;
-  EXECUTE replace(v_antes, v_linha, v_linha
-    || E'\n      (''private.brizu_nota_downloads'', ''baixada_em < pg_catalog.now() - interval ''''12 months''''''),');
-END $descarte$;
+  EXECUTE replace(v_def, _de, _para);
+END $$;
+
+SELECT pg_temp.trocar('private.brizu_descartar_vencidos(integer)',
+  $de$('public.error_logs', 'created_at < pg_catalog.now() - interval ''90 days'''),$de$,
+  $para$('public.error_logs', 'created_at < pg_catalog.now() - interval ''90 days'''),
+      ('private.brizu_nota_downloads', 'baixada_em < pg_catalog.now() - interval ''12 months'''),$para$);
+DROP FUNCTION pg_temp.trocar(regprocedure, text, text);
 
 NOTIFY pgrst, 'reload schema';
 COMMIT;

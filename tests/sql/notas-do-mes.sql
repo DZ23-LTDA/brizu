@@ -246,7 +246,7 @@ BEGIN
   v_j := public.brizu_exportar_para_o_contador(v_loja, '2026-11-01', '2026-11-30');
   PERFORM set_config('request.jwt.claims', '', true);
   IF v_j -> 'totais' IS DISTINCT FROM
-       '{"receitas_centavos": 104000, "despesas_centavos": 6000, "devolucoes_centavos": 6000, "comissoes_centavos": 0}'::jsonb
+       '{"receitas_centavos": 104000, "despesas_centavos": 6000, "devolucoes_centavos": 6000, "comissoes_centavos": 0, "comissoes_pagas_centavos": 0}'::jsonb
      OR jsonb_array_length(v_j -> 'lancamentos') IS DISTINCT FROM 15
      OR EXISTS (SELECT 1 FROM jsonb_array_elements(v_j -> 'lancamentos') x WHERE (x ? 'nota') IS DISTINCT FROM (x ->> 'tipo' = 'receita')) THEN
     RAISE EXCEPTION 'FALHOU: o arquivo do contador mudou: %', v_j -> 'totais';
