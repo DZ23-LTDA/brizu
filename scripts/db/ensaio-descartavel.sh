@@ -150,10 +150,17 @@ pronto || { echo "FALHA: o banco do descartável não ficou pronto"; exit 2; }
 # criou (a prontidão de uma loja de teste) e reprova a pilha na contagem. As rotinas seguem agendadas e ativas em
 # cron.job (as provas do agendamento valem); quem precisa do efeito chama a função. Antes das migrações: vale para
 # todo o ensaio, também com ENSAIO_ATE
+SEM_DISPARO="FALHA: não consegui desligar o disparo das rotinas agendadas no descartável"
 docker exec "$NOME" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q \
   -c "ALTER SYSTEM SET cron.launch_active_jobs = off" -c "SELECT pg_reload_conf()" >/dev/null \
-  && [ "$(docker exec "$NOME" psql -U supabase_admin -d postgres -qAtc 'SHOW cron.launch_active_jobs')" = "off" ] \
-  || { echo "FALHA: não consegui desligar o disparo das rotinas agendadas no descartável"; exit 2; }
+  || { echo "$SEM_DISPARO"; exit 2; }
+# o reload é assíncrono: a sessão seguinte ainda pode ler o valor antigo, então confere até 5 vezes
+n=0
+until [ "$(docker exec "$NOME" psql -U supabase_admin -d postgres -qAtc 'SHOW cron.launch_active_jobs')" = "off" ]; do
+  n=$((n + 1))
+  [ "$n" -lt 5 ] || { echo "$SEM_DISPARO"; exit 2; }
+  sleep 1
+done
 
 psql_pg() { docker exec -i "$NOME" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q "$@"; }
 

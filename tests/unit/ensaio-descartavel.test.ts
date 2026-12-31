@@ -56,7 +56,9 @@ describe("ensaio no banco descartável", () => {
   it("não dispara as rotinas agendadas, desde antes das migrações, e confere que desligou", () => {
     const desliga = semComentario.indexOf("ALTER SYSTEM SET cron.launch_active_jobs = off");
     expect(desliga).toBeGreaterThan(-1);
-    expect(desliga).toBeLessThan(semComentario.indexOf("ls supabase/migrations/*.sql 2>"));
+    const migracoes = semComentario.indexOf("ls supabase/migrations/*.sql 2>");
+    expect(migracoes).toBeGreaterThan(-1);
+    expect(desliga).toBeLessThan(migracoes);
     expect(semComentario).toMatch(/SHOW cron\.launch_active_jobs'\)" = "off"/);
     // as rotinas continuam cadastradas: nada de apagar nem desativar o que as provas conferem
     expect(semComentario).not.toMatch(/cron\.(unschedule|alter_job)|cron\.job\b.*(delete|update)/i);
