@@ -1,7 +1,18 @@
 -- Desfaz 20261124003609: brizu_meu_recibo volta a montar os dados (003430 + 003496 + 003517) e somem o corpo único
 -- e a porta da equipe. Voltar primeiro o app. ANTES dos desfazeres da 003517 e da 003496, que trocam trechos dela.
+-- Para aplicar a 003609 de novo depois disto: tire a versão 20261124003609 de supabase_migrations.schema_migrations e
+-- rode a migração ANTES de publicar o app novo. Só republicar o app não recria as funções.
 BEGIN;
 SET LOCAL lock_timeout = '10s';
+
+-- plpgsql só resolve os nomes ao rodar: fora de ordem, o recibo antigo quebraria só no primeiro cliente
+DO $$
+BEGIN
+  IF to_regprocedure('public.brizu_sessao_ve(uuid,timestamptz)') IS NULL
+     OR to_regprocedure('private.brizu_formas_da_receita(uuid)') IS NULL OR to_regclass('private.brizu_gorjetas') IS NULL THEN
+    RAISE EXCEPTION 'desfazer da 3609 fora de ordem: rode-o antes dos desfazeres das migrações anteriores a ela';
+  END IF;
+END $$;
 
 CREATE OR REPLACE FUNCTION public.brizu_meu_recibo(_appointment_id uuid)
 RETURNS jsonb
