@@ -4,6 +4,7 @@ import { fichaAConferirDesde } from "@/lib/atendimento/ficha-a-conferir.server";
 import { fichaPeloWhatsApp } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
 import { ehPedidoDeSair } from "@/lib/atendimento/pedido-de-sair";
 import { receberProvaDoNumero } from "@/lib/atendimento/prova-do-numero.server";
+import { telefoneNacional } from "@/lib/comum/phone";
 
 export async function processWhatsAppInbound(payload: {
   /**
@@ -35,17 +36,26 @@ export async function processWhatsAppInbound(payload: {
   }
   let shopId = payload.shop_id ?? null;
   if (!shopId) {
-    // Sem loja resolvida por quem autenticou: procura pelo telefone de destino
-    const { data: shops } = await supabaseAdmin
-      .from("shops")
-      .select("id, phone")
-      .not("phone", "is", null)
-      .eq("whatsapp_status", "connected");
-
-    const shop = (shops ?? []).find((s) =>
-      (s.phone ?? "").replace(/\D/g, "").endsWith(toDigits.slice(-10)),
-    );
-    shopId = shop?.id ?? null;
+    // Sem loja resolvida por quem autenticou: procura pelo telefone de destino, na forma nacional inteira
+    // (só o final do número confundia o mesmo celular em dois DDDs, e destino sem dígito casava com qualquer loja)
+    const destino = telefoneNacional(payload.to);
+    if (destino) {
+      const { data: shops, error } = await supabaseAdmin
+        .from("shops")
+        .select("id, phone")
+        .not("phone", "is", null)
+        .eq("whatsapp_status", "connected");
+      if (error) {
+        tracer.emit("whatsapp_inbound_failed", {
+          reason: "shop_lookup_failed",
+          error: error.message,
+        });
+        return { error: "shop_lookup_failed", ok: false };
+      }
+      // duas lojas com o mesmo número: nenhuma recebe, em vez de uma por sorte
+      const donas = shops.filter((s) => telefoneNacional(s.phone) === destino);
+      if (donas.length === 1) shopId = donas[0]!.id;
+    }
   }
 
   if (!shopId) {
