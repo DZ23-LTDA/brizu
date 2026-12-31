@@ -195,6 +195,34 @@ describe("conferir a chave no motor", () => {
     expect(await conferir()).toEqual({ ok: false, motivo });
   });
 
+  describe("em produção (FISCAL_AMBIENTE=producao)", () => {
+    const PROD = { ...CADASTRO, ambiente: "producao" };
+    beforeEach(() => vi.stubEnv("FISCAL_AMBIENTE", "producao"));
+
+    it("cadastro de produção válido: aceita", async () => {
+      motorCerto([PROD]);
+      expect(await conferir()).toEqual({ ok: true, cnpj: CNPJ, codigo: "060101", conta: CONTA });
+    });
+
+    it.each([
+      ["de homologação", [CADASTRO], "chave_de_homologacao"],
+      ["com homologação junto", [PROD, CADASTRO], "chave_de_homologacao"],
+      ["ambiente que não conhecemos", [{ ...PROD, ambiente: "novo" }], "chave_de_homologacao"],
+      ["sem cadastro", [], "falta_cadastro"],
+      ["CNPJ de outra empresa", [{ ...PROD, cnpj_prestador: "11444777000161" }], "cnpj_diferente"],
+      ["sem código", [{ ...PROD, codigo_tributacao_nacional: null }], "falta_codigo"],
+    ])("%s: recusa com o motivo certo", async (_nome, cadastros, motivo) => {
+      motorCerto(cadastros);
+      expect(await conferir()).toEqual({ ok: false, motivo });
+    });
+
+    it("só o valor exato liga produção: 'PRODUCAO' maiúsculo continua em homologação", async () => {
+      vi.stubEnv("FISCAL_AMBIENTE", "PRODUCAO");
+      motorCerto([PROD]);
+      expect(await conferir()).toEqual({ ok: false, motivo: "chave_de_producao" });
+    });
+  });
+
   it.each([
     [401, "chave_recusada"],
     [403, "conta_parada"],

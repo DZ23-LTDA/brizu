@@ -20,6 +20,8 @@ export const MOTIVOS_DA_CHAVE = {
     "Esta chave serve a mais de um estabelecimento ou município. Use uma chave só para este.",
   chave_de_producao:
     "Esta chave é a de emissão de verdade, que ainda não está aberta. Use a do ambiente de testes.",
+  chave_de_homologacao:
+    "Esta chave é a do ambiente de testes. Use a chave de emissão de verdade deste estabelecimento.",
   falta_cnpj_no_emissor: "Falta informar no emissor o CNPJ de quem presta o serviço.",
   cnpj_diferente:
     "O CNPJ no emissor não é o deste estabelecimento. Confira os dois cadastros antes de continuar.",

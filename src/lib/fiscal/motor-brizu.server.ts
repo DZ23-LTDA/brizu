@@ -7,7 +7,7 @@
  * - Nada do que sai daqui leva a chave nem o texto do erro da rede: um cabeçalho inválido, por exemplo, faz o fetch
  *   lançar um erro com a própria chave dentro.
  */
-import { lerAmbiente } from "@/lib/config/ambiente.server";
+import { ambienteFiscal, lerAmbiente } from "@/lib/config/ambiente.server";
 import { normalizarCnpj } from "@/lib/comum/cnpj";
 import { codigoDeServico, type MotivoDaChave } from "@/lib/fiscal/emissor";
 import { lerBytesAte } from "@/lib/infra/corpo-limitado";
@@ -119,9 +119,15 @@ export async function conferirChaveNoMotor(
   const cadastros = jsonDoMotor(fiscal);
   if (!Array.isArray(cadastros)) return { ok: false, motivo: "emissor_fora" };
   if (cadastros.length === 0) return { ok: false, motivo: "falta_cadastro" };
-  // antes da quantidade: qualquer cadastro de produção nesta chave já impede o uso
-  if (cadastros.some((c) => campo(c, "ambiente") !== "homologacao"))
-    return { ok: false, motivo: "chave_de_producao" };
+  // antes da quantidade: a chave tem de ser do ambiente fiscal em vigor. Em homologação (padrão) qualquer cadastro de
+  // produção já impede o uso; em produção, qualquer cadastro de teste. A troca só vale com FISCAL_AMBIENTE=producao
+  // explícito (ambienteFiscal) E com todas as conferências abaixo passando.
+  const ambiente = ambienteFiscal();
+  if (cadastros.some((c) => campo(c, "ambiente") !== ambiente))
+    return {
+      ok: false,
+      motivo: ambiente === "producao" ? "chave_de_homologacao" : "chave_de_producao",
+    };
   if (cadastros.length > 1) return { ok: false, motivo: "varios_cadastros" };
 
   const cnpj = campo(cadastros[0], "cnpj_prestador");

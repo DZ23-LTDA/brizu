@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   ESQUEMA,
+  ambienteFiscal,
   conferirAmbienteNaPartida,
   ehDesenvolvimento,
   ehProducao,
@@ -318,6 +319,21 @@ describe("modo de execução (NODE_ENV): lido na hora, só pelo módulo de confi
         /\bprocess(\.env\b|\s*\[\s*["']env["']\s*\])/.test(readFileSync(f, "utf8")),
     );
     expect(fora.sort()).toEqual([]);
+  });
+});
+
+describe("ambienteFiscal: padrão seguro, produção só com valor exato", () => {
+  it("ausente, vazio ou qualquer outro valor fica em homologação", () => {
+    expect(ambienteFiscal()).toBe("homologacao");
+    for (const v of ["", "  ", "homologacao", "PRODUCAO", "producao ", "prod", "1", "true"]) {
+      vi.stubEnv("FISCAL_AMBIENTE", v);
+      expect(ambienteFiscal()).toBe("homologacao");
+    }
+  });
+
+  it("só 'producao' exato liga produção", () => {
+    vi.stubEnv("FISCAL_AMBIENTE", "producao");
+    expect(ambienteFiscal()).toBe("producao");
   });
 });
 

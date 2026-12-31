@@ -138,6 +138,13 @@ export const ESQUEMA = {
         "use só a origem, com https",
       ),
   ),
+  // Ambiente fiscal: "homologacao" (padrão) ou "producao". Opcional; ausente fica em homologação. Só liga a emissão de
+  // verdade com "producao" exato (ver ambienteFiscal). Produção de fato depende ainda do certificado, do motor hospedado
+  // e da migração que libera o ambiente no banco — fora deste esquema.
+  FISCAL_AMBIENTE: r(
+    "fiscal",
+    z.string().regex(/^(homologacao|producao)$/, "use homologacao ou producao"),
+  ),
   // E-mail
   RESEND_API_KEY: r("email"),
   EMAIL_FROM: r("email"),
@@ -512,6 +519,17 @@ export function ehDesenvolvimento(): boolean {
 /** Valor atual da variável; vazio ou só espaços conta como ausente. */
 export function lerAmbiente(nome: NomeDoAmbiente): string | undefined {
   return valorDe(process.env, nome);
+}
+
+/**
+ * Ambiente fiscal, padrão seguro. Só devolve "producao" quando FISCAL_AMBIENTE é
+ * exatamente "producao"; ausente, vazio, com formato errado ou qualquer outro
+ * valor fica em "homologacao". A troca é deliberada, nunca por acidente de
+ * configuração — e, por si só, não emite nota de verdade (ver emissor.functions
+ * e motor-brizu.server).
+ */
+export function ambienteFiscal(): "homologacao" | "producao" {
+  return lerAmbiente("FISCAL_AMBIENTE") === "producao" ? "producao" : "homologacao";
 }
 
 type ResultadoDoAmbiente = {

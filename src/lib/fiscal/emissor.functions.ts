@@ -10,6 +10,7 @@
  */
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { ambienteFiscal } from "@/lib/config/ambiente.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import {
   EMISSOR_DO_BRIZU,
@@ -23,7 +24,6 @@ import {
 import { SITUACOES_DA_NOTA, type SituacaoDaNota } from "@/lib/fiscal/nota";
 import { logger } from "@/lib/infra/logger";
 
-const AMBIENTE = "homologacao";
 const MUDANCAS_POR_HORA = 10;
 const TESTES_POR_HORA = 20;
 const uuid = z.string().uuid();
@@ -124,8 +124,10 @@ export const gravarChaveDoEmissor = createServerFn({ method: "POST" })
       _shop_id: data.shopId,
       _quem: context.userId,
       _emissor: EMISSOR_DO_BRIZU,
+      // O ambiente entra no cofre e tem de bater com o guardado no banco ao abrir (cofre-do-emissor). Hoje a tabela só
+      // aceita homologação (migração 20261124003600); o de produção abre em migração própria, na fase de servidor.
       _chave_cifrada: await fecharChave(
-        { loja: data.shopId, emissor: EMISSOR_DO_BRIZU, ambiente: AMBIENTE },
+        { loja: data.shopId, emissor: EMISSOR_DO_BRIZU, ambiente: ambienteFiscal() },
         data.chave,
       ),
       _final: data.chave.slice(-4),
