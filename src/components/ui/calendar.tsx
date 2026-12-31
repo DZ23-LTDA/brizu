@@ -96,7 +96,9 @@ function Calendar({
         range_middle: cn("rounded-none", defaultClassNames.range_middle),
         range_end: cn("bg-accent rounded-r-md", defaultClassNames.range_end),
         today: cn(
-          "bg-accent text-accent-foreground rounded-md data-[selected=true]:rounded-none",
+          // hoje que é de outro mês recebe também o cinza de `outside`: o data-[today] vence por especificidade
+          // e mantém o texto do fundo de destaque (cinza sobre coral dava 2,42)
+          "bg-accent text-accent-foreground data-[today=true]:text-accent-foreground rounded-md data-[selected=true]:rounded-none",
           defaultClassNames.today,
         ),
         outside: cn(
