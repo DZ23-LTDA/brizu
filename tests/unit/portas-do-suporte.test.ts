@@ -15,6 +15,9 @@ const ABERTAS: Record<string, string | null> = {
   getCancellationPolicy: null,
   getOnboardingState: "is_shop_member",
   getWhatsAppStatus: "is_shop_manager",
+  // config PÚBLICA do app da plataforma (App ID/Config ID já no SDK) + booleano de
+  // presença do secret; gate is_shop_manager pela sessão, sem chave de serviço
+  getMetaEmbeddedSignupConfig: "is_shop_manager",
   listarFeriadosDaLoja: "lojaDaEquipe",
   listConsumptionTemplates: "can_manage_inventory",
   listInventoryItems: "can_manage_inventory",
