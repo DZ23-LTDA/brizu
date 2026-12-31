@@ -97,7 +97,8 @@ function Calendar({
         range_end: cn("bg-accent rounded-r-md", defaultClassNames.range_end),
         today: cn(
           // hoje que é de outro mês recebe também o cinza de `outside`: o data-[today] vence por especificidade
-          // e mantém o texto do fundo de destaque (cinza sobre coral dava 2,42)
+          // e mantém o texto do fundo de destaque (cinza sobre coral dava 2,42). O selecionado não muda: a cor dele
+          // fica no próprio botão (data-[selected-single=true]), que vence a cor herdada desta célula
           "bg-accent text-accent-foreground data-[today=true]:text-accent-foreground rounded-md data-[selected=true]:rounded-none",
           defaultClassNames.today,
         ),

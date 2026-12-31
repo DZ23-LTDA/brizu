@@ -24,4 +24,18 @@ describe("calendário: hoje que é de outro mês", () => {
     expect(hoje?.getAttribute("data-outside")).toBe("true");
     expect(hoje?.className).toContain("data-[today=true]:text-accent-foreground");
   });
+
+  it("hoje selecionado: a cor do selecionado fica no próprio botão e não muda", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-31T12:00:00"));
+
+    const { container } = render(
+      <Calendar mode="single" selected={new Date("2026-12-31T00:00:00")} />,
+    );
+
+    const botao = container.querySelector('td[data-today="true"] button');
+    expect(botao?.getAttribute("data-selected-single")).toBe("true");
+    expect(botao?.className).toContain("data-[selected-single=true]:text-primary-foreground");
+    expect(botao?.className).toContain("data-[selected-single=true]:bg-primary");
+  });
 });
