@@ -1,3 +1,4 @@
+import { createClient } from "@supabase/supabase-js";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // R22: a lista de lojas sai (200) mesmo sem avaliações ou serviços, mas a falha
@@ -219,5 +220,30 @@ describe("leitura auxiliar do marketplace", () => {
         shops: [],
       });
     });
+  });
+});
+
+describe("o pedido que o cliente do banco envia", () => {
+  it("ordenar sem nullsFirst não pede nulos primeiro: vale o padrão do banco, nulos no fim", async () => {
+    let pedido = "";
+    const banco = createClient("http://localhost:1", "chave-de-teste", {
+      global: {
+        fetch: async (url) => {
+          pedido = String(url);
+          return new Response("[]", { headers: { "content-type": "application/json" } });
+        },
+      },
+    });
+    await banco
+      .from("marketplace_shops")
+      .select("id")
+      .order("marketplace_premium", { ascending: false })
+      .order("destaque_posicao")
+      .order("name")
+      .order("id")
+      .limit(200);
+    expect(new URL(pedido).searchParams.get("order")).toBe(
+      "marketplace_premium.desc,destaque_posicao.asc,name.asc,id.asc",
+    );
   });
 });
