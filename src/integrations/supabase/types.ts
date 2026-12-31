@@ -17590,6 +17590,13 @@ export type Database = {
         Args: { _shop_id: string }
         Returns: number
       }
+      brizu_campanha_publico: {
+        Args: { _shop_id: string }
+        Returns: {
+          pulados_recentes: number
+          vao_receber: number
+        }[]
+      }
       brizu_cancelamentos_dos_pacotes: {
         Args: { _shop_id: string }
         Returns: {

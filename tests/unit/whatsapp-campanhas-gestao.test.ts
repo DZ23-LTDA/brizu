@@ -85,7 +85,12 @@ import {
   evolutionLogout,
   evolutionStatus,
 } from "@/lib/atendimento/evolution.functions";
-import { createCampaign, listCampaigns, startCampaign } from "@/lib/clientes/campaigns.functions";
+import {
+  contarPublicoDaCampanha,
+  createCampaign,
+  listCampaigns,
+  startCampaign,
+} from "@/lib/clientes/campaigns.functions";
 
 const LOJA = "3a674076-695b-4c1c-8350-96920ad25824";
 const OUTRA = "7b1d8e2c-1111-4c1c-8350-96920ad25824";
@@ -123,6 +128,7 @@ const RPCS = {
   is_shop_staff: rpcDePapel(["owner", "admin", "manager", "reception"], true),
   is_shop_member: rpcDePapel(["owner", "admin", "manager", "reception", "professional"], true),
   dz23_plan_state: () => [{ access: "FULL" }],
+  brizu_campanha_publico: () => [{ vao_receber: 2, pulados_recentes: 1 }],
 };
 
 function banco(erros?: Record<string, { message: string }>) {
@@ -326,8 +332,7 @@ describe("campanhas em massa (/admin/mensagens)", () => {
 
   it("gerente dispara pela RPC do banco, sem gravar nem enviar direto", async () => {
     const r = await chamar(startCampaign, "gerente", { campaignId: CAMPANHA });
-    // a tela diz que está na fila e que o envio automático não está ativo
-    expect(r).toEqual({ queued: 2, entrouAgora: true, envioAutomaticoAtivo: false });
+    expect(r).toEqual({ queued: 2, entrouAgora: true });
     expect(estado.disparo).toHaveBeenCalledTimes(1);
     expect(estado.disparo).toHaveBeenCalledWith({ _campaign_id: CAMPANHA });
     // o portão de gestão roda ANTES da RPC
@@ -385,5 +390,21 @@ describe("campanhas em massa (/admin/mensagens)", () => {
     );
     expect(sb.tabelas.whatsapp_campaigns).toHaveLength(1);
     expect(estado.disparo).not.toHaveBeenCalled();
+  });
+});
+
+describe("contagem de quem vai receber a campanha", () => {
+  it.each(["recepcao", "profissional"] as const)("%s é recusado no servidor", async (papel) => {
+    await expect(chamar(contarPublicoDaCampanha, papel, { shopId: LOJA })).rejects.toThrow(
+      "forbidden",
+    );
+    expect(sb.chamadasRpc.map((c) => c.nome)).not.toContain("brizu_campanha_publico");
+  });
+
+  it.each(["dona", "admin", "gerente"] as const)("%s recebe os dois números", async (papel) => {
+    await expect(chamar(contarPublicoDaCampanha, papel, { shopId: LOJA })).resolves.toEqual({
+      vaoReceber: 2,
+      puladosRecentes: 1,
+    });
   });
 });

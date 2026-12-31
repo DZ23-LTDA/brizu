@@ -272,7 +272,7 @@ function AutomacoesPage() {
               <h3 className="font-semibold">Campanhas manuais por WhatsApp</h3>
               <p className="text-xs text-muted-foreground mt-1">
                 {doRamo(
-                  "Você escreve a mensagem e dispara. Entram na fila só os clientes com consentimento de marketing ativo. O envio automático da fila ainda não está ativo: por enquanto, nada sai sozinho.",
+                  "Você escreve a mensagem, confere quantos clientes vão receber e confirma. As mensagens são então enviadas automaticamente pelo WhatsApp só a quem tem consentimento de marketing ativo.",
                 )}
               </p>
             </div>

@@ -1,4 +1,5 @@
 import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -126,12 +127,33 @@ function erroDoDisparo(mensagem: string): Error {
 }
 
 /**
+ * Quantos vão receber se a campanha for disparada agora (a mesma regra do
+ * disparo), para a tela pedir confirmação antes do envio.
+ */
+export const contarPublicoDaCampanha = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: { shopId: string }) => data)
+  .handler(async ({ data, context }) => {
+    await exigirGestaoDaLoja(context.supabase, data.shopId, context.userId);
+    const { data: linhas, error } = await context.supabase.rpc("brizu_campanha_publico", {
+      _shop_id: data.shopId,
+    });
+    const linha = linhas?.[0];
+    if (error || !linha) {
+      logger.error("[campaign] contagem do público falhou", resumoDoErro(error));
+      throw new Error("Não foi possível contar quem vai receber. Tente de novo.");
+    }
+    return { vaoReceber: linha.vao_receber, puladosRecentes: linha.pulados_recentes };
+  });
+
+/**
  * Dispara a campanha pela RPC do banco (`dz23_start_whatsapp_campaign`), que:
  * trava a campanha (FOR UPDATE), exige a gestão da loja e plano liberado,
  * grava SÓ os clientes com consentimento de marketing ativo (LGPD), sem
  * duplicar a lista (ON CONFLICT; repetir é seguro), e enfileira cada
- * destinatário pelo outbox. Nada é enviado direto daqui: a entrega é do
- * consumidor do outbox, que ainda não está ativo; a tela diz isso.
+ * destinatário pelo outbox. Disparar ENVIA: nada sai direto daqui, mas o
+ * consumidor agendado do outbox entrega a fila em seguida (consentimento
+ * conferido de novo na entrega, 20 por minuto por loja).
  */
 export const startCampaign = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -166,7 +188,5 @@ export const startCampaign = createServerFn({ method: "POST" })
       queued: Number(linha?.queued_count ?? 0),
       // false = repetição: ninguém novo entrou na fila agora
       entrouAgora: linha?.should_process === true,
-      // o consumidor do outbox das campanhas ainda não existe: nada sai sozinho
-      envioAutomaticoAtivo: false as const,
     };
   });

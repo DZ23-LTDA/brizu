@@ -262,6 +262,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_cadastro_da_stripe_nao_gravado(uuid,uuid,
 GRANT EXECUTE ON ROUTINE public.brizu_cadastro_da_stripe_nao_gravado(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_campanha_devolver_a_fila(uuid,uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_campanha_devolver_a_fila(uuid,uuid,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_campanha_publico(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_campanha_publico(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_cancelamento_avisado(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_cancelamento_avisado(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_cancelamento_pedir(uuid,uuid,uuid,text,text) FROM PUBLIC, anon, authenticated, service_role;

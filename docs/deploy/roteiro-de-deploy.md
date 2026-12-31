@@ -6388,3 +6388,20 @@ Pagamento contestado no cartão passa a impedir também o cancelamento pelo link
 - **ACL do corte:** muda (duas rotinas novas, só do servidor). Já regerada neste envio.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003645-desfaz-resposta-automatica-responde.sql`. As regras ficam.
   Depois, regere a ACL do corte.
+
+### 1.630 Confirmação antes de disparar a campanha (migração 003630)
+
+"Disparar" uma campanha **envia**: o cron do outbox entrega a fila (consentimento conferido de novo, 20 por minuto por
+estabelecimento). A tela passa a dizer isso e a pedir confirmação com o número de quem vai receber, contado por
+`public.brizu_campanha_publico` (só leitura, só a gestão).
+
+- **Ordem:** a migração ANTES do app (sem a função, a confirmação não deixa enviar).
+- **Quem envia:** a rotina `barber-outbox-process` (migração 000100, a cada minuto). Antes de liberar o app, confira que ela
+  está ativa e íntegra: `psql -X -v ON_ERROR_STOP=1 -f supabase/verificacoes/deploy-rotinas-agendadas.sql`. Sem ela, a tela
+  promete um envio que não acontece.
+- **Fila parada:** se o cron esteve desligado, o que ficou na fila sai assim que ele voltar. Conte antes de religar; se o
+  resultado não for zero, confira com a dona do estabelecimento:
+  `SELECT tenant_id, count(*), min(created_at) FROM public.outbox_events WHERE status = 'PENDING' AND event_type = 'WHATSAPP_CAMPAIGN_RECIPIENT_REQUESTED' GROUP BY tenant_id;`
+- **ACL do corte:** regerada; entra `brizu_campanha_publico`.
+- **Voltar atrás:** o app primeiro (junto com o `reconciliar-acl-funcoes.sql` da versão anterior), depois
+  `docs/deploy/rollback/20261124003630-desfaz-publico-da-campanha.sql`.

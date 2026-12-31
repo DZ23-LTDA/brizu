@@ -14,7 +14,10 @@
 --     destinatário direto pela tabela; a gerente sim;
 --   * consentimento revogado DEPOIS de entrar na lista: o destinatário
 --     'pending' sem evento vira 'skipped' e não vai para o outbox;
---   * campanha concluída com zero destinatários recalcula quem consente agora.
+--   * campanha concluída com zero destinatários recalcula quem consente agora;
+--   * brizu_campanha_publico (20261124003630) conta o mesmo público do
+--     disparo, separa quem recebeu divulgação há menos de 7 dias e é só da
+--     gestão da loja.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste.
 BEGIN;
 
@@ -92,6 +95,36 @@ BEGIN
   END IF;
 END $$;
 
+-- 0b) a contagem da confirmação: o mesmo público do disparo, só para a gestão
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-00000000f203","role":"authenticated"}', true);
+SELECT vao_receber || '|' || pulados_recentes AS publico FROM public.brizu_campanha_publico(:'loja_a') \gset
+SELECT set_config('teste.loja_a', :'loja_a', true);
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-00000000f204","role":"authenticated"}', true);
+DO $$
+BEGIN
+  PERFORM public.brizu_campanha_publico(current_setting('teste.loja_a')::uuid);
+  RAISE EXCEPTION 'a recepção contou o público da campanha';
+EXCEPTION WHEN insufficient_privilege THEN
+  NULL;
+END $$;
+SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-00000000f205","role":"authenticated"}', true);
+DO $$
+BEGIN
+  PERFORM public.brizu_campanha_publico(current_setting('teste.loja_a')::uuid);
+  RAISE EXCEPTION 'o gerente de outra loja contou o público';
+EXCEPTION WHEN insufficient_privilege THEN
+  NULL;
+END $$;
+RESET ROLE;
+DO $$
+BEGIN
+  IF has_function_privilege('anon', 'public.brizu_campanha_publico(uuid)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'anon não pode contar o público';
+  END IF;
+END $$;
+SELECT CASE WHEN :'publico' = '1|0' THEN 'ok' ELSE (1 / (SELECT count(*) FROM pg_catalog.pg_class WHERE false))::text END AS publico_igual_ao_disparo;
+
 -- 1) recepção: recusada, nada muda
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-00000000f204","role":"authenticated"}', true);
@@ -165,6 +198,29 @@ SELECT set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-0000000
 SELECT queued_count AS fila_dona FROM public.dz23_start_whatsapp_campaign('00000000-0000-4000-8000-00000000f221') \gset
 RESET ROLE;
 SELECT CASE WHEN :'fila_dona' = '1' THEN 'ok' ELSE (1 / (SELECT count(*) FROM pg_catalog.pg_class WHERE false))::text END AS dona_dispara;
+
+-- 5b) quem acabou de receber sai da contagem e aparece como pulado
+SET LOCAL session_replication_role = replica;
+UPDATE public.whatsapp_campaign_recipients SET status = 'sent', sent_at = now()
+ WHERE campaign_id = '00000000-0000-4000-8000-00000000f221';
+SET LOCAL session_replication_role = origin;
+SET LOCAL ROLE authenticated;
+SELECT vao_receber || '|' || pulados_recentes AS publico_depois FROM public.brizu_campanha_publico(:'loja_a') \gset
+RESET ROLE;
+SELECT CASE WHEN :'publico_depois' = '0|1' THEN 'ok' ELSE (1 / (SELECT count(*) FROM pg_catalog.pg_class WHERE false))::text END AS recente_fica_fora;
+SET LOCAL session_replication_role = replica;
+UPDATE public.whatsapp_campaign_recipients SET status = 'pending', sent_at = NULL
+ WHERE campaign_id = '00000000-0000-4000-8000-00000000f221';
+SET LOCAL session_replication_role = origin;
+
+-- 5c) quem a entrega barra não entra na contagem: número que saiu da conta
+INSERT INTO private.brizu_ficha_numero (client_id, saiu_em) VALUES ('00000000-0000-4000-8000-00000000f210', now())
+ON CONFLICT (client_id) DO UPDATE SET saiu_em = now(), confirmado_em = NULL;
+SET LOCAL ROLE authenticated;
+SELECT vao_receber || '|' || pulados_recentes AS publico_saiu FROM public.brizu_campanha_publico(:'loja_a') \gset
+RESET ROLE;
+SELECT CASE WHEN :'publico_saiu' = '0|0' THEN 'ok' ELSE (1 / (SELECT count(*) FROM pg_catalog.pg_class WHERE false))::text END AS numero_que_saiu_fica_fora;
+DELETE FROM private.brizu_ficha_numero WHERE client_id = '00000000-0000-4000-8000-00000000f210';
 
 -- 6) anon: sem privilégio
 SET LOCAL ROLE anon;

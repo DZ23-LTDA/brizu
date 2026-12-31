@@ -143,6 +143,13 @@
       "arquivo": "src/lib/clientes/bloqueio-da-ficha.ts"
     }
   },
+  "brizu_campanha_publico": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/campaigns.functions.ts"
+    }
+  },
   "brizu_cancelamentos_dos_pacotes": {
     "papeis": ["authenticated"],
     "chamador": {

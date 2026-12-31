@@ -11,7 +11,22 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { createCampaign, listCampaigns, startCampaign } from "@/lib/clientes/campaigns.functions";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  contarPublicoDaCampanha,
+  createCampaign,
+  listCampaigns,
+  startCampaign,
+} from "@/lib/clientes/campaigns.functions";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 
@@ -33,7 +48,7 @@ function statusBadge(status: string) {
     queued: {
       variant: "secondary",
       icon: Clock,
-      label: "Na fila; o envio automático ainda não está ativo",
+      label: "Na fila para envio",
     },
     sending: { variant: "default", icon: Send, label: "Enviando" },
     completed: { variant: "default", icon: CheckCircle2, label: "Concluída" },
@@ -72,6 +87,9 @@ function CampanhasPage() {
   const listFn = useServerFn(listCampaigns);
   const createFn = useServerFn(createCampaign);
   const startFn = useServerFn(startCampaign);
+  const contarFn = useServerFn(contarPublicoDaCampanha);
+  // disparar envia de verdade: o clique abre a confirmação desta campanha
+  const [confirmandoId, setConfirmandoId] = useState<string | null>(null);
 
   const { data: campaigns, isLoading } = useQuery({
     enabled: !!shop?.id,
@@ -97,17 +115,30 @@ function CampanhasPage() {
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
   });
 
+  // só confirma rascunho da lista em vigor (trocar de loja fecha a confirmação)
+  const aConfirmar = campaigns?.find((c) => c.id === confirmandoId && c.status === "draft");
+  const publico = useQuery({
+    enabled: !!shop?.id && !!aConfirmar,
+    queryKey: ["campaign-publico", shop?.id, confirmandoId],
+    queryFn: () => contarFn({ data: { shopId: shop!.id } }),
+    // o número da confirmação é o de agora, nunca um guardado
+    gcTime: 0,
+  });
+
   const quantos = (n: number) => `${n} ${doRamo(n === 1 ? "cliente" : "clientes")}`;
   const start = useMutation({
     mutationFn: (campaignId: string) => startFn({ data: { campaignId } }),
     onSuccess: (r) => {
-      // honesto: a campanha entra na fila, mas o envio automático ainda não
-      // está ativo (nada foi enviado)
-      toast.success(
-        r.entrouAgora
-          ? `Na fila: ${quantos(r.queued)} com consentimento de marketing. O envio automático ainda não está ativo.`
-          : `Esta campanha já estava na fila (${quantos(r.queued)}). O envio automático ainda não está ativo.`,
-      );
+      if (r.queued === 0) {
+        toast.success("Ninguém aceitou receber divulgação: nada foi enviado.");
+      } else {
+        // sem número: `queued` inclui quem a entrega ainda vai pular e não bate com o confirmado
+        toast.success(
+          r.entrouAgora
+            ? "Campanha na fila. As mensagens saem automaticamente."
+            : "Esta campanha já estava na fila.",
+        );
+      }
       qc.invalidateQueries({ queryKey: ["campaigns", shop?.id] });
     },
     onError: (e: Error) => toast.error(mensagemDeErroParaTela(e)),
@@ -123,7 +154,7 @@ function CampanhasPage() {
           <Megaphone className="h-6 w-6" /> Campanhas WhatsApp
         </h1>
         <p className="text-sm text-muted-foreground">
-          {doRamo("Envie mensagens em massa para todos os seus clientes.")}
+          {doRamo("Envie mensagens pelo WhatsApp aos clientes que aceitaram divulgação.")}
         </p>
       </div>
 
@@ -201,7 +232,11 @@ function CampanhasPage() {
                     )}
                   </div>
                   {c.status === "draft" && (
-                    <Button size="sm" onClick={() => start.mutate(c.id)} disabled={start.isPending}>
+                    <Button
+                      size="sm"
+                      onClick={() => setConfirmandoId(c.id)}
+                      disabled={start.isPending}
+                    >
                       <Send className="h-3 w-3 mr-1" /> Disparar
                     </Button>
                   )}
@@ -211,6 +246,58 @@ function CampanhasPage() {
           </div>
         )}
       </Card>
+
+      <AlertDialog
+        open={!!aConfirmar}
+        onOpenChange={(aberto) => {
+          if (!aberto) setConfirmandoId(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {publico.isError
+                ? "Não deu para contar quem vai receber"
+                : !publico.data
+                  ? "Conferindo quem vai receber…"
+                  : publico.data.vaoReceber === 0
+                    ? "Ninguém vai receber agora"
+                    : `Enviar para ${quantos(publico.data.vaoReceber)}?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {publico.isError ? (
+                "Nada foi enviado. Feche e tente de novo."
+              ) : (
+                <>
+                  A mensagem de “{aConfirmar?.name}” é enviada automaticamente pelo WhatsApp do
+                  estabelecimento (que precisa estar conectado), só a quem aceitou divulgação.
+                  Depois de confirmar, não dá para cancelar por aqui.
+                  {publico.data && publico.data.puladosRecentes > 0 && (
+                    <>
+                      {" "}
+                      Ficam de fora os que já receberam divulgação há menos de 7 dias:{" "}
+                      {publico.data.puladosRecentes}{" "}
+                      {publico.data.puladosRecentes === 1 ? "recebeu" : "receberam"}.
+                    </>
+                  )}
+                </>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Voltar</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={publico.isError || !publico.data?.vaoReceber}
+              onClick={() => {
+                if (aConfirmar) start.mutate(aConfirmar.id);
+                setConfirmandoId(null);
+              }}
+            >
+              Enviar agora
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
