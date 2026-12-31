@@ -4093,24 +4093,30 @@ select case when equipe and not anonimo and not antiga and unica
                     false) as anonimo,
            to_regprocedure('public.brizu_movimentar_caixa(uuid,text,integer,text)') is not null as antiga,
            exists (select 1 from pg_index i
-                    where i.indexrelid = to_regclass('public.cash_movements_chave_idx') and i.indisunique and i.indisvalid) as unica
+                    where i.indexrelid = to_regclass('public.cash_movements_chave_idx') and i.indisunique and i.indisvalid
+                      -- o nome não basta: a migração usa IF NOT EXISTS, então confere a tabela, a coluna e o filtro
+                      and pg_get_indexdef(i.indexrelid) like '% ON public.cash_movements USING btree (chave) WHERE (chave IS NOT NULL)') as unica
   ) passo620;
 
 -- 630) TRAVA: a confirmação da campanha conta o público, só para quem entrou (20261124003630, roteiro item 1.630). Certo = "ok".
-select case when equipe and not outros then 'ok: a campanha mostra quantos vão receber'
-            else ('BLOQUEADOR campanha: equipe=' || equipe || ' anonimo_ou_servidor=' || outros)::int::text end as resultado
+select case when equipe and not outros and regras then 'ok: a campanha mostra quantos vão receber'
+            else ('BLOQUEADOR campanha: equipe=' || equipe || ' anonimo_ou_servidor=' || outros || ' regras=' || regras)::int::text end as resultado
   from (
     select coalesce(has_function_privilege('authenticated', f, 'EXECUTE'), false) as equipe,
-           coalesce(has_function_privilege('anon', f, 'EXECUTE') or has_function_privilege('service_role', f, 'EXECUTE'), false) as outros
+           coalesce(has_function_privilege('anon', f, 'EXECUTE') or has_function_privilege('service_role', f, 'EXECUTE'), false) as outros,
+           -- só a gestão, e o mesmo corte do envio: consentimento e número que recebe
+           coalesce(pg_get_functiondef(f) like '%is_shop_manager(_shop_id, auth.uid())%'
+                    and pg_get_functiondef(f) like '%dz23_has_active_marketing_consent(%'
+                    and pg_get_functiondef(f) like '%brizu_numero_recebe(%', false) as regras
       from (select to_regprocedure('public.brizu_campanha_publico(uuid)') as f) alvo
   ) passo630;
 
 -- 640) TRAVA: destaque patrocinado no lugar, com a venda DESLIGADA e a compra só pelo servidor (20261124003640).
 --      Certo = "ok". Dá ERRO também se a venda estiver ligada: ligar é decisão da dona, depois do deploy.
-select case when vitrine and compra_servidor and not compra_api and tabelas_fechadas and not venda
+select case when vitrine and compra_servidor and not compra_api and tabelas_fechadas and configurado and not venda
             then 'ok: destaque pronto, com a venda desligada'
             else ('BLOQUEADOR destaque: vitrine=' || vitrine || ' compra_servidor=' || compra_servidor || ' compra_api=' || compra_api
-                  || ' tabelas_fechadas=' || tabelas_fechadas || ' venda_ligada=' || venda)::int::text end as resultado
+                  || ' tabelas_fechadas=' || tabelas_fechadas || ' configurado=' || configurado || ' venda_ligada=' || venda)::int::text end as resultado
   from (
     select coalesce(pg_get_viewdef(to_regclass('dz23_public_projection.marketplace_shops')) like '%brizu_destaques_no_ar%', false)
              and coalesce(has_function_privilege('anon', to_regprocedure('public.brizu_destaques_no_ar()'), 'EXECUTE'), false) as vitrine,
@@ -4120,6 +4126,8 @@ select case when vitrine and compra_servidor and not compra_api and tabelas_fech
               from unnest(array['anon', 'authenticated', 'service_role']) as r(papel)
              cross join unnest(array['brizu_destaques', 'brizu_destaque_config', 'brizu_destaque_pacotes', 'brizu_destaque_marcas']) as t(nome)
            ) as tabelas_fechadas,
+           -- sem a linha de configuração, "venda desligada" não provaria nada
+           (select count(*) = 1 from private.brizu_destaque_config) as configurado,
            coalesce((select bool_or(g.venda_ligada) from private.brizu_destaque_config g), false) as venda
       from (select to_regprocedure('public.brizu_destaque_ativar_compra(uuid,text,integer,text)') as f) c
   ) passo640;
