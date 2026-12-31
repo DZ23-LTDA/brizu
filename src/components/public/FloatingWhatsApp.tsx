@@ -204,7 +204,7 @@ function BotaoDeSuporte() {
           // a área segura do iPhone (barra de início) soma-se a cada posição
           comBarraDeAbas
             ? "bottom-[calc(6rem+env(safe-area-inset-bottom))]"
-            : "bottom-[calc(1.5rem+env(safe-area-inset-bottom))] md:bottom-[calc(8rem+env(safe-area-inset-bottom))] lg:bottom-[calc(1.5rem+env(safe-area-inset-bottom))]",
+            : "bottom-[calc(1.5rem+env(safe-area-inset-bottom))]",
         )}
       >
         {isVisible && escondida && (

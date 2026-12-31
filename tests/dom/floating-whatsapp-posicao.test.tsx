@@ -33,8 +33,8 @@ describe("posição do botão de suporte", () => {
     (id) => {
       const caixa = caixaDoBotao(["__root__", id]);
 
-      expect(caixa).toHaveClass("bottom-[calc(6rem+env(safe-area-inset-bottom))]");
-      expect(caixa.className).not.toMatch(/bottom-\[calc\(1\.5rem|bottom-\[calc\(8rem/);
+      const posicoes = caixa.className.split(/\s+/).filter((c) => /(^|:)bottom-/.test(c));
+      expect(posicoes).toEqual(["bottom-[calc(6rem+env(safe-area-inset-bottom))]"]);
     },
   );
 
@@ -62,15 +62,12 @@ describe("posição do botão de suporte", () => {
     expect(publico).not.toHaveClass("h-16");
   });
 
-  it.each([["/"], ["/planos"], ["/buscar"]])("em %s fica onde estava", (id) => {
+  // a tela média já teve um degrau próprio, e a mascote aparecia no meio da janela
+  it.each([["/"], ["/planos"], ["/buscar"]])("em %s fica no pé em todas as larguras", (id) => {
     const caixa = caixaDoBotao(["__root__", id]);
+    const posicoes = caixa.className.split(/\s+/).filter((c) => /(^|:)bottom-/.test(c));
 
-    expect(caixa).toHaveClass(
-      "bottom-[calc(1.5rem+env(safe-area-inset-bottom))]",
-      "md:bottom-[calc(8rem+env(safe-area-inset-bottom))]",
-      "lg:bottom-[calc(1.5rem+env(safe-area-inset-bottom))]",
-    );
-    expect(caixa).not.toHaveClass("bottom-[calc(6rem+env(safe-area-inset-bottom))]");
+    expect(posicoes).toEqual(["bottom-[calc(1.5rem+env(safe-area-inset-bottom))]"]);
   });
 });
 
