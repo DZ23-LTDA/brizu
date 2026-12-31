@@ -385,7 +385,9 @@ BEGIN
   -- sem marca, as colunas foram gravadas por fora: não se toca nelas
   SELECT * INTO v_marca FROM private.brizu_destaque_marcas m WHERE m.shop_id = v_loja;
   IF FOUND THEN
-    UPDATE public.shops SET marketplace_premium = v_marca.anterior_premium,
+    -- o anterior que já venceu volta desligado, para não religar destaque antigo
+    UPDATE public.shops SET marketplace_premium = v_marca.anterior_premium
+                                                  AND coalesce(v_marca.anterior_ate > now(), true),
                             marketplace_premium_until = v_marca.anterior_ate
      WHERE id = v_loja;
     DELETE FROM private.brizu_destaque_marcas m WHERE m.shop_id = v_loja;

@@ -77,8 +77,9 @@ SELECT id, shop_id, uf, city_slug, ramo, dias, inicio, fim, origem, referencia_p
 ON CONFLICT (id) DO NOTHING;
 
 -- Só o que está MARCADO como gravado por um destaque, devolvido ao valor que havia antes. Valor posto por fora
--- não tem marca e não é tocado.
-UPDATE public.shops s SET marketplace_premium = m.anterior_premium, marketplace_premium_until = m.anterior_ate
+-- não tem marca e não é tocado. Um anterior que já venceu volta desligado.
+UPDATE public.shops s SET marketplace_premium = m.anterior_premium AND coalesce(m.anterior_ate > now(), true),
+       marketplace_premium_until = m.anterior_ate
   FROM private.brizu_destaque_marcas m
  WHERE m.shop_id = s.id;
 DROP TRIGGER brizu_destaque_premium_mudou ON public.shops;

@@ -334,6 +334,16 @@ BEGIN
     RAISE EXCEPTION 'encerrar tocou em valor posto por fora';
   END IF;
 
+  -- anterior já vencido não é religado
+  UPDATE public.shops SET marketplace_premium = true, marketplace_premium_until = '2020-01-01' WHERE id = v_lojas[9];
+  PERFORM pg_temp.como(v_super);
+  v_id := public.brizu_destaque_conceder(v_lojas[9], 'barbearia', 7);
+  PERFORM public.brizu_destaque_encerrar(v_id, 'pedido do estabelecimento');
+  PERFORM pg_temp.voltar();
+  IF NOT (SELECT NOT marketplace_premium AND marketplace_premium_until = '2020-01-01' FROM public.shops WHERE id = v_lojas[9]) THEN
+    RAISE EXCEPTION 'encerrar religou um premium anterior já vencido';
+  END IF;
+
   -- apagar o estabelecimento leva os destaques junto
   DELETE FROM public.shops WHERE id = v_outra_cidade;
   IF EXISTS (SELECT 1 FROM private.brizu_destaques WHERE shop_id = v_outra_cidade) THEN
