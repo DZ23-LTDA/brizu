@@ -19,6 +19,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Switch } from "@/components/ui/switch";
 import { ConfirmarTelefoneAoMarcar } from "@/components/admin/confirmar-telefone-ao-marcar";
 import { OrdemDoAgendamento } from "@/components/admin/ordem-do-agendamento";
+import { IndicarEstabelecimento } from "@/components/admin/indicar-estabelecimento";
 import { ChavesDoProfissional } from "@/components/admin/chaves-do-profissional";
 import {
   Select,
@@ -1422,6 +1423,7 @@ function ConfiguracoesGerais() {
       </Tabs>
 
       <CartaoSegundoFator />
+      <IndicarEstabelecimento shopId={shop.id} fuso={shop.timezone} />
       <CartaoPasskeys />
       <CartaoBaixarMeusDados />
       <CartaoSairDaEquipe tela="admin" />

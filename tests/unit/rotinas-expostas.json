@@ -944,6 +944,34 @@
       "nome": "comandas_leitura_recepcao_do_dia"
     }
   },
+  "brizu_gerar_codigo_de_indicacao": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/indicar-estabelecimento.tsx"
+    }
+  },
+  "brizu_indicacoes_do_estabelecimento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/indicar-estabelecimento.tsx"
+    }
+  },
+  "brizu_informar_indicacao": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/indicar-estabelecimento.tsx"
+    }
+  },
+  "brizu_tirar_indicacao": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/indicar-estabelecimento.tsx"
+    }
+  },
   "brizu_ja_usei_o_teste_gratis": {
     "papeis": ["authenticated"],
     "chamador": {

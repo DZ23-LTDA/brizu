@@ -19462,6 +19462,10 @@ export type Database = {
         Args: { _negativo_cents: number; _shop_id: string }
         Returns: undefined
       }
+      brizu_gerar_codigo_de_indicacao: {
+        Args: { _shop_id: string }
+        Returns: string
+      }
       brizu_guardar_email_do_pagador: {
         Args: { _email: string; _payment_id: string }
         Returns: undefined
@@ -19566,6 +19570,10 @@ export type Database = {
         }
         Returns: Json
       }
+      brizu_indicacoes_do_estabelecimento: {
+        Args: { _shop_id: string }
+        Returns: Json
+      }
       brizu_indicar_salao: {
         Args: {
           _cidade_nome: string
@@ -19575,6 +19583,10 @@ export type Database = {
           _nome_do_salao: string
           _uf: string | null
         }
+        Returns: string
+      }
+      brizu_informar_indicacao: {
+        Args: { _codigo: string; _shop_id: string }
         Returns: string
       }
       brizu_iniciar_envio_google: {
@@ -20156,6 +20168,17 @@ export type Database = {
         Returns: {
           resultado: string
           shop_id: string
+        }[]
+      }
+      brizu_plataforma_indicacoes: {
+        Args: { _ator: string }
+        Returns: {
+          assinou: boolean
+          criada_em: string
+          indicado: string
+          indicador: string
+          motivo: string
+          situacao: string
         }[]
       }
       brizu_plataforma_iniciar_loja: {
@@ -21211,6 +21234,7 @@ export type Database = {
         Args: { _medida: string; _motivo: string; _shop_id: string }
         Returns: string
       }
+      brizu_tirar_indicacao: { Args: { _shop_id: string }; Returns: boolean }
       brizu_titular_da_ficha: { Args: { _client: string }; Returns: Json }
       brizu_tomar_ativacao_pix: {
         Args: { _dono: string; _shop_id: string }

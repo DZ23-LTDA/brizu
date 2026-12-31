@@ -36,6 +36,7 @@ const EXCECOES: Record<Regra, Record<string, string>> = {
     "lib/conta/pedido-do-numero.ts": "espera da conta de WhatsApp, sem loja; o texto diz o fuso",
     "components/conta/faixa-de-resgate.tsx": "recuperação de conta, sem loja; a tela diz o fuso",
     "components/plataforma/resgates/pedido-de-resgate.tsx": "painel da plataforma",
+    "components/platform/indicacoes-entre-estabelecimentos.tsx": "painel da plataforma",
     "components/platform/devolver-mensalidade.tsx": "painel da plataforma; cobrança do plano",
     "components/plataforma/termos/publicar-termos.tsx": "painel da plataforma; a tela diz o fuso",
     "routes/_authenticated/platform.termos.tsx": "painel da plataforma",

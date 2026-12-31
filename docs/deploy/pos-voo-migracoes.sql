@@ -4255,3 +4255,30 @@ select papel,
        end as motivo
   from medido
   ) passo300;
+
+-- 760) TRAVA: indicação entre estabelecimentos no lugar, fechada para quem não é da dona, com a recompensa DESLIGADA
+--      (20261124003760). Certo = "ok". Dá ERRO também se a recompensa estiver ligada: ligar é decisão da dona, depois do deploy.
+select case when tela and not fora and tabelas_fechadas and travas and configurada and not ligada
+            then 'ok: indicação entre estabelecimentos pronta, com a recompensa desligada'
+            else ('BLOQUEADOR indicação: tela=' || tela || ' fora=' || fora || ' tabelas_fechadas=' || tabelas_fechadas
+                  || ' travas=' || travas || ' configurada=' || configurada || ' recompensa_ligada=' || ligada)::int::text end as resultado
+  from (
+    select (select bool_and(coalesce(has_function_privilege('authenticated', to_regprocedure(f), 'EXECUTE'), false)) from unnest(r.tela) f)
+             and coalesce(has_function_privilege('service_role', to_regprocedure(r.plataforma), 'EXECUTE'), false) as tela,
+           (select bool_or(coalesce(has_function_privilege('anon', to_regprocedure(f), 'EXECUTE'), false)) from unnest(r.tela || r.plataforma) f)
+             or coalesce(has_function_privilege('authenticated', to_regprocedure(r.plataforma), 'EXECUTE'), false) as fora,
+           (select bool_and(coalesce(not has_table_privilege(p.papel, to_regclass('private.' || t.nome), 'SELECT, INSERT, UPDATE, DELETE'), false))
+              from unnest(array['anon', 'authenticated', 'service_role']) as p(papel)
+             cross join unnest(array['brizu_codigos_de_indicacao', 'brizu_indicacoes_entre_estabelecimentos',
+                                     'brizu_indicacoes_recusadas', 'brizu_indicacao_config']) as t(nome)) as tabelas_fechadas,
+           -- as quatro portas perguntam quem é antes de responder, e o registro confere a autoindicação
+           (select bool_and(coalesce(pg_get_functiondef(to_regprocedure(f)) like '%PERFORM private.brizu_exige_dona_na_indicacao(_shop_id)%', false))
+              from unnest(r.tela) f)
+             and coalesce(pg_get_functiondef(to_regprocedure('public.brizu_informar_indicacao(uuid,text)'))
+                          like '%private.brizu_motivo_da_autoindicacao(_shop_id, v_indicador)%', false) as travas,
+           (select count(*) = 1 from private.brizu_indicacao_config) as configurada,
+           coalesce((select bool_or(c.recompensa_ligada) from private.brizu_indicacao_config c), false) as ligada
+      from (select array['public.brizu_gerar_codigo_de_indicacao(uuid)', 'public.brizu_informar_indicacao(uuid,text)',
+                         'public.brizu_tirar_indicacao(uuid)', 'public.brizu_indicacoes_do_estabelecimento(uuid)'] as tela,
+                   'public.brizu_plataforma_indicacoes(uuid)' as plataforma) r
+  ) passo760;

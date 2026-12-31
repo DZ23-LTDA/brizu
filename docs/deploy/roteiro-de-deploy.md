@@ -6417,3 +6417,20 @@ PDF" em A4, 80 mm e 58 mm. O da equipe leva só o primeiro nome do cliente; a re
 - **ACL do corte:** entra `brizu_cupom_da_comanda`.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003609-desfaz-cupom-da-comanda.sql`, ANTES dos
   desfazeres da 003517 e da 003496.
+
+### 1.234 Indicação de um estabelecimento para outro (migração 003760)
+
+- **O que muda:** em Configurações, a dona e a sócia têm um código e um link para indicar outro estabelecimento. A dona nova
+  informa o código ao criar o dela, ou em até 7 dias, e pode tirar depois. Quem indicou vê o nome e a data. A plataforma vê
+  tudo em Ativações, com as recusas, o motivo e se o indicado assinou.
+- **Recompensa:** nasce desligada e sem valor (`private.brizu_indicacao_config`). Ligar ainda não credita nada. A migração que um
+  dia creditar muda junto o passo 760 (que acusa recompensa ligada) e o texto da lista em Ativações, e decide o que fazer com
+  quem entra na equipe do indicado depois de indicar: hoje a plataforma só vê o mesmo documento, marcado "conferir".
+- **Ordem:** o banco primeiro, o app depois.
+- **Depois da migração:** o passo 760 do `pos-voo-migracoes.sql` responde "ok".
+- **ACL do corte:** muda (cinco rotinas novas: quatro para quem tem sessão, uma só `service_role`).
+- **Voltar atrás:** primeiro o app, depois
+  `docs/deploy/rollback/20261124003760-desfaz-indicacao-entre-estabelecimentos.sql`. Perde quem indicou quem, as
+  recusas e os códigos. Guarde antes: `\copy private.brizu_codigos_de_indicacao to 'codigos-3760.csv' csv header`, e o mesmo
+  com `brizu_indicacoes_entre_estabelecimentos`, `brizu_indicacoes_recusadas` e `brizu_indicacao_config`. Havendo linhas, o
+  arquivo só roda com `SET brizu.historico_guardado = 'sim';` antes, na mesma sessão. Depois, regere a ACL do corte.

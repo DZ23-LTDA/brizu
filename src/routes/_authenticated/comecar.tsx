@@ -8,12 +8,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { ConviteChaveDeAcesso } from "@/components/conta/convite-chave-de-acesso";
 import { useUserContexts } from "@/hooks/use-contexts";
 import { setActiveContextKey, buildContextKey } from "@/lib/loja/active-context";
+import { CampoDeIndicacao } from "@/components/shop/campo-de-indicacao";
 import { EscolhaDeRamos } from "@/components/shop/escolha-de-ramos";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { WhatsappHumano } from "@/components/public/whatsapp-humano";
+import { FALHA_AO_INFORMAR, textoDaResposta } from "@/lib/loja/indicacao-entre-estabelecimentos";
 import { slugify } from "@/lib/loja/slug";
 import { lookupCep, lookupCnpj } from "@/lib/clientes/lookup.functions";
 import { CNPJ_INVALIDO, cnpjValido, normalizarCnpj } from "@/lib/comum/cnpj";
@@ -43,6 +45,23 @@ function onlyDigits(s: string) {
   return (s || "").replace(/\D+/g, "");
 }
 
+/** Nulo quando registrou; senão, a frase para a dona nova. A empresa já existe: falha aqui não desfaz a criação. */
+async function informarQuemIndicou(shopId: string, codigo: string): Promise<string | null> {
+  try {
+    const { data, error } = await supabase.rpc("brizu_informar_indicacao", {
+      _shop_id: shopId,
+      _codigo: codigo,
+    });
+    if (error) {
+      logger.warn("comecar_indicacao_nao_registrada", { codigo: error.code });
+      return FALHA_AO_INFORMAR;
+    }
+    return data === "registrada" ? null : textoDaResposta(data);
+  } catch {
+    return FALHA_AO_INFORMAR;
+  }
+}
+
 function ComecarPage() {
   const navigate = useNavigate();
   const { contexts, loading } = useUserContexts();
@@ -68,7 +87,14 @@ function ComecarPage() {
   // bloco "Mais dados (opcional)": abre sozinho quando um campo dele tem erro,
   // para a mensagem nunca apontar para um campo escondido
   const [maisDados, setMaisDados] = useState(false);
-  const [dadosNaoSalvos, setDadosNaoSalvos] = useState(false);
+  // o que não ficou gravado depois de a empresa nascer: a tela troca para a confirmação com os avisos
+  const [pendencias, setPendencias] = useState<{ dados: boolean; indicacao: string | null } | null>(
+    null,
+  );
+  const [indicacaoDoLink] = useState(
+    () => new URLSearchParams(window.location.search).get("indicacao") ?? "",
+  );
+  const [indicacao, setIndicacao] = useState(indicacaoDoLink);
   useEffect(() => {
     if (cnpjError || cepError) setMaisDados(true);
   }, [cnpjError, cepError]);
@@ -252,6 +278,10 @@ function ComecarPage() {
           comecouSemTeste = situacao.data === "sem_teste";
           setSemTeste(comecouSemTeste);
         }
+        const indicacaoRecusada = indicacao.trim()
+          ? await informarQuemIndicou(shopId, indicacao)
+          : null;
+        let salvou = true;
         const extra: {
           cnpj?: string;
           legal_name?: string;
@@ -271,7 +301,7 @@ function ComecarPage() {
           // sabendo que CNPJ e endereço não foram salvos e onde preencher
           // salvo = o banco devolveu a linha (um UPDATE barrado pela RLS volta
           // sem erro e com zero linhas)
-          let salvou = false;
+          salvou = false;
           let motivo = "excecao";
           try {
             const { data: gravada, error: erroExtra } = await supabase
@@ -288,14 +318,15 @@ function ComecarPage() {
             // sinal para a operação (sem CNPJ, endereço nem texto do erro): uma
             // quebra de permissão aqui afetaria toda loja nova
             logger.warn("comecar_dados_opcionais_nao_salvos", { shopId, motivo });
-            setActiveContextKey(buildContextKey({ kind: "admin", role: "owner", shopId }));
-            // não redireciona: o aviso ficaria para trás na troca de página. A tela
-            // troca para a confirmação com o aviso e o botão de seguir.
-            setDadosNaoSalvos(true);
-            return;
           }
         }
         setActiveContextKey(buildContextKey({ kind: "admin", role: "owner", shopId }));
+        if (!salvou || indicacaoRecusada) {
+          // não redireciona: o aviso ficaria para trás na troca de página. A tela
+          // troca para a confirmação com o aviso e o botão de seguir.
+          setPendencias({ dados: !salvou, indicacao: indicacaoRecusada });
+          return;
+        }
       }
       /*
        * Criada a empresa, o dono segue para o assistente (/configurar): horário,
@@ -315,35 +346,45 @@ function ComecarPage() {
     }
   }
 
-  if (dadosNaoSalvos) {
-    // a empresa existe; só CNPJ e endereço não foram gravados. Sem formulário
+  if (pendencias) {
+    // a empresa existe; só o que está no aviso não foi gravado. Sem formulário
     // aqui, para ninguém criar a empresa de novo.
     return (
       <div className="min-h-screen flex items-center justify-center p-4 bg-background">
         <Card
           className="w-full max-w-md p-6 space-y-4 text-center"
           role="status"
-          data-testid="comecar-dados-nao-salvos"
+          data-testid="comecar-pendencias"
         >
           <CheckCircle2 className="mx-auto h-8 w-8 text-status-sucesso-fg" aria-hidden="true" />
           <h1 className="text-2xl font-bold">Empresa criada</h1>
-          <p className="text-sm text-muted-foreground">
-            Só não conseguimos salvar o CNPJ e o endereço. Você preenche de novo em Configurações,
-            na aba &quot;Contato &amp; Endereço&quot;.
-          </p>
+          {pendencias.dados && (
+            <p className="text-sm text-muted-foreground">
+              Só não conseguimos salvar o CNPJ e o endereço. Você preenche de novo em Configurações,
+              na aba &quot;Contato &amp; Endereço&quot;.
+            </p>
+          )}
+          {pendencias.indicacao && (
+            <p className="text-sm text-muted-foreground" data-testid="comecar-indicacao-recusada">
+              A indicação não foi registrada. {pendencias.indicacao} Dá para informar em até 7 dias,
+              em Configurações.
+            </p>
+          )}
           <Button
             className="w-full"
             onClick={() => (window.location.href = semTeste ? telaDoPlano() : "/configurar")}
           >
             {semTeste ? "Escolher um plano" : "Continuar a configuração"}
           </Button>
-          <Button
-            variant="outline"
-            className="w-full"
-            onClick={() => (window.location.href = "/admin/configuracoes?aba=contato")}
-          >
-            Preencher CNPJ e endereço agora
-          </Button>
+          {pendencias.dados && (
+            <Button
+              variant="outline"
+              className="w-full"
+              onClick={() => (window.location.href = "/admin/configuracoes?aba=contato")}
+            >
+              Preencher CNPJ e endereço agora
+            </Button>
+          )}
         </Card>
       </div>
     );
@@ -447,6 +488,8 @@ function ComecarPage() {
             É por este endereço que seus clientes vão agendar.
           </p>
         </div>
+
+        {indicacaoDoLink && <CampoDeIndicacao codigo={indicacao} aoMudar={setIndicacao} />}
 
         {/* G6, item 3: o mínimo para criar é ramo e nome (o endereço da página
             sai do nome). Endereço e WhatsApp são pedidos de novo no assistente
@@ -558,6 +601,8 @@ function ComecarPage() {
                 data-testid="comecar-telefone"
               />
             </div>
+
+            {!indicacaoDoLink && <CampoDeIndicacao codigo={indicacao} aoMudar={setIndicacao} />}
           </div>
         </details>
 
