@@ -949,7 +949,7 @@ export function StepClientInfo({
                 cupom não valer, seu horário continua marcado.
               </p>
             </div>
-          ) : !authedUser ? (
+          ) : !authedUser && pagamentoAtual === "LOCAL" ? (
             <p className="text-sm text-muted-foreground" data-testid="cupom-precisa-login">
               Tem um cupom de desconto?{" "}
               <a

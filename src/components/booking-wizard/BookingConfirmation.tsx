@@ -195,7 +195,7 @@ export function ConfirmationScreen({
               className={`text-sm ${
                 avisoDoCupom.tipo === "ok" ? "text-foreground" : "text-muted-foreground"
               }`}
-              role={avisoDoCupom.tipo === "aviso" ? "status" : undefined}
+              role="status"
             >
               {avisoDoCupom.texto}
             </p>
