@@ -19,6 +19,9 @@
 -- shops.marketplace_premium[_until] seguem sendo o registro da concessão, só graváveis pelo servidor. O que o destaque
 -- grava ali fica MARCADO (brizu_destaque_marcas, com o valor anterior); qualquer escrita de fora apaga a marca. Só o
 -- marcado é devolvido ao encerrar ou desfazer: valor posto por fora não é tocado.
+-- DE PROPÓSITO: depois de uma escrita de fora (mesmo que mude só a data), quem escreveu passa a ser o dono das duas
+-- colunas; o destaque não as reverte, nem que isso deixe marketplace_premium ligado. A vitrine não lê essas colunas
+-- para o topo (calcula dos destaques), então nada aparece como patrocinado por causa disso.
 --
 -- Ordem: banco antes do app. Rollback: docs/deploy/rollback/20261124003640-desfaz-destaque-patrocinado.sql.
 BEGIN;
@@ -84,7 +87,8 @@ REVOKE ALL ON TABLE private.brizu_destaque_config, private.brizu_destaque_pacote
   private.brizu_destaque_marcas
   FROM PUBLIC, anon, authenticated, service_role;
 
--- escrita nas colunas por qualquer caminho tira a marca; a concessão marca de novo logo depois de gravar
+-- escrita nas colunas por qualquer caminho tira a marca; a concessão marca de novo logo depois de gravar. Gravar e
+-- marcar são a mesma transação (com a loja travada): se a marca falhar, a gravação também volta
 CREATE FUNCTION private.brizu_destaque_premium_mudou() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog, pg_temp

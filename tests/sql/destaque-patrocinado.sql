@@ -54,6 +54,11 @@ BEGIN
   RAISE EXCEPTION 'devia recusar com "%": %', _erro, _sql;
 END $f$;
 
+CREATE FUNCTION pg_temp.falha_na_marca() RETURNS trigger LANGUAGE plpgsql AS $f$
+BEGIN
+  RAISE EXCEPTION 'falha simulada na marca';
+END $f$;
+
 DO $$
 DECLARE
   v_super constant uuid := gen_random_uuid();
@@ -90,6 +95,10 @@ BEGIN
      OR has_table_privilege('service_role', 'private.brizu_destaques', 'INSERT')
      OR has_table_privilege('authenticated', 'private.brizu_destaque_config', 'UPDATE')
      OR has_table_privilege('service_role', 'private.brizu_destaque_marcas', 'INSERT')
+     OR has_table_privilege('service_role', 'private.brizu_destaque_config', 'UPDATE')
+     OR has_function_privilege('service_role', 'public.brizu_destaque_conceder(uuid,text,integer)', 'EXECUTE')
+     OR has_function_privilege('service_role', 'public.brizu_destaque_configurar(boolean,integer,integer,integer,integer,integer)', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.brizu_destaque_ativar_compra(uuid,text,integer,text)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.brizu_destaque_conceder(uuid,text,integer)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.brizu_destaque_painel()', 'EXECUTE')
      OR has_function_privilege('anon', 'public.brizu_destaque_da_loja(uuid)', 'EXECUTE')
@@ -104,6 +113,12 @@ BEGIN
   PERFORM pg_temp.recusa(format(
     'SELECT public.brizu_destaque_ativar_compra(%L, %L, 7, %L)', v_loja, 'barbearia', 'pagamento-prova-1'),
     'venda_desligada');
+  -- o único papel que executa a compra também é recusado com a venda desligada
+  SET LOCAL ROLE service_role;
+  PERFORM pg_temp.recusa(format(
+    'SELECT public.brizu_destaque_ativar_compra(%L, %L, 30, %L)', v_loja, 'barbearia', 'pagamento-do-servidor-1'),
+    'venda_desligada');
+  RESET ROLE;
   IF EXISTS (SELECT 1 FROM private.brizu_destaques) OR EXISTS (SELECT 1 FROM public.shops
        WHERE id = v_loja AND (marketplace_premium OR marketplace_premium_until IS NOT NULL)) THEN
     RAISE EXCEPTION 'venda desligada gravou alguma coisa';
@@ -159,6 +174,22 @@ BEGIN
   PERFORM pg_temp.voltar();
   UPDATE public.shops SET claim_status = 'claimed' WHERE id = v_lojas[10];
 
+  -- se a marca falhar, a concessão inteira volta: nem destaque, nem premium, nem registro na auditoria
+  CREATE TRIGGER prova_marca_falha BEFORE INSERT ON private.brizu_destaque_marcas
+    FOR EACH ROW EXECUTE FUNCTION pg_temp.falha_na_marca();
+  PERFORM pg_temp.como(v_super);
+  PERFORM pg_temp.recusa(format('SELECT public.brizu_destaque_conceder(%L, %L, 7)', v_loja, 'barbearia'),
+    'falha simulada na marca');
+  PERFORM pg_temp.voltar();
+  DROP TRIGGER prova_marca_falha ON private.brizu_destaque_marcas;
+  IF EXISTS (SELECT 1 FROM private.brizu_destaques WHERE shop_id = v_loja)
+     OR EXISTS (SELECT 1 FROM public.shops
+                 WHERE id = v_loja AND (marketplace_premium OR marketplace_premium_until IS NOT NULL))
+     OR EXISTS (SELECT 1 FROM public.platform_audit_log
+                 WHERE action = 'destaque.conceder' AND metadata->>'shop_id' = v_loja::text) THEN
+    RAISE EXCEPTION 'a falha na marca deixou resto';
+  END IF;
+
   -- nove no mesmo grupo cabem; a décima não; outro ramo e outra cidade são outra fila
   PERFORM pg_temp.como(v_super);
   FOR i IN 1..9 LOOP
@@ -212,6 +243,32 @@ BEGIN
     END IF;
     DROP TABLE vistos;
   END LOOP;
+  -- participantes e posições com divisor comum (6/3, 9/3, 4/2): na mesma hora, em N dias, cada um aparece K vezes
+  DECLARE
+    v_caso record;
+  BEGIN
+    FOR v_caso IN SELECT * FROM (VALUES (6, 3), (9, 3), (4, 2)) AS c(n, k) LOOP
+      UPDATE private.brizu_destaques d SET encerrado_em = CASE WHEN array_position(v_lojas, d.shop_id) <= v_caso.n
+             THEN NULL ELSE now() END
+       WHERE d.shop_id = ANY (v_lojas[1:9]) AND d.ramo = 'barbearia';
+      UPDATE private.brizu_destaque_config SET vagas = v_caso.k;
+      FOR v_hora IN 0..23 LOOP
+        IF (SELECT count(*) FROM (
+              SELECT d.shop_id
+                FROM generate_series(0, v_caso.n - 1) g(dia)
+               CROSS JOIN LATERAL private.brizu_destaques_em(v_inicio + make_interval(days => g.dia, hours => v_hora)) d
+               WHERE d.shop_id = ANY (v_lojas[1:9])
+               GROUP BY d.shop_id
+              HAVING count(*) = v_caso.k AND count(DISTINCT d.posicao) = v_caso.k) x) <> v_caso.n THEN
+          RAISE EXCEPTION 'rodízio injusto com % participantes e % posições na hora %', v_caso.n, v_caso.k, v_hora;
+        END IF;
+      END LOOP;
+    END LOOP;
+    UPDATE private.brizu_destaque_config SET vagas = 3;
+    UPDATE private.brizu_destaques d SET encerrado_em = CASE WHEN array_position(v_lojas, d.shop_id) <= 5
+           THEN NULL ELSE now() END
+     WHERE d.shop_id = ANY (v_lojas[1:9]) AND d.ramo = 'barbearia';
+  END;
   -- determinístico: o mesmo instante dá o mesmo resultado; dentro da mesma hora nada troca
   IF EXISTS (
     SELECT * FROM private.brizu_destaques_em(v_inicio + interval '5 hours')

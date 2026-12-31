@@ -1,6 +1,10 @@
 -- Rollback da 20261124003640 (destaque patrocinado): a vitrine volta a ler shops.marketplace_premium.
--- Ordem: primeiro volte o app, depois rode este roteiro.
--- "Volte o app" = reverter o commit inteiro: a ACL do corte, os tipos e as listas de teste saem junto.
+-- ORDEM OBRIGATÓRIA:
+--   1. COPIE este arquivo (ele some do repositório no passo 2);
+--   2. reverta TODOS os commits do destaque e publique essa versão: app, ACL do corte
+--      (scripts/cutover/reconciliar-acl-funcoes.sql, sem as rotinas brizu_destaque*), tipos e listas de teste;
+--   3. só então rode a cópia no banco.
+-- Fora dessa ordem, a ACL do corte cita rotinas que não existem mais e o app chama rotinas apagadas.
 -- O histórico (concessões, compras e referências de pagamento) é COPIADO para private.brizu_destaques_arquivados,
 -- sem acesso para ninguém além do dono do banco, antes de as tabelas saírem.
 -- A coluna destaque_posicao FICA nas duas visões, sempre nula: tirá-la exigiria derrubar as visões que dependem
@@ -78,6 +82,10 @@ ON CONFLICT (id) DO NOTHING;
 
 -- Só o que está MARCADO como gravado por um destaque, devolvido ao valor que havia antes. Valor posto por fora
 -- não tem marca e não é tocado. Um anterior que já venceu volta desligado.
+-- DE PROPÓSITO: loja em que houve escrita de fora durante o destaque (mesmo só na data) perdeu a marca e fica como
+-- está, inclusive com marketplace_premium ligado. Para revisar à mão, se quiser:
+--   SELECT shop_id FROM private.brizu_destaques_arquivados a JOIN public.shops s ON s.id = a.shop_id
+--    WHERE s.marketplace_premium;
 UPDATE public.shops s SET marketplace_premium = m.anterior_premium AND coalesce(m.anterior_ate > now(), true),
        marketplace_premium_until = m.anterior_ate
   FROM private.brizu_destaque_marcas m
