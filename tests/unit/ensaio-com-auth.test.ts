@@ -22,6 +22,7 @@ const DOCKER = `#!/bin/sh
 case "$*" in
   *aplicadas=*) cat >/dev/null; echo "aplicadas=$(ls supabase/migrations/*.sql | wc -l | tr -d ' ')" ;;
   *Config.Image*) echo imagem-local ;;
+  *'SHOW cron.launch_active_jobs'*) echo off ;;
   "-i "*) cat >/dev/null ;;
 esac
 case "$*" in *"$FALHA_EM"*) [ -n "$FALHA_EM" ] && exit 1 ;; esac
