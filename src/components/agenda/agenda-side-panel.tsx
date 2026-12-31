@@ -37,6 +37,9 @@ export function AgendaSidePanel({
 }) {
   const doRamo = useTextoDoRamo();
   const selected = new Date(`${date}T00:00:00`);
+  // o calendário mostra o mês do dia escolhido (sem isto abre no mês de hoje) e ainda deixa folhear
+  const [mes, setMes] = useState(selected);
+  useEffect(() => setMes(new Date(`${date}T00:00:00`)), [date]);
   const [waiting, setWaiting] = useState<WaitingItem[]>([]);
   const [free, setFree] = useState<string[]>([]);
   // carregando / vazio / erro são estados diferentes: leitura que falha não vira
@@ -128,6 +131,8 @@ export function AgendaSidePanel({
         <Calendar
           mode="single"
           selected={selected}
+          month={mes}
+          onMonthChange={setMes}
           onSelect={(d) => {
             // dia do calendário escolhido: em UTC, um aparelho a leste de Londres mudaria o dia
             if (d) setDate(format(d, "yyyy-MM-dd"));

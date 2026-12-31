@@ -94,6 +94,36 @@ describe("Painel lateral da agenda", () => {
     }
   });
 
+  it("o calendário abre no mês do dia escolhido, acompanha a troca e deixa folhear", () => {
+    const setDate = vi.fn();
+    const painel = (date: string) => (
+      <AgendaSidePanel
+        fuso="America/Sao_Paulo"
+        shopId="loja-a"
+        date={date}
+        setDate={setDate}
+        appointments={[]}
+      />
+    );
+    const { container, rerender } = render(painel("2025-03-08"));
+    const tocarDia15 = () =>
+      fireEvent.click(
+        [...container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "15")!,
+      );
+
+    tocarDia15();
+    expect(setDate).toHaveBeenLastCalledWith("2025-03-15");
+
+    // a agenda muda o dia por fora do painel
+    rerender(painel("2024-11-02"));
+    tocarDia15();
+    expect(setDate).toHaveBeenLastCalledWith("2024-11-15");
+
+    fireEvent.click(screen.getByRole("button", { name: "Ir para o próximo mês" }));
+    tocarDia15();
+    expect(setDate).toHaveBeenLastCalledWith("2024-12-15");
+  });
+
   it("lista de espera que falha: aviso com Tentar de novo, não 'Lista vazia.'", async () => {
     mocks.falharEspera = true;
     renderizar();
