@@ -28,8 +28,9 @@ import {
 
 /**
  * Campos gravados na linha da conexão (colunas de integration_providers). Cada
- * caminho grava um conjunto: o BYOC inclui secret_refs.verify_token; o Embedded
- * Signup não, porque o webhook da plataforma assina com o segredo institucional.
+ * caminho grava um conjunto: o BYOC guarda secret_refs.verify_token; o Embedded
+ * Signup grava secret_refs vazio ({}), porque o webhook da plataforma assina com
+ * o segredo institucional, não com segredo por linha.
  */
 export type CamposDaConexaoMeta = Database["public"]["Tables"]["integration_providers"]["Update"];
 

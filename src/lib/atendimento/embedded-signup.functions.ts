@@ -117,8 +117,10 @@ export const finalizarMetaEmbeddedSignup = createServerFn({ method: "POST" })
     // 3. liga o recebimento ANTES de gravar: a linha ativa só é sobrescrita
     // depois da inscrição confirmada, então uma reconexão cuja inscrição falhe
     // NÃO derruba a conexão que já funcionava — a gravação nem chega a rodar.
-    // subscribed_apps é idempotente (reconectar não duplica nada).
-    const inscricao = await inscreverAppNoWaba(config, data.wabaId, businessToken);
+    // subscribed_apps é idempotente (reconectar não duplica nada). Usa a WABA
+    // PROVADA (prova.wabaId), a mesma que será gravada, e não a crua do navegador
+    // — inscrição e linha ficam sempre na mesma conta.
+    const inscricao = await inscreverAppNoWaba(config, prova.wabaId, businessToken);
     if (!inscricao.ok) throw new FalhaNoCadastroIncorporado(inscricao.motivo);
 
     // 4. grava a conexão por ÚLTIMO, depois da inscrição: a linha ativa só é
@@ -149,6 +151,11 @@ export const finalizarMetaEmbeddedSignup = createServerFn({ method: "POST" })
     };
     const campos = {
       config: config_jsonb,
+      // modelo de app único: sem segredo por linha. Zera para objeto vazio (a
+      // coluna é NOT NULL) um secret_refs antigo — o verify_token do caminho
+      // BYOC — numa reconexão, para a linha não virar híbrida. O webhook da
+      // plataforma não lê esse campo.
+      secret_refs: {},
       credentials_enc: { accessToken: await encryptSecret(businessToken) },
       enabled: true,
       phone_ownership_verified_at: new Date().toISOString(),
