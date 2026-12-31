@@ -59,6 +59,7 @@ const EXCECOES: Record<Regra, Record<string, string>> = {
     "lib/sofia/ai/modelo-indisponivel.server.ts": "aviso diário da plataforma, sem loja",
     "routes/_authenticated/platform.contestacoes.tsx": "painel da plataforma",
     "routes/_authenticated/platform.denuncias.tsx": "painel da plataforma",
+    "routes/_authenticated/platform.destaques.tsx": "painel da plataforma",
     "routes/_authenticated/platform.exclusoes.tsx": "painel da plataforma",
     "lib/plataforma/custos-de-ia.server.ts": "meses dos custos, painel da plataforma",
     "routes/_authenticated/platform.remocoes-do-catalogo.tsx": "painel da plataforma",

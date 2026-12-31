@@ -1909,6 +1909,57 @@
       "arquivo": "src/routes/_authenticated/platform.denuncias.tsx"
     }
   },
+  "brizu_destaque_buscar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.destaques.tsx"
+    }
+  },
+  "brizu_destaque_conceder": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.destaques.tsx"
+    }
+  },
+  "brizu_destaque_configurar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.destaques.tsx"
+    }
+  },
+  "brizu_destaque_da_loja": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/destaque-da-loja.tsx"
+    }
+  },
+  "brizu_destaque_encerrar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.destaques.tsx"
+    }
+  },
+  "brizu_destaque_painel": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.destaques.tsx"
+    }
+  },
+  "brizu_destaques_no_ar": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124003640_brizu_destaque_patrocinado.sql",
+      "objeto": "VIEW",
+      "nome": "dz23_public_projection.marketplace_shops"
+    }
+  },
   "brizu_perfil_esconder": {
     "papeis": ["authenticated"],
     "chamador": {

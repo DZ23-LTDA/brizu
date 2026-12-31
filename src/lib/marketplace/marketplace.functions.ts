@@ -60,10 +60,12 @@ type ShopRow = {
   business_type: string | null;
   primary_color: string | null;
   marketplace_premium: boolean | null;
+  /** posição entre os patrocinados do grupo (cidade e ramo) nesta hora; nulo = sem destaque */
+  destaque_posicao?: number | null;
 };
 
 const SHOP_COLUMNS =
-  "id,slug,name,logo_url,cover_url,address,city,state,latitude,longitude,business_type,primary_color,marketplace_premium";
+  "id,slug,name,logo_url,cover_url,address,city,state,latitude,longitude,business_type,primary_color,marketplace_premium,destaque_posicao";
 
 /*
  * Escrito por extenso, e não como `SHOP_COLUMNS + ",instagram_url,..."`: o
@@ -137,6 +139,8 @@ export const listMarketplaceShops = createServerFn({ method: "GET" })
 
     const { data: rows, error } = await query
       .order("marketplace_premium", { ascending: false })
+      // o rodízio decide a ordem entre os patrocinados; os demais não têm posição
+      .order("destaque_posicao")
       .order("name")
       // desempate estável: a mesma página do limite em toda leitura
       .order("id")
@@ -235,9 +239,11 @@ export const listMarketplaceShops = createServerFn({ method: "GET" })
       );
     }
 
+    const posicoes = new Map(list.map((s) => [s.id, s.destaque_posicao ?? 0]));
     shops.sort(
       (a, b) =>
         Number(b.premium) - Number(a.premium) ||
+        (a.premium ? posicoes.get(a.id)! - posicoes.get(b.id)! : 0) ||
         b.avg_rating - a.avg_rating ||
         b.reviews_count - a.reviews_count ||
         a.name.localeCompare(b.name, "pt-BR"),

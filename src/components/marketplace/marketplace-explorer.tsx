@@ -277,6 +277,12 @@ export function MarketplaceExplorer({
             {filtered.length === 1 ? vertical.placeSingular : vertical.placePlural}
             {city ? ` em ${city}` : uf ? ` em ${uf}` : ""}
           </p>
+          {filtered.some((x) => x.shop.premium) ? (
+            <p className="text-xs text-muted-foreground">
+              Patrocinado é uma posição paga no topo. Não muda as avaliações nem a ordem por
+              distância.
+            </p>
+          ) : null}
           <ul className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map(({ shop, distance }, i) => (
               <li key={shop.id} className="relative">

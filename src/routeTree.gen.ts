@@ -132,6 +132,7 @@ import { Route as AuthenticatedPlatformCreateShopRouteImport } from './routes/_a
 import { Route as AuthenticatedPlatformCustomerSuccessRouteImport } from './routes/_authenticated/platform.customer-success'
 import { Route as AuthenticatedPlatformCustosRouteImport } from './routes/_authenticated/platform.custos'
 import { Route as AuthenticatedPlatformDenunciasRouteImport } from './routes/_authenticated/platform.denuncias'
+import { Route as AuthenticatedPlatformDestaquesRouteImport } from './routes/_authenticated/platform.destaques'
 import { Route as AuthenticatedPlatformEntrarNaContaRouteImport } from './routes/_authenticated/platform.entrar-na-conta'
 import { Route as AuthenticatedPlatformErrorsRouteImport } from './routes/_authenticated/platform.errors'
 import { Route as AuthenticatedPlatformExclusoesRouteImport } from './routes/_authenticated/platform.exclusoes'
@@ -933,6 +934,12 @@ const AuthenticatedPlatformDenunciasRoute =
   AuthenticatedPlatformDenunciasRouteImport.update({
     id: '/denuncias',
     path: '/denuncias',
+    getParentRoute: () => AuthenticatedPlatformRoute,
+  } as any)
+const AuthenticatedPlatformDestaquesRoute =
+  AuthenticatedPlatformDestaquesRouteImport.update({
+    id: '/destaques',
+    path: '/destaques',
     getParentRoute: () => AuthenticatedPlatformRoute,
   } as any)
 const AuthenticatedPlatformEntrarNaContaRoute =
@@ -1820,6 +1827,7 @@ export interface FileRoutesByFullPath {
   '/platform/customer-success': typeof AuthenticatedPlatformCustomerSuccessRoute
   '/platform/custos': typeof AuthenticatedPlatformCustosRoute
   '/platform/denuncias': typeof AuthenticatedPlatformDenunciasRoute
+  '/platform/destaques': typeof AuthenticatedPlatformDestaquesRoute
   '/platform/entrar-na-conta': typeof AuthenticatedPlatformEntrarNaContaRoute
   '/platform/errors': typeof AuthenticatedPlatformErrorsRoute
   '/platform/exclusoes': typeof AuthenticatedPlatformExclusoesRoute
@@ -2071,6 +2079,7 @@ export interface FileRoutesByTo {
   '/platform/customer-success': typeof AuthenticatedPlatformCustomerSuccessRoute
   '/platform/custos': typeof AuthenticatedPlatformCustosRoute
   '/platform/denuncias': typeof AuthenticatedPlatformDenunciasRoute
+  '/platform/destaques': typeof AuthenticatedPlatformDestaquesRoute
   '/platform/entrar-na-conta': typeof AuthenticatedPlatformEntrarNaContaRoute
   '/platform/errors': typeof AuthenticatedPlatformErrorsRoute
   '/platform/exclusoes': typeof AuthenticatedPlatformExclusoesRoute
@@ -2330,6 +2339,7 @@ export interface FileRoutesById {
   '/_authenticated/platform/customer-success': typeof AuthenticatedPlatformCustomerSuccessRoute
   '/_authenticated/platform/custos': typeof AuthenticatedPlatformCustosRoute
   '/_authenticated/platform/denuncias': typeof AuthenticatedPlatformDenunciasRoute
+  '/_authenticated/platform/destaques': typeof AuthenticatedPlatformDestaquesRoute
   '/_authenticated/platform/entrar-na-conta': typeof AuthenticatedPlatformEntrarNaContaRoute
   '/_authenticated/platform/errors': typeof AuthenticatedPlatformErrorsRoute
   '/_authenticated/platform/exclusoes': typeof AuthenticatedPlatformExclusoesRoute
@@ -2589,6 +2599,7 @@ export interface FileRouteTypes {
     | '/platform/customer-success'
     | '/platform/custos'
     | '/platform/denuncias'
+    | '/platform/destaques'
     | '/platform/entrar-na-conta'
     | '/platform/errors'
     | '/platform/exclusoes'
@@ -2840,6 +2851,7 @@ export interface FileRouteTypes {
     | '/platform/customer-success'
     | '/platform/custos'
     | '/platform/denuncias'
+    | '/platform/destaques'
     | '/platform/entrar-na-conta'
     | '/platform/errors'
     | '/platform/exclusoes'
@@ -3098,6 +3110,7 @@ export interface FileRouteTypes {
     | '/_authenticated/platform/customer-success'
     | '/_authenticated/platform/custos'
     | '/_authenticated/platform/denuncias'
+    | '/_authenticated/platform/destaques'
     | '/_authenticated/platform/entrar-na-conta'
     | '/_authenticated/platform/errors'
     | '/_authenticated/platform/exclusoes'
@@ -4242,6 +4255,13 @@ declare module '@tanstack/react-router' {
       path: '/denuncias'
       fullPath: '/platform/denuncias'
       preLoaderRoute: typeof AuthenticatedPlatformDenunciasRouteImport
+      parentRoute: typeof AuthenticatedPlatformRoute
+    }
+    '/_authenticated/platform/destaques': {
+      id: '/_authenticated/platform/destaques'
+      path: '/destaques'
+      fullPath: '/platform/destaques'
+      preLoaderRoute: typeof AuthenticatedPlatformDestaquesRouteImport
       parentRoute: typeof AuthenticatedPlatformRoute
     }
     '/_authenticated/platform/entrar-na-conta': {
@@ -5396,6 +5416,7 @@ interface AuthenticatedPlatformRouteChildren {
   AuthenticatedPlatformCustomerSuccessRoute: typeof AuthenticatedPlatformCustomerSuccessRoute
   AuthenticatedPlatformCustosRoute: typeof AuthenticatedPlatformCustosRoute
   AuthenticatedPlatformDenunciasRoute: typeof AuthenticatedPlatformDenunciasRoute
+  AuthenticatedPlatformDestaquesRoute: typeof AuthenticatedPlatformDestaquesRoute
   AuthenticatedPlatformEntrarNaContaRoute: typeof AuthenticatedPlatformEntrarNaContaRoute
   AuthenticatedPlatformErrorsRoute: typeof AuthenticatedPlatformErrorsRoute
   AuthenticatedPlatformExclusoesRoute: typeof AuthenticatedPlatformExclusoesRoute
@@ -5431,6 +5452,7 @@ const AuthenticatedPlatformRouteChildren: AuthenticatedPlatformRouteChildren = {
     AuthenticatedPlatformCustomerSuccessRoute,
   AuthenticatedPlatformCustosRoute: AuthenticatedPlatformCustosRoute,
   AuthenticatedPlatformDenunciasRoute: AuthenticatedPlatformDenunciasRoute,
+  AuthenticatedPlatformDestaquesRoute: AuthenticatedPlatformDestaquesRoute,
   AuthenticatedPlatformEntrarNaContaRoute:
     AuthenticatedPlatformEntrarNaContaRoute,
   AuthenticatedPlatformErrorsRoute: AuthenticatedPlatformErrorsRoute,

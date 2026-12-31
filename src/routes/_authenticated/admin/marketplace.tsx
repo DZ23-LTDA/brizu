@@ -8,6 +8,8 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { useActiveShop } from "@/hooks/use-active-shop";
 import { LogoMarca } from "@/components/logo-marca";
 import { SeletorDePeriodo, type Periodo } from "@/components/admin/seletor-de-periodo";
+import { DestaqueDaLoja } from "@/components/admin/destaque-da-loja";
+import { relogioDaLoja } from "@/lib/shop-clock";
 
 type EventRow = {
   event_type: "shop_view" | "whatsapp_click" | "book_click" | "search" | "booking_completed";
@@ -90,6 +92,10 @@ function MarketplaceAnalyticsPage() {
         </div>
         <SeletorDePeriodo valor={period} onMudar={setPeriod} />
       </header>
+
+      {shop?.id ? (
+        <DestaqueDaLoja key={shop.id} shopId={shop.id} fuso={relogioDaLoja(shop)} />
+      ) : null}
 
       {erro ? (
         /* Falha de leitura tem de APARECER. Antes o erro virava lista vazia e a

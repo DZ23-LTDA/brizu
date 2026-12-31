@@ -1,0 +1,302 @@
+-- Destaque patrocinado (20261124003640), por papel e no relógio:
+--   * venda desligada não cobra nem vende, e a tela da responsável não recebe preço;
+--   * só a super administração (com segundo fator) concede, encerra e configura; a loja só lê o próprio;
+--   * só perfil assumido, na vitrine, com o ramo dele; um destaque por loja; grupo cheio diz "sem vaga";
+--   * rodízio: em todas as horas, em N dias seguidos cada participante aparece em K, em cada posição uma vez;
+--   * vencido, encerrado, fora da vitrine, mudado de cidade ou não assumido sai do topo sem rotina nenhuma;
+--   * a vitrine lida por anon mostra o selo e a posição só de quem está no ar.
+-- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
+--   npm run test:db-local
+BEGIN;
+
+CREATE FUNCTION pg_temp.como(_uid uuid, _aal text DEFAULT 'aal2') RETURNS void LANGUAGE plpgsql AS $f$
+BEGIN
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', _uid, 'role', 'authenticated', 'aal', _aal)::text, true);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+END $f$;
+
+CREATE FUNCTION pg_temp.voltar() RETURNS void LANGUAGE plpgsql AS $f$
+BEGIN
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('request.jwt.claims', '', true);
+END $f$;
+
+-- loja pronta para aparecer na vitrine: assumida, com serviço, profissional e expediente
+CREATE FUNCTION pg_temp.loja(_dona uuid, _n int, _cidade text DEFAULT 'Cidade Destaque Prova') RETURNS uuid
+LANGUAGE plpgsql AS $f$
+DECLARE v_id uuid := gen_random_uuid(); v_svc uuid := gen_random_uuid(); v_pro uuid := gen_random_uuid();
+BEGIN
+  INSERT INTO public.shops (id, owner_id, name, slug, timezone, business_type, marketplace_visible, plan_status,
+                            bookings_enabled, trial_ends_at, city, state, ramos, claim_status)
+  VALUES (v_id, _dona, 'Destaque Prova ' || _n, 'destaque-prova-' || _n, 'America/Sao_Paulo', 'barbearia', true,
+          'active', true, now() + interval '30 days', _cidade, 'SP', ARRAY['barbearia', 'salao'], 'claimed');
+  INSERT INTO public.services (id, shop_id, name, price, duration_minutes, active, public_visible)
+  VALUES (v_svc, v_id, 'Corte', 50, 30, true, true);
+  INSERT INTO public.professionals (id, shop_id, name, active) VALUES (v_pro, v_id, 'Pro', true);
+  INSERT INTO public.professional_services (professional_id, service_id, shop_id) VALUES (v_pro, v_svc, v_id);
+  INSERT INTO public.business_hours (shop_id, weekday, opens_at, closes_at, closed)
+  VALUES (v_id, 1, '09:00', '18:00', false);
+  RETURN v_id;
+END $f$;
+
+-- a recusa esperada, pelo texto do erro
+CREATE FUNCTION pg_temp.recusa(_sql text, _erro text) RETURNS void LANGUAGE plpgsql AS $f$
+BEGIN
+  BEGIN
+    EXECUTE _sql;
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM <> _erro THEN
+      RAISE EXCEPTION 'esperava "%", veio "%" em %', _erro, SQLERRM, _sql;
+    END IF;
+    RETURN;
+  END;
+  RAISE EXCEPTION 'devia recusar com "%": %', _erro, _sql;
+END $f$;
+
+DO $$
+DECLARE
+  v_super constant uuid := gen_random_uuid();
+  v_dona constant uuid := gen_random_uuid();
+  v_socia constant uuid := gen_random_uuid();
+  v_adm constant uuid := gen_random_uuid();
+  v_gerencia constant uuid := gen_random_uuid();
+  v_recepcao constant uuid := gen_random_uuid();
+  v_profissional constant uuid := gen_random_uuid();
+  v_estranho constant uuid := gen_random_uuid();
+  v_lojas uuid[] := '{}';
+  v_quem uuid; v_loja uuid; v_fora uuid; v_outra_cidade uuid; v_id uuid; v_compra uuid; v_j jsonb;
+  v_hora int; v_dia int; v_n int; v_inicio timestamptz; v_nomes text;
+BEGIN
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO auth.users (id, email)
+  SELECT u, 'dst-' || u || '@teste.invalid'
+    FROM unnest(ARRAY[v_super, v_dona, v_socia, v_adm, v_gerencia, v_recepcao, v_profissional, v_estranho]) u;
+  INSERT INTO public.user_roles (user_id, role) VALUES (v_super, 'super_admin');
+  FOR i IN 1..10 LOOP
+    v_lojas := v_lojas || pg_temp.loja(v_dona, i);
+  END LOOP;
+  v_loja := v_lojas[1];
+  v_outra_cidade := pg_temp.loja(v_dona, 11, 'Outra Cidade Prova');
+  v_fora := pg_temp.loja(v_dona, 12);
+  UPDATE public.shops SET marketplace_visible = false WHERE id = v_fora;
+  INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
+    (v_loja, v_socia, 'owner'), (v_loja, v_adm, 'admin'), (v_loja, v_gerencia, 'manager'),
+    (v_loja, v_recepcao, 'reception'), (v_loja, v_profissional, 'professional');
+  SET LOCAL session_replication_role = origin;
+
+  -- ninguém lê as tabelas; quem executa o quê
+  IF has_table_privilege('authenticated', 'private.brizu_destaques', 'SELECT')
+     OR has_table_privilege('service_role', 'private.brizu_destaques', 'INSERT')
+     OR has_table_privilege('authenticated', 'private.brizu_destaque_config', 'UPDATE')
+     OR has_function_privilege('anon', 'public.brizu_destaque_conceder(uuid,text,integer)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.brizu_destaque_painel()', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.brizu_destaque_da_loja(uuid)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.brizu_destaque_ativar_compra(uuid,text,integer,text)', 'EXECUTE')
+     OR has_function_privilege('anon', 'public.brizu_destaque_ativar_compra(uuid,text,integer,text)', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'private.brizu_destaque_criar(uuid,text,integer,text,text,integer,uuid)', 'EXECUTE')
+     OR NOT has_function_privilege('anon', 'public.brizu_destaques_no_ar()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'permissões do destaque fora do combinado';
+  END IF;
+
+  -- venda desligada: a compra é recusada, nada é gravado, nenhum preço vai para a tela
+  PERFORM pg_temp.recusa(format(
+    'SELECT public.brizu_destaque_ativar_compra(%L, %L, 7, %L)', v_loja, 'barbearia', 'pagamento-prova-1'),
+    'venda_desligada');
+  IF EXISTS (SELECT 1 FROM private.brizu_destaques) OR EXISTS (SELECT 1 FROM public.shops
+       WHERE id = v_loja AND (marketplace_premium OR marketplace_premium_until IS NOT NULL)) THEN
+    RAISE EXCEPTION 'venda desligada gravou alguma coisa';
+  END IF;
+  PERFORM pg_temp.como(v_dona);
+  v_j := public.brizu_destaque_da_loja(v_loja);
+  IF (v_j->>'venda_ligada')::boolean OR v_j->'pacotes' <> 'null'::jsonb OR v_j->'atual' <> 'null'::jsonb
+     OR NOT (v_j->>'assumido')::boolean OR NOT (v_j->>'na_vitrine')::boolean THEN
+    RAISE EXCEPTION 'tela da responsável com a venda desligada: %', v_j;
+  END IF;
+  PERFORM pg_temp.voltar();
+
+  -- quem lê o da loja: responsável, sócia e administração; os outros não
+  FOREACH v_quem IN ARRAY ARRAY[v_socia, v_adm] LOOP
+    PERFORM pg_temp.como(v_quem);
+    PERFORM public.brizu_destaque_da_loja(v_loja);
+    PERFORM pg_temp.voltar();
+  END LOOP;
+  FOREACH v_quem IN ARRAY ARRAY[v_gerencia, v_recepcao, v_profissional, v_estranho] LOOP
+    PERFORM pg_temp.como(v_quem);
+    PERFORM pg_temp.recusa(format('SELECT public.brizu_destaque_da_loja(%L)', v_loja), 'so_responsavel');
+    PERFORM pg_temp.voltar();
+  END LOOP;
+
+  -- conceder, encerrar, configurar, buscar e o painel: só a super administração com o segundo fator
+  FOREACH v_quem IN ARRAY ARRAY[v_dona, v_socia, v_adm, v_gerencia, v_recepcao, v_profissional, v_estranho] LOOP
+    PERFORM pg_temp.como(v_quem);
+    PERFORM pg_temp.recusa(format('SELECT public.brizu_destaque_conceder(%L, %L, 7)', v_loja, 'barbearia'), 'so_super_admin');
+    PERFORM pg_temp.recusa('SELECT public.brizu_destaque_painel()', 'so_super_admin');
+    PERFORM pg_temp.recusa('SELECT public.brizu_destaque_buscar(''destaque-prova-1'')', 'so_super_admin');
+    PERFORM pg_temp.recusa('SELECT public.brizu_destaque_configurar(true, 3, 9, 1, 1, 1)', 'so_super_admin');
+    PERFORM pg_temp.recusa(format('SELECT public.brizu_destaque_encerrar(%L, %L)', gen_random_uuid(), 'motivo comprido'), 'so_super_admin');
+    PERFORM pg_temp.voltar();
+  END LOOP;
+  PERFORM pg_temp.como(v_super, 'aal1');
+  PERFORM pg_temp.recusa(format('SELECT public.brizu_destaque_conceder(%L, %L, 7)', v_loja, 'barbearia'), 'so_super_admin');
+  PERFORM pg_temp.voltar();
+
+  PERFORM pg_temp.como(v_super);
+  v_j := public.brizu_destaque_buscar('  DESTAQUE-PROVA-1 ');
+  IF v_j->>'shop_id' <> v_loja::text OR NOT (v_j->>'assumido')::boolean OR NOT (v_j->>'na_vitrine')::boolean THEN
+    RAISE EXCEPTION 'busca pelo link: %', v_j;
+  END IF;
+
+  -- quem não pode ser destacado
+  PERFORM pg_temp.recusa(format('SELECT public.brizu_destaque_conceder(%L, %L, 10)', v_loja, 'barbearia'), 'pacote_invalido');
+  PERFORM pg_temp.recusa(format('SELECT public.brizu_destaque_conceder(%L, %L, 7)', v_loja, 'tattoo'), 'ramo_invalido');
+  PERFORM pg_temp.recusa(format('SELECT public.brizu_destaque_conceder(%L, %L, 7)', v_fora, 'barbearia'), 'fora_da_vitrine');
+  PERFORM pg_temp.voltar();
+  UPDATE public.shops SET claim_status = 'imported' WHERE id = v_lojas[10];
+  PERFORM pg_temp.como(v_super);
+  PERFORM pg_temp.recusa(format('SELECT public.brizu_destaque_conceder(%L, %L, 7)', v_lojas[10], 'barbearia'), 'perfil_nao_assumido');
+  PERFORM pg_temp.voltar();
+  UPDATE public.shops SET claim_status = 'claimed' WHERE id = v_lojas[10];
+
+  -- nove no mesmo grupo cabem; a décima não; outro ramo e outra cidade são outra fila
+  PERFORM pg_temp.como(v_super);
+  FOR i IN 1..9 LOOP
+    PERFORM public.brizu_destaque_conceder(v_lojas[i], 'barbearia', 30);
+  END LOOP;
+  PERFORM pg_temp.recusa(format('SELECT public.brizu_destaque_conceder(%L, %L, 7)', v_lojas[10], 'barbearia'), 'sem_vaga');
+  PERFORM pg_temp.recusa(format('SELECT public.brizu_destaque_conceder(%L, %L, 7)', v_loja, 'salao'), 'ja_tem_destaque');
+  PERFORM public.brizu_destaque_conceder(v_lojas[10], 'salao', 7);
+  PERFORM public.brizu_destaque_conceder(v_outra_cidade, 'barbearia', 7);
+  v_j := public.brizu_destaque_painel();
+  IF jsonb_array_length(v_j->'grupos') <> 3 OR (v_j->>'venda_ligada')::boolean
+     OR (SELECT max((g->>'participantes')::int) FROM jsonb_array_elements(v_j->'grupos') g) <> 9
+     OR (SELECT count(*) FROM jsonb_array_elements(v_j->'grupos') g, jsonb_array_elements(g->'itens') i
+          WHERE g->>'participantes' = '9' AND i->>'posicao' IS NOT NULL) <> 3 THEN
+    RAISE EXCEPTION 'painel: %', v_j;
+  END IF;
+  PERFORM pg_temp.voltar();
+  IF NOT (SELECT marketplace_premium AND marketplace_premium_until > now() + interval '29 days'
+            FROM public.shops WHERE id = v_loja) THEN
+    RAISE EXCEPTION 'a concessão não gravou o vencimento no estabelecimento';
+  END IF;
+
+  -- a vitrine lida por anon: 3 do grupo cheio, 1 do salão, 1 da outra cidade
+  SET LOCAL ROLE anon;
+  SELECT count(*), string_agg(destaque_posicao::text, ',' ORDER BY destaque_posicao) INTO v_n, v_nomes
+    FROM public.marketplace_shops
+   WHERE city_slug = 'cidade-destaque-prova' AND marketplace_premium AND id <> v_lojas[10];
+  RESET ROLE;
+  IF v_n <> 3 OR v_nomes <> '0,1,2' THEN
+    RAISE EXCEPTION 'vitrine: % em destaque, posições %', v_n, v_nomes;
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.marketplace_shops
+              WHERE slug LIKE 'destaque-prova-%' AND marketplace_premium IS DISTINCT FROM (destaque_posicao IS NOT NULL)) THEN
+    RAISE EXCEPTION 'selo e posição discordam';
+  END IF;
+
+  -- rodízio: cinco no grupo (as outras quatro saem), três vagas
+  UPDATE private.brizu_destaques SET encerrado_em = now() WHERE shop_id = ANY (v_lojas[6:9]);
+  v_inicio := date_trunc('day', now() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC' + interval '1 day';
+  FOR v_hora IN 0..23 LOOP
+    CREATE TEMP TABLE vistos (loja uuid, posicao int) ON COMMIT DROP;
+    FOR v_dia IN 0..4 LOOP
+      INSERT INTO vistos
+      SELECT d.shop_id, d.posicao FROM private.brizu_destaques_em(v_inicio + make_interval(days => v_dia, hours => v_hora)) d
+       WHERE d.shop_id = ANY (v_lojas[1:5]);
+    END LOOP;
+    -- cada uma em 3 dos 5 dias, uma vez em cada posição
+    IF (SELECT count(*) FROM (SELECT loja FROM vistos GROUP BY loja HAVING count(*) = 3 AND count(DISTINCT posicao) = 3) x) <> 5 THEN
+      RAISE EXCEPTION 'rodízio injusto na hora %: %', v_hora,
+        (SELECT jsonb_object_agg(loja, n) FROM (SELECT loja, count(*) n FROM vistos GROUP BY loja) y);
+    END IF;
+    DROP TABLE vistos;
+  END LOOP;
+  -- determinístico: o mesmo instante dá o mesmo resultado; dentro da mesma hora nada troca
+  IF EXISTS (
+    SELECT * FROM private.brizu_destaques_em(v_inicio + interval '5 hours')
+    EXCEPT SELECT * FROM private.brizu_destaques_em(v_inicio + interval '5 hours 59 minutes')) THEN
+    RAISE EXCEPTION 'o topo trocou dentro da mesma hora';
+  END IF;
+  -- com folga de vaga (N <= K) todos aparecem o tempo todo
+  IF (SELECT count(*) FROM private.brizu_destaques_em(v_inicio) WHERE shop_id = v_outra_cidade) <> 1 THEN
+    RAISE EXCEPTION 'grupo com vaga sobrando escondeu o único participante';
+  END IF;
+
+  -- vencimento: passou do fim, sai na própria consulta, sem rotina
+  IF EXISTS (SELECT 1 FROM private.brizu_destaques_em(now() + interval '31 days')) THEN
+    RAISE EXCEPTION 'destaque vencido continua no topo';
+  END IF;
+  UPDATE private.brizu_destaques SET inicio = now() - interval '8 days', fim = now() - interval '1 second'
+   WHERE shop_id = v_outra_cidade;
+  IF EXISTS (SELECT 1 FROM public.marketplace_shops WHERE id = v_outra_cidade AND marketplace_premium) THEN
+    RAISE EXCEPTION 'vitrine mostra destaque vencido';
+  END IF;
+  PERFORM pg_temp.como(v_dona);
+  v_j := public.brizu_destaque_da_loja(v_outra_cidade);
+  IF v_j->'atual' <> 'null'::jsonb OR (v_j->>'ultimo_fim')::timestamptz IS DISTINCT FROM now() - interval '1 second' THEN
+    RAISE EXCEPTION 'a tela não diz quando o destaque venceu: %', v_j;
+  END IF;
+  PERFORM pg_temp.voltar();
+  -- vencido libera a vaga e a loja pode ser destacada de novo
+  PERFORM pg_temp.como(v_super);
+  PERFORM public.brizu_destaque_conceder(v_outra_cidade, 'barbearia', 7);
+  PERFORM pg_temp.voltar();
+
+  -- mudou de cidade, saiu da vitrine ou deixou de ser assumido: não aparece
+  UPDATE public.shops SET city = 'Cidade Nova Prova' WHERE id = v_outra_cidade;
+  IF EXISTS (SELECT 1 FROM private.brizu_destaques_em(now()) WHERE shop_id = v_outra_cidade) THEN
+    RAISE EXCEPTION 'vaga levada para outra cidade';
+  END IF;
+  PERFORM pg_temp.como(v_dona);
+  v_j := public.brizu_destaque_da_loja(v_outra_cidade);
+  IF NOT (v_j->'atual'->>'mudou_de_lugar')::boolean OR (v_j->'atual'->>'no_ar')::boolean THEN
+    RAISE EXCEPTION 'a tela não avisa da mudança de cidade: %', v_j;
+  END IF;
+  PERFORM pg_temp.voltar();
+  UPDATE public.shops SET city = 'Outra Cidade Prova', claim_status = 'imported' WHERE id = v_outra_cidade;
+  IF EXISTS (SELECT 1 FROM private.brizu_destaques_em(now()) WHERE shop_id = v_outra_cidade) THEN
+    RAISE EXCEPTION 'perfil não assumido em destaque';
+  END IF;
+
+  -- encerrar: com motivo, sai na hora e limpa o registro da loja
+  SELECT id INTO v_id FROM private.brizu_destaques WHERE shop_id = v_loja AND encerrado_em IS NULL;
+  PERFORM pg_temp.como(v_super);
+  PERFORM pg_temp.recusa(format('SELECT public.brizu_destaque_encerrar(%L, %L)', v_id, 'curto'), 'motivo_invalido');
+  PERFORM public.brizu_destaque_encerrar(v_id, 'pedido do estabelecimento');
+  PERFORM pg_temp.recusa(format('SELECT public.brizu_destaque_encerrar(%L, %L)', v_id, 'pedido do estabelecimento'), 'destaque_indisponivel');
+  PERFORM pg_temp.voltar();
+  IF EXISTS (SELECT 1 FROM public.shops WHERE id = v_loja AND (marketplace_premium OR marketplace_premium_until IS NOT NULL))
+     OR EXISTS (SELECT 1 FROM public.marketplace_shops WHERE id = v_loja AND marketplace_premium) THEN
+    RAISE EXCEPTION 'encerrado continua no topo';
+  END IF;
+
+  -- ligar a venda exige os três preços; só então a compra vale, uma vez por referência
+  PERFORM pg_temp.como(v_super);
+  PERFORM pg_temp.recusa('SELECT public.brizu_destaque_configurar(true, 3, 9, 100, NULL, 300)', 'sem_preco');
+  PERFORM pg_temp.recusa('SELECT public.brizu_destaque_configurar(false, 3, 2, NULL, NULL, NULL)', 'vagas_invalidas');
+  PERFORM pg_temp.recusa('SELECT public.brizu_destaque_configurar(false, 3, 9, 0, NULL, NULL)', 'preco_invalido');
+  PERFORM public.brizu_destaque_configurar(true, 3, 9, 111, 222, 333);
+  PERFORM pg_temp.voltar();
+  PERFORM pg_temp.recusa(format('SELECT public.brizu_destaque_ativar_compra(%L, %L, 15, %L)', v_loja, 'barbearia', 'curta'), 'referencia_invalida');
+  v_compra := public.brizu_destaque_ativar_compra(v_loja, 'barbearia', 15, 'pagamento-prova-2');
+  IF public.brizu_destaque_ativar_compra(v_loja, 'barbearia', 15, 'pagamento-prova-2') <> v_compra
+     OR (SELECT count(*) FROM private.brizu_destaques WHERE referencia_pagamento = 'pagamento-prova-2') <> 1
+     OR (SELECT preco_cents FROM private.brizu_destaques WHERE id = v_compra) <> 222 THEN
+    RAISE EXCEPTION 'aviso de pagamento repetido criou outro destaque ou o preço veio errado';
+  END IF;
+  PERFORM pg_temp.recusa(format('SELECT public.brizu_destaque_ativar_compra(%L, %L, 15, %L)', v_lojas[2], 'barbearia', 'pagamento-prova-2'), 'referencia_reutilizada');
+  PERFORM pg_temp.como(v_dona);
+  v_j := public.brizu_destaque_da_loja(v_loja);
+  IF jsonb_array_length(v_j->'pacotes') <> 3 OR v_j->'atual' = 'null'::jsonb THEN
+    RAISE EXCEPTION 'tela com a venda ligada: %', v_j;
+  END IF;
+  PERFORM pg_temp.voltar();
+
+  -- apagar o estabelecimento leva os destaques junto
+  DELETE FROM public.shops WHERE id = v_outra_cidade;
+  IF EXISTS (SELECT 1 FROM private.brizu_destaques WHERE shop_id = v_outra_cidade) THEN
+    RAISE EXCEPTION 'destaque órfão';
+  END IF;
+END $$;
+
+ROLLBACK;

@@ -94,7 +94,7 @@ export const AJUDA_DAS_TELAS: Readonly<Record<string, readonly [string, string, 
   "/admin/marketplace": [
     "Mostra quantas pessoas viram o seu estabelecimento na busca do Brizu.",
     "Escolha o período que quer olhar.",
-    "Fotos e dados completos ajudam o cliente a escolher.",
+    "Fotos e dados completos ajudam o cliente a escolher; o seu destaque patrocinado também aparece aqui.",
   ],
   "/admin/comandas": [
     "É a conta de cada atendimento.",

@@ -23,6 +23,8 @@ export const SH_PERMITIDOS = new Map([
   ["tests/sql/cadastro-marca-concorrencia.sh", "ok: marca de cadastro concorrência"],
   // sangria e fechamento do caixa ao mesmo tempo (20261124003372)
   ["tests/sql/caixa-concorrencia.sh", "ok: caixa concorrência"],
+  // dois estabelecimentos na última vaga do destaque (20261124003640)
+  ["tests/sql/destaque-vaga-concorrencia.sh", "ok: destaque vaga concorrência"],
   ["tests/sql/checkin-janela-concorrencia.sh", "ok: check-in janela concorrência"],
   // dois pedidos juntos na lista de espera (20261124003590)
   ["tests/sql/cliente-na-fila-concorrencia.sh", "ok: cliente na fila concorrência"],

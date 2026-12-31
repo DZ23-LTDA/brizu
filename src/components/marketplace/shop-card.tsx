@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { MapPin, Star, Crown } from "lucide-react";
+import { MapPin, Star, Megaphone } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { ShopVisual } from "./shop-visual";
@@ -57,7 +57,7 @@ export function ShopCard({
         />
         {shop.premium ? (
           <Badge className="absolute left-3 top-3 gap-1 border-none bg-primary text-primary-foreground">
-            <Crown className="h-3 w-3" aria-hidden="true" /> Destaque
+            <Megaphone className="h-3 w-3" aria-hidden="true" /> Patrocinado
           </Badge>
         ) : null}
       </div>

@@ -16823,6 +16823,7 @@ export type Database = {
           cover_url: string | null
           created_at: string | null
           description: string | null
+          destaque_posicao: number | null
           facebook_url: string | null
           id: string | null
           instagram_url: string | null
@@ -16857,6 +16858,7 @@ export type Database = {
           cover_url?: string | null
           created_at?: never
           description?: string | null
+          destaque_posicao?: never
           facebook_url?: string | null
           id?: string | null
           instagram_url?: string | null
@@ -16890,6 +16892,7 @@ export type Database = {
           cover_url?: string | null
           created_at?: never
           description?: string | null
+          destaque_posicao?: never
           facebook_url?: string | null
           id?: string | null
           instagram_url?: string | null
@@ -18313,6 +18316,33 @@ export type Database = {
         Args: { _passo: string; _shop_id: string };
         Returns: undefined;
       };
+      brizu_destaque_ativar_compra: {
+        Args: { _shop_id: string; _ramo: string; _dias: number; _referencia: string }
+        Returns: string
+      }
+      brizu_destaque_buscar: { Args: { _slug: string }; Returns: Json }
+      brizu_destaque_conceder: {
+        Args: { _shop_id: string; _ramo: string; _dias: number }
+        Returns: string
+      }
+      brizu_destaque_configurar: {
+        Args: {
+          _venda_ligada: boolean
+          _vagas: number
+          _max_participantes: number
+          _preco_7: number | null
+          _preco_15: number | null
+          _preco_30: number | null
+        }
+        Returns: undefined
+      }
+      brizu_destaque_da_loja: { Args: { _shop_id: string }; Returns: Json }
+      brizu_destaque_encerrar: { Args: { _destaque_id: string; _motivo: string }; Returns: undefined }
+      brizu_destaque_painel: { Args: never; Returns: Json }
+      brizu_destaques_no_ar: {
+        Args: never
+        Returns: { shop_id: string; posicao: number }[]
+      }
       brizu_devolver_tentativa: {
         Args: { _chaves: string[] }
         Returns: undefined

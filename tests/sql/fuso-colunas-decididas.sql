@@ -30,6 +30,7 @@ INSERT INTO decisoes VALUES
   ('private', 'brizu_avisos_de_saida', '{enviado_em}', 'nao', 'registro: o instante em que algo aconteceu'),
   ('private', 'brizu_cancelamentos_do_pacote', '{cancelado_em}', 'nao', 'registro: o instante em que algo aconteceu'),
   ('private', 'brizu_cobranca_a_encerrar', '{encerrada_em,escrevendo_ate}', 'nao', 'fila, reserva e rotina do servidor: instante de máquina'),
+  ('private', 'brizu_destaques', '{encerrado_em,fim,inicio}', 'nao', 'prazo correndo: vale o instante, não a hora do relógio'),
   ('private', 'brizu_devolucoes_de_balcao', '{desfeita_em,feita_em}', 'nao', 'registro: o instante em que algo aconteceu'),
   ('private', 'brizu_emissor_da_loja', '{testada_em}', 'nao', 'registro: o instante em que algo aconteceu'),
   ('private', 'brizu_fora_a_apagar', '{esperando_desde,reservado_ate,sem_acesso_em}', 'nao', 'fila, reserva e rotina do servidor: instante de máquina'),
