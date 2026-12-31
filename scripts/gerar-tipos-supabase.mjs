@@ -64,18 +64,18 @@ export function argumentosNulos(texto) {
   for (const m of texto.matchAll(/([a-z_0-9]+):\s*\{\s*Args:\s*\{([^{}]*)\}/g)) {
     const funcao = m[1];
     // o types.ts versionado separa os argumentos só pela quebra de linha, sem ponto e vírgula
-    for (const parte of m[2].split(/[;,\n]/)) {
+    for (const parte of m[2].split(/[;\n]/)) {
       const a = parte.match(/^\s*([a-z_0-9]+)\??:\s*(.+?)\s*$/);
       if (a && /\| null\b/.test(a[2])) nulos.add(`${funcao}.${a[1]}`);
     }
   }
   for (const m of texto.matchAll(
-    /([a-z_0-9]+):\s*\{\s*Args:\s*\{[^{}]*\}\s*(?:;|,)?\s*Returns:\s*([^\n{};]*)/g,
+    /([a-z_0-9]+):\s*\{\s*Args:\s*(?:\{[^{}]*\}|never|Record<[^>]*>)\s*;?\s*Returns:\s*([^\n{};]*)/g,
   )) {
     if (/\| null\b/.test(m[2])) nulos.add(`${m[1]}.<retorno>`);
   }
   for (const m of texto.matchAll(RETORNO_EM_LINHAS)) {
-    for (const parte of m[3].split(/[;,\n]/)) {
+    for (const parte of m[3].split(/[;\n]/)) {
       const c = parte.match(/^\s*([a-z_0-9]+)\??:\s*(.+?)\s*$/);
       if (c && /\| null\b/.test(c[2])) nulos.add(`${m[1]}.<retorno>.${c[1]}`);
     }
@@ -92,7 +92,7 @@ export function aplicarNulos(texto, nulos) {
   let aplicados = 0;
   const marcar = (campos, chave) =>
     campos.replace(
-      /([a-z_0-9]+)(\??):(\s*)([^;,\n]+?)(\s*)(?=[;,\n]|$)/g,
+      /([a-z_0-9]+)(\??):(\s*)([^;\n]+?)(\s*)(?=[;\n]|$)/g,
       (seg, nome, opt, sp, tipo, tail) =>
         nulos.has(`${chave}.${nome}`) && !/\|\s*null\b/.test(tipo)
           ? ((aplicados += 1), `${nome}${opt}:${sp}${tipo} | null${tail}`)
@@ -108,10 +108,10 @@ export function aplicarNulos(texto, nulos) {
       `${funcao}:${abre}${marcar(colunas, `${funcao}.<retorno>`)}${fecha}`,
   );
   out = out.replace(
-    /([a-z_0-9]+):(\s*\{\s*Args:\s*\{[^{}]*\}\s*(?:;|,)?\s*Returns:\s*)([^\n{};]*)/g,
+    /([a-z_0-9]+):(\s*\{\s*Args:\s*(?:\{[^{}]*\}|never|Record<[^>]*>)\s*;?\s*Returns:\s*)([^\n{};]*)/g,
     (todo, funcao, meio, ret) =>
       nulos.has(`${funcao}.<retorno>`) && ret.trim() !== "" && !/\|\s*null\b/.test(ret)
-        ? ((aplicados += 1), `${funcao}:${meio}${ret.replace(/\s+$/, "")} | null`)
+        ? ((aplicados += 1), `${funcao}:${meio}${ret.replace(/\s*$/, (fim) => ` | null${fim}`)}`)
         : todo,
   );
   return { texto: out, aplicados };

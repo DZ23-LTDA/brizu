@@ -80,6 +80,16 @@ describe("entrada do WhatsApp: a loja pelo telefone de destino", () => {
     expect(conversas()).toHaveLength(0);
   });
 
+  it("a loja que passa da primeira página de 1000 também recebe", async () => {
+    const outras = Array.from({ length: 1001 }, (_, i) => ({
+      id: `loja-${String(i).padStart(4, "0")}`,
+      phone: `1132${String(i).padStart(6, "0")}`,
+    }));
+    montar([...outras, { id: "loja-ultima", phone: "11987654321" }]);
+    expect(await receber("5511987654321")).toEqual({ ok: true });
+    expect(conversas().map((c) => c.shop_id)).toEqual(["loja-ultima"]);
+  });
+
   it("banco fora do ar: não é 'loja não encontrada', para quem enviou tentar de novo", async () => {
     montar([SP], { "shops.select": { message: "fora do ar" } });
     expect(await receber("5511987654321")).toEqual({ ok: false, error: "shop_lookup_failed" });

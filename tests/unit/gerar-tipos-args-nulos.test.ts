@@ -89,6 +89,13 @@ describe("gerador de tipos: preserva o | null curado dos args", () => {
           quem: string | null
         }[]
       }
+      brizu_escalar_sem_args: { Args: never; Returns: string | null }
+      brizu_registro: {
+        Args: {
+          _r: Record<string, unknown> | null
+        }
+        Returns: Json
+      }
       brizu_sem_args: {
         Args: never
         Returns: {
@@ -98,8 +105,10 @@ describe("gerador de tipos: preserva o | null curado dos args", () => {
 `;
     const nulos = argumentosNulos(versionado);
     expect([...nulos].sort()).toEqual([
+      "brizu_escalar_sem_args.<retorno>",
       "brizu_linhas.<retorno>.quem",
       "brizu_linhas._b",
+      "brizu_registro._r",
       "brizu_sem_args.<retorno>.vence_em",
     ]);
     // regerado sem as marcas, volta igual ao versionado

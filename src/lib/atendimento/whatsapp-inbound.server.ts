@@ -4,6 +4,7 @@ import { fichaAConferirDesde } from "@/lib/atendimento/ficha-a-conferir.server";
 import { fichaPeloWhatsApp } from "@/lib/atendimento/ficha-pelo-whatsapp.server";
 import { ehPedidoDeSair } from "@/lib/atendimento/pedido-de-sair";
 import { receberProvaDoNumero } from "@/lib/atendimento/prova-do-numero.server";
+import { lerTodasAsPaginas } from "@/lib/comum/leitura-paginada";
 import { telefoneNacional } from "@/lib/comum/phone";
 
 export async function processWhatsAppInbound(payload: {
@@ -40,20 +41,25 @@ export async function processWhatsAppInbound(payload: {
     // (só o final do número confundia o mesmo celular em dois DDDs, e destino sem dígito casava com qualquer loja)
     const destino = telefoneNacional(payload.to);
     if (destino) {
-      const { data: shops, error } = await supabaseAdmin
-        .from("shops")
-        .select("id, phone")
-        .not("phone", "is", null)
-        .eq("whatsapp_status", "connected");
-      if (error) {
-        tracer.emit("whatsapp_inbound_failed", {
-          reason: "shop_lookup_failed",
-          error: error.message,
-        });
+      // em páginas: o PostgREST corta a resposta em silêncio, e loja fora do corte viraria "não encontrada"
+      const leitura = await lerTodasAsPaginas<{ id: string; phone: string | null }>(
+        (depoisDe, tamanho) => {
+          const conectadas = supabaseAdmin
+            .from("shops")
+            .select("id, phone")
+            .not("phone", "is", null)
+            .eq("whatsapp_status", "connected")
+            .order("id")
+            .limit(tamanho);
+          return depoisDe ? conectadas.gt("id", depoisDe.id) : conectadas;
+        },
+      );
+      if (leitura.tipo !== "ok") {
+        tracer.emit("whatsapp_inbound_failed", { reason: "shop_lookup_failed" });
         return { error: "shop_lookup_failed", ok: false };
       }
       // duas lojas com o mesmo número: nenhuma recebe, em vez de uma por sorte
-      const donas = shops.filter((s) => telefoneNacional(s.phone) === destino);
+      const donas = leitura.linhas.filter((s) => telefoneNacional(s.phone) === destino);
       if (donas.length === 1) shopId = donas[0]!.id;
     }
   }

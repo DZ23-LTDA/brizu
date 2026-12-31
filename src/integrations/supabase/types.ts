@@ -18425,7 +18425,7 @@ export type Database = {
         Args: { _sessao: string; _user_id: string }
         Returns: boolean
       }
-      brizu_conexao_da_prova: { Args: { _shop_id: string }; Returns: string | null}
+      brizu_conexao_da_prova: { Args: { _shop_id: string }; Returns: string | null }
       brizu_conferir_codigo_do_segundo_fator: {
         Args: {
           _codigo_hash: string
@@ -19611,7 +19611,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string[]
       }
-      brizu_loja_em_resgate: { Args: { _shop_id: string }; Returns: string | null}
+      brizu_loja_em_resgate: { Args: { _shop_id: string }; Returns: string | null }
       brizu_manter_comissao: {
         Args: { _questionamento_id: number; _resposta: string }
         Returns: Json
@@ -21089,7 +21089,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
-      brizu_telefone_da_vitrine: { Args: { _shop_id: string }; Returns: string | null}
+      brizu_telefone_da_vitrine: { Args: { _shop_id: string }; Returns: string | null }
       brizu_tentar_trava: {
         Args: { p_nome: string; p_segundos: number }
         Returns: string | null

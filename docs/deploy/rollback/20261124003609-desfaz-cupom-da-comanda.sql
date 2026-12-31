@@ -9,7 +9,10 @@ SET LOCAL lock_timeout = '10s';
 DO $$
 BEGIN
   IF to_regprocedure('public.brizu_sessao_ve(uuid,timestamptz)') IS NULL
-     OR to_regprocedure('private.brizu_formas_da_receita(uuid)') IS NULL OR to_regclass('private.brizu_gorjetas') IS NULL THEN
+     OR to_regprocedure('private.brizu_formas_da_receita(uuid)') IS NULL OR to_regclass('private.brizu_gorjetas') IS NULL
+     OR to_regclass('private.brizu_devolucoes_de_balcao') IS NULL
+     OR NOT EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace = 'private'::regnamespace AND proname = 'brizu_emitente')
+     OR NOT EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace = 'private'::regnamespace AND proname = 'brizu_sessao_de_pacote') THEN
     RAISE EXCEPTION 'desfazer da 3609 fora de ordem: rode-o antes dos desfazeres das migrações anteriores a ela';
   END IF;
 END $$;
