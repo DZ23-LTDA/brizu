@@ -339,6 +339,8 @@ $$;
 -- REQUISITO ANTES DE LIGAR A VENDA (cobrança online): pagamento confirmado que não ativa (venda desligada, sem vaga,
 -- fora da vitrine, já com destaque) hoje não deixa registro, porque a recusa desfaz a transação. Quem integrar o
 -- provedor tem de gravar a referência numa fila de conciliação (devolver ou ativar depois) antes de chamar esta rotina.
+-- A repetição devolve o mesmo id mesmo que o destaque já tenha acabado (o pagamento já foi usado): quem integrar não
+-- pode ler isso como "está no ar".
 CREATE FUNCTION public.brizu_destaque_ativar_compra(_shop_id uuid, _ramo text, _dias integer, _referencia text)
 RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER

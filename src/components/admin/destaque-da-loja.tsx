@@ -71,7 +71,12 @@ function Conteudo({ dados, fuso }: { dados: Dados; fuso: string }) {
       </p>
       {atual ? (
         <>
-          <Andamento atual={atual} vagas={dados.vagas} fuso={fuso} />
+          <Andamento
+            atual={atual}
+            vagas={dados.vagas}
+            fuso={fuso}
+            naVitrine={dados.assumido && dados.na_vitrine}
+          />
           {!dados.assumido || !dados.na_vitrine ? (
             <p role="status" className="text-destructive">
               O estabelecimento não está aparecendo na vitrine, por isso o destaque não sai no topo.
@@ -122,6 +127,8 @@ function Andamento({
   atual: NonNullable<Dados["atual"]>;
   vagas: number;
   fuso: string;
+  /** fora da vitrine não há fatia de tempo para mostrar */
+  naVitrine: boolean;
 }) {
   const ramo = RAMOS.find((r) => r.id === atual.ramo)?.nome ?? atual.ramo;
   const parte = Math.min(100, Math.round((vagas / atual.participantes) * 100));
@@ -138,7 +145,7 @@ function Andamento({
           O cadastro mudou de cidade ou de ramo depois da contratação, por isso o destaque não
           aparece. Fale com o Brizu.
         </p>
-      ) : atual.participantes > vagas ? (
+      ) : naVitrine && atual.participantes > vagas ? (
         <p>
           Hoje {atual.participantes} estabelecimentos revezam {vagas} posições na sua cidade e ramo:
           as posições trocam a cada hora e você aparece em cerca de {parte}% do tempo.

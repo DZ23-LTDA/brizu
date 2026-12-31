@@ -146,6 +146,7 @@ describe("destaque na tela do estabelecimento", () => {
     responde({ ...semVenda, na_vitrine: false, atual: { ...atual, no_ar: false } });
     render(<DestaqueDaLoja shopId="s1" fuso="America/Manaus" />);
     await screen.findByText(/não está aparecendo na vitrine/);
+    expect(screen.queryByText(/% do tempo/)).toBeNull();
   });
 
   it("sem permissão não mostra nada; falha oferece tentar de novo", async () => {

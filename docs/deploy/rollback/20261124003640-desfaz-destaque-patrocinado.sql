@@ -5,6 +5,7 @@
 --      (scripts/cutover/reconciliar-acl-funcoes.sql, sem as rotinas brizu_destaque*), tipos e listas de teste;
 --   3. só então rode a cópia no banco.
 -- Fora dessa ordem, a ACL do corte cita rotinas que não existem mais e o app chama rotinas apagadas.
+-- É uma transação só: falhou qualquer passo, nada muda. Rodar de novo depois de desfeito dá erro e também não muda.
 -- O histórico (concessões, compras e referências de pagamento) é COPIADO para private.brizu_destaques_arquivados,
 -- sem acesso para ninguém além do dono do banco, antes de as tabelas saírem.
 -- A coluna destaque_posicao FICA nas duas visões, sempre nula: tirá-la exigiria derrubar as visões que dependem
@@ -80,6 +81,8 @@ SELECT id, shop_id, uf, city_slug, ramo, dias, inicio, fim, origem, referencia_p
   FROM private.brizu_destaques
 ON CONFLICT (id) DO NOTHING;
 
+-- o gatilho sai antes, para a devolução abaixo não apagar marcas enquanto elas são lidas
+DROP TRIGGER brizu_destaque_premium_mudou ON public.shops;
 -- Só o que está MARCADO como gravado por um destaque, devolvido ao valor que havia antes. Valor posto por fora
 -- não tem marca e não é tocado. Um anterior que já venceu volta desligado.
 -- DE PROPÓSITO: loja em que houve escrita de fora durante o destaque (mesmo só na data) perdeu a marca e fica como
@@ -100,7 +103,6 @@ BEGIN
     RAISE NOTICE 'Conferir: premium ligado por fora em lojas que tiveram destaque: %', v;
   END IF;
 END $$;
-DROP TRIGGER brizu_destaque_premium_mudou ON public.shops;
 DROP FUNCTION private.brizu_destaque_premium_mudou();
 DROP TABLE private.brizu_destaque_marcas;
 
