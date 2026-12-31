@@ -38,7 +38,11 @@ function montar() {
       whatsapp_conversations: [],
       whatsapp_messages: [],
     },
-    { gravar: true, padroes: { whatsapp_conversations: { id: "conversa-1" } } },
+    {
+      gravar: true,
+      padroes: { whatsapp_conversations: { id: "conversa-1" } },
+      rpc: { brizu_resposta_automatica: () => false },
+    },
   );
   estado.ficha.mockReset();
 }

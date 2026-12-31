@@ -7,6 +7,8 @@ const estado = vi.hoisted(() => ({
   sb: null as null | ReturnType<typeof import("../setup/supabase-mock").makeSupabaseMock>,
   registrar: vi.fn(),
   responder: vi.fn(),
+  prova: vi.fn(),
+  regra: vi.fn(),
 }));
 
 vi.mock("@/integrations/supabase/client.server", () => ({
@@ -19,6 +21,9 @@ vi.mock("@/lib/sofia/sofia-trace.server", () => ({
 }));
 vi.mock("@/lib/atendimento/ficha-pelo-whatsapp.server", () => ({
   fichaPeloWhatsApp: async () => ({ ficha: null }),
+}));
+vi.mock("@/lib/atendimento/prova-do-numero.server", () => ({
+  receberProvaDoNumero: estado.prova,
 }));
 vi.mock("@/lib/atendimento/sair-das-ofertas.server", () => ({
   registrarSaida: estado.registrar,
@@ -75,10 +80,16 @@ describe("SAIR pela API oficial", () => {
         whatsapp_conversations: [],
         whatsapp_messages: [],
       },
-      { gravar: true, padroes: { whatsapp_conversations: { id: "conversa-1" } } },
+      {
+        gravar: true,
+        padroes: { whatsapp_conversations: { id: "conversa-1" } },
+        rpc: { brizu_resposta_automatica: (a: unknown) => estado.regra(a) },
+      },
     );
     estado.registrar.mockReset().mockResolvedValue({ resultado: "registrado", loja: "Loja" });
     estado.responder.mockReset().mockResolvedValue(undefined);
+    estado.prova.mockReset().mockResolvedValue(false);
+    estado.regra.mockReset().mockReturnValue(true);
   });
 
   it("registra na loja que recebeu e responde pela mesma mensagem", async () => {
@@ -103,5 +114,26 @@ describe("SAIR pela API oficial", () => {
     estado.registrar.mockRejectedValue(new Error("fora do ar"));
     await expect(receber("sair")).rejects.toThrow("fora do ar");
     expect(estado.responder).not.toHaveBeenCalled();
+  });
+
+  it("mensagem comum: pede a resposta automática da loja que recebeu, pela mensagem gravada", async () => {
+    await receber("qual o endereço?");
+    expect(estado.regra).toHaveBeenCalledExactlyOnceWith({
+      _shop_id: "loja-1",
+      _external_id: "wamid-1",
+    });
+  });
+
+  it("SAIR, áudio e a confirmação do número não pedem resposta automática", async () => {
+    await receber("sair");
+    await receber("oi", { media_type: "audio" });
+    estado.prova.mockResolvedValue(true);
+    await receber("código da página");
+    expect(estado.regra).not.toHaveBeenCalled();
+  });
+
+  it("o banco não respondeu: o erro sobe, e a Meta entrega de novo", async () => {
+    estado.sb!.rpc = (async () => ({ data: null, error: { code: "57014" } })) as never;
+    await expect(receber("oi")).rejects.toThrow("resposta_automatica: 57014");
   });
 });

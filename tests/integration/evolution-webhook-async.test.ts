@@ -408,6 +408,17 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     expect(enviar).not.toHaveBeenCalled();
   });
 
+  it("a regra da loja respondeu no lugar da Sofia: o webhook não chama a Sofia nem envia nada", async () => {
+    persistRpcResult = [{ ...persistRpcResult[0]!, outbox_id: "envio-da-regra" }];
+    await receber("qual o endereço?");
+    expect(
+      rpcCalls.filter((c) => /sofia_outbox|resposta_automatica|dispatch/.test(c.name)),
+    ).toHaveLength(1);
+    expect(sofiaCallCount).toBe(0);
+    expect(enviar).not.toHaveBeenCalled();
+    expect(saidas()).toEqual([]);
+  });
+
   it.each(["1 hora de atraso", "oi"])("%j nem consulta a presença", async (texto) => {
     presenca = confirmado;
     await receber(texto);
@@ -467,6 +478,8 @@ describe("evolution-webhook (durable Sofia outbox)", () => {
     planoComWhatsApp = comPlano;
     await receber("quero falar com um atendente");
     expect(rpcCalls.map((c) => c.name)).toContain("persist_whatsapp_message_with_sofia_outbox");
+    // sem a chave, nem a Sofia nem a regra da loja respondem (20261124003645)
+    expect(chaveDaSofia()).toBeNull();
     expect(enviar).toHaveBeenCalledTimes(respostas);
     expect(updateCalls).toContainEqual({
       table: "whatsapp_conversations",

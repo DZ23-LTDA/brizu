@@ -4040,3 +4040,15 @@ select case
            has_function_privilege('authenticated', 'public.brizu_suporte_consultou_cobranca(uuid,uuid,text,text)', 'EXECUTE')
              or has_function_privilege('anon', 'public.brizu_suporte_consultou_cobranca(uuid,uuid,text,text)', 'EXECUTE') as api
   ) passo390;
+
+-- 645) TRAVA: a regra de resposta automática decide na gravação da mensagem recebida, e as duas portas são só do servidor
+--      (20261124003645, roteiro item 1.645). Tudo certo = uma linha "ok".
+select case when liga and servidor and not api then 'ok: a resposta automática responde'
+            else ('BLOQUEADOR resposta automática: liga=' || liga || ' servidor=' || servidor || ' api=' || api)::int::text end as resultado
+  from (
+    select pg_get_functiondef('public.persist_whatsapp_message_with_sofia_outbox(uuid,uuid,text,text,text,text,text,text,text,jsonb)'::regprocedure)
+             like '%private.brizu_responder_pela_regra(%' as liga,
+           bool_and(has_function_privilege('service_role', f, 'EXECUTE')) as servidor,
+           bool_or(has_function_privilege('authenticated', f, 'EXECUTE') or has_function_privilege('anon', f, 'EXECUTE')) as api
+      from unnest(array['public.brizu_resposta_automatica(uuid,text)', 'public.brizu_resposta_automatica_vale(uuid,uuid)']) as f
+  ) passo645;

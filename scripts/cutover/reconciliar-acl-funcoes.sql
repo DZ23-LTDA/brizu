@@ -1115,6 +1115,10 @@ REVOKE EXECUTE ON ROUTINE public.brizu_responder_pedido_de_comissao(bigint,text,
 GRANT EXECUTE ON ROUTINE public.brizu_responder_pedido_de_comissao(bigint,text,integer) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_resposta_a_conferir(uuid,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_resposta_a_conferir(uuid,text,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_resposta_automatica_vale(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_resposta_automatica_vale(uuid,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_resposta_automatica(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_resposta_automatica(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_reter_pagamento_tardio(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_reter_pagamento_tardio(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_retirar_pedido_de_comissao(bigint) FROM PUBLIC, anon, authenticated, service_role;

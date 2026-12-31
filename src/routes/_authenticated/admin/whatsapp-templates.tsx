@@ -45,6 +45,17 @@ type AutoReply = {
   priority: number;
 };
 
+const TIPOS_DE_REGRA = {
+  contains: "Contém",
+  exact: "Exato",
+  starts_with: "Começa com",
+} as const;
+const palavrasDaRegra = (texto: string) =>
+  texto
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+
 function WhatsAppTemplatesPage() {
   const { shop } = useActiveShop({ kind: "admin" });
   return (
@@ -278,14 +289,10 @@ function AutoRepliesPanel({ shopId }: { shopId: string }) {
 
   const create = useMutation({
     mutationFn: async () => {
-      const kws = form.keywords
-        .split(",")
-        .map((s) => s.trim())
-        .filter(Boolean);
       const { error } = await supabase.from("whatsapp_auto_replies").insert({
         shop_id: shopId,
         name: form.name.trim(),
-        trigger_keywords: kws,
+        trigger_keywords: palavrasDaRegra(form.keywords),
         match_type: form.match_type,
         response_body: form.response_body.trim(),
         priority: form.priority,
@@ -349,8 +356,10 @@ function AutoRepliesPanel({ shopId }: { shopId: string }) {
                 <div className="flex items-center gap-2">
                   <Zap className="h-4 w-4 text-primary" />
                   <span className="font-semibold">{r.name}</span>
-                  <span className="text-xs px-1.5 py-0.5 rounded bg-muted">{r.match_type}</span>
-                  <span className="text-xs text-muted-foreground">prio {r.priority}</span>
+                  <span className="text-xs px-1.5 py-0.5 rounded bg-muted">
+                    {TIPOS_DE_REGRA[r.match_type as keyof typeof TIPOS_DE_REGRA]}
+                  </span>
+                  <span className="text-xs text-muted-foreground">Prioridade {r.priority}</span>
                 </div>
                 <div className="text-xs text-muted-foreground mt-1">
                   Palavras: {r.trigger_keywords.join(", ") || "—"}
@@ -378,6 +387,11 @@ function AutoRepliesPanel({ shopId }: { shopId: string }) {
 
       <Card className="p-4 h-fit space-y-3">
         <h3 className="font-semibold">Nova regra</h3>
+        <p className="text-xs text-muted-foreground">
+          Quando a mensagem recebida tem a palavra, a resposta sai pelo WhatsApp em cerca de um
+          minuto, no lugar da Sofia. A mesma regra responde uma vez por hora em cada conversa e fica
+          em silêncio quando a equipe está atendendo. Não use para ofertas.
+        </p>
         <div className="space-y-2">
           <Label>Nome</Label>
           <Input
@@ -403,9 +417,11 @@ function AutoRepliesPanel({ shopId }: { shopId: string }) {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="contains">Contém</SelectItem>
-              <SelectItem value="exact">Exato</SelectItem>
-              <SelectItem value="starts_with">Começa com</SelectItem>
+              {Object.entries(TIPOS_DE_REGRA).map(([valor, nome]) => (
+                <SelectItem key={valor} value={valor}>
+                  {nome}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -413,6 +429,7 @@ function AutoRepliesPanel({ shopId }: { shopId: string }) {
           <Label>Resposta</Label>
           <Textarea
             rows={4}
+            maxLength={4000}
             value={form.response_body}
             onChange={(e) => setForm((f) => ({ ...f, response_body: e.target.value }))}
           />
@@ -428,7 +445,12 @@ function AutoRepliesPanel({ shopId }: { shopId: string }) {
         <Button
           className="w-full"
           onClick={() => create.mutate()}
-          disabled={!form.name.trim() || !form.response_body.trim() || create.isPending}
+          disabled={
+            !form.name.trim() ||
+            !form.response_body.trim() ||
+            palavrasDaRegra(form.keywords).length === 0 ||
+            create.isPending
+          }
         >
           {create.isPending ? (
             <Loader2 className="h-4 w-4 animate-spin" />

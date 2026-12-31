@@ -18486,6 +18486,14 @@ export type Database = {
         Returns: Json
       }
       brizu_sair_da_fila: { Args: { _id: string }; Returns: boolean }
+      brizu_resposta_automatica: {
+        Args: { _external_id: string; _shop_id: string }
+        Returns: boolean
+      }
+      brizu_resposta_automatica_vale: {
+        Args: { _message_id: string; _shop_id: string }
+        Returns: boolean
+      }
       brizu_resposta_a_conferir: {
         Args: { _conversation_id: string; _shop_id: string; _telefone: string }
         Returns: boolean

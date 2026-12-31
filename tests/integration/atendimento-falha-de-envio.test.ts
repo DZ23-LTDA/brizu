@@ -39,7 +39,7 @@ vi.mock("@/lib/realtime/observability.server", () => ({
   METRICS: new Proxy({}, { get: (_t, k) => String(k) }),
 }));
 
-import { AVISOS_DE_ENVIO } from "@/lib/atendimento/aviso-de-envio";
+import { AVISOS_DE_ENVIO, REGRA_NAO_RESPONDEU } from "@/lib/atendimento/aviso-de-envio";
 import { idDoReenvio } from "@/lib/atendimento/id-do-reenvio";
 import { processOutboxBatch } from "@/lib/realtime/outbox-consumer.server";
 import "@/lib/realtime/channel-handlers.server";
@@ -294,6 +294,50 @@ it("ATAQUE: a trava cai com exceção depois do POST, na última tentativa: não
   expect(mensagem()).toMatchObject({
     status: "queued",
     error: expect.stringMatching(/^delivery_confirmation_pending:/),
+  });
+});
+
+describe("resposta automática (20261124003645): conferida de novo antes de sair", () => {
+  const automatica = (vale: () => unknown) => {
+    montar("evolution");
+    Object.assign(evento().payload as Linha, { resposta_automatica: true });
+    const rpc = estado.sb!.rpc;
+    const pedidos: unknown[] = [];
+    estado.sb!.rpc = ((nome: string, args: unknown) => {
+      if (nome !== "brizu_resposta_automatica_vale")
+        return (rpc as (n: string, a: unknown) => unknown).call(estado.sb, nome, args);
+      pedidos.push(args);
+      return Promise.resolve(vale());
+    }) as typeof rpc;
+    rede(json(200, { key: { id: "wamid" } }));
+    return pedidos;
+  };
+
+  it("a conversa segue livre: sai uma vez", async () => {
+    const pedidos = automatica(() => ({ data: true, error: null }));
+    await rodarAFila();
+    expect(pedidos).toEqual([{ _shop_id: LOJA, _message_id: MENSAGEM }]);
+    expect(posts).toBe(1);
+    expect(mensagem()).toMatchObject({ status: "sent", external_id: "wamid" });
+  });
+
+  it("a equipe assumiu ou passou do prazo: não sai, e a equipe lê que ela não foi enviada", async () => {
+    automatica(() => ({ data: false, error: null }));
+    await rodarAFila();
+    expect(posts).toBe(0);
+    expect(mensagem()).toMatchObject({ status: "failed", error: REGRA_NAO_RESPONDEU });
+    expect(evento().status).toBe("DELIVERED");
+  });
+
+  it("sem a resposta do banco: tenta de novo, sem enviar às cegas", async () => {
+    let vezes = 0;
+    automatica(() =>
+      ++vezes === 1 ? { data: null, error: { code: "57014" } } : { data: true, error: null },
+    );
+    await rodarAFila();
+    expect(vezes).toBe(2);
+    expect(posts).toBe(1);
+    expect(mensagem().status).toBe("sent");
   });
 });
 

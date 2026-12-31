@@ -6376,3 +6376,15 @@ Pagamento contestado no cartão passa a impedir também o cancelamento pelo link
 - **Depois:** o passo 203 do pós-voo tem de dar "ok".
 - **ACL do corte:** não muda.
 - **Voltar atrás:** volte o app ANTES; depois `docs/deploy/rollback/20261124003463-desfaz-valor-pago-no-link.sql`.
+
+### 1.645 Respostas automáticas do WhatsApp respondem (migração 003645)
+
+- **O que muda:** a regra criada em Modelos e respostas automáticas passa a responder à mensagem recebida, no lugar da Sofia, pela fila
+  de envio que já existe. Vale na Evolution e na API oficial. A regra compara palavras inteiras, sem acento nem maiúscula, e responde uma
+  vez por hora em cada conversa. Fica calada com a equipe atendendo, número bloqueado, plano vencido ou a Sofia esperando um "sim".
+- **Avise a dona:** regra ligada hoje, que nunca respondeu, começa a responder. O passo 645 do pré-voo conta quantas são e em quantas lojas.
+- **Ordem:** o banco primeiro, o app depois.
+- **Depois da migração:** o passo 645 do `pos-voo-migracoes.sql` responde "ok".
+- **ACL do corte:** muda (duas rotinas novas, só do servidor). Já regerada neste envio.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003645-desfaz-resposta-automatica-responde.sql`. As regras ficam.
+  Depois, regere a ACL do corte.

@@ -109,7 +109,8 @@ export async function processWhatsAppInbound(payload: {
   }
 
   // 3448: a confirmação do número pedida pela página. Falhou, o erro sobe e a Meta entrega de novo
-  if (!payload.media_type) await receberProvaDoNumero(shopId, payload.body, phoneRaw || null);
+  const ehProva =
+    !payload.media_type && (await receberProvaDoNumero(shopId, payload.body, phoneRaw || null));
 
   // SAIR (F27-9). Se a gravação falhar, o erro sobe: a Meta reentrega e o
   // pedido não se perde
@@ -124,6 +125,14 @@ export async function processWhatsAppInbound(payload: {
       mensagemId: payload.external_id,
       saida,
     });
+  } else if (!payload.media_type && !ehProva) {
+    // a regra de resposta automática do estabelecimento (3645); a Sofia não atende por este caminho. O banco confere a conversa, o plano e
+    // o bloqueio, e põe na fila uma vez por mensagem: falhou, a Meta entrega de novo sem repetir
+    const { error } = await supabaseAdmin.rpc("brizu_resposta_automatica", {
+      _shop_id: shopId,
+      _external_id: payload.external_id,
+    });
+    if (error) throw new Error(`resposta_automatica: ${error.code}`);
   }
 
   tracer.emit("whatsapp_inbound_processed", { shopId, phone, externalId: payload.external_id });

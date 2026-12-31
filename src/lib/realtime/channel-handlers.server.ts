@@ -11,6 +11,7 @@
  * These are registered with the outbox consumer at startup.
  */
 
+import { REGRA_NAO_RESPONDEU } from "@/lib/atendimento/aviso-de-envio";
 import { OPERACIONAL, RESPOSTA } from "@/lib/atendimento/finalidade-do-envio";
 import { registerChannelHandler } from "./outbox-consumer.server";
 import { logEvent, logError, metricCounter, METRICS } from "./observability.server";
@@ -550,6 +551,8 @@ registerChannelHandler("whatsapp", async (event) => {
     conversation_id?: string;
     message_id?: string;
     text?: string;
+    /** Resposta de uma regra do estabelecimento (20261124003645), e não da equipe. */
+    resposta_automatica?: boolean;
   };
 
   // Campanha (dz23_start_whatsapp_campaign enfileira no canal whatsapp):
@@ -599,6 +602,24 @@ registerChannelHandler("whatsapp", async (event) => {
     // vale se for o da mensagem gravada
     if (comCodigoEscondido(payload.text) !== queued.body) {
       throw new Error("whatsapp_reply_text_mismatch");
+    }
+    // a equipe assumiu, ou a fila ficou parada: resposta automática atrasada não sai
+    if (payload.resposta_automatica) {
+      const { data: vale, error } = await supabaseAdmin.rpc("brizu_resposta_automatica_vale", {
+        _shop_id: event.tenant_id,
+        _message_id: payload.message_id,
+      });
+      if (error) throw new Error("whatsapp_reply_read_failed");
+      if (!vale) {
+        const { error: semRegistro } = await supabaseAdmin
+          .from("whatsapp_messages")
+          .update({ status: "failed", error: REGRA_NAO_RESPONDEU })
+          .eq("id", payload.message_id)
+          .eq("shop_id", event.tenant_id)
+          .eq("status", "queued");
+        if (semRegistro) throw new Error("whatsapp_failure_state_persistence_failed");
+        return;
+      }
     }
 
     const { sendText } = await import("@/lib/atendimento/whatsapp-hub.server");

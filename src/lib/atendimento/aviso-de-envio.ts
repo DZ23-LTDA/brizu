@@ -28,6 +28,10 @@ export const AVISO_DE_ENVIO_INCERTO =
 export const NINGUEM_RESPONDEU =
   "Esta mensagem não foi enviada, e o cliente está sem resposta. Assuma a conversa e responda.";
 
+/** A resposta de uma regra que perdeu a vez: a equipe assumiu, ou a fila atrasou. */
+export const REGRA_NAO_RESPONDEU =
+  "Esta resposta automática não foi enviada. Confira se o cliente já foi respondido.";
+
 /** No lugar de "Tentar novamente", quando a mensagem levava um link do horário que não abre mais. */
 export const LINK_QUE_NAO_VALE =
   "Esta mensagem tinha o link do horário, que não vale mais. Escreva uma nova, sem o link.";
@@ -41,6 +45,7 @@ const FRASES = new Set<string>([
   ...Object.values(AVISOS_DE_ENVIO),
   AVISO_DE_ENVIO_PERMANENTE,
   NINGUEM_RESPONDEU,
+  REGRA_NAO_RESPONDEU,
 ]);
 
 /** Os motivos do hub, depois do código do provedor ("whatsapp_evolution_recusou:numero"). */

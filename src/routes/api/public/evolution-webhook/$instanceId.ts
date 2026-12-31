@@ -488,6 +488,7 @@ async function processMessagesUpsert(
       throw new Error(persistError.message);
     }
     const persistedMessage = persisted?.[0];
+    // outbox_id: a vez na fila da Sofia, ou o envio da regra que respondeu no lugar dela (3645)
     if (!persistedMessage?.message_id || (shouldEnqueueSofia && !persistedMessage.outbox_id)) {
       throw new Error("whatsapp_message_or_sofia_outbox_not_secured");
     }
