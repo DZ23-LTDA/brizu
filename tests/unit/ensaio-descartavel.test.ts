@@ -53,6 +53,15 @@ describe("ensaio no banco descartável", () => {
     expect(semComentario).toMatch(/sed "s\/\$SENHA\/\*\*\*\/g;s\/\$SEGREDO_JWT\/\*\*\*\/g"/);
   });
 
+  it("não dispara as rotinas agendadas, desde antes das migrações, e confere que desligou", () => {
+    const desliga = semComentario.indexOf("ALTER SYSTEM SET cron.launch_active_jobs = off");
+    expect(desliga).toBeGreaterThan(-1);
+    expect(desliga).toBeLessThan(semComentario.indexOf("ls supabase/migrations/*.sql 2>"));
+    expect(semComentario).toMatch(/SHOW cron\.launch_active_jobs'\)" = "off"/);
+    // as rotinas continuam cadastradas: nada de apagar nem desativar o que as provas conferem
+    expect(semComentario).not.toMatch(/cron\.(unschedule|alter_job)|cron\.job\b.*(delete|update)/i);
+  });
+
   it("não publica porta no host (o acesso é só por docker exec)", () => {
     expect(semComentario).not.toMatch(/(^|\s)(-p|--publish|-P|--publish-all)(\s|=)/m);
     expect(semComentario).not.toMatch(/0\.0\.0\.0/);

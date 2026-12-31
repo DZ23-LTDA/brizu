@@ -146,6 +146,15 @@ pronto() {
 }
 pronto || { echo "FALHA: o banco do descartável não ficou pronto"; exit 2; }
 
+# SÓ NO DESCARTÁVEL: o pg_cron não dispara rotina nenhuma. Uma batida no meio de uma prova grava linha que ela não
+# criou (a prontidão de uma loja de teste) e reprova a pilha na contagem. As rotinas seguem agendadas e ativas em
+# cron.job (as provas do agendamento valem); quem precisa do efeito chama a função. Antes das migrações: vale para
+# todo o ensaio, também com ENSAIO_ATE
+docker exec "$NOME" psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -q \
+  -c "ALTER SYSTEM SET cron.launch_active_jobs = off" -c "SELECT pg_reload_conf()" >/dev/null \
+  && [ "$(docker exec "$NOME" psql -U supabase_admin -d postgres -qAtc 'SHOW cron.launch_active_jobs')" = "off" ] \
+  || { echo "FALHA: não consegui desligar o disparo das rotinas agendadas no descartável"; exit 2; }
+
 psql_pg() { docker exec -i "$NOME" psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q "$@"; }
 
 # os esquemas auth e storage nascem dos serviços, não das migrações do repositório:
