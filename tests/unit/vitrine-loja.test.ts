@@ -4,11 +4,14 @@ import { describe, expect, it } from "vitest";
 import {
   comodidadesDaLoja,
   custoDaRecompensa,
+  descontoDaPromocao,
   detalhesDoPacote,
+  diasDaPromocao,
   filtrarEOrdenarServicos,
   formatarDuracao,
   lerVitrine,
   nivelDaRecompensa,
+  servicosDaPromocao,
   notaMedia,
   perfilUnico,
   redesDaLoja,
@@ -218,10 +221,41 @@ describe("lerVitrine", () => {
     expect(estranho.nivelMinimo).toBeNull();
   });
   it("vitrine nula ou estranha vira vazia (a seção some)", () => {
-    const vazia = { recompensas: [], planos: [], pacotes: [] };
+    const vazia = { recompensas: [], planos: [], pacotes: [], promocoes: [] };
     expect(lerVitrine(null)).toEqual(vazia);
     expect(lerVitrine("x")).toEqual(vazia);
     expect(lerVitrine({ pacotes: [null, 3, { nome: "Sem preço" }] }).pacotes).toEqual([]);
+  });
+  it("lê promoções: desconto, dias e serviços públicos; descarta fora do formato", () => {
+    const v = lerVitrine({
+      promocoes: [
+        {
+          nome: "Todos10",
+          tipo: "percent",
+          valor: 10,
+          dias: [],
+          todos_servicos: true,
+          servicos: null,
+        },
+        {
+          nome: "Quartas",
+          tipo: "fixed",
+          valor: 5,
+          dias: [3, 5],
+          todos_servicos: false,
+          servicos: ["Corte"],
+        },
+        { nome: "", tipo: "percent", valor: 10 },
+        { nome: "Sem tipo", tipo: "x", valor: 10 },
+      ],
+    });
+    expect(v.promocoes).toHaveLength(2);
+    expect(descontoDaPromocao(v.promocoes[0])).toBe("10% de desconto");
+    expect(servicosDaPromocao(v.promocoes[0])).toBe("em todos os serviços");
+    expect(diasDaPromocao(v.promocoes[0])).toBeNull();
+    expect(nbsp(descontoDaPromocao(v.promocoes[1]))).toBe("R$ 5,00 de desconto");
+    expect(servicosDaPromocao(v.promocoes[1])).toBe("em Corte");
+    expect(diasDaPromocao(v.promocoes[1])).toBe("nas quartas e sextas");
   });
   it("custo em cashback", () => {
     const [r] = lerVitrine({

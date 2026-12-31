@@ -398,6 +398,8 @@ const USUARIO = new Map([
   ["tests/sql/cupom-e-promocao-no-agendamento.sql", "supabase_admin"],
   // comissao-sobre-o-recebido: base da comissão sobre o valor recebido (rateio do desconto), produto fora e exceção do serviço do agendamento (20261124003627)
   ["tests/sql/comissao-sobre-o-recebido.sql", "supabase_admin"],
+  // vitrine-mostra-promocoes: a vitrine pública exibe promoções ativas (só dado público); expira/desliga some (20261124003650)
+  ["tests/sql/vitrine-mostra-promocoes.sql", "supabase_admin"],
   // formas-da-comanda: várias formas na mesma comanda, corrigir a forma e devolver por forma (20261124003465)
   ["tests/sql/formas-da-comanda.sql", "supabase_admin"],
   // suspenso-nao-fecha-comanda: suspenso e bloqueado não fecham comanda, vencido fecha, e o caixa fecha sempre (20261124003458)

@@ -36,6 +36,7 @@ import { LogoMarca } from "@/components/logo-marca";
 import {
   ClubesDaLoja,
   PacotesDaLoja,
+  PromocoesDaLoja,
   ComodidadesDaLoja,
   ContatoDaLoja,
   FidelidadeDaLoja,
@@ -439,6 +440,7 @@ function BarberCatalogProfilePage({ profile }: { profile: PerfilComVitrine }) {
         </section>
 
         <ProfissionaisDaLoja profissionais={profile.professionals} />
+        <PromocoesDaLoja promocoes={profile.vitrine.promocoes} />
         <FidelidadeDaLoja recompensas={profile.vitrine.recompensas} />
         <ClubesDaLoja planos={profile.vitrine.planos} />
         <PacotesDaLoja pacotes={profile.vitrine.pacotes} />

@@ -14,6 +14,7 @@ import {
   Scissors,
   Search,
   Sparkles,
+  Tag,
   Users,
 } from "lucide-react";
 
@@ -23,6 +24,7 @@ import {
   type OrdemDosServicos,
   type PacotePublico,
   type PlanoPublico,
+  type PromocaoPublica,
   type RecompensaPublica,
   type RedeSocial,
   type ServicoDaLoja,
@@ -30,11 +32,14 @@ import {
   ROTULO_DO_CICLO,
   comodidadesDaLoja,
   custoDaRecompensa,
+  descontoDaPromocao,
   detalhesDoPacote,
+  diasDaPromocao,
   nivelDaRecompensa,
   filtrarEOrdenarServicos,
   formatarDuracao,
   formatarReais,
+  servicosDaPromocao,
 } from "@/lib/loja/vitrine-loja";
 import { urlDaFotoPropria } from "@/lib/conta/foto-de-perfil-url";
 import { fotoDaGestao } from "@/lib/conteudo/default-images";
@@ -425,6 +430,39 @@ export function PacotesDaLoja({ pacotes }: { pacotes: PacotePublico[] }) {
               {p.descricao ? (
                 <p className="mt-2 text-sm text-muted-foreground break-words">{p.descricao}</p>
               ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * Promoções ativas da loja. O desconto é aplicado no agendamento; aqui a página só MOSTRA a oferta.
+ * Só dado público (nomes de serviços públicos); o banco (brizu_vitrine_da_loja) já filtra ativas e dentro da janela.
+ */
+export function PromocoesDaLoja({ promocoes }: { promocoes: PromocaoPublica[] }) {
+  if (!promocoes.length) return null;
+  return (
+    <section aria-labelledby="secao-promocoes" className="mt-10 border-t border-border pt-8">
+      <TituloDaSecao icone={Tag} id="secao-promocoes">
+        Promoções
+      </TituloDaSecao>
+      <p className="mt-2 text-sm text-muted-foreground">
+        O desconto entra ao agendar. Para aproveitar, agende acima.
+      </p>
+      <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {promocoes.map((p, i) => {
+          const dias = diasDaPromocao(p);
+          return (
+            <li key={`${p.nome}-${i}`} className="border border-border p-4">
+              <p className="font-bold break-words">{p.nome}</p>
+              <p className="mt-1 text-lg font-bold">{descontoDaPromocao(p)}</p>
+              <p className="mt-1 text-sm text-muted-foreground break-words">
+                {servicosDaPromocao(p)}
+              </p>
+              {dias ? <p className="mt-1 text-sm text-muted-foreground">{dias}</p> : null}
             </li>
           );
         })}

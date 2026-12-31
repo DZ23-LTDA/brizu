@@ -271,10 +271,23 @@ export type PacotePublico = {
   servicos: string[] | null;
 };
 
+export type PromocaoPublica = {
+  nome: string;
+  tipo: "percent" | "fixed";
+  /** Percentual (percent) ou reais (fixed), como a loja cadastrou. */
+  valor: number;
+  /** Dias da semana (0=domingo..6); vazio = todos os dias. */
+  dias: number[];
+  todosServicos: boolean;
+  /** Nomes só dos serviços públicos; null quando vale para todos. */
+  servicos: string[] | null;
+};
+
 export type VitrineDaLoja = {
   recompensas: RecompensaPublica[];
   planos: PlanoPublico[];
   pacotes: PacotePublico[];
+  promocoes: PromocaoPublica[];
 };
 
 const NIVEIS = new Set(["bronze", "silver", "gold", "vip"]);
@@ -293,8 +306,14 @@ function objetos(lista: unknown): Record<string, unknown>[] {
 
 /** Lê o JSON de `brizu_vitrine_da_loja`; qualquer coisa fora do formato é descartada. */
 export function lerVitrine(valor: unknown): VitrineDaLoja {
-  if (!valor || typeof valor !== "object") return { recompensas: [], planos: [], pacotes: [] };
-  const v = valor as { recompensas?: unknown; planos?: unknown; pacotes?: unknown };
+  if (!valor || typeof valor !== "object")
+    return { recompensas: [], planos: [], pacotes: [], promocoes: [] };
+  const v = valor as {
+    recompensas?: unknown;
+    planos?: unknown;
+    pacotes?: unknown;
+    promocoes?: unknown;
+  };
   const recompensas = objetos(v.recompensas).flatMap((o): RecompensaPublica[] => {
     const nome = texto(o.nome);
     if (!nome) return [];
@@ -341,7 +360,61 @@ export function lerVitrine(valor: unknown): VitrineDaLoja {
       },
     ];
   });
-  return { recompensas, planos, pacotes };
+  const promocoes = objetos(v.promocoes).flatMap((o): PromocaoPublica[] => {
+    const nome = texto(o.nome);
+    const tipo = o.tipo === "percent" || o.tipo === "fixed" ? o.tipo : null;
+    const valor = numero(o.valor);
+    if (!nome || !tipo || valor === null) return [];
+    const servicos = Array.isArray(o.servicos)
+      ? o.servicos.filter((s): s is string => typeof s === "string" && !!s.trim())
+      : null;
+    const dias = Array.isArray(o.dias)
+      ? o.dias.filter(
+          (d): d is number => typeof d === "number" && Number.isInteger(d) && d >= 0 && d <= 6,
+        )
+      : [];
+    return [
+      {
+        nome,
+        tipo,
+        valor,
+        dias,
+        todosServicos: o.todos_servicos === true,
+        servicos: servicos && servicos.length ? servicos : null,
+      },
+    ];
+  });
+  return { recompensas, planos, pacotes, promocoes };
+}
+
+/** "15% de desconto" ou "R$ 5,00 de desconto". */
+export function descontoDaPromocao(p: PromocaoPublica): string {
+  const quanto = p.tipo === "percent" ? `${p.valor}%` : formatarReais(Math.round(p.valor * 100));
+  return `${quanto} de desconto`;
+}
+
+const DIAS_DA_SEMANA = [
+  "domingos",
+  "segundas",
+  "terças",
+  "quartas",
+  "quintas",
+  "sextas",
+  "sábados",
+];
+
+/** "nas quartas e sextas"; null quando vale todos os dias. */
+export function diasDaPromocao(p: PromocaoPublica): string | null {
+  if (!p.dias.length) return null;
+  const nomes = [...p.dias].sort((a, b) => a - b).map((d) => DIAS_DA_SEMANA[d]!);
+  if (nomes.length === 1) return `nas ${nomes[0]}`;
+  return `nas ${nomes.slice(0, -1).join(", ")} e ${nomes[nomes.length - 1]}`;
+}
+
+/** "em todos os serviços" ou "em Corte, Barba". */
+export function servicosDaPromocao(p: PromocaoPublica): string {
+  if (p.todosServicos || !p.servicos || !p.servicos.length) return "em todos os serviços";
+  return `em ${p.servicos.join(", ")}`;
 }
 
 export function custoDaRecompensa(r: RecompensaPublica): string | null {
