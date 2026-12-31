@@ -1730,6 +1730,13 @@
       "arquivo": "src/routes/_authenticated/platform.resgates.tsx"
     }
   },
+  "brizu_resgatar_cupom_no_agendamento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/resgatar-cupom-no-agendamento.ts"
+    }
+  },
   "brizu_aprovar_resgate": {
     "papeis": ["authenticated"],
     "chamador": {

@@ -58,7 +58,7 @@ export type FieldDef =
   | {
       name: string;
       label: string;
-      type: "text" | "textarea" | "number" | "datetime";
+      type: "text" | "textarea" | "number" | "datetime" | "date";
       required?: boolean;
       placeholder?: string;
     }
@@ -564,6 +564,16 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
                             return next;
                           });
                         }}
+                      />
+                    ) : fd.type === "date" ? (
+                      // coluna DATE: data pura (YYYY-MM-DD), sem fuso nem hora — a
+                      // janela da promoção é avaliada no relógio da loja pelo banco
+                      <Input
+                        id={`simple-crud-${fd.name}`}
+                        type="date"
+                        aria-invalid={fieldErrors.has(fd.name)}
+                        value={String(form[fd.name] ?? "").slice(0, 10)}
+                        onChange={(e) => setForm({ ...form, [fd.name]: e.target.value })}
                       />
                     ) : fd.type === "datetime" ? (
                       <Input

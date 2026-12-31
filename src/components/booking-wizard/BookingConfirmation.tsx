@@ -39,6 +39,8 @@ interface ConfirmationScreenProps {
   linkDoHorario?: string | null;
   /** conversa da loja; só para quem chegou pelo WhatsApp */
   voltarAoWhatsApp?: string | null;
+  /** resultado do cupom no agendamento: aplicou, não entrou, ou falha de rede */
+  avisoDoCupom?: { tipo: "ok" | "aviso"; texto: string } | null;
 }
 
 /**
@@ -60,6 +62,8 @@ export type BookingConfirmationData = {
   agendamento: { id: string; inicio: string; fim: string };
   /** ver, remarcar ou cancelar sem conta (o mesmo link dos lembretes); null se não deu para criar */
   linkDoHorario?: string | null;
+  /** resultado do cupom no agendamento: aplicou, não entrou, ou falha de rede */
+  avisoDoCupom?: { tipo: "ok" | "aviso"; texto: string } | null;
 };
 
 export function ConfirmationScreen({
@@ -79,6 +83,7 @@ export function ConfirmationScreen({
   fuso,
   voltarAoWhatsApp,
   linkDoHorario,
+  avisoDoCupom,
 }: ConfirmationScreenProps) {
   const outro = outroRelogio(agendamento.inicio, fuso);
   // "Corte para Pedro": o calendário de quem agendou diz de quem é o horário
@@ -184,6 +189,17 @@ export function ConfirmationScreen({
             <span>Total</span>
             <span>{precoEmTexto}</span>
           </div>
+          {avisoDoCupom ? (
+            <p
+              data-testid="aviso-do-cupom"
+              className={`text-sm ${
+                avisoDoCupom.tipo === "ok" ? "text-foreground" : "text-muted-foreground"
+              }`}
+              role={avisoDoCupom.tipo === "aviso" ? "status" : undefined}
+            >
+              {avisoDoCupom.texto}
+            </p>
+          ) : null}
         </div>
 
         {compromisso && (

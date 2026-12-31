@@ -13,7 +13,8 @@
 -- RLS espelha public.coupons: gerência lê; gerência com plano ativo cria/edita; ninguém apaga pela sessão
 -- (desative em vez de apagar). O service_role faz tudo.
 -- Desfazer: docs/deploy/rollback/20261124003625-desfaz-promocao-por-servico-e-dia.sql
--- Prova: tests/sql/promocao-por-servico-e-dia.sql
+-- Prova: tests/sql/cupom-e-promocao-no-agendamento.sql (seção P: RLS da tabela com
+--   todas as personas, INSERT/UPDATE/DELETE, e a aplicabilidade por serviço/dia/janela)
 BEGIN;
 SET LOCAL lock_timeout = '10s';
 

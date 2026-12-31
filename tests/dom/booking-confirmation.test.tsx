@@ -154,4 +154,26 @@ describe("BookingConfirmation", () => {
       "Não foi possível copiar. Selecione o código PIX e copie manualmente.",
     );
   });
+
+  it("mostra o aviso do cupom aplicado", () => {
+    tela({ avisoDoCupom: { tipo: "ok", texto: "Cupom aplicado. Total com desconto: R$ 100,00." } });
+    expect(screen.getByTestId("aviso-do-cupom").textContent).toMatch(/Cupom aplicado/);
+  });
+
+  it("mostra o aviso quando o cupom não entrou (horário mesmo assim confirmado)", () => {
+    tela({
+      avisoDoCupom: {
+        tipo: "aviso",
+        texto: "Seu horário está marcado, mas o desconto não entrou: Este cupom já venceu.",
+      },
+    });
+    const aviso = screen.getByTestId("aviso-do-cupom");
+    expect(aviso.textContent).toMatch(/desconto não entrou/);
+    expect(aviso).toHaveAttribute("role", "status");
+  });
+
+  it("sem cupom: nenhum aviso de cupom", () => {
+    tela();
+    expect(screen.queryByTestId("aviso-do-cupom")).toBeNull();
+  });
 });

@@ -65,6 +65,7 @@ import {
   type PrevisaoDaCobranca,
   type RespostaDoPagamento,
 } from "@/lib/financeiro/pagamento-agendamento";
+import { resgatarCupomNoAgendamento } from "@/lib/financeiro/resgatar-cupom-no-agendamento";
 import { formatQuando, fusoValido } from "@/lib/comum/datetime";
 import { criarTentativa, enderecoDoLogin, LIMITE_DO_ENVIO_MS } from "./tentativa";
 import type { DadosDigitados, EnvioEmCurso } from "./BookingWizardSteps";
@@ -293,6 +294,13 @@ export function StepClientInfo({
   // nome e o telefone de outra pessoa já digitados na tela.
   const [lembrar, setLembrar] = useState(false);
   const [temLembrados, setTemLembrados] = useState(false);
+  // cupom de desconto no agendamento: só para quem entrou na conta (a RPC exige
+  // auth e posse do atendimento) e só quando o pagamento é presencial — numa
+  // cobrança online o valor já foi gerado no booking e o desconto iria para a
+  // comanda, não para a cobrança. O resgate roda DEPOIS de criar o atendimento.
+  const [cupom, setCupom] = useState("");
+  const pagamentoAtual = watch("paymentMethod");
+  const podeCupomNoAgendamento = !!authedUser && pagamentoAtual === "LOCAL";
   useEffect(() => {
     setTemLembrados(lerDadosLembrados() !== null);
   }, []);
@@ -565,12 +573,48 @@ export function StepClientInfo({
           { duration: 30_000 },
         );
       }
+      // Cupom no agendamento: roda DEPOIS de criar o atendimento. Falha aqui NÃO
+      // desfaz o horário — a reserva vale e a tela diz com clareza que o desconto
+      // não entrou. Só com conta (a RPC exige auth e posse) e sem cobrança online
+      // (o valor dela já foi gerado no booking; o desconto iria para a comanda).
+      let avisoDoCupom: BookingConfirmationData["avisoDoCupom"] = null;
+      let precoFinalTexto = service.precoEmTexto;
+      const codigoCupom = cupom.trim();
+      const temCobrancaOnline = !!pag && pag.tipo !== "sem_cobranca";
+      if (codigoCupom && authedUser && !temCobrancaOnline) {
+        try {
+          const r = await resgatarCupomNoAgendamento(booked.appointment_id, codigoCupom);
+          if (r.ok) {
+            precoFinalTexto = formatarReais(Math.round(r.preco * 100));
+            avisoDoCupom = {
+              tipo: "ok",
+              texto: `${r.mensagem} Total com desconto: ${precoFinalTexto}.`,
+            };
+          } else {
+            avisoDoCupom = {
+              tipo: "aviso",
+              texto: `Seu horário está marcado, mas o desconto não entrou: ${r.mensagem}`,
+            };
+          }
+        } catch {
+          avisoDoCupom = {
+            tipo: "aviso",
+            texto:
+              "Seu horário está marcado, mas não foi possível aplicar o cupom agora. Fale com o estabelecimento.",
+          };
+        }
+      } else if (codigoCupom && temCobrancaOnline) {
+        avisoDoCupom = {
+          tipo: "aviso",
+          texto: "O cupom não entra numa cobrança online; use-o no pagamento presencial.",
+        };
+      }
       const agendado: BookingConfirmationData = {
         when: formatQuando(slot.start, fusoValido(shop.timezone)),
         serviceName: service.name,
         profName: professional.name,
         atendidoNome: atendido,
-        precoEmTexto: service.precoEmTexto,
+        precoEmTexto: precoFinalTexto,
         paymentMethod: values.paymentMethod,
         paymentStatus: "PENDING",
         agendamento: {
@@ -579,6 +623,7 @@ export function StepClientInfo({
           fim: slot.end.toISOString(),
         },
         linkDoHorario: booked.link_do_horario ?? null,
+        avisoDoCupom,
       };
       const contato: ContatoDaReserva = {
         name: values.name,
@@ -880,6 +925,42 @@ export function StepClientInfo({
               <span className="font-medium text-foreground">{authedUser.email ?? "cliente"}</span>
             </div>
           )}
+
+          {/* Cupom de desconto no agendamento. Só com conta e pagamento presencial
+              (ver podeCupomNoAgendamento). Quem não entrou vê como usar, sem perder
+              o horário: o link de login volta para cá e o rascunho fica guardado. */}
+          {podeCupomNoAgendamento ? (
+            <div className="grid gap-1.5">
+              <Label htmlFor="cupom-agendamento">Cupom de desconto (opcional)</Label>
+              <Input
+                id="cupom-agendamento"
+                value={cupom}
+                onChange={(e) => setCupom(e.target.value.toUpperCase())}
+                autoCapitalize="characters"
+                autoComplete="off"
+                inputMode="text"
+                placeholder="Ex.: BRIZU10"
+                className="uppercase"
+                data-testid="campo-cupom-agendamento"
+                aria-describedby="cupom-agendamento-ajuda"
+              />
+              <p id="cupom-agendamento-ajuda" className="text-xs text-muted-foreground">
+                O desconto entra ao confirmar. Vale o maior entre o cupom e uma promoção ativa; se o
+                cupom não valer, seu horário continua marcado.
+              </p>
+            </div>
+          ) : !authedUser ? (
+            <p className="text-sm text-muted-foreground" data-testid="cupom-precisa-login">
+              Tem um cupom de desconto?{" "}
+              <a
+                href={enderecoDoLogin(shop.slug)}
+                className="inline-flex min-h-11 items-center font-medium text-foreground underline underline-offset-2"
+              >
+                Entre na sua conta
+              </a>{" "}
+              para usá-lo no agendamento — seu horário escolhido fica guardado.
+            </p>
+          ) : null}
 
           {/* a regra de cancelamento e de faltas, à vista ANTES de confirmar */}
           <PoliticaDaLoja slug={shop.slug} variante="etapa" />
