@@ -390,6 +390,12 @@ BEGIN
   IF NOT (SELECT marketplace_premium AND marketplace_premium_until = '2032-02-02' FROM public.shops WHERE id = v_lojas[8]) THEN
     RAISE EXCEPTION 'encerrar tocou em valor posto por fora';
   END IF;
+  -- mesmo sem marca, o destaque encerrado sai do topo: a vitrine não lê essas colunas
+  IF EXISTS (SELECT 1 FROM private.brizu_destaques_em(now()) WHERE shop_id = v_lojas[8])
+     OR EXISTS (SELECT 1 FROM public.marketplace_shops
+                 WHERE id = v_lojas[8] AND (marketplace_premium OR destaque_posicao IS NOT NULL)) THEN
+    RAISE EXCEPTION 'encerrado depois de escrita por fora continua na vitrine';
+  END IF;
 
   -- anterior já vencido não é religado
   UPDATE public.shops SET marketplace_premium = true, marketplace_premium_until = '2020-01-01' WHERE id = v_lojas[9];

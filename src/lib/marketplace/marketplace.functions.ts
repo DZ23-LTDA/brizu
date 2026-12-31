@@ -239,7 +239,9 @@ export const listMarketplaceShops = createServerFn({ method: "GET" })
       );
     }
 
-    const posicoes = new Map(list.map((s) => [s.id, s.destaque_posicao ?? 0]));
+    const posicoes = new Map(
+      list.map((s) => [s.id, s.destaque_posicao ?? Number.MAX_SAFE_INTEGER]),
+    );
     shops.sort(
       (a, b) =>
         Number(b.premium) - Number(a.premium) ||

@@ -41,7 +41,7 @@ function PlatformDestaquesPage() {
   const carregar = useCallback(async () => {
     setErro(false);
     const r = await supabase.rpc("brizu_destaque_painel");
-    if (r.error) return setErro(true);
+    if (r.error || !r.data) return setErro(true);
     setPainel(r.data as unknown as PainelDoDestaque);
   }, []);
 

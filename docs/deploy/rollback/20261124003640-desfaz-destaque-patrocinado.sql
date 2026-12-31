@@ -90,6 +90,16 @@ UPDATE public.shops s SET marketplace_premium = m.anterior_premium AND coalesce(
        marketplace_premium_until = m.anterior_ate
   FROM private.brizu_destaque_marcas m
  WHERE m.shop_id = s.id;
+-- aviso para conferir à mão: lojas que tiveram destaque e seguem com premium ligado (posto por fora)
+DO $$
+DECLARE v text;
+BEGIN
+  SELECT string_agg(s.id::text, ', ') INTO v FROM public.shops s
+   WHERE s.marketplace_premium AND s.id IN (SELECT d.shop_id FROM private.brizu_destaques d);
+  IF v IS NOT NULL THEN
+    RAISE NOTICE 'Conferir: premium ligado por fora em lojas que tiveram destaque: %', v;
+  END IF;
+END $$;
 DROP TRIGGER brizu_destaque_premium_mudou ON public.shops;
 DROP FUNCTION private.brizu_destaque_premium_mudou();
 DROP TABLE private.brizu_destaque_marcas;
