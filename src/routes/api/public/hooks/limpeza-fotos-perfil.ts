@@ -17,11 +17,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/infra/logger";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
+import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
 export const Route = createFileRoute("/api/public/hooks/limpeza-fotos-perfil")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: vigiada("brizu-limpeza-fotos-perfil", async ({ request }) => {
         const segredo = conferirSegredoDoPedido(
           request,
           "authorization",
@@ -51,7 +52,7 @@ export const Route = createFileRoute("/api/public/hooks/limpeza-fotos-perfil")({
         if (r.falhou) return Response.json({ ok: false }, { status: 503 });
         logger.info("[limpeza-fotos-perfil] concluída", r);
         return Response.json({ ok: r.ficaram === 0, ...r }, { status: r.ficaram ? 503 : 200 });
-      },
+      }),
     },
   },
 });

@@ -9,6 +9,7 @@ import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-l
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 import { lerTudoPorId } from "@/lib/comum/leitura-paginada";
 import { logger } from "@/lib/infra/logger";
+import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
 const FAZ_UM_TEMPO = "Olá! Faz um tempo desde a sua última visita. Quer marcar o próximo horário?";
 
@@ -20,10 +21,16 @@ type Loja = {
   ramos: string[] | null;
 };
 
+// ok: true não basta aqui: falha por dentro não conta como terminou bem
+const ROTINA = {
+  nome: "brizu-sofia-insights",
+  falhou: (c: Record<string, unknown>) => Number(c.falhas) > 0,
+};
+
 export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: vigiada(ROTINA, async ({ request }) => {
         const ip = getClientIp(request);
         const rl = await checkRateLimit(`sofia-auto-insights:${ip}`, 6, 60);
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
@@ -52,6 +59,7 @@ export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
         }
 
         let created = 0;
+        let falhas = 0;
         const results: Array<{ shopId: string; created: number; skipped: string[] }> = [];
 
         for (const shop of shops) {
@@ -146,7 +154,8 @@ export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
               payload: { message: s.message, auto: true },
               created_by: shop.owner_id,
             });
-            if (!insErr) {
+            if (insErr) falhas += 1;
+            else {
               shopCreated += 1;
               created += 1;
             }
@@ -155,10 +164,10 @@ export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
           results.push({ shopId: shop.id, created: shopCreated, skipped });
         }
 
-        return new Response(JSON.stringify({ ok: true, totalCreated: created, results }), {
+        return new Response(JSON.stringify({ ok: true, totalCreated: created, falhas, results }), {
           headers: { "Content-Type": "application/json" },
         });
-      },
+      }),
     },
   },
 });

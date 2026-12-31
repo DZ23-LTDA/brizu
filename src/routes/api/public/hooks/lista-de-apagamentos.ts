@@ -12,6 +12,7 @@ import { logger } from "@/lib/infra/logger";
 import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
+import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
 const AVISO = "lgpd.lista_de_apagamentos";
 
@@ -42,7 +43,7 @@ async function avisar(motivo: string, mensagem: string): Promise<void> {
 export const Route = createFileRoute("/api/public/hooks/lista-de-apagamentos")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: vigiada("brizu-lista-de-apagamentos", async ({ request }) => {
         const segredo = conferirSegredoDoPedido(
           request,
           "x-cron-secret",
@@ -83,7 +84,7 @@ export const Route = createFileRoute("/api/public/hooks/lista-de-apagamentos")({
           await avisar("falha", "A última gravação falhou. Veja o registro do servidor.");
           return Response.json({ ok: false, motivo: "falha" }, { status: 503 });
         }
-      },
+      }),
     },
   },
 });

@@ -23,11 +23,12 @@ import type { StorageDosArquivos } from "@/lib/lgpd/arquivos-lgpd.server";
 import { logger } from "@/lib/infra/logger";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
+import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
 export const Route = createFileRoute("/api/public/hooks/lgpd-arquivos")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: vigiada("brizu-lgpd-arquivos", async ({ request }) => {
         const segredo = conferirSegredoDoPedido(
           request,
           "authorization",
@@ -71,7 +72,7 @@ export const Route = createFileRoute("/api/public/hooks/lgpd-arquivos")({
         // fila que não se lê ou que não esvaziou é alerta (503), nunca sucesso
         const ok = r.ficaram === 0 && !r.falhou && !avisos.falhou && !correcoes.falhou;
         return Response.json({ ok, ...r, avisos, correcoes }, { status: ok ? 200 : 503 });
-      },
+      }),
     },
   },
 });

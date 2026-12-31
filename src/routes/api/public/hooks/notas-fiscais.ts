@@ -8,11 +8,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
+import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
 export const Route = createFileRoute("/api/public/hooks/notas-fiscais")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: vigiada("brizu-notas-fiscais", async ({ request }) => {
         if (
           conferirSegredoDoPedido(request, "x-cron-secret", lerAmbiente("CRON_SECRET")) !== "ok"
         ) {
@@ -22,7 +23,7 @@ export const Route = createFileRoute("/api/public/hooks/notas-fiscais")({
         const r = await rodarNotasFiscais();
         const ok = r.falhas === 0 && r.presas === 0 && r.cancelamentosSemDefinicao === 0;
         return Response.json({ ok, ...r }, { status: ok ? 200 : 503 });
-      },
+      }),
     },
   },
 });

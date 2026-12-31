@@ -29,6 +29,7 @@
 --   select public.brizu_agendar_fila_da_sofia();        -- tem de devolver true
 --   select public.brizu_agendar_blog();                 -- tem de devolver true
 --   select public.brizu_agendar_limpeza_plataforma();   -- tem de devolver true
+--   select public.brizu_agendar_vigia_aviso();          -- tem de devolver true
 
 DO $$
 DECLARE
@@ -404,7 +405,10 @@ BEGIN
       -- retenção da cópia dos telefones antigos da F23 (20261124002650)
       ('brizu-retencao-telefone-antes', '37 4 * * *', 'bb874bfd871bf37b112ebf40cc4372c4'),
       ('brizu-varredura-cobranca-cliente', '* * * * *', '04c462ee92a17aa827d564586fe22a2e'),
-      ('brizu-varrer-contatos-google', '17 3 * * *', 'fcb98990e3da936c72ddc2def3e45444')
+      ('brizu-varrer-contatos-google', '17 3 * * *', 'fcb98990e3da936c72ddc2def3e45444'),
+      -- vigia das rotinas: a conferência só SQL e o e-mail (20261124003660)
+      ('brizu-vigia-das-rotinas', '*/5 * * * *', '5c7c18fb4967b164f2c31c1bff416aff'),
+      ('brizu-vigia-aviso', '*/10 * * * *', '498337182488698057cd9483311ce345')
     ) AS e(nome, agenda, md5_comando)
   LOOP
     -- sem pg_cron não há o que conferir (a falta da extensão já foi registrada)

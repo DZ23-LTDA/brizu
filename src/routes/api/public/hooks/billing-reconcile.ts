@@ -8,11 +8,12 @@ import {
 } from "@/lib/financeiro/billing/subscription-state.server";
 import { CARENCIA_DIAS } from "@/lib/financeiro/billing/trial";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
+import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
 export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: vigiada("brizu-rotina-cobranca", async ({ request }) => {
         // 1. Auth check
         if (
           conferirSegredoDoPedido(request, "x-cron-secret", lerAmbiente("CRON_SECRET")) !== "ok"
@@ -181,7 +182,7 @@ export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
           },
           { status: success ? 200 : 503 },
         );
-      },
+      }),
     },
   },
 });

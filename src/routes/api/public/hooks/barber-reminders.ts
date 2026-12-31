@@ -22,6 +22,7 @@ import { horariosAConferir } from "@/lib/horario/horario-a-conferir.server";
 import { horarioDeAusente } from "@/lib/horario/horario-de-ausente.server";
 import { origemDoSite } from "@/lib/config/publico";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
+import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
 /**
  * Fim de cada etapa, contado do início da execução (o cron roda a cada 15 min):
@@ -49,7 +50,7 @@ const SEM_FIM = "9999-12-31T00:00:00.000Z";
 export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: vigiada("brizu-lembretes", async ({ request }) => {
         if (
           conferirSegredoDoPedido(request, "x-cron-secret", lerAmbiente("CRON_SECRET")) !== "ok"
         ) {
@@ -676,7 +677,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
             headers: { "Content-Type": "application/json" },
           });
         }
-      },
+      }),
     },
   },
 });

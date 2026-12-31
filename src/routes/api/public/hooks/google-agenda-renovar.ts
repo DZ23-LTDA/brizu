@@ -12,11 +12,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/infra/logger";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
+import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
 export const Route = createFileRoute("/api/public/hooks/google-agenda-renovar")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: vigiada("brizu-renovar-canais-google", async ({ request }) => {
         // Só o esquema Bearer: o segredo puro (sem "Bearer ") ou outro esquema é recusado.
         const segredo = conferirSegredoDoPedido(
           request,
@@ -54,7 +55,7 @@ export const Route = createFileRoute("/api/public/hooks/google-agenda-renovar")(
           });
           return Response.json({ ok: false }, { status: 503 });
         }
-      },
+      }),
     },
   },
 });

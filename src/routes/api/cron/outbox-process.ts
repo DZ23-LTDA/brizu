@@ -11,11 +11,18 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/infra/logger";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
+import { vigiada } from "@/lib/infra/rotina-vigiada.server";
+
+// ok: true não basta aqui: falha por dentro não conta como terminou bem
+const ROTINA = {
+  nome: "barber-outbox-process",
+  falhou: (c: Record<string, unknown>) => c.avisos === null || c.resgates === null,
+};
 
 export const Route = createFileRoute("/api/cron/outbox-process")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: vigiada(ROTINA, async ({ request }) => {
         const json = () => ({ "Content-Type": "application/json" });
 
         // Verify cron secret. Fails CLOSED: a missing or blank CRON_SECRET must
@@ -77,7 +84,7 @@ export const Route = createFileRoute("/api/cron/outbox-process")({
             headers: json(),
           });
         }
-      },
+      }),
     },
   },
 });

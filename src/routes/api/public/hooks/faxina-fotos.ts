@@ -17,6 +17,7 @@ import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { caminhoDoAssistente } from "@/lib/loja/fotos-assistente";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
+import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
 const HORAS = 24;
 const LIMITE = 500;
@@ -25,7 +26,7 @@ const LOTE = 100;
 export const Route = createFileRoute("/api/public/hooks/faxina-fotos")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: vigiada("brizu-faxina-fotos-assistente", async ({ request }) => {
         const segredo = conferirSegredoDoPedido(
           request,
           "authorization",
@@ -124,7 +125,7 @@ export const Route = createFileRoute("/api/public/hooks/faxina-fotos")({
           falhas,
         });
         return Response.json({ ok, apagados, falhas }, { status: ok ? 200 : 503 });
-      },
+      }),
     },
   },
 });

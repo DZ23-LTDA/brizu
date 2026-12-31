@@ -220,8 +220,8 @@ import { Route as ApiPublicHooksGoogleAgendaRenovarRouteImport } from './routes/
 import { Route as ApiPublicHooksGoogleCalendarWebhookRouteImport } from './routes/api/public/hooks/google-calendar-webhook'
 import { Route as ApiPublicHooksGoogleEncerrarRouteImport } from './routes/api/public/hooks/google-encerrar'
 import { Route as ApiPublicHooksLgpdArquivosRouteImport } from './routes/api/public/hooks/lgpd-arquivos'
-import { Route as ApiPublicHooksListaDeApagamentosRouteImport } from './routes/api/public/hooks/lista-de-apagamentos'
 import { Route as ApiPublicHooksLimpezaFotosPerfilRouteImport } from './routes/api/public/hooks/limpeza-fotos-perfil'
+import { Route as ApiPublicHooksListaDeApagamentosRouteImport } from './routes/api/public/hooks/lista-de-apagamentos'
 import { Route as ApiPublicHooksNotasFiscaisRouteImport } from './routes/api/public/hooks/notas-fiscais'
 import { Route as ApiPublicHooksPlatformCleanupRouteImport } from './routes/api/public/hooks/platform-cleanup'
 import { Route as ApiPublicHooksReconferirDominiosRouteImport } from './routes/api/public/hooks/reconferir-dominios'
@@ -232,6 +232,7 @@ import { Route as ApiPublicHooksSofiaOutboxRouteImport } from './routes/api/publ
 import { Route as ApiPublicHooksSofiaReturnDriftAlertsRouteImport } from './routes/api/public/hooks/sofia-return-drift-alerts'
 import { Route as ApiPublicHooksSofiaReturnDriftBacktestRouteImport } from './routes/api/public/hooks/sofia-return-drift-backtest'
 import { Route as ApiPublicHooksStripeConnectWebhookRouteImport } from './routes/api/public/hooks/stripe-connect-webhook'
+import { Route as ApiPublicHooksVigiaDasRotinasRouteImport } from './routes/api/public/hooks/vigia-das-rotinas'
 import { Route as ApiPublicHooksWhatsappInboundRouteImport } from './routes/api/public/hooks/whatsapp-inbound'
 import { Route as ApiPublicHooksWhatsappMediaRetentionRouteImport } from './routes/api/public/hooks/whatsapp-media-retention'
 import { Route as ApiPublicHooksWooviWebhookRouteImport } from './routes/api/public/hooks/woovi-webhook'
@@ -1362,11 +1363,12 @@ const ApiPublicHooksAuthSmsRoute = ApiPublicHooksAuthSmsRouteImport.update({
   path: '/api/public/hooks/auth-sms',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicHooksAvisosDeExclusaoRoute = ApiPublicHooksAvisosDeExclusaoRouteImport.update({
-  id: '/api/public/hooks/avisos-de-exclusao',
-  path: '/api/public/hooks/avisos-de-exclusao',
-  getParentRoute: () => rootRouteImport,
-} as any)
+const ApiPublicHooksAvisosDeExclusaoRoute =
+  ApiPublicHooksAvisosDeExclusaoRouteImport.update({
+    id: '/api/public/hooks/avisos-de-exclusao',
+    path: '/api/public/hooks/avisos-de-exclusao',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksBarberRemindersRoute =
   ApiPublicHooksBarberRemindersRouteImport.update({
     id: '/api/public/hooks/barber-reminders',
@@ -1438,16 +1440,16 @@ const ApiPublicHooksLgpdArquivosRoute =
     path: '/api/public/hooks/lgpd-arquivos',
     getParentRoute: () => rootRouteImport,
   } as any)
-const ApiPublicHooksListaDeApagamentosRoute =
-  ApiPublicHooksListaDeApagamentosRouteImport.update({
-    id: '/api/public/hooks/lista-de-apagamentos',
-    path: '/api/public/hooks/lista-de-apagamentos',
-    getParentRoute: () => rootRouteImport,
-  } as any)
 const ApiPublicHooksLimpezaFotosPerfilRoute =
   ApiPublicHooksLimpezaFotosPerfilRouteImport.update({
     id: '/api/public/hooks/limpeza-fotos-perfil',
     path: '/api/public/hooks/limpeza-fotos-perfil',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksListaDeApagamentosRoute =
+  ApiPublicHooksListaDeApagamentosRouteImport.update({
+    id: '/api/public/hooks/lista-de-apagamentos',
+    path: '/api/public/hooks/lista-de-apagamentos',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksNotasFiscaisRoute =
@@ -1508,6 +1510,12 @@ const ApiPublicHooksStripeConnectWebhookRoute =
   ApiPublicHooksStripeConnectWebhookRouteImport.update({
     id: '/api/public/hooks/stripe-connect-webhook',
     path: '/api/public/hooks/stripe-connect-webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicHooksVigiaDasRotinasRoute =
+  ApiPublicHooksVigiaDasRotinasRouteImport.update({
+    id: '/api/public/hooks/vigia-das-rotinas',
+    path: '/api/public/hooks/vigia-das-rotinas',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicHooksWhatsappInboundRoute =
@@ -1936,8 +1944,8 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
   '/api/public/hooks/google-encerrar': typeof ApiPublicHooksGoogleEncerrarRoute
   '/api/public/hooks/lgpd-arquivos': typeof ApiPublicHooksLgpdArquivosRoute
-  '/api/public/hooks/lista-de-apagamentos': typeof ApiPublicHooksListaDeApagamentosRoute
   '/api/public/hooks/limpeza-fotos-perfil': typeof ApiPublicHooksLimpezaFotosPerfilRoute
+  '/api/public/hooks/lista-de-apagamentos': typeof ApiPublicHooksListaDeApagamentosRoute
   '/api/public/hooks/notas-fiscais': typeof ApiPublicHooksNotasFiscaisRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
   '/api/public/hooks/reconferir-dominios': typeof ApiPublicHooksReconferirDominiosRoute
@@ -1948,6 +1956,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/sofia-return-drift-alerts': typeof ApiPublicHooksSofiaReturnDriftAlertsRoute
   '/api/public/hooks/sofia-return-drift-backtest': typeof ApiPublicHooksSofiaReturnDriftBacktestRoute
   '/api/public/hooks/stripe-connect-webhook': typeof ApiPublicHooksStripeConnectWebhookRoute
+  '/api/public/hooks/vigia-das-rotinas': typeof ApiPublicHooksVigiaDasRotinasRoute
   '/api/public/hooks/whatsapp-inbound': typeof ApiPublicHooksWhatsappInboundRoute
   '/api/public/hooks/whatsapp-media-retention': typeof ApiPublicHooksWhatsappMediaRetentionRoute
   '/api/public/hooks/woovi-webhook': typeof ApiPublicHooksWooviWebhookRoute
@@ -2191,8 +2200,8 @@ export interface FileRoutesByTo {
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
   '/api/public/hooks/google-encerrar': typeof ApiPublicHooksGoogleEncerrarRoute
   '/api/public/hooks/lgpd-arquivos': typeof ApiPublicHooksLgpdArquivosRoute
-  '/api/public/hooks/lista-de-apagamentos': typeof ApiPublicHooksListaDeApagamentosRoute
   '/api/public/hooks/limpeza-fotos-perfil': typeof ApiPublicHooksLimpezaFotosPerfilRoute
+  '/api/public/hooks/lista-de-apagamentos': typeof ApiPublicHooksListaDeApagamentosRoute
   '/api/public/hooks/notas-fiscais': typeof ApiPublicHooksNotasFiscaisRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
   '/api/public/hooks/reconferir-dominios': typeof ApiPublicHooksReconferirDominiosRoute
@@ -2203,6 +2212,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/sofia-return-drift-alerts': typeof ApiPublicHooksSofiaReturnDriftAlertsRoute
   '/api/public/hooks/sofia-return-drift-backtest': typeof ApiPublicHooksSofiaReturnDriftBacktestRoute
   '/api/public/hooks/stripe-connect-webhook': typeof ApiPublicHooksStripeConnectWebhookRoute
+  '/api/public/hooks/vigia-das-rotinas': typeof ApiPublicHooksVigiaDasRotinasRoute
   '/api/public/hooks/whatsapp-inbound': typeof ApiPublicHooksWhatsappInboundRoute
   '/api/public/hooks/whatsapp-media-retention': typeof ApiPublicHooksWhatsappMediaRetentionRoute
   '/api/public/hooks/woovi-webhook': typeof ApiPublicHooksWooviWebhookRoute
@@ -2454,8 +2464,8 @@ export interface FileRoutesById {
   '/api/public/hooks/google-calendar-webhook': typeof ApiPublicHooksGoogleCalendarWebhookRoute
   '/api/public/hooks/google-encerrar': typeof ApiPublicHooksGoogleEncerrarRoute
   '/api/public/hooks/lgpd-arquivos': typeof ApiPublicHooksLgpdArquivosRoute
-  '/api/public/hooks/lista-de-apagamentos': typeof ApiPublicHooksListaDeApagamentosRoute
   '/api/public/hooks/limpeza-fotos-perfil': typeof ApiPublicHooksLimpezaFotosPerfilRoute
+  '/api/public/hooks/lista-de-apagamentos': typeof ApiPublicHooksListaDeApagamentosRoute
   '/api/public/hooks/notas-fiscais': typeof ApiPublicHooksNotasFiscaisRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
   '/api/public/hooks/reconferir-dominios': typeof ApiPublicHooksReconferirDominiosRoute
@@ -2466,6 +2476,7 @@ export interface FileRoutesById {
   '/api/public/hooks/sofia-return-drift-alerts': typeof ApiPublicHooksSofiaReturnDriftAlertsRoute
   '/api/public/hooks/sofia-return-drift-backtest': typeof ApiPublicHooksSofiaReturnDriftBacktestRoute
   '/api/public/hooks/stripe-connect-webhook': typeof ApiPublicHooksStripeConnectWebhookRoute
+  '/api/public/hooks/vigia-das-rotinas': typeof ApiPublicHooksVigiaDasRotinasRoute
   '/api/public/hooks/whatsapp-inbound': typeof ApiPublicHooksWhatsappInboundRoute
   '/api/public/hooks/whatsapp-media-retention': typeof ApiPublicHooksWhatsappMediaRetentionRoute
   '/api/public/hooks/woovi-webhook': typeof ApiPublicHooksWooviWebhookRoute
@@ -2717,8 +2728,8 @@ export interface FileRouteTypes {
     | '/api/public/hooks/google-calendar-webhook'
     | '/api/public/hooks/google-encerrar'
     | '/api/public/hooks/lgpd-arquivos'
-    | '/api/public/hooks/lista-de-apagamentos'
     | '/api/public/hooks/limpeza-fotos-perfil'
+    | '/api/public/hooks/lista-de-apagamentos'
     | '/api/public/hooks/notas-fiscais'
     | '/api/public/hooks/platform-cleanup'
     | '/api/public/hooks/reconferir-dominios'
@@ -2729,6 +2740,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/sofia-return-drift-alerts'
     | '/api/public/hooks/sofia-return-drift-backtest'
     | '/api/public/hooks/stripe-connect-webhook'
+    | '/api/public/hooks/vigia-das-rotinas'
     | '/api/public/hooks/whatsapp-inbound'
     | '/api/public/hooks/whatsapp-media-retention'
     | '/api/public/hooks/woovi-webhook'
@@ -2972,8 +2984,8 @@ export interface FileRouteTypes {
     | '/api/public/hooks/google-calendar-webhook'
     | '/api/public/hooks/google-encerrar'
     | '/api/public/hooks/lgpd-arquivos'
-    | '/api/public/hooks/lista-de-apagamentos'
     | '/api/public/hooks/limpeza-fotos-perfil'
+    | '/api/public/hooks/lista-de-apagamentos'
     | '/api/public/hooks/notas-fiscais'
     | '/api/public/hooks/platform-cleanup'
     | '/api/public/hooks/reconferir-dominios'
@@ -2984,6 +2996,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/sofia-return-drift-alerts'
     | '/api/public/hooks/sofia-return-drift-backtest'
     | '/api/public/hooks/stripe-connect-webhook'
+    | '/api/public/hooks/vigia-das-rotinas'
     | '/api/public/hooks/whatsapp-inbound'
     | '/api/public/hooks/whatsapp-media-retention'
     | '/api/public/hooks/woovi-webhook'
@@ -3234,8 +3247,8 @@ export interface FileRouteTypes {
     | '/api/public/hooks/google-calendar-webhook'
     | '/api/public/hooks/google-encerrar'
     | '/api/public/hooks/lgpd-arquivos'
-    | '/api/public/hooks/lista-de-apagamentos'
     | '/api/public/hooks/limpeza-fotos-perfil'
+    | '/api/public/hooks/lista-de-apagamentos'
     | '/api/public/hooks/notas-fiscais'
     | '/api/public/hooks/platform-cleanup'
     | '/api/public/hooks/reconferir-dominios'
@@ -3246,6 +3259,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/sofia-return-drift-alerts'
     | '/api/public/hooks/sofia-return-drift-backtest'
     | '/api/public/hooks/stripe-connect-webhook'
+    | '/api/public/hooks/vigia-das-rotinas'
     | '/api/public/hooks/whatsapp-inbound'
     | '/api/public/hooks/whatsapp-media-retention'
     | '/api/public/hooks/woovi-webhook'
@@ -3383,8 +3397,8 @@ export interface RootRouteChildren {
   ApiPublicHooksGoogleCalendarWebhookRoute: typeof ApiPublicHooksGoogleCalendarWebhookRoute
   ApiPublicHooksGoogleEncerrarRoute: typeof ApiPublicHooksGoogleEncerrarRoute
   ApiPublicHooksLgpdArquivosRoute: typeof ApiPublicHooksLgpdArquivosRoute
-  ApiPublicHooksListaDeApagamentosRoute: typeof ApiPublicHooksListaDeApagamentosRoute
   ApiPublicHooksLimpezaFotosPerfilRoute: typeof ApiPublicHooksLimpezaFotosPerfilRoute
+  ApiPublicHooksListaDeApagamentosRoute: typeof ApiPublicHooksListaDeApagamentosRoute
   ApiPublicHooksNotasFiscaisRoute: typeof ApiPublicHooksNotasFiscaisRoute
   ApiPublicHooksPlatformCleanupRoute: typeof ApiPublicHooksPlatformCleanupRoute
   ApiPublicHooksReconferirDominiosRoute: typeof ApiPublicHooksReconferirDominiosRoute
@@ -3395,6 +3409,7 @@ export interface RootRouteChildren {
   ApiPublicHooksSofiaReturnDriftAlertsRoute: typeof ApiPublicHooksSofiaReturnDriftAlertsRoute
   ApiPublicHooksSofiaReturnDriftBacktestRoute: typeof ApiPublicHooksSofiaReturnDriftBacktestRoute
   ApiPublicHooksStripeConnectWebhookRoute: typeof ApiPublicHooksStripeConnectWebhookRoute
+  ApiPublicHooksVigiaDasRotinasRoute: typeof ApiPublicHooksVigiaDasRotinasRoute
   ApiPublicHooksWhatsappInboundRoute: typeof ApiPublicHooksWhatsappInboundRoute
   ApiPublicHooksWhatsappMediaRetentionRoute: typeof ApiPublicHooksWhatsappMediaRetentionRoute
   ApiPublicHooksWooviWebhookRoute: typeof ApiPublicHooksWooviWebhookRoute
@@ -4913,18 +4928,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksLgpdArquivosRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/hooks/lista-de-apagamentos': {
-      id: '/api/public/hooks/lista-de-apagamentos'
-      path: '/api/public/hooks/lista-de-apagamentos'
-      fullPath: '/api/public/hooks/lista-de-apagamentos'
-      preLoaderRoute: typeof ApiPublicHooksListaDeApagamentosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/hooks/limpeza-fotos-perfil': {
       id: '/api/public/hooks/limpeza-fotos-perfil'
       path: '/api/public/hooks/limpeza-fotos-perfil'
       fullPath: '/api/public/hooks/limpeza-fotos-perfil'
       preLoaderRoute: typeof ApiPublicHooksLimpezaFotosPerfilRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/lista-de-apagamentos': {
+      id: '/api/public/hooks/lista-de-apagamentos'
+      path: '/api/public/hooks/lista-de-apagamentos'
+      fullPath: '/api/public/hooks/lista-de-apagamentos'
+      preLoaderRoute: typeof ApiPublicHooksListaDeApagamentosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/notas-fiscais': {
@@ -4995,6 +5010,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/hooks/stripe-connect-webhook'
       fullPath: '/api/public/hooks/stripe-connect-webhook'
       preLoaderRoute: typeof ApiPublicHooksStripeConnectWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/hooks/vigia-das-rotinas': {
+      id: '/api/public/hooks/vigia-das-rotinas'
+      path: '/api/public/hooks/vigia-das-rotinas'
+      fullPath: '/api/public/hooks/vigia-das-rotinas'
+      preLoaderRoute: typeof ApiPublicHooksVigiaDasRotinasRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/hooks/whatsapp-inbound': {
@@ -5765,8 +5787,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksGoogleCalendarWebhookRoute,
   ApiPublicHooksGoogleEncerrarRoute: ApiPublicHooksGoogleEncerrarRoute,
   ApiPublicHooksLgpdArquivosRoute: ApiPublicHooksLgpdArquivosRoute,
-  ApiPublicHooksListaDeApagamentosRoute: ApiPublicHooksListaDeApagamentosRoute,
   ApiPublicHooksLimpezaFotosPerfilRoute: ApiPublicHooksLimpezaFotosPerfilRoute,
+  ApiPublicHooksListaDeApagamentosRoute: ApiPublicHooksListaDeApagamentosRoute,
   ApiPublicHooksNotasFiscaisRoute: ApiPublicHooksNotasFiscaisRoute,
   ApiPublicHooksPlatformCleanupRoute: ApiPublicHooksPlatformCleanupRoute,
   ApiPublicHooksReconferirDominiosRoute: ApiPublicHooksReconferirDominiosRoute,
@@ -5780,6 +5802,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPublicHooksSofiaReturnDriftBacktestRoute,
   ApiPublicHooksStripeConnectWebhookRoute:
     ApiPublicHooksStripeConnectWebhookRoute,
+  ApiPublicHooksVigiaDasRotinasRoute: ApiPublicHooksVigiaDasRotinasRoute,
   ApiPublicHooksWhatsappInboundRoute: ApiPublicHooksWhatsappInboundRoute,
   ApiPublicHooksWhatsappMediaRetentionRoute:
     ApiPublicHooksWhatsappMediaRetentionRoute,
@@ -5840,12 +5863,12 @@ export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
 
-import type { getRouter } from "./router.tsx";
-import type { startInstance } from "./start.ts";
-declare module "@tanstack/react-start" {
+import type { getRouter } from './router.tsx'
+import type { startInstance } from './start.ts'
+declare module '@tanstack/react-start' {
   interface Register {
-    ssr: true;
-    router: Awaited<ReturnType<typeof getRouter>>;
-    config: Awaited<ReturnType<typeof startInstance.getOptions>>;
+    ssr: true
+    router: Awaited<ReturnType<typeof getRouter>>
+    config: Awaited<ReturnType<typeof startInstance.getOptions>>
   }
 }

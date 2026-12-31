@@ -9,11 +9,12 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import type { ConferenciaDasDevolucoes } from "@/lib/financeiro/billing/devolucao-do-plano.server";
 import { logger } from "@/lib/infra/logger";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
+import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
 export const Route = createFileRoute("/api/public/hooks/encerrar-cobrancas")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: vigiada("brizu-encerrar-cobrancas", async ({ request }) => {
         if (
           conferirSegredoDoPedido(request, "x-cron-secret", lerAmbiente("CRON_SECRET")) !== "ok"
         ) {
@@ -33,7 +34,7 @@ export const Route = createFileRoute("/api/public/hooks/encerrar-cobrancas")({
         const ok =
           !r.falhou && r.ficaram === 0 && devolucoes?.falhas === 0 && devolucoes.pendentes === 0;
         return Response.json({ ok, ...r, devolucoes }, { status: ok ? 200 : 503 });
-      },
+      }),
     },
   },
 });

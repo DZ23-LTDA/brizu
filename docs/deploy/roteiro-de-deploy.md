@@ -6531,6 +6531,23 @@ PDF" em A4, 80 mm e 58 mm. O da equipe leva só o primeiro nome do cliente; a re
   com `brizu_indicacoes_entre_estabelecimentos`, `brizu_indicacoes_recusadas` e `brizu_indicacao_config`. Havendo linhas, o
   arquivo só roda com `SET brizu.historico_guardado = 'sim';` antes, na mesma sessão. Depois, regere a ACL do corte.
 
+### 1.660 Rotina parada avisa a plataforma (migração 003660, item 1.193)
+
+- **O que muda:** o banco guarda quando cada rotina agendada terminou bem. De 5 em 5 minutos confere os prazos, põe **um**
+  aviso por rotina atrasada no sino da plataforma e fecha o aviso quando ela volta. A super administração recebe um e-mail
+  pela rota `vigia-das-rotinas`, de 10 em 10 minutos.
+- **Antes:** os segredos `CRON_SECRET` e `BARBER_HOOK_BASE_URL` no Vault. Sem eles, rode depois
+  `select public.brizu_agendar_vigia_aviso();` (tem de devolver `true`).
+- **Ordem:** a migração ANTES do app novo. Até o app novo subir, as rotinas que chamam o app não registram o fim e passam a
+  aparecer como atrasadas depois do prazo de cada uma (10 minutos a 8 dias): suba o app na mesma janela.
+- **Depois:** o passo 660 do pós-voo e a trava `deploy-rotinas-agendadas.sql` têm de dar "ok".
+- **Limite conhecido:** se o `pg_cron` inteiro parar, ninguém é avisado sozinho; as atrasadas aparecem quando a plataforma
+  abre a lista das rotinas. Um monitor de fora continua necessário para esse caso.
+- **Rotina nova:** precisa de linha em `private.brizu_rotinas` e, se chama o app, de `vigiada()` na rota.
+- **ACL do corte:** regerada; entram `brizu_rotina_ok`, `brizu_rotinas_situacao`, `brizu_rotinas_reservar_email`,
+  `brizu_rotinas_devolver_email` e `brizu_agendar_vigia_aviso`.
+- **Voltar atrás:** o app primeiro, depois `docs/deploy/rollback/20261124003660-desfaz-vigia-das-rotinas.sql`.
+
 ### 1.700 Horário próprio de cada profissional (migração 003700, R62 B1)
 
 Quem começa às 13h deixa de aparecer às 9h na página, no link e na Sofia, e o banco recusa a reserva por qualquer caminho.

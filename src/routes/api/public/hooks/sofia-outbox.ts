@@ -7,11 +7,12 @@ import {
   processSofiaDispatchOutbox,
 } from "@/lib/sofia/sofia-dispatch-outbox.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
+import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
 export const Route = createFileRoute("/api/public/hooks/sofia-outbox")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: vigiada("brizu-fila-da-sofia", async ({ request }) => {
         if (
           conferirSegredoDoPedido(request, "x-cron-secret", lerAmbiente("CRON_SECRET"), {
             aparar: true,
@@ -28,7 +29,7 @@ export const Route = createFileRoute("/api/public/hooks/sofia-outbox")({
         } catch {
           return Response.json({ ok: false, error: "outbox_processing_failed" }, { status: 500 });
         }
-      },
+      }),
     },
   },
 });

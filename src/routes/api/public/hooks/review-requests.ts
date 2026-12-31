@@ -26,6 +26,7 @@ import {
   dentroDoHorarioDeEnvio,
   horaNoFusoDaLoja,
 } from "@/lib/atendimento/pedidos-de-avaliacao";
+import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 
@@ -376,7 +377,7 @@ async function descartarVencidos(agora: number): Promise<{ total: number; falhou
 export const Route = createFileRoute("/api/public/hooks/review-requests")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: vigiada("brizu-pedidos-de-avaliacao", async ({ request }) => {
         if (
           conferirSegredoDoPedido(request, "x-cron-secret", lerAmbiente("CRON_SECRET")) !== "ok"
         ) {
@@ -452,7 +453,7 @@ export const Route = createFileRoute("/api/public/hooks/review-requests")({
             headers: { "Content-Type": "application/json" },
           },
         );
-      },
+      }),
       GET: async () => new Response("method not allowed", { status: 405 }),
     },
   },

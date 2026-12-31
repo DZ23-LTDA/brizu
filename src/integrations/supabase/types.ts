@@ -17814,6 +17814,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
+      brizu_agendar_vigia_aviso: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       brizu_ajustar_retorno: {
         Args: { _appointment_id: string; _data: string | null }
         Returns: Json
@@ -20785,6 +20789,29 @@ export type Database = {
           _situacao: string
         }
         Returns: Json
+      }
+      brizu_rotina_ok: { Args: { _nome: string }; Returns: boolean }
+      brizu_rotinas_devolver_email: {
+        Args: { _nomes: string[] }
+        Returns: undefined
+      }
+      brizu_rotinas_reservar_email: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          nome: string
+          perde: string
+          terminou_em: string | null
+        }[]
+      }
+      brizu_rotinas_situacao: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          atrasada: boolean
+          nome: string
+          perde: string
+          prazo_minutos: number
+          terminou_em: string | null
+        }[]
       }
       brizu_saida_do_segundo_fator: {
         Args: { _user_id: string }

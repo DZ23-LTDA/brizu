@@ -15,11 +15,12 @@ import { logger } from "@/lib/infra/logger";
 import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
+import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
 export const Route = createFileRoute("/api/public/hooks/apagar-fora")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: vigiada("brizu-apagar-fora", async ({ request }) => {
         const segredo = conferirSegredoDoPedido(
           request,
           "authorization",
@@ -62,7 +63,7 @@ export const Route = createFileRoute("/api/public/hooks/apagar-fora")({
           });
           return Response.json({ ok: false }, { status: 503 });
         }
-      },
+      }),
     },
   },
 });

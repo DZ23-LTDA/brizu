@@ -14,11 +14,18 @@ import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/infra/logger";
 import { checkRateLimit, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
+import { vigiada } from "@/lib/infra/rotina-vigiada.server";
+
+// ok: true não basta aqui: falha por dentro não conta como terminou bem
+const ROTINA = {
+  nome: "brizu-blog",
+  falhou: (c: Record<string, unknown>) => /"status":"FAILED"/.test(JSON.stringify(c)),
+};
 
 export const Route = createFileRoute("/api/public/hooks/blog-cron")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: vigiada(ROTINA, async ({ request }) => {
         const rl = await checkRateLimit("blog-cron:global", 30, 60);
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
 
@@ -55,7 +62,7 @@ export const Route = createFileRoute("/api/public/hooks/blog-cron")({
         }
 
         return Response.json({ ok: true, data: { published, generation } });
-      },
+      }),
     },
   },
 });

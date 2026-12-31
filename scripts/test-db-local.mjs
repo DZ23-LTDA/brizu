@@ -149,6 +149,8 @@ const VOLATEIS = new Set([
 // fila-espera-equipe faz o mesmo pela mesma razão: is_shop_staff libera session_user
 // = postgres, então a prova por papel só vale numa sessão authenticator.
 const USUARIO = new Map([
+  // vigia-das-rotinas: grava em cron.job_run_details para simular a execução de uma rotina só SQL (20261124003660)
+  ["tests/sql/vigia-das-rotinas.sql", "supabase_admin"],
   // faltas-e-cancelar-do-numero: por papel e com o plano em somente leitura (20261124003591), via authenticator
   ["tests/sql/faltas-e-cancelar-do-numero.sql", "supabase_admin"],
   // caminho-ate-assinar: a prova entra como authenticator, como a API (20261124003775)

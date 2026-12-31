@@ -21,6 +21,7 @@ import { logger } from "@/lib/infra/logger";
 import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
+import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
 function daysAgo(days: number): string {
   return new Date(Date.now() - days * 86400000).toISOString();
@@ -29,7 +30,7 @@ function daysAgo(days: number): string {
 export const Route = createFileRoute("/api/public/hooks/platform-cleanup")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: vigiada("brizu-limpeza-plataforma", async ({ request }) => {
         // Fail-closed: sem secret configurado, nunca executa.
         const segredo = conferirSegredoDoPedido(
           request,
@@ -205,7 +206,7 @@ export const Route = createFileRoute("/api/public/hooks/platform-cleanup")({
           { ok: result.ok, data: result.removed },
           { status: result.ok ? 200 : 503 },
         );
-      },
+      }),
     },
   },
 });

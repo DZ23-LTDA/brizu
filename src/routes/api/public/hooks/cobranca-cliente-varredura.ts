@@ -3,15 +3,23 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/infra/logger";
 import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
+import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
 /**
  * Varredura da cobrança do cliente final (B11.3), chamada a cada minuto pelo
  * pg_cron com o segredo do Vault. Ver src/lib/financeiro/cobranca-cliente-varredura.server.ts.
  */
+/** Comprovante, comunicado ou convite que estourou não derruba a cobrança (200), mas não é terminar bem. */
+const ROTINA = {
+  nome: "brizu-varredura-cobranca-cliente",
+  falhou: (c: Record<string, unknown>) =>
+    c.comprovantes === null || c.comunicados === null || c.retornos === null,
+};
+
 export const Route = createFileRoute("/api/public/hooks/cobranca-cliente-varredura")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: vigiada(ROTINA, async ({ request }) => {
         if (
           conferirSegredoDoPedido(request, "x-cron-secret", lerAmbiente("CRON_SECRET")) !== "ok"
         ) {
@@ -71,7 +79,7 @@ export const Route = createFileRoute("/api/public/hooks/cobranca-cliente-varredu
           await enviarAvisos();
           return Response.json({ ok: false }, { status: 500 });
         }
-      },
+      }),
     },
   },
 });

@@ -4321,6 +4321,27 @@ select case when usuario and not anonimo and definer and da_propria_pessoa
       from (select to_regprocedure('public.brizu_resumo_das_unidades(date,date)') as f) alvo
   ) passo750;
 
+-- 660) TRAVA: vigia das rotinas (20261124003660). Toda rotina agendada tem linha, toda rotina só SQL da lista está
+--      agendada, a conferência e o e-mail estão ativos e só o servidor do app chama as funções. Certo = "ok".
+select case when cardinality(sem_linha) = 0 and cardinality(sem_agenda) = 0 and vigia = 2 and not portas
+            then 'ok: rotina parada avisa a plataforma'
+            else ('BLOQUEADOR vigia: sem linha=' || sem_linha::text || ' sem agendamento=' || sem_agenda::text
+                  || ' rotinas da vigia ativas=' || vigia || ' porta aberta=' || portas)::int::text end as resultado
+  from (
+    select array(select j.jobname from cron.job j
+                  where j.jobname ~ '^(brizu|barber)-' and not exists (select 1 from private.brizu_rotinas r where r.nome = j.jobname)
+                  order by 1) as sem_linha,
+           array(select r.nome from private.brizu_rotinas r
+                  where not r.pela_rota and not exists (select 1 from cron.job j where j.jobname = r.nome and j.active)
+                  order by 1) as sem_agenda,
+           (select count(*) from cron.job j where j.jobname in ('brizu-vigia-das-rotinas', 'brizu-vigia-aviso') and j.active) as vigia,
+           coalesce((select bool_or(has_function_privilege(p.papel, to_regprocedure(f.nome), 'EXECUTE'))
+                       from unnest(array['anon', 'authenticated']) as p(papel)
+                      cross join unnest(array['public.brizu_rotina_ok(text)', 'public.brizu_rotinas_situacao()',
+                                              'public.brizu_rotinas_reservar_email()', 'public.brizu_rotinas_devolver_email(text[])',
+                                              'public.brizu_agendar_vigia_aviso()']) as f(nome)), true) as portas
+  ) passo660;
+
 -- 700) TRAVA: o horário do profissional vale em toda reserva (20261124003700, roteiro item 1.700). Dá ERRO se alguma função
 --      ainda pergunta à régua sem dizer o profissional (três argumentos), se a reserva pública confere sem a trava, ou se as
 --      duas funções da tela Horário da equipe (003704) faltam, estão ao alcance de anon ou fechadas à equipe. Tudo certo = uma linha "ok".

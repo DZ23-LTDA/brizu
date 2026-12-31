@@ -296,7 +296,10 @@ with esperadas(nome, agenda, md5_comando) as (
     ('brizu-retencao-remocoes', '27 4 * * *', '43475d3a98ae3674a69a53f72aec705e'),
     ('brizu-retencao-telefone-antes', '37 4 * * *', 'bb874bfd871bf37b112ebf40cc4372c4'),
     ('brizu-varredura-cobranca-cliente', '* * * * *', '04c462ee92a17aa827d564586fe22a2e'),
-    ('brizu-varrer-contatos-google', '17 3 * * *', 'fcb98990e3da936c72ddc2def3e45444')
+    ('brizu-varrer-contatos-google', '17 3 * * *', 'fcb98990e3da936c72ddc2def3e45444'),
+    -- vigia das rotinas: a conferência só SQL e o e-mail (20261124003660)
+    ('brizu-vigia-das-rotinas', '*/5 * * * *', '5c7c18fb4967b164f2c31c1bff416aff'),
+    ('brizu-vigia-aviso', '*/10 * * * *', '498337182488698057cd9483311ce345')
 ),
 reais as (
   select x.*

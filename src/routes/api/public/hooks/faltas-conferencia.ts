@@ -2,6 +2,7 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/infra/logger";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
+import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
 /**
  * Conferência na Stripe das faltas presas em cobrança ('pending'), chamada pelo
@@ -12,7 +13,7 @@ import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 export const Route = createFileRoute("/api/public/hooks/faltas-conferencia")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: vigiada("brizu-conferencia-faltas", async ({ request }) => {
         // segredo fraco no app (menos de 32 caracteres) = rota fechada (achado
         // do Codex): o mesmo mínimo que a trava de deploy exige no Vault
         if ((lerAmbiente("CRON_SECRET") ?? "").length < 32) {
@@ -78,7 +79,7 @@ export const Route = createFileRoute("/api/public/hooks/faltas-conferencia")({
           logger.error("[faltas-conferencia] falhou", { erro: (e as Error).message });
           return Response.json({ ok: false }, { status: 500 });
         }
-      },
+      }),
     },
   },
 });

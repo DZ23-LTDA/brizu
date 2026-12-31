@@ -5,11 +5,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
+import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
 export const Route = createFileRoute("/api/public/hooks/sofia-return-drift-alerts")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: vigiada("brizu-sofia-alertas-retorno", async ({ request }) => {
         const ip = getClientIp(request);
         const rl = await checkRateLimit(`sofia-return-drift-alerts:${ip}`, 6, 60);
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
@@ -35,7 +36,7 @@ export const Route = createFileRoute("/api/public/hooks/sofia-return-drift-alert
           headers: { "Content-Type": "application/json" },
           status: result.status === "failed" ? 500 : 200,
         });
-      },
+      }),
     },
   },
 });
