@@ -13,9 +13,10 @@
 --     o atendimento ainda não concluído. Não acumula com a promoção: só vale se o cupom bate o desconto
 --     atual. Idempotente por appointment (índice único + trava do cupom);
 --   - o desconto sai SÓ da receita da loja. O Brizu não arca com o que a loja deu.
--- Guarda no fechamento: um cupom já resgatado no agendamento NÃO é reaplicado no fechamento da comanda do
--- mesmo atendimento (o item já está líquido): dz23_redeem_coupon devolve 0 sem contar.
--- O cupom segue valendo no fechamento da comanda (caminho antigo) para a comanda avulsa/walk-in.
+-- Vale o maior no fechamento (NÃO acumula): o cupom no fechamento da comanda aplica só o EXCEDENTE sobre o
+-- desconto já embutido no atendimento (promoção/cupom do agendamento). Cupom menor ou igual ao embutido não
+-- desconta mais nada nem é gasto; o cliente recebe o MAIOR desconto, nunca a soma. Trocar o cupom no agendamento
+-- por um melhor devolve o uso do descartado. O cupom segue valendo no fechamento (caminho antigo) da comanda avulsa.
 -- Patches por pg_temp.trocar (funções vigentes): dz23_redeem_coupon (schema inicial), book_appointment_customer
 -- e book_appointment_guest_com_reserva (20261124003165).
 -- Desfazer: docs/deploy/rollback/20261124003626-desfaz-cupom-e-promocao-no-agendamento.sql
@@ -181,6 +182,16 @@ BEGIN
     RETURN QUERY SELECT false, v_atual, a.price, 'desconto_atual_maior'; RETURN;
   END IF;
 
+  -- trocar por um cupom melhor: devolve o uso do cupom ANTERIOR deste atendimento (não queima o descartado).
+  -- O atendimento está travado (FOR UPDATE), então ninguém mexe nos resgates dele enquanto isto roda; o UPDATE
+  -- com greatest(...-1,0) é atômico por linha de cupom. Troca por cupom de agendamento é UX legítima, não gasta dois.
+  UPDATE public.coupons AS co
+     SET used_count = greatest(coalesce(co.used_count, 0) - 1, 0), updated_at = now()
+   WHERE co.id IN (SELECT DISTINCT r.coupon_id FROM public.coupon_redemptions r
+                    WHERE r.appointment_id = _appointment_id AND r.coupon_id <> c.id);
+  DELETE FROM public.coupon_redemptions
+   WHERE appointment_id = _appointment_id AND coupon_id <> c.id;
+
   INSERT INTO public.coupon_redemptions
     (shop_id, coupon_id, comanda_id, appointment_id, client_id, subtotal_cents, discount_cents, redeemed_by)
   VALUES (a.shop_id, c.id, NULL, _appointment_id, a.client_id, v_cheio, v_cupom, auth.uid());
@@ -201,21 +212,22 @@ COMMENT ON FUNCTION public.brizu_resgatar_cupom_no_agendamento(uuid, text) IS
 REVOKE ALL ON FUNCTION public.brizu_resgatar_cupom_no_agendamento(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.brizu_resgatar_cupom_no_agendamento(uuid, text) TO authenticated;
 
--- 6) guarda no fechamento: cupom já resgatado no agendamento do atendimento desta comanda não reaplica.
--- O desconto já está no preço líquido do item; devolve 0 sem contar nem gastar o resgate.
+-- 6) vale o maior no fechamento (NÃO acumula): o cupom aplica só o EXCEDENTE sobre o desconto já embutido no
+-- atendimento desta comanda (promoção OU cupom do agendamento, em appointments.desconto_cents). Cupom menor ou
+-- igual ao embutido não desconta mais nada NEM é gasto — o cliente recebe o MAIOR desconto, nunca a soma.
+-- Comanda avulsa/sem atendimento: embutido 0, o cupom aplica normal. (Para comanda com vários itens, a guarda usa
+-- o desconto do atendimento daquela comanda; o caso comum é a comanda ser só o serviço do atendimento.)
 SELECT pg_temp.trocar('public.dz23_redeem_coupon(uuid, text, integer, uuid, uuid, uuid)',
 $de$  v_disc := public.dz23_coupon_discount(c.kind, c.value, _subtotal_cents);$de$,
-$para$  IF _comanda_id IS NOT NULL THEN
-    SELECT r.id INTO v_id
-      FROM public.coupon_redemptions r
-      JOIN public.comandas k ON k.id = _comanda_id AND k.appointment_id = r.appointment_id
-     WHERE r.coupon_id = c.id AND r.appointment_id IS NOT NULL LIMIT 1;
-    IF v_id IS NOT NULL THEN
-      RETURN QUERY SELECT true, 0, 'ja_resgatado_no_agendamento', v_id; RETURN;
-    END IF;
-  END IF;
-
-  v_disc := public.dz23_coupon_discount(c.kind, c.value, _subtotal_cents);$para$);
+$para$  v_disc := greatest(0, public.dz23_coupon_discount(c.kind, c.value, _subtotal_cents)
+            - CASE WHEN _comanda_id IS NULL THEN 0
+                   ELSE coalesce((SELECT a.desconto_cents
+                                    FROM public.comandas k
+                                    JOIN public.appointments a ON a.id = k.appointment_id
+                                   WHERE k.id = _comanda_id), 0) END);
+  IF v_disc = 0 THEN
+    RETURN QUERY SELECT true, 0, 'promocao_maior_ou_igual', NULL::uuid; RETURN;
+  END IF;$para$);
 
 -- 7) a promoção aplica sozinha no agendamento online (cliente logado e convidado), logo após criar o atendimento
 SELECT pg_temp.trocar('public.book_appointment_customer(uuid, uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text)',

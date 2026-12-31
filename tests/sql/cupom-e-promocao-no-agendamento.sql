@@ -41,7 +41,8 @@ END $f$;
 
 INSERT INTO ids (nome) VALUES ('dona'), ('gerente'), ('recepcao'), ('ana'), ('cliente'), ('estranho'), ('dona2'),
   ('loja'), ('loja2'), ('p:ana'), ('c'), ('corte'), ('barba'),
-  ('promo'), ('ap1'), ('ap2'), ('ap3'), ('cup20'), ('fix5'), ('inativo'), ('exp'), ('lim');
+  ('promo'), ('ap1'), ('ap2'), ('ap3'), ('ap4'), ('ap5'), ('ap6'),
+  ('cup20'), ('fix5'), ('inativo'), ('exp'), ('lim'), ('fix20'), ('sw5'), ('sw30');
 
 DO $$
 DECLARE v_dow integer;
@@ -66,7 +67,11 @@ BEGIN
   INSERT INTO public.appointments (id, shop_id, professional_id, client_id, service_id, starts_at, ends_at, status, price)
   VALUES (pg_temp.id('ap1'), pg_temp.id('loja'), pg_temp.id('p:ana'), pg_temp.id('c'), pg_temp.id('corte'), now() + interval '1 day', now() + interval '1 day' + interval '30 min', 'pending', 100),
          (pg_temp.id('ap2'), pg_temp.id('loja'), pg_temp.id('p:ana'), pg_temp.id('c'), pg_temp.id('barba'), now() + interval '2 day', now() + interval '2 day' + interval '30 min', 'pending', 100),
-         (pg_temp.id('ap3'), pg_temp.id('loja'), pg_temp.id('p:ana'), pg_temp.id('c'), pg_temp.id('barba'), now() + interval '3 day', now() + interval '3 day' + interval '30 min', 'pending', 100);
+         (pg_temp.id('ap3'), pg_temp.id('loja'), pg_temp.id('p:ana'), pg_temp.id('c'), pg_temp.id('barba'), now() + interval '3 day', now() + interval '3 day' + interval '30 min', 'pending', 100),
+         -- ap4/ap5 (corte, com promoção) para o "vale o maior" no fechamento; ap6 (corte) para a troca de cupom
+         (pg_temp.id('ap4'), pg_temp.id('loja'), pg_temp.id('p:ana'), pg_temp.id('c'), pg_temp.id('corte'), now() + interval '4 day', now() + interval '4 day' + interval '30 min', 'pending', 100),
+         (pg_temp.id('ap5'), pg_temp.id('loja'), pg_temp.id('p:ana'), pg_temp.id('c'), pg_temp.id('corte'), now() + interval '5 day', now() + interval '5 day' + interval '30 min', 'pending', 100),
+         (pg_temp.id('ap6'), pg_temp.id('loja'), pg_temp.id('p:ana'), pg_temp.id('c'), pg_temp.id('corte'), now() + interval '6 day', now() + interval '6 day' + interval '30 min', 'pending', 100);
   SET LOCAL session_replication_role = origin;
   -- promoção: 10% no corte, todos os dias, janela aberta
   INSERT INTO public.shop_promotions (id, shop_id, name, kind, value, service_ids, weekdays, active)
@@ -77,7 +82,11 @@ BEGIN
     (pg_temp.id('fix5'),  pg_temp.id('loja'), 'FIX5',  'fixed',   5, NULL, 0, NULL, true),
     (pg_temp.id('inativo'), pg_temp.id('loja'), 'INATIVO', 'percent', 30, NULL, 0, NULL, false),
     (pg_temp.id('exp'), pg_temp.id('loja'), 'EXP', 'percent', 30, NULL, 0, now() - interval '1 day', true),
-    (pg_temp.id('lim'), pg_temp.id('loja'), 'LIM', 'percent', 30, 1, 1, NULL, true);
+    (pg_temp.id('lim'), pg_temp.id('loja'), 'LIM', 'percent', 30, 1, 1, NULL, true),
+    -- cupons fixos para o fechamento "vale o maior" e a troca de cupom
+    (pg_temp.id('fix20'), pg_temp.id('loja'), 'FIX20', 'fixed', 20, NULL, 0, NULL, true),
+    (pg_temp.id('sw5'),   pg_temp.id('loja'), 'SW5',   'fixed',  5, NULL, 0, NULL, true),
+    (pg_temp.id('sw30'),  pg_temp.id('loja'), 'SW30',  'fixed', 30, NULL, 0, NULL, true);
 END $$;
 
 -- P) RLS de shop_promotions
@@ -166,11 +175,47 @@ SELECT pg_temp.igual('G: abre comanda do ap2',
   pg_temp.api('recepcao', format('SELECT ok::text FROM public.brizu_abrir_comanda_do_atendimento(%L, %L)', pg_temp.id('loja'), pg_temp.id('ap2'))), 'true');
 SELECT pg_temp.igual('G: item da comanda nasce líquido (8000)',
   (SELECT i.total_cents::text FROM public.comanda_items i JOIN public.comandas k ON k.id = i.comanda_id WHERE k.appointment_id = pg_temp.id('ap2')), '8000');
-SELECT pg_temp.igual('G: fechar com CUP20 não aplica de novo (reason ja_resgatado_no_agendamento, desconto não dobra)',
+-- o cupom cujo desconto (1600 = 20% de 8000) não bate o embutido (2000) devolve 0 sem contar (promocao_maior_ou_igual)
+SELECT pg_temp.igual('G: fechar com CUP20 não dobra o desconto (0, total segue 8000)',
   pg_temp.api('recepcao', format($q$SELECT coalesce(coupon_error, '') || ':' || discount_cents || ':' || total_cents FROM public.dz23_close_comanda(%L, (SELECT id FROM public.comandas WHERE appointment_id = %L), 'pix', 0, 'CUP20')$q$, pg_temp.id('loja'), pg_temp.id('ap2'))), ':0:8000');
--- CUP20 foi resgatado em 2 atendimentos (ap2 e ap1) na seção C; a guarda impede o fechamento de contar um 3º
+-- CUP20 foi resgatado em 2 atendimentos (ap2 e ap1) na seção C; o fechamento não contou um 3º (desconto 0)
 SELECT pg_temp.igual('G: CUP20 segue usado 2 vezes (o fechamento não contou de novo)',
   (SELECT used_count::text FROM public.coupons WHERE id = pg_temp.id('cup20')), '2');
+
+-- H) vale o maior no fechamento: cupom DIFERENTE só aplica o EXCEDENTE sobre o desconto embutido no agendamento.
+-- ap4: promoção 1000 embutida (preço 90, item 9000). Fecha com FIX20 (R$20): 2000 - 1000 = 1000 de excedente → total 8000.
+SELECT pg_temp.igual('H: promoção embute 1000 no ap4',
+  (SELECT private.brizu_aplicar_promocao(pg_temp.id('ap4'))::text), '1000');
+SELECT pg_temp.igual('H: abre comanda do ap4',
+  pg_temp.api('recepcao', format('SELECT ok::text FROM public.brizu_abrir_comanda_do_atendimento(%L, %L)', pg_temp.id('loja'), pg_temp.id('ap4'))), 'true');
+SELECT pg_temp.igual('H: FIX20 (R$20) sobre promo R$10 aplica só o excedente R$10 (total 8000, não 7000)',
+  pg_temp.api('recepcao', format($q$SELECT coalesce(coupon_error, '') || ':' || discount_cents || ':' || total_cents FROM public.dz23_close_comanda(%L, (SELECT id FROM public.comandas WHERE appointment_id = %L), 'pix', 0, 'FIX20')$q$, pg_temp.id('loja'), pg_temp.id('ap4'))), ':1000:8000');
+SELECT pg_temp.igual('H: FIX20 contou 1 uso (aplicou excedente)',
+  (SELECT used_count::text FROM public.coupons WHERE id = pg_temp.id('fix20')), '1');
+-- ap5: promoção 1000 embutida. Fecha com SW5 (R$5 < promo R$10): 500 - 1000 → 0, total segue 9000, SW5 não conta
+SELECT pg_temp.igual('H: promoção embute 1000 no ap5',
+  (SELECT private.brizu_aplicar_promocao(pg_temp.id('ap5'))::text), '1000');
+SELECT pg_temp.igual('H: abre comanda do ap5',
+  pg_temp.api('recepcao', format('SELECT ok::text FROM public.brizu_abrir_comanda_do_atendimento(%L, %L)', pg_temp.id('loja'), pg_temp.id('ap5'))), 'true');
+SELECT pg_temp.igual('H: SW5 (R$5) < promo R$10 não desconta mais (0, total 9000)',
+  pg_temp.api('recepcao', format($q$SELECT coalesce(coupon_error, '') || ':' || discount_cents || ':' || total_cents FROM public.dz23_close_comanda(%L, (SELECT id FROM public.comandas WHERE appointment_id = %L), 'pix', 0, 'SW5')$q$, pg_temp.id('loja'), pg_temp.id('ap5'))), ':0:9000');
+SELECT pg_temp.igual('H: SW5 não foi gasto (used 0)',
+  (SELECT used_count::text FROM public.coupons WHERE id = pg_temp.id('sw5')), '0');
+
+-- I) trocar cupom no agendamento por um melhor devolve o uso do descartado (não queima dois).
+-- ap6 (sem promoção): resgata SW5 (R$5) → preço 95, SW5 usado 1. Depois SW30 (R$30 > R$5) → SW5 volta a 0, SW30 1, preço 70.
+SELECT pg_temp.igual('I: cliente resgata SW5 no ap6 (R$5)',
+  pg_temp.api('cliente', format('SELECT concat_ws('':'', ok, discount_cents, price) FROM public.brizu_resgatar_cupom_no_agendamento(%L, ''SW5'')', pg_temp.id('ap6'))), 't:500:95.00');
+SELECT pg_temp.igual('I: SW5 usado 1 após o primeiro resgate',
+  (SELECT used_count::text FROM public.coupons WHERE id = pg_temp.id('sw5')), '1');
+SELECT pg_temp.igual('I: troca por SW30 (R$30) maior vence e embute',
+  pg_temp.api('cliente', format('SELECT concat_ws('':'', ok, discount_cents, price) FROM public.brizu_resgatar_cupom_no_agendamento(%L, ''SW30'')', pg_temp.id('ap6'))), 't:3000:70.00');
+SELECT pg_temp.igual('I: SW5 teve o uso devolvido (volta a 0)',
+  (SELECT used_count::text FROM public.coupons WHERE id = pg_temp.id('sw5')), '0');
+SELECT pg_temp.igual('I: SW30 conta 1 uso',
+  (SELECT used_count::text FROM public.coupons WHERE id = pg_temp.id('sw30')), '1');
+SELECT pg_temp.igual('I: só o resgate de SW30 fica no ap6 (1 linha)',
+  (SELECT count(*)::text FROM public.coupon_redemptions WHERE appointment_id = pg_temp.id('ap6')), '1');
 
 SELECT 'PROVA 3625/3626 OK' AS resultado;
 ROLLBACK;

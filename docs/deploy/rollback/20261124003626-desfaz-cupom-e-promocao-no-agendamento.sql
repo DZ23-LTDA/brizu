@@ -32,19 +32,17 @@ $de$  ) RETURNING id INTO _appointment;
   PERFORM private.brizu_aplicar_promocao(_appointment);$de$,
 $para$  ) RETURNING id INTO _appointment;$para$);
 
--- tira a guarda do fechamento do dz23_redeem_coupon
+-- tira o "vale o maior" do fechamento do dz23_redeem_coupon (volta ao desconto cheio do cupom)
 SELECT pg_temp.trocar('public.dz23_redeem_coupon(uuid, text, integer, uuid, uuid, uuid)',
-$de$  IF _comanda_id IS NOT NULL THEN
-    SELECT r.id INTO v_id
-      FROM public.coupon_redemptions r
-      JOIN public.comandas k ON k.id = _comanda_id AND k.appointment_id = r.appointment_id
-     WHERE r.coupon_id = c.id AND r.appointment_id IS NOT NULL LIMIT 1;
-    IF v_id IS NOT NULL THEN
-      RETURN QUERY SELECT true, 0, 'ja_resgatado_no_agendamento', v_id; RETURN;
-    END IF;
-  END IF;
-
-  v_disc := public.dz23_coupon_discount(c.kind, c.value, _subtotal_cents);$de$,
+$de$  v_disc := greatest(0, public.dz23_coupon_discount(c.kind, c.value, _subtotal_cents)
+            - CASE WHEN _comanda_id IS NULL THEN 0
+                   ELSE coalesce((SELECT a.desconto_cents
+                                    FROM public.comandas k
+                                    JOIN public.appointments a ON a.id = k.appointment_id
+                                   WHERE k.id = _comanda_id), 0) END);
+  IF v_disc = 0 THEN
+    RETURN QUERY SELECT true, 0, 'promocao_maior_ou_igual', NULL::uuid; RETURN;
+  END IF;$de$,
 $para$  v_disc := public.dz23_coupon_discount(c.kind, c.value, _subtotal_cents);$para$);
 
 DROP FUNCTION IF EXISTS public.brizu_resgatar_cupom_no_agendamento(uuid, text);
