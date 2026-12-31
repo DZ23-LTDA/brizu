@@ -47,6 +47,10 @@ CREATE FUNCTION private.brizu_base_liquida_do_item(_item_id uuid) RETURNS intege
   -- a base nunca fica negativa. O serviço vindo do agendamento (incluido_por IS NULL) fica FORA do denominador:
   -- a comissão dele já nasceu na conclusão, sobre appointments.price, e não é reajustada aqui (exceção documentada).
   SELECT CASE
+           -- produto e serviço fora do rateio (incluído pelo agendamento) não absorvem desconto: devolvem o cheio.
+           -- Hoje só serviços da equipe chegam aqui (o WHERE de brizu_criar_comissao_do_item), mas a guarda deixa a
+           -- função correta para qualquer chamador e honra o contrato "produto e item sem comissão não absorvem".
+           WHEN i.kind <> 'service' OR i.incluido_por IS NULL THEN i.total_cents
            WHEN coalesce(c.discount_cents, 0) <= 0 OR bt.base_total <= 0 THEN i.total_cents
            ELSE greatest(0, i.total_cents - round(c.discount_cents::numeric * i.total_cents / bt.base_total)::integer)
          END

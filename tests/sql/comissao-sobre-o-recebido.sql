@@ -77,6 +77,12 @@ SELECT pg_temp.igual('L: base líquida nunca negativa (s4) = 0',
 -- kz: sem desconto -> cheio
 SELECT pg_temp.igual('L: sem desconto devolve o cheio (sz) = 10000',
   (SELECT private.brizu_base_liquida_do_item(pg_temp.id('sz'))::text), '10000');
+-- guarda: produto NÃO absorve desconto, mesmo numa comanda com desconto (k1, produto 5000) -> cheio
+SELECT pg_temp.igual('L: produto não absorve (pr) = 5000',
+  (SELECT private.brizu_base_liquida_do_item(pg_temp.id('pr'))::text), '5000');
+-- guarda: serviço vindo do agendamento (incluido_por NULL) NÃO absorve (k3 tem desconto 2000) -> cheio
+SELECT pg_temp.igual('L: serviço do agendamento não absorve (apsvc) = 10000',
+  (SELECT private.brizu_base_liquida_do_item(pg_temp.id('apsvc'))::text), '10000');
 
 -- F) caminho 2/3: comissões do fechamento sobre o recebido (como dz23_close_comanda chama por dentro)
 SELECT private.brizu_comissoes_da_comanda(pg_temp.id('k1'));
