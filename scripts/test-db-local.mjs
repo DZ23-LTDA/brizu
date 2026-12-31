@@ -394,6 +394,10 @@ const USUARIO = new Map([
   ["tests/sql/venda-de-produto.sql", "supabase_admin"],
   // quem-fez-o-servico-da-comanda: comissão do serviço incluído na comanda, todos os papéis e profissional de fora (20261124003558)
   ["tests/sql/quem-fez-o-servico-da-comanda.sql", "supabase_admin"],
+  // cupom-e-promocao-no-agendamento: RLS da promoção, desconto no agendamento (cliente e staff), não-empilhamento e guarda no fechamento (20261124003625/003626)
+  ["tests/sql/cupom-e-promocao-no-agendamento.sql", "supabase_admin"],
+  // comissao-sobre-o-recebido: base da comissão sobre o valor recebido (rateio do desconto), produto fora e exceção do serviço do agendamento (20261124003627)
+  ["tests/sql/comissao-sobre-o-recebido.sql", "supabase_admin"],
   // formas-da-comanda: várias formas na mesma comanda, corrigir a forma e devolver por forma (20261124003465)
   ["tests/sql/formas-da-comanda.sql", "supabase_admin"],
   // suspenso-nao-fecha-comanda: suspenso e bloqueado não fecham comanda, vencido fecha, e o caixa fecha sempre (20261124003458)

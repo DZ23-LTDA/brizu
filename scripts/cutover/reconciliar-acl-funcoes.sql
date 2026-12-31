@@ -1123,6 +1123,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_reservar_meio(uuid,text,uuid,timestamp wi
 GRANT EXECUTE ON ROUTINE public.brizu_reservar_meio(uuid,text,uuid,timestamp with time zone) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_reservar_renovacao_google(timestamp with time zone,integer,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_reservar_renovacao_google(timestamp with time zone,integer,boolean) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_resgatar_cupom_no_agendamento(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_resgatar_cupom_no_agendamento(uuid,text) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_resgates_da_plataforma() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_resgates_da_plataforma() TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_resgates_para_mim() FROM PUBLIC, anon, authenticated, service_role;

@@ -16,21 +16,33 @@ import {
 
 const lancamento = (
   resto: Partial<ArquivoDoContador["lancamentos"][number]>,
-): ArquivoDoContador["lancamentos"][number] => ({
-  dia: "2026-11-01",
-  tipo: "receita",
-  categoria: null,
-  descricao: null,
-  forma: null,
-  centavos: 100,
-  atendimento: null,
-  comanda: null,
-  ...resto,
-});
+): ArquivoDoContador["lancamentos"][number] => {
+  const l = {
+    dia: "2026-11-01",
+    tipo: "receita" as const,
+    categoria: null,
+    descricao: null,
+    forma: null,
+    centavos: 100,
+    desconto: 0,
+    atendimento: null,
+    comanda: null,
+    ...resto,
+  };
+  // cheio = recebido + desconto, salvo quando o próprio teste informa
+  return { ...l, cheio: resto.cheio ?? l.centavos + l.desconto };
+};
 
 const ARQUIVO: ArquivoDoContador = {
   lancamentos: [
-    lancamento({ centavos: 123456, forma: "pix", categoria: "Serviços", atendimento: "aaaa1111" }),
+    // receita com desconto: recebido 123456, desconto 1544, cheio 125000
+    lancamento({
+      centavos: 123456,
+      desconto: 1544,
+      forma: "pix",
+      categoria: "Serviços",
+      atendimento: "aaaa1111",
+    }),
     lancamento({
       dia: "2026-11-05",
       tipo: "devolucao",
@@ -70,6 +82,7 @@ const ARQUIVO: ArquivoDoContador = {
     devolucoes_centavos: 5000,
     comissoes_centavos: 5050,
     comissoes_pagas_centavos: 12550,
+    descontos_dados_centavos: 1544,
   },
 };
 const NOVEMBRO = { de: "2026-11-01", ate: "2026-11-30" };
@@ -97,6 +110,9 @@ describe("arquivo do contador", () => {
     expect(coluna(linhas, "Saída (R$)")).toBe(ARQUIVO.totais.despesas_centavos);
     expect(coluna(linhas, "Comissão (R$)")).toBe(ARQUIVO.totais.comissoes_centavos);
     expect(coluna(linhas, "Comissão paga (R$)")).toBe(ARQUIVO.totais.comissoes_pagas_centavos);
+    // o valor cheio e o desconto da receita aparecem em colunas próprias, que NÃO entram em nenhum total somado
+    expect(coluna(linhas, "Valor cheio (R$)")).toBe(125000);
+    expect(coluna(linhas, "Desconto (R$)")).toBe(ARQUIVO.totais.descontos_dados_centavos);
   });
 
   it("devolução e contestação aparecem uma vez, com nome próprio", () => {
@@ -123,6 +139,8 @@ describe("arquivo do contador", () => {
       "Forma de pagamento": "PIX",
       "Entrada (R$)": "1234,56",
       "Atendimento ou comanda": "Atendimento aaaa1111",
+      "Valor cheio (R$)": "1250,00",
+      "Desconto (R$)": "15,44",
     });
     expect(comissao).toMatchObject({
       Profissional: "Bia",

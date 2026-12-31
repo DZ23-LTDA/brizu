@@ -18,7 +18,12 @@ const Lancamento = z.object({
   categoria: z.string().nullable(),
   descricao: z.string().nullable(),
   forma: z.string().nullable(),
+  /** o valor RECEBIDO (líquido): é o único que soma nos totais */
   centavos: z.number().int(),
+  /** o valor cheio da venda (= recebido + desconto); igual ao recebido quando não houve desconto (migração 20261124003628) */
+  cheio: z.number().int(),
+  /** o desconto da loja (promoção, cupom ou manual) embutido na venda; 0 fora das receitas */
+  desconto: z.number().int(),
   atendimento: z.string().nullable(),
   comanda: z.string().nullable(),
 });
@@ -60,11 +65,20 @@ const Resposta = z
       comissoes_centavos: z.number().int(),
       /** soma da despesa reconhecida (bruto − devolvido) das comissões pagas no período */
       comissoes_pagas_centavos: z.number().int(),
+      /** informativo: soma dos descontos dados nas receitas do período; não entra em nenhum outro total */
+      descontos_dados_centavos: z.number().int(),
     }),
   })
   .refine(({ lancamentos, comissoes, comissoes_pagas, totais }) => {
     const de = (...tipos: string[]) => soma(lancamentos.filter((l) => tipos.includes(l.tipo)));
     const liquidoPago = comissoes_pagas.reduce((total, c) => total + c.liquido, 0);
+    // cheio = recebido + desconto em TODA linha (desconto 0 fora das receitas); o desconto nunca é negativo
+    const descontoCoerente = lancamentos.every(
+      (l) => l.desconto >= 0 && l.cheio === l.centavos + l.desconto,
+    );
+    const descontosDados = lancamentos
+      .filter((l) => l.tipo === "receita")
+      .reduce((total, l) => total + l.desconto, 0);
     // sanidade de linha, sem travar o arquivo inteiro: a relação exata (líquido = bruto − devolvido) é do
     // servidor (003559 + passo 291 do pós-voo). Uma linha divergente — lançamento editado, devolução lançada
     // depois do pagamento, dado legado — não deve bloquear a exportação do período inteiro; aqui só conferimos
@@ -83,6 +97,8 @@ const Resposta = z
       de("despesa", "devolucao", "contestacao") === totais.despesas_centavos &&
       soma(comissoes) === totais.comissoes_centavos &&
       liquidoPago === totais.comissoes_pagas_centavos &&
+      descontosDados === totais.descontos_dados_centavos &&
+      descontoCoerente &&
       pagasCoerentes
     );
   });
@@ -183,6 +199,8 @@ export function csvDoContador({
         "",
         "",
         "",
+        l.tipo === "receita" ? reais(l.cheio) : "",
+        l.tipo === "receita" && l.desconto > 0 ? reais(l.desconto) : "",
       ],
     })),
     ...comissoes.map((c) => ({
@@ -199,6 +217,8 @@ export function csvDoContador({
         codigo(c.atendimento, null),
         c.profissional ?? "Profissional sem nome",
         c.paga ? (c.paga_em ? `Paga em ${dataPuraBR(c.paga_em)}` : "Paga") : "A pagar",
+        "",
+        "",
         "",
       ],
     })),
@@ -219,6 +239,8 @@ export function csvDoContador({
         c.profissional ?? "Profissional sem nome",
         "Paga",
         reais(c.liquido),
+        "",
+        "",
       ],
     })),
   ];
@@ -238,6 +260,8 @@ export function csvDoContador({
       "Profissional",
       "Situação da comissão",
       "Comissão paga (R$)",
+      "Valor cheio (R$)",
+      "Desconto (R$)",
     ],
     ...linhas.map((l) => l.celulas),
   ]);

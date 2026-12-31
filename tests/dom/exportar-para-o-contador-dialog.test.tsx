@@ -32,6 +32,8 @@ const CHEIO = {
       descricao: null,
       forma: "pix",
       centavos: 10000,
+      cheio: 10000,
+      desconto: 0,
       atendimento: "aaaa1111",
       comanda: null,
     },
@@ -42,6 +44,8 @@ const CHEIO = {
       descricao: null,
       forma: "online",
       centavos: 3000,
+      cheio: 3000,
+      desconto: 0,
       atendimento: "aaaa1111",
       comanda: null,
     },
@@ -65,6 +69,7 @@ const CHEIO = {
     devolucoes_centavos: 3000,
     comissoes_centavos: 4000,
     comissoes_pagas_centavos: 2000,
+    descontos_dados_centavos: 0,
   },
 };
 const VAZIO = {
@@ -77,6 +82,7 @@ const VAZIO = {
     devolucoes_centavos: 0,
     comissoes_centavos: 0,
     comissoes_pagas_centavos: 0,
+    descontos_dados_centavos: 0,
   },
 };
 let exportar: { data: unknown; error: unknown };

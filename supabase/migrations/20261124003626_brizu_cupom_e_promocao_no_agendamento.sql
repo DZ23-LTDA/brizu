@@ -1,0 +1,234 @@
+-- Cupom e promoção valem no AGENDAMENTO ONLINE, não só no fechamento da comanda
+-- (PLANO-BRIZU, cupons e promoções da loja). Corrige a divergência: /admin/cupons promete "agendamento
+-- online", mas o cupom só saía no fechamento.
+-- Desenho (desconto embutido no preço líquido do atendimento, para tudo a jusante herdar o líquido):
+--   - o atendimento ganha preco_cheio_cents (o preço antes do desconto) e desconto_cents (o desconto dado
+--     no agendamento). price passa a ser o LÍQUIDO (cheio - desconto). abrir_comanda já cria o item com
+--     a.price, e a comissão da conclusão (on_appointment_completed) já usa price → ambos ficam sobre o
+--     líquido SEM retro-ajuste;
+--   - PROMOÇÃO: aplica sozinha no agendamento online (private.brizu_aplicar_promocao, chamada no fim de
+--     book_appointment_customer e book_appointment_guest_com_reserva). Não consome nada (promoção não tem
+--     teto de uso);
+--   - CUPOM (código): o cliente dono (ou a equipe) resgata pela RPC brizu_resgatar_cupom_no_agendamento, com
+--     o atendimento ainda não concluído. Não acumula com a promoção: só vale se o cupom bate o desconto
+--     atual. Idempotente por appointment (índice único + trava do cupom);
+--   - o desconto sai SÓ da receita da loja. O Brizu não arca com o que a loja deu.
+-- Guarda no fechamento: um cupom já resgatado no agendamento NÃO é reaplicado no fechamento da comanda do
+-- mesmo atendimento (o item já está líquido): dz23_redeem_coupon devolve 0 sem contar.
+-- O cupom segue valendo no fechamento da comanda (caminho antigo) para a comanda avulsa/walk-in.
+-- Patches por pg_temp.trocar (funções vigentes): dz23_redeem_coupon (schema inicial), book_appointment_customer
+-- e book_appointment_guest_com_reserva (20261124003165).
+-- Desfazer: docs/deploy/rollback/20261124003626-desfaz-cupom-e-promocao-no-agendamento.sql
+-- Prova: tests/sql/cupom-e-promocao-no-agendamento.sql e tests/sql/cupom-agendamento-concorrencia.sh
+BEGIN;
+SET LOCAL lock_timeout = '10s';
+
+-- troca um trecho da definição em vigor. Trecho ausente ou repetido: a migração para
+CREATE OR REPLACE FUNCTION pg_temp.trocar(_funcao regprocedure, _de text, _para text) RETURNS void
+    LANGUAGE plpgsql AS $$
+DECLARE
+  v_def text := pg_get_functiondef(_funcao);
+BEGIN
+  IF (length(v_def) - length(replace(v_def, _de, ''))) <> length(_de) THEN
+    RAISE EXCEPTION 'trecho não encontrado uma única vez em %: %', _funcao, _de;
+  END IF;
+  EXECUTE replace(v_def, _de, _para);
+END;
+$$;
+
+-- 1) o atendimento guarda o preço cheio e o desconto do agendamento. price já é o líquido.
+ALTER TABLE public.appointments
+  ADD COLUMN preco_cheio_cents integer,
+  ADD COLUMN desconto_cents integer NOT NULL DEFAULT 0;
+ALTER TABLE public.appointments
+  ADD CONSTRAINT appointments_desconto_dominio CHECK (
+    (desconto_cents >= 0)
+    AND ((preco_cheio_cents IS NULL AND desconto_cents = 0)
+         OR (preco_cheio_cents IS NOT NULL AND preco_cheio_cents >= 0 AND desconto_cents <= preco_cheio_cents)));
+COMMENT ON COLUMN public.appointments.preco_cheio_cents IS
+  'Preço antes do desconto do agendamento (centavos). Nulo = sem desconto; aí price é o próprio preço.';
+COMMENT ON COLUMN public.appointments.desconto_cents IS
+  'Desconto de cupom/promoção dado no agendamento (centavos). price = cheio - desconto. Sai só da receita da loja.';
+
+-- 2) idempotência do resgate por atendimento (espelha a de comanda). Dois resgates do mesmo cupom no mesmo
+-- atendimento não passam.
+CREATE UNIQUE INDEX IF NOT EXISTS coupon_redemptions_coupon_appointment_key
+  ON public.coupon_redemptions (coupon_id, appointment_id) WHERE appointment_id IS NOT NULL;
+
+-- 3) aplica a promoção da loja a um atendimento ainda não cobrado. Idempotente (só se desconto_cents = 0).
+-- Devolve o desconto aplicado (0 se nenhuma vale). Promoção não consome nada.
+CREATE FUNCTION private.brizu_aplicar_promocao(_appointment_id uuid) RETURNS integer
+    LANGUAGE plpgsql SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+DECLARE
+  a public.appointments%ROWTYPE;
+  v_cheio integer;
+  v_disc integer;
+BEGIN
+  SELECT * INTO a FROM public.appointments WHERE id = _appointment_id FOR UPDATE;
+  IF NOT FOUND THEN RETURN 0; END IF;
+  -- só em atendimento ainda cobrável, com preço, e sem desconto já aplicado
+  IF a.status IN ('completed', 'canceled', 'no_show')
+     OR coalesce(a.desconto_cents, 0) <> 0
+     OR coalesce(a.price, 0) <= 0 THEN
+    RETURN 0;
+  END IF;
+  v_cheio := round(a.price * 100)::integer;
+  v_disc := private.brizu_promocao_aplicavel(a.shop_id, a.service_id, a.starts_at, v_cheio);
+  IF v_disc <= 0 THEN RETURN 0; END IF;
+  UPDATE public.appointments
+     SET preco_cheio_cents = v_cheio,
+         desconto_cents = v_disc,
+         price = round((v_cheio - v_disc)::numeric / 100.0, 2),
+         updated_at = now()
+   WHERE id = _appointment_id;
+  RETURN v_disc;
+END;
+$$;
+COMMENT ON FUNCTION private.brizu_aplicar_promocao(uuid) IS
+  'Aplica a promoção da loja a um atendimento cobrável sem desconto ainda. Embute no preço líquido. Idempotente.';
+REVOKE ALL ON FUNCTION private.brizu_aplicar_promocao(uuid) FROM PUBLIC, anon, authenticated, service_role;
+
+-- 4) prévia do cupom SEM consumir (valida e calcula o desconto). Para a RPC decidir sem gastar o resgate.
+CREATE FUNCTION private.brizu_cupom_desconto_preview(_shop_id uuid, _code text, _subtotal_cents integer)
+    RETURNS TABLE(ok boolean, discount_cents integer, reason text)
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+DECLARE c public.coupons%ROWTYPE;
+BEGIN
+  SELECT * INTO c FROM public.coupons
+   WHERE shop_id = _shop_id AND upper(btrim(code)) = upper(btrim(_code));
+  IF NOT FOUND THEN RETURN QUERY SELECT false, 0, 'nao_encontrado'; RETURN; END IF;
+  IF NOT coalesce(c.active, false) THEN RETURN QUERY SELECT false, 0, 'inativo'; RETURN; END IF;
+  IF c.expires_at IS NOT NULL AND c.expires_at <= now() THEN RETURN QUERY SELECT false, 0, 'expirado'; RETURN; END IF;
+  IF c.max_uses IS NOT NULL AND coalesce(c.used_count, 0) >= c.max_uses THEN
+    RETURN QUERY SELECT false, 0, 'limite_atingido'; RETURN;
+  END IF;
+  RETURN QUERY SELECT true, public.dz23_coupon_discount(c.kind, c.value, greatest(_subtotal_cents, 0)), NULL::text;
+END;
+$$;
+COMMENT ON FUNCTION private.brizu_cupom_desconto_preview(uuid, text, integer) IS
+  'Valida o cupom e calcula o desconto SEM consumir. Para decidir cupom x promoção antes de resgatar.';
+REVOKE ALL ON FUNCTION private.brizu_cupom_desconto_preview(uuid, text, integer) FROM PUBLIC, anon, authenticated, service_role;
+
+-- 5) o cliente dono (ou a equipe) resgata o cupom no agendamento. Consome inline (o redeem de comanda
+-- barraria o cliente no is_shop_member). Não acumula com a promoção: só vale se bate o desconto atual.
+CREATE FUNCTION public.brizu_resgatar_cupom_no_agendamento(_appointment_id uuid, _code text)
+    RETURNS TABLE(ok boolean, discount_cents integer, price numeric, reason text)
+    LANGUAGE plpgsql
+    SECURITY DEFINER
+    SET search_path TO 'pg_catalog'
+    AS $$
+DECLARE
+  a public.appointments%ROWTYPE;
+  c public.coupons%ROWTYPE;
+  v_cheio integer;
+  v_atual integer;
+  v_cupom integer;
+  v_id uuid;
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501'; END IF;
+
+  SELECT * INTO a FROM public.appointments WHERE id = _appointment_id FOR UPDATE;
+  IF NOT FOUND THEN RETURN QUERY SELECT false, 0, NULL::numeric, 'atendimento_nao_encontrado'; RETURN; END IF;
+
+  -- o cliente dono do atendimento, ou a equipe da loja
+  IF NOT (public.is_shop_member(a.shop_id, auth.uid())
+          OR EXISTS (SELECT 1 FROM public.clients cl
+                      WHERE cl.id = a.client_id AND cl.shop_id = a.shop_id
+                        AND (cl.auth_user_id = auth.uid() OR cl.user_id = auth.uid()))) THEN
+    RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
+  END IF;
+
+  IF a.status IN ('completed', 'canceled', 'no_show') THEN
+    RETURN QUERY SELECT false, coalesce(a.desconto_cents, 0), a.price, 'agendamento_nao_ajustavel'; RETURN;
+  END IF;
+  IF coalesce(a.price, 0) <= 0 THEN
+    RETURN QUERY SELECT false, 0, a.price, 'sem_valor'; RETURN;
+  END IF;
+
+  v_cheio := coalesce(a.preco_cheio_cents, round(a.price * 100)::integer);
+  v_atual := coalesce(a.desconto_cents, 0);
+
+  -- trava o cupom: fecha a corrida com o fechamento e com outro resgate
+  SELECT * INTO c FROM public.coupons
+   WHERE shop_id = a.shop_id AND upper(btrim(code)) = upper(btrim(_code))
+   FOR UPDATE;
+  IF NOT FOUND THEN RETURN QUERY SELECT false, 0, a.price, 'nao_encontrado'; RETURN; END IF;
+  IF NOT coalesce(c.active, false) THEN RETURN QUERY SELECT false, 0, a.price, 'inativo'; RETURN; END IF;
+  IF c.expires_at IS NOT NULL AND c.expires_at <= now() THEN
+    RETURN QUERY SELECT false, 0, a.price, 'expirado'; RETURN;
+  END IF;
+
+  -- idempotente por atendimento: já resgatado aqui devolve o mesmo, sem contar de novo
+  SELECT r.id INTO v_id
+    FROM public.coupon_redemptions r
+   WHERE r.coupon_id = c.id AND r.appointment_id = _appointment_id
+   LIMIT 1;
+  IF v_id IS NOT NULL THEN
+    RETURN QUERY SELECT true, coalesce(a.desconto_cents, 0), a.price, 'ja_resgatado_neste_agendamento'; RETURN;
+  END IF;
+
+  IF c.max_uses IS NOT NULL AND coalesce(c.used_count, 0) >= c.max_uses THEN
+    RETURN QUERY SELECT false, 0, a.price, 'limite_atingido'; RETURN;
+  END IF;
+
+  v_cupom := public.dz23_coupon_discount(c.kind, c.value, v_cheio);
+  -- não acumula: só vale a pena se bate o desconto atual (promoção já aplicada)
+  IF v_cupom <= v_atual THEN
+    RETURN QUERY SELECT false, v_atual, a.price, 'desconto_atual_maior'; RETURN;
+  END IF;
+
+  INSERT INTO public.coupon_redemptions
+    (shop_id, coupon_id, comanda_id, appointment_id, client_id, subtotal_cents, discount_cents, redeemed_by)
+  VALUES (a.shop_id, c.id, NULL, _appointment_id, a.client_id, v_cheio, v_cupom, auth.uid());
+  UPDATE public.coupons SET used_count = coalesce(used_count, 0) + 1, updated_at = now() WHERE id = c.id;
+
+  UPDATE public.appointments
+     SET preco_cheio_cents = v_cheio,
+         desconto_cents = v_cupom,
+         price = round((v_cheio - v_cupom)::numeric / 100.0, 2),
+         updated_at = now()
+   WHERE id = _appointment_id;
+
+  RETURN QUERY SELECT true, v_cupom, round((v_cheio - v_cupom)::numeric / 100.0, 2), NULL::text;
+END;
+$$;
+COMMENT ON FUNCTION public.brizu_resgatar_cupom_no_agendamento(uuid, text) IS
+  'Resgata um cupom no agendamento (cliente dono ou equipe). Embute no preço líquido. Não acumula com promoção (vale o maior). Idempotente por atendimento.';
+REVOKE ALL ON FUNCTION public.brizu_resgatar_cupom_no_agendamento(uuid, text) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.brizu_resgatar_cupom_no_agendamento(uuid, text) TO authenticated;
+
+-- 6) guarda no fechamento: cupom já resgatado no agendamento do atendimento desta comanda não reaplica.
+-- O desconto já está no preço líquido do item; devolve 0 sem contar nem gastar o resgate.
+SELECT pg_temp.trocar('public.dz23_redeem_coupon(uuid, text, integer, uuid, uuid, uuid)',
+$de$  v_disc := public.dz23_coupon_discount(c.kind, c.value, _subtotal_cents);$de$,
+$para$  IF _comanda_id IS NOT NULL THEN
+    SELECT r.id INTO v_id
+      FROM public.coupon_redemptions r
+      JOIN public.comandas k ON k.id = _comanda_id AND k.appointment_id = r.appointment_id
+     WHERE r.coupon_id = c.id AND r.appointment_id IS NOT NULL LIMIT 1;
+    IF v_id IS NOT NULL THEN
+      RETURN QUERY SELECT true, 0, 'ja_resgatado_no_agendamento', v_id; RETURN;
+    END IF;
+  END IF;
+
+  v_disc := public.dz23_coupon_discount(c.kind, c.value, _subtotal_cents);$para$);
+
+-- 7) a promoção aplica sozinha no agendamento online (cliente logado e convidado), logo após criar o atendimento
+SELECT pg_temp.trocar('public.book_appointment_customer(uuid, uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text)',
+$de$  ) RETURNING id INTO _appointment;$de$,
+$para$  ) RETURNING id INTO _appointment;
+
+  PERFORM private.brizu_aplicar_promocao(_appointment);$para$);
+
+-- o INSERT do convidado fica no NÚCLEO book_appointment_guest (o _com_reserva é um wrapper que delega a ele)
+SELECT pg_temp.trocar('public.book_appointment_guest(uuid, uuid, uuid, timestamptz, timestamptz, text, text, text, text, text, text, text)',
+$de$  ) RETURNING id INTO _appointment;$de$,
+$para$  ) RETURNING id INTO _appointment;
+
+  PERFORM private.brizu_aplicar_promocao(_appointment);$para$);
+
+COMMIT;

@@ -160,7 +160,7 @@ BEGIN
   -- a comissão paga virou despesa no relatório interno (003555: despesas 67550); o arquivo do
   -- contador a separa (competência em comissões 5050, despesa realizada em comissões pagas 12550), sem somar em dobro
   IF v_livro IS DISTINCT FROM '{"receitas_centavos": 160000, "despesas_centavos": 67550, "devolucoes_centavos": 5000}'::jsonb
-     OR (v_res -> 'totais') - ARRAY['comissoes_centavos', 'comissoes_pagas_centavos'] IS DISTINCT FROM '{"receitas_centavos": 160000, "despesas_centavos": 55000, "devolucoes_centavos": 5000}'::jsonb THEN
+     OR (v_res -> 'totais') - ARRAY['comissoes_centavos', 'comissoes_pagas_centavos', 'descontos_dados_centavos'] IS DISTINCT FROM '{"receitas_centavos": 160000, "despesas_centavos": 55000, "devolucoes_centavos": 5000}'::jsonb THEN
     RAISE EXCEPTION 'o contador devia separar as comissões pagas das despesas: relatorio=% x exportar=%', v_livro, v_res -> 'totais';
   END IF;
   IF pg_temp.soma(v_res, 'lancamentos', ARRAY['receita']) <> 160000
@@ -173,8 +173,10 @@ BEGIN
 
   -- as linhas: o código da venda na devolução, a descrição só na despesa comum, nada de cliente
   SELECT x INTO v_linha FROM jsonb_array_elements(v_res -> 'lancamentos') x WHERE x ->> 'tipo' = 'devolucao';
+  -- cheio/desconto entram em toda linha (003628): na devolução o desconto é 0 e o cheio é o próprio valor
   IF v_linha IS DISTINCT FROM jsonb_build_object('dia', '2026-11-05', 'tipo', 'devolucao', 'categoria', NULL, 'descricao', NULL,
-       'forma', 'online', 'centavos', 3000, 'atendimento', left(v_atend::text, 8), 'comanda', left(v_comanda::text, 8)) THEN
+       'forma', 'online', 'centavos', 3000, 'atendimento', left(v_atend::text, 8), 'comanda', left(v_comanda::text, 8),
+       'cheio', 3000, 'desconto', 0) THEN
     RAISE EXCEPTION 'devolução errada: %', v_linha;
   END IF;
   SELECT x INTO v_linha FROM jsonb_array_elements(v_res -> 'lancamentos') x WHERE x ->> 'tipo' = 'despesa';
@@ -239,6 +241,67 @@ BEGIN
   IF pg_temp.exporta(v_socia, v_loja, '2026-10-31', '2026-10-31') ? 'erro' THEN RAISE EXCEPTION 'o teto da dona segurou a sócia'; END IF;
 
   RAISE NOTICE 'exportar-para-o-contador OK';
+END $$;
+
+-- === 003628: a receita mostra o desconto (cheio/desconto/recebido), sem mudar o recebido nem os totais ===
+DO $$
+DECLARE
+  v_dona3 constant uuid := gen_random_uuid();
+  v_ap_c constant uuid := gen_random_uuid();
+  v_ap_s constant uuid := gen_random_uuid();
+  v_cm3 constant uuid := gen_random_uuid();
+  v_cm4 constant uuid := gen_random_uuid();
+  v_loja3 uuid; v_prof3 uuid; v_serv3 uuid;
+  v_res jsonb; v_l jsonb;
+BEGIN
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dona3, 'prova-3628-' || v_dona3 || '@teste.invalid', now());
+  INSERT INTO public.shops (owner_id, name, slug, ramos, plan_status, trial_ends_at, timezone)
+  VALUES (v_dona3, 'Prova 3628', 'prova-3628-' || replace(v_dona3::text, '-', ''), ARRAY['salao'], 'active', now() + interval '7 days', 'America/Sao_Paulo')
+  RETURNING id INTO v_loja3;
+  INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja3, v_dona3, 'owner');
+  INSERT INTO public.professionals (shop_id, name) VALUES (v_loja3, 'Prof 3628') RETURNING id INTO v_prof3;
+  INSERT INTO public.services (shop_id, name, price, duration_minutes) VALUES (v_loja3, 'Corte', 100, 30) RETURNING id INTO v_serv3;
+  -- agendamentos com desconto: ap_c entra numa comanda (promo embutida no preço); ap_s é concluído direto
+  INSERT INTO public.appointments (id, shop_id, professional_id, service_id, starts_at, ends_at, status, price, preco_cheio_cents, desconto_cents) VALUES
+    (v_ap_c, v_loja3, v_prof3, v_serv3, '2026-11-10 12:00-03', '2026-11-10 12:30-03', 'completed', 90, 10000, 1000),
+    (v_ap_s, v_loja3, v_prof3, v_serv3, '2026-11-11 12:00-03', '2026-11-11 12:30-03', 'completed', 85, 10000, 1500);
+  -- comandas: cm3 desconto manual sem agendamento; cm4 do agendamento ap_c (promo 1000) + desconto 2000
+  INSERT INTO public.comandas (id, shop_id, appointment_id, status, total_cents, discount_cents) VALUES
+    (v_cm3, v_loja3, NULL,   'closed', 8000, 2000),
+    (v_cm4, v_loja3, v_ap_c, 'closed', 7000, 2000);
+  -- uma receita por venda, pelo valor RECEBIDO (líquido)
+  INSERT INTO public.finance_entries (shop_id, kind, amount_cents, entry_date, payment_method, appointment_id, comanda_id) VALUES
+    (v_loja3, 'income', 8000, '2026-11-10', 'pix',  NULL,   v_cm3),
+    (v_loja3, 'income', 7000, '2026-11-10', 'pix',  NULL,   v_cm4),
+    (v_loja3, 'income', 8500, '2026-11-11', 'pix',  v_ap_s, NULL),
+    (v_loja3, 'income', 5000, '2026-11-12', 'cash', NULL,   NULL);
+  SET LOCAL session_replication_role = origin;
+
+  v_res := pg_temp.exporta(v_dona3, v_loja3, '2026-11-01', '2026-11-30');
+  IF v_res ? 'erro' THEN RAISE EXCEPTION '3628: a dona devia exportar: %', v_res; END IF;
+
+  -- comanda com desconto manual (sem agendamento): desconto 2000, cheio 10000, recebido 8000
+  SELECT x INTO v_l FROM jsonb_array_elements(v_res -> 'lancamentos') x WHERE (x ->> 'centavos')::int = 8000 AND x ->> 'tipo' = 'receita';
+  IF (v_l ->> 'desconto')::int <> 2000 OR (v_l ->> 'cheio')::int <> 10000 THEN RAISE EXCEPTION '3628: comanda manual errada: %', v_l; END IF;
+  -- comanda do agendamento: desconto da comanda (2000) + promo do agendamento (1000) = 3000, cheio 10000, recebido 7000
+  SELECT x INTO v_l FROM jsonb_array_elements(v_res -> 'lancamentos') x WHERE (x ->> 'centavos')::int = 7000 AND x ->> 'tipo' = 'receita';
+  IF (v_l ->> 'desconto')::int <> 3000 OR (v_l ->> 'cheio')::int <> 10000 THEN RAISE EXCEPTION '3628: comanda do agendamento errada: %', v_l; END IF;
+  -- atendimento concluído sem comanda: desconto 1500, cheio 10000, recebido 8500
+  SELECT x INTO v_l FROM jsonb_array_elements(v_res -> 'lancamentos') x WHERE (x ->> 'centavos')::int = 8500 AND x ->> 'tipo' = 'receita';
+  IF (v_l ->> 'desconto')::int <> 1500 OR (v_l ->> 'cheio')::int <> 10000 THEN RAISE EXCEPTION '3628: atendimento sem comanda errado: %', v_l; END IF;
+  -- receita manual (sem venda): sem desconto, cheio = o próprio valor
+  SELECT x INTO v_l FROM jsonb_array_elements(v_res -> 'lancamentos') x WHERE (x ->> 'centavos')::int = 5000 AND x ->> 'tipo' = 'receita';
+  IF (v_l ->> 'desconto')::int <> 0 OR (v_l ->> 'cheio')::int <> 5000 THEN RAISE EXCEPTION '3628: receita manual errada: %', v_l; END IF;
+
+  -- o recebido (único valor somado) não muda; descontos_dados é informativo: 2000+3000+1500+0 = 6500
+  IF pg_temp.soma(v_res, 'lancamentos', ARRAY['receita']) <> 28500
+     OR (v_res -> 'totais' ->> 'receitas_centavos')::bigint <> 28500
+     OR (v_res -> 'totais' ->> 'descontos_dados_centavos')::bigint <> 6500 THEN
+    RAISE EXCEPTION '3628: totais do desconto errados: %', v_res -> 'totais';
+  END IF;
+
+  RAISE NOTICE 'contador-mostra-o-desconto OK';
 END $$;
 
 ROLLBACK;
