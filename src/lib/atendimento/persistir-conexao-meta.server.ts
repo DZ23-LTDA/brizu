@@ -65,7 +65,14 @@ export async function persistirConexaoMetaCloud(
 
   let error: { code?: string; message: string } | null;
   if (existing) {
-    const filtro = admin.from("integration_providers").update(campos).eq("id", existing.id);
+    // o `.eq("shop_id", shopId)` é defesa em profundidade: os chamadores leem o
+    // `id` já escopado pela loja, mas o helper é API compartilhada e service role
+    // (sem RLS) — assim um `id` de outra loja nunca sobrescreveria a conexão dela.
+    const filtro = admin
+      .from("integration_providers")
+      .update(campos)
+      .eq("id", existing.id)
+      .eq("shop_id", shopId);
     const resposta = await (
       existing.updated_at === null
         ? filtro.is("updated_at", null)

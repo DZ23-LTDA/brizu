@@ -284,6 +284,17 @@ describe("webhook da Meta entre lojas (app da plataforma)", () => {
     ]);
   });
 
+  it("linha do Cadastro Incorporado (sem segredo por linha) recebe pelo segredo institucional", async () => {
+    // o Embedded Signup grava a linha sem credentials_enc.appSecret; o webhook a
+    // autentica pelo segredo institucional da plataforma, não por segredo da linha
+    g.linhas = [{ ...linha(LOJA_A), credentials_enc: {} }];
+    const r = await assinado(corpo(LOJA_A.pn), INSTITUCIONAL);
+    expect(r.status).toBe(200);
+    expect(g.processar.mock.calls.map((c) => (c[0] as { shop_id: string }).shop_id)).toEqual([
+      "loja-a",
+    ]);
+  });
+
   it("B2: assinado pela plataforma, o número com posse a confirmar não entra; o provado entra", async () => {
     g.linhas = [linha(LOJA_A), { ...linha(LOJA_B), phone_ownership_verified_at: null }];
     const r = await assinado(corpo(LOJA_A.pn, LOJA_B.pn), INSTITUCIONAL);
