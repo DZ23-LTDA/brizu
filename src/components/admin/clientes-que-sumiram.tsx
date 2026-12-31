@@ -63,7 +63,10 @@ export function ClientesQueSumiram({ loja }: { loja: { id: string; name: string;
       const queryKey = ["clientes-sumidos", loja.id];
       // a leitura em andamento traria a pessoa de volta
       await qc.cancelQueries({ queryKey });
-      const antes = qc.getQueryData<InfiniteData<PaginaDeSumidos>>(queryKey);
+      // só o lugar desta pessoa: restaurar a lista inteira traria de volta quem saiu depois
+      const paginas = qc.getQueryData<InfiniteData<PaginaDeSumidos>>(queryKey)?.pages ?? [];
+      const pagina = paginas.findIndex((p) => p?.clientes.some((x) => x.client_id === c.client_id));
+      const posicao = paginas[pagina]?.clientes.findIndex((x) => x.client_id === c.client_id) ?? 0;
       qc.setQueryData<InfiniteData<PaginaDeSumidos>>(
         queryKey,
         (dados) =>
@@ -74,11 +77,36 @@ export function ClientesQueSumiram({ loja }: { loja: { id: string; name: string;
             ),
           },
       );
-      return { antes };
+      return { pagina, posicao };
     },
     onSuccess: (_, c) => toast.success(`${c.nome} não será mais chamado.`),
-    onError: (_erro, _c, contexto) => {
-      if (contexto?.antes) qc.setQueryData(["clientes-sumidos", loja.id], contexto.antes);
+    onError: async (_erro, c, contexto) => {
+      // cancelar uma releitura depois desfaria a devolução: cancela antes de mexer
+      await qc.cancelQueries({ queryKey: ["clientes-sumidos", loja.id] });
+      qc.setQueryData<InfiniteData<PaginaDeSumidos>>(["clientes-sumidos", loja.id], (dados) => {
+        if (!dados || !contexto) return dados;
+        const jaVoltou = dados.pages.some((p) =>
+          p?.clientes.some((x) => x.client_id === c.client_id),
+        );
+        if (jaVoltou) return dados;
+        return {
+          ...dados,
+          pages: dados.pages.map(
+            (p, i) =>
+              p &&
+              (i === contexto.pagina
+                ? {
+                    ...p,
+                    clientes: [
+                      ...p.clientes.slice(0, contexto.posicao),
+                      c,
+                      ...p.clientes.slice(contexto.posicao),
+                    ],
+                  }
+                : p),
+          ),
+        };
+      });
       toast.error("Não foi possível registrar o pedido. Tente de novo.");
     },
     onSettled: () => qc.invalidateQueries({ queryKey: ["clientes-sumidos", loja.id] }),

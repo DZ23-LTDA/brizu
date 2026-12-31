@@ -182,7 +182,7 @@ export function CarrosselDaHome({ children }: { children?: ReactNode }) {
       )}
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-gradient-to-r from-marinho/95 via-marinho/90 to-marinho/30 max-sm:bottom-auto max-sm:top-32 max-sm:h-60 max-sm:bg-gradient-to-b max-sm:from-transparent max-sm:from-50% max-sm:via-marinho/50 max-sm:via-65% max-sm:to-marinho max-sm:to-80%"
+        className="absolute inset-0 -z-10 bg-gradient-to-r from-marinho/95 via-marinho/[0.93] to-marinho/30 max-sm:bottom-auto max-sm:top-32 max-sm:h-60 max-sm:bg-gradient-to-b max-sm:from-transparent max-sm:from-50% max-sm:via-marinho/50 max-sm:via-65% max-sm:to-marinho max-sm:to-80%"
       />
       {/* com o mouse no texto ou na busca, a tela não troca */}
       <div onMouseEnter={() => setSobre(true)} onMouseLeave={() => setSobre(false)}>

@@ -83,11 +83,20 @@ function History() {
   const [erro, setErro] = useState(false);
   const [tentativa, setTentativa] = useState(0);
   const [semNomeDaLoja, setSemNomeDaLoja] = useState(false);
-  const { notas, falhou: faltouUmaParte, tentar } = useMinhasNotas(user?.id);
+  const {
+    notas,
+    falhou: faltouUmaParte,
+    tentar,
+    atualizar: atualizarNotas,
+  } = useMinhasNotas(user?.id);
   const { atualizar, emAndamento, terminar } = useAtualizacaoSilenciosa(() =>
     setTentativa((t) => t + 1),
   );
   const listaDe = useRef<string | null>(null);
+  const atualizarTudo = async () => {
+    const [lista, asNotas] = await Promise.all([atualizar(), atualizarNotas()]);
+    return lista && asNotas;
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -184,7 +193,10 @@ function History() {
   }, [user, tentativa, emAndamento, terminar]);
 
   return (
-    <PuxarParaAtualizar titulo={<h1 className="titulo-tela">Histórico</h1>} aoAtualizar={atualizar}>
+    <PuxarParaAtualizar
+      titulo={<h1 className="titulo-tela">Histórico</h1>}
+      aoAtualizar={atualizarTudo}
+    >
       {loading ? (
         <div className="flex justify-center p-8">
           <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />

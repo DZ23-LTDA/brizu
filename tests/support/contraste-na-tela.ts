@@ -146,36 +146,36 @@ export const CONFERIDOS_NA_TELA: Conferido[] = [
   // home, topo: três fotos sob degradê marinho (carrossel). Cada tela é medida à parte: o e2e
   // pausa o carrossel e escolhe a tela antes de medir
   {
-    camada: "1246fcd563",
+    camada: "14c82379b0",
     id: "home-hero",
     chaves: ["foreground|", "white|"],
     modo: "bloco",
-    medidas: m(4.51, 4.51, 6.12, 6.12),
+    medidas: m(4.91, 4.91, 6.12, 6.12),
     pagina: "/",
     seletor: '[data-conferido="home-hero"]',
   },
   {
-    camada: "1246fcd563",
+    camada: "14c82379b0",
     id: "home-hero",
     tela: 2,
     chaves: ["foreground|", "white|"],
     modo: "bloco",
-    medidas: m(5.18, 5.18, 6.12, 6.12),
+    medidas: m(5.3, 5.3, 6.12, 6.12),
     pagina: "/",
     seletor: '[data-conferido="home-hero"]',
   },
   {
-    camada: "1246fcd563",
+    camada: "14c82379b0",
     id: "home-hero",
     tela: 3,
     chaves: ["foreground|", "white|"],
     modo: "bloco",
-    medidas: m(5.04, 5.04, 6.12, 6.12),
+    medidas: m(5.24, 5.24, 6.12, 6.12),
     pagina: "/",
     seletor: '[data-conferido="home-hero"]',
   },
   {
-    camada: "1246fcd563",
+    camada: "14c82379b0",
     // os atalhos vêm de routes/index.tsx (children do carrossel): a cor cruzada aqui é a do bloco
     chaves: ["white|"],
     modo: "elemento",

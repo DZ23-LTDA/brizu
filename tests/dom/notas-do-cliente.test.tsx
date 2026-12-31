@@ -72,3 +72,50 @@ describe("notas fiscais do cliente", () => {
     expect(container.textContent).toBe("");
   });
 });
+
+describe("reler as notas (puxar para atualizar)", () => {
+  function montar() {
+    let hook!: ReturnType<typeof useMinhasNotas>;
+    function Sonda({ usuario }: { usuario: string }) {
+      hook = useMinhasNotas(usuario);
+      return <p data-testid="quantas">{hook.notas.length}</p>;
+    }
+    const tela = render(<Sonda usuario="u1" />);
+    return { tela, Sonda, ler: () => hook };
+  }
+  const quantas = () => screen.getByTestId("quantas").textContent;
+
+  it("traz a nota nova sem esvaziar a tela, e a falha mantém o que havia", async () => {
+    f.lerMinhasNotas.mockResolvedValueOnce([NOTA]);
+    const { ler } = montar();
+    await waitFor(() => expect(quantas()).toBe("1"));
+
+    let responder!: (n: MinhaNota[] | null) => void;
+    f.lerMinhasNotas.mockReturnValueOnce(new Promise((ok) => (responder = ok)));
+    let fim!: Promise<boolean>;
+    act(() => {
+      fim = ler().atualizar();
+    });
+    expect(quantas()).toBe("1");
+    await act(async () => responder([NOTA, { ...NOTA, id: "n2" }]));
+    expect(await fim).toBe(true);
+    expect(quantas()).toBe("2");
+
+    f.lerMinhasNotas.mockResolvedValueOnce(null);
+    await act(async () => {
+      fim = ler().atualizar();
+    });
+    expect(await fim).toBe(false);
+    expect(quantas()).toBe("2");
+    expect(ler().falhou).toBe(true);
+  });
+
+  it("trocando de conta, a nota da anterior some na hora", async () => {
+    f.lerMinhasNotas.mockResolvedValueOnce([NOTA]);
+    const { tela, Sonda } = montar();
+    await waitFor(() => expect(quantas()).toBe("1"));
+    f.lerMinhasNotas.mockReturnValueOnce(new Promise(() => {}));
+    tela.rerender(<Sonda usuario="u2" />);
+    expect(quantas()).toBe("0");
+  });
+});

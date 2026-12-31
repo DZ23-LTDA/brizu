@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ComponentType, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -214,6 +214,31 @@ describe("F27-5: aba Sumiram", () => {
     falhar(new Error("x"));
     expect(await screen.findByRole("heading", { name: "Pessoa 2" })).toBeTruthy();
     expect(mocks.falha).toHaveBeenCalledWith("Não foi possível registrar o pedido. Tente de novo.");
+  });
+
+  it("duas remoções: a falha da primeira não traz de volta quem saiu depois", async () => {
+    mocks.ler.mockResolvedValueOnce({
+      clientes: [sumido("1"), sumido("2"), sumido("3")],
+      proximo: null,
+    });
+    // a releitura não responde: só a reversão mexe na lista
+    mocks.ler.mockReturnValue(new Promise(() => {}));
+    let falhar!: (e: Error) => void;
+    mocks.sair.mockReturnValueOnce(new Promise((_, rejeitar) => (falhar = rejeitar)));
+    abrirAba();
+    fireEvent.click(await screen.findByRole("button", { name: "Não chamar mais Pessoa 2" }));
+    fireEvent.click(screen.getByRole("button", { name: "Não chamar mais" }));
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Pessoa 2" })).toBeNull());
+    // trocar de aba e voltar libera os botões com a primeira gravação ainda no ar
+    fireEvent.click(screen.getByRole("button", { name: "Todos os clientes" }));
+    fireEvent.click(screen.getByRole("button", { name: "Sumiram" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Não chamar mais Pessoa 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Não chamar mais" }));
+    await waitFor(() => expect(mocks.sucesso).toHaveBeenCalled());
+    await act(async () => falhar(new Error("x")));
+    expect(await screen.findByRole("heading", { name: "Pessoa 2" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Pessoa 1" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Pessoa 3" })).toBeTruthy();
   });
 
   it("não chamar mais: cancelar não grava; falha avisa e a pessoa fica", async () => {
