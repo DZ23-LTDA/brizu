@@ -97,14 +97,32 @@ describe("leitura auxiliar do marketplace", () => {
       destaque_posicao: posicao,
     });
     // os nomes puxam para a ordem contrária: só a posição explica o resultado
-    estado.lojas = [
+    const lojas = [
       loja("comum", "Aaa", false, null),
-      loja("antigo", "Bbb", true, null),
-      loja("segundo", "Ccc", true, 1),
-      loja("primeiro", "Ddd", true, 0),
+      // dois sem posição: MAX_SAFE_INTEGER - MAX_SAFE_INTEGER tem de dar 0 e cair no desempate
+      loja("antigo-b", "Bbc", true, null),
+      loja("antigo-a", "Bbb", true, null),
+      loja("segundo", "Ccc", true, 9),
+      loja("primeiro", "Ddd", true, 8),
     ];
-    const r = (await listMarketplaceShops({ data: {} })) as { shops: { slug: string }[] };
-    expect(r.shops.map((s) => s.slug)).toEqual(["primeiro", "segundo", "antigo", "comum"]);
+    const permutar = <T>(v: T[]): T[][] =>
+      v.length < 2
+        ? [v]
+        : v.flatMap((x, i) =>
+            permutar([...v.slice(0, i), ...v.slice(i + 1)]).map((p) => [x, ...p]),
+          );
+    // a resposta não depende da ordem em que o banco entrega as linhas
+    for (const ordem of permutar(lojas)) {
+      estado.lojas = ordem;
+      const r = (await listMarketplaceShops({ data: {} })) as { shops: { slug: string }[] };
+      expect(r.shops.map((s) => s.slug)).toEqual([
+        "primeiro",
+        "segundo",
+        "antigo-a",
+        "antigo-b",
+        "comum",
+      ]);
+    }
   });
 
   it.each([

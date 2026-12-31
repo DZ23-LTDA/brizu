@@ -336,11 +336,17 @@ $$;
 
 -- Único caminho de uma compra: só o servidor, depois de o pagamento ser confirmado. Com a venda desligada, recusa.
 -- A mesma referência de pagamento repetida (aviso reentregue) devolve o destaque já criado, sem criar outro.
--- REQUISITO ANTES DE LIGAR A VENDA (cobrança online): pagamento confirmado que não ativa (venda desligada, sem vaga,
--- fora da vitrine, já com destaque) hoje não deixa registro, porque a recusa desfaz a transação. Quem integrar o
--- provedor tem de gravar a referência numa fila de conciliação (devolver ou ativar depois) antes de chamar esta rotina.
--- A repetição devolve o mesmo id mesmo que o destaque já tenha acabado (o pagamento já foi usado): quem integrar não
--- pode ler isso como "está no ar".
+-- COBRANÇA ONLINE TRAVADA. Pagamento confirmado que não ativa (sem vaga, venda desligada, fora da vitrine, já com
+-- destaque) não deixaria registro, porque a recusa desfaz a transação. Enquanto não existir a fila de conciliação, a
+-- trava abaixo responde "não" e nenhuma compra é aceita. Cobrança online e conciliação entram JUNTAS, na frente
+-- "ligar a venda": a migração que criar a fila troca esta função. A concessão manual e o rodízio não passam por aqui.
+-- A repetição de um pagamento devolve o mesmo id mesmo que o destaque já tenha acabado: não é "está no ar".
+CREATE FUNCTION private.brizu_destaque_conciliacao_pronta() RETURNS boolean
+LANGUAGE sql STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$ SELECT false $$;
+REVOKE ALL ON FUNCTION private.brizu_destaque_conciliacao_pronta() FROM PUBLIC, anon, authenticated, service_role;
+
 CREATE FUNCTION public.brizu_destaque_ativar_compra(_shop_id uuid, _ramo text, _dias integer, _referencia text)
 RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER
@@ -352,6 +358,10 @@ DECLARE
   v_ligada boolean;
   v_antigo private.brizu_destaques%ROWTYPE;
 BEGIN
+  IF NOT private.brizu_destaque_conciliacao_pronta() THEN
+    RAISE EXCEPTION USING MESSAGE = 'cobranca_online_sem_conciliacao',
+      HINT = 'A cobrança online do destaque só entra junto com a fila de conciliação de pagamentos.';
+  END IF;
   IF length(v_ref) NOT BETWEEN 8 AND 200 THEN
     RAISE EXCEPTION USING MESSAGE = 'referencia_invalida';
   END IF;

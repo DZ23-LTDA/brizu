@@ -112,6 +112,7 @@ DROP FUNCTION public.brizu_destaque_painel();
 DROP FUNCTION public.brizu_destaque_configurar(boolean, integer, integer, integer, integer, integer);
 DROP FUNCTION public.brizu_destaque_encerrar(uuid, text);
 DROP FUNCTION public.brizu_destaque_ativar_compra(uuid, text, integer, text);
+DROP FUNCTION private.brizu_destaque_conciliacao_pronta();
 DROP FUNCTION public.brizu_destaque_conceder(uuid, text, integer);
 DROP FUNCTION private.brizu_destaque_criar(uuid, text, integer, text, text, integer, uuid);
 DROP FUNCTION public.brizu_destaques_no_ar();

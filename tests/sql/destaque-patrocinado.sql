@@ -112,12 +112,12 @@ BEGIN
   -- venda desligada: a compra é recusada, nada é gravado, nenhum preço vai para a tela
   PERFORM pg_temp.recusa(format(
     'SELECT public.brizu_destaque_ativar_compra(%L, %L, 7, %L)', v_loja, 'barbearia', 'pagamento-prova-1'),
-    'venda_desligada');
-  -- o único papel que executa a compra também é recusado com a venda desligada
+    'cobranca_online_sem_conciliacao');
+  -- o único papel que executa a compra também é recusado
   SET LOCAL ROLE service_role;
   PERFORM pg_temp.recusa(format(
     'SELECT public.brizu_destaque_ativar_compra(%L, %L, 30, %L)', v_loja, 'barbearia', 'pagamento-do-servidor-1'),
-    'venda_desligada');
+    'cobranca_online_sem_conciliacao');
   RESET ROLE;
   IF EXISTS (SELECT 1 FROM private.brizu_destaques) OR EXISTS (SELECT 1 FROM public.shops
        WHERE id = v_loja AND (marketplace_premium OR marketplace_premium_until IS NOT NULL)) THEN
@@ -346,6 +346,25 @@ BEGIN
   PERFORM pg_temp.recusa('SELECT public.brizu_destaque_configurar(true, 3, 9, 100, NULL, 300)', 'sem_preco');
   PERFORM pg_temp.recusa('SELECT public.brizu_destaque_configurar(false, 3, 2, NULL, NULL, NULL)', 'vagas_invalidas');
   PERFORM pg_temp.recusa('SELECT public.brizu_destaque_configurar(false, 3, 9, 0, NULL, NULL)', 'preco_invalido');
+  PERFORM public.brizu_destaque_configurar(true, 3, 9, 111, 222, 333);
+  PERFORM pg_temp.voltar();
+  -- venda ligada e com preço: a cobrança online continua travada e nada é gravado
+  SET LOCAL ROLE service_role;
+  PERFORM pg_temp.recusa(format('SELECT public.brizu_destaque_ativar_compra(%L, %L, 15, %L)', v_loja, 'barbearia', 'pagamento-travado-1'),
+    'cobranca_online_sem_conciliacao');
+  RESET ROLE;
+  IF EXISTS (SELECT 1 FROM private.brizu_destaques WHERE origem = 'compra') THEN
+    RAISE EXCEPTION 'a trava deixou passar uma compra';
+  END IF;
+  -- só nesta transação (desfeita no fim): com a trava aberta, o que a frente "ligar a venda" vai usar
+  CREATE OR REPLACE FUNCTION private.brizu_destaque_conciliacao_pronta() RETURNS boolean
+    LANGUAGE sql STABLE AS 'SELECT true';
+  PERFORM pg_temp.como(v_super);
+  PERFORM public.brizu_destaque_configurar(false, 3, 9, 111, 222, 333);
+  PERFORM pg_temp.voltar();
+  PERFORM pg_temp.recusa(format('SELECT public.brizu_destaque_ativar_compra(%L, %L, 15, %L)', v_loja, 'barbearia', 'pagamento-travado-2'),
+    'venda_desligada');
+  PERFORM pg_temp.como(v_super);
   PERFORM public.brizu_destaque_configurar(true, 3, 9, 111, 222, 333);
   PERFORM pg_temp.voltar();
   PERFORM pg_temp.recusa(format('SELECT public.brizu_destaque_ativar_compra(%L, %L, 15, %L)', v_loja, 'barbearia', 'curta'), 'referencia_invalida');
