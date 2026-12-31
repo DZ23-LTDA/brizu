@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { EvolutionConnector } from "@/components/admin/EvolutionConnector";
+import { MetaOficialConnector } from "@/components/admin/MetaOficialConnector";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -379,6 +380,11 @@ function WhatsAppDashboard() {
               </div>
             </CardHeader>
             <CardContent className="pt-6">
+              {/* atalho de 1 clique (Cadastro Incorporado); some sozinho se o app
+                  da plataforma não estiver configurado nesta instalação */}
+              <div className="mb-6 max-w-2xl">
+                <MetaOficialConnector shopId={shopId} canManage={canManage} />
+              </div>
               {posseAConfirmar && (
                 <div
                   role="alert"

@@ -241,14 +241,8 @@ export const updateMetaCredentials = createServerFn({ method: "POST" })
     const wabaId = (data.wabaId?.trim() || jsonString(existing?.config, "waba_id") || "").trim();
 
     // B2: o número só é gravado depois de a Meta confirmar, com o token desta loja, que ele está no WABA
-    const {
-      provarPosseDoNumeroMeta,
-      PosseDoNumeroNaoProvada,
-      ehNumeroDeOutraLoja,
-      ehLinhaDaLojaJaCriada,
-      ondeEstaONumeroRepetido,
-      textoDoNumeroRepetido,
-    } = await import("@/lib/atendimento/posse-do-numero-meta.server");
+    const { provarPosseDoNumeroMeta, PosseDoNumeroNaoProvada } =
+      await import("@/lib/atendimento/posse-do-numero-meta.server");
     const prova = await provarPosseDoNumeroMeta({ phoneNumberId, wabaId, accessToken });
     // regra (a): salvar recusado não mexe na linha; o que falhou foi o que a dona digitou agora, e a
     // prova do trio que está salvo continua de pé (regras em posse-do-numero-meta.server.ts)
@@ -285,47 +279,15 @@ export const updateMetaCredentials = createServerFn({ method: "POST" })
       phone_ownership_waba_id: prova.wabaId,
       phone_ownership_verified_by: context.userId,
     };
-    // a gravação só vale se a linha não mudou enquanto a Meta respondia (updated_at, renovado pelo
-    // gatilho trg_integ_prov_updated): um salvar lento não desfaz uma remoção nem cobre outra aba
-    let error: { code?: string; message: string } | null;
-    if (existing) {
-      const filtro = supabaseAdmin
-        .from("integration_providers")
-        .update(campos)
-        .eq("id", existing.id);
-      const resposta = await (
-        existing.updated_at === null
-          ? filtro.is("updated_at", null)
-          : filtro.eq("updated_at", existing.updated_at)
-      ).select("id");
-      error = resposta.error;
-      if (!error && (resposta.data ?? []).length === 0) {
-        throw new Error(
-          "A conexão com a Meta mudou enquanto a conferência rodava. Nada foi gravado: tente de novo.",
-        );
-      }
-    } else {
-      ({ error } = await supabaseAdmin
-        .from("integration_providers")
-        .insert({ shop_id: data.shopId, provider: "cloud_api", kind: "whatsapp", ...campos }));
-    }
-
-    const tenteDeNovo =
-      "A conexão com a Meta mudou enquanto a conferência rodava. Nada foi gravado: tente de novo.";
-    // número repetido: relê as linhas desta loja e diz onde ele está (duplo clique, outra conexão
-    // desta loja, outra empresa, ou não deu para conferir), sem mostrar nada de outra loja
-    if (ehNumeroDeOutraLoja(error)) {
-      const onde = await ondeEstaONumeroRepetido(
-        supabaseAdmin,
-        data.shopId,
-        phoneNumberId,
-        existing?.id ?? null,
-      );
-      throw new Error(textoDoNumeroRepetido(onde, tenteDeNovo));
-    }
-    // outra aba criou a linha da Meta desta loja enquanto a Meta respondia
-    if (ehLinhaDaLojaJaCriada(error)) throw new Error(tenteDeNovo);
-    if (error) throw error;
-
-    return { ok: true };
+    // gravação compartilhada com o Cadastro Incorporado: trava otimista em
+    // updated_at (um salvar lento não desfaz remoção nem cobre outra aba) e
+    // colisão de número traduzida para a tela sem vazar outra loja
+    const { persistirConexaoMetaCloud } =
+      await import("@/lib/atendimento/persistir-conexao-meta.server");
+    return persistirConexaoMetaCloud(supabaseAdmin, {
+      shopId: data.shopId,
+      phoneNumberId,
+      existing: existing ? { id: existing.id, updated_at: existing.updated_at } : null,
+      campos,
+    });
   });

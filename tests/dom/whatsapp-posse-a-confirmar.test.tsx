@@ -30,6 +30,7 @@ vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: { id: LOJA }, loading: false }),
 }));
 vi.mock("@/components/admin/EvolutionConnector", () => ({ EvolutionConnector: () => null }));
+vi.mock("@/components/admin/MetaOficialConnector", () => ({ MetaOficialConnector: () => null }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 import { Route } from "../../src/routes/_authenticated/admin/whatsapp";

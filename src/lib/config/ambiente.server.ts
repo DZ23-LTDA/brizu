@@ -94,6 +94,13 @@ export const ESQUEMA = {
   EVOLUTION_WEBHOOK_BASE_URL: r("whatsapp", url),
   META_APP_SECRET: r("whatsapp"),
   META_VERIFY_TOKEN: r("whatsapp"),
+  // Cadastro Incorporado (Embedded Signup): app único da plataforma
+  META_APP_ID: r("whatsapp"),
+  META_CONFIG_ID: r("whatsapp"),
+  META_GRAPH_VERSION: r(
+    "whatsapp",
+    z.string().regex(/^v\d+\.\d+$/, "use vMAJOR.MINOR, ex.: v21.0"),
+  ),
   OTP_WA_INSTANCE: r(
     "whatsapp",
     texto.refine(

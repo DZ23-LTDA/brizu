@@ -27,6 +27,7 @@ describe("as ações sensíveis pedem a confirmação", () => {
   it.each([
     ["src/lib/atendimento/whatsapp-hub.functions.ts", "switchWhatsAppProvider"],
     ["src/lib/atendimento/whatsapp-hub.functions.ts", "updateMetaCredentials"],
+    ["src/lib/atendimento/embedded-signup.functions.ts", "finalizarMetaEmbeddedSignup"],
     ["src/lib/atendimento/evolution.functions.ts", "evolutionConnect"],
     ["src/lib/loja/shop-access.functions.ts", "inviteShopMember"],
     ["src/lib/loja/acesso-do-profissional.functions.ts", "convidarProfissional"],
