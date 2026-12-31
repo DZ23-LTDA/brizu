@@ -7,11 +7,13 @@
  * - finalizarMetaEmbeddedSignup (POST): recebe o `code` de uso único e o
  *   phone_number_id / waba_id que a Meta devolveu ao navegador, troca o code pelo
  *   token do negócio no SERVIDOR, prova a posse do número (reusando
- *   provarPosseDoNumeroMeta), inscreve o app nos webhooks da WABA e só então grava
- *   a conexão pelo mesmo helper do caminho manual. A gravação vem por último
- *   (dos passos da coexistência) para que uma reconexão cuja inscrição falhe não
- *   derrube a conexão que já funcionava. Coexistência é o padrão (não registra o
- *   número); o token nunca volta ao navegador nem entra em log.
+ *   provarPosseDoNumeroMeta), inscreve o app nos webhooks da WABA, registra o
+ *   número quando for Cloud API puro, e só então grava a conexão pelo mesmo
+ *   helper do caminho manual. A gravação é o PASSO FINAL — a linha ativa só é
+ *   sobrescrita quando todos os efeitos externos já deram certo, então uma
+ *   reconexão cujo passo externo falhe não derruba a conexão que já funcionava.
+ *   Coexistência é o padrão (não registra o número); o token nunca volta ao
+ *   navegador nem entra em log.
  *
  * Só o dono da loja conecta (is_shop_primary_owner), como no caminho manual.
  */
@@ -78,7 +80,9 @@ export const finalizarMetaEmbeddedSignup = createServerFn({ method: "POST" })
       _user_id: context.userId,
     });
     if (ownerErr || isOwner !== true) {
-      throw new Error("Somente o dono da empresa pode conectar o WhatsApp oficial.");
+      // prefixo "forbidden" é o contrato que o cliente reconhece e traduz para a
+      // tela (mesmo padrão de updateMetaCredentials/switchWhatsAppProvider)
+      throw new Error("forbidden: only shop owners can connect WhatsApp");
     }
     const { exigirPlanoEmDia } = await import("@/lib/loja/plano-em-dia.server");
     await exigirPlanoEmDia(data.shopId);
@@ -117,14 +121,32 @@ export const finalizarMetaEmbeddedSignup = createServerFn({ method: "POST" })
     const inscricao = await inscreverAppNoWaba(config, data.wabaId, businessToken);
     if (!inscricao.ok) throw new FalhaNoCadastroIncorporado(inscricao.motivo);
 
-    // 4. grava a conexão por último (dos passos do caminho de coexistência): a
-    // colisão de número (23505) e a corrida de concorrência param aqui, com o
-    // update atômico, sem tocar na linha anterior em caso de falha. SEM
-    // verify_token nem appSecret por linha (o webhook da plataforma assina com o
-    // META_APP_SECRET institucional): a linha fica no modelo de app único. O
-    // único resíduo — app inscrito numa WABA da própria dona sem linha, se a
-    // gravação falhar por colisão — é inofensivo (o webhook descarta o que não
-    // tem linha única) e reconectar regrava.
+    // 4. register SÓ no Cloud API puro (migra o número do aparelho); coexistência
+    // (padrão) pula e mantém o WhatsApp Business do celular. Vem ANTES da
+    // gravação: a linha só é gravada/sobrescrita quando TODOS os efeitos externos
+    // (subscribed_apps e register) já deram certo.
+    const coexistencia = data.registrarNumero !== true;
+    if (!coexistencia) {
+      if (!data.pin) throw new FalhaNoCadastroIncorporado("registro_falhou");
+      const registro = await registrarNumeroCloud(
+        config,
+        data.phoneNumberId,
+        businessToken,
+        data.pin,
+      );
+      if (!registro.ok) throw new FalhaNoCadastroIncorporado(registro.motivo);
+    }
+
+    // 5. grava a conexão por ÚLTIMO, depois de subscribed_apps e register: a
+    // gravação é o commit final, então a linha ativa só é sobrescrita quando
+    // todos os efeitos externos já tiveram sucesso — uma reconexão cujo passo
+    // externo falhe não derruba a conexão que já funcionava (a gravação nem
+    // roda). A colisão de número (23505) e a corrida de concorrência param aqui,
+    // com o update atômico. SEM verify_token nem appSecret por linha (o webhook
+    // da plataforma assina com o META_APP_SECRET institucional): a linha fica no
+    // modelo de app único. O único resíduo — app inscrito numa WABA da própria
+    // dona sem linha, se a gravação falhar por colisão — é inofensivo (o webhook
+    // descarta o que não tem linha única) e reconectar regrava.
     const { encryptSecret } = await import("@/lib/infra/secrets.server");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: existing, error: erroLeitura } = await supabaseAdmin
@@ -159,20 +181,6 @@ export const finalizarMetaEmbeddedSignup = createServerFn({ method: "POST" })
       existing: existing ?? null,
       campos,
     });
-
-    // 5. register SÓ no Cloud API puro, por último (migra o número do aparelho);
-    // coexistência (padrão) pula e mantém o WhatsApp Business do celular.
-    const coexistencia = data.registrarNumero !== true;
-    if (!coexistencia) {
-      if (!data.pin) throw new FalhaNoCadastroIncorporado("registro_falhou");
-      const registro = await registrarNumeroCloud(
-        config,
-        data.phoneNumberId,
-        businessToken,
-        data.pin,
-      );
-      if (!registro.ok) throw new FalhaNoCadastroIncorporado(registro.motivo);
-    }
 
     return { ok: true as const, coexistencia };
   });
