@@ -4084,12 +4084,13 @@ select case when equipe and not anonimo and existe and not corpo and usa_corpo
 -- 620) TRAVA: sangria e suprimento não lançam em dobro (20261124003620). Certo = "ok".
 select case when equipe and not anonimo and not antiga and unica
             then 'ok: a sangria repetida não lança em dobro'
-            else ('BLOQUEADOR caixa: equipe=' || equipe || ' anonimo=' || anonimo || ' funcao_antiga=' || antiga
+            else ('BLOQUEADOR caixa: equipe=' || equipe || ' anonimo_ou_servidor=' || anonimo || ' funcao_antiga=' || antiga
                   || ' chave_unica=' || unica)::int::text end as resultado
   from (
     select coalesce(has_function_privilege('authenticated', to_regprocedure('public.brizu_movimentar_caixa(uuid,text,integer,text,uuid)'),
                     'EXECUTE'), false) as equipe,
-           coalesce(has_function_privilege('anon', to_regprocedure('public.brizu_movimentar_caixa(uuid,text,integer,text,uuid)'), 'EXECUTE'),
+           coalesce(has_function_privilege('anon', to_regprocedure('public.brizu_movimentar_caixa(uuid,text,integer,text,uuid)'), 'EXECUTE')
+                    or has_function_privilege('service_role', to_regprocedure('public.brizu_movimentar_caixa(uuid,text,integer,text,uuid)'), 'EXECUTE'),
                     false) as anonimo,
            to_regprocedure('public.brizu_movimentar_caixa(uuid,text,integer,text)') is not null as antiga,
            exists (select 1 from pg_index i
@@ -4104,9 +4105,14 @@ select case when equipe and not outros and regras then 'ok: a campanha mostra qu
   from (
     select coalesce(has_function_privilege('authenticated', f, 'EXECUTE'), false) as equipe,
            coalesce(has_function_privilege('anon', f, 'EXECUTE') or has_function_privilege('service_role', f, 'EXECUTE'), false) as outros,
-           -- só a gestão, e o mesmo corte do envio: consentimento e número que recebe
+           -- só a gestão, e todas as regras do envio: telefone, consentimento, corte de 5000, número que recebe e pausa entre envios
            coalesce(pg_get_functiondef(f) like '%is_shop_manager(_shop_id, auth.uid())%'
                     and pg_get_functiondef(f) like '%dz23_has_active_marketing_consent(%'
+                    and pg_get_functiondef(f) like '%client.shop_id = _shop_id%'
+                    and pg_get_functiondef(f) like '%btrim(client.phone) <> ''''%'
+                    and pg_get_functiondef(f) like '%LIMIT 5000%'
+                    and pg_get_functiondef(f) like '%brizu_fone_nacional_valido(%'
+                    and pg_get_functiondef(f) like '%brizu_divulgacao_recente(%'
                     and pg_get_functiondef(f) like '%brizu_numero_recebe(%', false) as regras
       from (select to_regprocedure('public.brizu_campanha_publico(uuid)') as f) alvo
   ) passo630;
