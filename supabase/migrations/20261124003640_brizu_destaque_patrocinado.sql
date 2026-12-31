@@ -326,14 +326,22 @@ BEGIN
   IF length(v_motivo) NOT BETWEEN 10 AND 500 THEN
     RAISE EXCEPTION USING MESSAGE = 'motivo_invalido';
   END IF;
+  -- mesma ordem de travas da concessão: primeiro a loja, depois o destaque
+  SELECT s.id INTO v_loja FROM public.shops s
+   WHERE s.id = (SELECT d.shop_id FROM private.brizu_destaques d WHERE d.id = _destaque_id)
+     FOR UPDATE;
   UPDATE private.brizu_destaques d
      SET encerrado_em = now(), encerrado_por = v_ator, motivo_encerramento = v_motivo
-   WHERE d.id = _destaque_id AND d.encerrado_em IS NULL AND d.fim > now()
-  RETURNING d.shop_id INTO v_loja;
+   WHERE d.id = _destaque_id AND d.encerrado_em IS NULL AND d.fim > now();
   IF NOT FOUND THEN
     RAISE EXCEPTION USING MESSAGE = 'destaque_indisponivel';
   END IF;
-  UPDATE public.shops SET marketplace_premium = false, marketplace_premium_until = NULL WHERE id = v_loja;
+  -- o registro da loja sai do que continua correndo, nunca apagado às cegas
+  UPDATE public.shops s
+     SET (marketplace_premium, marketplace_premium_until) =
+         (SELECT count(*) > 0, max(d.fim) FROM private.brizu_destaques d
+           WHERE d.shop_id = s.id AND d.encerrado_em IS NULL AND d.fim > now())
+   WHERE s.id = v_loja;
   INSERT INTO public.platform_audit_log (action, actor_id, metadata)
   VALUES ('destaque.encerrar', v_ator, jsonb_build_object('destaque_id', _destaque_id, 'shop_id', v_loja));
 END;

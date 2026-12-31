@@ -278,6 +278,36 @@ describe("painel da plataforma", () => {
     await waitFor(() => expect(toast.success).toHaveBeenCalled());
   });
 
+  it("cidade mudou entre a busca e a concessão: não concede e pede para conferir", async () => {
+    let cidade = "Manaus";
+    rpc.mockImplementation(async (nome: string) => {
+      if (nome === "brizu_destaque_painel") return { data: painel, error: null };
+      return {
+        data: {
+          shop_id: "s9",
+          nome: "Salão Nove",
+          ramos: ["salao"],
+          cidade,
+          uf: "AM",
+          assumido: true,
+          na_vitrine: true,
+        },
+        error: null,
+      };
+    });
+    render(<Painel />);
+    fireEvent.change(await screen.findByLabelText(/Link do estabelecimento/), {
+      target: { value: "salao-nove" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Buscar" }));
+    const conceder = await screen.findByRole("button", { name: "Conceder destaque" });
+    cidade = "Itacoatiara";
+    fireEvent.click(conceder);
+    await screen.findByText(/Itacoatiara/);
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("mudou desde a busca"));
+    expect(rpc).not.toHaveBeenCalledWith("brizu_destaque_conceder", expect.anything());
+  });
+
   it("a recusa do banco vira frase, nunca o código", async () => {
     rpc.mockImplementation(async (nome: string) =>
       nome === "brizu_destaque_painel"
