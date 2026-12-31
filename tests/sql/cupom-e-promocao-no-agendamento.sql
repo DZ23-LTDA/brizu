@@ -41,8 +41,8 @@ END $f$;
 
 INSERT INTO ids (nome) VALUES ('dona'), ('gerente'), ('recepcao'), ('ana'), ('cliente'), ('estranho'), ('dona2'),
   ('loja'), ('loja2'), ('p:ana'), ('c'), ('corte'), ('barba'),
-  ('promo'), ('ap1'), ('ap2'), ('ap3'), ('ap4'), ('ap5'), ('ap6'),
-  ('cup20'), ('fix5'), ('inativo'), ('exp'), ('lim'), ('fix20'), ('sw5'), ('sw30');
+  ('promo'), ('ap1'), ('ap2'), ('ap3'), ('ap4'), ('ap5'), ('ap6'), ('ap7'),
+  ('cup20'), ('fix5'), ('inativo'), ('exp'), ('lim'), ('fix20'), ('sw5'), ('sw30'), ('pct20');
 
 DO $$
 DECLARE v_dow integer;
@@ -71,7 +71,8 @@ BEGIN
          -- ap4/ap5 (corte, com promoção) para o "vale o maior" no fechamento; ap6 (corte) para a troca de cupom
          (pg_temp.id('ap4'), pg_temp.id('loja'), pg_temp.id('p:ana'), pg_temp.id('c'), pg_temp.id('corte'), now() + interval '4 day', now() + interval '4 day' + interval '30 min', 'pending', 100),
          (pg_temp.id('ap5'), pg_temp.id('loja'), pg_temp.id('p:ana'), pg_temp.id('c'), pg_temp.id('corte'), now() + interval '5 day', now() + interval '5 day' + interval '30 min', 'pending', 100),
-         (pg_temp.id('ap6'), pg_temp.id('loja'), pg_temp.id('p:ana'), pg_temp.id('c'), pg_temp.id('corte'), now() + interval '6 day', now() + interval '6 day' + interval '30 min', 'pending', 100);
+         (pg_temp.id('ap6'), pg_temp.id('loja'), pg_temp.id('p:ana'), pg_temp.id('c'), pg_temp.id('corte'), now() + interval '6 day', now() + interval '6 day' + interval '30 min', 'pending', 100),
+         (pg_temp.id('ap7'), pg_temp.id('loja'), pg_temp.id('p:ana'), pg_temp.id('c'), pg_temp.id('corte'), now() + interval '7 day', now() + interval '7 day' + interval '30 min', 'pending', 100);
   SET LOCAL session_replication_role = origin;
   -- promoção: 10% no corte, todos os dias, janela aberta
   INSERT INTO public.shop_promotions (id, shop_id, name, kind, value, service_ids, weekdays, active)
@@ -86,7 +87,8 @@ BEGIN
     -- cupons fixos para o fechamento "vale o maior" e a troca de cupom
     (pg_temp.id('fix20'), pg_temp.id('loja'), 'FIX20', 'fixed', 20, NULL, 0, NULL, true),
     (pg_temp.id('sw5'),   pg_temp.id('loja'), 'SW5',   'fixed',  5, NULL, 0, NULL, true),
-    (pg_temp.id('sw30'),  pg_temp.id('loja'), 'SW30',  'fixed', 30, NULL, 0, NULL, true);
+    (pg_temp.id('sw30'),  pg_temp.id('loja'), 'SW30',  'fixed', 30, NULL, 0, NULL, true),
+    (pg_temp.id('pct20'), pg_temp.id('loja'), 'PCT20', 'percent', 20, NULL, 0, NULL, true);
 END $$;
 
 -- P) RLS de shop_promotions
@@ -201,6 +203,14 @@ SELECT pg_temp.igual('H: SW5 (R$5) < promo R$10 não desconta mais (0, total 900
   pg_temp.api('recepcao', format($q$SELECT coalesce(coupon_error, '') || ':' || discount_cents || ':' || total_cents FROM public.dz23_close_comanda(%L, (SELECT id FROM public.comandas WHERE appointment_id = %L), 'pix', 0, 'SW5')$q$, pg_temp.id('loja'), pg_temp.id('ap5'))), ':0:9000');
 SELECT pg_temp.igual('H: SW5 não foi gasto (used 0)',
   (SELECT used_count::text FROM public.coupons WHERE id = pg_temp.id('sw5')), '0');
+-- ap7: cupom PERCENTUAL sobre promoção. O cupom vale sobre o CHEIO (20% de 10000 = 2000), não sobre o líquido
+-- (20% de 9000 = 1800): excedente 2000-1000 = 1000 → total 8000 (R$20 off), nunca 8200 (o bug de calcular no líquido).
+SELECT pg_temp.igual('H: promoção embute 1000 no ap7',
+  (SELECT private.brizu_aplicar_promocao(pg_temp.id('ap7'))::text), '1000');
+SELECT pg_temp.igual('H: abre comanda do ap7',
+  pg_temp.api('recepcao', format('SELECT ok::text FROM public.brizu_abrir_comanda_do_atendimento(%L, %L)', pg_temp.id('loja'), pg_temp.id('ap7'))), 'true');
+SELECT pg_temp.igual('H: PCT20 (20% sobre o CHEIO) rende R$20 → total 8000, não 8200',
+  pg_temp.api('recepcao', format($q$SELECT coalesce(coupon_error, '') || ':' || discount_cents || ':' || total_cents FROM public.dz23_close_comanda(%L, (SELECT id FROM public.comandas WHERE appointment_id = %L), 'pix', 0, 'PCT20')$q$, pg_temp.id('loja'), pg_temp.id('ap7'))), ':1000:8000');
 
 -- I) trocar cupom no agendamento por um melhor devolve o uso do descartado (não queima dois).
 -- ap6 (sem promoção): resgata SW5 (R$5) → preço 95, SW5 usado 1. Depois SW30 (R$30 > R$5) → SW5 volta a 0, SW30 1, preço 70.

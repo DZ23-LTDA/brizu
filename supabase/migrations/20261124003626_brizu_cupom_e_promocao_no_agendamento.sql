@@ -217,14 +217,26 @@ GRANT EXECUTE ON FUNCTION public.brizu_resgatar_cupom_no_agendamento(uuid, text)
 -- igual ao embutido não desconta mais nada NEM é gasto — o cliente recebe o MAIOR desconto, nunca a soma.
 -- Comanda avulsa/sem atendimento: embutido 0, o cupom aplica normal. (Para comanda com vários itens, a guarda usa
 -- o desconto do atendimento daquela comanda; o caso comum é a comanda ser só o serviço do atendimento.)
+-- variável para o desconto já embutido no atendimento da comanda
+SELECT pg_temp.trocar('public.dz23_redeem_coupon(uuid, text, integer, uuid, uuid, uuid)',
+$de$DECLARE c public.coupons%ROWTYPE; v_disc integer; v_id uuid;$de$,
+$para$DECLARE c public.coupons%ROWTYPE; v_disc integer; v_id uuid; v_embed integer := 0;$para$);
+-- calcula o desconto do cupom sobre o CHEIO (subtotal + embutido), não sobre o líquido, para o "vale o maior"
+-- fechar em max(embutido, cupom-sobre-o-cheio) também em cupom PERCENTUAL. Aplica só o excedente sobre o embutido.
 SELECT pg_temp.trocar('public.dz23_redeem_coupon(uuid, text, integer, uuid, uuid, uuid)',
 $de$  v_disc := public.dz23_coupon_discount(c.kind, c.value, _subtotal_cents);$de$,
-$para$  v_disc := greatest(0, public.dz23_coupon_discount(c.kind, c.value, _subtotal_cents)
-            - CASE WHEN _comanda_id IS NULL THEN 0
-                   ELSE coalesce((SELECT a.desconto_cents
-                                    FROM public.comandas k
-                                    JOIN public.appointments a ON a.id = k.appointment_id
-                                   WHERE k.id = _comanda_id), 0) END);
+$para$  -- o embutido só conta se o serviço do atendimento (que carrega o desconto) está NESTA comanda. Comanda ligada
+  -- ao atendimento mas só com produto é venda à parte: o desconto do atendimento não está no subtotal, não capa.
+  v_embed := CASE WHEN _comanda_id IS NULL THEN 0
+                  ELSE coalesce((SELECT a.desconto_cents
+                                   FROM public.comandas k
+                                   JOIN public.appointments a ON a.id = k.appointment_id
+                                  WHERE k.id = _comanda_id
+                                    AND EXISTS (SELECT 1 FROM public.comanda_items i
+                                                 WHERE i.comanda_id = k.id AND i.kind = 'service'
+                                                   AND i.service_id = a.service_id)), 0) END;
+  -- cupom sobre o cheio (subtotal + o que a promoção/cupom do agendamento já tirou), menos o embutido
+  v_disc := greatest(0, public.dz23_coupon_discount(c.kind, c.value, _subtotal_cents + v_embed) - v_embed);
   IF v_disc = 0 THEN
     RETURN QUERY SELECT true, 0, 'promocao_maior_ou_igual', NULL::uuid; RETURN;
   END IF;$para$);

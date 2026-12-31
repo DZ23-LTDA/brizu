@@ -32,18 +32,27 @@ $de$  ) RETURNING id INTO _appointment;
   PERFORM private.brizu_aplicar_promocao(_appointment);$de$,
 $para$  ) RETURNING id INTO _appointment;$para$);
 
--- tira o "vale o maior" do fechamento do dz23_redeem_coupon (volta ao desconto cheio do cupom)
+-- tira o "vale o maior" do fechamento do dz23_redeem_coupon (volta ao desconto cheio do cupom) e a var v_embed
 SELECT pg_temp.trocar('public.dz23_redeem_coupon(uuid, text, integer, uuid, uuid, uuid)',
-$de$  v_disc := greatest(0, public.dz23_coupon_discount(c.kind, c.value, _subtotal_cents)
-            - CASE WHEN _comanda_id IS NULL THEN 0
-                   ELSE coalesce((SELECT a.desconto_cents
-                                    FROM public.comandas k
-                                    JOIN public.appointments a ON a.id = k.appointment_id
-                                   WHERE k.id = _comanda_id), 0) END);
+$de$  -- o embutido só conta se o serviço do atendimento (que carrega o desconto) está NESTA comanda. Comanda ligada
+  -- ao atendimento mas só com produto é venda à parte: o desconto do atendimento não está no subtotal, não capa.
+  v_embed := CASE WHEN _comanda_id IS NULL THEN 0
+                  ELSE coalesce((SELECT a.desconto_cents
+                                   FROM public.comandas k
+                                   JOIN public.appointments a ON a.id = k.appointment_id
+                                  WHERE k.id = _comanda_id
+                                    AND EXISTS (SELECT 1 FROM public.comanda_items i
+                                                 WHERE i.comanda_id = k.id AND i.kind = 'service'
+                                                   AND i.service_id = a.service_id)), 0) END;
+  -- cupom sobre o cheio (subtotal + o que a promoção/cupom do agendamento já tirou), menos o embutido
+  v_disc := greatest(0, public.dz23_coupon_discount(c.kind, c.value, _subtotal_cents + v_embed) - v_embed);
   IF v_disc = 0 THEN
     RETURN QUERY SELECT true, 0, 'promocao_maior_ou_igual', NULL::uuid; RETURN;
   END IF;$de$,
 $para$  v_disc := public.dz23_coupon_discount(c.kind, c.value, _subtotal_cents);$para$);
+SELECT pg_temp.trocar('public.dz23_redeem_coupon(uuid, text, integer, uuid, uuid, uuid)',
+$de$DECLARE c public.coupons%ROWTYPE; v_disc integer; v_id uuid; v_embed integer := 0;$de$,
+$para$DECLARE c public.coupons%ROWTYPE; v_disc integer; v_id uuid;$para$);
 
 DROP FUNCTION IF EXISTS public.brizu_resgatar_cupom_no_agendamento(uuid, text);
 DROP FUNCTION IF EXISTS private.brizu_cupom_desconto_preview(uuid, text, integer);
