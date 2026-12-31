@@ -89,6 +89,7 @@ BEGIN
   IF has_table_privilege('authenticated', 'private.brizu_destaques', 'SELECT')
      OR has_table_privilege('service_role', 'private.brizu_destaques', 'INSERT')
      OR has_table_privilege('authenticated', 'private.brizu_destaque_config', 'UPDATE')
+     OR has_table_privilege('service_role', 'private.brizu_destaque_marcas', 'INSERT')
      OR has_function_privilege('anon', 'public.brizu_destaque_conceder(uuid,text,integer)', 'EXECUTE')
      OR has_function_privilege('anon', 'public.brizu_destaque_painel()', 'EXECUTE')
      OR has_function_privilege('anon', 'public.brizu_destaque_da_loja(uuid)', 'EXECUTE')
@@ -305,6 +306,33 @@ BEGIN
     RAISE EXCEPTION 'tela com a venda ligada: %', v_j;
   END IF;
   PERFORM pg_temp.voltar();
+
+  -- premium posto por fora: o destaque devolve o que havia; gravado por cima dele, não é mais tocado
+  UPDATE public.shops SET marketplace_premium = true, marketplace_premium_until = '2031-01-01' WHERE id = v_lojas[8];
+  PERFORM pg_temp.como(v_super);
+  v_id := public.brizu_destaque_conceder(v_lojas[8], 'barbearia', 7);
+  PERFORM public.brizu_destaque_encerrar(v_id, 'pedido do estabelecimento');
+  PERFORM pg_temp.voltar();
+  IF NOT (SELECT marketplace_premium AND marketplace_premium_until = '2031-01-01' FROM public.shops WHERE id = v_lojas[8])
+     OR EXISTS (SELECT 1 FROM private.brizu_destaque_marcas WHERE shop_id = v_lojas[8]) THEN
+    RAISE EXCEPTION 'encerrar não devolveu o premium que havia antes';
+  END IF;
+  PERFORM pg_temp.como(v_super);
+  v_id := public.brizu_destaque_conceder(v_lojas[8], 'barbearia', 7);
+  PERFORM pg_temp.voltar();
+  IF NOT EXISTS (SELECT 1 FROM private.brizu_destaque_marcas WHERE shop_id = v_lojas[8] AND destaque_id = v_id) THEN
+    RAISE EXCEPTION 'a concessão não marcou o que gravou';
+  END IF;
+  UPDATE public.shops SET marketplace_premium_until = '2032-02-02' WHERE id = v_lojas[8];
+  IF EXISTS (SELECT 1 FROM private.brizu_destaque_marcas WHERE shop_id = v_lojas[8]) THEN
+    RAISE EXCEPTION 'escrita por fora não tirou a marca';
+  END IF;
+  PERFORM pg_temp.como(v_super);
+  PERFORM public.brizu_destaque_encerrar(v_id, 'pedido do estabelecimento');
+  PERFORM pg_temp.voltar();
+  IF NOT (SELECT marketplace_premium AND marketplace_premium_until = '2032-02-02' FROM public.shops WHERE id = v_lojas[8]) THEN
+    RAISE EXCEPTION 'encerrar tocou em valor posto por fora';
+  END IF;
 
   -- apagar o estabelecimento leva os destaques junto
   DELETE FROM public.shops WHERE id = v_outra_cidade;

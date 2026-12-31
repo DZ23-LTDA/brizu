@@ -48,16 +48,42 @@ CREATE OR REPLACE VIEW dz23_public_projection.marketplace_shops WITH (security_b
            FROM private.perfis_escondidos escondido
           WHERE (escondido.shop_id = shop.id)))));
 
-CREATE TABLE IF NOT EXISTS private.brizu_destaques_arquivados (LIKE private.brizu_destaques);
+CREATE TABLE IF NOT EXISTS private.brizu_destaques_arquivados (
+  id uuid PRIMARY KEY,
+  shop_id uuid NOT NULL,
+  uf text NOT NULL,
+  city_slug text NOT NULL,
+  ramo text NOT NULL,
+  dias smallint NOT NULL,
+  inicio timestamptz NOT NULL,
+  fim timestamptz NOT NULL,
+  origem text NOT NULL,
+  referencia_pagamento text UNIQUE,
+  preco_cents integer,
+  criado_em timestamptz NOT NULL,
+  criado_por uuid,
+  encerrado_em timestamptz,
+  encerrado_por uuid,
+  motivo_encerramento text
+);
 ALTER TABLE private.brizu_destaques_arquivados ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.brizu_destaques_arquivados FROM PUBLIC, anon, authenticated, service_role;
-INSERT INTO private.brizu_destaques_arquivados SELECT * FROM private.brizu_destaques;
+INSERT INTO private.brizu_destaques_arquivados (
+  id, shop_id, uf, city_slug, ramo, dias, inicio, fim, origem, referencia_pagamento, preco_cents, criado_em,
+  criado_por, encerrado_em, encerrado_por, motivo_encerramento)
+SELECT id, shop_id, uf, city_slug, ramo, dias, inicio, fim, origem, referencia_pagamento, preco_cents, criado_em,
+  criado_por, encerrado_em, encerrado_por, motivo_encerramento
+  FROM private.brizu_destaques
+ON CONFLICT (id) DO NOTHING;
 
--- Só o que um destaque gravou (a data é o fim dele): valor posto por fora, com outra data ou sem data, fica.
--- O que uma concessão tenha sobrescrito não volta: antes da 003640 nada no app gravava essas colunas.
-UPDATE public.shops s SET marketplace_premium = false, marketplace_premium_until = NULL
- WHERE EXISTS (SELECT 1 FROM private.brizu_destaques d
-                WHERE d.shop_id = s.id AND d.fim = s.marketplace_premium_until);
+-- Só o que está MARCADO como gravado por um destaque, devolvido ao valor que havia antes. Valor posto por fora
+-- não tem marca e não é tocado.
+UPDATE public.shops s SET marketplace_premium = m.anterior_premium, marketplace_premium_until = m.anterior_ate
+  FROM private.brizu_destaque_marcas m
+ WHERE m.shop_id = s.id;
+DROP TRIGGER brizu_destaque_premium_mudou ON public.shops;
+DROP FUNCTION private.brizu_destaque_premium_mudou();
+DROP TABLE private.brizu_destaque_marcas;
 
 DROP FUNCTION public.brizu_destaque_da_loja(uuid);
 DROP FUNCTION public.brizu_destaque_buscar(text);
