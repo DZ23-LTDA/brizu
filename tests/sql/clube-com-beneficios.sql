@@ -599,6 +599,100 @@ BEGIN
 END $vencido$;
 ROLLBACK TO SAVEPOINT vencido;
 
+-- A27) encerrar "no fim do período" nunca cai no passado por causa de atraso (migração 20261124003646). "No fim do período" = o
+-- fim do último ciclo efetivamente pago; atrasado vai para o fim da carência (pago_ate + 30, a mesma do lapso automático), não
+-- para a hora. O ramo "na hora" segue encerrando já. O benefício acompanha acaba_em.
+SAVEPOINT a27;
+DO $a27$
+DECLARE v_hoje date := pg_temp.hoje();
+BEGIN
+  -- a) em dia: o encerramento agendado cai no fim do ciclo pago
+  BEGIN
+    DELETE FROM private.usos_do_clube;
+    PERFORM pg_temp.vence_em('clube', 10);
+    PERFORM pg_temp.sou('gerente');
+    PERFORM pg_temp.igual('A27 a) em dia, pago no futuro', pg_temp.ler('clube') ->> 'pago_ate', (v_hoje + 10)::text);
+    PERFORM pg_temp.igual('A27 a) gerência agenda o fim', pg_temp.encerrar('clube', false, 0, 'p9'), 'ok');
+    PERFORM pg_temp.igual('A27 a) acaba no fim do ciclo pago', pg_temp.ler('clube') ->> 'acaba_em', (v_hoje + 10)::text);
+    PERFORM pg_temp.igual('A27 a) não renova', pg_temp.ler('clube') ->> 'situacao', 'nao_renova');
+    RAISE EXCEPTION 'desfaz' USING ERRCODE = 'P0099';
+  EXCEPTION WHEN SQLSTATE 'P0099' THEN NULL;
+  END;
+
+  -- b) e d) atrasado: cai no fim da carência a partir do último ciclo pago (pago_ate + 30), NÃO na hora; o benefício marcado
+  -- antes da pausa vale até acaba_em e corta exatamente nele
+  BEGIN
+    DELETE FROM private.usos_do_clube;
+    PERFORM pg_temp.vence_em('clube', -10);
+    PERFORM pg_temp.sou('gerente');
+    PERFORM pg_temp.igual('A27 b) pausado antes de agendar', pg_temp.ler('clube') ->> 'situacao', 'pausado');
+    PERFORM pg_temp.igual('A27 b) gerência agenda o fim', pg_temp.encerrar('clube', false, 0, 'p9'), 'ok');
+    PERFORM pg_temp.igual('A27 b) acaba no fim da carência, não hoje', pg_temp.ler('clube') ->> 'acaba_em', (v_hoje + 20)::text);
+    PERFORM pg_temp.igual('A27 b) não renova (não encerrado)', pg_temp.ler('clube') ->> 'situacao', 'nao_renova');
+    -- marcado antes da pausa: 10 dias após o fim do pago, o benefício ainda vale (sob o bug, acaba_em era passado e cortava já)
+    PERFORM pg_temp.marcar('a27_antes', 'Corte', v_hoje, now() - interval '20 days');
+    PERFORM pg_temp.igual('A27 d) vale até acaba_em', pg_temp.concluir('a27_antes'), 'completed 0');
+    -- em acaba_em o benefício corta
+    PERFORM pg_temp.marcar('a27_fim', 'Corte', v_hoje + 20, now() - interval '20 days');
+    PERFORM pg_temp.igual('A27 d) corta em acaba_em', pg_temp.concluir('a27_fim'), 'completed 80');
+    RAISE EXCEPTION 'desfaz' USING ERRCODE = 'P0099';
+  EXCEPTION WHEN SQLSTATE 'P0099' THEN NULL;
+  END;
+
+  -- c) atrasado "na hora": encerra já, acaba_em = hoje, e o benefício para (pedido explícito da dona do clube)
+  BEGIN
+    DELETE FROM private.usos_do_clube;
+    PERFORM pg_temp.vence_em('clube', -5);
+    PERFORM pg_temp.sou('dona');
+    PERFORM pg_temp.igual('A27 c) na hora encerra', pg_temp.encerrar('clube', true, 0, 'p10'), 'ok');
+    PERFORM pg_temp.igual('A27 c) acaba hoje', pg_temp.ler('clube') ->> 'acaba_em', v_hoje::text);
+    PERFORM pg_temp.igual('A27 c) encerrado', pg_temp.ler('clube') ->> 'situacao', 'encerrado');
+    PERFORM pg_temp.marcar('a27_dep', 'Corte', v_hoje);
+    PERFORM pg_temp.igual('A27 c) o benefício parou', pg_temp.concluir('a27_dep'), 'completed 80');
+    RAISE EXCEPTION 'desfaz' USING ERRCODE = 'P0099';
+  EXCEPTION WHEN SQLSTATE 'P0099' THEN NULL;
+  END;
+
+  -- e) personas: no clube atrasado, agendar o fim segue sendo da gestão; a recepção não encerra
+  BEGIN
+    PERFORM pg_temp.vence_em('clube', -10);
+    PERFORM pg_temp.sou('recepcao');
+    PERFORM pg_temp.igual('A27 e) a recepção não agenda o fim', pg_temp.encerrar('clube', false, 0, 'p11'), 'forbidden');
+    PERFORM pg_temp.sou('gerente');
+    PERFORM pg_temp.igual('A27 e) a gerência agenda o fim', pg_temp.encerrar('clube', false, 0, 'p11'), 'ok');
+    RAISE EXCEPTION 'desfaz' USING ERRCODE = 'P0099';
+  EXCEPTION WHEN SQLSTATE 'P0099' THEN NULL;
+  END;
+
+  -- f) atraso de mais de 30 dias: o clube já lapsou (situação 'encerrado'), então agendar o fim é recusado antes do UPDATE e
+  -- acaba_em nunca recebe data retroativa (a invariante "nunca no passado" vale porque o ramo nem chega a gravar)
+  BEGIN
+    DELETE FROM private.usos_do_clube;
+    PERFORM pg_temp.vence_em('clube', -40);
+    PERFORM pg_temp.sou('gerente');
+    PERFORM pg_temp.igual('A27 f) já lapsou', pg_temp.ler('clube') ->> 'situacao', 'encerrado');
+    PERFORM pg_temp.igual('A27 f) agendar o fim é recusado', pg_temp.encerrar('clube', false, 0, 'p12'), 'ENCERRADO');
+    PERFORM pg_temp.igual('A27 f) acaba_em continua nulo (sem data retroativa)', pg_temp.ler('clube') ->> 'acaba_em', NULL);
+    RAISE EXCEPTION 'desfaz' USING ERRCODE = 'P0099';
+  EXCEPTION WHEN SQLSTATE 'P0099' THEN NULL;
+  END;
+
+  -- g) fronteira: o pago vence exatamente hoje (pago_ate = hoje). Não é "em dia" (em_dia é _hoje < pago_ate), então cai na
+  -- carência: acaba_em = hoje + 30, não hoje
+  BEGIN
+    DELETE FROM private.usos_do_clube;
+    PERFORM pg_temp.vence_em('clube', 0);
+    PERFORM pg_temp.sou('gerente');
+    PERFORM pg_temp.igual('A27 g) vence hoje, atrasado', pg_temp.ler('clube') ->> 'situacao', 'atrasado');
+    PERFORM pg_temp.igual('A27 g) gerência agenda o fim', pg_temp.encerrar('clube', false, 0, 'p11'), 'ok');
+    PERFORM pg_temp.igual('A27 g) acaba no fim da carência, não hoje', pg_temp.ler('clube') ->> 'acaba_em', (v_hoje + 30)::text);
+    PERFORM pg_temp.igual('A27 g) não renova', pg_temp.ler('clube') ->> 'situacao', 'nao_renova');
+    RAISE EXCEPTION 'desfaz' USING ERRCODE = 'P0099';
+  EXCEPTION WHEN SQLSTATE 'P0099' THEN NULL;
+  END;
+END $a27$;
+ROLLBACK TO SAVEPOINT a27;
+
 -- 11) e 12)
 SELECT pg_temp.igual('11) ' || papel || ' em ' || tabela, has_table_privilege(papel, tabela, 'SELECT, INSERT, UPDATE, DELETE, TRUNCATE')::text, 'false')
   FROM unnest(ARRAY['anon', 'authenticated', 'service_role']) papel,
