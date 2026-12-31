@@ -1,7 +1,7 @@
 #!/bin/sh
 # O desfazer do destaque patrocinado (20261124003640) é uma transação só: com uma falha no ÚLTIMO passo, nada do que
 # veio antes fica (rotinas, gatilho, tabelas, visão). E, desfeito por inteiro (dentro da mesma transação, que volta),
-# a visão pública é a da base mais a coluna destaque_posicao, com as mesmas opções. Por fim o ciclo aplica, desfaz,
+# a visão pública é exatamente a da base, sem a coluna destaque_posicao e com as mesmas opções. Por fim o ciclo aplica, desfaz,
 # aplica e desfaz, com a MESMA referência de pagamento nos dois: o segundo desfazer passa e devolve o premium de
 # antes (o vencido volta desligado), o arquivo guarda os dois ciclos e a ACL do corte, sem as linhas do destaque,
 # roda no banco desfeito. Não grava nada.
@@ -52,8 +52,7 @@ DECLARE
   v_agora text := regexp_replace(pg_get_viewdef('public.marketplace_shops'::regclass), '\s+', ' ', 'g');
   v_base text := regexp_replace(pg_get_viewdef('vitrine_da_base'::regclass), '\s+', ' ', 'g');
 BEGIN
-  IF position(', destaque_posicao FROM' IN v_agora) = 0
-     OR replace(v_agora, ', destaque_posicao FROM', ' FROM') <> v_base THEN
+  IF v_agora IS DISTINCT FROM v_base THEN
     RAISE EXCEPTION 'a visão pública não voltou à da base: % / %', v_agora, v_base;
   END IF;
   IF (SELECT reloptions FROM pg_class WHERE oid = 'public.marketplace_shops'::regclass)
