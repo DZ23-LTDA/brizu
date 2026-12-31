@@ -16,10 +16,15 @@ limpar() {
   $DB <<SQL >/dev/null
 begin;
 set local session_replication_role = replica;
+-- a rotina agendada brizu-reavaliar-prontidao grava a prontidão de qualquer loja: a trava (só contra escrita) espera a
+-- batida em andamento e segura a próxima até o fim, senão sobra a linha ou a rotina falha na chave estrangeira
+lock table private.brizu_prontidao_loja in share row exclusive mode;
 delete from public.platform_audit_log where target_shop_id = '$LOJA' or actor_id::text like '$U%' or target_user_id::text like '$U%';
 delete from public.shop_members where shop_id = '$LOJA';
 delete from private.lgpd_gestao_mudou where shop_id = '$LOJA';
 delete from public.shops where id = '$LOJA';
+-- com session_replication_role = replica não há cascata
+delete from private.brizu_prontidao_loja where shop_id = '$LOJA';
 -- a troca de dona anota desde quando valem os termos, e a linha fica depois do estabelecimento
 delete from private.brizu_termos_dona_desde where shop_id = '$LOJA';
 delete from public.user_roles where user_id::text like '$U%';
@@ -36,7 +41,9 @@ trap 'rm -f "$SAIDA"; limpar' EXIT
 # 1 plataforma, 2 dona, 3 administração (quem retira), 4 e 5 recepção
 preparar() {
   limpar >/dev/null
-  $DB <<SQL
+  # a loja já nasce com a prontidão gravada, como em produção: sem isso a linha só aparecia quando a rotina agendada
+  # caía no meio da prova, e uma limpeza incompleta passava despercebida na maioria das execuções
+  $DB <<SQL >/dev/null
 begin;
 set local session_replication_role = replica;
 insert into auth.users (id, email, email_confirmed_at) select ('$U' || g)::uuid, 'c3515-' || g || '@teste.invalid', now() from generate_series(1, 5) g;
@@ -44,6 +51,7 @@ insert into public.user_roles (user_id, role) values ('${U}1', 'super_admin');
 insert into public.shops (ramos, id, owner_id, name, slug) values (ARRAY['barbearia'], '$LOJA', '${U}2', 'Concorrência 3515', 'concorrencia-3515');
 insert into public.shop_members (shop_id, user_id, role) values
   ('$LOJA', '${U}2', 'owner'), ('$LOJA', '${U}3', 'admin'), ('$LOJA', '${U}4', 'reception'), ('$LOJA', '${U}5', 'reception');
+select private.brizu_recalcular_prontidao(ARRAY['$LOJA']::uuid[]);
 commit;
 SQL
 }
