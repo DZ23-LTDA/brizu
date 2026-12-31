@@ -204,7 +204,7 @@ function BotaoDeSuporte() {
           // a área segura do iPhone (barra de início) soma-se a cada posição
           comBarraDeAbas
             ? "bottom-[calc(6rem+env(safe-area-inset-bottom))]"
-            : "bottom-[calc(1.5rem+env(safe-area-inset-bottom))]",
+            : "bottom-[env(safe-area-inset-bottom)]",
         )}
       >
         {isVisible && escondida && (
@@ -217,6 +217,8 @@ function BotaoDeSuporte() {
               // block: a caixa fixa deixou de ser flex; em linha, o botão ganharia a folga da
               // linha de texto por baixo e subiria alguns px
               "pointer-events-auto block h-11 w-11 overflow-hidden rounded-full border border-border bg-card shadow-lg",
+              // redondo, o botão não encosta no pé como a mascote
+              !comBarraDeAbas && "mb-6",
               FOCO_VISIVEL,
             )}
           >
@@ -241,7 +243,7 @@ function BotaoDeSuporte() {
             onPointerEnter={mascote.aoChegar}
             onFocus={mascote.aoChegar}
             className={cn(
-              "animate-in fade-in motion-safe:slide-in-from-bottom-5 motion-safe:zoom-in-50 motion-safe:hover:scale-105 motion-safe:active:scale-95 pointer-events-auto block rounded-2xl transition",
+              "animate-in fade-in motion-safe:slide-in-from-bottom-5 motion-safe:zoom-in-50 motion-safe:hover:scale-105 motion-safe:active:scale-95 pointer-events-auto block origin-bottom rounded-2xl transition",
               FOCO_VISIVEL,
               // no /app o fim da página só reserva a folga de 64 px acima da barra de abas
               comBarraDeAbas ? "h-16 w-12" : "h-20 w-[3.75rem] sm:h-28 sm:w-[5.25rem]",

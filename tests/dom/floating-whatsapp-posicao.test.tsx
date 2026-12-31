@@ -63,11 +63,11 @@ describe("posição do botão de suporte", () => {
   });
 
   // a tela média já teve um degrau próprio, e a mascote aparecia no meio da janela
-  it.each([["/"], ["/planos"], ["/buscar"]])("em %s fica no pé em todas as larguras", (id) => {
+  it.each([["/"], ["/planos"], ["/buscar"]])("em %s encosta no pé em todas as larguras", (id) => {
     const caixa = caixaDoBotao(["__root__", id]);
     const posicoes = caixa.className.split(/\s+/).filter((c) => /(^|:)bottom-/.test(c));
 
-    expect(posicoes).toEqual(["bottom-[calc(1.5rem+env(safe-area-inset-bottom))]"]);
+    expect(posicoes).toEqual(["bottom-[env(safe-area-inset-bottom)]"]);
   });
 });
 
