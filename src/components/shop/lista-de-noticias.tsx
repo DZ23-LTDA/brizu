@@ -30,10 +30,10 @@ export function ListaDeNoticias<T extends Noticia>({
   rodape?: (noticia: T) => ReactNode;
 }) {
   return (
-    <ul className="grid gap-3 sm:grid-cols-2">
+    <ul className="grid items-start gap-3 sm:grid-cols-2">
       {noticias.map((n) => (
         <li key={n.id}>
-          <Card className="h-full overflow-hidden shadow-none">
+          <Card className="overflow-hidden shadow-none">
             {n.imagem ? <ImagemDaNoticia key={n.imagem} src={n.imagem} titulo={n.titulo} /> : null}
             <div className="space-y-2 p-4 [overflow-wrap:anywhere]">
               <h3 className="titulo-cartao">{n.titulo}</h3>
