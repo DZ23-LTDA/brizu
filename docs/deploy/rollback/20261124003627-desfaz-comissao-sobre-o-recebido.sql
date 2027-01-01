@@ -28,6 +28,13 @@ $de$   CROSS JOIN LATERAL (SELECT coalesce(s.commission_pct, p.commission_pct) A
    CROSS JOIN LATERAL (SELECT private.brizu_base_liquida_do_item(i.id) AS base_liq) AS b$de$,
 $para$   CROSS JOIN LATERAL (SELECT coalesce(s.commission_pct, p.commission_pct) AS pct) AS x$para$);
 
+SELECT pg_temp.trocar('private.brizu_servicos_sem_dono(uuid, uuid)',
+$de$SELECT i.id, i.comanda_id, i.name, private.brizu_base_liquida_do_item(i.id), c.closed_at$de$,
+$para$SELECT i.id, i.comanda_id, i.name, i.total_cents, c.closed_at$para$);
+SELECT pg_temp.trocar('private.brizu_servicos_sem_dono(uuid, uuid)',
+$de$AND i.professional_id IS NULL AND private.brizu_base_liquida_do_item(i.id) > 0$de$,
+$para$AND i.professional_id IS NULL AND i.total_cents > 0$para$);
+
 DROP FUNCTION private.brizu_base_liquida_do_item(uuid);
 
 DROP FUNCTION pg_temp.trocar(regprocedure, text, text);

@@ -1,6 +1,6 @@
 -- Prova da 20261124003558: quem fez o serviço incluído na comanda, e a comissão dele. Pela API de verdade (supabase_admin; ver scripts/test-db-local.mjs).
 --   P  todos os papéis em cada rotina, e em conexão nova; profissional de outro estabelecimento, inativo e inexistente;
---   F  fechar cria uma comissão por item marcado, pelo preço cobrado, sem o desconto; o do agendamento, o sem dono e o produto não geram;
+--   F  fechar cria uma comissão por item marcado, pelo valor recebido, com a parte dela no desconto da conta (20261124003627); o do agendamento, o sem dono e o produto não geram;
 --   Z  percentual: o do serviço, mesmo zero; sem ele, o do profissional. Mudar depois não muda a que nasceu;
 --   D  dizer depois: comanda igual, uma vez só, 90 dias, sem percentual avisa;
 --   L  a lista diz de onde veio; o devolvido da comanda só aparece para a gestão; excluir quem tem item é recusado.
@@ -128,22 +128,22 @@ BEGIN
                  'private.brizu_faz_servico_aqui(uuid,uuid)', 'private.brizu_devolvido_da_comissao_do_item(uuid,uuid)']) AS f WHERE has_function_privilege(r, f, 'EXECUTE')), '0');
 END $$;
 
--- F e Z: a conta soma 100 + 50 + 30 + 50 + 50 + 33,33; o desconto não chega às comissões
+-- F e Z: a conta soma 100 + 50 + 30 + 50 + 50 + 33,33; o desconto de 20 se divide entre os 213,33 que a equipe incluiu (20261124003627)
 DO $$
 DECLARE v_foto text;
 BEGIN
   PERFORM pg_temp.igual('aberta, nada nasce', pg_temp.comissao('i:barba') || '|' || pg_temp.sem_dono('dona'), 'nada|0:0');
   PERFORM pg_temp.igual('fecha com desconto', pg_temp.fecha('comanda', 2000), 'true');
-  PERFORM pg_temp.igual('a de Bia, pelo percentual dela', pg_temp.comissao('i:barba'), 'Bia:25.00:pending:5000:50');
-  PERFORM pg_temp.igual('a de Ana, com centavo', pg_temp.comissao('i:dois'), 'Ana:13.33:pending:3333:40');
+  PERFORM pg_temp.igual('a de Bia, pelo percentual dela', pg_temp.comissao('i:barba'), 'Bia:22.66:pending:4531:50');
+  PERFORM pg_temp.igual('a de Ana, com centavo', pg_temp.comissao('i:dois'), 'Ana:12.08:pending:3021:40');
   PERFORM pg_temp.igual('zero no serviço, zero na pessoa e sem dono', concat_ws('|', pg_temp.comissao('i:gratis'), pg_temp.comissao('i:zero'), pg_temp.comissao('i:sem')), 'nada|nada|nada');
-  PERFORM pg_temp.igual('fechar de novo', pg_temp.fecha('comanda') || '|' || pg_temp.comissao('i:barba'), 'false:comanda_nao_esta_aberta|Bia:25.00:pending:5000:50');
+  PERFORM pg_temp.igual('fechar de novo', pg_temp.fecha('comanda') || '|' || pg_temp.comissao('i:barba'), 'false:comanda_nao_esta_aberta|Bia:22.66:pending:4531:50');
   -- a do agendamento continua nascendo da conclusão, uma só
   PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
   PERFORM public.complete_appointment_with_consumption(pg_temp.id('atendimento'), pg_temp.id('dona'));
   PERFORM pg_temp.igual('a do atendimento', (SELECT string_agg(round(amount, 2) || ':' || coalesce(comanda_item_id::text, 'sem item'), ',') FROM public.commissions WHERE appointment_id = pg_temp.id('atendimento')), '40.00:sem item');
   UPDATE public.professionals SET commission_pct = 10 WHERE id = pg_temp.id('p:bia');
-  PERFORM pg_temp.igual('mudar o percentual não muda a que nasceu', pg_temp.comissao('i:barba'), 'Bia:25.00:pending:5000:50');
+  PERFORM pg_temp.igual('mudar o percentual não muda a que nasceu', pg_temp.comissao('i:barba'), 'Bia:22.66:pending:4531:50');
   PERFORM pg_temp.igual('fechada não se marca', pg_temp.marca('dona', 'i:sem', 'p:ana'), 'COMANDA_FECHADA');
 
   -- D
@@ -157,20 +157,28 @@ BEGIN
   PERFORM pg_temp.igual('plano vencido não cria', pg_temp.diz('dona', 'i:sem', 'p:ana'), '42501:shop_is_read_only');
   UPDATE public.shops SET trial_ends_at = now() + interval '20 days', plan_status = 'trialing' WHERE id = pg_temp.id('loja');
   PERFORM pg_temp.igual('a sócia diz; de novo, não', pg_temp.diz('socia', 'i:sem', 'p:ana') || '|' || pg_temp.diz('dona', 'i:sem', 'p:bia'), 'ok|FORA_DA_LISTA');
-  PERFORM pg_temp.igual('nasceu uma', pg_temp.comissao('i:sem') || '|' || pg_temp.sem_dono('dona'), 'Ana:12.00:pending:3000:40|0:0');
+  PERFORM pg_temp.igual('nasceu uma', pg_temp.comissao('i:sem') || '|' || pg_temp.sem_dono('dona'), 'Ana:10.88:pending:2719:40|0:0');
   PERFORM pg_temp.igual('a comanda ficou igual', (SELECT md5(c::text || (SELECT string_agg(i::text, ',' ORDER BY i.id) FROM public.comanda_items i WHERE i.comanda_id = c.id)) FROM public.comandas c WHERE c.id = pg_temp.id('comanda')), v_foto);
   UPDATE public.commissions SET status = 'canceled' WHERE comanda_item_id = pg_temp.id('i:sem');
   PERFORM pg_temp.igual('a cancelada não volta à lista', pg_temp.sem_dono('dona'), '0:0');
 END $$;
 
--- avulsa, com desconto de 100%, e o prazo
+-- avulsa, com desconto de metade, e o prazo; e a de 100%, que não pergunta nem gera
 DO $$
 BEGIN
   PERFORM pg_temp.igual('avulsa', concat_ws('|', pg_temp.inclui('i:av1', 'dona', 'avulsa', 'corte', 10000, 'p:ana'), pg_temp.inclui('i:av2', 'dona', 'avulsa', 'barba', 0, 'p:ana'), pg_temp.inclui('i:av3', 'dona', 'avulsa', 'barba', 5000),
     pg_temp.inclui('i:av4', 'dona', 'avulsa', 'gratis', 5000)), 'ok|ok|ok|ok');
-  PERFORM pg_temp.igual('desconto de 100%', pg_temp.fecha('avulsa', 20000), 'true');
-  PERFORM pg_temp.igual('a comissão não segue o desconto; a R$ 0,00 não gera', pg_temp.comissao('i:av1') || '|' || pg_temp.comissao('i:av2'), 'Ana:40.00:pending:10000:40|nada');
+  PERFORM pg_temp.igual('desconto de metade', pg_temp.fecha('avulsa', 10000), 'true');
+  PERFORM pg_temp.igual('a comissão é sobre a metade recebida; a R$ 0,00 não gera', pg_temp.comissao('i:av1') || '|' || pg_temp.comissao('i:av2'), 'Ana:20.00:pending:5000:40|nada');
   PERFORM pg_temp.igual('uma na lista: a de 0% não pede resposta', pg_temp.sem_dono('dona'), '1:1');
+  PERFORM pg_temp.igual('a lista mostra a base recebida', (SELECT base_centavos::text FROM private.brizu_servicos_sem_dono(pg_temp.id('loja'))), '2500');
+  SET LOCAL session_replication_role = replica;
+  UPDATE public.comandas SET discount_cents = 20000 WHERE id = pg_temp.id('avulsa');
+  SET LOCAL session_replication_role = origin;
+  PERFORM pg_temp.igual('com 100% de desconto não há o que perguntar', pg_temp.sem_dono('dona'), '0:0');
+  SET LOCAL session_replication_role = replica;
+  UPDATE public.comandas SET discount_cents = 10000 WHERE id = pg_temp.id('avulsa');
+  SET LOCAL session_replication_role = origin;
   SET LOCAL session_replication_role = replica;
   UPDATE public.comandas SET closed_at = now() - interval '91 days' WHERE id = pg_temp.id('avulsa');
   SET LOCAL session_replication_role = origin;
@@ -184,12 +192,12 @@ CREATE FUNCTION pg_temp.na_lista(_quem text, _prof text, _item text) RETURNS tex
     (SELECT c.id FROM public.commissions c WHERE c.comanda_item_id = pg_temp.id(_item)))) $f$;
 DO $$
 BEGIN
-  PERFORM pg_temp.igual('de onde veio, para a dona e para quem fez', pg_temp.na_lista('dona', 'p:ana', 'i:av1') || '|' || pg_temp.na_lista('ana', NULL, 'i:av1'), 'Corte:40:10000:0|Corte:40:10000:-');
+  PERFORM pg_temp.igual('de onde veio, para a dona e para quem fez', pg_temp.na_lista('dona', 'p:ana', 'i:av1') || '|' || pg_temp.na_lista('ana', NULL, 'i:av1'), 'Corte:40:5000:0|Corte:40:5000:-');
   SET LOCAL session_replication_role = replica;
   INSERT INTO private.brizu_devolucoes_de_balcao (id, shop_id, comanda_id, receita_id, lancamento_id, valor_cents, forma, motivo, feita_por, feita_em)
   VALUES (gen_random_uuid(), pg_temp.id('loja'), pg_temp.id('avulsa'), gen_random_uuid(), gen_random_uuid(), 700, 'pix', 'prova', pg_temp.id('dona'), now());
   SET LOCAL session_replication_role = origin;
-  PERFORM pg_temp.igual('o devolvido, só para a gestão', pg_temp.na_lista('dona', 'p:ana', 'i:av1') || '|' || pg_temp.na_lista('ana', NULL, 'i:av1'), 'Corte:40:10000:700|Corte:40:10000:-');
+  PERFORM pg_temp.igual('o devolvido, só para a gestão', pg_temp.na_lista('dona', 'p:ana', 'i:av1') || '|' || pg_temp.na_lista('ana', NULL, 'i:av1'), 'Corte:40:5000:700|Corte:40:5000:-');
   DELETE FROM public.commissions WHERE professional_id = pg_temp.id('p:zero');
   BEGIN
     DELETE FROM public.professionals WHERE id = pg_temp.id('p:zero');
