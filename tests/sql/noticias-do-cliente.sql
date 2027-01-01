@@ -74,6 +74,10 @@ BEGIN
   IF NOT pg_temp.escondida(v_cliente, v_loja) THEN RAISE EXCEPTION 'para a cliente a função não respondeu sim'; END IF;
   IF pg_temp.escondida(v_estranho, v_loja) THEN RAISE EXCEPTION 'quem não é cliente descobriu o perfil escondido'; END IF;
   IF pg_temp.escondida(v_herdeiro, v_loja) THEN RAISE EXCEPTION 'quem herdou o número descobriu o perfil escondido'; END IF;
+  v := pg_temp.titulos(v_herdeiro);
+  IF v <> '' THEN RAISE EXCEPTION 'quem herdou o número leu notícia de perfil escondido: %', v; END IF;
+  v := pg_temp.titulos(v_estranho);
+  IF v <> '' THEN RAISE EXCEPTION 'conta sem ficha leu notícia de perfil escondido: %', v; END IF;
 END $$;
 
 ROLLBACK;
