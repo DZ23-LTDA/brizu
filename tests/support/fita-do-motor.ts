@@ -13,10 +13,16 @@ type Fita = { motor: string; gravadaEm: string; cenas: Record<string, Fala[]> };
 
 const ARQUIVO = "tests/fixtures/motor-fiscal/conversa.json";
 const AO_VIVO = process.env.CONTRATO_MOTOR_URL;
+// gravar cria conta, emite e cancela: só no motor desta máquina (o outro nome é ela vista de dentro do contêiner)
+if (
+  AO_VIVO &&
+  !["127.0.0.1", "localhost", "[::1]", "host.docker.internal"].includes(new URL(AO_VIVO).hostname)
+)
+  throw new Error("CONTRATO_MOTOR_URL tem de ser o motor desta máquina");
 
 const fita: Fita = AO_VIVO
   ? {
-      motor: process.env.CONTRATO_MOTOR_VERSAO ?? "sem versão",
+      motor: "",
       gravadaEm: new Date().toLocaleDateString("sv", { timeZone: "America/Sao_Paulo" }),
       cenas: {},
     }
@@ -25,13 +31,29 @@ const fita: Fita = AO_VIVO
 /** o dia da conversa: a competência do pedido depende dele */
 export const DIA_DA_FITA = fita.gravadaEm;
 export const ORIGEM = AO_VIVO ?? "https://motor.teste.invalid";
-export const VERSAO_DO_MOTOR = fita.motor;
+/** o commit do motor; ao gravar, quem diz é o próprio motor ligado */
+export async function versaoDoMotor(): Promise<string> {
+  const ligado = await preparar<{ commit: string }>("/_teste/versao", {
+    metodo: "POST",
+    corpo: {},
+  });
+  if (ligado) fita.motor = ligado.commit;
+  return fita.motor;
+}
+export const GRAVANDO = !!AO_VIVO;
 
-/** O que o motor sorteia para a conta de teste também não entra. */
-const semSegredo = (nome: string, valor: unknown): unknown =>
-  typeof valor === "string" && (nome === "segredo" || nome === "api_key_prefix")
+/** O que o motor sorteia para a conta de teste também não entra, nem a assinatura e o certificado (fictício) do XML. */
+const semSegredo = (nome: string, valor: unknown): unknown => {
+  if (typeof valor !== "string") return valor;
+  return nome === "segredo" || nome === "api_key_prefix"
     ? "valor-de-teste-trocado-na-gravacao"
-    : valor;
+    : valor.replace(
+        /(<(?:\w+:)?(?:X509Certificate|SignatureValue|DigestValue)>)[^<]*/g,
+        "$1TROCADO",
+      );
+};
+/** Do PDF só o começo: o Brizu confere a marca, e o tamanho de verdade é conferido ao gravar. */
+const COMECO_DO_PDF = 64;
 
 /** Fora da cena (criar conta, cadastro fiscal): só ao vivo, e não vai para a fita. */
 export async function preparar<T>(
@@ -74,7 +96,7 @@ export async function cena<T>(nome: string, fazer: () => Promise<T>): Promise<T>
           status: r.status,
           ...(json
             ? { corpo: JSON.parse(bytes.toString("utf8"), semSegredo) as unknown }
-            : { base64: bytes.toString("base64") }),
+            : { base64: bytes.subarray(0, COMECO_DO_PDF).toString("base64") }),
         },
       });
       return new Response(bytes, { status: r.status, headers: r.headers });

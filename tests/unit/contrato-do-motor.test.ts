@@ -3,10 +3,11 @@ import erros from "../fixtures/motor-fiscal/erros.json";
 import {
   cena,
   DIA_DA_FITA,
+  GRAVANDO,
   guardarFita,
   ORIGEM,
   preparar,
-  VERSAO_DO_MOTOR,
+  versaoDoMotor,
 } from "../support/fita-do-motor";
 
 /*
@@ -34,8 +35,10 @@ vi.mock("node:crypto", async (original) => ({
   randomUUID: () => "55555555-5555-4555-8555-555555555555",
 }));
 
-const { cancelarNoMotor, emitirNoMotor } = await import("@/lib/fiscal/motor-brizu-nota.server");
-const { conferirChaveNoMotor } = await import("@/lib/fiscal/motor-brizu.server");
+const { baixarPdfDoMotor, baixarXmlDoMotor, cancelarNoMotor, emitirNoMotor, numeroDaNota } =
+  await import("@/lib/fiscal/motor-brizu-nota.server");
+const { conferirChaveNoMotor, jsonDoMotor, pedirAoMotor } =
+  await import("@/lib/fiscal/motor-brizu.server");
 const { cadastrarAvisoNoEmissor, enderecoDoAviso } =
   await import("@/lib/fiscal/aviso-do-emissor.server");
 const { abrirChave } = await import("@/lib/fiscal/cofre-do-emissor.server");
@@ -146,6 +149,7 @@ describe("o Brizu conversando com o motor", () => {
   };
   const nova = { chave: "nb_sem_cadastro_0000", id: "" };
   const pronta = { chave: "nb_com_cadastro_0000", id: "" };
+  const completa = { chave: "nb_com_certificado_0000", id: "" };
   const nota = (n: number, mudancas: object = {}) => ({
     id: `22222222-2222-4222-8222-${String(n).padStart(12, "0")}`,
     valorCentavos: 7205,
@@ -158,24 +162,28 @@ describe("o Brizu conversando com o motor", () => {
   });
 
   beforeAll(async () => {
-    for (const conta of [nova, pronta]) {
+    for (const conta of [nova, pronta, completa]) {
       const criada = await preparar<{ id: string; api_key: string }>("/v1/tenants", {
         metodo: "POST",
         corpo: { slug: `contrato-${Date.now()}-${conta.chave.slice(3, 6)}`, nome: "Estúdio Teste" },
       });
       if (criada) Object.assign(conta, { chave: criada.api_key, id: criada.id });
     }
-    await preparar("/v1/me/config-fiscal", {
-      metodo: "PUT",
-      chave: pronta.chave,
-      corpo: CADASTRO,
+    for (const { chave } of [pronta, completa])
+      await preparar("/v1/me/config-fiscal", { metodo: "PUT", chave, corpo: CADASTRO });
+    const posto = await preparar<{ status: number; corpo: string }>("/_teste/certificado", {
+      metodo: "POST",
+      chave: completa.chave,
+      corpo: {},
     });
+    if (posto && posto.status !== 201) throw new Error(`certificado fictício: ${posto.corpo}`);
   });
   afterAll(guardarFita);
 
-  it("a fita diz de que versão do motor ela é, e os erros são da mesma", () => {
-    expect(VERSAO_DO_MOTOR).toMatch(/^[0-9a-f]{40}$/);
-    expect(erros.motor).toBe(VERSAO_DO_MOTOR);
+  it("a fita diz de que versão do motor ela é, e os erros são da mesma", async () => {
+    const versao = await versaoDoMotor();
+    expect(versao).toMatch(/^[0-9a-f]{40}$/);
+    expect(erros.motor).toBe(versao);
   });
 
   it("chave certa, chave que não existe, conta sem cadastro e CNPJ de outra empresa", async () => {
@@ -221,6 +229,140 @@ describe("o Brizu conversando com o motor", () => {
         }),
       ),
     ).toMatchObject({ resposta: "incerta" });
+  });
+
+  const emitir = (nome: string, n: number, mudancas: object = {}) =>
+    cena(nome, () => emitirNoMotor(ORIGEM, completa.chave, nota(n, mudancas)));
+  const cancelar = (nome: string, idNoEmissor: string | null, explicacao: string) =>
+    cena(nome, () =>
+      cancelarNoMotor(ORIGEM, completa.chave, {
+        idNoEmissor: idNoEmissor ?? "",
+        razao: "erro",
+        explicacao,
+      }),
+    );
+  const xmlDaNota = (nome: string, id: string | null) =>
+    cena(nome, () => baixarXmlDoMotor(ORIGEM, completa.chave, id ?? ""));
+  /** quantas notas a SEFIN de mentira fez a mais; só ao gravar */
+  const notasFeitas = async (fazer: () => Promise<void>, esperadas: number) => {
+    const contar = () =>
+      preparar<{ total: number }>("/_teste/notas-na-sefin", { metodo: "POST", corpo: {} });
+    const antes = await contar();
+    await fazer();
+    const depois = await contar();
+    if (antes && depois) expect(depois.total - antes.total).toBe(esperadas);
+  };
+
+  it("emite sem cliente, repete o mesmo pedido e continua sendo uma nota só", () =>
+    notasFeitas(async () => {
+      const primeira = await emitir("emitir sem cliente", 10);
+      expect(primeira).toMatchObject({
+        resposta: "emitida",
+        idNoEmissor: expect.stringMatching(/^[0-9a-f-]{36}$/),
+      });
+      // a resposta se perdeu e o Brizu manda de novo, sem saber o id
+      expect(await emitir("repetir o pedido", 10)).toEqual(primeira);
+      expect(
+        await emitir("perguntar pela nota emitida", 10, { idNoEmissor: primeira.idNoEmissor }),
+      ).toEqual(primeira);
+      // a mesma referência com outro valor: nunca vira recusa, que liberaria outra nota
+      expect(
+        await emitir("mesma referência, outro valor", 10, { valorCentavos: 9900 }),
+      ).toMatchObject({ resposta: "incerta" });
+    }, 1));
+
+  it("o XML leva valor, dia do serviço e o texto do jeito que a dona escreveu", async () => {
+    const mesAnterior = new Date(`${DIA_DA_FITA.slice(0, 7)}-01T12:00:00Z`);
+    mesAnterior.setUTCDate(0);
+    const dia = mesAnterior.toISOString().slice(0, 10);
+    const d = await emitir("mês anterior, com cliente", 11, {
+      dia,
+      descricao: 'Corte & barba <especial> "do João" > 40 min',
+      documento: "11144477735",
+      nome: "Ana & Filhos <ME>",
+    });
+    expect(d).toMatchObject({ resposta: "emitida" });
+    const xml = (await xmlDaNota("baixar o XML", d.idNoEmissor)) ?? "";
+    expect(xml).toContain(`<dCompet>${dia}</dCompet>`);
+    expect(xml).toContain("<vServ>72.05</vServ>");
+    expect(xml).toContain("<CPF>11144477735</CPF>");
+    expect(xml).toMatch(
+      /Corte &amp; barba &lt;especial&gt; (?:"|&quot;)do João(?:"|&quot;) &gt; 40 min</,
+    );
+    expect(xml).toContain("Ana &amp; Filhos &lt;ME&gt;");
+    expect(numeroDaNota(xml)).toMatch(/^\d+$/);
+
+    const pdf = await cena("baixar o PDF", () =>
+      baixarPdfDoMotor(ORIGEM, completa.chave, d.idNoEmissor ?? ""),
+    );
+    const bytes = Buffer.from(pdf ?? "", "base64");
+    expect(bytes.subarray(0, 5).toString("latin1")).toBe("%PDF-");
+    if (GRAVANDO) expect(bytes.length).toBeGreaterThan(5000);
+  });
+
+  it("recusa do órgão diz o motivo sem o CPF; órgão fora do ar tenta de novo", () =>
+    notasFeitas(async () => {
+      const recusada = await emitir("o órgão recusa", 12, { descricao: "Corte [recusa]" });
+      expect(recusada).toMatchObject({
+        resposta: "recusada",
+        motivo: "orgao_recusou",
+        detalhe: expect.stringContaining("E0207"),
+      });
+      expect(
+        await emitir("órgão fora do ar", 13, { descricao: "Corte [fora do ar]" }),
+      ).toMatchObject({ resposta: "repetir", motivo: "sem_resposta" });
+    }, 0));
+
+  it("a conexão cai com a nota já feita: fica em dúvida, e depois o motor descobre, sem fazer outra", () =>
+    notasFeitas(async () => {
+      const queda = { descricao: "Corte [queda]" };
+      const caiu = await emitir("a conexão cai", 14, queda);
+      expect(caiu.resposta).toBe("incerta");
+      expect(await emitir("repetir cedo demais", 14, queda)).toMatchObject({ resposta: "incerta" });
+      const outra = await emitir("a conexão cai em outra nota", 15, queda);
+      expect(outra.resposta).toBe("incerta");
+      await preparar("/_teste/voltar", { metodo: "POST", corpo: {} });
+      // sem o id, o mesmo pedido faz o motor consultar o órgão
+      const achada = await emitir("repetir depois da espera", 14, queda);
+      expect(achada).toMatchObject({ resposta: "emitida", idNoEmissor: expect.any(String) });
+      // com o id, que o motor não mandou na queda, o Brizu pede para reconciliar
+      const doMotor = await cena("achar o id da que caiu", async () =>
+        jsonDoMotor((await pedirAoMotor(ORIGEM, completa.chave, "/v1/emissoes?limite=1"))!),
+      );
+      const idNoEmissor = (doMotor as Array<{ invoice_id: string }>)[0]!.invoice_id;
+      expect(await emitir("reconciliar", 15, { ...queda, idNoEmissor })).toMatchObject({
+        resposta: "emitida",
+        idNoEmissor,
+      });
+    }, 2));
+
+  it("cancela, cancela de novo, e a nota passa a dizer que está cancelada", async () => {
+    const { idNoEmissor } = await emitir("nota para cancelar", 16);
+    expect(
+      await cancelar("cancelar fora do prazo", idNoEmissor, "Valor errado na comanda [prazo]"),
+    ).toMatchObject({ resposta: "fora_do_prazo", codigos: ["E0822"] });
+    expect(
+      await cancelar("cancelar", idNoEmissor, "Valor errado & cliente <trocado>"),
+    ).toMatchObject({ resposta: "cancelada" });
+    expect(
+      await cancelar("cancelar de novo", idNoEmissor, "Valor errado & cliente <trocado>"),
+    ).toMatchObject({ resposta: "cancelada" });
+    expect(await emitir("perguntar pela cancelada", 16, { idNoEmissor })).toMatchObject({
+      resposta: "cancelada",
+      idNoEmissor,
+    });
+  });
+
+  it("a conexão cai no cancelamento: dúvida, e a repetição descobre que já cancelou", async () => {
+    const { idNoEmissor } = await emitir("outra nota para cancelar", 17);
+    const texto = "Valor errado na comanda [queda]";
+    expect(await cancelar("a conexão cai no cancelamento", idNoEmissor, texto)).toMatchObject({
+      resposta: "incerta",
+    });
+    await preparar("/_teste/voltar", { metodo: "POST", corpo: {} });
+    expect(await cancelar("repetir o cancelamento", idNoEmissor, texto)).toMatchObject({
+      resposta: "cancelada",
+    });
   });
 
   it("cadastra o aviso e guarda o segredo que o motor devolveu", async () => {
