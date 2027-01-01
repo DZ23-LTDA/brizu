@@ -1,0 +1,48 @@
+# Brizu — https://brizu.com.br
+#
+# Buscadores e assistentes de IA são bem-vindos nas páginas públicas
+# (empresas, cidades, blog, planos, ajuda). Os robôs de IA estão listados no
+# MESMO grupo do "*" de propósito: assim seguem exatamente as mesmas regras
+# (um grupo próprio faria o robô ignorar os bloqueios abaixo).
+#
+# Áreas logadas, checkout, convites e APIs nunca são conteúdo público.
+
+User-agent: *
+User-agent: Googlebot
+User-agent: Google-Extended
+User-agent: Bingbot
+User-agent: GPTBot
+User-agent: OAI-SearchBot
+User-agent: ChatGPT-User
+User-agent: ClaudeBot
+User-agent: Claude-SearchBot
+User-agent: Claude-User
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: Applebot
+User-agent: Applebot-Extended
+User-agent: DuckAssistBot
+User-agent: Amazonbot
+Allow: /
+# foto permanente das empresas (o resto de /api fica fechado)
+Allow: /api/public/loja-imagem/
+Disallow: /app
+Disallow: /platform
+Disallow: /professional
+Disallow: /admin
+Disallow: /configurar
+Disallow: /comecar
+Disallow: /escolher-contexto
+Disallow: /checkout
+Disallow: /login
+Disallow: /reset-password
+Disallow: /ativar/
+Disallow: /reivindicar/
+Disallow: /checkin/
+Disallow: /register
+Disallow: /preview
+Disallow: /api
+Disallow: /auth/
+Disallow: /webhook/
+
+Sitemap: https://brizu.com.br/sitemap.xml

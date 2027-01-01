@@ -1,0 +1,401 @@
+{
+  "motor": "f011ee71dcf4c68fcdf0ac37e9856f2190c6c375",
+  "emissao": {
+    "validacao_local": {
+      "status": 422,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/validacao",
+        "title": "Requisição inválida",
+        "status": 422,
+        "detail": "a SEFIN respondeu: [E0207] recusa sobre o CPF 111.444.777-35",
+        "origem": "VALIDACAO",
+        "retryable": false,
+        "motivo": "validacao_local",
+        "mensagem": "a SEFIN respondeu: [E0207] recusa sobre o CPF 111.444.777-35"
+      }
+    },
+    "rejeicao": {
+      "status": 422,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/validacao",
+        "title": "Requisição inválida",
+        "status": 422,
+        "detail": "a SEFIN respondeu: [E0207] recusa sobre o CPF 111.444.777-35",
+        "origem": "VALIDACAO",
+        "retryable": false,
+        "motivo": "rejeicao",
+        "mensagem": "a SEFIN respondeu: [E0207] recusa sobre o CPF 111.444.777-35"
+      }
+    },
+    "autenticacao": {
+      "status": 422,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/validacao",
+        "title": "Requisição inválida",
+        "status": 422,
+        "detail": "a SEFIN respondeu: [E0207] recusa sobre o CPF 111.444.777-35",
+        "origem": "VALIDACAO",
+        "retryable": false,
+        "motivo": "autenticacao",
+        "mensagem": "a SEFIN respondeu: [E0207] recusa sobre o CPF 111.444.777-35"
+      }
+    },
+    "indisponivel": {
+      "status": 422,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/validacao",
+        "title": "Requisição inválida",
+        "status": 422,
+        "detail": "a SEFIN respondeu: [E0207] recusa sobre o CPF 111.444.777-35",
+        "origem": "VALIDACAO",
+        "retryable": false,
+        "motivo": "indisponivel",
+        "mensagem": "a SEFIN respondeu: [E0207] recusa sobre o CPF 111.444.777-35"
+      }
+    },
+    "ambiguo": {
+      "status": 422,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/validacao",
+        "title": "Requisição inválida",
+        "status": 422,
+        "detail": "a SEFIN respondeu: [E0207] recusa sobre o CPF 111.444.777-35",
+        "origem": "VALIDACAO",
+        "retryable": false,
+        "motivo": "ambiguo",
+        "mensagem": "a SEFIN respondeu: [E0207] recusa sobre o CPF 111.444.777-35"
+      }
+    },
+    "resposta_invalida": {
+      "status": 422,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/validacao",
+        "title": "Requisição inválida",
+        "status": 422,
+        "detail": "a SEFIN respondeu: [E0207] recusa sobre o CPF 111.444.777-35",
+        "origem": "VALIDACAO",
+        "retryable": false,
+        "motivo": "resposta_invalida",
+        "mensagem": "a SEFIN respondeu: [E0207] recusa sobre o CPF 111.444.777-35"
+      }
+    },
+    "tenant_sem_pre_requisito": {
+      "status": 422,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/validacao",
+        "title": "Requisição inválida",
+        "status": 422,
+        "detail": "texto do motor",
+        "origem": "VALIDACAO",
+        "retryable": false,
+        "motivo": "tenant_sem_pre_requisito",
+        "mensagem": "texto do motor"
+      }
+    },
+    "certificado_invalido": {
+      "status": 422,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/validacao",
+        "title": "Requisição inválida",
+        "status": 422,
+        "detail": "texto do motor",
+        "origem": "VALIDACAO",
+        "retryable": false,
+        "motivo": "certificado_invalido",
+        "mensagem": "texto do motor"
+      }
+    },
+    "pedido_recusado": {
+      "status": 422,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/validacao",
+        "title": "Requisição inválida",
+        "status": 422,
+        "detail": "texto do motor",
+        "origem": "VALIDACAO",
+        "retryable": false,
+        "motivo": "pedido_recusado",
+        "mensagem": "texto do motor"
+      }
+    },
+    "CERTIFICADO_AUSENTE": {
+      "status": 422,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/certificado-ausente",
+        "title": "Certificado digital ausente",
+        "status": 422,
+        "detail": "o tenant não tem certificado A1 ativo",
+        "origem": "VALIDACAO",
+        "retryable": false,
+        "codigo": "CERTIFICADO_AUSENTE",
+        "proxima_acao": "envie o A1 em POST /v1/me/certificados e ative com POST /v1/me/certificados/{id}/ativar"
+      }
+    },
+    "CERTIFICADO_VENCIDO": {
+      "status": 422,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/certificado-vencido",
+        "title": "Certificado digital vencido",
+        "status": 422,
+        "detail": "o certificado ativo está fora do período de validade",
+        "origem": "VALIDACAO",
+        "retryable": false,
+        "codigo": "CERTIFICADO_VENCIDO",
+        "proxima_acao": "envie um A1 válido e ative; a assinatura não passa com certificado vencido"
+      }
+    },
+    "CERTIFICADO_CADEIA_INVALIDA": {
+      "status": 422,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/certificado-cadeia-invalida",
+        "title": "Certificado fora da cadeia ICP-Brasil",
+        "status": 422,
+        "detail": "o certificado não foi emitido por AC credenciada na ICP-Brasil ou um elo da cadeia não serve",
+        "origem": "VALIDACAO",
+        "retryable": false,
+        "codigo": "CERTIFICADO_CADEIA_INVALIDA",
+        "proxima_acao": "envie o e-CNPJ A1 emitido por AC credenciada, com a chave privada correspondente"
+      }
+    },
+    "CERTIFICADO_REVOGADO": {
+      "status": 422,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/certificado-revogado",
+        "title": "Certificado revogado",
+        "status": 422,
+        "detail": "o certificado ou uma AC da cadeia consta na lista de certificados revogados do emissor",
+        "origem": "VALIDACAO",
+        "retryable": false,
+        "codigo": "CERTIFICADO_REVOGADO",
+        "proxima_acao": "envie um A1 novo e ative; certificado revogado não assina"
+      }
+    },
+    "IDEMPOTENCIA_CONFLITO": {
+      "status": 409,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/idempotencia-conflito",
+        "title": "Referência já usada com outro pedido",
+        "status": 409,
+        "detail": "a mesma referência já existe com corpo diferente; nada foi alterado",
+        "origem": "VALIDACAO",
+        "retryable": false,
+        "codigo": "IDEMPOTENCIA_CONFLITO",
+        "proxima_acao": "gere uma referência nova para um pedido diferente; para a tentativa nova de pedido rejeitado, envie `substitui_referencia`"
+      }
+    },
+    "IDEMPOTENCIA_EM_ANDAMENTO": {
+      "status": 409,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/idempotencia-em-andamento",
+        "title": "Requisição com a mesma chave em andamento",
+        "status": 409,
+        "detail": "emissão na rede",
+        "origem": "VALIDACAO",
+        "retryable": true,
+        "codigo": "IDEMPOTENCIA_EM_ANDAMENTO",
+        "proxima_acao": "aguarde e repita a mesma requisição; a chave de idempotência garante um só documento"
+      }
+    }
+  },
+  "cancelamento": {
+    "validacao_local": {
+      "status": 502,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/http-502",
+        "title": "Erro HTTP 502",
+        "status": 502,
+        "detail": "erro estruturado: tipo=validacao_local, resumo=a SEFIN respondeu, http_status=None, mensagens=[{'codigo': 'E0001', 'descricao': 'recusa sobre o CPF 111.444.777-35', 'complemento': None}], pode_ter_sido_processada=False, transitorio=False",
+        "origem": "INTERNO",
+        "retryable": true,
+        "tipo": "validacao_local",
+        "resumo": "a SEFIN respondeu",
+        "http_status": null,
+        "mensagens": [
+          {
+            "codigo": "E0001",
+            "descricao": "recusa sobre o CPF 111.444.777-35",
+            "complemento": null
+          }
+        ],
+        "pode_ter_sido_processada": false,
+        "transitorio": false
+      }
+    },
+    "rejeicao": {
+      "status": 502,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/http-502",
+        "title": "Erro HTTP 502",
+        "status": 502,
+        "detail": "erro estruturado: tipo=rejeicao, resumo=a SEFIN respondeu, http_status=None, mensagens=[{'codigo': 'E0001', 'descricao': 'recusa sobre o CPF 111.444.777-35', 'complemento': None}], pode_ter_sido_processada=False, transitorio=False",
+        "origem": "INTERNO",
+        "retryable": true,
+        "tipo": "rejeicao",
+        "resumo": "a SEFIN respondeu",
+        "http_status": null,
+        "mensagens": [
+          {
+            "codigo": "E0001",
+            "descricao": "recusa sobre o CPF 111.444.777-35",
+            "complemento": null
+          }
+        ],
+        "pode_ter_sido_processada": false,
+        "transitorio": false
+      }
+    },
+    "autenticacao": {
+      "status": 502,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/http-502",
+        "title": "Erro HTTP 502",
+        "status": 502,
+        "detail": "erro estruturado: tipo=autenticacao, resumo=a SEFIN respondeu, http_status=None, mensagens=[{'codigo': 'E0001', 'descricao': 'recusa sobre o CPF 111.444.777-35', 'complemento': None}], pode_ter_sido_processada=False, transitorio=False",
+        "origem": "INTERNO",
+        "retryable": true,
+        "tipo": "autenticacao",
+        "resumo": "a SEFIN respondeu",
+        "http_status": null,
+        "mensagens": [
+          {
+            "codigo": "E0001",
+            "descricao": "recusa sobre o CPF 111.444.777-35",
+            "complemento": null
+          }
+        ],
+        "pode_ter_sido_processada": false,
+        "transitorio": false
+      }
+    },
+    "indisponivel": {
+      "status": 502,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/http-502",
+        "title": "Erro HTTP 502",
+        "status": 502,
+        "detail": "erro estruturado: tipo=indisponivel, resumo=a SEFIN respondeu, http_status=None, mensagens=[{'codigo': 'E0001', 'descricao': 'recusa sobre o CPF 111.444.777-35', 'complemento': None}], pode_ter_sido_processada=False, transitorio=True",
+        "origem": "INTERNO",
+        "retryable": true,
+        "tipo": "indisponivel",
+        "resumo": "a SEFIN respondeu",
+        "http_status": null,
+        "mensagens": [
+          {
+            "codigo": "E0001",
+            "descricao": "recusa sobre o CPF 111.444.777-35",
+            "complemento": null
+          }
+        ],
+        "pode_ter_sido_processada": false,
+        "transitorio": true
+      }
+    },
+    "ambiguo": {
+      "status": 502,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/http-502",
+        "title": "Erro HTTP 502",
+        "status": 502,
+        "detail": "erro estruturado: tipo=ambiguo, resumo=a SEFIN respondeu, http_status=None, mensagens=[{'codigo': 'E0001', 'descricao': 'recusa sobre o CPF 111.444.777-35', 'complemento': None}], pode_ter_sido_processada=True, transitorio=True",
+        "origem": "INTERNO",
+        "retryable": true,
+        "tipo": "ambiguo",
+        "resumo": "a SEFIN respondeu",
+        "http_status": null,
+        "mensagens": [
+          {
+            "codigo": "E0001",
+            "descricao": "recusa sobre o CPF 111.444.777-35",
+            "complemento": null
+          }
+        ],
+        "pode_ter_sido_processada": true,
+        "transitorio": true
+      }
+    },
+    "resposta_invalida": {
+      "status": 502,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/http-502",
+        "title": "Erro HTTP 502",
+        "status": 502,
+        "detail": "erro estruturado: tipo=resposta_invalida, resumo=a SEFIN respondeu, http_status=None, mensagens=[{'codigo': 'E0001', 'descricao': 'recusa sobre o CPF 111.444.777-35', 'complemento': None}], pode_ter_sido_processada=False, transitorio=False",
+        "origem": "INTERNO",
+        "retryable": true,
+        "tipo": "resposta_invalida",
+        "resumo": "a SEFIN respondeu",
+        "http_status": null,
+        "mensagens": [
+          {
+            "codigo": "E0001",
+            "descricao": "recusa sobre o CPF 111.444.777-35",
+            "complemento": null
+          }
+        ],
+        "pode_ter_sido_processada": false,
+        "transitorio": false
+      }
+    },
+    "prazo": {
+      "status": 502,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/http-502",
+        "title": "Erro HTTP 502",
+        "status": 502,
+        "detail": "erro estruturado: tipo=rejeicao, resumo=a SEFIN respondeu, http_status=None, mensagens=[{'codigo': 'E0822', 'descricao': 'recusa sobre o CPF 111.444.777-35', 'complemento': None}], pode_ter_sido_processada=False, transitorio=False",
+        "origem": "INTERNO",
+        "retryable": true,
+        "tipo": "rejeicao",
+        "resumo": "a SEFIN respondeu",
+        "http_status": null,
+        "mensagens": [
+          {
+            "codigo": "E0822",
+            "descricao": "recusa sobre o CPF 111.444.777-35",
+            "complemento": null
+          }
+        ],
+        "pode_ter_sido_processada": false,
+        "transitorio": false
+      }
+    },
+    "na_rede": {
+      "status": 409,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/idempotencia-em-andamento",
+        "title": "Requisição com a mesma chave em andamento",
+        "status": 409,
+        "detail": "cancelamento na rede",
+        "origem": "VALIDACAO",
+        "retryable": true,
+        "codigo": "IDEMPOTENCIA_EM_ANDAMENTO",
+        "proxima_acao": "aguarde e repita a mesma requisição; a chave de idempotência garante um só documento"
+      }
+    },
+    "concluido_por_outra": {
+      "status": 409,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/idempotencia-em-andamento",
+        "title": "Requisição com a mesma chave em andamento",
+        "status": 409,
+        "detail": "outra requisição retomou o cancelamento desta nota enquanto esta aguardava o autorizador; repita o pedido para ver o desfecho",
+        "origem": "VALIDACAO",
+        "retryable": true,
+        "codigo": "IDEMPOTENCIA_EM_ANDAMENTO",
+        "proxima_acao": "aguarde e repita a mesma requisição; a chave de idempotência garante um só documento",
+        "pode_ter_sido_processada": true
+      }
+    },
+    "em_texto": {
+      "status": 409,
+      "corpo": {
+        "type": "https://opennotas.dev/errors/conflito",
+        "title": "Conflito de estado",
+        "status": 409,
+        "detail": "a nota não pode ser cancelada",
+        "origem": "VALIDACAO",
+        "retryable": false
+      }
+    }
+  }
+}

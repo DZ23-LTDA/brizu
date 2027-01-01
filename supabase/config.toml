@@ -1,0 +1,68 @@
+project_id = "vyitetfjdyipcnwvikvo"
+
+# Senha nova: o mesmo mínimo do app (src/lib/conta/senha-nova.ts)
+[auth]
+minimum_password_length = 8
+
+# Segundo fator (TOTP) no Supabase LOCAL e no banco descartável do CI: o e2e da
+# plataforma (tests/e2e/axe-plataforma.spec.ts) entra pelo código de 6 dígitos. Sem estas
+# duas chaves a CLI sobe o Auth com o TOTP desligado e a verificação é recusada.
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
+
+# E-mails do Auth no Supabase local e no banco descartável do CI (fonte:
+# src/lib/email/modelos-do-auth.ts). Em produção, colar no painel:
+# docs/deploy/modelos-de-email-do-auth.md
+# content_path é relativo à RAIZ do projeto (a pasta que contém supabase/), como na
+# documentação do Supabase; conferido com a CLI 2.122.1.
+[auth.email.template.confirmation]
+subject = "Confirme seu e-mail no Brizu"
+content_path = "./supabase/templates/confirmacao.html"
+
+[auth.email.template.invite]
+subject = "Você foi convidado para o Brizu"
+content_path = "./supabase/templates/convite.html"
+
+[auth.email.template.recovery]
+subject = "Redefinir a senha do Brizu"
+content_path = "./supabase/templates/recuperar-senha.html"
+
+[auth.email.template.magic_link]
+subject = "Seu acesso ao Brizu"
+content_path = "./supabase/templates/link-magico.html"
+
+[auth.email.template.email_change]
+subject = "Confirme a troca de e-mail no Brizu"
+content_path = "./supabase/templates/trocar-email.html"
+
+# Avisos do que já mudou na conta (roteiro 0.6a): em produção, ligar no painel.
+[auth.email.notification.password_changed]
+enabled = true
+subject = "A senha do Brizu foi alterada"
+content_path = "./supabase/templates/senha-alterada.html"
+
+[auth.email.notification.phone_changed]
+enabled = true
+subject = "O telefone da sua conta no Brizu foi alterado"
+content_path = "./supabase/templates/telefone-alterado.html"
+
+[auth.email.notification.email_changed]
+enabled = true
+subject = "O e-mail da sua conta no Brizu foi alterado"
+content_path = "./supabase/templates/email-alterado.html"
+
+[auth.email.notification.identity_linked]
+enabled = true
+subject = "Um novo login foi ligado à sua conta do Brizu"
+content_path = "./supabase/templates/login-ligado.html"
+
+[auth.email.notification.mfa_factor_enrolled]
+enabled = true
+subject = "Aplicativo autenticador ligado na sua conta do Brizu"
+content_path = "./supabase/templates/aplicativo-ligado.html"
+
+[auth.email.notification.mfa_factor_unenrolled]
+enabled = true
+subject = "Aplicativo autenticador desligado na sua conta do Brizu"
+content_path = "./supabase/templates/aplicativo-desligado.html"

@@ -1,0 +1,122 @@
+-- PLANO-BRIZU R63 (Relatórios): as contas do período passam a ser feitas no banco.
+--
+-- Antes: /admin/relatorios lia atendimentos, lançamentos, clientes, serviços e o histórico inteiro
+-- de atendimentos concluídos e fazia as contas no navegador, sem limite no pedido. A API corta
+-- qualquer lista em 1.000 linhas: num salão cheio, agendamentos, receita, ranking, total de clientes,
+-- gasto médio, retenção e clientes perdidos saíam de um pedaço dos dados, sem aviso.
+--
+-- Agora, uma rotina só da dona (42501 para os outros), que devolve um jsonb (uma linha só).
+-- As contas são as mesmas da tela. Duas origens, que não se misturam:
+--  - receitas e despesas (o resultado) vêm de finance_entries, o livro da loja;
+--  - quantidade, ticket e rankings vêm do preço dos atendimentos concluídos. Não é a receita da loja:
+--    venda na comanda e desconto só aparecem no livro.
+-- O período são dias inteiros no relógio da loja (shops.timezone), as duas pontas incluídas.
+-- Preço que não é número (NaN ou infinito, que a coluna aceita) conta como 0, como na tela antiga: um
+-- atendimento com preço inválido não derruba o relatório inteiro.
+BEGIN;
+SET LOCAL lock_timeout = '10s';
+
+CREATE FUNCTION public.brizu_relatorio_da_loja(_shop_id uuid, _de date, _ate date)
+RETURNS jsonb
+LANGUAGE plpgsql
+STABLE
+SECURITY DEFINER
+SET search_path TO 'pg_catalog'
+AS $$
+DECLARE
+  v_inicio timestamp with time zone;
+  v_fim timestamp with time zone; -- o primeiro instante depois do período
+BEGIN
+  IF auth.uid() IS NULL OR public.brizu_dona_da_loja(_shop_id, auth.uid()) IS NOT TRUE THEN
+    RAISE EXCEPTION 'relatorio: restrito à dona da loja' USING ERRCODE = '42501';
+  END IF;
+  IF _de IS NULL OR _ate IS NULL OR _de > _ate THEN
+    RAISE EXCEPTION 'relatorio: período inválido' USING ERRCODE = '22023';
+  END IF;
+  SELECT _de::timestamp AT TIME ZONE s.timezone, (_ate + 1)::timestamp AT TIME ZONE s.timezone
+    INTO v_inicio, v_fim
+    FROM public.shops s WHERE s.id = _shop_id;
+
+  RETURN (
+    WITH do_periodo AS MATERIALIZED (
+      SELECT a.status, a.service_id, a.professional_id,
+             CASE WHEN a.status = 'completed' AND a.price > '-Infinity' AND a.price < 'Infinity'
+                  THEN round(a.price * 100)::bigint ELSE 0 END AS centavos
+        FROM public.appointments a
+       WHERE a.shop_id = _shop_id
+         AND a.starts_at >= v_inicio
+         AND a.starts_at < v_fim
+    ), servicos AS (
+      SELECT s.name AS nome, count(*) AS quantidade, sum(c.centavos)::bigint AS centavos, c.service_id AS id
+        FROM do_periodo c
+        LEFT JOIN public.services s ON s.id = c.service_id AND s.shop_id = _shop_id
+       WHERE c.status = 'completed'
+       GROUP BY c.service_id, s.name
+       ORDER BY 3 DESC, 2 DESC, 1, 4
+       LIMIT 5
+    ), profissionais AS (
+      SELECT p.name AS nome, count(*) AS quantidade, sum(c.centavos)::bigint AS centavos, c.professional_id AS id
+        FROM do_periodo c
+        LEFT JOIN public.professionals p ON p.id = c.professional_id AND p.shop_id = _shop_id
+       WHERE c.status = 'completed'
+         AND c.professional_id IS NOT NULL
+       GROUP BY c.professional_id, p.name
+       ORDER BY 3 DESC, 2 DESC, 1, 4
+       LIMIT 10
+    ), por_cliente AS (
+      -- o histórico inteiro, não só o período
+      SELECT sum(CASE WHEN a.price > '-Infinity' AND a.price < 'Infinity' THEN round(a.price * 100) ELSE 0 END) AS gasto, count(*) AS visitas, max(a.starts_at) AS ultima
+        FROM public.appointments a
+       WHERE a.shop_id = _shop_id
+         AND a.status = 'completed'
+         AND a.client_id IS NOT NULL
+       GROUP BY a.client_id
+    )
+    SELECT jsonb_build_object(
+      'atendimentos', (
+        SELECT jsonb_build_object(
+                 'total', count(*),
+                 'concluidos', count(*) FILTER (WHERE d.status = 'completed'),
+                 'cancelados', count(*) FILTER (WHERE d.status = 'canceled'),
+                 'faltas', count(*) FILTER (WHERE d.status = 'no_show'),
+                 'concluidos_centavos', coalesce(sum(d.centavos), 0)::bigint)
+          FROM do_periodo d),
+      'livro', (
+        SELECT jsonb_build_object(
+                 'receitas_centavos', coalesce(sum(f.amount_cents) FILTER (WHERE f.kind = 'income'), 0)::bigint,
+                 'despesas_centavos', coalesce(sum(f.amount_cents) FILTER (WHERE f.kind = 'expense'), 0)::bigint)
+          FROM public.finance_entries f
+         WHERE f.shop_id = _shop_id
+           AND f.entry_date BETWEEN _de AND _ate),
+      'servicos', (
+        SELECT coalesce(jsonb_agg(jsonb_build_object('nome', s.nome, 'quantidade', s.quantidade, 'centavos', s.centavos)
+                 ORDER BY s.centavos DESC, s.quantidade DESC, s.nome, s.id), '[]'::jsonb)
+          FROM servicos s),
+      'profissionais', (
+        SELECT coalesce(jsonb_agg(jsonb_build_object('nome', p.nome, 'quantidade', p.quantidade, 'centavos', p.centavos)
+                 ORDER BY p.centavos DESC, p.quantidade DESC, p.nome, p.id), '[]'::jsonb)
+          FROM profissionais p),
+      'clientes', (
+        SELECT jsonb_build_object(
+                 'total', count(*),
+                 'novos', count(*) FILTER (WHERE c.created_at >= v_inicio AND c.created_at < v_fim))
+          FROM public.clients c
+         WHERE c.shop_id = _shop_id)
+        || (
+        SELECT jsonb_build_object(
+                 'com_historico', count(*),
+                 'voltaram', count(*) FILTER (WHERE h.visitas >= 2),
+                 'perdidos', count(*) FILTER (WHERE h.ultima < statement_timestamp() - interval '90 days'),
+                 'gasto_medio_centavos', coalesce(round(avg(h.gasto)), 0)::bigint)
+          FROM por_cliente h))
+  );
+END;
+$$;
+
+COMMENT ON FUNCTION public.brizu_relatorio_da_loja(uuid, date, date) IS
+  'Brizu: as contas de Relatórios (atendimentos, livro, rankings e clientes) feitas no banco, em dias inteiros no fuso da loja. Só a dona (42501); período nulo ou invertido 22023. PLANO-BRIZU R63.';
+
+REVOKE ALL ON FUNCTION public.brizu_relatorio_da_loja(uuid, date, date) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.brizu_relatorio_da_loja(uuid, date, date) TO authenticated, service_role;
+
+COMMIT;

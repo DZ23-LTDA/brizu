@@ -1,0 +1,79 @@
+{
+  "name": "Brizu — beleza, estética e bem-estar",
+  "short_name": "Brizu",
+  "id": "/?source=pwa-site",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#141B2D",
+  "background_color": "#141B2D",
+  "lang": "pt-BR",
+  "icons": [
+    {
+      "src": "/brand/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brand/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/brand/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "description": "Encontre e agende beleza, estética e bem-estar perto de você — e gerencie seu negócio.",
+  "display_override": ["standalone", "minimal-ui"],
+  "categories": ["lifestyle", "business", "health"],
+  "shortcuts": [
+    {
+      "name": "Buscar estabelecimentos",
+      "short_name": "Buscar",
+      "url": "/sou-cliente?source=pwa-atalho",
+      "icons": [
+        {
+          "src": "/brand/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Painel do meu negócio",
+      "short_name": "Painel",
+      "url": "/admin?source=pwa-atalho",
+      "icons": [
+        {
+          "src": "/brand/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Entrar na minha conta",
+      "short_name": "Entrar",
+      "url": "/login?source=pwa-atalho",
+      "icons": [
+        {
+          "src": "/brand/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}

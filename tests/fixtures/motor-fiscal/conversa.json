@@ -1,0 +1,1070 @@
+{
+  "motor": "f011ee71dcf4c68fcdf0ac37e9856f2190c6c375",
+  "gravadaEm": "2027-01-01",
+  "cenas": {
+    "chave certa": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/me"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "id": "7ae2de2f-c4e5-48c6-8775-5d73e68ae06d",
+            "slug": "contrato-1798812229513-com",
+            "nome": "Estúdio Teste",
+            "status": "active",
+            "email_contato": null,
+            "api_key_prefix": "valor-de-teste-trocado-na-gravacao",
+            "webhook_url": null,
+            "created_at": "2027-01-01T14:03:49.651501Z"
+          }
+        }
+      },
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/me/config-fiscal"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": [
+            {
+              "municipio_ibge": "3550308",
+              "municipio_nome": null,
+              "uf": "SP",
+              "aderente_emissor_nacional": false,
+              "provedor": "nacional",
+              "ambiente": "homologacao",
+              "regime_tributario": 1,
+              "simples_nacional": true,
+              "optante_mei": false,
+              "regime_inicio": "2020-01-01",
+              "regimes_anteriores": null,
+              "aliquota_iss": "0.0500",
+              "serie_dps": "1",
+              "proximo_numero_dps": 1,
+              "cnpj_prestador": "11222333000181",
+              "inscricao_municipal": null,
+              "cnae_principal": null,
+              "codigo_tributacao_nacional": "060101",
+              "id": "ee4caf6e-bee3-4eea-8f19-9e7f44b3857d",
+              "tenant_id": "7ae2de2f-c4e5-48c6-8775-5d73e68ae06d",
+              "created_at": "2027-01-01T14:03:50.396765Z",
+              "updated_at": "2027-01-01T14:03:50.396765Z"
+            }
+          ]
+        }
+      }
+    ],
+    "chave que não existe": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/me"
+        },
+        "resposta": {
+          "status": 401,
+          "corpo": {
+            "type": "https://opennotas.dev/errors/http-401",
+            "title": "Erro HTTP 401",
+            "status": 401,
+            "detail": "credencial inválida — ver docs/integrations/README.md",
+            "origem": "INTERNO",
+            "retryable": false
+          }
+        }
+      }
+    ],
+    "conta sem cadastro": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/me"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "id": "f1b57aa7-7e5b-44b6-8129-c6ea7eb85a5f",
+            "slug": "contrato-1798812228027-sem",
+            "nome": "Estúdio Teste",
+            "status": "active",
+            "email_contato": null,
+            "api_key_prefix": "valor-de-teste-trocado-na-gravacao",
+            "webhook_url": null,
+            "created_at": "2027-01-01T14:03:49.066576Z"
+          }
+        }
+      },
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/me/config-fiscal"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": []
+        }
+      }
+    ],
+    "CNPJ de outra empresa": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/me"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "id": "7ae2de2f-c4e5-48c6-8775-5d73e68ae06d",
+            "slug": "contrato-1798812229513-com",
+            "nome": "Estúdio Teste",
+            "status": "active",
+            "email_contato": null,
+            "api_key_prefix": "valor-de-teste-trocado-na-gravacao",
+            "webhook_url": null,
+            "created_at": "2027-01-01T14:03:49.651501Z"
+          }
+        }
+      },
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/me/config-fiscal"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": [
+            {
+              "municipio_ibge": "3550308",
+              "municipio_nome": null,
+              "uf": "SP",
+              "aderente_emissor_nacional": false,
+              "provedor": "nacional",
+              "ambiente": "homologacao",
+              "regime_tributario": 1,
+              "simples_nacional": true,
+              "optante_mei": false,
+              "regime_inicio": "2020-01-01",
+              "regimes_anteriores": null,
+              "aliquota_iss": "0.0500",
+              "serie_dps": "1",
+              "proximo_numero_dps": 1,
+              "cnpj_prestador": "11222333000181",
+              "inscricao_municipal": null,
+              "cnae_principal": null,
+              "codigo_tributacao_nacional": "060101",
+              "id": "ee4caf6e-bee3-4eea-8f19-9e7f44b3857d",
+              "tenant_id": "7ae2de2f-c4e5-48c6-8775-5d73e68ae06d",
+              "created_at": "2027-01-01T14:03:50.396765Z",
+              "updated_at": "2027-01-01T14:03:50.396765Z"
+            }
+          ]
+        }
+      }
+    ],
+    "nota sem cadastro": [
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/integracoes/brizu/atendimentos",
+          "corpo": {
+            "evento_id": "22222222-2222-4222-8222-000000000001",
+            "valor": "72.05",
+            "servico": "Corte",
+            "competencia": "2027-01",
+            "data_competencia": "2027-01-01"
+          }
+        },
+        "resposta": {
+          "status": 422,
+          "corpo": {
+            "type": "https://opennotas.dev/errors/validacao",
+            "title": "Requisição inválida",
+            "status": 422,
+            "detail": "nenhuma configuração fiscal para o ambiente 'homologacao'. Cadastre com PUT /v1/me/config-fiscal antes de emitir.",
+            "origem": "VALIDACAO",
+            "retryable": false,
+            "motivo": "tenant_sem_pre_requisito",
+            "mensagem": "nenhuma configuração fiscal para o ambiente 'homologacao'. Cadastre com PUT /v1/me/config-fiscal antes de emitir."
+          }
+        }
+      }
+    ],
+    "nota sem certificado": [
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/integracoes/brizu/atendimentos",
+          "corpo": {
+            "evento_id": "22222222-2222-4222-8222-000000000002",
+            "valor": "72.05",
+            "servico": "Corte",
+            "competencia": "2027-01",
+            "data_competencia": "2027-01-01"
+          }
+        },
+        "resposta": {
+          "status": 422,
+          "corpo": {
+            "type": "https://opennotas.dev/errors/certificado-ausente",
+            "title": "Certificado digital ausente",
+            "status": 422,
+            "detail": "nenhum certificado A1 ativo. Envie o .pfx em POST /v1/me/certificados.",
+            "origem": "VALIDACAO",
+            "retryable": false,
+            "instance": "/v1/integracoes/brizu/atendimentos",
+            "codigo": "CERTIFICADO_AUSENTE",
+            "proxima_acao": "envie o A1 em POST /v1/me/certificados e ative com POST /v1/me/certificados/{id}/ativar"
+          }
+        }
+      }
+    ],
+    "nota desconhecida": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/emissoes/44444444-4444-4444-8444-444444444444"
+        },
+        "resposta": {
+          "status": 404,
+          "corpo": {
+            "type": "https://opennotas.dev/errors/nao-encontrado",
+            "title": "Recurso não encontrado",
+            "status": 404,
+            "detail": "emissão não encontrada",
+            "origem": "VALIDACAO",
+            "retryable": false
+          }
+        }
+      }
+    ],
+    "cancelar nota desconhecida": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/emissoes/44444444-4444-4444-8444-444444444444"
+        },
+        "resposta": {
+          "status": 404,
+          "corpo": {
+            "type": "https://opennotas.dev/errors/nao-encontrado",
+            "title": "Recurso não encontrado",
+            "status": 404,
+            "detail": "emissão não encontrada",
+            "origem": "VALIDACAO",
+            "retryable": false
+          }
+        }
+      }
+    ],
+    "emitir sem cliente": [
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/integracoes/brizu/atendimentos",
+          "corpo": {
+            "evento_id": "22222222-2222-4222-8222-000000000010",
+            "valor": "72.05",
+            "servico": "Corte",
+            "competencia": "2027-01",
+            "data_competencia": "2027-01-01"
+          }
+        },
+        "resposta": {
+          "status": 201,
+          "corpo": {
+            "parceiro": "brizu",
+            "evento_id": "22222222-2222-4222-8222-000000000010",
+            "idempotency_key": "brizu:22222222-2222-4222-8222-000000000010",
+            "status": "authorized",
+            "ja_existia": false,
+            "invoice_id": "7f5a1b52-7c3e-4427-8570-842a4191919d",
+            "chave": "35503082211222333000181000000000000127010000167180"
+          }
+        }
+      }
+    ],
+    "repetir o pedido": [
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/integracoes/brizu/atendimentos",
+          "corpo": {
+            "evento_id": "22222222-2222-4222-8222-000000000010",
+            "valor": "72.05",
+            "servico": "Corte",
+            "competencia": "2027-01",
+            "data_competencia": "2027-01-01"
+          }
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "parceiro": "brizu",
+            "evento_id": "22222222-2222-4222-8222-000000000010",
+            "idempotency_key": "brizu:22222222-2222-4222-8222-000000000010",
+            "status": "authorized",
+            "ja_existia": true,
+            "invoice_id": "7f5a1b52-7c3e-4427-8570-842a4191919d",
+            "chave": null
+          }
+        }
+      }
+    ],
+    "perguntar pela nota emitida": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/emissoes/7f5a1b52-7c3e-4427-8570-842a4191919d"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "invoice_id": "7f5a1b52-7c3e-4427-8570-842a4191919d",
+            "status": "authorized",
+            "valor": "72.05",
+            "idempotency_key": "brizu:22222222-2222-4222-8222-000000000010",
+            "documento": {
+              "id": "bcc0dd8c-1fad-4a16-9dd0-1911889e929c",
+              "tipo_documento": "nfse",
+              "ambiente": "homologacao",
+              "chave": "35503082211222333000181000000000000127010000167180",
+              "emitido_em": "2027-01-01T14:03:57.832599Z",
+              "tem_xml_autorizado": true
+            },
+            "chave": "35503082211222333000181000000000000127010000167180",
+            "erro": null,
+            "ja_existia": false,
+            "xml_autorizado": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><NFSe xmlns=\"http://www.sped.fazenda.gov.br/nfse\" versao=\"1.02\"><infNFSe Id=\"NFS35503082211222333000181000000000000127010000167180\"><xLocEmi>São Paulo</xLocEmi><xLocPrestacao>São Paulo</xLocPrestacao><nNFSe>1</nNFSe><xTribNac>Código de tributação nacional 060101</xTribNac><verAplic>duble</verAplic><ambGer>2</ambGer><tpEmis>1</tpEmis><procEmi>1</procEmi><cStat>100</cStat><dhProc>2027-01-01T11:03:57-03:00</dhProc><nDFSe>1</nDFSe><emit><CNPJ>11222333000181</CNPJ><xNome>Emitente simulado</xNome><enderNac><xLgr>Endereço simulado</xLgr><nro>S/N</nro><xBairro>Simulado</xBairro><cMun>3550308</cMun><UF>SP</UF><CEP>00000000</CEP></enderNac></emit><valores><vBC>72.05</vBC><vTotalRet>0.00</vTotalRet><vLiq>72.05</vLiq></valores><DPS xmlns=\"http://www.sped.fazenda.gov.br/nfse\" versao=\"1.02\"><infDPS Id=\"DPS355030821122233300018100001000000000000001\"><tpAmb>2</tpAmb><dhEmi>2027-01-01T11:03:57-03:00</dhEmi><verAplic>notasbr-1.0</verAplic><serie>1</serie><nDPS>1</nDPS><dCompet>2027-01-01</dCompet><tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>3550308</cLocEmi><prest><CNPJ>11222333000181</CNPJ><regTrib><opSimpNac>3</opSimpNac><regApTribSN>1</regApTribSN><regEspTrib>0</regEspTrib></regTrib></prest><indDest>0</indDest><serv><locPrest><cLocPrestacao>3550308</cLocPrestacao></locPrest><cServ><cTribNac>060101</cTribNac><xDescServ>Corte</xDescServ></cServ></serv><valores><vServPrest><vServ>72.05</vServ></vServPrest><trib><tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>1</tpRetISSQN></tribMun><totTrib><pTotTrib><pTotTribFed>0.00</pTotTribFed><pTotTribEst>0.00</pTotTribEst><pTotTribMun>0.00</pTotTribMun></pTotTrib></totTrib></trib></valores></infDPS><Signature xmlns=\"http://www.w3.org/2000/09/xmldsig#\"><SignedInfo><CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/><SignatureMethod Algorithm=\"http://www.w3.org/2001/04/xmldsig-more#rsa-sha256\"/><Reference URI=\"#DPS355030821122233300018100001000000000000001\"><Transforms><Transform Algorithm=\"http://www.w3.org/2000/09/xmldsig#enveloped-signature\"/><Transform Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/></Transforms><DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/><DigestValue>TROCADO</DigestValue></Reference></SignedInfo><SignatureValue>TROCADO</SignatureValue><KeyInfo><X509Data><X509Certificate>TROCADO</X509Certificate></X509Data></KeyInfo></Signature></DPS></infNFSe><Signature xmlns=\"http://www.w3.org/2000/09/xmldsig#\"><SignedInfo><CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/><SignatureMethod Algorithm=\"http://www.w3.org/2001/04/xmldsig-more#rsa-sha256\"/><Reference URI=\"#DPS355030821122233300018100001000000000000001\"><Transforms><Transform Algorithm=\"http://www.w3.org/2000/09/xmldsig#enveloped-signature\"/><Transform Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/></Transforms><DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/><DigestValue>TROCADO</DigestValue></Reference></SignedInfo><SignatureValue>TROCADO</SignatureValue><KeyInfo><X509Data><X509Certificate>TROCADO</X509Certificate></X509Data></KeyInfo></Signature></NFSe>",
+            "substituicao": null
+          }
+        }
+      }
+    ],
+    "mesma referência, outro valor": [
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/integracoes/brizu/atendimentos",
+          "corpo": {
+            "evento_id": "22222222-2222-4222-8222-000000000010",
+            "valor": "99.00",
+            "servico": "Corte",
+            "competencia": "2027-01",
+            "data_competencia": "2027-01-01"
+          }
+        },
+        "resposta": {
+          "status": 409,
+          "corpo": {
+            "type": "https://opennotas.dev/errors/idempotencia-conflito",
+            "title": "Referência já usada com outro pedido",
+            "status": 409,
+            "detail": "a mesma Idempotency-Key já foi usada com outro pedido; nada foi alterado",
+            "origem": "VALIDACAO",
+            "retryable": false,
+            "instance": "/v1/integracoes/brizu/atendimentos",
+            "codigo": "IDEMPOTENCIA_CONFLITO",
+            "proxima_acao": "use uma Idempotency-Key nova para um pedido diferente"
+          }
+        }
+      }
+    ],
+    "mês anterior, com cliente": [
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/integracoes/brizu/atendimentos",
+          "corpo": {
+            "evento_id": "22222222-2222-4222-8222-000000000011",
+            "valor": "72.05",
+            "servico": "Corte & barba <especial> \"do João\" > 40 min",
+            "competencia": "2026-12",
+            "data_competencia": "2026-12-31",
+            "cliente": {
+              "nome": "Ana & Filhos <ME>",
+              "documento": "11144477735"
+            }
+          }
+        },
+        "resposta": {
+          "status": 201,
+          "corpo": {
+            "parceiro": "brizu",
+            "evento_id": "22222222-2222-4222-8222-000000000011",
+            "idempotency_key": "brizu:22222222-2222-4222-8222-000000000011",
+            "status": "authorized",
+            "ja_existia": false,
+            "invoice_id": "511610ee-4948-4c37-ac8d-d5fef8ac8603",
+            "chave": "355030822112223330001810000000000002270100001E26A6"
+          }
+        }
+      }
+    ],
+    "baixar o XML": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/emissoes/511610ee-4948-4c37-ac8d-d5fef8ac8603"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "invoice_id": "511610ee-4948-4c37-ac8d-d5fef8ac8603",
+            "status": "authorized",
+            "valor": "72.05",
+            "idempotency_key": "brizu:22222222-2222-4222-8222-000000000011",
+            "documento": {
+              "id": "50de0a34-c3ce-4423-b48b-c7e616d6ff53",
+              "tipo_documento": "nfse",
+              "ambiente": "homologacao",
+              "chave": "355030822112223330001810000000000002270100001E26A6",
+              "emitido_em": "2027-01-01T14:04:00.129779Z",
+              "tem_xml_autorizado": true
+            },
+            "chave": "355030822112223330001810000000000002270100001E26A6",
+            "erro": null,
+            "ja_existia": false,
+            "xml_autorizado": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><NFSe xmlns=\"http://www.sped.fazenda.gov.br/nfse\" versao=\"1.02\"><infNFSe Id=\"NFS355030822112223330001810000000000002270100001E26A6\"><xLocEmi>São Paulo</xLocEmi><xLocPrestacao>São Paulo</xLocPrestacao><nNFSe>2</nNFSe><xTribNac>Código de tributação nacional 060101</xTribNac><verAplic>duble</verAplic><ambGer>2</ambGer><tpEmis>1</tpEmis><procEmi>1</procEmi><cStat>100</cStat><dhProc>2027-01-01T11:03:59-03:00</dhProc><nDFSe>1</nDFSe><emit><CNPJ>11222333000181</CNPJ><xNome>Emitente simulado</xNome><enderNac><xLgr>Endereço simulado</xLgr><nro>S/N</nro><xBairro>Simulado</xBairro><cMun>3550308</cMun><UF>SP</UF><CEP>00000000</CEP></enderNac></emit><valores><vBC>72.05</vBC><vTotalRet>0.00</vTotalRet><vLiq>72.05</vLiq></valores><DPS xmlns=\"http://www.sped.fazenda.gov.br/nfse\" versao=\"1.02\"><infDPS Id=\"DPS355030821122233300018100001000000000000002\"><tpAmb>2</tpAmb><dhEmi>2027-01-01T11:03:59-03:00</dhEmi><verAplic>notasbr-1.0</verAplic><serie>1</serie><nDPS>2</nDPS><dCompet>2026-12-31</dCompet><tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>3550308</cLocEmi><prest><CNPJ>11222333000181</CNPJ><regTrib><opSimpNac>3</opSimpNac><regApTribSN>1</regApTribSN><regEspTrib>0</regEspTrib></regTrib></prest><toma><CPF>11144477735</CPF><xNome>Ana &amp; Filhos &lt;ME&gt;</xNome></toma><indDest>0</indDest><serv><locPrest><cLocPrestacao>3550308</cLocPrestacao></locPrest><cServ><cTribNac>060101</cTribNac><xDescServ>Corte &amp; barba &lt;especial&gt; \"do João\" &gt; 40 min</xDescServ></cServ></serv><valores><vServPrest><vServ>72.05</vServ></vServPrest><trib><tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>1</tpRetISSQN></tribMun><totTrib><pTotTrib><pTotTribFed>0.00</pTotTribFed><pTotTribEst>0.00</pTotTribEst><pTotTribMun>0.00</pTotTribMun></pTotTrib></totTrib></trib></valores></infDPS><Signature xmlns=\"http://www.w3.org/2000/09/xmldsig#\"><SignedInfo><CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/><SignatureMethod Algorithm=\"http://www.w3.org/2001/04/xmldsig-more#rsa-sha256\"/><Reference URI=\"#DPS355030821122233300018100001000000000000002\"><Transforms><Transform Algorithm=\"http://www.w3.org/2000/09/xmldsig#enveloped-signature\"/><Transform Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/></Transforms><DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/><DigestValue>TROCADO</DigestValue></Reference></SignedInfo><SignatureValue>TROCADO</SignatureValue><KeyInfo><X509Data><X509Certificate>TROCADO</X509Certificate></X509Data></KeyInfo></Signature></DPS></infNFSe><Signature xmlns=\"http://www.w3.org/2000/09/xmldsig#\"><SignedInfo><CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/><SignatureMethod Algorithm=\"http://www.w3.org/2001/04/xmldsig-more#rsa-sha256\"/><Reference URI=\"#DPS355030821122233300018100001000000000000002\"><Transforms><Transform Algorithm=\"http://www.w3.org/2000/09/xmldsig#enveloped-signature\"/><Transform Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/></Transforms><DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/><DigestValue>TROCADO</DigestValue></Reference></SignedInfo><SignatureValue>TROCADO</SignatureValue><KeyInfo><X509Data><X509Certificate>TROCADO</X509Certificate></X509Data></KeyInfo></Signature></NFSe>",
+            "substituicao": null
+          }
+        }
+      }
+    ],
+    "baixar o PDF": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/emissoes/511610ee-4948-4c37-ac8d-d5fef8ac8603/danfse"
+        },
+        "resposta": {
+          "status": 200,
+          "base64": "JVBERi0xLjQKJZOMi54gUmVwb3J0TGFiIEdlbmVyYXRlZCBQREYgZG9jdW1lbnQgKG9wZW5zb3VyY2UpCjEgMA=="
+        }
+      }
+    ],
+    "o órgão recusa": [
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/integracoes/brizu/atendimentos",
+          "corpo": {
+            "evento_id": "22222222-2222-4222-8222-000000000012",
+            "valor": "72.05",
+            "servico": "Corte [recusa]",
+            "competencia": "2027-01",
+            "data_competencia": "2027-01-01"
+          }
+        },
+        "resposta": {
+          "status": 422,
+          "corpo": {
+            "type": "https://opennotas.dev/errors/validacao",
+            "title": "Requisição inválida",
+            "status": 422,
+            "detail": "a SEFIN recusou: [E0207] CPF do tomador não encontrado no cadastro CPF.",
+            "origem": "VALIDACAO",
+            "retryable": false,
+            "motivo": "rejeicao",
+            "mensagem": "a SEFIN recusou: [E0207] CPF do tomador não encontrado no cadastro CPF."
+          }
+        }
+      }
+    ],
+    "órgão fora do ar": [
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/integracoes/brizu/atendimentos",
+          "corpo": {
+            "evento_id": "22222222-2222-4222-8222-000000000013",
+            "valor": "72.05",
+            "servico": "Corte [fora do ar]",
+            "competencia": "2027-01",
+            "data_competencia": "2027-01-01"
+          }
+        },
+        "resposta": {
+          "status": 422,
+          "corpo": {
+            "type": "https://opennotas.dev/errors/validacao",
+            "title": "Requisição inválida",
+            "status": 422,
+            "detail": "não foi possível conectar na SEFIN",
+            "origem": "VALIDACAO",
+            "retryable": false,
+            "motivo": "indisponivel",
+            "mensagem": "não foi possível conectar na SEFIN"
+          }
+        }
+      }
+    ],
+    "a conexão cai": [
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/integracoes/brizu/atendimentos",
+          "corpo": {
+            "evento_id": "22222222-2222-4222-8222-000000000014",
+            "valor": "72.05",
+            "servico": "Corte [queda]",
+            "competencia": "2027-01",
+            "data_competencia": "2027-01-01"
+          }
+        },
+        "resposta": {
+          "status": 422,
+          "corpo": {
+            "type": "https://opennotas.dev/errors/validacao",
+            "title": "Requisição inválida",
+            "status": 422,
+            "detail": "a conexão caiu antes da resposta",
+            "origem": "VALIDACAO",
+            "retryable": false,
+            "motivo": "ambiguo",
+            "mensagem": "a conexão caiu antes da resposta"
+          }
+        }
+      }
+    ],
+    "repetir cedo demais": [
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/integracoes/brizu/atendimentos",
+          "corpo": {
+            "evento_id": "22222222-2222-4222-8222-000000000014",
+            "valor": "72.05",
+            "servico": "Corte [queda]",
+            "competencia": "2027-01",
+            "data_competencia": "2027-01-01"
+          }
+        },
+        "resposta": {
+          "status": 409,
+          "corpo": {
+            "type": "https://opennotas.dev/errors/idempotencia-em-andamento",
+            "title": "Requisição com a mesma chave em andamento",
+            "status": 409,
+            "detail": "a emissão desta fatura já foi enviada por outra requisição e o desfecho ainda não é conhecido; nada foi reenviado. Repita o mesmo pedido em alguns minutos ou consulte em POST /v1/emissoes/{id}/reconciliar",
+            "origem": "VALIDACAO",
+            "retryable": true,
+            "instance": "/v1/integracoes/brizu/atendimentos",
+            "codigo": "IDEMPOTENCIA_EM_ANDAMENTO",
+            "proxima_acao": "aguarde e repita a mesma requisição; a chave de idempotência garante um só documento"
+          }
+        }
+      }
+    ],
+    "a conexão cai em outra nota": [
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/integracoes/brizu/atendimentos",
+          "corpo": {
+            "evento_id": "22222222-2222-4222-8222-000000000015",
+            "valor": "72.05",
+            "servico": "Corte [queda]",
+            "competencia": "2027-01",
+            "data_competencia": "2027-01-01"
+          }
+        },
+        "resposta": {
+          "status": 422,
+          "corpo": {
+            "type": "https://opennotas.dev/errors/validacao",
+            "title": "Requisição inválida",
+            "status": 422,
+            "detail": "a conexão caiu antes da resposta",
+            "origem": "VALIDACAO",
+            "retryable": false,
+            "motivo": "ambiguo",
+            "mensagem": "a conexão caiu antes da resposta"
+          }
+        }
+      }
+    ],
+    "repetir depois da espera": [
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/integracoes/brizu/atendimentos",
+          "corpo": {
+            "evento_id": "22222222-2222-4222-8222-000000000014",
+            "valor": "72.05",
+            "servico": "Corte [queda]",
+            "competencia": "2027-01",
+            "data_competencia": "2027-01-01"
+          }
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "parceiro": "brizu",
+            "evento_id": "22222222-2222-4222-8222-000000000014",
+            "idempotency_key": "brizu:22222222-2222-4222-8222-000000000014",
+            "status": "authorized",
+            "ja_existia": true,
+            "invoice_id": "76d0a82a-001b-486a-a39b-b3df75976444",
+            "chave": "3550308221122233300018100000000000052701000013C873"
+          }
+        }
+      }
+    ],
+    "achar o id da que caiu": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/emissoes?limite=1"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": [
+            {
+              "invoice_id": "82a9184b-73f7-448f-b6dd-211611113892",
+              "status": "processing",
+              "valor": "72.05",
+              "idempotency_key": "brizu:22222222-2222-4222-8222-000000000015",
+              "documento": null,
+              "chave": null,
+              "erro": null,
+              "ja_existia": false
+            }
+          ]
+        }
+      }
+    ],
+    "reconciliar": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/emissoes/82a9184b-73f7-448f-b6dd-211611113892"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "invoice_id": "82a9184b-73f7-448f-b6dd-211611113892",
+            "status": "processing",
+            "valor": "72.05",
+            "idempotency_key": "brizu:22222222-2222-4222-8222-000000000015",
+            "documento": null,
+            "chave": null,
+            "erro": null,
+            "ja_existia": false,
+            "xml_autorizado": null,
+            "substituicao": null
+          }
+        }
+      },
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/emissoes/82a9184b-73f7-448f-b6dd-211611113892/reconciliar",
+          "corpo": {}
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "invoice_id": "82a9184b-73f7-448f-b6dd-211611113892",
+            "status": "authorized",
+            "valor": "72.05",
+            "idempotency_key": "brizu:22222222-2222-4222-8222-000000000015",
+            "documento": {
+              "id": "f3934e79-c24f-4a37-8bce-a28028cd5da6",
+              "tipo_documento": "nfse",
+              "ambiente": "homologacao",
+              "chave": "355030822112223330001810000000000006270100001E5F84",
+              "emitido_em": "2027-01-01T14:04:15.387891Z",
+              "tem_xml_autorizado": true
+            },
+            "chave": "355030822112223330001810000000000006270100001E5F84",
+            "erro": null,
+            "ja_existia": false,
+            "xml_autorizado": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><NFSe xmlns=\"http://www.sped.fazenda.gov.br/nfse\" versao=\"1.02\"><infNFSe Id=\"NFS355030822112223330001810000000000006270100001E5F84\"><xLocEmi>São Paulo</xLocEmi><xLocPrestacao>São Paulo</xLocPrestacao><nNFSe>6</nNFSe><xTribNac>Código de tributação nacional 060101</xTribNac><verAplic>duble</verAplic><ambGer>2</ambGer><tpEmis>1</tpEmis><procEmi>1</procEmi><cStat>100</cStat><dhProc>2027-01-01T11:04:12-03:00</dhProc><nDFSe>1</nDFSe><emit><CNPJ>11222333000181</CNPJ><xNome>Emitente simulado</xNome><enderNac><xLgr>Endereço simulado</xLgr><nro>S/N</nro><xBairro>Simulado</xBairro><cMun>3550308</cMun><UF>SP</UF><CEP>00000000</CEP></enderNac></emit><valores><vBC>72.05</vBC><vTotalRet>0.00</vTotalRet><vLiq>72.05</vLiq></valores><DPS xmlns=\"http://www.sped.fazenda.gov.br/nfse\" versao=\"1.02\"><infDPS Id=\"DPS355030821122233300018100001000000000000006\"><tpAmb>2</tpAmb><dhEmi>2027-01-01T11:04:12-03:00</dhEmi><verAplic>notasbr-1.0</verAplic><serie>1</serie><nDPS>6</nDPS><dCompet>2027-01-01</dCompet><tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>3550308</cLocEmi><prest><CNPJ>11222333000181</CNPJ><regTrib><opSimpNac>3</opSimpNac><regApTribSN>1</regApTribSN><regEspTrib>0</regEspTrib></regTrib></prest><indDest>0</indDest><serv><locPrest><cLocPrestacao>3550308</cLocPrestacao></locPrest><cServ><cTribNac>060101</cTribNac><xDescServ>Corte [queda]</xDescServ></cServ></serv><valores><vServPrest><vServ>72.05</vServ></vServPrest><trib><tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>1</tpRetISSQN></tribMun><totTrib><pTotTrib><pTotTribFed>0.00</pTotTribFed><pTotTribEst>0.00</pTotTribEst><pTotTribMun>0.00</pTotTribMun></pTotTrib></totTrib></trib></valores></infDPS><Signature xmlns=\"http://www.w3.org/2000/09/xmldsig#\"><SignedInfo><CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/><SignatureMethod Algorithm=\"http://www.w3.org/2001/04/xmldsig-more#rsa-sha256\"/><Reference URI=\"#DPS355030821122233300018100001000000000000006\"><Transforms><Transform Algorithm=\"http://www.w3.org/2000/09/xmldsig#enveloped-signature\"/><Transform Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/></Transforms><DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/><DigestValue>TROCADO</DigestValue></Reference></SignedInfo><SignatureValue>TROCADO</SignatureValue><KeyInfo><X509Data><X509Certificate>TROCADO</X509Certificate></X509Data></KeyInfo></Signature></DPS></infNFSe><Signature xmlns=\"http://www.w3.org/2000/09/xmldsig#\"><SignedInfo><CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/><SignatureMethod Algorithm=\"http://www.w3.org/2001/04/xmldsig-more#rsa-sha256\"/><Reference URI=\"#DPS355030821122233300018100001000000000000006\"><Transforms><Transform Algorithm=\"http://www.w3.org/2000/09/xmldsig#enveloped-signature\"/><Transform Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/></Transforms><DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/><DigestValue>TROCADO</DigestValue></Reference></SignedInfo><SignatureValue>TROCADO</SignatureValue><KeyInfo><X509Data><X509Certificate>TROCADO</X509Certificate></X509Data></KeyInfo></Signature></NFSe>",
+            "substituicao": null
+          }
+        }
+      }
+    ],
+    "nota para cancelar": [
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/integracoes/brizu/atendimentos",
+          "corpo": {
+            "evento_id": "22222222-2222-4222-8222-000000000016",
+            "valor": "72.05",
+            "servico": "Corte",
+            "competencia": "2027-01",
+            "data_competencia": "2027-01-01"
+          }
+        },
+        "resposta": {
+          "status": 201,
+          "corpo": {
+            "parceiro": "brizu",
+            "evento_id": "22222222-2222-4222-8222-000000000016",
+            "idempotency_key": "brizu:22222222-2222-4222-8222-000000000016",
+            "status": "authorized",
+            "ja_existia": false,
+            "invoice_id": "65ba36e6-d26f-462b-8bae-ec4f01608558",
+            "chave": "3550308221122233300018100000000000072701000019EAD2"
+          }
+        }
+      }
+    ],
+    "cancelar fora do prazo": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/emissoes/65ba36e6-d26f-462b-8bae-ec4f01608558"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "invoice_id": "65ba36e6-d26f-462b-8bae-ec4f01608558",
+            "status": "authorized",
+            "valor": "72.05",
+            "idempotency_key": "brizu:22222222-2222-4222-8222-000000000016",
+            "documento": {
+              "id": "5eb18d75-3402-44e4-b75e-363d7eb5ea89",
+              "tipo_documento": "nfse",
+              "ambiente": "homologacao",
+              "chave": "3550308221122233300018100000000000072701000019EAD2",
+              "emitido_em": "2027-01-01T14:04:17.110065Z",
+              "tem_xml_autorizado": true
+            },
+            "chave": "3550308221122233300018100000000000072701000019EAD2",
+            "erro": null,
+            "ja_existia": false,
+            "xml_autorizado": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><NFSe xmlns=\"http://www.sped.fazenda.gov.br/nfse\" versao=\"1.02\"><infNFSe Id=\"NFS3550308221122233300018100000000000072701000019EAD2\"><xLocEmi>São Paulo</xLocEmi><xLocPrestacao>São Paulo</xLocPrestacao><nNFSe>7</nNFSe><xTribNac>Código de tributação nacional 060101</xTribNac><verAplic>duble</verAplic><ambGer>2</ambGer><tpEmis>1</tpEmis><procEmi>1</procEmi><cStat>100</cStat><dhProc>2027-01-01T11:04:16-03:00</dhProc><nDFSe>1</nDFSe><emit><CNPJ>11222333000181</CNPJ><xNome>Emitente simulado</xNome><enderNac><xLgr>Endereço simulado</xLgr><nro>S/N</nro><xBairro>Simulado</xBairro><cMun>3550308</cMun><UF>SP</UF><CEP>00000000</CEP></enderNac></emit><valores><vBC>72.05</vBC><vTotalRet>0.00</vTotalRet><vLiq>72.05</vLiq></valores><DPS xmlns=\"http://www.sped.fazenda.gov.br/nfse\" versao=\"1.02\"><infDPS Id=\"DPS355030821122233300018100001000000000000007\"><tpAmb>2</tpAmb><dhEmi>2027-01-01T11:04:16-03:00</dhEmi><verAplic>notasbr-1.0</verAplic><serie>1</serie><nDPS>7</nDPS><dCompet>2027-01-01</dCompet><tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>3550308</cLocEmi><prest><CNPJ>11222333000181</CNPJ><regTrib><opSimpNac>3</opSimpNac><regApTribSN>1</regApTribSN><regEspTrib>0</regEspTrib></regTrib></prest><indDest>0</indDest><serv><locPrest><cLocPrestacao>3550308</cLocPrestacao></locPrest><cServ><cTribNac>060101</cTribNac><xDescServ>Corte</xDescServ></cServ></serv><valores><vServPrest><vServ>72.05</vServ></vServPrest><trib><tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>1</tpRetISSQN></tribMun><totTrib><pTotTrib><pTotTribFed>0.00</pTotTribFed><pTotTribEst>0.00</pTotTribEst><pTotTribMun>0.00</pTotTribMun></pTotTrib></totTrib></trib></valores></infDPS><Signature xmlns=\"http://www.w3.org/2000/09/xmldsig#\"><SignedInfo><CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/><SignatureMethod Algorithm=\"http://www.w3.org/2001/04/xmldsig-more#rsa-sha256\"/><Reference URI=\"#DPS355030821122233300018100001000000000000007\"><Transforms><Transform Algorithm=\"http://www.w3.org/2000/09/xmldsig#enveloped-signature\"/><Transform Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/></Transforms><DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/><DigestValue>TROCADO</DigestValue></Reference></SignedInfo><SignatureValue>TROCADO</SignatureValue><KeyInfo><X509Data><X509Certificate>TROCADO</X509Certificate></X509Data></KeyInfo></Signature></DPS></infNFSe><Signature xmlns=\"http://www.w3.org/2000/09/xmldsig#\"><SignedInfo><CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/><SignatureMethod Algorithm=\"http://www.w3.org/2001/04/xmldsig-more#rsa-sha256\"/><Reference URI=\"#DPS355030821122233300018100001000000000000007\"><Transforms><Transform Algorithm=\"http://www.w3.org/2000/09/xmldsig#enveloped-signature\"/><Transform Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/></Transforms><DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/><DigestValue>TROCADO</DigestValue></Reference></SignedInfo><SignatureValue>TROCADO</SignatureValue><KeyInfo><X509Data><X509Certificate>TROCADO</X509Certificate></X509Data></KeyInfo></Signature></NFSe>",
+            "substituicao": null
+          }
+        }
+      },
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/emissoes/65ba36e6-d26f-462b-8bae-ec4f01608558/cancelamento",
+          "corpo": {
+            "c_motivo": "1",
+            "x_motivo": "Valor errado na comanda [prazo]"
+          }
+        },
+        "resposta": {
+          "status": 502,
+          "corpo": {
+            "type": "https://opennotas.dev/errors/http-502",
+            "title": "Erro HTTP 502",
+            "status": 502,
+            "detail": "erro estruturado: tipo=rejeicao, resumo=a SEFIN recusou, http_status=None, mensagens=[{'codigo': 'E0822', 'descricao': 'O prazo para o cancelamento da NFS-e expirou.', 'complemento': None}], pode_ter_sido_processada=False, transitorio=False",
+            "origem": "INTERNO",
+            "retryable": true,
+            "tipo": "rejeicao",
+            "resumo": "a SEFIN recusou",
+            "http_status": null,
+            "mensagens": [
+              {
+                "codigo": "E0822",
+                "descricao": "O prazo para o cancelamento da NFS-e expirou.",
+                "complemento": null
+              }
+            ],
+            "pode_ter_sido_processada": false,
+            "transitorio": false
+          }
+        }
+      }
+    ],
+    "cancelar": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/emissoes/65ba36e6-d26f-462b-8bae-ec4f01608558"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "invoice_id": "65ba36e6-d26f-462b-8bae-ec4f01608558",
+            "status": "authorized",
+            "valor": "72.05",
+            "idempotency_key": "brizu:22222222-2222-4222-8222-000000000016",
+            "documento": {
+              "id": "5eb18d75-3402-44e4-b75e-363d7eb5ea89",
+              "tipo_documento": "nfse",
+              "ambiente": "homologacao",
+              "chave": "3550308221122233300018100000000000072701000019EAD2",
+              "emitido_em": "2027-01-01T14:04:17.110065Z",
+              "tem_xml_autorizado": true
+            },
+            "chave": "3550308221122233300018100000000000072701000019EAD2",
+            "erro": null,
+            "ja_existia": false,
+            "xml_autorizado": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><NFSe xmlns=\"http://www.sped.fazenda.gov.br/nfse\" versao=\"1.02\"><infNFSe Id=\"NFS3550308221122233300018100000000000072701000019EAD2\"><xLocEmi>São Paulo</xLocEmi><xLocPrestacao>São Paulo</xLocPrestacao><nNFSe>7</nNFSe><xTribNac>Código de tributação nacional 060101</xTribNac><verAplic>duble</verAplic><ambGer>2</ambGer><tpEmis>1</tpEmis><procEmi>1</procEmi><cStat>100</cStat><dhProc>2027-01-01T11:04:16-03:00</dhProc><nDFSe>1</nDFSe><emit><CNPJ>11222333000181</CNPJ><xNome>Emitente simulado</xNome><enderNac><xLgr>Endereço simulado</xLgr><nro>S/N</nro><xBairro>Simulado</xBairro><cMun>3550308</cMun><UF>SP</UF><CEP>00000000</CEP></enderNac></emit><valores><vBC>72.05</vBC><vTotalRet>0.00</vTotalRet><vLiq>72.05</vLiq></valores><DPS xmlns=\"http://www.sped.fazenda.gov.br/nfse\" versao=\"1.02\"><infDPS Id=\"DPS355030821122233300018100001000000000000007\"><tpAmb>2</tpAmb><dhEmi>2027-01-01T11:04:16-03:00</dhEmi><verAplic>notasbr-1.0</verAplic><serie>1</serie><nDPS>7</nDPS><dCompet>2027-01-01</dCompet><tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>3550308</cLocEmi><prest><CNPJ>11222333000181</CNPJ><regTrib><opSimpNac>3</opSimpNac><regApTribSN>1</regApTribSN><regEspTrib>0</regEspTrib></regTrib></prest><indDest>0</indDest><serv><locPrest><cLocPrestacao>3550308</cLocPrestacao></locPrest><cServ><cTribNac>060101</cTribNac><xDescServ>Corte</xDescServ></cServ></serv><valores><vServPrest><vServ>72.05</vServ></vServPrest><trib><tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>1</tpRetISSQN></tribMun><totTrib><pTotTrib><pTotTribFed>0.00</pTotTribFed><pTotTribEst>0.00</pTotTribEst><pTotTribMun>0.00</pTotTribMun></pTotTrib></totTrib></trib></valores></infDPS><Signature xmlns=\"http://www.w3.org/2000/09/xmldsig#\"><SignedInfo><CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/><SignatureMethod Algorithm=\"http://www.w3.org/2001/04/xmldsig-more#rsa-sha256\"/><Reference URI=\"#DPS355030821122233300018100001000000000000007\"><Transforms><Transform Algorithm=\"http://www.w3.org/2000/09/xmldsig#enveloped-signature\"/><Transform Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/></Transforms><DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/><DigestValue>TROCADO</DigestValue></Reference></SignedInfo><SignatureValue>TROCADO</SignatureValue><KeyInfo><X509Data><X509Certificate>TROCADO</X509Certificate></X509Data></KeyInfo></Signature></DPS></infNFSe><Signature xmlns=\"http://www.w3.org/2000/09/xmldsig#\"><SignedInfo><CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/><SignatureMethod Algorithm=\"http://www.w3.org/2001/04/xmldsig-more#rsa-sha256\"/><Reference URI=\"#DPS355030821122233300018100001000000000000007\"><Transforms><Transform Algorithm=\"http://www.w3.org/2000/09/xmldsig#enveloped-signature\"/><Transform Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/></Transforms><DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/><DigestValue>TROCADO</DigestValue></Reference></SignedInfo><SignatureValue>TROCADO</SignatureValue><KeyInfo><X509Data><X509Certificate>TROCADO</X509Certificate></X509Data></KeyInfo></Signature></NFSe>",
+            "substituicao": null
+          }
+        }
+      },
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/emissoes/65ba36e6-d26f-462b-8bae-ec4f01608558/cancelamento",
+          "corpo": {
+            "c_motivo": "1",
+            "x_motivo": "Valor errado & cliente <trocado>"
+          }
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "invoice_id": "65ba36e6-d26f-462b-8bae-ec4f01608558",
+            "status": "cancelled",
+            "chave": "3550308221122233300018100000000000072701000019EAD2",
+            "data_processamento": "2026-11-25T12:01:00-03:00",
+            "motivos": {
+              "1": "Erro na emissão",
+              "2": "Serviço não prestado",
+              "9": "Outros"
+            }
+          }
+        }
+      }
+    ],
+    "cancelar de novo": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/emissoes/65ba36e6-d26f-462b-8bae-ec4f01608558"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "invoice_id": "65ba36e6-d26f-462b-8bae-ec4f01608558",
+            "status": "cancelled",
+            "valor": "72.05",
+            "idempotency_key": "brizu:22222222-2222-4222-8222-000000000016",
+            "documento": {
+              "id": "5eb18d75-3402-44e4-b75e-363d7eb5ea89",
+              "tipo_documento": "nfse",
+              "ambiente": "homologacao",
+              "chave": "3550308221122233300018100000000000072701000019EAD2",
+              "emitido_em": "2027-01-01T14:04:17.110065Z",
+              "tem_xml_autorizado": true
+            },
+            "chave": "3550308221122233300018100000000000072701000019EAD2",
+            "erro": null,
+            "ja_existia": false,
+            "xml_autorizado": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><NFSe xmlns=\"http://www.sped.fazenda.gov.br/nfse\" versao=\"1.02\"><infNFSe Id=\"NFS3550308221122233300018100000000000072701000019EAD2\"><xLocEmi>São Paulo</xLocEmi><xLocPrestacao>São Paulo</xLocPrestacao><nNFSe>7</nNFSe><xTribNac>Código de tributação nacional 060101</xTribNac><verAplic>duble</verAplic><ambGer>2</ambGer><tpEmis>1</tpEmis><procEmi>1</procEmi><cStat>100</cStat><dhProc>2027-01-01T11:04:16-03:00</dhProc><nDFSe>1</nDFSe><emit><CNPJ>11222333000181</CNPJ><xNome>Emitente simulado</xNome><enderNac><xLgr>Endereço simulado</xLgr><nro>S/N</nro><xBairro>Simulado</xBairro><cMun>3550308</cMun><UF>SP</UF><CEP>00000000</CEP></enderNac></emit><valores><vBC>72.05</vBC><vTotalRet>0.00</vTotalRet><vLiq>72.05</vLiq></valores><DPS xmlns=\"http://www.sped.fazenda.gov.br/nfse\" versao=\"1.02\"><infDPS Id=\"DPS355030821122233300018100001000000000000007\"><tpAmb>2</tpAmb><dhEmi>2027-01-01T11:04:16-03:00</dhEmi><verAplic>notasbr-1.0</verAplic><serie>1</serie><nDPS>7</nDPS><dCompet>2027-01-01</dCompet><tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>3550308</cLocEmi><prest><CNPJ>11222333000181</CNPJ><regTrib><opSimpNac>3</opSimpNac><regApTribSN>1</regApTribSN><regEspTrib>0</regEspTrib></regTrib></prest><indDest>0</indDest><serv><locPrest><cLocPrestacao>3550308</cLocPrestacao></locPrest><cServ><cTribNac>060101</cTribNac><xDescServ>Corte</xDescServ></cServ></serv><valores><vServPrest><vServ>72.05</vServ></vServPrest><trib><tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>1</tpRetISSQN></tribMun><totTrib><pTotTrib><pTotTribFed>0.00</pTotTribFed><pTotTribEst>0.00</pTotTribEst><pTotTribMun>0.00</pTotTribMun></pTotTrib></totTrib></trib></valores></infDPS><Signature xmlns=\"http://www.w3.org/2000/09/xmldsig#\"><SignedInfo><CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/><SignatureMethod Algorithm=\"http://www.w3.org/2001/04/xmldsig-more#rsa-sha256\"/><Reference URI=\"#DPS355030821122233300018100001000000000000007\"><Transforms><Transform Algorithm=\"http://www.w3.org/2000/09/xmldsig#enveloped-signature\"/><Transform Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/></Transforms><DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/><DigestValue>TROCADO</DigestValue></Reference></SignedInfo><SignatureValue>TROCADO</SignatureValue><KeyInfo><X509Data><X509Certificate>TROCADO</X509Certificate></X509Data></KeyInfo></Signature></DPS></infNFSe><Signature xmlns=\"http://www.w3.org/2000/09/xmldsig#\"><SignedInfo><CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/><SignatureMethod Algorithm=\"http://www.w3.org/2001/04/xmldsig-more#rsa-sha256\"/><Reference URI=\"#DPS355030821122233300018100001000000000000007\"><Transforms><Transform Algorithm=\"http://www.w3.org/2000/09/xmldsig#enveloped-signature\"/><Transform Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/></Transforms><DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/><DigestValue>TROCADO</DigestValue></Reference></SignedInfo><SignatureValue>TROCADO</SignatureValue><KeyInfo><X509Data><X509Certificate>TROCADO</X509Certificate></X509Data></KeyInfo></Signature></NFSe>",
+            "substituicao": null
+          }
+        }
+      }
+    ],
+    "perguntar pela cancelada": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/emissoes/65ba36e6-d26f-462b-8bae-ec4f01608558"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "invoice_id": "65ba36e6-d26f-462b-8bae-ec4f01608558",
+            "status": "cancelled",
+            "valor": "72.05",
+            "idempotency_key": "brizu:22222222-2222-4222-8222-000000000016",
+            "documento": {
+              "id": "5eb18d75-3402-44e4-b75e-363d7eb5ea89",
+              "tipo_documento": "nfse",
+              "ambiente": "homologacao",
+              "chave": "3550308221122233300018100000000000072701000019EAD2",
+              "emitido_em": "2027-01-01T14:04:17.110065Z",
+              "tem_xml_autorizado": true
+            },
+            "chave": "3550308221122233300018100000000000072701000019EAD2",
+            "erro": null,
+            "ja_existia": false,
+            "xml_autorizado": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><NFSe xmlns=\"http://www.sped.fazenda.gov.br/nfse\" versao=\"1.02\"><infNFSe Id=\"NFS3550308221122233300018100000000000072701000019EAD2\"><xLocEmi>São Paulo</xLocEmi><xLocPrestacao>São Paulo</xLocPrestacao><nNFSe>7</nNFSe><xTribNac>Código de tributação nacional 060101</xTribNac><verAplic>duble</verAplic><ambGer>2</ambGer><tpEmis>1</tpEmis><procEmi>1</procEmi><cStat>100</cStat><dhProc>2027-01-01T11:04:16-03:00</dhProc><nDFSe>1</nDFSe><emit><CNPJ>11222333000181</CNPJ><xNome>Emitente simulado</xNome><enderNac><xLgr>Endereço simulado</xLgr><nro>S/N</nro><xBairro>Simulado</xBairro><cMun>3550308</cMun><UF>SP</UF><CEP>00000000</CEP></enderNac></emit><valores><vBC>72.05</vBC><vTotalRet>0.00</vTotalRet><vLiq>72.05</vLiq></valores><DPS xmlns=\"http://www.sped.fazenda.gov.br/nfse\" versao=\"1.02\"><infDPS Id=\"DPS355030821122233300018100001000000000000007\"><tpAmb>2</tpAmb><dhEmi>2027-01-01T11:04:16-03:00</dhEmi><verAplic>notasbr-1.0</verAplic><serie>1</serie><nDPS>7</nDPS><dCompet>2027-01-01</dCompet><tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>3550308</cLocEmi><prest><CNPJ>11222333000181</CNPJ><regTrib><opSimpNac>3</opSimpNac><regApTribSN>1</regApTribSN><regEspTrib>0</regEspTrib></regTrib></prest><indDest>0</indDest><serv><locPrest><cLocPrestacao>3550308</cLocPrestacao></locPrest><cServ><cTribNac>060101</cTribNac><xDescServ>Corte</xDescServ></cServ></serv><valores><vServPrest><vServ>72.05</vServ></vServPrest><trib><tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>1</tpRetISSQN></tribMun><totTrib><pTotTrib><pTotTribFed>0.00</pTotTribFed><pTotTribEst>0.00</pTotTribEst><pTotTribMun>0.00</pTotTribMun></pTotTrib></totTrib></trib></valores></infDPS><Signature xmlns=\"http://www.w3.org/2000/09/xmldsig#\"><SignedInfo><CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/><SignatureMethod Algorithm=\"http://www.w3.org/2001/04/xmldsig-more#rsa-sha256\"/><Reference URI=\"#DPS355030821122233300018100001000000000000007\"><Transforms><Transform Algorithm=\"http://www.w3.org/2000/09/xmldsig#enveloped-signature\"/><Transform Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/></Transforms><DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/><DigestValue>TROCADO</DigestValue></Reference></SignedInfo><SignatureValue>TROCADO</SignatureValue><KeyInfo><X509Data><X509Certificate>TROCADO</X509Certificate></X509Data></KeyInfo></Signature></DPS></infNFSe><Signature xmlns=\"http://www.w3.org/2000/09/xmldsig#\"><SignedInfo><CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/><SignatureMethod Algorithm=\"http://www.w3.org/2001/04/xmldsig-more#rsa-sha256\"/><Reference URI=\"#DPS355030821122233300018100001000000000000007\"><Transforms><Transform Algorithm=\"http://www.w3.org/2000/09/xmldsig#enveloped-signature\"/><Transform Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/></Transforms><DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/><DigestValue>TROCADO</DigestValue></Reference></SignedInfo><SignatureValue>TROCADO</SignatureValue><KeyInfo><X509Data><X509Certificate>TROCADO</X509Certificate></X509Data></KeyInfo></Signature></NFSe>",
+            "substituicao": null
+          }
+        }
+      }
+    ],
+    "outra nota para cancelar": [
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/integracoes/brizu/atendimentos",
+          "corpo": {
+            "evento_id": "22222222-2222-4222-8222-000000000017",
+            "valor": "72.05",
+            "servico": "Corte",
+            "competencia": "2027-01",
+            "data_competencia": "2027-01-01"
+          }
+        },
+        "resposta": {
+          "status": 201,
+          "corpo": {
+            "parceiro": "brizu",
+            "evento_id": "22222222-2222-4222-8222-000000000017",
+            "idempotency_key": "brizu:22222222-2222-4222-8222-000000000017",
+            "status": "authorized",
+            "ja_existia": false,
+            "invoice_id": "0de79fad-4296-4b0a-b232-54fdcd53cb65",
+            "chave": "35503082211222333000181000000000000827010000107503"
+          }
+        }
+      }
+    ],
+    "a conexão cai no cancelamento": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/emissoes/0de79fad-4296-4b0a-b232-54fdcd53cb65"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "invoice_id": "0de79fad-4296-4b0a-b232-54fdcd53cb65",
+            "status": "authorized",
+            "valor": "72.05",
+            "idempotency_key": "brizu:22222222-2222-4222-8222-000000000017",
+            "documento": {
+              "id": "c0ab8a10-1171-4c64-a614-21cd6ee17717",
+              "tipo_documento": "nfse",
+              "ambiente": "homologacao",
+              "chave": "35503082211222333000181000000000000827010000107503",
+              "emitido_em": "2027-01-01T14:04:23.699795Z",
+              "tem_xml_autorizado": true
+            },
+            "chave": "35503082211222333000181000000000000827010000107503",
+            "erro": null,
+            "ja_existia": false,
+            "xml_autorizado": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><NFSe xmlns=\"http://www.sped.fazenda.gov.br/nfse\" versao=\"1.02\"><infNFSe Id=\"NFS35503082211222333000181000000000000827010000107503\"><xLocEmi>São Paulo</xLocEmi><xLocPrestacao>São Paulo</xLocPrestacao><nNFSe>8</nNFSe><xTribNac>Código de tributação nacional 060101</xTribNac><verAplic>duble</verAplic><ambGer>2</ambGer><tpEmis>1</tpEmis><procEmi>1</procEmi><cStat>100</cStat><dhProc>2027-01-01T11:04:23-03:00</dhProc><nDFSe>1</nDFSe><emit><CNPJ>11222333000181</CNPJ><xNome>Emitente simulado</xNome><enderNac><xLgr>Endereço simulado</xLgr><nro>S/N</nro><xBairro>Simulado</xBairro><cMun>3550308</cMun><UF>SP</UF><CEP>00000000</CEP></enderNac></emit><valores><vBC>72.05</vBC><vTotalRet>0.00</vTotalRet><vLiq>72.05</vLiq></valores><DPS xmlns=\"http://www.sped.fazenda.gov.br/nfse\" versao=\"1.02\"><infDPS Id=\"DPS355030821122233300018100001000000000000008\"><tpAmb>2</tpAmb><dhEmi>2027-01-01T11:04:23-03:00</dhEmi><verAplic>notasbr-1.0</verAplic><serie>1</serie><nDPS>8</nDPS><dCompet>2027-01-01</dCompet><tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>3550308</cLocEmi><prest><CNPJ>11222333000181</CNPJ><regTrib><opSimpNac>3</opSimpNac><regApTribSN>1</regApTribSN><regEspTrib>0</regEspTrib></regTrib></prest><indDest>0</indDest><serv><locPrest><cLocPrestacao>3550308</cLocPrestacao></locPrest><cServ><cTribNac>060101</cTribNac><xDescServ>Corte</xDescServ></cServ></serv><valores><vServPrest><vServ>72.05</vServ></vServPrest><trib><tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>1</tpRetISSQN></tribMun><totTrib><pTotTrib><pTotTribFed>0.00</pTotTribFed><pTotTribEst>0.00</pTotTribEst><pTotTribMun>0.00</pTotTribMun></pTotTrib></totTrib></trib></valores></infDPS><Signature xmlns=\"http://www.w3.org/2000/09/xmldsig#\"><SignedInfo><CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/><SignatureMethod Algorithm=\"http://www.w3.org/2001/04/xmldsig-more#rsa-sha256\"/><Reference URI=\"#DPS355030821122233300018100001000000000000008\"><Transforms><Transform Algorithm=\"http://www.w3.org/2000/09/xmldsig#enveloped-signature\"/><Transform Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/></Transforms><DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/><DigestValue>TROCADO</DigestValue></Reference></SignedInfo><SignatureValue>TROCADO</SignatureValue><KeyInfo><X509Data><X509Certificate>TROCADO</X509Certificate></X509Data></KeyInfo></Signature></DPS></infNFSe><Signature xmlns=\"http://www.w3.org/2000/09/xmldsig#\"><SignedInfo><CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/><SignatureMethod Algorithm=\"http://www.w3.org/2001/04/xmldsig-more#rsa-sha256\"/><Reference URI=\"#DPS355030821122233300018100001000000000000008\"><Transforms><Transform Algorithm=\"http://www.w3.org/2000/09/xmldsig#enveloped-signature\"/><Transform Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/></Transforms><DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/><DigestValue>TROCADO</DigestValue></Reference></SignedInfo><SignatureValue>TROCADO</SignatureValue><KeyInfo><X509Data><X509Certificate>TROCADO</X509Certificate></X509Data></KeyInfo></Signature></NFSe>",
+            "substituicao": null
+          }
+        }
+      },
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/emissoes/0de79fad-4296-4b0a-b232-54fdcd53cb65/cancelamento",
+          "corpo": {
+            "c_motivo": "1",
+            "x_motivo": "Valor errado na comanda [queda]"
+          }
+        },
+        "resposta": {
+          "status": 502,
+          "corpo": {
+            "type": "https://opennotas.dev/errors/http-502",
+            "title": "Erro HTTP 502",
+            "status": 502,
+            "detail": "erro estruturado: tipo=ambiguo, resumo=a conexão caiu antes da resposta, http_status=None, mensagens=[], pode_ter_sido_processada=True, transitorio=True",
+            "origem": "INTERNO",
+            "retryable": true,
+            "tipo": "ambiguo",
+            "resumo": "a conexão caiu antes da resposta",
+            "http_status": null,
+            "mensagens": [],
+            "pode_ter_sido_processada": true,
+            "transitorio": true
+          }
+        }
+      }
+    ],
+    "repetir o cancelamento": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/emissoes/0de79fad-4296-4b0a-b232-54fdcd53cb65"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "invoice_id": "0de79fad-4296-4b0a-b232-54fdcd53cb65",
+            "status": "authorized",
+            "valor": "72.05",
+            "idempotency_key": "brizu:22222222-2222-4222-8222-000000000017",
+            "documento": {
+              "id": "c0ab8a10-1171-4c64-a614-21cd6ee17717",
+              "tipo_documento": "nfse",
+              "ambiente": "homologacao",
+              "chave": "35503082211222333000181000000000000827010000107503",
+              "emitido_em": "2027-01-01T14:04:23.699795Z",
+              "tem_xml_autorizado": true
+            },
+            "chave": "35503082211222333000181000000000000827010000107503",
+            "erro": null,
+            "ja_existia": false,
+            "xml_autorizado": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><NFSe xmlns=\"http://www.sped.fazenda.gov.br/nfse\" versao=\"1.02\"><infNFSe Id=\"NFS35503082211222333000181000000000000827010000107503\"><xLocEmi>São Paulo</xLocEmi><xLocPrestacao>São Paulo</xLocPrestacao><nNFSe>8</nNFSe><xTribNac>Código de tributação nacional 060101</xTribNac><verAplic>duble</verAplic><ambGer>2</ambGer><tpEmis>1</tpEmis><procEmi>1</procEmi><cStat>100</cStat><dhProc>2027-01-01T11:04:23-03:00</dhProc><nDFSe>1</nDFSe><emit><CNPJ>11222333000181</CNPJ><xNome>Emitente simulado</xNome><enderNac><xLgr>Endereço simulado</xLgr><nro>S/N</nro><xBairro>Simulado</xBairro><cMun>3550308</cMun><UF>SP</UF><CEP>00000000</CEP></enderNac></emit><valores><vBC>72.05</vBC><vTotalRet>0.00</vTotalRet><vLiq>72.05</vLiq></valores><DPS xmlns=\"http://www.sped.fazenda.gov.br/nfse\" versao=\"1.02\"><infDPS Id=\"DPS355030821122233300018100001000000000000008\"><tpAmb>2</tpAmb><dhEmi>2027-01-01T11:04:23-03:00</dhEmi><verAplic>notasbr-1.0</verAplic><serie>1</serie><nDPS>8</nDPS><dCompet>2027-01-01</dCompet><tpEmit>1</tpEmit><finNFSe>0</finNFSe><cLocEmi>3550308</cLocEmi><prest><CNPJ>11222333000181</CNPJ><regTrib><opSimpNac>3</opSimpNac><regApTribSN>1</regApTribSN><regEspTrib>0</regEspTrib></regTrib></prest><indDest>0</indDest><serv><locPrest><cLocPrestacao>3550308</cLocPrestacao></locPrest><cServ><cTribNac>060101</cTribNac><xDescServ>Corte</xDescServ></cServ></serv><valores><vServPrest><vServ>72.05</vServ></vServPrest><trib><tribMun><tribISSQN>1</tribISSQN><tpRetISSQN>1</tpRetISSQN></tribMun><totTrib><pTotTrib><pTotTribFed>0.00</pTotTribFed><pTotTribEst>0.00</pTotTribEst><pTotTribMun>0.00</pTotTribMun></pTotTrib></totTrib></trib></valores></infDPS><Signature xmlns=\"http://www.w3.org/2000/09/xmldsig#\"><SignedInfo><CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/><SignatureMethod Algorithm=\"http://www.w3.org/2001/04/xmldsig-more#rsa-sha256\"/><Reference URI=\"#DPS355030821122233300018100001000000000000008\"><Transforms><Transform Algorithm=\"http://www.w3.org/2000/09/xmldsig#enveloped-signature\"/><Transform Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/></Transforms><DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/><DigestValue>TROCADO</DigestValue></Reference></SignedInfo><SignatureValue>TROCADO</SignatureValue><KeyInfo><X509Data><X509Certificate>TROCADO</X509Certificate></X509Data></KeyInfo></Signature></DPS></infNFSe><Signature xmlns=\"http://www.w3.org/2000/09/xmldsig#\"><SignedInfo><CanonicalizationMethod Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/><SignatureMethod Algorithm=\"http://www.w3.org/2001/04/xmldsig-more#rsa-sha256\"/><Reference URI=\"#DPS355030821122233300018100001000000000000008\"><Transforms><Transform Algorithm=\"http://www.w3.org/2000/09/xmldsig#enveloped-signature\"/><Transform Algorithm=\"http://www.w3.org/2001/10/xml-exc-c14n#WithComments\"/></Transforms><DigestMethod Algorithm=\"http://www.w3.org/2001/04/xmlenc#sha256\"/><DigestValue>TROCADO</DigestValue></Reference></SignedInfo><SignatureValue>TROCADO</SignatureValue><KeyInfo><X509Data><X509Certificate>TROCADO</X509Certificate></X509Data></KeyInfo></Signature></NFSe>",
+            "substituicao": null
+          }
+        }
+      },
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/emissoes/0de79fad-4296-4b0a-b232-54fdcd53cb65/cancelamento",
+          "corpo": {
+            "c_motivo": "1",
+            "x_motivo": "Valor errado na comanda [queda]"
+          }
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "invoice_id": "0de79fad-4296-4b0a-b232-54fdcd53cb65",
+            "status": "cancelled",
+            "chave": "35503082211222333000181000000000000827010000107503",
+            "data_processamento": null,
+            "motivos": {
+              "1": "Erro na emissão",
+              "2": "Serviço não prestado",
+              "9": "Outros"
+            }
+          }
+        }
+      }
+    ],
+    "cadastrar o aviso": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/me/webhook"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "url": null,
+            "tem_segredo": false,
+            "segredo": null,
+            "aviso": "o segredo não é recuperável; rotacione se perdeu"
+          }
+        }
+      },
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/me/webhook",
+          "corpo": {
+            "url": "https://brizu.teste.invalid/api/public/nota-avisada/55555555-5555-4555-8555-555555555555",
+            "rotacionar_segredo": true
+          }
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "url": "https://brizu.teste.invalid/api/public/nota-avisada/55555555-5555-4555-8555-555555555555",
+            "tem_segredo": true,
+            "segredo": "valor-de-teste-trocado-na-gravacao",
+            "aviso": "guarde este segredo agora: ele não será exibido novamente"
+          }
+        }
+      }
+    ]
+  }
+}

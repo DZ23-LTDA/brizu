@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  R8 com shrinkResources (android/app/build.gradle): o push e os plugins do
+  Capacitor acham ícones e sons por NOME em tempo de execução (getIdentifier),
+  o que o shrinker não enxerga. Mantém esses recursos no release.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/*,@mipmap/*,@raw/*,@xml/*" />

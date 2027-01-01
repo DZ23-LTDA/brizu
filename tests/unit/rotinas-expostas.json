@@ -1,0 +1,2555 @@
+{
+  "abrir_pedido_de_midia_whatsapp": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/atendimento/whatsapp-media.functions.ts"
+    }
+  },
+  "assume_conversation": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/atendimento/conversation-handoff.functions.ts"
+    }
+  },
+  "aviso_senha_redefinida": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/aviso-senha-redefinida.tsx"
+    }
+  },
+  "barber_onboarding_readiness": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/aviso-de-prontidao.tsx"
+    }
+  },
+  "book_appointment_customer": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/sofia/sofia-acao-agenda.server.ts"
+    }
+  },
+  "brizu_abrir_caixa": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/caixa-acoes.ts"
+    }
+  },
+  "brizu_abrir_comanda_do_atendimento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/abrir-comanda.ts"
+    }
+  },
+  "brizu_agendamentos_com_comprovante": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/comprovante.ts"
+    }
+  },
+  "brizu_agendar_com_pacote": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/agenda/quick-booking-dialog.tsx"
+    }
+  },
+  "brizu_ajustes_do_contador": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/exportar-para-o-contador.ts"
+    }
+  },
+  "brizu_assistente_equipe": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/configurar-loja.functions.ts"
+    }
+  },
+  "brizu_assistente_publicar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/configurar-loja.functions.ts"
+    }
+  },
+  "brizu_assistente_servicos": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/configurar-loja.functions.ts"
+    }
+  },
+  "brizu_atendimentos_com_falta_desfeita": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/professional.agenda.tsx"
+    }
+  },
+  "brizu_atendimentos_no_bloqueio_semanal": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_atualizar_grupos_do_cliente": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/client-groups-dialog.tsx"
+    }
+  },
+  "brizu_aviso_de_excesso": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/hooks/use-excesso-de-profissionais.ts"
+    }
+  },
+  "brizu_avisos_do_sino": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/avisos-do-sino.ts"
+    }
+  },
+  "brizu_barrar_sessao_revogada": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "config-do-papel",
+      "arquivo": "supabase/migrations/20261124002830_brizu_barrar_sessao_revogada.sql"
+    }
+  },
+  "brizu_bloqueios_para_o_suporte": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_bloquear_ficha": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/bloqueio-da-ficha.ts"
+    }
+  },
+  "brizu_bloqueio_da_ficha": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/bloqueio-da-ficha.ts"
+    }
+  },
+  "brizu_campanha_publico": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/campaigns.functions.ts"
+    }
+  },
+  "brizu_cancelamentos_dos_pacotes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/cancelar-o-pacote.ts"
+    }
+  },
+  "brizu_cancelar_do_numero": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/marcacao-da-ficha.ts"
+    }
+  },
+  "brizu_cancelar_e_devolver": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/consumption.functions.ts"
+    }
+  },
+  "brizu_cancelar_lancamento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/lancamentos.ts"
+    }
+  },
+  "brizu_cancelar_pacote": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/cancelar-o-pacote.ts"
+    }
+  },
+  "brizu_catalogo_atende_no_dia": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124003115_brizu_busca_sem_acento.sql",
+      "objeto": "FUNCTION",
+      "nome": "search_barber_catalog"
+    }
+  },
+  "brizu_checkin_atendimento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_cidades_do_catalogo": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/marketplace/cidades-do-catalogo.server.ts"
+    }
+  },
+  "brizu_clientes_com_clube": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/admin/agenda.tsx"
+    }
+  },
+  "brizu_clientes_que_sumiram": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/clientes-que-sumiram.ts"
+    }
+  },
+  "brizu_lista_de_clientes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/clientes-da-loja.ts"
+    }
+  },
+  "brizu_contatos_das_fichas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/ficha-do-cliente.ts"
+    }
+  },
+  "brizu_meu_contato": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/app/perfil.tsx"
+    }
+  },
+  "brizu_contas_de_fidelidade": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/busca-de-cliente.ts"
+    }
+  },
+  "brizu_ficha_por_telefone": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/clients-quick-create.ts"
+    }
+  },
+  "brizu_codigo_do_checkin": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda/codigo-do-checkin.ts"
+    }
+  },
+  "brizu_comprovante_do_sinal": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/comprovante.ts"
+    }
+  },
+  "brizu_comissao_dos_profissionais": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/api/sofia/chat.ts"
+    }
+  },
+  "brizu_comprovante_pela_equipe": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/comprovante.ts"
+    }
+  },
+  "brizu_comunicado_alcance": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/plataforma/comunicados.functions.ts"
+    }
+  },
+  "brizu_comunicado_apagar_rascunho": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/plataforma/comunicados.functions.ts"
+    }
+  },
+  "brizu_comunicado_encerrar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/plataforma/comunicados.functions.ts"
+    }
+  },
+  "brizu_comunicado_guardar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/plataforma/comunicados.functions.ts"
+    }
+  },
+  "brizu_comunicado_li": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/comunicados.ts"
+    }
+  },
+  "brizu_comunicado_mudar_fim": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/plataforma/comunicados.functions.ts"
+    }
+  },
+  "brizu_comunicado_publicar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/plataforma/comunicados.functions.ts"
+    }
+  },
+  "brizu_comunicado_quem_leu": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/plataforma/comunicados.functions.ts"
+    }
+  },
+  "brizu_comunicados_da_plataforma": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/plataforma/comunicados.functions.ts"
+    }
+  },
+  "brizu_comunicados_do_painel": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/comunicados.ts"
+    }
+  },
+  "brizu_conciliacao_da_loja": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/conciliacao-de-telefones.ts"
+    }
+  },
+  "brizu_conferir_o_caixa": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/caixa-acoes.ts"
+    }
+  },
+  "brizu_confirmar_fuso_da_loja": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/fuso-da-loja.tsx"
+    }
+  },
+  "brizu_confirmar_numero_da_ficha": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/titular-da-ficha.ts"
+    }
+  },
+  "brizu_confirmar_presenca_do_cliente": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/confirmar-presenca.server.ts"
+    }
+  },
+  "brizu_confirmar_preco_do_atendimento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/consumption.functions.ts"
+    }
+  },
+  "brizu_confirmar_titular_da_ficha": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/titular-da-ficha.ts"
+    }
+  },
+  "brizu_contar_caixa": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/caixa-acoes.ts"
+    }
+  },
+  "brizu_contato_das_minhas_lojas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/contatos-das-lojas.ts"
+    }
+  },
+  "brizu_corrigir_formas_do_pacote": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/formas-do-pacote.ts"
+    }
+  },
+  "brizu_corrigir_lancamento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/lancamentos.ts"
+    }
+  },
+  "brizu_cupom_da_comanda": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/cupom.ts"
+    }
+  },
+  "brizu_desfazer_entrega_da_gorjeta": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/gorjetas.ts"
+    }
+  },
+  "brizu_despesa_do_caixa": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/lancamentos.ts"
+    }
+  },
+  "brizu_devolver_gorjeta": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/gorjetas.ts"
+    }
+  },
+  "brizu_dias_especiais": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/dias-especiais.tsx"
+    }
+  },
+  "brizu_dias_especiais_publicos": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/barber-catalog.server.ts"
+    }
+  },
+  "brizu_dominio_cadastrar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/dominio-proprio.ts"
+    }
+  },
+  "brizu_dominio_remover": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/dominio-proprio.ts"
+    }
+  },
+  "brizu_dominios_da_loja": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/dominio-proprio.ts"
+    }
+  },
+  "brizu_entregar_gorjetas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/gorjetas.ts"
+    }
+  },
+  "brizu_gorjetas_da_loja": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/gorjetas.ts"
+    }
+  },
+  "brizu_gorjetas_do_caixa": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/gorjetas.ts"
+    }
+  },
+  "brizu_lancamentos_mudados": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/lancamentos.ts"
+    }
+  },
+  "brizu_lancar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/lancamentos.ts"
+    }
+  },
+  "brizu_minhas_gorjetas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/gorjetas.ts"
+    }
+  },
+  "brizu_corrigir_formas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/formas-de-pagamento.ts"
+    }
+  },
+  "brizu_criar_bloqueio_semanal": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_criar_empresa": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/comecar.tsx"
+    }
+  },
+  "brizu_criar_recorrencia": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_definir_canal_de_aviso": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/canais-de-aviso.ts"
+    }
+  },
+  "brizu_definir_comissao_em_pacote": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/comissoes.ts"
+    }
+  },
+  "brizu_definir_dias_fechados": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda/expediente/feriados.functions.ts"
+    }
+  },
+  "brizu_definir_feriados_fechados": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "teste-de-paridade",
+      "arquivo": "tests/sql/dias-fechados-regionais-e-proprios.sql"
+    }
+  },
+  "brizu_definir_inicio_pelo_profissional": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/ordem-do-agendamento.tsx"
+    }
+  },
+  "brizu_definir_meta": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/metas.ts"
+    }
+  },
+  "brizu_definir_meu_consentimento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/conta/cartao-avisos-e-ofertas.tsx"
+    }
+  },
+  "brizu_definir_recepcao_vende_pacote": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/packages.functions.ts"
+    }
+  },
+  "brizu_desfazer_chegada": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_desfazer_conclusao": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda/desfazer-conclusao.ts"
+    }
+  },
+  "brizu_desfazer_confirmacao_do_titular": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/titular-da-ficha.ts"
+    }
+  },
+  "brizu_desfazer_devolucao": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/devolver-no-balcao.ts"
+    }
+  },
+  "brizu_desfazer_falta": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/revenue-protection.functions.ts"
+    }
+  },
+  "brizu_comissoes_lista": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/comissoes.ts"
+    }
+  },
+  "brizu_comissoes_minhas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/comissoes.ts"
+    }
+  },
+  "brizu_comissoes_pagar_todas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "teste-de-paridade",
+      "arquivo": "tests/sql/pagar-comissao-vira-despesa.sql"
+    }
+  },
+  "brizu_comissoes_resumo": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/comissoes.ts"
+    }
+  },
+  "brizu_desligar_google_sem_acesso": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/google-de-quem-saiu.tsx"
+    }
+  },
+  "brizu_devolucoes_da_comanda": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/devolver-no-balcao.ts"
+    }
+  },
+  "brizu_contestacoes_da_loja": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/agenda/contestacoes-de-pagamento.tsx"
+    }
+  },
+  "brizu_devolucoes_que_falharam": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/agenda/devolucoes-que-falharam.tsx"
+    }
+  },
+  "brizu_devolucoes_do_pacote": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/devolver-do-pacote.ts"
+    }
+  },
+  "brizu_devolver_do_pacote": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/devolver-do-pacote.ts"
+    }
+  },
+  "brizu_devolver_no_balcao": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/devolver-no-balcao.ts"
+    }
+  },
+  "brizu_dona_da_loja": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124003125_brizu_matriz_de_papeis.sql",
+      "objeto": "POLICY",
+      "nome": "no_show: so a dona le"
+    }
+  },
+  "brizu_emitente_da_comanda": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "teste-de-paridade",
+      "arquivo": "tests/sql/cupom-da-comanda.sql"
+    }
+  },
+  "brizu_encerrar_bloqueio_semanal": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_entrar_na_fila": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/fila-de-espera.ts"
+    }
+  },
+  "brizu_exportacoes_de_clientes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/exportar-clientes.ts"
+    }
+  },
+  "brizu_exportacoes_para_o_contador": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/exportar-para-o-contador.ts"
+    }
+  },
+  "brizu_exportar_clientes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/exportar-clientes.ts"
+    }
+  },
+  "brizu_exportar_para_o_contador": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/exportar-para-o-contador.ts"
+    }
+  },
+  "brizu_conferir_importacao_de_clientes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/importar-clientes.ts"
+    }
+  },
+  "brizu_desfazer_importacao_de_clientes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/importar-clientes.ts"
+    }
+  },
+  "brizu_importacoes_de_clientes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/importar-clientes.ts"
+    }
+  },
+  "brizu_importar_clientes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/importar-clientes.ts"
+    }
+  },
+  "brizu_feriados_nacionais": {
+    "papeis": ["PUBLIC"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda/expediente/feriados.functions.ts"
+    }
+  },
+  "brizu_ficha_config_gravar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/ficha-saude-rpc.ts"
+    }
+  },
+  "brizu_ficha_config_ler": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/ficha-saude-rpc.ts"
+    }
+  },
+  "brizu_ficar_com_o_valor": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/agenda/devolucoes-que-falharam.tsx"
+    }
+  },
+  "brizu_ficha_corrigir_telefone": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/conciliacao-de-telefones.ts"
+    }
+  },
+  "brizu_ficha_mostra": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124003336_brizu_telas_de_quem_herdou.sql",
+      "objeto": "FUNCTION",
+      "nome": "brizu_minhas_fichas"
+    }
+  },
+  "brizu_fichas_sem_nome_na_mensagem": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/clientes-que-sumiram.ts"
+    }
+  },
+  "brizu_fila_disponivel": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/fila-de-espera.ts"
+    }
+  },
+  "brizu_financeiro_do_mes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/livro-do-mes.ts"
+    }
+  },
+  "brizu_financeiro_lancamentos": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/livro-do-mes.ts"
+    }
+  },
+  "brizu_ficha_gravar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/ficha-saude-rpc.ts"
+    }
+  },
+  "brizu_ficha_ler": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/ficha-saude-rpc.ts"
+    }
+  },
+  "brizu_ficha_sinais": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/ficha-saude-rpc.ts"
+    }
+  },
+  "brizu_financeiro_pagamentos": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/sofia/sofia-faturamento.server.ts"
+    }
+  },
+  "brizu_financeiro_recebimentos_kpis": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/receivables.functions.ts"
+    }
+  },
+  "brizu_financeiro_recebimentos_lista": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/receivables.functions.ts"
+    }
+  },
+  "brizu_fora_do_ar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/fora-do-ar.ts"
+    }
+  },
+  "brizu_minhas_notas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/fiscal/baixar-nota.ts"
+    }
+  },
+  "brizu_nota_baixar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/api/notas/$notaId/arquivo.ts"
+    }
+  },
+  "brizu_passar_o_caixa": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/caixa-acoes.ts"
+    }
+  },
+  "brizu_saidas_da_equipe": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/saidas-pedidas.tsx"
+    }
+  },
+  "brizu_google_sem_acesso": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/google-de-quem-saiu.tsx"
+    }
+  },
+  "brizu_historico_do_atendimento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/agenda/historico-do-atendimento.tsx"
+    }
+  },
+  "brizu_ha_sessao_pela_equipe": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/sessao-de-pacote.ts"
+    }
+  },
+  "brizu_horarios_da_ficha_a_conferir": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/horarios-a-conferir.ts"
+    }
+  },
+  "brizu_horario_mostra": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124003479_brizu_aparelho_a_confirmar.sql",
+      "objeto": "POLICY",
+      "nome": "customers read own appointments"
+    }
+  },
+  "brizu_inicio_do_dia_da_loja": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124002210_brizu_comandas_leitura_por_papel.sql",
+      "objeto": "POLICY",
+      "nome": "comandas_leitura_recepcao_do_dia"
+    }
+  },
+  "brizu_gerar_codigo_de_indicacao": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/indicar-estabelecimento.tsx"
+    }
+  },
+  "brizu_indicacoes_do_estabelecimento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/indicar-estabelecimento.tsx"
+    }
+  },
+  "brizu_responder_cadastro": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/shop/perguntas-do-comeco.tsx"
+    }
+  },
+  "brizu_dispensar_comece_por_aqui": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/comece-por-aqui.tsx"
+    }
+  },
+  "brizu_informar_indicacao": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/indicar-estabelecimento.tsx"
+    }
+  },
+  "brizu_tirar_indicacao": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/indicar-estabelecimento.tsx"
+    }
+  },
+  "brizu_ja_usei_o_teste_gratis": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/comecar.tsx"
+    }
+  },
+  "brizu_liberar_faltas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/marcacao-da-ficha.ts"
+    }
+  },
+  "brizu_limpar_reserva_ao_sair_de_pendente": {
+    "papeis": ["PUBLIC"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124001560_brizu_reserva_aguardando_pagamento.sql",
+      "objeto": "TRIGGER",
+      "nome": "brizu_reserva_ao_sair_de_pendente"
+    }
+  },
+  "brizu_marcacao_da_ficha": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/marcacao-da-ficha.ts"
+    }
+  },
+  "brizu_marcar_de_novo": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/marcacao-da-ficha.ts"
+    }
+  },
+  "brizu_medicao_de_retorno": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/medicao-de-retorno.ts"
+    }
+  },
+  "brizu_metas_da_equipe": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/metas.ts"
+    }
+  },
+  "brizu_meu_recibo": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/recibo.ts"
+    }
+  },
+  "brizu_meus_canais_de_aviso": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/canais-de-aviso.ts"
+    }
+  },
+  "brizu_meus_consentimentos": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/conta/cartao-avisos-e-ofertas.tsx"
+    }
+  },
+  "brizu_meus_pacotes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/packages.functions.ts"
+    }
+  },
+  "brizu_minha_meta": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/metas.ts"
+    }
+  },
+  "brizu_meus_recibos": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/recibo.ts"
+    }
+  },
+  "brizu_minha_sessao": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/recibo.ts"
+    }
+  },
+  "brizu_minhas_confirmacoes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/titular-da-ficha.ts"
+    }
+  },
+  "brizu_minhas_esperas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/fila-de-espera.ts"
+    }
+  },
+  "brizu_minhas_fichas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/ids-de-cliente-do-usuario.ts"
+    }
+  },
+  "brizu_minhas_sessoes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/recibo.ts"
+    }
+  },
+  "brizu_movimentar_caixa": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/caixa-acoes.ts"
+    }
+  },
+  "brizu_mover_atendimento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/agenda/remarcar-atendimento.tsx"
+    }
+  },
+  "brizu_salvar_dia_especial": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/dias-especiais.tsx"
+    }
+  },
+  "brizu_trocar_servico": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/agenda/trocar-servico.tsx"
+    }
+  },
+  "brizu_ativar_profissional": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/admin/profissionais.tsx"
+    }
+  },
+  "brizu_mover_horario_para_a_ficha": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/horarios-a-conferir.ts"
+    }
+  },
+  "brizu_mudar_regra_de_faltas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/marcacao-da-ficha.ts"
+    }
+  },
+  "brizu_mudar_status_atendimento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/consumption.functions.ts"
+    }
+  },
+  "brizu_nao_chamar_mais": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/clientes-que-sumiram.ts"
+    }
+  },
+  "brizu_numero_da_ficha": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/titular-da-ficha.ts"
+    }
+  },
+  "brizu_pagamento_do_pacote": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/formas-do-pacote.ts"
+    }
+  },
+  "brizu_pago_online_da_comanda": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/pago-online-na-comanda.ts"
+    }
+  },
+  "brizu_pode_encerrar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/consumption.functions.ts"
+    }
+  },
+  "brizu_precos_diferentes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/comandas/precos-diferentes.tsx"
+    }
+  },
+  "brizu_prever_recorrencia": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_profissional_espera_feriados": {
+    "papeis": ["PUBLIC"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124000800_brizu_feriados.sql",
+      "objeto": "TRIGGER",
+      "nome": "trg_brizu_profissional_espera_feriados"
+    }
+  },
+  "brizu_ramos_texto": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124003115_brizu_busca_sem_acento.sql",
+      "objeto": "FUNCTION",
+      "nome": "search_barber_catalog"
+    }
+  },
+  "brizu_regra_de_faltas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/marcacao-da-ficha.ts"
+    }
+  },
+  "brizu_sair_da_equipe": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/conta/cartao-sair-da-equipe.tsx"
+    }
+  },
+  "brizu_registro_gravar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/registro-atendimento-rpc.ts"
+    }
+  },
+  "brizu_registro_ler": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/registro-atendimento-rpc.ts"
+    }
+  },
+  "brizu_repetir_metas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/metas.ts"
+    }
+  },
+  "brizu_saldo_negativo_da_loja": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/agenda/contestacoes-de-pagamento.tsx"
+    }
+  },
+  "brizu_sair_da_fila": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/cliente/fila-de-espera.ts"
+    }
+  },
+  "brizu_salvar_ficha": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/ficha-do-cliente.ts"
+    }
+  },
+  "brizu_relatorio_da_loja": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/relatorio.ts"
+    }
+  },
+  "brizu_sessao_da_comanda": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "teste-de-paridade",
+      "arquivo": "tests/sql/cupom-da-comanda.sql"
+    }
+  },
+  "brizu_sessao_pela_equipe": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/sessao-de-pacote.ts"
+    }
+  },
+  "brizu_estado_da_sessao": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/conta/sessao-viva.ts"
+    }
+  },
+  "brizu_suporte_situacao": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/conta/faixa-do-suporte.tsx"
+    }
+  },
+  "brizu_sessao_viva": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124003453_brizu_sessao_de_suporte.sql",
+      "objeto": "FUNCTION",
+      "nome": "brizu_estado_da_sessao"
+    }
+  },
+  "brizu_situacao_do_teste_gratis": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/entitlements.ts"
+    }
+  },
+  "brizu_slug_cidade": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124002770_brizu_inicio_pelo_profissional.sql",
+      "objeto": "VIEW",
+      "nome": "marketplace_shops"
+    }
+  },
+  "brizu_sofia_devolvido": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/sofia/sofia-faturamento.server.ts"
+    }
+  },
+  "brizu_sofia_receita_atendimentos": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/sofia/sofia-faturamento.server.ts"
+    }
+  },
+  "brizu_tirar_comissao_devolvida": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/comissao-devolvida.ts"
+    }
+  },
+  "brizu_titular_da_ficha": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/titular-da-ficha.ts"
+    }
+  },
+  "brizu_turnos_do_caixa": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/turnos-do-caixa.ts"
+    }
+  },
+  "brizu_usar_sessao_do_pacote": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/packages.functions.ts"
+    }
+  },
+  "brizu_venda_de_pacotes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/packages.functions.ts"
+    }
+  },
+  "brizu_vender_pacote": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/packages.functions.ts"
+    }
+  },
+  "brizu_ver_desfazer_conclusao": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda/desfazer-conclusao.ts"
+    }
+  },
+  "brizu_vitrine_da_loja": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/barber-catalog.server.ts"
+    }
+  },
+  "caller_was_served_by_shop": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124000000_brizu_schema_inicial.sql",
+      "objeto": "POLICY",
+      "nome": "Reviewer can reply"
+    }
+  },
+  "can_manage_inventory": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/consumption.functions.ts"
+    }
+  },
+  "cancel_appointment": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/app/appointment-actions.tsx"
+    }
+  },
+  "cancelar_pedido_de_midia_whatsapp": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/atendimento/whatsapp-media.functions.ts"
+    }
+  },
+  "client_names_for_my_appointments": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/professional.agenda.tsx"
+    }
+  },
+  "dz23_can_write": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/revenue-protection.functions.ts"
+    }
+  },
+  "dz23_cancel_comanda": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/admin/comandas.tsx"
+    }
+  },
+  "dz23_close_cash_session": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/admin/caixa.tsx"
+    }
+  },
+  "dz23_close_comanda": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/admin/comandas.tsx"
+    }
+  },
+  "dz23_open_comanda": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/admin/comandas.tsx"
+    }
+  },
+  "dz23_pay_commissions": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "teste-de-paridade",
+      "arquivo": "tests/sql/pagar-comissao-vira-despesa.sql"
+    }
+  },
+  "dz23_plan_state": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/hooks/use-estado-do-plano.ts"
+    }
+  },
+  "dz23_remove_comanda_item": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/admin/comandas.tsx"
+    }
+  },
+  "dz23_shop_ready_for_booking": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/availability.functions.ts"
+    }
+  },
+  "dz23_start_whatsapp_campaign": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/campaigns.functions.ts"
+    }
+  },
+  "dz23_within_professional_limit": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124001100_brizu_assistente_transacional.sql",
+      "objeto": "FUNCTION",
+      "nome": "brizu_assistente_equipe"
+    }
+  },
+  "eh_agendamento_do_usuario": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124003035_brizu_duracao_zero_no_motor.sql",
+      "objeto": "FUNCTION",
+      "nome": "brizu_remarcar_nucleo"
+    }
+  },
+  "eh_cliente_do_usuario": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124000000_brizu_schema_inicial.sql",
+      "objeto": "VIEW",
+      "nome": "client_booked_professionals"
+    }
+  },
+  "enqueue_whatsapp_media": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/atendimento/whatsapp-media.functions.ts"
+    }
+  },
+  "enqueue_whatsapp_reply": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/atendimento/whatsapp-inbox.functions.ts"
+    }
+  },
+  "fotos_proprias_dos_profissionais": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/admin/profissionais.tsx"
+    }
+  },
+  "get_shop_sensitive_settings": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/admin/configuracoes.tsx"
+    }
+  },
+  "has_role": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/plataforma/platform-auth.server.ts"
+    }
+  },
+  "is_shop_manager": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/ordem-do-agendamento.tsx"
+    }
+  },
+  "is_shop_member": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/conta/auth-api.server.ts"
+    }
+  },
+  "is_shop_owner": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/review-notifications.functions.ts"
+    }
+  },
+  "is_shop_primary_owner": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/sinal-e-faltas.tsx"
+    }
+  },
+  "is_shop_staff": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda/expediente/feriados.functions.ts"
+    }
+  },
+  "is_super_admin": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124000000_brizu_schema_inicial.sql",
+      "objeto": "FUNCTION",
+      "nome": "pre_registration_metrics"
+    }
+  },
+  "list_professionals_admin": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/admin/profissionais.tsx"
+    }
+  },
+  "list_public_booking_prices": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda/precos-publicos.ts"
+    }
+  },
+  "list_public_booking_professionals": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/availability.functions.ts"
+    }
+  },
+  "list_public_booking_team": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/booking-wizard/equipe.ts"
+    }
+  },
+  "list_services_inventory_admin": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/admin/servicos.tsx"
+    }
+  },
+  "my_professional_records": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/hooks/use-contexts.ts"
+    }
+  },
+  "owns_professional_record": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124000000_brizu_schema_inicial.sql",
+      "objeto": "POLICY",
+      "nome": "Comm: professional reads own"
+    }
+  },
+  "politica_de_cancelamento_do_agendamento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/app/appointment-actions.tsx"
+    }
+  },
+  "release_conversation": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/atendimento/conversation-handoff.functions.ts"
+    }
+  },
+  "reschedule_appointment_authorized": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/app/appointment-actions.tsx"
+    }
+  },
+  "salvar_expediente_cas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/admin/configuracoes.tsx"
+    }
+  },
+  "search_barber_catalog": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/barber-catalog.server.ts"
+    }
+  },
+  "seed_default_business_hours": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/marketplace-import.functions.ts"
+    }
+  },
+  "switch_whatsapp_provider": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/atendimento/whatsapp-hub.functions.ts"
+    }
+  },
+  "brizu_reconhecer_aparelho": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/conta/reconhecer-aparelho.ts"
+    }
+  },
+  "brizu_confirmacao_recente": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/conta/confirmacao.ts"
+    }
+  },
+  "brizu_segundo_fator_pendente": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/conta/segundo-fator-na-entrada.ts"
+    }
+  },
+  "brizu_loja_escondida": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124003692_brizu_noticia_de_perfil_escondido.sql",
+      "objeto": "POLICY",
+      "nome": "customers read own shop news"
+    }
+  },
+  "brizu_loja_em_resgate": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/api/shops/$shopId/payments/stripe/onboarding.ts"
+    }
+  },
+  "brizu_lista_do_resgate": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.resgates.tsx"
+    }
+  },
+  "brizu_gravar_lista_do_resgate": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/plataforma/resgates/lista-da-conferencia.tsx"
+    }
+  },
+  "brizu_resgates_da_plataforma": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.resgates.tsx"
+    }
+  },
+  "brizu_resgatar_cupom_no_agendamento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/resgatar-cupom-no-agendamento.ts"
+    }
+  },
+  "brizu_aprovar_resgate": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/plataforma/resgates/pedido-de-resgate.tsx"
+    }
+  },
+  "brizu_encerrar_resgate": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/plataforma/resgates/pedido-de-resgate.tsx"
+    }
+  },
+  "brizu_reenviar_link_do_resgate": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/plataforma/resgates/pedido-de-resgate.tsx"
+    }
+  },
+  "brizu_cancelar_resgate_da_conta": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/conta/faixa-de-resgate.tsx"
+    }
+  },
+  "brizu_resgates_para_mim": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/conta/faixa-de-resgate.tsx"
+    }
+  },
+  "brizu_buscar_conta_guardada": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/plataforma/resgates/contas-guardadas.tsx"
+    }
+  },
+  "brizu_devolver_conta_pela_plataforma": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/plataforma/resgates/contas-guardadas.tsx"
+    }
+  },
+  "brizu_liberar_credencial": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/conta/liberar-credencial.ts"
+    }
+  },
+  "brizu_confirmar_resgate": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/plataforma/resgates/pedido-de-resgate.tsx"
+    }
+  },
+  "brizu_situacao_do_numero": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/conta/faixa-do-numero.tsx"
+    }
+  },
+  "brizu_meus_termos": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/conta/aceite-dos-termos.ts"
+    }
+  },
+  "brizu_aceitar_termos": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/conta/aceite-dos-termos.ts"
+    }
+  },
+  "brizu_publicar_termos": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/plataforma/termos/publicar-termos.tsx"
+    }
+  },
+  "brizu_termos_da_loja": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/conta/prazo-dos-termos.ts"
+    }
+  },
+  "brizu_termos_situacao": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/conta/prazo-dos-termos.ts"
+    }
+  },
+  "brizu_sessao_ve_desde": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124003479_brizu_aparelho_a_confirmar.sql",
+      "objeto": "POLICY",
+      "nome": "customers read own appointments"
+    }
+  },
+  "brizu_sessao_ve": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124003479_brizu_aparelho_a_confirmar.sql",
+      "objeto": "POLICY",
+      "nome": "customers read own appointments"
+    }
+  },
+  "brizu_meu_aparelho": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/conta/meu-aparelho.ts"
+    }
+  },
+  "brizu_responder_aparelho": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/conta/faixa-do-aparelho.tsx"
+    }
+  },
+  "brizu_codigo_deste_aparelho": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/conta/cartao-do-aparelho.tsx"
+    }
+  },
+  "brizu_confirmar_pelo_codigo": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/titular-da-ficha.ts"
+    }
+  },
+  "brizu_apagar_deste_aparelho": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/conta/apagar-deste-aparelho.tsx"
+    }
+  },
+  "brizu_aviso_do_perfil": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/aviso-do-perfil.tsx"
+    }
+  },
+  "brizu_denuncia_agir": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.denuncias.tsx"
+    }
+  },
+  "brizu_denuncias_do_perfil": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.denuncias.tsx"
+    }
+  },
+  "brizu_denuncias_listar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.denuncias.tsx"
+    }
+  },
+  "brizu_destaque_buscar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.destaques.tsx"
+    }
+  },
+  "brizu_destaque_conceder": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.destaques.tsx"
+    }
+  },
+  "brizu_destaque_configurar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.destaques.tsx"
+    }
+  },
+  "brizu_destaque_da_loja": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/destaque-da-loja.tsx"
+    }
+  },
+  "brizu_destaque_encerrar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.destaques.tsx"
+    }
+  },
+  "brizu_destaque_painel": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.destaques.tsx"
+    }
+  },
+  "brizu_destaques_no_ar": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124003640_brizu_destaque_patrocinado.sql",
+      "objeto": "VIEW",
+      "nome": "marketplace_shops"
+    }
+  },
+  "brizu_perfil_esconder": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.denuncias.tsx"
+    }
+  },
+  "brizu_perfil_indisponivel": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/marketplace/denuncia.functions.ts"
+    }
+  },
+  "brizu_perfil_mostrar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.denuncias.tsx"
+    }
+  },
+  "brizu_perfis_escondidos": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.denuncias.tsx"
+    }
+  },
+  "lgpd_denuncias_do_contato": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/platform.denuncias.tsx"
+    }
+  },
+  "brizu_confirmacao_do_numero": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/atendimento/prova-do-numero.functions.ts"
+    }
+  },
+  "brizu_ligar_confirmacao_do_numero": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/atendimento/prova-do-numero.functions.ts"
+    }
+  },
+  "brizu_ajustar_retorno": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda/retorno.ts"
+    }
+  },
+  "brizu_ligar_retorno_automatico": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/retorno-automatico.ts"
+    }
+  },
+  "brizu_resumo_das_unidades": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/unidades.ts"
+    }
+  },
+  "brizu_retorno_automatico": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/retorno-automatico.ts"
+    }
+  },
+  "brizu_retorno_do_atendimento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda/retorno.ts"
+    }
+  },
+  "brizu_previa_da_troca_de_fuso": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "teste-de-paridade",
+      "arquivo": "tests/sql/troca-de-fuso.sql"
+    }
+  },
+  "brizu_trocar_fuso_da_loja": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "teste-de-paridade",
+      "arquivo": "tests/sql/troca-de-fuso.sql"
+    }
+  },
+  "brizu_clubes_do_estabelecimento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/clube.ts"
+    }
+  },
+  "brizu_encerrar_clube": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/clube.ts"
+    }
+  },
+  "brizu_incluir_no_clube": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/clube.ts"
+    }
+  },
+  "brizu_meus_clubes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/clube.ts"
+    }
+  },
+  "brizu_receber_clube": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/clube.ts"
+    }
+  },
+  "brizu_servico_do_clube_na_comanda": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/clube.ts"
+    }
+  },
+  "brizu_atender_agora": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_ausencias_do_estabelecimento": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/ausencia.functions.ts"
+    }
+  },
+  "brizu_avisar_atraso": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_bloquear_minha_agenda": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_bloqueios_da_equipe_a_ver": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/notification-center.tsx"
+    }
+  },
+  "brizu_criar_bloqueio": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_decidir_folga": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/ausencia.functions.ts"
+    }
+  },
+  "brizu_definir_chaves_do_profissional": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/chaves-do-profissional.tsx"
+    }
+  },
+  "brizu_desbloquear_minha_agenda": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_desfazer_ausencia": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/ausencia.functions.ts"
+    }
+  },
+  "brizu_fila_quem_reservou": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/admin/fila.tsx"
+    }
+  },
+  "brizu_horarios_da_ausencia": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/ausencia.functions.ts"
+    }
+  },
+  "brizu_marcados_sob_bloqueios_da_equipe": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/agenda/blocks-panel.tsx"
+    }
+  },
+  "brizu_meus_marcados_no_periodo": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_nao_vou_hoje": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/ausencia.functions.ts"
+    }
+  },
+  "brizu_oferecer_novo_horario": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/ausencia.functions.ts"
+    }
+  },
+  "brizu_pedir_folga": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/ausencia.functions.ts"
+    }
+  },
+  "brizu_previa_do_atraso": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/agenda-v2.functions.ts"
+    }
+  },
+  "brizu_corrigir_comissao": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/comissoes.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_manter_comissao": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/comissoes.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_questionar_comissao": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/comissoes.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_retirar_questionamento": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/comissoes.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_pedir_comissao": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/sem-comissao.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_responder_pedido_de_comissao": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/sem-comissao.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_retirar_pedido_de_comissao": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/sem-comissao.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_sem_comissao_da_loja": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/sem-comissao.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_sem_comissao_minhas": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/sem-comissao.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_conferir_venda_sem_estoque": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/venda-de-produto.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_vendas_sem_estoque": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/venda-de-produto.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_dizer_quem_fez": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/quem-fez.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_marcar_quem_fez": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/quem-fez.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_servicos_sem_quem_fez": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/quem-fez.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_cancelar_adiantamento": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/adiantamentos.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_encerrar_adiantamento": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/adiantamentos.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_dar_adiantamento": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/adiantamentos.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_meus_adiantamentos": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/adiantamentos.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_adiantamentos_no_caixa": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/adiantamentos.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_adiantamentos_da_equipe": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/adiantamentos.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_comissoes_pagas": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/pagar-comissoes.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_pagar_comissoes": {
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/pagar-comissoes.ts"
+    },
+    "papeis": ["authenticated"]
+  },
+  "brizu_horarios_dos_profissionais": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/hooks/use-horarios-da-equipe.ts"
+    }
+  },
+  "brizu_salvar_horario_do_profissional": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/horario-do-profissional.tsx"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Fundo do ícone: marinho da marca Brizu. O padrão do Capacitor era branco,
+         o que deixava moldura clara ao redor do ícone no Android. -->
+    <color name="ic_launcher_background">#141B2D</color>
+</resources>

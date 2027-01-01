@@ -1,0 +1,752 @@
+{
+  "descricao": "Matriz de permissão por papel na loja (PLANO-BRIZU R59 itens 11 a 15, R24, R62 como item 62 e R64 como item 64): fonte única do que cada papel pode fazer. Cada ação diz a camada da prova: 'api' (padrão) é provada em tests/sql/matriz-de-papeis.sql, chamando a tabela ou a RPC de verdade com um usuário do papel; 'tela' é provada em tests/unit/matriz-de-papeis.test.ts, chamando a função que a tela usa; 'servidor' é provada em tests/unit/matriz-de-papeis-servidor.test.ts, chamando a função do servidor direto, sem a tela, com o banco falso de cada papel; 'declarada' registra a regra vigente sem prova própria nesta matriz e diz em 'provado_em' onde ela já é provada. As ações com 'rodada': 2 vêm do levantamento de 24/12 e o 'item' delas é o número do caso nele. Nas ações que são uma tela inteira ('rota'), o unit confere também a régua de rotas (src/lib/plataforma/rbac-matrix.ts). 'dona' é a dona principal (shops.owner_id) e 'dona_socia' é quem tem o papel owner em shop_members. 'ex_dona' é quem foi a dona principal até a plataforma trocar a dona da loja (sai da equipe pelo gatilho da 20261124003158); guarda o papel global owner. 'regra' diz de onde vem o esperado e quem decidiu.",
+  "papeis": [
+    "dona",
+    "dona_socia",
+    "admin",
+    "gerente",
+    "recepcao",
+    "profissional",
+    "profissional_outra_loja",
+    "ex_dona",
+    "sem_papel",
+    "anonimo"
+  ],
+  "acoes": [
+    {
+      "acao": "ver_preco_de_outro_dia",
+      "item": 11,
+      "regra": "Decisão do orquestrador (24/12, R59 item 11): a recepção lê o preço do atendimento de qualquer dia, porque cobra e remarca; a RLS de appointments fica como está. Por isso o fechamento do item 11 é recorte de apresentação, não de autorização: quem vê cada preço pode somar; tirar o preço histórico da agenda da recepção seria fatia própria, não pedida.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "ver_preco_de_hoje",
+      "item": 11,
+      "regra": "R24, decisão de 2026-12-09: a recepção vê o valor do dia (card Caixa do dia, src/routes/_authenticated/admin/index.tsx, lido por src/lib/loja/inicio-hoje.ts:35)",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "receber_totais_de_periodo",
+      "item": 11,
+      "prova": "tela",
+      "regra": "R24 (09/12: a recepção vê o valor do dia) e decisão do orquestrador (24/12): o painel de faturamento de 7, 30 e 90 dias do Início não é oferecido à recepção, nem na tela (o gráfico não aparece) nem na função que o alimenta (opcoesDoPeriodoPara, src/lib/loja/inicio-periodo.ts, não pede o preço). É recorte de apresentação, não de autorização: a recepção lê appointments.price pela RLS (ver_preco_de_outro_dia).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "ler_eventos_de_falta",
+      "item": 12,
+      "rota": "/admin/protecao",
+      "regra": "Decisão do orquestrador (24/12, R59 item 12): os eventos de falta (valor cobrado, PaymentIntent e erro da Stripe, cliente) são da dona, o mesmo predicado da tela /admin/protecao (OWNER_ONLY): public.brizu_dona_da_loja (migração 20261124003125). Nenhuma tela de outro papel lê a tabela pela sessão; o profissional não lê a própria falta em tela nenhuma.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "vender_pacote",
+      "item": 13,
+      "rota": "/admin/pacotes-vendidos",
+      "regra": "Item 1.215 (27/12), no lugar da decisão de 24/12 (R59 item 13): a recepção também vende, só pelo preço do catálogo, nunca cortesia, e só com shops.recepcao_vende_pacote ligada (a dona e a sócia desligam). Vender chama public.brizu_vender_pacote (purchaseClientPackage, src/lib/financeiro/packages.functions.ts), que grava o pacote e a receita juntos (migrações 20261124003157 e 20261124003475); o INSERT direto em client_packages saiu, para todo papel.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "cancelar_pacote_vendido",
+      "item": 13,
+      "regra": "Cancelar um pacote SEM valor recebido (cortesia), em pacotes vendidos: a gestão, com motivo (public.brizu_cancelar_pacote, is_shop_manager, migração 20261124003583). O UPDATE direto de status saiu, para todo papel e para o servidor. Com valor recebido, a ação é cancelar_pacote_pago.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "cancelar_pacote_pago",
+      "item": 13,
+      "regra": "Cancelar sem devolver um pacote com valor recebido (public.brizu_cancelar_pacote, brizu_dona_da_loja, migração 20261124003583): as mesmas duas que devolvem o valor. A administração e a gerência leem na tela que só a dona ou a sócia cancela.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "alterar_sessoes_usadas_direto",
+      "item": 13,
+      "regra": "Decisão do orquestrador (24/12, R59 item 13): ninguém grava sessions_used direto, dona inclusive; o saldo só anda por consume_package_session (SECURITY DEFINER, confere saldo, validade e papel). Correção manual de saldo não entra agora: nenhuma tela oferece, e se um dia for pedida será uma RPC própria com motivo e rastro. No banco: UPDATE de client_packages só na coluna status (migração 20261124003125).",
+      "permitido": []
+    },
+    {
+      "acao": "apagar_pacote_vendido",
+      "item": 13,
+      "regra": "Decisão do orquestrador (24/12, R59 item 13): venda não se apaga, cancela-se por status, e o histórico é prova; ninguém apaga, dona inclusive. No banco: REVOKE DELETE de client_packages (migração 20261124003125).",
+      "permitido": []
+    },
+    {
+      "acao": "editar_catalogo_de_pacotes",
+      "item": 13,
+      "rota": "/admin/pacotes",
+      "regra": "o catálogo de pacotes é tela da gestão (fora de RECEPTION_ALLOWED, src/lib/plataforma/rbac-matrix.ts:41-57)",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "previa_do_esperado_em_caixa_confere",
+      "item": 14,
+      "rota": "/admin/caixa",
+      "regra": "Decisão do orquestrador (24/12, R59 item 14): o caixa abre para quem o opera (RECEPTION_ALLOWED) e o \"Esperado em caixa\" sai do servidor, só depois da contagem (public.brizu_contar_caixa, só staff, 20261124003539), pela mesma conta que dz23_close_cash_session grava (private.brizu_esperado_do_caixa), sem abrir finance_entries para a equipe (migração 20261124003125).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "abrir_e_movimentar_caixa",
+      "item": 14,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/caixa-e-item-conferidos.sql"],
+      "regra": "brizu_abrir_caixa e brizu_movimentar_caixa exigem is_shop_staff (20261124003372). Ninguém grava direto nas tabelas do caixa: autor, data e situação saem do banco.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "passar_e_conferir_o_caixa",
+      "item": 14,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/passar-o-turno.sql"],
+      "regra": "Decisão do orquestrador (28/12, item 1.216): passa o turno quem está com o caixa, ou a gestão; confere quem recebeu, ou a gestão por quem perdeu o acesso (brizu_passar_o_caixa e brizu_conferir_o_caixa, 20261124003539).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "ver_diferenca_do_caixa_dos_colegas",
+      "item": 14,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/passar-o-turno.sql"],
+      "regra": "Decisão do orquestrador (28/12, item 1.216): a recepção lê o caixa aberto e os próprios turnos; a diferença dos outros e a da passagem são da gestão (política de cash_register_sessions e brizu_turnos_do_caixa, 20261124003539).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "ver_precos_diferentes_do_cadastro",
+      "item": 14,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/caixa-e-item-conferidos.sql"],
+      "regra": "Decisão do orquestrador (25/12, reversível): a recepção cobra na comanda um preço diferente do cadastro, e a gestão lê a lista desses itens e dos avulsos, com quem incluiu (brizu_precos_diferentes, is_shop_manager, 20261124003372).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "fechar_caixa",
+      "item": 14,
+      "rota": "/admin/caixa",
+      "regra": "o fechamento do caixa é de quem opera o caixa (RECEPTION_ALLOWED, src/lib/plataforma/rbac-matrix.ts:47; botão Fechar em src/routes/_authenticated/admin/caixa.tsx); dz23_close_cash_session exige is_shop_staff",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "ler_comissoes_de_outro_profissional",
+      "item": 15,
+      "rota": "/admin/comissoes",
+      "regra": "Decisão do orquestrador (24/12, R59 item 15; reversível pela dona): Comissões é só da dona (OWNER_ONLY_PATHS), principal ou sócia: a política de commissions usa public.brizu_dona_da_loja desde a migração 20261124003146 (antes, só a principal, e a sócia abria a tela e via zero). Tela que abre e mostra zero fazia achar que não houve venda.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "pagar_comissoes",
+      "item": 15,
+      "rota": "/admin/comissoes",
+      "regra": "Pedido do orquestrador (24/12, R63): quem lê Comissões paga Comissões, pela mesma régua (public.brizu_dona_da_loja): uma ou todas, sempre por brizu_pagar_comissoes, que lança a despesa (20261124003555). As rotinas antigas ficaram fechadas à API.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "incluir_e_receber_no_clube",
+      "item": 1227,
+      "rota": "/admin/clubes",
+      "prova": "declarada",
+      "provado_em": ["tests/sql/clube-com-beneficios.sql"],
+      "regra": "Decisão do orquestrador (27/12, item 1.227): a equipe de atendimento inclui no clube, marca recebi e vê quem participa (brizu_incluir_no_clube, brizu_receber_clube, brizu_clubes_do_estabelecimento e brizu_servico_do_clube_na_comanda, is_shop_staff, 20261124003486). Na tela, a recepção não vê os planos.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "encerrar_clube_no_fim",
+      "item": 1227,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/clube-com-beneficios.sql"],
+      "regra": "Encerrar o clube no fim do período pago, sem devolução (brizu_encerrar_clube, is_shop_manager, 20261124003486): a gestão.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "encerrar_clube_e_devolver",
+      "item": 1227,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/clube-com-beneficios.sql"],
+      "regra": "Decisão do orquestrador (27/12, item 1.227): encerrar na hora, com ou sem devolução, é da dona e da sócia (brizu_encerrar_clube, brizu_dona_da_loja, 20261124003486), as mesmas que devolvem no balcão.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "dar_cancelar_e_descontar_adiantamento",
+      "item": 1280,
+      "rota": "/admin/comissoes",
+      "prova": "declarada",
+      "provado_em": ["tests/sql/adiantamento.sql"],
+      "regra": "Decisão do orquestrador (28/12, item 1.280): só a dona e a sócia dão, cancelam, descontam, encerram e veem os adiantamentos da equipe (brizu_dar_adiantamento, brizu_cancelar_adiantamento, brizu_encerrar_adiantamento, brizu_pagar_comissoes e brizu_adiantamentos_da_equipe, public.brizu_dona_da_loja, 20261124003547).",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "ver_e_definir_metas_da_equipe",
+      "item": 1181,
+      "rota": "/admin/metas",
+      "prova": "declarada",
+      "provado_em": ["tests/sql/metas-por-profissional.sql"],
+      "regra": "Decisão do orquestrador (26/12, passo 1.181): só a dona e a sócia veem e definem as metas de todos (brizu_metas_da_equipe, brizu_definir_meta e brizu_repetir_metas, public.brizu_dona_da_loja, 20261124003441).",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "ver_a_propria_meta",
+      "item": 1181,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/metas-por-profissional.sql"],
+      "regra": "Decisão do orquestrador (26/12, passo 1.181): o profissional vê só a própria meta, pela sessão (brizu_minha_meta não aceita id de ninguém, 20261124003441). Aqui só o profissional tem ficha; a dona que atende também vê a dela.",
+      "permitido": ["profissional"]
+    },
+    {
+      "acao": "apagar_profissional_com_historico",
+      "item": 15,
+      "regra": "Pedido do orquestrador (24/12, R63): ninguém apaga profissional com comissão ou atendimento, dona inclusive, porque a comissão devida sumiria junto; o caminho é desativar. Gatilho professionals_05_historico_nao_se_apaga, migração 20261124003146.",
+      "permitido": []
+    },
+    {
+      "acao": "ler_lancamentos_financeiros",
+      "item": 15,
+      "rota": "/admin/relatorios",
+      "regra": "Decisão do orquestrador (24/12, R59 item 15; reversível pela dona): Relatórios é só da dona (OWNER_ONLY_PATHS); finance_entries é lido pela dona, principal ou sócia (public.brizu_dona_da_loja, migração 20261124003146), e o R24 (09/12) decidiu que o gerente não vê o faturamento pela Sofia; Relatórios segue a mesma linha.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "ler_recebimentos",
+      "item": 15,
+      "rota": "/admin/financeiro/recebimentos",
+      "regra": "Pedido do orquestrador (25/12, R63): Recebimentos e Pagamentos na mesma régua das telas da dona (public.brizu_dona_da_loja): brizu_financeiro_recebimentos_kpis, _recebimentos_lista e _pagamentos, migração 20261124003153. Antes, só a principal, e a sócia era recusada.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "ler_receita_pela_sofia",
+      "item": 15,
+      "regra": "Pedido do orquestrador (25/12, R63): a receita pela Sofia (brizu_sofia_receita_atendimentos) na mesma régua (public.brizu_dona_da_loja), migração 20261124003153. O gerente continua sem ver faturamento (R24).",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "ler_financeiro_do_mes",
+      "item": 15,
+      "rota": "/admin/financeiro",
+      "regra": "Pedido do orquestrador (25/12, R63): o mês e os lançamentos somados no banco (brizu_financeiro_do_mes e brizu_financeiro_lancamentos) só para a dona, principal ou sócia, migração 20261124003153.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "lancar_corrigir_e_cancelar",
+      "item": 15,
+      "rota": "/admin/financeiro",
+      "regra": "Decisão do orquestrador (28/12, item 1.292): lançar, corrigir e cancelar no livro é da dona, principal ou sócia (brizu_lancar, brizu_corrigir_lancamento, brizu_cancelar_lancamento e brizu_lancamentos_mudados), migração 20261124003556. O navegador não grava em finance_entries (20261124003562).",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "lancar_a_sangria_como_despesa",
+      "item": 14,
+      "rota": "/admin/caixa",
+      "regra": "Decisão do orquestrador (28/12, item 1.292): quem opera o caixa responde se a sangria pagou uma despesa (brizu_despesa_do_caixa), sem ganhar leitura do livro nem do total, migração 20261124003556.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "ler_relatorio",
+      "item": 15,
+      "rota": "/admin/relatorios",
+      "regra": "Pedido do orquestrador (25/12, R63): as contas de Relatórios feitas no banco (brizu_relatorio_da_loja) só para a dona, principal ou sócia, migração 20261124003154.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "concluir_atendimento_proprio",
+      "item": 1,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "Decisão do orquestrador (24/12, matriz rodada 2, lote 1; reversível pela dona): concluem a gestão, a recepção e o profissional SÓ no próprio atendimento; o cliente do agendamento nunca. setAppointmentStatusServer confere o papel (src/lib/agenda/quem-mexe-no-atendimento.server.ts, a régua de brizu_mudar_status_atendimento) e o plano antes de complete_appointment_with_consumption, que roda com a chave de serviço.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao", "profissional"]
+    },
+    {
+      "acao": "concluir_atendimento_de_colega",
+      "item": 1,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "Decisão do orquestrador (24/12, matriz rodada 2, lote 1; reversível pela dona): o atendimento de outro profissional da loja; o profissional não conclui o do colega.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "confirmar_atendimento_proprio",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": [],
+      "regra": "Regra vigente de brizu_mudar_status_atendimento (20261124001920, 20261124002980), declarada aqui sem mudança: o operador da agenda e o profissional no próprio atendimento confirmam. A prova por papel no banco entra no lote 2 (tests/sql/matriz-de-papeis.sql).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao", "profissional"]
+    },
+    {
+      "acao": "confirmar_atendimento_de_colega",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": [],
+      "regra": "Regra vigente de brizu_mudar_status_atendimento, declarada sem mudança: só o operador da agenda confirma o atendimento de outro profissional. A prova por papel no banco entra no lote 2.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "voltar_atendimento_a_pendente",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/profissional-marca-falta.sql"],
+      "regra": "Regra vigente de brizu_mudar_status_atendimento, declarada sem mudança: só o operador da agenda volta a pendente (o profissional é recusado, tests/sql/profissional-marca-falta.sql). A prova dos outros papéis no banco entra no lote 2.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "marcar_falta_do_proprio",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/profissional-marca-falta.sql"],
+      "regra": "Regra vigente de brizu_mudar_status_atendimento (20261124002980), declarada sem mudança: o operador da agenda marca a falta; o profissional, no próprio atendimento, 15 min depois do início (tests/sql/profissional-marca-falta.sql).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao", "profissional"]
+    },
+    {
+      "acao": "marcar_falta_de_colega",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/profissional-marca-falta.sql"],
+      "regra": "Regra vigente de brizu_mudar_status_atendimento, declarada sem mudança: só o operador da agenda marca a falta do atendimento de outro profissional (o profissional é recusado, tests/sql/profissional-marca-falta.sql).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "pedir_avaliacao_do_proprio",
+      "item": 2,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "Decisão do orquestrador (24/12, matriz rodada 2, lote 1; reversível pela dona): pedem a avaliação pós-atendimento por WhatsApp a gestão, a recepção e o profissional só no próprio atendimento; só com o atendimento concluído e uma vez (survey_sent_at, tomada antes do envio).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao", "profissional"]
+    },
+    {
+      "acao": "pedir_avaliacao_de_colega",
+      "item": 2,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "Decisão do orquestrador (24/12, matriz rodada 2, lote 1; reversível pela dona): o pedido de avaliação do atendimento de outro profissional; o profissional não pede pelo colega.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "reenviar_avaliacao",
+      "item": 2,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "Decisão do orquestrador (24/12, matriz rodada 2, lote 1; reversível pela dona): pedir de novo a quem já recebeu é só da gerência (is_shop_manager), com a marca survey_sent_at atualizada.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "teste_de_voz_por_whatsapp",
+      "item": 6,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "Decisão do orquestrador (24/12, matriz rodada 2, lote 1; reversível pela dona): o teste da Sofia por WhatsApp (grava com a chave de serviço, número livre) é só da dona, como a tela (Configurações é OWNER_ONLY): brizu_dona_da_loja antes de qualquer efeito.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "previa_de_voz",
+      "item": 9,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "Decisão do orquestrador (24/12, matriz rodada 2, lote 1; reversível pela dona): a prévia de voz (áudio pago, texto livre) é só da dona, como a tela, e tem teto de 20 por loja e por hora (checkRateLimit, src/lib/infra/rate-limit.server.ts).",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "desfazer_chegada",
+      "item": 1,
+      "rodada": 2,
+      "prova": "tela",
+      "regra": "Decisão do orquestrador (24/12, matriz rodada 2, lote 1; reversível pela dona) (grupo B): a Agenda só oferece desfazer chegada a quem o banco aceita, a gerência (brizu_desfazer_chegada confere brizu_gerencia_da_loja); a recepção não vê o botão.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "desfazer_falta",
+      "item": 1,
+      "rodada": 2,
+      "prova": "tela",
+      "regra": "Decisão do orquestrador (24/12, matriz rodada 2, lote 1; reversível pela dona) (grupo B): a Agenda só oferece desfazer falta à gerência, como brizu_desfazer_falta (20261124001880).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "ler_observacao_da_ficha",
+      "item": 62,
+      "rota": "/admin/clientes",
+      "regra": "Decisão do orquestrador (24/12, R62): a observação geral da ficha é só da equipe (dona, administração, gerência, recepção). No banco: public.brizu_observacoes_da_ficha, política \"observacao: equipe le\" (is_shop_staff), migração 20261124003143. O cliente nunca lê; o profissional passa a ler depois, com o registro de acesso da 20261124003170.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "salvar_ficha_com_observacao",
+      "item": 62,
+      "rota": "/admin/clientes",
+      "regra": "Decisão do orquestrador (24/12, R62): a equipe edita nome, aniversário, e-mail e observação pela ficha (src/lib/clientes/ficha-do-cliente.ts, salvarFicha). No banco: public.brizu_salvar_ficha, SECURITY INVOKER, sob as políticas de clients e de brizu_observacoes_da_ficha (is_shop_staff).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "cancelar_e_devolver",
+      "item": 1,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "Devolver o valor pago online junto com o cancelamento, num pedido só (setAppointmentStatusServer com devolver, brizu_cancelar_e_devolver): a dona e a sócia (brizu_dona_da_loja), como na rota de estorno. Os demais são recusados antes de cancelar.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "ver_valor_pago_online_do_proprio",
+      "item": 1,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "Quem cancela precisa saber se há valor pago online: a gestão, a recepção e o profissional no próprio atendimento leem só o saldo (pagoDoAtendimento, src/lib/financeiro/pago-no-cancelamento.functions.ts). O id do pagamento vai só para a dona e a sócia, que podem devolver.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao", "profissional"]
+    },
+    {
+      "acao": "ver_valor_pago_online_de_colega",
+      "item": 1,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "O valor pago online do atendimento de outro profissional: só quem opera a agenda (pagoDoAtendimento).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "devolver_valor_pago_online",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/unit/payments-authz.test.ts", "tests/sql/devolucao-e-valor-retido.sql"],
+      "regra": "A rota de estorno (assertDonaDaLoja, brizu_dona_da_loja): a dona e a sócia devolvem (decisão da dona, 25/12). Admin, gerente, recepção, profissional e ex-dona não. A caixa de cancelar só oferece 'Cancelar e devolver' às duas.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "devolver_no_balcao_e_desfazer",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/devolver-no-balcao.sql"],
+      "regra": "Devolver pela comanda o que foi pago no balcão, e desfazer (brizu_devolver_no_balcao e brizu_desfazer_devolucao, brizu_dona_da_loja, 20261124003161): as mesmas duas que devolvem o online, a dona e a sócia.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "devolver_o_pacote",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/devolver-o-pacote.sql"],
+      "regra": "Devolver o valor de um pacote vendido, que é cancelado junto (brizu_devolver_do_pacote, brizu_dona_da_loja, 20261124003519): as mesmas duas que devolvem a comanda. A gestão lê o que já voltou (brizu_devolucoes_do_pacote), sem a conta.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "ver_devolucoes_da_comanda",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/devolver-no-balcao.sql"],
+      "regra": "Quem lê a comanda lê as devoluções dela, com quem fez e o motivo (brizu_devolucoes_da_comanda, a mesma regra da leitura de comandas): a gestão, e a recepção só nas fechadas de hoje. O saldo a devolver só vai para a dona e a sócia.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "ver_devolucao_que_falhou",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/devolucao-e-valor-retido.sql"],
+      "regra": "O aviso de devolução online que falhou, com o dinheiro ainda no estabelecimento (brizu_devolucoes_que_falharam, is_shop_manager): a gestão. A recepção e o profissional não veem.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "ficar_com_o_valor_que_falhou",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/devolucao-e-valor-retido.sql"],
+      "regra": "Decidir não refazer uma devolução que falhou (brizu_ficar_com_o_valor, brizu_dona_da_loja): as mesmas duas que devolvem, a dona e a sócia.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "ver_pagamento_contestado",
+      "item": 1,
+      "rodada": 2,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/contestacao-de-pagamento.sql"],
+      "regra": "O aviso de pagamento contestado no banco, com valor, prazo e resultado (brizu_contestacoes_da_loja, brizu_dona_da_loja): a dona e a sócia. Os outros recebem lista vazia, e a tabela ninguém lê pela API.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "marcar_quem_fez_o_servico",
+      "item": 1295,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/quem-fez-o-servico-da-comanda.sql"],
+      "regra": "Dizer quem fez o serviço incluído, com a comanda aberta (brizu_marcar_quem_fez, is_shop_staff): quem mexe na comanda. A resposta não fala de comissão nem de percentual. Migração 20261124003558.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "dizer_quem_fez_depois",
+      "item": 1295,
+      "prova": "declarada",
+      "provado_em": ["tests/sql/quem-fez-o-servico-da-comanda.sql"],
+      "regra": "Com a comanda fechada, ver os serviços sem quem fez e dizer quem fez, o que cria a comissão (brizu_servicos_sem_quem_fez e brizu_dizer_quem_fez, brizu_dona_da_loja): quem lê e paga comissões. Migração 20261124003558.",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "marcar_conversa_como_lida",
+      "item": 10,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "Decisão do orquestrador (24/12, matriz rodada 2, reversível pela dona): sem GRANT em whatsapp_conversations; markConversationRead grava com a chave de serviço depois de conversaDaLoja conferir a loja e a equipe (is_shop_staff), e só zera até a última mensagem exibida.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "analisar_conversa_pela_ia",
+      "item": 10,
+      "rodada": 2,
+      "prova": "servidor",
+      "regra": "Decisão do orquestrador (24/12, matriz rodada 2, reversível pela dona): a mesma régua (conversaDaLoja, is_shop_staff); a marca é gravada antes de gastar a IA.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "lancar_bloqueio",
+      "item": 62,
+      "regra": "Decisão do orquestrador (24/12, R62): dona, administração e gerência lançam e removem bloqueio de agenda; recepção não (a tela diz a quem pedir). No banco: public.barber_schedule_blocks, política \"gerencia escreve bloqueios\" (is_shop_manager), migração 20261124003180.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "remover_bloqueio",
+      "item": 62,
+      "regra": "Decisão do orquestrador (24/12, R62): dona, administração e gerência lançam e removem bloqueio de agenda; recepção não (a tela diz a quem pedir). A mesma política.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "lancar_bloqueio_avulso",
+      "item": 62,
+      "regra": "Decisão do orquestrador (24/12, R62): dona, administração e gerência lançam e removem bloqueio de agenda; recepção não (a tela diz a quem pedir). No banco: public.brizu_criar_bloqueio (is_shop_manager), migração 20261124003182.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "lancar_bloqueio_semanal",
+      "item": 62,
+      "regra": "Decisão do orquestrador (24/12, R62): dona, administração e gerência lançam e removem bloqueio de agenda; recepção não (a tela diz a quem pedir). No banco: public.brizu_criar_bloqueio_semanal (is_shop_manager).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "encerrar_bloqueio_semanal",
+      "item": 62,
+      "regra": "Decisão do orquestrador (24/12, R62): dona, administração e gerência lançam e removem bloqueio de agenda; recepção não (a tela diz a quem pedir). No banco: public.brizu_encerrar_bloqueio_semanal (is_shop_manager).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "bloquear_a_propria_agenda",
+      "item": 62,
+      "regra": "Regra aprovada (26/12 e item 1.204): o profissional faz sozinho uma pausa curta na própria agenda (hoje, até 2 h), ligada de fábrica; a gestão é avisada. No banco: public.brizu_bloquear_minha_agenda (owns_professional_record e shops.profissional_pausa), migrações 20261124003416 e 20261124003464.",
+      "permitido": ["profissional"]
+    },
+    {
+      "acao": "tirar_a_propria_folga",
+      "item": 62,
+      "regra": "Item 1.204: folga (mais de 2 h ou outro dia) passa pela dona e nasce desligada. No banco: public.brizu_bloquear_minha_agenda recusa com DESLIGADO enquanto shops.profissional_folga estiver desligada, migração 20261124003464.",
+      "permitido": []
+    },
+    {
+      "acao": "bloquear_agenda_de_colega",
+      "item": 62,
+      "regra": "Decisão do orquestrador (26/12, R62, agenda da equipe): o profissional fecha a própria agenda sem aprovação, nunca a de colega; a gestão é avisada e vê o motivo. A mesma rotina, com a agenda de colega: ninguém. A gestão usa brizu_criar_bloqueio.",
+      "permitido": []
+    },
+    {
+      "acao": "ver_bloqueios_lancados_pela_equipe",
+      "item": 62,
+      "regra": "Decisão do orquestrador (26/12, R62, agenda da equipe): o profissional fecha a própria agenda sem aprovação, nunca a de colega; a gestão é avisada e vê o motivo. O sino: public.brizu_bloqueios_da_equipe_a_ver (is_shop_manager).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "criar_estabelecimento_direto",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64): estabelecimento só nasce pelo cadastro (public.brizu_criar_empresa) ou pelo servidor; pela API direta ninguém cria, senão nasceria com plano pago. Migração 20261124003330.",
+      "permitido": []
+    },
+    {
+      "acao": "apagar_estabelecimento_direto",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64): pela API direta ninguém apaga estabelecimento, nem a dona (apagar e recriar renovava o teste); a exclusão passa pela plataforma. Migração 20261124003330.",
+      "permitido": []
+    },
+    {
+      "acao": "apontar_conexao_do_whatsapp_direto",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64, A1): pela API ninguém aponta a conexão de WhatsApp do estabelecimento; o nome da conexão vale como autorização na Evolution e só o servidor grava. Migração 20261124003331.",
+      "permitido": []
+    },
+    {
+      "acao": "ler_fila_de_eventos",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64, A2): a fila de eventos guarda telefone e texto dos clientes e manda mensagem em nome do estabelecimento; pela API ninguém lê nem escreve, só o servidor. Migração 20261124003332.",
+      "permitido": []
+    },
+    {
+      "acao": "por_mensagem_na_fila_direto",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64, A2): a fila de eventos guarda telefone e texto dos clientes e manda mensagem em nome do estabelecimento; pela API ninguém lê nem escreve, só o servidor. Migração 20261124003332.",
+      "permitido": []
+    },
+    {
+      "acao": "ler_concessao_de_plano",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64, A19 e V1): suspender, ocultar e conceder plano é só da plataforma, pelo servidor; a equipe não lê motivo, valor nem autor da concessão, e ninguém grava pela API.",
+      "permitido": []
+    },
+    {
+      "acao": "conceder_plano_direto",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64, A19 e V1): suspender, ocultar e conceder plano é só da plataforma, pelo servidor; a equipe não lê motivo, valor nem autor da concessão, e ninguém grava pela API.",
+      "permitido": []
+    },
+    {
+      "acao": "desfazer_suspensao_direto",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64, A19 e V1): suspender, ocultar e conceder plano é só da plataforma, pelo servidor; a equipe não lê motivo, valor nem autor da concessão, e ninguém grava pela API.",
+      "permitido": []
+    },
+    {
+      "acao": "incluir_membro_direto",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64): ninguém inclui conta na equipe pela API; a pessoa entra quando aceita o convite, pelo servidor. Migração 20261124003370.",
+      "permitido": []
+    },
+    {
+      "acao": "trocar_papel_direto",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64): ninguém troca o papel de um membro pela API, nem a dona. Migração 20261124003370.",
+      "permitido": []
+    },
+    {
+      "acao": "remover_membro",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64): só a dona principal remove alguém da equipe pela tela Acessos. Migração 20261124003370.",
+      "permitido": ["dona"]
+    },
+    {
+      "acao": "ler_convites_de_equipe",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64): convite pendente, com o e-mail digitado e o hash do link, só pelo servidor. Migração 20261124003370.",
+      "permitido": []
+    },
+    {
+      "acao": "gravar_fotos_do_estabelecimento",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64): incluir, alterar e apagar foto da galeria é da gestão; recepção e profissional não. Migração 20261124003370.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "gravar_no_bucket_de_fotos",
+      "item": 64,
+      "regra": "Logotipo, capa e fotos: a gestão envia pelo app, e só o servidor grava no bucket shop-assets, porque é ele que tira a localização da foto. Pela API, ninguém. Migração 20261124003438.",
+      "permitido": []
+    },
+    {
+      "acao": "gravar_tabela_interna",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64): tabela que nenhuma tela grava não recebe INSERT, UPDATE nem DELETE da API, de papel nenhum; quem grava é o servidor. Migração 20261124003371.",
+      "permitido": []
+    },
+    {
+      "acao": "ler_tabela_interna",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64): tabela que nenhuma tela lê com a sessão da pessoa também não é lida pela API (cobrança, segredo, posse, registro da Sofia). Migração 20261124003371.",
+      "permitido": []
+    },
+    {
+      "acao": "ler_percentual_de_comissao_do_colega",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64, V26): o percentual de comissão de um profissional só aparece para dona e administração (tela Profissionais) e para ele mesmo; pela tabela, para ninguém. Migração 20261124003373.",
+      "permitido": ["dona", "dona_socia", "admin"]
+    },
+    {
+      "acao": "ler_a_propria_comissao",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64, V26): o profissional vê o próprio percentual de comissão. Migração 20261124003373.",
+      "permitido": ["dona", "dona_socia", "admin", "profissional"]
+    },
+    {
+      "acao": "cancelar_atendimento_do_colega",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64, V26): o profissional não cancela atendimento de colega nem vê a multa dele; gestão e recepção cancelam qualquer um. Migração 20261124003373.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "cancelar_o_proprio_atendimento",
+      "item": 64,
+      "regra": "Pedido da dona (25/12, R64, V26): o profissional cancela o próprio atendimento. Migração 20261124003373.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao", "profissional"]
+    },
+    {
+      "acao": "ler_atendidos_da_ficha",
+      "item": 16,
+      "regra": "G0 agendar para outra pessoa (aprovado pelo orquestrador em 24/12, fatia 1, migração 20261124003165): a lista de quem a ficha agenda (public.atendidos_da_ficha, só o apelido) é lida pela equipe da loja, a mesma régua da leitura das fichas (\"Cli: staff read\", is_shop_staff). O profissional não lê a lista (vê o nome nos próprios horários) e outra loja não vê.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "ver_atendido_no_proprio_horario",
+      "item": 16,
+      "regra": "G0 agendar para outra pessoa (24/12, fatia 1): o nome de quem é atendido fica no horário (appointments.atendido_nome) e aparece para quem já lê o horário: a equipe e o profissional do próprio horário (\"Pedro, por João\" no cartão da agenda). O profissional de outra loja não vê.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao", "profissional"]
+    },
+    {
+      "acao": "gravar_atendido_direto",
+      "item": 16,
+      "regra": "G0 agendar para outra pessoa (24/12, fatia 1): ninguém grava a lista de atendidos pela API (sem GRANT de escrita para authenticated e anon); as fatias seguintes trazem as funções do servidor da agenda da equipe e de Minha conta, que conferem o papel, a ficha e o limite de 6.",
+      "permitido": []
+    },
+    {
+      "acao": "ficha_ler_conteudo",
+      "item": 16,
+      "regra": "Dado de saúde (LGPD art. 11), decisão do orquestrador em 24/12: dona, admin e gerente leem o conteúdo da ficha; a recepção só recebe o sinal (a menos que a dona libere a leitura); o profissional só lê clientes com atendimento com ele. Nesta matriz o profissional não tem atendimento com o cliente, por isso é negado; a prova COM atendimento está em tests/sql/ficha-do-cliente.sql (brizu_ficha_ler, migração 20261124003176).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "ficha_gravar",
+      "item": 16,
+      "regra": "As mesmas regras da leitura, e a recepção nunca grava, nem com a leitura liberada (brizu_ficha_gravar, migração 20261124003176).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "ficha_ver_sinal_de_alerta",
+      "item": 16,
+      "regra": "O sinal \"tem alerta de saúde\" (só o sim, sem o conteúdo) vai a quem opera a loja, recepção inclusive (brizu_ficha_sinais); o profissional sem atendimento com o cliente não vê.",
+      "permitido": ["dona", "dona_socia", "admin", "gerente", "recepcao"]
+    },
+    {
+      "acao": "ficha_liberar_leitura_da_recepcao",
+      "item": 16,
+      "regra": "A configuração é decisão da dona do estabelecimento (dona principal ou membro owner), não do admin nem do gerente (brizu_ficha_config_gravar).",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "registro_ler",
+      "item": 16,
+      "regra": "O registro técnico do atendimento (o que foi feito, produtos e lote) é dado de saúde: dona, administradora e gerente leem; o profissional só de clientes com atendimento com ele (nesta matriz o profissional não tem atendimento com o cliente: negado; a prova COM atendimento está em tests/sql/registro-do-atendimento.sql); recepção não vê (brizu_registro_ler, migração 20261124003176).",
+      "permitido": ["dona", "dona_socia", "admin", "gerente"]
+    },
+    {
+      "acao": "registro_gravar",
+      "item": 16,
+      "regra": "Grava o registro do atendimento: dona, administradora e o profissional DO atendimento; gerente só lê e recepção não grava (brizu_registro_gravar). Nesta matriz o atendimento é do colega, então o profissional é negado; a prova do profissional do atendimento está em tests/sql/registro-do-atendimento.sql.",
+      "permitido": ["dona", "dona_socia", "admin"]
+    },
+    {
+      "acao": "ler_cartao_do_cliente",
+      "item": 62,
+      "regra": "Decisão do orquestrador (25/12, auditoria de segurança pedida pela dona, exposição de dados): ninguém lê pela API stripe_customer_id, default_payment_method_id e archived_by de clients; só o servidor (migração 20261124003582).",
+      "permitido": []
+    },
+    {
+      "acao": "ler_dado_interno_do_estabelecimento",
+      "item": 62,
+      "regra": "Decisão do orquestrador (29/12): ninguém lê direto de shops o CNPJ, a razão social, o e-mail, o controle da cobrança, a suspensão nem a origem do cadastro. A dona principal lê o dado fiscal por get_shop_sensitive_settings, e o aviso de suspenso sai por brizu_fora_do_ar (migração 20261124003595).",
+      "permitido": []
+    },
+    {
+      "acao": "ler_dado_fiscal",
+      "item": 62,
+      "regra": "Decisão do orquestrador (29/12): a sócia tem a mesma visão da dona no dinheiro e lê o CNPJ e a razão social por get_shop_sensitive_settings (migração 20261124003585).",
+      "permitido": ["dona", "dona_socia"]
+    },
+    {
+      "acao": "gravar_dado_fiscal",
+      "item": 62,
+      "regra": "Decisão do orquestrador (29/12): gravar o CNPJ e a razão social continua só com a dona principal; o gatilho enforce_shop_sensitive_update recusa a sócia mesmo sem passar pela tela.",
+      "permitido": ["dona"]
+    }
+  ]
+}
