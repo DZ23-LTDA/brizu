@@ -48,9 +48,10 @@ export default defineConfig({
   webServer: process.env.E2E_BASE_URL
     ? undefined
     : {
-        command: `npm run dev -- --port ${PORT}`,
+        // recusa sem E2E_SUPABASE_URL; para um app já no ar, diga o endereço em E2E_BASE_URL
+        command: `node scripts/e2e/subir-app.mjs --port ${PORT}`,
         url: BASE_URL,
-        reuseExistingServer: true,
+        reuseExistingServer: false,
         timeout: 120_000,
       },
 });
