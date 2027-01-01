@@ -287,6 +287,28 @@ SELECT pg_temp.confere(
      WHERE user_id = pg_temp.id('dona') AND shop_id = pg_temp.id('loja')) = 4,
   'o exportar não somou os contatos baixados ao volume compartilhado');
 
+-- ------------------------------------------------------------------ F4) ficha anonimizada some da lista (achado do lote 6)
+-- brizu_lista_de_clientes não filtrava anonimizada_em (as outras leituras de contato filtram). Uma ficha
+-- anonimizada (LGPD) não deve aparecer na lista em ramo nenhum. Anonimiza uma das 4 e confere os três ramos + o total.
+TRUNCATE private.brizu_leitura_de_contato;
+UPDATE public.clients SET anonimizada_em = now() WHERE id = pg_temp.id('ficha');
+-- ramo "Todos", contagem (tamanho 0): 4 -> 3
+SELECT pg_temp.confere(
+  pg_temp.tenta('recepcao', format('SELECT (r->>''total'')::int FROM public.brizu_lista_de_clientes(%L, NULL, NULL, NULL, 0) r', pg_temp.id('loja')), true)::int = 3,
+  'a contagem Todos deveria esconder a ficha anonimizada (3, não 4)');
+-- ramo "Todos", lista + total: total 3 e a ficha anonimizada fora das fichas devolvidas
+SELECT pg_temp.confere(
+  pg_temp.tenta('recepcao', format('SELECT (r->>''total'')::int FROM public.brizu_lista_de_clientes(%L) r', pg_temp.id('loja')), true)::int = 3
+    AND pg_temp.tenta('recepcao', format('SELECT public.brizu_lista_de_clientes(%L)::text', pg_temp.id('loja')), true) NOT LIKE '%Ana Lima Nova%',
+  'a lista Todos deveria esconder a ficha anonimizada (total 3 e fora das fichas)');
+-- ramo "segmento": as 4 fichas são "novo" (criadas agora, sem atendimento); contagem e lista escondem a anonimizada
+SELECT pg_temp.confere(
+  pg_temp.tenta('recepcao', format('SELECT (r->>''total'')::int FROM public.brizu_lista_de_clientes(%L, %L, NULL, NULL, 0) r', pg_temp.id('loja'), 'novo'), true)::int = 3,
+  'a contagem do segmento novo deveria esconder a ficha anonimizada (3)');
+SELECT pg_temp.confere(
+  pg_temp.tenta('recepcao', format('SELECT public.brizu_lista_de_clientes(%L, %L)::text', pg_temp.id('loja'), 'novo'), true) NOT LIKE '%Ana Lima Nova%',
+  'a lista do segmento novo deveria esconder a ficha anonimizada');
+
 -- ------------------------------------------------------------------ G) contraprova: com o GRANT de antes, o ataque passa
 DO $$
 BEGIN

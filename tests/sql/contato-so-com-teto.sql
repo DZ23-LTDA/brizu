@@ -38,13 +38,71 @@ $f$;
 CREATE FUNCTION pg_temp.tem_teto(_src text) RETURNS boolean LANGUAGE sql IMMUTABLE AS $f$
   SELECT _src ~* 'brizu_(exige|somar)_contato\s*\('
 $f$;
+-- devolve contato pela FORMA do retorno: o tipo de retorno é a LINHA de uma tabela/view que tem coluna de
+-- contato (RETURNS clients / RETURNS SETOF clients / composto). O devolve_contato acima só olhava o texto do
+-- retorno (TABLE(phone ...)) e o jsonb_build_object do corpo — deixava passar SETOF clients e to_jsonb(linha).
+-- O nome da coluna é casado EXATO (não por fronteira), para pegar a coluna de contato de verdade (phone, email,
+-- telefone, celular) e NÃO uma flag de configuração cujo nome apenas contém a palavra (lembrete_whatsapp,
+-- confirmacao_email). SETOF clients / RETURNS clients leva phone e email, então cai aqui de qualquer jeito.
+CREATE FUNCTION pg_temp.retorna_linha_de_contato(_rettype oid) RETURNS boolean LANGUAGE sql STABLE AS $f$
+  SELECT EXISTS (
+    SELECT 1
+      FROM pg_catalog.pg_type rt
+      JOIN pg_catalog.pg_class rc ON rc.oid = rt.typrelid
+      JOIN pg_catalog.pg_attribute a ON a.attrelid = rc.oid AND a.attnum > 0 AND NOT a.attisdropped
+     WHERE rt.oid = _rettype
+       -- inclui 'c': RETURNS SETOF <tipo composto> (CREATE TYPE t AS (telefone text)) também leva contato, e o
+       -- pg_get_function_result só mostra o nome do tipo, sem citar a coluna — escaparia do devolve_contato.
+       AND rc.relkind IN ('r', 'v', 'm', 'p', 'f', 'c')
+       AND lower(a.attname) IN ('phone', 'email', 'telefone', 'celular', 'whatsapp', 'mobile', 'phone_number')
+  )
+$f$;
+-- devolve contato via to_jsonb/row_to_json da LINHA inteira de uma tabela de contato (clients/recipients):
+-- leva TODAS as colunas, inclusive as de contato. Mas só acusa quando o to_jsonb/row_to_json é do APELIDO que a
+-- tabela de contato recebeu no FROM/JOIN — assim to_jsonb(c) de `FROM clients c` é pego, enquanto to_jsonb(m) de
+-- um agendamento com `JOIN clients c` (join só para o nome) NÃO é, que é o caso da maioria das funções de agenda.
+CREATE FUNCTION pg_temp.jsonb_da_linha_de_contato(_src text) RETURNS boolean LANGUAGE plpgsql IMMUTABLE AS $f$
+DECLARE r record;
+BEGIN
+  IF _src !~* '(to_jsonb|row_to_json)\s*\(' THEN
+    RETURN false;
+  END IF;
+  -- apelido da tabela de contato no FROM/JOIN, depois to_jsonb(apelido)
+  FOR r IN
+    SELECT m[1] AS apelido
+      FROM regexp_matches(
+             _src,
+             '\m(?:from|join)\s+(?:public\.)?(?:clients|whatsapp_campaign_recipients)\s+(?:as\s+)?([a-z_][a-z0-9_]*)',
+             'gi') AS m
+  LOOP
+    -- palavra-chave que vem quando a tabela não tem apelido (FROM clients WHERE ...): não é apelido
+    IF lower(r.apelido) IN ('where','join','on','using','left','right','inner','outer','full','cross','natural',
+                            'group','order','limit','having','window','union','except','intersect','and','or',
+                            'returning','for','loop','into') THEN
+      CONTINUE;
+    END IF;
+    IF _src ~* ('(to_jsonb|row_to_json)\s*\(\s*' || r.apelido || '\s*\)') THEN
+      RETURN true;
+    END IF;
+  END LOOP;
+  -- tabela sem apelido: to_jsonb(clients) / row_to_json(public.whatsapp_campaign_recipients)
+  IF _src ~* '(to_jsonb|row_to_json)\s*\(\s*(public\.)?(clients|whatsapp_campaign_recipients)\s*\)' THEN
+    RETURN true;
+  END IF;
+  RETURN false;
+END
+$f$;
 
 CREATE FUNCTION pg_temp.catalogo() RETURNS TABLE(assinatura text, tem_teto boolean) LANGUAGE sql STABLE AS $f$
   SELECT p.oid::regprocedure::text, pg_temp.tem_teto(p.prosrc)
     FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
    WHERE n.nspname = 'public' AND p.prokind = 'f'
      AND (has_function_privilege('authenticated', p.oid, 'EXECUTE') OR has_function_privilege('anon', p.oid, 'EXECUTE'))
-     AND pg_temp.devolve_contato(p.prosrc, pg_catalog.pg_get_function_result(p.oid))
+     AND (
+       pg_temp.devolve_contato(p.prosrc, pg_catalog.pg_get_function_result(p.oid))
+       OR pg_temp.retorna_linha_de_contato(p.prorettype)
+       OR pg_temp.jsonb_da_linha_de_contato(p.prosrc)
+     )
 $f$;
 
 DO $$
@@ -72,17 +130,29 @@ BEGIN
     RAISE EXCEPTION E'FALHOU: motivo que sobrou (função não existe mais ou já conta no teto):\n%', v;
   END IF;
 
-  -- 3) a prova se enxerga: uma função NOVA de public que devolve contato, concedida à equipe, sem teto, é acusada
+  -- 3) a prova se enxerga: funções NOVAS de public que devolvem contato, concedidas à equipe, sem teto, são
+  --    acusadas — por TABLE(phone), por SETOF clients (a linha inteira, achado do lote 6) e por to_jsonb da linha.
   CREATE FUNCTION public.prova_contato_nova(_shop uuid) RETURNS TABLE(phone text)
     LANGUAGE sql SECURITY DEFINER SET search_path = '' AS 'SELECT c.phone FROM public.clients c WHERE c.shop_id = _shop';
   GRANT EXECUTE ON FUNCTION public.prova_contato_nova(uuid) TO authenticated;
-  SELECT string_agg(a.assinatura, ', ') INTO n_sem
+  -- SETOF da linha de clients: o retorno não cita "phone", mas leva todas as colunas de contato
+  CREATE FUNCTION public.prova_setof_clientes(_shop uuid) RETURNS SETOF public.clients
+    LANGUAGE sql SECURITY DEFINER SET search_path = '' AS 'SELECT c.* FROM public.clients c WHERE c.shop_id = _shop';
+  GRANT EXECUTE ON FUNCTION public.prova_setof_clientes(uuid) TO authenticated;
+  -- to_jsonb da linha de clients: idem, todas as colunas, sem citar a coluna num jsonb_build_object
+  CREATE FUNCTION public.prova_jsonb_linha(_shop uuid) RETURNS jsonb
+    LANGUAGE sql SECURITY DEFINER SET search_path = ''
+    AS 'SELECT to_jsonb(c) FROM public.clients c WHERE c.shop_id = _shop LIMIT 1';
+  GRANT EXECUTE ON FUNCTION public.prova_jsonb_linha(uuid) TO authenticated;
+  SELECT string_agg(a.assinatura, ', ' ORDER BY a.assinatura) INTO n_sem
     FROM pg_temp.catalogo() a
    WHERE NOT a.tem_teto AND NOT EXISTS (SELECT 1 FROM decisao d WHERE d.funcao = a.assinatura);
-  IF n_sem IS DISTINCT FROM 'prova_contato_nova(uuid)' THEN
-    RAISE EXCEPTION 'FALHOU: a prova não acusa só a função nova sem decisão: %', coalesce(n_sem, '(nada)');
+  IF n_sem IS DISTINCT FROM 'prova_contato_nova(uuid), prova_jsonb_linha(uuid), prova_setof_clientes(uuid)' THEN
+    RAISE EXCEPTION 'FALHOU: a prova não acusa só as funções novas sem decisão (TABLE/phone, SETOF clients e to_jsonb): %', coalesce(n_sem, '(nada)');
   END IF;
   DROP FUNCTION public.prova_contato_nova(uuid);
+  DROP FUNCTION public.prova_setof_clientes(uuid);
+  DROP FUNCTION public.prova_jsonb_linha(uuid);
 END $$;
 
 SELECT 'todo contato de mais de uma pessoa tem teto ou motivo: OK' AS resultado;

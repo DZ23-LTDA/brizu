@@ -584,7 +584,14 @@ export const listWaitingList = createServerFn({ method: "POST" })
       lotes.map((lote) =>
         context.supabase.rpc("brizu_contatos_das_fichas", { _shop_id: data.shopId, _ids: lote }),
       ),
-    )) as unknown as Array<{ data: Array<{ id: string; phone: string }> | null }>;
+    )) as unknown as Array<{
+      data: Array<{ id: string; phone: string }> | null;
+      error: { message: string } | null;
+    }>;
+    // o erro da função de contato (teto estourado, sem permissão) não pode ser engolido: sem isto, todos os
+    // telefones viravam null em silêncio — a lista mentia "sem contato". Igual a lista/quem acima, propaga.
+    const erroContato = respostasContato.find((r) => r.error);
+    if (erroContato?.error) throw erroContato.error;
     const fonePorId = new Map<string, string>();
     for (const { data: contatos } of respostasContato) {
       for (const c of contatos ?? []) fonePorId.set(c.id, c.phone);

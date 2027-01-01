@@ -164,6 +164,7 @@ function bancoFalso(
     email: string | null;
     birthday: string | null;
   }> = [],
+  erroContato: { message: string } | null = null,
 ) {
   const chamadas: Array<[string, unknown[]]> = [];
   const elo: Record<string, unknown> = {};
@@ -173,10 +174,16 @@ function bancoFalso(
       return elo;
     };
   }
-  // rpc das funções de contato devolve array; as demais (ex. brizu_salvar_ficha) devolvem o resultado
+  // rpc das funções de contato devolve array (ou erro, quando a função/teto recusa); as demais
+  // (ex. brizu_salvar_ficha) devolvem o resultado
   elo.rpc = (nome: string, ...args: unknown[]) => {
     chamadas.push(["rpc", [nome, ...args]]);
-    const r = nome === "brizu_contatos_das_fichas" ? { data: contatos, error: null } : resultado;
+    const r =
+      nome === "brizu_contatos_das_fichas"
+        ? erroContato
+          ? { data: null, error: erroContato }
+          : { data: contatos, error: null }
+        : resultado;
     return { then: (resolver: (v: unknown) => unknown) => Promise.resolve(r).then(resolver) };
   };
   elo.maybeSingle = () => Promise.resolve(resultado);
@@ -185,6 +192,77 @@ function bancoFalso(
 }
 
 describe("leitura e gravação da ficha", () => {
+  it("contato NÃO lido (a função de contato falhou/teto): marca contatoNaoLido, sem devolver contato", async () => {
+    const { banco } = bancoFalso(
+      {
+        data: {
+          id: "f1",
+          name: "Ana",
+          auth_user_id: null,
+          user_id: null,
+          updated_at: "v1",
+          observacao: { texto: "obs" },
+        },
+        error: null,
+      },
+      [],
+      { message: "teto de leitura" },
+    );
+    const ficha = await lerFicha(banco, "loja-a", "f1");
+    // a ficha abre (nome/observação), mas contato vem vazio E marcado como não lido: a tela barra o salvar
+    expect(ficha).toMatchObject({
+      id: "f1",
+      name: "Ana",
+      notes: "obs",
+      phone: "",
+      email: null,
+      birthday: null,
+      contatoNaoLido: true,
+    });
+  });
+
+  const FICHA_BASE = {
+    id: "f1",
+    name: "Ana",
+    auth_user_id: null,
+    user_id: null,
+    updated_at: "v1",
+    observacao: { texto: "obs" },
+  };
+
+  it.each([
+    ["lista vazia", [] as never],
+    ["só outra ficha", [{ id: "f2", phone: "x", email: null, birthday: null }] as never],
+    ["resposta nula", null as never],
+  ])(
+    "contato ausente (%s), sem erro: marca contatoNaoLido (a linha DEVERIA existir)",
+    async (_nome, contatos) => {
+      const { banco } = bancoFalso({ data: FICHA_BASE, error: null }, contatos);
+      const ficha = await lerFicha(banco, "loja-a", "f1");
+      expect(ficha).toMatchObject({
+        id: "f1",
+        phone: "",
+        email: null,
+        birthday: null,
+        contatoNaoLido: true,
+      });
+    },
+  );
+
+  it("linha PRESENTE com e-mail/aniversário nulos é 'sem contato' (grava normal): contatoNaoLido false", async () => {
+    const { banco } = bancoFalso({ data: FICHA_BASE, error: null }, [
+      { id: "f1", phone: "61999990000", email: null, birthday: null },
+    ]);
+    const ficha = await lerFicha(banco, "loja-a", "f1");
+    expect(ficha).toMatchObject({
+      id: "f1",
+      phone: "61999990000",
+      email: null,
+      birthday: null,
+      contatoNaoLido: false,
+    });
+  });
+
   it("lê a ficha DA LOJA e diz se ela tem conta", async () => {
     const { banco, chamadas } = bancoFalso(
       {

@@ -232,6 +232,41 @@
       "arquivo": "src/lib/clientes/clientes-que-sumiram.ts"
     }
   },
+  "brizu_lista_de_clientes": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/clientes-da-loja.ts"
+    }
+  },
+  "brizu_contatos_das_fichas": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/ficha-do-cliente.ts"
+    }
+  },
+  "brizu_meu_contato": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/routes/_authenticated/app/perfil.tsx"
+    }
+  },
+  "brizu_contas_de_fidelidade": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/busca-de-cliente.ts"
+    }
+  },
+  "brizu_ficha_por_telefone": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/clientes/clients-quick-create.ts"
+    }
+  },
   "brizu_codigo_do_checkin": {
     "papeis": ["authenticated"],
     "chamador": {

@@ -32,6 +32,24 @@ vi.mock("@/integrations/supabase/client", () => ({
       };
       return q;
     },
+    // 3661: a busca de cliente é no servidor (brizu_lista_de_clientes), devolvendo {fichas:[...]}.
+    // Também pende por loja, para provar o cancelamento na troca (a resposta da loja anterior não aparece).
+    rpc: (nome: string, args: unknown) => {
+      const loja = String((args as { _shop_id?: string } | null)?._shop_id ?? "");
+      return new Promise((ok) => {
+        mocks.pendentes.push({
+          loja,
+          soltar: () =>
+            ok({
+              data:
+                nome === "brizu_lista_de_clientes"
+                  ? { fichas: [{ id: `c-${loja}`, name: `Ana ${loja}`, phone: null }] }
+                  : null,
+              error: null,
+            }),
+        });
+      });
+    },
   },
 }));
 

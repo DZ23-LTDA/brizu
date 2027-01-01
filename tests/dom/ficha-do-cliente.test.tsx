@@ -40,8 +40,12 @@ vi.mock("@/lib/clientes/ficha-do-cliente", async (original) => ({
   lerHistorico: mocks.lerHistorico,
 }));
 
-const { AVISO_FICHA_ESPERA_INTERNET, AVISO_FICHA_SEM_INTERNET, FichaDoClienteDialog } =
-  await import("@/components/admin/ficha-do-cliente-dialog");
+const {
+  AVISO_FICHA_ESPERA_INTERNET,
+  AVISO_FICHA_SEM_INTERNET,
+  AVISO_CONTATO_NAO_LIDO,
+  FichaDoClienteDialog,
+} = await import("@/components/admin/ficha-do-cliente-dialog");
 const { ANO_NAO_INFORMADO, ERRO_SEM_PERMISSAO_NA_FICHA } =
   await import("@/lib/clientes/ficha-do-cliente");
 
@@ -53,6 +57,7 @@ const FICHA = {
   birthday: `${ANO_NAO_INFORMADO}-03-05`,
   notes: "Prefere horário cedo",
   temConta: false,
+  contatoNaoLido: false,
   versao: "2026-12-24T12:00:00.123456+00:00",
 };
 
@@ -225,6 +230,25 @@ describe("ficha do cliente (equipe)", () => {
     await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
     expect(mocks.toast.success).toHaveBeenCalledWith("Ficha salva.");
     expect(invalidar).toHaveBeenCalledWith({ queryKey: ["clientes", "loja-a"] });
+  });
+
+  it("contato NÃO lido (função/teto falhou): avisa, oferece reler e NÃO grava (não apaga e-mail/aniversário)", async () => {
+    // lote6: a leitura de contato falhou; phone/email/birthday vêm vazios por não terem sido lidos.
+    // Gravar escreveria esse vazio por cima do e-mail e do aniversário do cliente — a tela tem de barrar.
+    mocks.lerFicha.mockResolvedValue({
+      ...FICHA,
+      phone: "",
+      email: null,
+      birthday: null,
+      contatoNaoLido: true,
+    });
+    montar();
+    expect(await screen.findByText(AVISO_CONTATO_NAO_LIDO)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeTruthy();
+    // tentar salvar não chama o banco: o contato em branco não vai por cima do que o cliente tem
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await Promise.resolve();
+    expect(mocks.salvarFicha).not.toHaveBeenCalled();
   });
 
   it("releitura em segundo plano não troca a versão que a gravação confere", async () => {

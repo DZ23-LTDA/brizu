@@ -4586,14 +4586,15 @@ select case
 -- 1192) TRAVA: o contato da lista de clientes sai da leitura direta e passa por função, com teto e registro (20261124003661).
 --       Certo = "ok". authenticated não lê telefone/e-mail/aniversário/conciliação/origem-do-email por coluna; lê o nome;
 --       a view client_intelligence não tem phone; as funções de contato existem e são da equipe (authenticated, nunca anon);
---       brizu_salvar_ficha é SECURITY DEFINER; o registro de volume existe.
+--       brizu_salvar_ficha é SECURITY INVOKER (a loja sem plano cai no gate restritivo de escrita de graça, 42501);
+--       o registro de volume existe.
 select case when sem_phone and sem_email and sem_nascimento and sem_conc and sem_orig and le_nome
-                 and view_sem_phone and funcoes and nunca_anon and salvar_definer and registro
+                 and view_sem_phone and funcoes and nunca_anon and salvar_invoker and registro
             then 'ok: contato da lista só por função, com teto e registro'
             else ('BLOQUEADOR lista-clientes: sem_phone=' || sem_phone || ' sem_email=' || sem_email
                   || ' sem_nascimento=' || sem_nascimento || ' sem_conciliacao=' || sem_conc || ' sem_origem_email=' || sem_orig
                   || ' le_nome=' || le_nome || ' view_sem_phone=' || view_sem_phone || ' funcoes_equipe=' || funcoes
-                  || ' nunca_anon=' || nunca_anon || ' salvar_ficha_definer=' || salvar_definer
+                  || ' nunca_anon=' || nunca_anon || ' salvar_ficha_invoker=' || salvar_invoker
                   || ' registro=' || registro)::int::text end as resultado
   from (
     select
@@ -4611,8 +4612,13 @@ select case when sem_phone and sem_email and sem_nascimento and sem_conc and sem
         and coalesce(has_function_privilege('authenticated', to_regprocedure('public.brizu_contas_de_fidelidade(uuid,text,integer)'), 'EXECUTE'), false)
         and coalesce(has_function_privilege('authenticated', to_regprocedure('public.brizu_ficha_por_telefone(uuid,text)'), 'EXECUTE'), false) as funcoes,
       not coalesce(has_function_privilege('anon', to_regprocedure('public.brizu_lista_de_clientes(uuid,text,text,jsonb,integer)'), 'EXECUTE'), false)
-        and not coalesce(has_function_privilege('anon', to_regprocedure('public.brizu_contatos_das_fichas(uuid,uuid[])'), 'EXECUTE'), false) as nunca_anon,
-      coalesce((select p.prosecdef from pg_proc p where p.oid = to_regprocedure('public.brizu_salvar_ficha(uuid,timestamptz,text,text,date,text)')), false) as salvar_definer,
+        and not coalesce(has_function_privilege('anon', to_regprocedure('public.brizu_contatos_das_fichas(uuid,uuid[])'), 'EXECUTE'), false)
+        and not coalesce(has_function_privilege('anon', to_regprocedure('public.brizu_meu_contato()'), 'EXECUTE'), false)
+        and not coalesce(has_function_privilege('anon', to_regprocedure('public.brizu_contas_de_fidelidade(uuid,text,integer)'), 'EXECUTE'), false)
+        and not coalesce(has_function_privilege('anon', to_regprocedure('public.brizu_ficha_por_telefone(uuid,text)'), 'EXECUTE'), false) as nunca_anon,
+      -- 3661: brizu_salvar_ficha É INVOKER de propósito (a loja sem plano cai no gate restritivo de escrita,
+      -- 42501, sem custo; nenhuma porta DEFINER exposta grava em clients). A trava exige INVOKER, não DEFINER.
+      not coalesce((select p.prosecdef from pg_proc p where p.oid = to_regprocedure('public.brizu_salvar_ficha(uuid,timestamptz,text,text,date,text)')), true) as salvar_invoker,
       (to_regclass('private.brizu_leitura_de_contato') is not null and to_regclass('private.brizu_config_leitura_contato') is not null) as registro
   ) passo1192;
 

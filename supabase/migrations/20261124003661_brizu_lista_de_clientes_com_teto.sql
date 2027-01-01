@@ -264,11 +264,13 @@ BEGIN
       SELECT pg_catalog.count(*)::integer INTO v_total
         FROM public.clients c
        WHERE c.shop_id = _shop_id
+         AND c.anonimizada_em IS NULL
          AND (NOT v_filtra OR private.brizu_sem_acento(c.name) ILIKE private.brizu_sem_acento(v_padrao) ESCAPE '\' OR (v_fone AND c.phone LIKE ('%' || v_digitos || '%')));
     ELSE
       SELECT pg_catalog.count(*)::integer INTO v_total
         FROM public.client_intelligence ci JOIN public.clients c ON c.id = ci.client_id
        WHERE ci.shop_id = _shop_id AND ci.segment = _segmento
+         AND c.anonimizada_em IS NULL
          AND (NOT v_filtra OR private.brizu_sem_acento(c.name) ILIKE private.brizu_sem_acento(v_padrao) ESCAPE '\' OR (v_fone AND c.phone LIKE ('%' || v_digitos || '%')));
     END IF;
     RETURN pg_catalog.jsonb_build_object('fichas', '[]'::jsonb, 'proximo', NULL, 'total', v_total);
@@ -280,6 +282,7 @@ BEGIN
       SELECT c.id, c.name, c.phone, c.email, c.loyalty_points, c.cashback_balance, c.total_no_shows, c.created_at
         FROM public.clients c
        WHERE c.shop_id = _shop_id
+         AND c.anonimizada_em IS NULL
          AND (NOT v_filtra OR private.brizu_sem_acento(c.name) ILIKE private.brizu_sem_acento(v_padrao) ESCAPE '\'
               OR (v_fone AND c.phone LIKE ('%' || v_digitos || '%')))
          AND (_cursor IS NULL
@@ -302,6 +305,7 @@ BEGIN
     SELECT pg_catalog.count(*)::integer INTO v_total
       FROM public.clients c
      WHERE c.shop_id = _shop_id
+       AND c.anonimizada_em IS NULL
        AND (NOT v_filtra OR private.brizu_sem_acento(c.name) ILIKE private.brizu_sem_acento(v_padrao) ESCAPE '\' OR (v_fone AND c.phone LIKE ('%' || v_digitos || '%')));
   ELSE
     -- segmento: a view client_intelligence dita a ordem (maior gasto, depois o id)
@@ -311,6 +315,7 @@ BEGIN
         FROM public.client_intelligence ci
         JOIN public.clients c ON c.id = ci.client_id
        WHERE ci.shop_id = _shop_id AND ci.segment = _segmento
+         AND c.anonimizada_em IS NULL
          AND (NOT v_filtra OR private.brizu_sem_acento(c.name) ILIKE private.brizu_sem_acento(v_padrao) ESCAPE '\' OR (v_fone AND c.phone LIKE ('%' || v_digitos || '%')))
          AND (_cursor IS NULL
               OR (ci.ltv < (_cursor->>'ltv')::numeric)
@@ -333,6 +338,7 @@ BEGIN
     SELECT pg_catalog.count(*)::integer INTO v_total
       FROM public.client_intelligence ci JOIN public.clients c ON c.id = ci.client_id
      WHERE ci.shop_id = _shop_id AND ci.segment = _segmento
+       AND c.anonimizada_em IS NULL
        AND (NOT v_filtra OR private.brizu_sem_acento(c.name) ILIKE private.brizu_sem_acento(v_padrao) ESCAPE '\' OR (v_fone AND c.phone LIKE ('%' || v_digitos || '%')));
   END IF;
 
@@ -367,7 +373,10 @@ AS $$
      -- aparelho ainda não confirmado não lê o contato da ficha que herdou o número
      AND public.brizu_ficha_mostra(c.id, NULL)
    ORDER BY c.created_at DESC
-   LIMIT 10;
+   -- são as fichas da PRÓPRIA conta (auth.uid), conjunto naturalmente pequeno: não há teto aqui. O teto de 10
+   -- truncava, e /app/perfil confere com .every() se TODAS as fichas já têm o número novo — com >10 fichas a 11ª
+   -- em conflito sumia e o aviso dizia "trocado" mentindo. 200 não trunca nenhum cliente real e limita o patológico.
+   LIMIT 200;
 $$;
 COMMENT ON FUNCTION public.brizu_meu_contato() IS
   'Brizu 3661: o contato (nome, telefone) das fichas da própria pessoa, para o pré-cadastro de agendamento. Só as fichas ligadas à conta de quem chama.';
@@ -576,10 +585,11 @@ CREATE VIEW public.client_intelligence WITH (security_invoker='on') AS
 GRANT SELECT,INSERT,DELETE,UPDATE ON TABLE public.client_intelligence TO service_role;
 GRANT SELECT ON TABLE public.client_intelligence TO authenticated;
 
--- 7) brizu_salvar_ficha passa a SECURITY DEFINER (lê c.email no UPDATE; com a coluna revogada, INVOKER quebraria
---    para a equipe). Mesma autorização: confere is_shop_staff. Como DEFINER passa por cima da política RESTRITIVA
---    de escrita (dz23_write_gate_update: dz23_can_write), a trava de plano é repetida DENTRO: estabelecimento com o
---    plano vencido/suspenso não grava ficha pela equipe (a mesma recusa que a tela já trata). Corpo da 20261124003143.
+-- 7) brizu_salvar_ficha SEGUE SECURITY INVOKER (não DEFINER): para não ter de ler a coluna email (revogada), o
+--    UPDATE é dividido — nome/aniversário num (atribuição literal, sem LER a coluna) e o e-mail noutro, só em ficha
+--    sem titular (condicionado por auth_user_id/user_id, também sem ler a coluna email). Mesma autorização: confere
+--    is_shop_staff. Como INVOKER, a loja sem plano cai no gate restritivo de escrita (dz23_write_gate_update:
+--    dz23_can_write) e recebe 42501 de graça — a mesma recusa que a tela já trata. Corpo da 20261124003143.
 CREATE OR REPLACE FUNCTION public.brizu_salvar_ficha(
   _ficha_id uuid,
   _versao timestamptz,

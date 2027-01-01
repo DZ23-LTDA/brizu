@@ -488,6 +488,8 @@ const USUARIO = new Map([
   ["tests/sql/lista-de-clientes-com-teto.sql", "supabase_admin"],
   // contato-so-com-teto: toda função que devolve contato de mais de uma pessoa passa pelo teto ou tem motivo (20261124003662); função nova sem decisão reprova
   ["tests/sql/contato-so-com-teto.sql", "supabase_admin"],
+  // rollback-3661-barra-com-3662: a guarda do rollback da 003661 barra enquanto a 003662 estiver aplicada (clientes_que_sumiram usa o teto)
+  ["tests/sql/rollback-3661-barra-com-3662.sql", "supabase_admin"],
   // cobranca-do-plano-so-da-dona: o Pix do plano só para dona e sócia, sem os códigos (20261124003584); grava em auth
   ["tests/sql/cobranca-do-plano-so-da-dona.sql", "supabase_admin"],
   // dados-internos-do-estabelecimento: CNPJ e controle interno de shops fora da API (20261124003595); grava em auth

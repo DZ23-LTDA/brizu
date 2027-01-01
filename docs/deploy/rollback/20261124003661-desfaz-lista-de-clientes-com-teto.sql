@@ -7,6 +7,22 @@
 BEGIN;
 SET LOCAL lock_timeout = '10s';
 
+-- 0) GUARDA DE DEPENDÊNCIA: a 20261124003662 pôs brizu_clientes_que_sumiram sob o teto
+--    (PERFORM private.brizu_exige_contato). Este rollback apaga private.brizu_exige_contato (passo 5);
+--    se a 3662 ainda estiver aplicada, clientes_que_sumiram passaria a chamar uma função inexistente.
+--    Reverta a 20261124003662 ANTES desta. (A reversão em ordem reversa já faz isso; a guarda pega o uso fora de ordem.)
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public' AND p.proname = 'brizu_clientes_que_sumiram'
+       AND p.prosrc ~ 'brizu_exige_contato'
+  ) THEN
+    RAISE EXCEPTION 'A 20261124003662 ainda está aplicada: brizu_clientes_que_sumiram usa private.brizu_exige_contato, que este rollback apaga. Reverta a 20261124003662 antes de reverter a 20261124003661.'
+      USING ERRCODE = 'P0001';
+  END IF;
+END $$;
+
 -- 1) tira as funções de contato (dependem das funções/tabelas privadas e da view)
 DROP FUNCTION IF EXISTS public.brizu_contatos_das_fichas(uuid, uuid[]);
 DROP FUNCTION IF EXISTS public.brizu_lista_de_clientes(uuid, text, text, jsonb, integer);

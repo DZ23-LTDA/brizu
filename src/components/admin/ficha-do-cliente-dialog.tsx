@@ -64,6 +64,8 @@ const MESES = [
 
 export const AVISO_FICHA_SEM_INTERNET =
   "Sem internet. O que você escreveu continua aqui: salve de novo quando a conexão voltar.";
+export const AVISO_CONTATO_NAO_LIDO =
+  "Não conseguimos carregar o telefone, o e-mail e o aniversário desta ficha agora. Entre de novo ou tente de novo antes de editar: salvar sem eles apagaria o e-mail e o aniversário do cliente.";
 
 export const AVISO_FICHA_ESPERA_INTERNET = "Sem internet. A ficha abre quando a conexão voltar.";
 
@@ -148,9 +150,14 @@ export function FichaDoClienteDialog({
 
   const dados: FichaCompleta | null = ficha.data ?? null;
   // o formulário nasce da ficha lida, uma vez por abertura: recarregar em segundo
-  // plano não apaga o que a pessoa está escrevendo
+  // plano não apaga o que a pessoa está escrevendo. Exceção (lote 6): quando o contato
+  // estava NÃO lido (campos desabilitados, nada digitado a perder) e o "Tentar de novo"
+  // conseguiu lê-lo, re-semeia — senão o fieldset reabre por `dados` mas `carregada`/`form`
+  // velhos deixavam o salvar travado e o contato em branco na tela.
   useEffect(() => {
-    if (dados && carregada?.id !== dados.id) {
+    const contatoVoltou =
+      carregada?.id === dados?.id && carregada?.contatoNaoLido && !dados?.contatoNaoLido;
+    if (dados && (carregada?.id !== dados.id || contatoVoltou)) {
       setForm(formularioDaFicha(dados));
       setCarregada(dados);
       setErros({});
@@ -184,6 +191,12 @@ export function FichaDoClienteDialog({
 
   async function salvar() {
     if (!carregada || salvando) return;
+    // 3661/lote6: contato NÃO lido (a função de contato falhou ou o teto recusou). Gravar agora escreveria
+    // e-mail e aniversário vazios por cima — bloqueia e pede para reler. "Sem contato" (leitura OK) grava normal.
+    if (carregada.contatoNaoLido) {
+      setErroAoSalvar(AVISO_CONTATO_NAO_LIDO);
+      return;
+    }
     const anoAtual = Number(hojeNaLoja(new Date(), fuso).slice(0, 4));
     const conferido = validarFicha(form, anoAtual, carregada.temConta);
     if (!conferido.ok) {
@@ -257,6 +270,17 @@ export function FichaDoClienteDialog({
             </TabsList>
 
             <TabsContent value="dados">
+              {dados.contatoNaoLido && (
+                <div
+                  role="alert"
+                  className="mb-4 space-y-3 rounded-md border border-destructive/40 p-3 text-sm"
+                >
+                  <p className="text-destructive">{AVISO_CONTATO_NAO_LIDO}</p>
+                  <Button type="button" variant="outline" onClick={() => void ficha.refetch()}>
+                    Tentar de novo
+                  </Button>
+                </div>
+              )}
               <form
                 noValidate
                 className="space-y-4"
@@ -265,7 +289,10 @@ export function FichaDoClienteDialog({
                   void salvar();
                 }}
               >
-                <fieldset disabled={!pronta || salvando} className="space-y-4">
+                <fieldset
+                  disabled={!pronta || salvando || dados.contatoNaoLido}
+                  className="space-y-4"
+                >
                   <div className="grid gap-1.5">
                     <Label htmlFor={`${id}-nome`}>Nome</Label>
                     <Input

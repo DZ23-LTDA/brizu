@@ -43,6 +43,12 @@ export type FichaCompleta = {
   notes: string | null;
   /** o cliente tem conta no Brizu ligada a esta ficha */
   temConta: boolean;
+  /**
+   * o contato (telefone/e-mail/aniversário) NÃO foi lido: a função de contato falhou ou o teto recusou.
+   * Diferente de "sem contato" (leitura OK, ficha sem contato). Com isto `true`, phone/email/birthday vêm
+   * vazios por não terem sido lidos — NÃO se pode gravar a ficha (gravaria vazio por cima), só reler.
+   */
+  contatoNaoLido: boolean;
   /** `updated_at` da leitura, como veio do banco: a gravação só vale sobre esta versão */
   versao: string;
 };
@@ -190,10 +196,13 @@ export async function lerFicha(
     }> | null;
     error: { message: string } | null;
   };
-  // o contato vem por função com teto: se ela recusar (teto de leitura) ou falhar, a ficha ainda abre
-  // com nome e observação e o contato fica vazio (como a agenda degrada), em vez de travar a tela toda.
   // Só o contato da ficha pedida (nunca o de outra, mesmo que a função devolva algo inesperado).
   const contato = erroContato ? undefined : contatos?.find((c) => c.id === fichaId);
+  // "contato NÃO lido" = a função recusou/falhou (erroContato) OU não devolveu a LINHA desta ficha (data nula,
+  // lista vazia, teto, ficha filtrada, só outra ficha). A leitura direta desta ficha deu certo, então a linha
+  // DEVERIA existir: ausência = não lido, não "sem contato". A tela avisa e NÃO deixa gravar — gravar escreveria
+  // e-mail/aniversário vazios por cima. "Sem contato" é só a LINHA PRESENTE com os campos nulos (grava normal).
+  const contatoNaoLido = Boolean(erroContato) || !contato;
   return {
     id: data.id,
     name: data.name,
@@ -202,6 +211,7 @@ export async function lerFicha(
     birthday: contato?.birthday ?? null,
     notes: data.observacao?.texto ?? null,
     temConta: data.auth_user_id !== null || data.user_id !== null,
+    contatoNaoLido,
     versao: data.updated_at,
   };
 }

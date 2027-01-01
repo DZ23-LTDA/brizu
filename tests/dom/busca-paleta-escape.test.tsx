@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ ors: [] as string[], consultas: 0 }));
+const mocks = vi.hoisted(() => ({ ors: [] as string[], consultas: 0, buscasRpc: [] as string[] }));
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("@/hooks/use-active-shop", () => ({
@@ -22,6 +22,15 @@ vi.mock("@/integrations/supabase/client", () => ({
         limit: () => Promise.resolve({ data: [], error: null }),
       };
       return q;
+    },
+    // 3661: a busca de cliente é no servidor (brizu_lista_de_clientes); o texto vai como PARÂMETRO
+    // _busca (não interpolado num filtro), então caractere de sintaxe nunca vira condição do PostgREST.
+    rpc: (nome: string, args: unknown) => {
+      mocks.consultas++;
+      if (nome === "brizu_lista_de_clientes") {
+        mocks.buscasRpc.push(String((args as { _busca?: string } | null)?._busca ?? ""));
+      }
+      return Promise.resolve({ data: { fichas: [] }, error: null });
     },
   },
 }));
@@ -51,13 +60,19 @@ async function buscar(texto: string) {
 
 describe("F24: a busca global não deixa o texto mexer no filtro do PostgREST", () => {
   it("vírgula, parênteses, ponto, aspas, %, _ e barra não viram condição nova", async () => {
-    await buscar('ana",id.neq.0),or(name.ilike.*%_\\');
-    await waitFor(() => expect(mocks.ors).toHaveLength(2));
+    const injecao = 'ana",id.neq.0),or(name.ilike.*%_\\';
+    await buscar(injecao);
+    // só a busca de conversas ainda monta um .or() (contact_name/phone), e ele é escapado
+    await waitFor(() => expect(mocks.ors).toHaveLength(1));
     for (const f of mocks.ors) {
       // só as duas colunas previstas, cada valor entre aspas e sem caractere de sintaxe
       expect(f).toMatch(/^\w+\.ilike\."%[^"\\%_,()*]*%",phone\.ilike\."%[^"\\%_,()*]*%"(,.*)?$/);
       expect(f).not.toContain("id.neq");
     }
+    // a busca de cliente vai por função: o texto é PARÂMETRO (_busca), nunca um filtro interpolado,
+    // então os caracteres de sintaxe não podem virar condição do PostgREST (o servidor escapa os curingas).
+    await waitFor(() => expect(mocks.buscasRpc).toHaveLength(1));
+    expect(mocks.buscasRpc[0]).toBe(injecao);
   });
 
   it("texto só com símbolos não consulta nada", async () => {

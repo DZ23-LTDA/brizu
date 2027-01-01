@@ -90,6 +90,8 @@ const LEEM_COM_A_CHAVE: Record<string, string> = {
     "a conversa com a Sofia, com requireApiAuth",
   "src/lib/sofia/sofia-sales-dashboard.functions.ts":
     "getSofiaSalesDashboard usa requireSupabaseAuth; só somas",
+  "src/routes/api/sofia/chat.ts":
+    "só casa o NOME brizu_ficha_por_telefone (telefone→id, sem saúde), e é lido como o usuário (buildSupabase do authHeader); o supabaseAdmin do arquivo é plano/auditoria/totais da plataforma, nenhum lê saúde; a rota recusa a sessão de suporte (sessao === 'suporte' → recusaDoSuporte)",
 };
 
 describe("ficha de saúde pela chave de serviço", () => {
