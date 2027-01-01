@@ -4432,6 +4432,8 @@ estar no ambiente de testes do emissor.
   está. No ambiente de testes do emissor, cadastre um serviço chamado `Corte & barba <teste>`, feche uma comanda com ele, peça a
   nota e baixe o XML. Só passa se a nota sair autorizada, o XML abrir sem erro e a descrição, lida por um leitor de XML, for
   exatamente `Corte & barba <teste>`. Nota recusada, XML quebrado ou texto diferente: **não ligue** e corrija o motor antes.
+  Com o motor `f011ee71` e o dublê da SEFIN o texto já sai certo (`contrato-do-motor.test.ts`, 01/01/2027); falta esta prova no
+  ambiente de testes de verdade.
 - **Voltar atrás:** volte o app antes; `docs/deploy/rollback/20261124003600-desfaz-emissor-de-nota-da-loja.sql`. As chaves
   cadastradas se perdem.
 
