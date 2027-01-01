@@ -181,13 +181,7 @@ describe("falha por dentro com resposta 200", () => {
 
   it.each([
     ["fila da Sofia", fila, sofia, { claimed: 5, succeeded: 3, retry: 1, dead: 1 }, 2],
-    [
-      "conferência semanal",
-      semanal,
-      backtest,
-      { snapshots_failed: 2, snapshots_created: 3 },
-      2,
-    ],
+    ["conferência semanal", semanal, backtest, { snapshots_failed: 2, snapshots_created: 3 }, 2],
     ["agenda", agenda, google, { falhas: 1, renovados: 4, relidos: 0 }, 1],
     ["alertas", drift, alertas, { status: "computed", alerts: [] }, 0],
   ])("%s leva a contagem de falhas parciais", async (_caso, rota, trabalho, corpo, falhas) => {

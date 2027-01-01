@@ -8,7 +8,8 @@ import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
  */
 type Corpo = Record<string, unknown>;
 type Rotina =
-  string | { nome: string; falhou?: (corpo: Corpo) => boolean; falhas?: (corpo: Corpo) => number };
+  | string
+  | { nome: string; falhou?: (corpo: Corpo) => boolean; falhas?: (corpo: Corpo) => number };
 
 /** null = não terminou bem. */
 async function falhasParciais(resposta: Response, rotina: Rotina): Promise<number | null> {
