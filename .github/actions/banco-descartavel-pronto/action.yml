@@ -33,6 +33,15 @@ runs:
       run: |
         echo "::error::parte desconhecida da ação banco-descartavel-pronto"
         exit 1
+    # As portas do Supabase (54320 a 54329) ficam na faixa que o Linux sorteia para conexões de saída. A 54324
+    # já estava em uso nas quatro tentativas do start (01/01/2027), provavelmente por uma conexão dessas.
+    # Reservadas antes dos downloads, não são mais sorteadas; a que já estiver em uso aparece aqui.
+    - name: Reserve the Supabase ports
+      if: inputs.parte == 'banco'
+      shell: bash
+      run: |
+        sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+        sudo ss -tanp | grep -E ':5432[0-9]\b' || echo "portas do Supabase livres"
     - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
       if: inputs.parte == 'banco'
       with:
