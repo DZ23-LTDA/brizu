@@ -21,7 +21,9 @@ vi.mock("@/integrations/supabase/client.server", async () => {
         { pix_charges: state.charges, platform_notifications: state.avisos, shops: [] },
         {
           gravar: true,
-          padroes: { platform_notifications: { resolved_at: null } },
+          padroes: {
+            platform_notifications: { resolved_at: null, created_at: new Date().toISOString() },
+          },
           erros: state.fechamentoErro
             ? { "platform_notifications.update": { message: "fora" } }
             : {},
@@ -46,8 +48,11 @@ vi.mock("@/integrations/supabase/client.server", async () => {
             const is = consulta.is.bind(consulta);
             consulta.is = (coluna, valor) => {
               if (coluna !== "ativado_em") return is(coluna, valor);
-              const resposta = async () => ({ data: null, error: { message: "fora" } });
-              const quebrada = { order: () => quebrada, limit: resposta, range: resposta };
+              const resposta = Promise.resolve({ data: null, error: { message: "fora" } });
+              const quebrada = Object.assign(resposta, {
+                order: () => quebrada,
+                range: () => quebrada,
+              });
               return quebrada;
             };
           }
@@ -62,13 +67,14 @@ vi.mock("@/lib/infra/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), e
 import { reconcilePendingPixCharges } from "@/lib/financeiro/billing.server";
 import { idFixo } from "@/lib/infra/id-fixo.server";
 
+const diasAtras = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString();
 const paga = (extra: Record<string, unknown> = {}) => ({
   id: "paga-a",
   shop_id: "shop-a",
   status: "paid",
   // plano que não se reconhece: a ativação grava o resultado sem depender do resto da cobrança
   plan_code: "sem-plano",
-  paid_at: "2026-12-30T12:00:00Z",
+  paid_at: diasAtras(2),
   ativado_em: null as string | null,
   ativacao_resultado: null as string | null,
   ...extra,
@@ -204,6 +210,36 @@ describe("Pix pago sem o plano ativado", () => {
       .mockReturnValue(agora + 600_000);
     expect(await reconcilePendingPixCharges()).toMatchObject({ semAtivar: 2 });
     relogio.mockRestore();
+  });
+
+  it("a leitura tem limite: o que ficou fora do lote conta como não tentado", async () => {
+    state.charges = Array.from({ length: 250 }, (_, i) => paga({ id: `p-${i}` }));
+    expect(await reconcilePendingPixCharges()).toMatchObject({ semAtivar: 50 });
+    expect(state.charges.filter((c) => c.ativacao_resultado)).toHaveLength(200);
+  });
+
+  it("a varredura dos avisos olha um período: cobrança muito antiga não é relida, aviso aberto fecha", async () => {
+    state.charges = [
+      paga({
+        id: "antiga",
+        paid_at: diasAtras(400),
+        ativado_em: "x",
+        ativacao_resultado: "vencido_manual",
+      }),
+      paga({ id: "velha-ativada", paid_at: diasAtras(400), ativado_em: "x" }),
+    ];
+    state.avisos = [
+      {
+        id: idFixo("pix.pago_sem_plano:velha-ativada"),
+        kind: "pix.pago_sem_plano",
+        metadata: { cobranca: "velha-ativada" },
+        created_at: diasAtras(399),
+        resolved_at: null,
+      },
+    ];
+    await reconcilePendingPixCharges();
+    expect(abertos("pix.pago_a_conferir")).toHaveLength(0);
+    expect(abertos("pix.pago_sem_plano")).toHaveLength(0);
   });
 
   it("outra execução ativando a mesma loja não é falha nem vira aviso", async () => {

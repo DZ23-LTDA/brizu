@@ -1007,23 +1007,37 @@ async function avisarConferenciaDoPix(
  * Rede dos avisos do Pix: abre o de conferência que faltar (inclusive de cobrança antiga) e fecha o que já não vale
  * (ativado, devolvido ou conferido), mesmo que o fechamento na hora tenha falhado.
  */
+const LOTE_DA_RETOMADA = 200;
+const DIAS_DA_VARREDURA = 180;
+
 async function conferirAvisosDoPix(limite: number): Promise<void> {
+  if (Date.now() > limite) return;
+  // um período, e não o histórico inteiro; aviso aberto é conferido qualquer que seja a idade
+  const desde = new Date(Date.now() - DIAS_DA_VARREDURA * 86_400_000).toISOString();
   // todos, abertos e fechados: fechado à mão não reabre, e o que já tem aviso não é gravado de novo
-  const avisos = (
+  const avisosDoPix = () =>
+    supabaseAdmin
+      .from("platform_notifications")
+      .select("id, kind, metadata, resolved_at")
+      .in("kind", [AVISO_PIX_SEM_PLANO, AVISO_PIX_A_CONFERIR]);
+  const comCobranca = (linhas: Array<{ kind: string; metadata: unknown }>) =>
+    linhas.flatMap((a) => {
+      const cobranca = (a.metadata as { cobranca?: string } | null)?.cobranca;
+      return cobranca ? [{ kind: a.kind, cobranca }] : [];
+    });
+  const abertos = comCobranca(
     await todasAsPaginas((de, ate) =>
-      supabaseAdmin
-        .from("platform_notifications")
-        .select("id, kind, metadata, resolved_at")
-        .in("kind", [AVISO_PIX_SEM_PLANO, AVISO_PIX_A_CONFERIR])
-        .order("id")
-        .range(de, ate),
-    )
-  ).flatMap((a) => {
-    const cobranca = (a.metadata as { cobranca?: string } | null)?.cobranca;
-    return cobranca ? [{ kind: a.kind, cobranca, aberto: !a.resolved_at }] : [];
-  });
+      avisosDoPix().is("resolved_at", null).order("id").range(de, ate),
+    ),
+  );
+  // os já fechados do período também contam: fechado à mão não reabre
+  const recentes = comCobranca(
+    await todasAsPaginas((de, ate) =>
+      avisosDoPix().gte("created_at", desde).order("id").range(de, ate),
+    ),
+  );
   const jaAvisadas = new Set(
-    avisos.filter((a) => a.kind === AVISO_PIX_A_CONFERIR).map((a) => a.cobranca),
+    [...abertos, ...recentes].filter((a) => a.kind === AVISO_PIX_A_CONFERIR).map((a) => a.cobranca),
   );
   const manuais = await todasAsPaginas((de, ate) =>
     supabaseAdmin
@@ -1031,6 +1045,7 @@ async function conferirAvisosDoPix(limite: number): Promise<void> {
       .select("id, shop_id, ativacao_resultado")
       .eq("status", "paid")
       .in("ativacao_resultado", Object.keys(MOTIVOS_DA_CONFERENCIA))
+      .gte("paid_at", desde)
       .order("id")
       .range(de, ate),
   );
@@ -1041,7 +1056,6 @@ async function conferirAvisosDoPix(limite: number): Promise<void> {
     await avisarConferenciaDoPix(c, c.ativacao_resultado as string);
   }
 
-  const abertos = avisos.filter((a) => a.aberto);
   // em lotes: a lista de ids vai no endereço do pedido
   for (let i = 0; i < abertos.length && Date.now() <= limite; i += 200) {
     const lote = abertos.slice(i, i + 200);
@@ -1065,6 +1079,47 @@ async function conferirAvisosDoPix(limite: number): Promise<void> {
       if (resolvido) await resolverAvisoDaPlataforma(aviso.kind, aviso.cobranca);
     }
   }
+}
+
+/**
+ * Nova tentativa dos Pix pagos sem o plano ativado. Devolve quantos seguem assim: os que falharam e os que não foram
+ * tentados (fora do lote, ou sem tempo). O tempo é conferido antes de ler.
+ */
+async function retomarPixPagos(limite: number): Promise<number> {
+  const pagas = (colunas: string, opcoes?: { count: "exact"; head: true }) =>
+    supabaseAdmin
+      .from("pix_charges")
+      .select(colunas, opcoes)
+      .eq("status", "paid")
+      .is("ativado_em", null);
+  const { count, error } = await pagas("id", { count: "exact", head: true });
+  if (error) throw new Error("PIX_RECONCILE_QUERY_FAILED", { cause: error });
+  const total = count ?? 0;
+  if (total === 0 || Date.now() > limite) return total;
+
+  // começo sorteado: com mais pagos que o lote, nenhum fica sempre de fora
+  const inicio = Math.floor(Math.random() * Math.max(1, total - LOTE_DA_RETOMADA + 1));
+  const { data, error: erroLote } = await pagas("id, shop_id, plan_code, paid_at")
+    .order("id")
+    .range(inicio, inicio + LOTE_DA_RETOMADA - 1);
+  if (erroLote) throw new Error("PIX_RECONCILE_QUERY_FAILED", { cause: erroLote });
+  // ordem sorteada: quando o tempo acaba no meio, nenhum fica sempre para o fim
+  const fila = ((data ?? []) as unknown as PixDaLoja[])
+    .map((c) => ({ c, ordem: Math.random() }))
+    .sort((a, b) => a.ordem - b.ordem);
+
+  let ativadas = 0;
+  for (const { c } of fila) {
+    if (Date.now() > limite) break;
+    try {
+      await ativarPixPago(c);
+      ativadas++;
+    } catch (e) {
+      if (outraAtivando(e)) ativadas++;
+      logger.error("[quest.billing] ativação de Pix pago ainda pendente", { id: c.id });
+    }
+  }
+  return total - ativadas;
 }
 
 /** Lê tudo, página por página: nenhum limite esconde o resto. */
@@ -1739,32 +1794,7 @@ export async function reconcilePendingPixCharges(): Promise<{
   let retomadaFalhou = false;
   try {
     // Pix pagos cuja ativação do plano falhou: retoma (idempotente por paid_at)
-    const pagosSemPlano = await todasAsPaginas((de, ate) =>
-      supabaseAdmin
-        .from("pix_charges")
-        .select("id, shop_id, plan_code, paid_at")
-        .eq("status", "paid")
-        .is("ativado_em", null)
-        .order("id")
-        .range(de, ate),
-    );
-    // ordem sorteada: quando não couber tudo no tempo, nenhum Pix fica sempre para o fim
-    const fila = pagosSemPlano
-      .map((c) => ({ c, ordem: Math.random() }))
-      .sort((a, b) => a.ordem - b.ordem);
-    for (const [i, { c }] of fila.entries()) {
-      if (Date.now() > limite) {
-        // o que nem foi tentado também está pago e sem plano
-        semAtivar += fila.length - i;
-        break;
-      }
-      try {
-        await ativarPixPago(c);
-      } catch (e) {
-        if (!outraAtivando(e)) semAtivar++;
-        logger.error("[quest.billing] ativação de Pix pago ainda pendente", { id: c.id });
-      }
-    }
+    semAtivar += await retomarPixPagos(limite);
     await conferirAvisosDoPix(limite);
   } catch (e) {
     retomadaFalhou = true;
