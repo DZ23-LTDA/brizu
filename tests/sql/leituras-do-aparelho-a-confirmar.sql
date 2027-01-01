@@ -214,7 +214,7 @@ END $$;
 
 -- ── INVENTÁRIO ───────────────────────────────────────────────────────────────────────────
 -- Toda função aberta a quem está logado que procura a ficha ou o horário PELA CONTA de quem chama tem de passar pelo corte.
--- Nova aqui: ponha o corte (public.brizu_ficha_mostra ou public.brizu_sessao_ve, com a data do que ela lê), ou explique abaixo por que não
+-- Nova aqui: ponha o corte (public.brizu_ficha_mostra ou public.brizu_sessao_ve, com a data do que ela lê; ou public.brizu_horario_mostra, que usa a do horário), ou explique abaixo por que não
 -- precisa. eh_cliente_do_usuario e brizu_ficha_desta_sessao sozinhas não são corte: voltam a ser verdadeiras quando quem herdou o número marca um horário na ficha.
 DO $$
 DECLARE
@@ -236,7 +236,7 @@ BEGIN
    WHERE p.pronamespace = 'public'::regnamespace AND p.prokind = 'f'
      AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
      AND p.prosrc ~* '(eh_cliente_do_usuario|brizu_ficha_desta_sessao)\s*\(|(auth_user_id|agendado_por)\s*(=|IN)\s*\(?\s*(\(\s*select\s+)?(auth\.uid\(\)|v_uid|_uid|_user_id)|(auth\.uid\(\)|v_uid|_uid)\s*(=|IN)\s*\(?\s*\w*\.?(auth_user_id|agendado_por)'
-     AND p.prosrc !~ 'brizu_sessao_ve|brizu_ficha_mostra'
+     AND p.prosrc !~ 'brizu_sessao_ve|brizu_ficha_mostra|brizu_horario_mostra'
      AND NOT p.proname = ANY (v_sem_corte);
   IF v_faltam IS NOT NULL THEN RAISE EXCEPTION 'INVENTÁRIO: leitura pela conta sem o corte do aparelho: %', v_faltam; END IF;
 
