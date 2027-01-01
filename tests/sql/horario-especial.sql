@@ -137,6 +137,17 @@ BEGIN
     PERFORM pg_temp.confere(r ->> 'code' = 'HORARIO', 'aceitou ' || s::text || ': ' || r::text);
   END LOOP;
 
+  -- intervalo que não deixa nenhuma hora (20261124003705); sobrando uma ponta, serve
+  FOR s IN SELECT x FROM (VALUES
+      ('{"abre":"09:00","fecha":"14:00","pausa_inicio":"09:00","pausa_fim":"14:00"}'::jsonb),
+      ('{"abre":"09:00","fecha":"14:00","pausa_inicio":"08:00","pausa_fim":"15:00"}'),
+      ('{"abre":"20:00","fecha":"02:00","pausa_inicio":"20:00","pausa_fim":"02:00"}')) AS t(x) LOOP
+    r := pg_temp.salvar('gerente', v_dia + 50, s, 0);
+    PERFORM pg_temp.confere(r ->> 'code' = 'PAUSA_TODA', 'aceitou o intervalo do dia todo ' || s::text || ': ' || r::text);
+  END LOOP;
+  r := pg_temp.salvar('gerente', v_dia + 50, '{"abre":"09:00","fecha":"14:00","pausa_inicio":"09:00","pausa_fim":"13:00"}', 0);
+  PERFORM pg_temp.confere(r ->> 'ok' = 'true', 'recusou o intervalo que deixa uma hora: ' || r::text);
+
   -- a lista de quem fica de fora: só o das 16h da data; o das 10h cabe e o de outro dia não conta
   PERFORM pg_temp.confere(pg_temp.cabe(v_vespera, '16:00'), 'pré-condição: 16h cabe antes');
   r := pg_temp.salvar('gerente', v_vespera, c_horario, 0);
@@ -212,6 +223,88 @@ BEGIN
   PERFORM pg_temp.confere(r = '{"ok":true,"versao":3}', 'remover: ' || r::text);
   r := pg_temp.equipe('gerente', v_vespera);
   PERFORM pg_temp.confere(r #>> '{0,versao}' = '3' AND r #>> '{0,abre}' IS NULL, 'a data removida perdeu a versão: ' || r::text);
+END $$;
+
+-- remover o horário de um dia que ele reabriu fecha o dia de novo (20261124003705)
+CREATE FUNCTION pg_temp.fechado(_dia date) RETURNS text LANGUAGE sql AS $f$
+  SELECT string_agg(b.reason || '|' || b.title, ',') FROM public.barber_schedule_blocks AS b
+   WHERE b.shop_id = pg_temp.id('loja') AND b.professional_id IS NULL
+     AND b.starts_at = pg_temp.hora(_dia, '00:00') AND b.ends_at = pg_temp.hora(_dia + 1, '00:00')
+$f$;
+CREATE FUNCTION pg_temp.fechar(_dia date, _tipo text, _nome text) RETURNS void LANGUAGE plpgsql AS $f$
+BEGIN
+  SET LOCAL session_replication_role = replica;
+  DELETE FROM public.barber_schedule_blocks WHERE shop_id = pg_temp.id('loja') AND reason LIKE '%:' || _dia;
+  INSERT INTO public.barber_schedule_blocks (shop_id, professional_id, title, reason, starts_at, ends_at)
+  VALUES (pg_temp.id('loja'), NULL, _nome, _tipo || ':' || _dia, pg_temp.hora(_dia, '00:00'), pg_temp.hora(_dia + 1, '00:00'));
+  SET LOCAL session_replication_role = origin;
+END $f$;
+DO $$
+DECLARE
+  r jsonb; q text;
+  v_dia constant date := (now() AT TIME ZONE 'America/Sao_Paulo')::date;
+  -- o dia do atendimento 'outro_dia', às 16h
+  v_fer constant date := (now() AT TIME ZONE 'America/Sao_Paulo')::date + 9;
+  v_normal constant date := (now() AT TIME ZONE 'America/Sao_Paulo')::date + 10;
+  c_aberto constant jsonb := '{"abre":"09:00","fecha":"18:00","reabrir":true}';
+BEGIN
+  PERFORM pg_temp.fechar(v_fer, 'feriado_nacional', 'Feriado: da prova');
+  r := pg_temp.salvar('dona', v_fer, c_aberto, 0);
+  PERFORM pg_temp.confere(r ->> 'ok' = 'true' AND pg_temp.fechado(v_fer) IS NULL, 'reabrir o feriado: ' || r::text);
+  PERFORM pg_temp.confere(pg_temp.equipe('recepcao', v_fer) #>> '{0,fica_fechado}' = 'Feriado: da prova', 'a leitura não diz que o dia volta a fechar');
+  PERFORM pg_temp.confere(pg_temp.visitante('anonimo')::text NOT LIKE '%da prova%', 'o visitante viu o fechamento guardado');
+  -- mudar só as horas não esquece o feriado
+  r := pg_temp.salvar('gerente', v_fer, '{"abre":"10:00","fecha":"18:00"}', 1);
+  PERFORM pg_temp.confere(r ->> 'ok' = 'true' AND pg_temp.equipe('dona', v_fer) #>> '{0,fica_fechado}' = 'Feriado: da prova', 'mudar as horas esqueceu o feriado');
+
+  -- remover: quem não é gestão não; quem está marcado aparece antes, e a prévia não fecha nem remove
+  PERFORM pg_temp.confere(pg_temp.salvar('recepcao', v_fer, NULL, 2) ->> 'code' = 'SEM_PERMISSAO', 'recepção removeu');
+  r := pg_temp.salvar('dona', v_fer, NULL, 2);
+  PERFORM pg_temp.confere(r ->> 'code' = 'FICAM_DE_FORA' AND (r ->> 'total')::int = 1
+    AND r #>> '{atendimentos,0,id}' = pg_temp.id('outro_dia')::text, 'quem está marcado no feriado: ' || r::text);
+  PERFORM pg_temp.confere(pg_temp.fechado(v_fer) IS NULL AND pg_temp.equipe('dona', v_fer) #>> '{0,abre}' = '10:00', 'a prévia fechou ou removeu');
+  r := pg_temp.salvar('dona', v_fer, NULL, 2, r ->> 'conferencia');
+  PERFORM pg_temp.confere(r = '{"ok":true,"versao":3}'
+    AND pg_temp.fechado(v_fer) = 'feriado_nacional:' || v_fer || '|Feriado: da prova', 'o feriado não voltou: ' || r::text || ' ' || coalesce(pg_temp.fechado(v_fer), 'aberto'));
+  PERFORM pg_temp.confere(EXISTS (SELECT 1 FROM public.appointments AS a WHERE a.id = pg_temp.id('outro_dia') AND a.status = 'confirmed'), 'remover mexeu no atendimento');
+  PERFORM pg_temp.confere(pg_temp.equipe('dona', v_fer) #>> '{0,fica_fechado}' = 'Feriado: da prova', 'a data removida não diz que está fechada');
+
+  -- reaberto de novo e fechado por outra marca na tela de feriados: remover não duplica nem troca o fechamento
+  r := pg_temp.salvar('dona', v_fer, c_aberto, 3);
+  PERFORM pg_temp.confere(r ->> 'ok' = 'true', 'reabrir de novo: ' || r::text);
+  PERFORM pg_temp.fechar(v_fer, 'dia_fechado', 'Fechado: reforma');
+  PERFORM pg_temp.confere(pg_temp.equipe('dona', v_fer) #>> '{0,fica_fechado}' = 'Fechado: reforma', 'a leitura não diz o fechamento em vigor');
+  r := pg_temp.salvar('dona', v_fer, NULL, 4);
+  PERFORM pg_temp.confere(r ->> 'ok' = 'true' AND pg_temp.fechado(v_fer) = 'dia_fechado:' || v_fer || '|Fechado: reforma',
+    'o fechamento feito depois: ' || r::text || ' ' || coalesce(pg_temp.fechado(v_fer), 'aberto'));
+
+  -- as outras duas marcas voltam como eram
+  FOREACH q IN ARRAY ARRAY['feriado_regional', 'dia_fechado'] LOOP
+    PERFORM pg_temp.fechar(v_dia + 11, q, 'Nome ' || q);
+    r := pg_temp.equipe('dona', v_dia + 11);
+    r := pg_temp.salvar('dona', v_dia + 11, c_aberto, coalesce((r #>> '{0,versao}')::int, 0));
+    r := pg_temp.salvar('dona', v_dia + 11, NULL, (r ->> 'versao')::int);
+    PERFORM pg_temp.confere(r ->> 'ok' = 'true' AND pg_temp.fechado(v_dia + 11) = q || ':' || (v_dia + 11) || '|Nome ' || q, q || ' não voltou: ' || r::text);
+  END LOOP;
+
+  -- quem começou na véspera, onde se vira a noite, e termina dentro do dia que fecha também aparece
+  PERFORM pg_temp.fechar(v_dia + 21, 'feriado_nacional', 'Feriado: da virada');
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO public.brizu_horarios_especiais (shop_id, dia, abre, fecha) VALUES (pg_temp.id('loja'), v_dia + 20, '18:00', '02:00');
+  INSERT INTO public.appointments (shop_id, professional_id, service_id, client_id, starts_at, ends_at, status, price)
+  SELECT a.shop_id, a.professional_id, a.service_id, a.client_id, pg_temp.hora(v_dia + 20, '23:30'), pg_temp.hora(v_dia + 21, '00:30'), 'confirmed', 50
+    FROM public.appointments AS a WHERE a.id = pg_temp.id('outro_dia');
+  SET LOCAL session_replication_role = origin;
+  r := pg_temp.salvar('dona', v_dia + 21, c_aberto, 0);
+  PERFORM pg_temp.confere(r ->> 'ok' = 'true', 'o da véspera não sai do horário ao abrir o dia: ' || r::text);
+  r := pg_temp.salvar('dona', v_dia + 21, NULL, 1);
+  PERFORM pg_temp.confere(r ->> 'code' = 'FICAM_DE_FORA' AND (r ->> 'total')::int = 1, 'o da véspera não apareceu: ' || r::text);
+
+  -- dia normal: volta ao horário da semana, aberto
+  r := pg_temp.salvar('dona', v_normal, '{"abre":"10:00","fecha":"12:00"}', 0);
+  PERFORM pg_temp.confere(pg_temp.equipe('dona', v_normal) #>> '{0,fica_fechado}' IS NULL, 'dia normal diz que volta a fechar');
+  r := pg_temp.salvar('dona', v_normal, NULL, 1);
+  PERFORM pg_temp.confere(r ->> 'ok' = 'true' AND pg_temp.fechado(v_normal) IS NULL AND pg_temp.cabe(v_normal, '15:00'), 'dia normal não voltou à semana: ' || r::text);
 END $$;
 
 -- a resposta de um caminho para um horário; a gravação é sempre desfeita

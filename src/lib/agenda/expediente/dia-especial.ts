@@ -12,6 +12,8 @@ export type DiaEspecialDaEquipe = {
   pausa_inicio: string | null;
   pausa_fim: string | null;
   motivo: string | null;
+  /** nome do feriado ou dia fechado com que a data fica se este horário for removido; nulo: segue a semana */
+  fica_fechado: string | null;
 };
 
 type CodigoSemLista =
@@ -19,6 +21,7 @@ type CodigoSemLista =
   | "SOMENTE_LEITURA"
   | "DIA_PASSADO"
   | "HORARIO"
+  | "PAUSA_TODA"
   | "MUDOU"
   | "DIA_FECHADO";
 
@@ -49,9 +52,16 @@ export const MENSAGEM_DO_DIA_ESPECIAL: Record<CodigoSemLista, string> = {
   DIA_PASSADO: "Essa data já passou.",
   HORARIO:
     "Confira os horários: abertura, fechamento e, se houver intervalo, o início e o fim dele.",
+  PAUSA_TODA: "O intervalo ocupa o horário inteiro: não sobraria nenhuma hora para reservar.",
   MUDOU: "Este horário mudou em outra tela. Veja o atual e refaça a mudança.",
   DIA_FECHADO: "Este dia está marcado como fechado. Reabrir já com este horário?",
 };
+
+/** "Ao remover, sexta-feira, 25/12/2026 fica fechado (Natal)." */
+export function avisoDeQueFicaFechado(dia: string, titulo: string): string {
+  const nome = titulo.replace(/^(Feriado|Fechado): /, "");
+  return `Ao remover, ${dataPorExtenso(dia)} fica fechado (${nome}).`;
+}
 
 export function avisoDeQuemFicaDeFora(total: number): string {
   return total === 1

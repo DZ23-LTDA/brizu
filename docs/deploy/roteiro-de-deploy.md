@@ -6595,3 +6595,14 @@ salvar, e nada é cancelado.
   contagens do site. Guarde antes: `\copy private.brizu_passos_do_site to 'passos-do-site-3775.csv' csv header`. Havendo linhas,
   o arquivo só roda com `SET brizu.historico_guardado = 'sim';` antes, na mesma sessão. Depois, regere a ACL do corte. Volte a
   003775 antes da 003660 (vigia das rotinas).
+
+### 1.705 Remover o horário especial devolve o feriado (migração 003705, R62 B3)
+
+Quem reabriu um feriado com horário especial e depois remove esse horário vê o dia fechar de novo, e a tela avisa antes.
+Dia normal volta ao horário da semana. Atendimento marcado não é cancelado: aparece na lista antes de confirmar. Horário
+com intervalo que não deixa nenhuma hora para reservar é recusado.
+
+- **Ordem:** depois da 003701, e ANTES do app.
+- **Depois:** o passo 705 do `pos-voo-migracoes.sql` tem de terminar em `ok`.
+- **Voltar atrás:** volte o app e rode `docs/deploy/rollback/20261124003705-desfaz-remover-especial-fecha-o-feriado.sql`,
+  ANTES do desfazer da 003701. Perde-se só a lembrança de qual feriado foi reaberto (o arquivo diz como listar).

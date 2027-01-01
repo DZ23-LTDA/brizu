@@ -558,6 +558,8 @@
 "abre",
 "dia",
 "fecha",
+"fechado_marca",
+"fechado_titulo",
 "motivo",
 "pausa_fim",
 "pausa_inicio",

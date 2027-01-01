@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import {
+  avisoDeQueFicaFechado,
   dataPorExtenso,
   MENSAGEM_DO_DIA_ESPECIAL,
   type DiaEspecialDaEquipe,
@@ -42,8 +43,13 @@ const VAZIO: Formulario = {
 
 type Horario = Record<string, string | boolean>;
 
-/** O que espera confirmação: a lista de quem fica de fora ou o dia fechado a reabrir. */
-type Pendente = (FicamDeFora | { code: "DIA_FECHADO" }) & { dia: string; horario: Horario | null };
+/** O que espera confirmação: quem fica de fora, o dia fechado a reabrir ou o dia que fica fechado. */
+type Pendente = (FicamDeFora | { code: "DIA_FECHADO" | "FICA_FECHADO" }) & {
+  dia: string;
+  horario: Horario | null;
+  /** ao remover, o nome do feriado com que a data fica */
+  fechado: string | null;
+};
 
 /**
  * Horário de uma data (véspera, feriado, plantão): vale no lugar do dia da semana. A gestão cria e remove;
@@ -54,15 +60,15 @@ export function DiasEspeciais({
   fuso,
   podeEditar,
   dataEscolhida,
-  onReaberto,
+  onFechamentoMudou,
 }: {
   shopId: string;
   fuso: string;
   podeEditar: boolean;
   /** data tocada em "Horário especial" nos feriados; a marca muda a cada toque */
   dataEscolhida?: { dia: string; marca: number };
-  /** um dia fechado foi reaberto: as listas de feriados precisam ler de novo */
-  onReaberto?: () => void;
+  /** um dia fechado foi reaberto, ou voltou a fechar: as listas de feriados precisam ler de novo */
+  onFechamentoMudou?: () => void;
 }) {
   const hoje = hojeNaLoja(new Date(), fuso);
   const [lidos, setLidos] = useState<DiaEspecialDaEquipe[] | null>(null);
@@ -72,6 +78,7 @@ export function DiasEspeciais({
   const [erro, setErro] = useState<string | null>(null);
   const [pendente, setPendente] = useState<Pendente | null>(null);
   const campoDoDia = useRef<HTMLInputElement>(null);
+  const confirmacao = useRef<HTMLDivElement>(null);
   const pedido = useRef(0);
 
   const carregar = useCallback(async () => {
@@ -87,7 +94,9 @@ export function DiasEspeciais({
       setFalhou(true);
       return;
     }
-    setLidos((data ?? []) as unknown as DiaEspecialDaEquipe[]);
+    const dias = (data ?? []) as unknown as DiaEspecialDaEquipe[];
+    setLidos(dias);
+    return dias;
   }, [shopId, hoje]);
 
   useEffect(() => {
@@ -103,14 +112,24 @@ export function DiasEspeciais({
     campoDoDia.current?.focus({ preventScroll: true });
   }, [dataEscolhida]);
 
+  // o pedido de remover sai do alto da lista, e a pergunta fica depois do formulário
+  useEffect(() => {
+    if (pendente) confirmacao.current?.scrollIntoView?.({ block: "nearest" });
+  }, [pendente]);
+
   const mudar = (campo: keyof Formulario) => (e: { target: { value: string } }) => {
     setForm((f) => ({ ...f, [campo]: e.target.value }));
     setErro(null);
     setPendente(null);
   };
 
-  /** `horario` nulo remove: a data volta ao horário da semana. */
-  async function gravar(dia: string, horario: Horario | null, vistos?: string) {
+  /** `horario` nulo remove: a data volta ao horário da semana ou, com `fechado`, fica fechada. */
+  async function gravar(
+    dia: string,
+    horario: Horario | null,
+    fechado: string | null = null,
+    vistos?: string,
+  ) {
     setOcupado(true);
     setErro(null);
     const { data, error } = await supabase.rpc("brizu_salvar_dia_especial", {
@@ -127,24 +146,53 @@ export function DiasEspeciais({
     }
     const r = data as unknown as RespostaDoDiaEspecial;
     if (r.ok) {
-      toast.success(horario ? "Horário especial salvo." : "A data voltou ao horário da semana.");
+      toast.success(
+        horario
+          ? "Horário especial salvo."
+          : fechado
+            ? "Horário removido. O dia fica fechado."
+            : "A data voltou ao horário da semana.",
+      );
       setForm(VAZIO);
       setPendente(null);
-      if (horario?.reabrir) onReaberto?.();
+      if (horario?.reabrir || fechado) onFechamentoMudou?.();
       await carregar();
       return;
     }
     if (r.code === "FICAM_DE_FORA") {
-      setPendente({ ...r, dia, horario });
+      setPendente({ ...r, dia, horario, fechado });
       return;
     }
     if (r.code === "DIA_FECHADO" && horario) {
-      setPendente({ code: r.code, dia, horario });
+      setPendente({ code: r.code, dia, horario, fechado });
       return;
     }
     setPendente(null);
     setErro(MENSAGEM_DO_DIA_ESPECIAL[r.code]);
     if (r.code === "MUDOU") await carregar();
+  }
+
+  async function remover(dia: string) {
+    setErro(null);
+    setOcupado(true);
+    // lê de novo: o dia pode ter sido fechado ou reaberto na lista de feriados, nesta página
+    const dias = await carregar();
+    setOcupado(false);
+    if (!dias) return;
+    const fechado = dias.find((d) => d.dia === dia)?.fica_fechado ?? null;
+    if (fechado) setPendente({ code: "FICA_FECHADO", dia, horario: null, fechado });
+    else await gravar(dia, null);
+  }
+
+  function confirmar(p: Pendente) {
+    if (p.code === "DIA_FECHADO") void gravar(p.dia, { ...p.horario, reabrir: true });
+    else
+      void gravar(
+        p.dia,
+        p.horario,
+        p.fechado,
+        p.code === "FICAM_DE_FORA" ? p.conferencia : undefined,
+      );
   }
 
   function salvar(e: FormEvent) {
@@ -202,7 +250,7 @@ export function DiasEspeciais({
                   variant="outline"
                   disabled={ocupado}
                   aria-label={`Remover o horário especial de ${dataPorExtenso(d.dia)}`}
-                  onClick={() => void gravar(d.dia, null)}
+                  onClick={() => void remover(d.dia)}
                 >
                   Remover
                 </Button>
@@ -295,23 +343,29 @@ export function DiasEspeciais({
       )}
 
       {pendente && (
-        <div role="alert" className="space-y-3 rounded-md border border-border p-3">
-          {pendente.code === "DIA_FECHADO" ? (
-            <p className="text-sm font-medium">{MENSAGEM_DO_DIA_ESPECIAL.DIA_FECHADO}</p>
-          ) : (
-            <QuemFicaDeFora lista={pendente} fuso={fuso} />
+        <div
+          ref={confirmacao}
+          role="alert"
+          className="space-y-3 rounded-md border border-border p-3"
+        >
+          {pendente.fechado && (
+            <p className="text-sm font-medium">
+              {avisoDeQueFicaFechado(pendente.dia, pendente.fechado)}
+            </p>
           )}
+          {pendente.code === "DIA_FECHADO" && (
+            <p className="text-sm font-medium">{MENSAGEM_DO_DIA_ESPECIAL.DIA_FECHADO}</p>
+          )}
+          {pendente.code === "FICAM_DE_FORA" && <QuemFicaDeFora lista={pendente} fuso={fuso} />}
           <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              disabled={ocupado}
-              onClick={() =>
-                void (pendente.code === "DIA_FECHADO"
-                  ? gravar(pendente.dia, { ...pendente.horario, reabrir: true })
-                  : gravar(pendente.dia, pendente.horario, pendente.conferencia))
-              }
-            >
-              {pendente.code === "DIA_FECHADO" ? "Reabrir e salvar" : "Salvar mesmo assim"}
+            <Button type="button" disabled={ocupado} onClick={() => confirmar(pendente)}>
+              {pendente.code === "DIA_FECHADO"
+                ? "Reabrir e salvar"
+                : pendente.fechado
+                  ? "Remover e fechar o dia"
+                  : pendente.horario
+                    ? "Salvar mesmo assim"
+                    : "Remover mesmo assim"}
             </Button>
             <Button type="button" variant="outline" onClick={() => setPendente(null)}>
               Voltar

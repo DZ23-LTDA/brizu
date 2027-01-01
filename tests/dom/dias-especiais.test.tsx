@@ -18,7 +18,9 @@ const MARCADO = {
   pausa_inicio: null,
   pausa_fim: null,
   motivo: "véspera",
+  fica_fechado: null,
 };
+const NATAL = { ...MARCADO, dia: "2026-12-25", motivo: null, fica_fechado: "Feriado: Natal" };
 const FORA = {
   ok: false,
   code: "FICAM_DE_FORA",
@@ -46,7 +48,7 @@ beforeEach(() => {
   rpc.mockImplementation(async (nome: string, args: Record<string, unknown>) => {
     if (nome === "brizu_dias_especiais") {
       // a data removida (sem horário) não aparece na lista
-      return { data: [MARCADO, { ...MARCADO, dia: "2026-12-26", abre: null }], error: null };
+      return { data: [MARCADO, NATAL, { ...MARCADO, dia: "2026-12-26", abre: null }], error: null };
     }
     gravacoes.push(args);
     return { data: respostas.shift() ?? { ok: true, versao: 1 }, error: null };
@@ -119,13 +121,54 @@ describe("dias com horário especial", () => {
     expect(gravacoes[0]).toMatchObject({ _dia: "2026-12-24", _horario: null, _versao: 3 });
   });
 
+  it("remover o de um feriado reaberto avisa que o dia fica fechado, e mostra quem fica de fora", async () => {
+    respostas = [FORA, { ok: true, versao: 4 }];
+    const mudou = vi.fn();
+    render(
+      <DiasEspeciais shopId="s1" fuso="America/Sao_Paulo" podeEditar onFechamentoMudou={mudou} />,
+    );
+    fireEvent.click(await screen.findByRole("button", { name: /especial de sexta-feira/ }));
+    const aviso = "Ao remover, sexta-feira, 25/12/2026 fica fechado (Natal).";
+    expect(await screen.findByRole("alert")).toHaveTextContent(aviso);
+    expect(gravacoes).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /especial de sexta-feira/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Remover e fechar o dia" }));
+    expect(await screen.findByText(/^1 atendimento fica fora/)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(aviso);
+    expect(mudou).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Remover e fechar o dia" }));
+    await waitFor(() => expect(mudou).toHaveBeenCalledTimes(1));
+    expect(gravacoes[1]).toMatchObject({ _dia: "2026-12-25", _horario: null, _vistos: "abc" });
+  });
+
+  it("intervalo que ocupa o dia todo: diz por que não salvou", async () => {
+    respostas = [{ ok: false, code: "PAUSA_TODA" }];
+    tela();
+    await screen.findByLabelText("Data");
+    preencher("2026-12-31");
+    salvar();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "O intervalo ocupa o horário inteiro: não sobraria nenhuma hora para reservar.",
+    );
+  });
+
   it("dia fechado pergunta antes de reabrir, e grava as duas coisas num pedido só", async () => {
     respostas = [
       { ok: false, code: "DIA_FECHADO" },
       { ok: true, versao: 1 },
     ];
     const reaberto = vi.fn();
-    render(<DiasEspeciais shopId="s1" fuso="America/Sao_Paulo" podeEditar onReaberto={reaberto} />);
+    render(
+      <DiasEspeciais
+        shopId="s1"
+        fuso="America/Sao_Paulo"
+        podeEditar
+        onFechamentoMudou={reaberto}
+      />,
+    );
     await screen.findByText("véspera");
     preencher("2026-12-31");
     salvar();

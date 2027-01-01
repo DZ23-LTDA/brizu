@@ -191,7 +191,7 @@ function FuncionamentoPage() {
           fuso={relogioDaLoja(shop)}
           podeEditar={!!papel && PAPEIS_QUE_EDITAM.has(papel)}
           dataEscolhida={dataEspecial?.loja === shop.id ? dataEspecial : undefined}
-          onReaberto={() => setReaberturas((n) => n + 1)}
+          onFechamentoMudou={() => setReaberturas((n) => n + 1)}
         />
       )}
       {shop?.id && (

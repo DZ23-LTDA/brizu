@@ -2714,6 +2714,8 @@ export type Database = {
           abre: string
           dia: string
           fecha: string
+          fechado_marca: string | null
+          fechado_titulo: string | null
           motivo: string | null
           pausa_fim: string | null
           pausa_inicio: string | null
@@ -2724,6 +2726,8 @@ export type Database = {
           abre: string
           dia: string
           fecha: string
+          fechado_marca?: string | null
+          fechado_titulo?: string | null
           motivo?: string | null
           pausa_fim?: string | null
           pausa_inicio?: string | null
@@ -2733,6 +2737,8 @@ export type Database = {
           abre?: string
           dia?: string
           fecha?: string
+          fechado_marca?: string | null
+          fechado_titulo?: string | null
           motivo?: string | null
           pausa_fim?: string | null
           pausa_inicio?: string | null

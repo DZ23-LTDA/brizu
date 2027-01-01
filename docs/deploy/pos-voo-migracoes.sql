@@ -4493,3 +4493,14 @@ select case when views + funcoes + gatilhos + tabelas + coluna = 0
            (select count(*) from information_schema.columns where table_schema = 'public'
              and table_name = 'shop_onboarding_state' and column_name = 'business_segments') as coluna
   ) passo288;
+
+-- 705) TRAVA: remover o horário especial de um feriado reaberto fecha o dia de novo (20261124003705, roteiro item 1.705). Dá
+--      ERRO se a gravação não devolve o fechamento ou se a leitura não diz à tela que o dia volta a fechar.
+select case when count(*) = 2 then 'ok: remover o horário especial devolve o feriado'
+            else ('BLOQUEADOR horário especial: a remoção não devolve o feriado ou a tela não avisa (' || count(*) || ' de 2)')::int::text
+       end as resultado
+  from pg_proc p
+ where (p.oid = to_regprocedure('public.brizu_salvar_dia_especial(uuid,date,jsonb,integer,text)')
+        and p.prosrc like '%RETURNING e.fechado_marca, e.fechado_titulo%')
+    or (p.oid = to_regprocedure('public.brizu_dias_especiais(uuid,date,date)')
+        and p.prosrc like '%''fica_fechado'', coalesce(%');
