@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { NomeDoCliente } from "@/components/admin/nome-do-cliente";
 import { SimpleCrud } from "@/components/admin/simple-crud";
 import { emSuporte, OBSERVACAO_OCULTA } from "@/lib/conta/aba-do-suporte";
 import { Card } from "@/components/ui/card";
@@ -15,48 +16,6 @@ export const Route = createFileRoute("/_authenticated/admin/fila")({
 });
 
 type Opcao = { id: string; name: string };
-
-// o nome (só o nome) de uma ficha, para a coluna da tabela: buscado por id, cacheado entre células e
-// recargas. NÃO carregamos todas as fichas — o contato sai por função com teto (20261124003661), e o
-// nome segue legível por authenticated. A escolha na hora de criar usa a busca no servidor (campo
-// busca_cliente), que mostra o telefone mascarado para separar duas clientes com o mesmo nome.
-const cacheDeNomes = new Map<string, string>();
-
-function NomeDoCliente({ shopId, clientId }: { shopId: string; clientId: string }) {
-  const doRamo = useTextoDoRamo();
-  const [estado, setEstado] = useState<{ nome: string } | "carregando" | "nao_achou">(() =>
-    cacheDeNomes.has(clientId) ? { nome: cacheDeNomes.get(clientId) as string } : "carregando",
-  );
-  useEffect(() => {
-    if (cacheDeNomes.has(clientId)) {
-      setEstado({ nome: cacheDeNomes.get(clientId) as string });
-      return;
-    }
-    let vivo = true;
-    setEstado("carregando");
-    void supabase
-      .from("clients")
-      .select("name")
-      .eq("shop_id", shopId)
-      .eq("id", clientId)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (!vivo) return;
-        if (data?.name) {
-          cacheDeNomes.set(clientId, data.name);
-          setEstado({ nome: data.name });
-        } else {
-          setEstado("nao_achou");
-        }
-      });
-    return () => {
-      vivo = false;
-    };
-  }, [shopId, clientId]);
-  if (estado === "carregando") return <span className="text-muted-foreground">…</span>;
-  if (estado === "nao_achou") return <>{doRamo("Cliente não encontrado")}</>;
-  return <>{estado.nome}</>;
-}
 
 function FilaPage() {
   const doRamo = useTextoDoRamo();
