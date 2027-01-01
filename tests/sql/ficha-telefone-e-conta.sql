@@ -203,8 +203,7 @@ BEGIN
   -- o inventário acima lê o texto das funções: SQL dinâmico (EXECUTE de texto
   -- montado) escapa dele. Por isso toda SECURITY DEFINER exposta a anon ou
   -- authenticated com SQL dinâmico precisa estar nesta lista, revisada à mão
-  -- (rodada r4-3, achado do Codex): beauty_team_has_dependencies, que monta um
-  -- SELECT EXISTS (não grava), e brizu_mover_horario_para_a_ficha, que troca só a
+  -- (rodada r4-3, achado do Codex): brizu_mover_horario_para_a_ficha, que troca só a
   -- ficha do horário em nove tabelas de nome fixo (clients não está entre elas). Chamadas resolvidas pelo nome cobrem
   -- todas as sobrecargas (sobra para o lado seguro); a exceção acima é por
   -- assinatura exata.
@@ -217,8 +216,7 @@ BEGIN
         AND p.prosrc !~* '\yexecute\s+function\y'
         AND (has_function_privilege('anon', p.oid, 'EXECUTE')
              OR has_function_privilege('authenticated', p.oid, 'EXECUTE'))
-        AND p.oid NOT IN ('public.beauty_team_has_dependencies(uuid,uuid[])'::regprocedure,
-                          'public.brizu_mover_horario_para_a_ficha(uuid,uuid)'::regprocedure,
+        AND p.oid NOT IN ('public.brizu_mover_horario_para_a_ficha(uuid,uuid)'::regprocedure,
                           -- varre as tabelas com client_id por nome (format %I/%s) só com identificadores do catálogo,
                           -- nunca de texto do cliente, para achar as fichas intocadas a apagar (20261124003597)
                           'public.brizu_desfazer_importacao_de_clientes(uuid,uuid)'::regprocedure))

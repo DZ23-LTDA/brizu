@@ -18,7 +18,7 @@
 -- platform_notifications não aceita escrita do navegador: linhas 'conversas', 'mensagens' e 'avisos'.
 -- Desde a 20261124003140 o navegador não executa mais as duas do clube (REVOKE de
 -- authenticated, sem chamador): o corpo delas é provado como o servidor (service_role, com a
--- pessoa no token) e a matriz confere que as 18 rotinas sem chamador não têm EXECUTE para
+-- pessoa no token) e a matriz confere que as rotinas sem chamador não têm EXECUTE para
 -- authenticated nem anon (papel "catalogo").
 --
 -- Prova (matriz fechada: qualquer célula diferente do esperado derruba):
@@ -417,7 +417,7 @@ SELECT 'sem_usuario', f.nome, pg_temp.como_servidor(NULL, f.q)
     ('fn dz23_set_club_subscription_status', $q$SELECT public.dz23_set_club_subscription_status('00000000-0000-4000-8000-0000001730c3', 'paused')$q$)
   ) AS f(nome, q);
 
--- as 18 rotinas sem chamador (20261124003140): o navegador não executa nenhuma
+-- as rotinas sem chamador (20261124003140): o navegador não executa nenhuma
 INSERT INTO resultado
 SELECT 'catalogo', 'authenticated sem EXECUTE ' || p.proname,
        (NOT has_function_privilege('authenticated', p.oid, 'EXECUTE')
@@ -425,16 +425,16 @@ SELECT 'catalogo', 'authenticated sem EXECUTE ' || p.proname,
   FROM pg_proc p
   JOIN pg_namespace n ON n.oid = p.pronamespace
  WHERE n.nspname = 'public'
-   AND p.proname IN ('beauty_onboarding_readiness', 'complete_beauty_onboarding',
+   AND p.proname IN (
          'dz23_beauty_record_eye_service', 'dz23_beauty_record_nail_extension',
          'dz23_beauty_record_nail_service', 'dz23_beauty_record_procedure',
          'dz23_queue_whatsapp_message', 'dz23_reconcile_whatsapp_campaign_delivery',
-         'dz23_record_cash_entry', 'dz23_replace_professional_schedule',
-         'dz23_save_beauty_professional_profile', 'dz23_set_client_archived',
+         'dz23_record_cash_entry',
+         'dz23_set_client_archived',
          'dz23_set_club_subscription_status', 'dz23_start_club_subscription',
          'dz23_whatsapp_conversation_action',
          'check_slot_conflict', 'request_refund',
-         'complete_barber_onboarding', 'beauty_team_has_dependencies');
+         'complete_barber_onboarding');
 
 
 -- as 19 tabelas de ficha e de saúde (20261124003142): o navegador não tem privilégio nenhum
@@ -1103,8 +1103,6 @@ INSERT INTO esperado (papel, nome, valor) VALUES
   ('sem_usuario', 'suppliers ler', 'ok:0'),
   ('super_admin', 'suppliers ler', 'ok:0'),
   ('super_recepcao', 'suppliers ler', 'ok:0'),
-  ('catalogo', 'authenticated sem EXECUTE beauty_onboarding_readiness', 'true'),
-  ('catalogo', 'authenticated sem EXECUTE complete_beauty_onboarding', 'true'),
   ('catalogo', 'authenticated sem EXECUTE dz23_beauty_record_eye_service', 'true'),
   ('catalogo', 'authenticated sem EXECUTE dz23_beauty_record_nail_extension', 'true'),
   ('catalogo', 'authenticated sem EXECUTE dz23_beauty_record_nail_service', 'true'),
@@ -1112,8 +1110,6 @@ INSERT INTO esperado (papel, nome, valor) VALUES
   ('catalogo', 'authenticated sem EXECUTE dz23_queue_whatsapp_message', 'true'),
   ('catalogo', 'authenticated sem EXECUTE dz23_reconcile_whatsapp_campaign_delivery', 'true'),
   ('catalogo', 'authenticated sem EXECUTE dz23_record_cash_entry', 'true'),
-  ('catalogo', 'authenticated sem EXECUTE dz23_replace_professional_schedule', 'true'),
-  ('catalogo', 'authenticated sem EXECUTE dz23_save_beauty_professional_profile', 'true'),
   ('catalogo', 'authenticated sem EXECUTE dz23_set_client_archived', 'true'),
   ('catalogo', 'authenticated sem EXECUTE dz23_set_club_subscription_status', 'true'),
   ('catalogo', 'authenticated sem EXECUTE dz23_start_club_subscription', 'true'),
@@ -1121,7 +1117,6 @@ INSERT INTO esperado (papel, nome, valor) VALUES
   ('catalogo', 'authenticated sem EXECUTE check_slot_conflict', 'true'),
   ('catalogo', 'authenticated sem EXECUTE request_refund', 'true'),
   ('catalogo', 'authenticated sem EXECUTE complete_barber_onboarding', 'true'),
-  ('catalogo', 'authenticated sem EXECUTE beauty_team_has_dependencies', 'true'),
   ('catalogo', 'ficha fechada aesthetic_anamnesis', 'true'),
   ('catalogo', 'ficha fechada before_after_photos', 'true'),
   ('catalogo', 'ficha fechada brow_mappings', 'true'),
@@ -2241,8 +2236,9 @@ DECLARE
 BEGIN
   SELECT count(*) INTO total FROM resultado;
   -- eram 1753: create_shop_with_owner saiu do public na 20261124003451 (hoje private, fechada a quem entra)
-  IF total <> 1752 THEN
-    RAISE EXCEPTION 'FALHOU: a prova rodou % células, esperadas 1752', total;
+  -- e 1752: a 20261124003731 removeu 5 funções do motor de salão que o catálogo conferia
+  IF total <> 1747 THEN
+    RAISE EXCEPTION 'FALHOU: a prova rodou % células, esperadas 1747', total;
   END IF;
   SELECT string_agg(format('%s / %s: obtido %s, esperado %s',
                           coalesce(r.papel, e.papel), coalesce(r.nome, e.nome),

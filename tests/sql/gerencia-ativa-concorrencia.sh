@@ -1,7 +1,7 @@
 #!/bin/sh
 # Concorrência REAL de brizu_ativar_profissional (migração 20261124003388), com duas conexões:
 #   1. uma inclusão direta de profissional segura a MESMA trava (gatilhos
-#      beauty_team_10_lock e lock_barber_onboarding_professionals, linhas 22771 e
+#      o lock_barber_onboarding_professionals, linha
 #      23051 do schema inicial): a chamada da gerente espera por ela, então as
 #      duas nunca contam o limite do plano ao mesmo tempo;
 #   2. a gerente sai da equipe enquanto a chamada dela espera a trava: a função

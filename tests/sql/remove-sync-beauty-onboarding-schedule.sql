@@ -1,5 +1,5 @@
 -- Limpeza (migração 20261124003050): saem sync_beauty_onboarding_schedule e a _v2, que ninguém chamava. Prova:
---   * as duas deixaram de existir; os gatilhos beauty_schedule_* de business_hours e de shops continuam;
+--   * as duas deixaram de existir; os gatilhos beauty_schedule_* saíram depois, na 003732;
 --   * nenhuma OUTRA função de public ou private as menciona (a mesma conferência que a migração faz antes do
 --     DROP), e a conferência DETECTA uma função plantada que as mencione (prova de que não é vazia por defeito);
 --   * salvar_expediente_cas continua gravando o horário de uma loja de salão (o caminho que ficou).
@@ -22,12 +22,6 @@ BEGIN
     INTO v_existe;
   PERFORM pg_temp.confere(NOT v_existe, 'as duas funções não existem mais');
 
-  -- os gatilhos que serializam a escrita do horário de salão e estética seguem de pé
-  PERFORM pg_temp.confere(
-    (SELECT count(*) FROM pg_catalog.pg_trigger t
-       WHERE t.tgrelid = 'public.business_hours'::regclass AND NOT t.tgisinternal
-         AND t.tgname IN ('beauty_schedule_10_lock', 'beauty_schedule_20_snapshot', 'beauty_schedule_30_mark')) = 3,
-    'os três gatilhos beauty_schedule_* de business_hours continuam');
 
   -- o MESMO filtro da migração: função ou procedimento, em qualquer esquema que não seja de sistema
   SELECT count(*) INTO v_mencionam

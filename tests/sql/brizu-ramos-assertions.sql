@@ -76,7 +76,8 @@ BEGIN
   BEGIN
     PERFORM public.create_beauty_shop_with_owner('Beleza', 'beleza-teste');
     RAISE EXCEPTION 'navegador ainda cria loja no motor Beleza';
-  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  -- 20261124003731: a rotina deixou de existir
+  EXCEPTION WHEN insufficient_privilege OR undefined_function THEN NULL;
   END;
 END;
 $teste$;

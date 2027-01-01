@@ -248,9 +248,4 @@ const LISTA_FECHADA: Record<string, Escritor> = {
     porque:
       "onboarding: com 'eu atendo' insere a ficha do dono com user_id = auth.uid(); os outros nomes entram com NULL",
   },
-  "public.dz23_save_beauty_professional_profile": {
-    seguranca: "invoker",
-    comoEChamada: "invoker como authenticated, nunca muda a conta",
-    porque: "insere a ficha com user_id NULL e o UPDATE não toca user_id",
-  },
 };

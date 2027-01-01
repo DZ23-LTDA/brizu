@@ -1,7 +1,7 @@
 -- Limpeza (migração 20261124003070): saem read_beauty_onboarding_schedule_v2, sync_beauty_onboarding_services e
 -- sync_beauty_onboarding_team, que ninguém chamava. Prova:
 --   * as três deixaram de existir (as leituras que ficaram saíram depois, na 20261124003090, e têm teste próprio),
---     e o gatilho beauty_schedule_* de business_hours segue de pé;
+--   * os gatilhos beauty_schedule_* saíram depois, na 003732;
 --   * nenhuma OUTRA função ou procedimento, em qualquer esquema que não seja de sistema, menciona as três (a
 --     mesma conferência que a migração faz antes do DROP), e a conferência DETECTA uma função, um procedimento e
 --     uma função de outro esquema plantados (prova de que não é vazia por defeito).
@@ -23,11 +23,6 @@ BEGIN
      AND p.proname IN ('read_beauty_onboarding_schedule_v2', 'sync_beauty_onboarding_services', 'sync_beauty_onboarding_team');
   PERFORM pg_temp.confere(v_existem = 0, 'as três funções não existem mais: ' || v_existem);
 
-  PERFORM pg_temp.confere(
-    (SELECT count(*) FROM pg_catalog.pg_trigger t
-       WHERE t.tgrelid = 'public.business_hours'::regclass AND NOT t.tgisinternal
-         AND t.tgname IN ('beauty_schedule_10_lock', 'beauty_schedule_20_snapshot', 'beauty_schedule_30_mark')) = 3,
-    'os três gatilhos beauty_schedule_* de business_hours continuam');
 
   -- o MESMO filtro da migração: função ou procedimento, em qualquer esquema que não seja de sistema
   SELECT count(*) INTO v_mencionam

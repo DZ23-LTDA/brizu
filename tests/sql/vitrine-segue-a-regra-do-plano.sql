@@ -212,8 +212,7 @@ BEGIN
           ('serviços públicos', 'EXISTS (SELECT 1 FROM public.public_services WHERE shop_id = %1$L)', s.espera),
           ('função nova', 'private.brizu_atende_online(%1$L)', s.espera),
           ('foto pública', 'private.storage_asset_is_public(%1$L || ''/logo.png'')', 'true'),
-          ('prontidão, só do servidor', '(SELECT ready FROM public.shop_ready_for_bookings(%1$L))', 'erro:42501'),
-          ('conclusão do cadastro, só do servidor', 'public.complete_beauty_onboarding(%1$L)', 'erro:42501')
+          ('prontidão, só do servidor', '(SELECT ready FROM public.shop_ready_for_bookings(%1$L))', 'erro:42501')
         ) AS t(nome, consulta, espera) LOOP
         v := pg_temp.como(quem, 'SELECT (' || format(porta.consulta, pg_temp.v('loja')::text, pg_temp.v('serv')::text) || ')::text');
         IF v IS DISTINCT FROM porta.espera THEN
@@ -223,7 +222,7 @@ BEGIN
       END LOOP;
     END LOOP;
   END LOOP;
-  IF n <> 2 * 9 * 9 THEN RAISE EXCEPTION 'faltou medir papel: %', n; END IF;
+  IF n <> 2 * 9 * 8 THEN RAISE EXCEPTION 'faltou medir papel: %', n; END IF;
 END $$;
 
 -- o anônimo lê as visões que chamam a função nova

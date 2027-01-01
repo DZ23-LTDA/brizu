@@ -18,8 +18,6 @@ BEGIN
       FROM pg_proc AS p JOIN pg_language AS l ON l.oid = p.prolang
      WHERE p.pronamespace IN ('public'::regnamespace, 'private'::regnamespace) AND p.prokind = 'f'
        AND l.lanname IN ('plpgsql', 'sql') AND p.prorettype <> 'trigger'::regtype
-       -- lê uma tabela que nunca existiu aqui (Asaas) e ninguém a chama
-       AND p.oid <> 'public.has_active_plan_any(uuid,text)'::regprocedure
   LOOP
     v_total := v_total + 1;
     IF r.lanname = 'plpgsql' THEN

@@ -715,6 +715,9 @@ psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
 - **Esperado:** `cobrancas = 0`. Com zero, a remoção da sobra do Pix antigo (webhook, rotinas, tabela) pode entrar
   numa entrega posterior.
 - **Se der diferente:** nada muda neste deploy; a sobra fica. Anotar os dois números.
+- **Junto, a coluna `comandas.notes`** (nada grava nem mostra; só a anonimização a limpa). Só leitura, sem mostrar o texto:
+  `select count(*) as comandas, count(notes) as preenchidas from public.comandas;`
+  Com `preenchidas = 0`, a remoção da coluna fica liberada para uma entrega posterior. Acima de zero, a dona decide.
 - **Voltar atrás:** não se aplica, porque só lê o banco.
 
 ### 1.6 Tokens de push duplicados (migração 002110)
@@ -2741,6 +2744,30 @@ vira saldo do profissional, junto dos adiantamentos: ao pagar a próxima, a dona
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003559-desfaz-comissao-de-servico-devolvido.sql`, ANTES do da 003555.
   Se alguma comissão já foi tirada, o arquivo recusa: volte só o app.
 
+### 1.288 Limpeza do motor de salão e estética (migrações 003731 e 003732)
+
+Saem 4 views sempre vazias, 8 funções já fora da API, os gatilhos que rodavam a cada escrita sem efeito para barbearia, as
+3 tabelas de guarda deles e a coluna `shop_onboarding_state.business_segments`.
+
+- **Ordem:** por ÚLTIMO, depois de todas as pilhas e antes da homologação; a 003731 antes da 003732. Não muda o app.
+- **Antes:** passos 288 e 288b do `pre-voo-migracoes.sql` têm de dizer "APROVADO"; o 288b procura quem ainda usa o que sai.
+- **Trava curta:** tirar gatilho segura quem grava estabelecimento, serviço, profissional e horário por um instante. Se
+  passar de 10 segundos, a migração desiste sem mudar nada.
+- **Depois:** o passo 288 do pós-voo tem de dar "ok". **ACL do corte:** muda (linhas que saem); regere na Etapa 4.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003732-desfaz-limpeza-dos-gatilhos.sql` e depois
+  `docs/deploy/rollback/20261124003731-desfaz-limpeza-views-e-funcoes.sql`. A coluna volta vazia.
+
+### 1.734 A observação da comanda sai da leitura pela API (migração 003734)
+
+Nada grava nem mostra `comandas.notes`, mas quem tem login a lia. A coluna e o dado ficam.
+
+- **No deploy por este roteiro não há nada a fazer à parte:** a 003734 vai na etapa 3.2 com as outras, porque o app antigo já
+  foi parado (etapa 2) e só o novo sobe (etapa 5). **Não separe a migração e não a aplique com o app antigo no ar:** ele pede
+  todas as colunas e a tela de comandas passaria a ser recusada.
+- **Se precisar voltar o app para a versão anterior** com o banco já migrado: rode ANTES o rollback abaixo.
+- **Coluna nova em `comandas`:** a migração que a criar precisa do `GRANT SELECT (coluna)`, ou a tela não a lê.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003734-desfaz-observacao-da-comanda-sem-leitura.sql`. Nenhum dado muda.
+
 ### 1.109 Teste grátis uma vez por responsável (migração 003340, R64)
 
 Falha alta fechada: todo estabelecimento novo ganhava 7 dias, sem limite por pessoa. Agora a mesma conta ou o mesmo e-mail
@@ -4630,7 +4657,8 @@ CONCURRENTLY` dele e rodar este passo de novo. Erro no meio: não seguir para
 
 ### 3.2 Aplicar as migrações
 
-- **Fazer:** aplicar todas as pendentes, na ordem dos arquivos.
+- **Fazer:** aplicar todas as pendentes, na ordem dos arquivos. Confira antes que o app antigo continua parado (etapa 2):
+  a 003734 quebra a tela de comandas dele (1.734).
 - **Comando:** `supabase db push`
 - **Esperado:** todas aplicadas, sem erro. Os avisos abaixo são esperados e
   não param o push:

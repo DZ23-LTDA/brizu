@@ -1736,141 +1736,6 @@ export type Database = {
           },
         ]
       }
-      beauty_schedule_write_guard: {
-        Row: {
-          shop_id: string
-          writer_xid: unknown
-        }
-        ComputedFields: never
-        Insert: {
-          shop_id: string
-          writer_xid: unknown
-        }
-        Update: {
-          shop_id?: string
-          writer_xid?: unknown
-        }
-        Relationships: [
-          {
-            foreignKeyName: "beauty_schedule_write_guard_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: true
-            referencedRelation: "business_health_score"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "beauty_schedule_write_guard_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: true
-            referencedRelation: "client_booked_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "beauty_schedule_write_guard_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: true
-            referencedRelation: "marketplace_ranking"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "beauty_schedule_write_guard_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: true
-            referencedRelation: "shops"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      beauty_services_write_guard: {
-        Row: {
-          shop_id: string
-          writer_xid: unknown
-        }
-        ComputedFields: never
-        Insert: {
-          shop_id: string
-          writer_xid: unknown
-        }
-        Update: {
-          shop_id?: string
-          writer_xid?: unknown
-        }
-        Relationships: [
-          {
-            foreignKeyName: "beauty_services_write_guard_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: true
-            referencedRelation: "business_health_score"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "beauty_services_write_guard_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: true
-            referencedRelation: "client_booked_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "beauty_services_write_guard_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: true
-            referencedRelation: "marketplace_ranking"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "beauty_services_write_guard_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: true
-            referencedRelation: "shops"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      beauty_team_write_guard: {
-        Row: {
-          shop_id: string
-          writer_xid: unknown
-        }
-        ComputedFields: never
-        Insert: {
-          shop_id: string
-          writer_xid: unknown
-        }
-        Update: {
-          shop_id?: string
-          writer_xid?: unknown
-        }
-        Relationships: [
-          {
-            foreignKeyName: "beauty_team_write_guard_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: true
-            referencedRelation: "business_health_score"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "beauty_team_write_guard_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: true
-            referencedRelation: "client_booked_shops"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "beauty_team_write_guard_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: true
-            referencedRelation: "marketplace_ranking"
-            referencedColumns: ["shop_id"]
-          },
-          {
-            foreignKeyName: "beauty_team_write_guard_shop_id_fkey"
-            columns: ["shop_id"]
-            isOneToOne: true
-            referencedRelation: "shops"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       before_after_photos: {
         Row: {
           appointment_id: string | null
@@ -12688,7 +12553,6 @@ export type Database = {
       }
       shop_onboarding_state: {
         Row: {
-          business_segments: string[] | null
           completed_at: string | null
           completed_steps: NonNullable<Json>
           created_at: string
@@ -12699,7 +12563,6 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          business_segments?: string[] | null
           completed_at?: string | null
           completed_steps?: NonNullable<Json>
           created_at?: string
@@ -12709,7 +12572,6 @@ export type Database = {
           updated_at?: string
         }
         Update: {
-          business_segments?: string[] | null
           completed_at?: string | null
           completed_steps?: NonNullable<Json>
           created_at?: string
@@ -16766,78 +16628,6 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
-      beauty_marketplace_shop_stats: {
-        Row: {
-          avg_rating: number | null
-          reviews_count: number | null
-          shop_id: string | null
-          slug: string | null
-        }
-        ComputedFields: never
-        Relationships: []
-      }
-      beauty_marketplace_shops: {
-        Row: {
-          address: string | null
-          amenities: Json | null
-          branding: Json | null
-          business_hours: Json | null
-          business_type: string | null
-          city: string | null
-          cover_url: string | null
-          created_at: string | null
-          facebook_url: string | null
-          id: string | null
-          instagram_url: string | null
-          latitude: number | null
-          logo_url: string | null
-          longitude: number | null
-          marketplace_premium: boolean | null
-          name: string | null
-          payment_methods: string[] | null
-          phone: string | null
-          primary_color: string | null
-          public_domain: string | null
-          slug: string | null
-          state: string | null
-          tiktok_url: string | null
-          updated_at: string | null
-          website_url: string | null
-          whatsapp_status: string | null
-          zip: string | null
-        }
-        ComputedFields: never
-        Relationships: []
-      }
-      beauty_public_professionals: {
-        Row: {
-          active: boolean | null
-          created_at: string | null
-          id: string | null
-          name: string | null
-          photo_url: string | null
-          shop_id: string | null
-          specialty: string | null
-          updated_at: string | null
-        }
-        ComputedFields: never
-        Relationships: []
-      }
-      beauty_public_services: {
-        Row: {
-          active: boolean | null
-          category: string | null
-          created_at: string | null
-          duration_minutes: number | null
-          id: string | null
-          name: string | null
-          price: number | null
-          shop_id: string | null
-          updated_at: string | null
-        }
-        ComputedFields: never
-        Relationships: []
-      }
       birthday_clients_today: {
         Row: {
           birthday: string | null
@@ -17634,17 +17424,6 @@ export type Database = {
           missing: string[]
           ready: boolean
         }[]
-      }
-      beauty_onboarding_readiness: {
-        Args: { _shop_id: string }
-        Returns: {
-          missing: string[]
-          ready: boolean
-        }[]
-      }
-      beauty_team_has_dependencies: {
-        Args: { _ids: string[]; _shop_id: string }
-        Returns: boolean
       }
       book_appointment_admin: {
         Args: {
@@ -21870,10 +21649,6 @@ export type Database = {
         Args: { _shop_id: string }
         Returns: string
       }
-      complete_beauty_onboarding: {
-        Args: { _shop_id: string }
-        Returns: string
-      }
       complete_sofia_dispatch_outbox: {
         Args: { p_id: string; p_lock_token: string }
         Returns: boolean
@@ -21904,10 +21679,6 @@ export type Database = {
           ok: boolean
           sessions_left: number
         }[]
-      }
-      create_beauty_shop_with_owner: {
-        Args: { _name: string; _phone?: string; _slug: string }
-        Returns: string
       }
       desativar_token_aparelho: {
         Args: { p_token: string; p_user: string }
@@ -21986,10 +21757,6 @@ export type Database = {
           failures: string[]
           passed: boolean
         }[]
-      }
-      dz23_can_manage_beauty_schedule: {
-        Args: { _shop_id: string }
-        Returns: boolean
       }
       dz23_can_write: { Args: { _shop_id: string }; Returns: boolean }
       dz23_can_write_beauty_record: {
@@ -22217,26 +21984,6 @@ export type Database = {
           reason: string
           total_cents: number
         }[]
-      }
-      dz23_replace_professional_schedule: {
-        Args: { _days: Json; _professional_id: string; _shop_id: string }
-        Returns: Json
-      }
-      dz23_save_beauty_professional_profile: {
-        Args: {
-          _active: boolean
-          _create: boolean
-          _name: string
-          _photo_url: string
-          _professional_id: string
-          _service_ids: string[]
-          _set_photo_url: boolean
-          _set_service_ids: boolean
-          _set_specialty: boolean
-          _shop_id: string
-          _specialty: string
-        }
-        Returns: Json
       }
       dz23_set_client_archived: {
         Args: { _archived: boolean; _client_id: string; _shop_id: string }
@@ -22514,10 +22261,6 @@ export type Database = {
         Args: { check_env?: string; user_uuid: string }
         Returns: boolean
       }
-      has_active_plan_any: {
-        Args: { check_env?: string; user_uuid: string }
-        Returns: boolean
-      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -22551,18 +22294,6 @@ export type Database = {
         Returns: boolean
       }
       is_super_admin: { Args: { _user_id: string }; Returns: boolean }
-      latest_beauty_schedule_writer: {
-        Args: { _shop_id: string }
-        Returns: unknown
-      }
-      latest_beauty_services_writer: {
-        Args: { _shop_id: string }
-        Returns: unknown
-      }
-      latest_beauty_team_writer: {
-        Args: { _shop_id: string }
-        Returns: unknown
-      }
       lgpd_abrir_correcao: {
         Args: { _ator_id: string; _pedido_id: string }
         Returns: Json

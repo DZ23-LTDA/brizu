@@ -62,9 +62,8 @@ INSERT INTO decisao(tabela, colunas, motivo) VALUES
   ('whatsapp_templates', 'name body variables', 'mensagem pronta que o estabelecimento manda a muitos clientes: o suporte ajuda a configurar'),
   ('marketplace_analytics', 'metadata', 'ajuste gravado pelas telas em campos fechados'),
   ('profiles', 'notification_preferences', 'ajuste gravado pelas telas em campos fechados'),
-  ('shop_onboarding_state', 'completed_steps integrations_state business_segments', 'ajuste gravado pelas telas em campos fechados'),
+  ('shop_onboarding_state', 'completed_steps integrations_state', 'ajuste gravado pelas telas em campos fechados'),
   ('subscription_plans', 'benefits', 'ajuste gravado pelas telas em campos fechados'),
-  ('comandas', 'notes', 'coluna sem escrita pela API; a prova 5 de textos-fora-do-suporte.sql cobra se ela abrir'),
   ('clients', 'notes', 'coluna esvaziada pela 20261124003143, que apaga o que tentarem gravar');
 
 CREATE FUNCTION pg_temp.sem_decisao() RETURNS text LANGUAGE sql AS $f$

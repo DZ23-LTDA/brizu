@@ -270,13 +270,13 @@ select case
                       where f is not null), false) as busca
   ) passo3;
 
--- 4) TRAVA: rotinas sem chamador sem EXECUTE para o navegador (20261124003140). Dá ERRO se qualquer
---    uma das 19 ainda for executável por anon, authenticated ou PUBLIC, ou se alguma faltar no banco.
+-- 4) TRAVA: rotinas sem chamador sem EXECUTE para o navegador (20261124003140; 5 delas saíram na 003731). Dá ERRO se qualquer
+--    uma das 14 ainda for executável por anon, authenticated ou PUBLIC, ou se alguma faltar no banco.
 --    Tudo certo = uma linha "ok".
 select case
-         when total = 19 and expostas = 0
-           then 'ok: 19 rotinas sem chamador sem EXECUTE para anon, authenticated e PUBLIC'
-         else ('BLOQUEADOR rotinas sem chamador: encontradas=' || total || ' (esperadas 19), expostas=' || expostas)::int::text
+         when total = 14 and expostas = 0
+           then 'ok: 14 rotinas sem chamador sem EXECUTE para anon, authenticated e PUBLIC'
+         else ('BLOQUEADOR rotinas sem chamador: encontradas=' || total || ' (esperadas 14), expostas=' || expostas)::int::text
        end as resultado
   from (
     select count(*) as total,
@@ -289,16 +289,16 @@ select case
       from pg_proc p
       join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public'
-       and p.proname in ('beauty_onboarding_readiness', 'complete_beauty_onboarding',
+       and p.proname in (
              'dz23_beauty_record_eye_service', 'dz23_beauty_record_nail_extension',
              'dz23_beauty_record_nail_service', 'dz23_beauty_record_procedure',
              'dz23_queue_whatsapp_message', 'dz23_reconcile_whatsapp_campaign_delivery',
-             'dz23_record_cash_entry', 'dz23_replace_professional_schedule',
-             'dz23_save_beauty_professional_profile', 'dz23_set_client_archived',
+             'dz23_record_cash_entry', 
+             'dz23_set_client_archived',
              'dz23_set_club_subscription_status', 'dz23_start_club_subscription',
              'dz23_whatsapp_conversation_action',
              'check_slot_conflict', 'request_refund',
-             'complete_barber_onboarding', 'beauty_team_has_dependencies')
+             'complete_barber_onboarding')
   ) passo4;
 
 
@@ -4475,3 +4475,21 @@ select case when servidor and not fora and tabela_fechada and confere and agenda
               else $q$select count(*) as n from private.brizu_rotinas where nome = 'brizu-retencao-contagens'$q$ end, false, false, '')))[1]::text = '1' as vigiada
       from (select array['public.brizu_contar_passo_do_site(text,text)', 'public.brizu_plataforma_caminho_ate_assinar(uuid,integer)'] as portas) r
   ) passo775;
+
+-- 288) TRAVA: o motor de salão e estética saiu (20261124003731 e 003732, item 1.288).
+select case when views + funcoes + gatilhos + tabelas + coluna = 0
+            then 'ok: nada do motor de salão e estética ficou'
+            else ('BLOQUEADOR motor de salão: views=' || views || ' funcoes=' || funcoes || ' gatilhos=' || gatilhos
+                  || ' tabelas=' || tabelas || ' coluna=' || coluna)::int::text
+       end as resultado
+  from (
+    select (select count(*) from pg_views where schemaname = 'public' and viewname like 'beauty\_%') as views,
+           (select count(*) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+             where n.nspname in ('public', 'private')
+               and (p.proname like '%beauty%' or p.proname = 'dz23_replace_professional_schedule')
+               and p.proname not like 'dz23\_beauty\_record\_%' and p.proname <> 'dz23_can_write_beauty_record') as funcoes,
+           (select count(*) from pg_trigger where not tgisinternal and tgname like '%beauty%') as gatilhos,
+           (select count(*) from pg_tables where schemaname = 'public' and tablename like 'beauty\_%\_write\_guard') as tabelas,
+           (select count(*) from information_schema.columns where table_schema = 'public'
+             and table_name = 'shop_onboarding_state' and column_name = 'business_segments') as coluna
+  ) passo288;

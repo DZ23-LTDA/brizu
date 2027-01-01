@@ -146,6 +146,10 @@ const CUPOM_RECUSADO: Record<string, string> = {
 };
 const SEM_FALTA: ReturnType<typeof faltaNoEstoque> = new Map();
 
+/** Sem "*": a API não lê comandas.notes (20261124003734). */
+const COLUNAS_DA_COMANDA =
+  "id, shop_id, appointment_id, client_id, professional_id, status, payment_method, total_cents, discount_cents, pago_online_cents, opened_by, opened_at, closed_at, created_at, updated_at";
+
 const fmt = (cents: number) =>
   (cents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
@@ -180,7 +184,7 @@ function ComandasPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("comandas")
-        .select("*")
+        .select(COLUNAS_DA_COMANDA)
         .eq("shop_id", shop!.id)
         // aba das fechadas: fechadas E canceladas (a cancelada aparece marcada)
         .in("status", tab === "open" ? ["open"] : ["closed", "canceled"])
@@ -406,7 +410,7 @@ function ComandaDetail({
     queryFn: async () => {
       const { data, error } = await supabase
         .from("comandas")
-        .select("*, client:clients(name), professional:professionals(name)")
+        .select(`${COLUNAS_DA_COMANDA}, client:clients(name), professional:professionals(name)`)
         .eq("id", comandaId)
         .eq("shop_id", shopId)
         .single();

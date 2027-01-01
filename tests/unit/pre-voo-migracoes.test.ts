@@ -177,4 +177,33 @@ describe("pré-voo do deploy", () => {
     // a etapa que sobe o servidor cobra o portão
     expect(roteiro.split("## Etapa 5 ")[1]?.slice(0, 400)).toContain("passo 95");
   });
+
+  it("o passo 288b procura tudo o que a 003731 e a 003732 retiram, sem escrever nada", () => {
+    const migracoes = readdirSync(pastaMigracoes)
+      .filter((f) => /^2026112400373[12]_/.test(f))
+      .map((f) => readFileSync(join(pastaMigracoes, f), "utf8"))
+      .join("\n");
+    const passo = preVoo.split("\n-- 288b) ")[1]?.replace(/--.*$/gm, "") ?? "";
+    const nomes = /'\\m\(([a-z0-9_|]+)\)\\M'/.exec(passo)?.[1]?.split("|") ?? [];
+    const funcoes = [...migracoes.matchAll(/^DROP FUNCTION (\w+)\.(\w+)(\(.*\));/gm)];
+    const relacoes = [...migracoes.matchAll(/^DROP (?:VIEW|TABLE) public\.(\w+);/gm)];
+    const gatilhos = [...migracoes.matchAll(/^DROP TRIGGER (\w+) ON ([\w.]+);/gm)];
+    const colunas = [...migracoes.matchAll(/DROP COLUMN (\w+);/g)];
+
+    expect([funcoes.length, relacoes.length, gatilhos.length, colunas.length]).toEqual([
+      21, 7, 17, 1,
+    ]);
+    // nada é apagado por forma que as quatro buscas acima não enxergam
+    expect(migracoes.match(/^(DROP|ALTER TABLE .* DROP) /gm)).toHaveLength(46);
+    for (const [, esquema, nome, args] of funcoes) {
+      expect(passo).toContain(`'${esquema}.${nome}${args}'`);
+      expect(nomes).toContain(nome);
+    }
+    for (const [, nome] of [...relacoes, ...colunas]) expect(nomes).toContain(nome);
+    for (const [, nome, tabela] of gatilhos) expect(passo).toContain(`('${tabela}', '${nome}')`);
+    expect(passo).toContain("pg_proc");
+    expect(passo).toContain("pg_policies");
+    expect(passo).toContain("pg_trigger");
+    expect(passo).not.toMatch(/\b(insert into|update |delete from|drop |alter |create )/i);
+  });
 });
