@@ -322,7 +322,8 @@ export async function evaluateReturnDriftAlerts(): Promise<ReturnDriftAlertEvalu
         out.worst_severity === "none"
           ? "Return drift: sem alertas"
           : `Return drift: ${out.alerts_generated} alerta(s) [${out.worst_severity}]`;
-      await supabaseAdmin.from("platform_notifications").insert({
+      // o cliente do banco não estoura: a recusa vem em `error`
+      const { error: erroAoGravar } = await supabaseAdmin.from("platform_notifications").insert({
         kind: "sofia_return_drift_alert",
         severity: out.worst_severity === "none" ? "info" : out.worst_severity,
         title,
@@ -341,6 +342,7 @@ export async function evaluateReturnDriftAlerts(): Promise<ReturnDriftAlertEvalu
           thresholds: RETURN_DRIFT_ALERT_THRESHOLDS,
         },
       });
+      if (erroAoGravar) out.status = "partial";
     } catch {
       out.status = "partial";
     }

@@ -28,7 +28,11 @@ CREATE TABLE private.brizu_rotinas (
   aviso_id uuid,
   -- email_em é a reserva do envio (vence se o processo cair); email_enviado_em, a confirmação
   email_em timestamptz,
-  email_enviado_em timestamptz
+  email_enviado_em timestamptz,
+  -- falha parcial: itens que falharam na última rodada que terminou, e há quantas rodadas seguidas isso acontece
+  falhas integer NOT NULL DEFAULT 0,
+  falhas_seguidas integer NOT NULL DEFAULT 0,
+  falhas_aviso_id uuid
 );
 ALTER TABLE private.brizu_rotinas ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE private.brizu_rotinas FROM PUBLIC, anon, authenticated, service_role;
@@ -76,21 +80,45 @@ INSERT INTO private.brizu_rotinas (nome, prazo, pela_rota, perde, titulo) VALUES
   ('brizu-vigia-das-rotinas', interval '30 minutes', false, 'Rotinas paradas deixam de ser avisadas no sino.', 'Vigia das rotinas'),
   ('brizu-vigia-aviso', interval '45 minutes', true, 'O e-mail que avisa de rotina parada deixa de sair.', 'E-mail da vigia');
 
--- A rota chama isto depois de terminar sem falha. Só o servidor do app (service_role).
-CREATE FUNCTION public.brizu_rotina_ok(_nome text)
+-- A rota chama isto depois de terminar, com quantos itens falharam pelo caminho. Três rodadas seguidas com falha
+-- põem um aviso; a primeira sem falha o fecha. Só o servidor do app (service_role).
+CREATE FUNCTION public.brizu_rotina_ok(_nome text, _falhas integer DEFAULT 0)
 RETURNS boolean
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
 AS $$
+DECLARE
+  r private.brizu_rotinas%ROWTYPE;
+  v_aviso uuid;
 BEGIN
-  UPDATE private.brizu_rotinas SET terminou_em = pg_catalog.now()
-   WHERE nome = _nome AND pela_rota;
-  RETURN FOUND;
+  -- o UPDATE trava a linha: duas rodadas juntas não duplicam o aviso
+  UPDATE private.brizu_rotinas
+     SET terminou_em = pg_catalog.now(),
+         falhas = GREATEST(COALESCE(_falhas, 0), 0),
+         falhas_seguidas = CASE WHEN _falhas > 0 THEN falhas_seguidas + 1 ELSE 0 END
+   WHERE nome = _nome AND pela_rota
+  RETURNING * INTO r;
+  IF NOT FOUND THEN
+    RETURN false;
+  END IF;
+  IF r.falhas_seguidas >= 3 AND r.falhas_aviso_id IS NULL THEN
+    INSERT INTO public.platform_notifications (kind, severity, title, message)
+    VALUES ('rotina.com_falhas', 'warning', 'Rotina com falhas: ' || r.titulo,
+            'As últimas 3 rodadas terminaram com itens que falharam; na mais recente, ' || r.falhas
+            || ' (' || r.nome || ').')
+    RETURNING id INTO v_aviso;
+    UPDATE private.brizu_rotinas SET falhas_aviso_id = v_aviso WHERE nome = r.nome;
+  ELSIF r.falhas_seguidas = 0 AND r.falhas_aviso_id IS NOT NULL THEN
+    UPDATE public.platform_notifications SET resolved_at = pg_catalog.now()
+     WHERE id = r.falhas_aviso_id AND resolved_at IS NULL;
+    UPDATE private.brizu_rotinas SET falhas_aviso_id = NULL WHERE nome = r.nome;
+  END IF;
+  RETURN true;
 END;
 $$;
-REVOKE ALL ON FUNCTION public.brizu_rotina_ok(text) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.brizu_rotina_ok(text) TO service_role;
+REVOKE ALL ON FUNCTION public.brizu_rotina_ok(text, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.brizu_rotina_ok(text, integer) TO service_role;
 
 -- Copia o último fim bom das rotinas só SQL. Chamada pela conferência.
 CREATE FUNCTION private.brizu_rotinas_ler_cron()
@@ -162,7 +190,8 @@ REVOKE ALL ON FUNCTION private.brizu_vigiar_rotinas() FROM PUBLIC, anon, authent
 
 -- A tela da plataforma: confere na hora e lista todas, as atrasadas primeiro.
 CREATE FUNCTION public.brizu_rotinas_situacao()
-RETURNS TABLE (nome text, titulo text, perde text, prazo_minutos integer, terminou_em timestamptz, atrasada boolean)
+RETURNS TABLE (nome text, titulo text, perde text, prazo_minutos integer, terminou_em timestamptz, atrasada boolean,
+               falhas integer)
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = ''
@@ -172,9 +201,9 @@ BEGIN
   PERFORM private.brizu_vigiar_rotinas();
   RETURN QUERY
     SELECT r.nome, r.titulo, r.perde, (EXTRACT(EPOCH FROM r.prazo) / 60)::integer, r.terminou_em,
-           COALESCE(r.terminou_em, r.registrada_em) + r.prazo < pg_catalog.now()
+           COALESCE(r.terminou_em, r.registrada_em) + r.prazo < pg_catalog.now(), r.falhas
       FROM private.brizu_rotinas AS r
-     ORDER BY 6 DESC, r.titulo;
+     ORDER BY 6 DESC, (r.falhas > 0) DESC, r.titulo;
 END;
 $$;
 REVOKE ALL ON FUNCTION public.brizu_rotinas_situacao() FROM PUBLIC, anon, authenticated;

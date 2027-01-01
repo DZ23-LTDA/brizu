@@ -10,6 +10,7 @@ import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 const ROTINA = {
   nome: "brizu-sofia-backtest-retorno",
   falhou: (c: Record<string, unknown>) => Number(c.snapshots_failed) > 0 && !c.snapshots_created,
+  falhas: (c: Record<string, unknown>) => Number(c.snapshots_failed),
 };
 
 export const Route = createFileRoute("/api/public/hooks/sofia-return-drift-backtest")({

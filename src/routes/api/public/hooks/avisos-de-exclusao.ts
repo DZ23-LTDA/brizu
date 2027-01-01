@@ -9,12 +9,13 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/infra/logger";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
-import { vigiada } from "@/lib/infra/rotina-vigiada.server";
+import { somaDeFalhas, vigiada } from "@/lib/infra/rotina-vigiada.server";
 
 /** A rota responde 200 mesmo com envio perdido (a fila tenta de novo): se nada saiu, não é terminar bem. */
 const ROTINA = {
   nome: "brizu-avisos-de-exclusao",
   falhou: (c: Record<string, unknown>) => !(c.falhou === 0 && c.sem_envio === 0) && !c.enviado,
+  falhas: (c: Record<string, unknown>) => somaDeFalhas(c.falhou, c.sem_envio, c.recusado),
 };
 
 export const Route = createFileRoute("/api/public/hooks/avisos-de-exclusao")({

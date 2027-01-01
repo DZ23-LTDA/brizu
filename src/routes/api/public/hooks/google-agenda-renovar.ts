@@ -18,6 +18,7 @@ import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 const ROTINA = {
   nome: "brizu-renovar-canais-google",
   falhou: (c: Record<string, unknown>) => Number(c.falhas) > 0 && !c.renovados && !c.relidos,
+  falhas: (c: Record<string, unknown>) => Number(c.falhas),
 };
 
 export const Route = createFileRoute("/api/public/hooks/google-agenda-renovar")({

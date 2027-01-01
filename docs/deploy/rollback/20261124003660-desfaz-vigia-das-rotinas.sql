@@ -7,7 +7,7 @@ SELECT cron.unschedule(jobid) FROM cron.job WHERE jobname IN ('brizu-vigia-das-r
 
 -- sem a vigia ninguém fecharia o que está aberto
 UPDATE public.platform_notifications SET resolved_at = pg_catalog.now()
- WHERE kind = 'rotina.parada' AND resolved_at IS NULL;
+ WHERE kind IN ('rotina.parada', 'rotina.com_falhas') AND resolved_at IS NULL;
 
 DROP FUNCTION public.brizu_agendar_vigia_aviso();
 DROP FUNCTION public.brizu_rotinas_email_enviado(uuid[]);
@@ -15,7 +15,7 @@ DROP FUNCTION public.brizu_rotinas_devolver_email(uuid[]);
 DROP FUNCTION public.brizu_rotinas_reservar_email();
 DROP FUNCTION public.brizu_rotinas_situacao();
 DROP FUNCTION private.brizu_vigiar_rotinas();
-DROP FUNCTION public.brizu_rotina_ok(text);
+DROP FUNCTION public.brizu_rotina_ok(text, integer);
 DROP FUNCTION private.brizu_rotinas_ler_cron();
 DROP TABLE private.brizu_rotinas;
 

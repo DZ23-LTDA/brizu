@@ -14,6 +14,7 @@ const rotina = (extra: Partial<Rotina>): Rotina => ({
   prazo_minutos: 1560,
   terminou_em: "2026-12-31T16:55:00Z",
   atrasada: false,
+  falhas: 0,
   ...extra,
 });
 const vigia = (terminou_em: string | null) =>
@@ -60,6 +61,23 @@ describe("aba Rotinas", () => {
       screen.getByText("Última conferência automática: 31/12/2026, 13:58"),
     ).toBeInTheDocument();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [1, "Terminou com 1 falha"],
+    [3, "Terminou com 3 falhas"],
+  ])("%s falha(s) na última rodada aparecem escritas, sem o Em dia", (falhas, texto) => {
+    mostrar([rotina({ falhas }), vigia("2026-12-31T16:58:00Z")]);
+    const [linha] = screen.getAllByRole("listitem");
+    expect(linha).toHaveTextContent(texto);
+    expect(linha).not.toHaveTextContent("Em dia");
+  });
+
+  it("atrasada vale mais que a contagem de falhas da última rodada que terminou", () => {
+    mostrar([rotina({ falhas: 2, atrasada: true }), vigia("2026-12-31T16:58:00Z")]);
+    const [linha] = screen.getAllByRole("listitem");
+    expect(linha).toHaveTextContent("Atrasada");
+    expect(linha).not.toHaveTextContent("Terminou com");
   });
 
   it("nunca terminou e passou do prazo é Atrasada", () => {

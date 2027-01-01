@@ -25,6 +25,7 @@ type Loja = {
 const ROTINA = {
   nome: "brizu-sofia-insights",
   falhou: (c: Record<string, unknown>) => Number(c.falhas) > 0 && !c.totalCreated,
+  falhas: (c: Record<string, unknown>) => Number(c.falhas),
 };
 
 export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({

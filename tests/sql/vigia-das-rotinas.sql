@@ -17,6 +17,11 @@ CREATE FUNCTION pg_temp.avisos(_nome text, _abertos boolean) RETURNS bigint LANG
    WHERE kind = 'rotina.parada' AND message LIKE '%(' || _nome || ')%' AND (NOT _abertos OR resolved_at IS NULL)
 $f$;
 
+CREATE FUNCTION pg_temp.falhas(_nome text, _abertos boolean) RETURNS bigint LANGUAGE sql AS $f$
+  SELECT count(*) FROM public.platform_notifications
+   WHERE kind = 'rotina.com_falhas' AND message LIKE '%(' || _nome || ')%' AND (NOT _abertos OR resolved_at IS NULL)
+$f$;
+
 -- o banco do ensaio pode estar de pé há mais que o prazo mais curto: todas começam em dia
 UPDATE private.brizu_rotinas SET registrada_em = now(), terminou_em = now(), avisada_em = NULL, aviso_id = NULL, email_em = NULL;
 DELETE FROM public.platform_notifications WHERE kind = 'rotina.parada';
@@ -112,10 +117,36 @@ BEGIN
    WHERE NOT r.pela_rota AND NOT EXISTS (SELECT 1 FROM cron.job j WHERE j.jobname = r.nome);
   PERFORM pg_temp.confere(v_nomes IS NULL, 'só SQL sem agendamento: ' || v_nomes);
 
+  -- falha parcial: a rotina terminou, mas com itens que falharam. Aparece na lista; avisa na 3ª rodada seguida
+  PERFORM public.brizu_rotina_ok('brizu-fila-da-sofia', 2);
+  PERFORM public.brizu_rotina_ok('brizu-fila-da-sofia', 1);
+  PERFORM pg_temp.confere((SELECT falhas = 1 AND NOT atrasada FROM public.brizu_rotinas_situacao()
+                            WHERE nome = 'brizu-fila-da-sofia'), 'a lista traz as falhas da última rodada');
+  PERFORM pg_temp.confere(pg_temp.falhas('brizu-fila-da-sofia', false) = 0, 'duas rodadas com falha não avisam');
+  PERFORM public.brizu_rotina_ok('brizu-fila-da-sofia', 4);
+  PERFORM pg_temp.confere(pg_temp.falhas('brizu-fila-da-sofia', true) = 1, 'a terceira seguida avisa');
+  PERFORM pg_temp.confere(EXISTS (SELECT 1 FROM public.platform_notifications
+                                   WHERE kind = 'rotina.com_falhas' AND severity = 'warning'
+                                     AND title = 'Rotina com falhas: Respostas da Sofia'), 'o aviso é de atenção, em português');
+  PERFORM public.brizu_rotina_ok('brizu-fila-da-sofia', 1);
+  PERFORM pg_temp.confere(pg_temp.falhas('brizu-fila-da-sofia', false) = 1, 'a quarta não repete');
+  PERFORM public.brizu_rotina_ok('brizu-fila-da-sofia');
+  PERFORM pg_temp.confere(pg_temp.falhas('brizu-fila-da-sofia', true) = 0, 'rodada limpa fecha o aviso');
+  PERFORM pg_temp.confere((SELECT falhas = 0 FROM public.brizu_rotinas_situacao() WHERE nome = 'brizu-fila-da-sofia'),
+                          'rodada limpa zera a lista');
+  -- só as seguidas contam: a limpa no meio recomeça
+  PERFORM public.brizu_rotina_ok('brizu-fila-da-sofia', 1);
+  PERFORM public.brizu_rotina_ok('brizu-fila-da-sofia', 1);
+  PERFORM public.brizu_rotina_ok('brizu-fila-da-sofia', 0);
+  PERFORM public.brizu_rotina_ok('brizu-fila-da-sofia', 1);
+  PERFORM public.brizu_rotina_ok('brizu-fila-da-sofia', 1);
+  PERFORM pg_temp.confere(pg_temp.falhas('brizu-fila-da-sofia', false) = 1, 'falhas com rodada limpa no meio não avisam');
+  PERFORM pg_temp.confere(public.brizu_rotina_ok('brizu-nao-existe', 5) = false, 'rotina desconhecida não avisa');
+
   -- portas
   PERFORM pg_temp.confere(NOT has_function_privilege(p, f, 'EXECUTE'), p || ' não executa ' || f)
     FROM unnest(ARRAY['anon', 'authenticated']) AS p,
-         unnest(ARRAY['public.brizu_rotina_ok(text)', 'public.brizu_rotinas_situacao()',
+         unnest(ARRAY['public.brizu_rotina_ok(text,integer)','public.brizu_rotinas_situacao()',
                       'public.brizu_rotinas_reservar_email()', 'public.brizu_rotinas_devolver_email(uuid[])',
                       'public.brizu_rotinas_email_enviado(uuid[])', 'public.brizu_agendar_vigia_aviso()']) AS f;
   PERFORM pg_temp.confere(NOT has_function_privilege('service_role', 'private.brizu_vigiar_rotinas()', 'EXECUTE')

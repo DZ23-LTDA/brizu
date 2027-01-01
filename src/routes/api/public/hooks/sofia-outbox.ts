@@ -7,12 +7,13 @@ import {
   processSofiaDispatchOutbox,
 } from "@/lib/sofia/sofia-dispatch-outbox.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
-import { vigiada } from "@/lib/infra/rotina-vigiada.server";
+import { somaDeFalhas, vigiada } from "@/lib/infra/rotina-vigiada.server";
 
 /** 200 mesmo com item que volta à fila ou morre: pegou trabalho e nada saiu é fila parada. */
 const ROTINA = {
   nome: "brizu-fila-da-sofia",
   falhou: (c: Record<string, unknown>) => Number(c.claimed) > 0 && !c.succeeded,
+  falhas: (c: Record<string, unknown>) => somaDeFalhas(c.retry, c.dead),
 };
 
 export const Route = createFileRoute("/api/public/hooks/sofia-outbox")({

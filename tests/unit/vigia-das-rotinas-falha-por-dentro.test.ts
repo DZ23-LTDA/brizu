@@ -13,6 +13,30 @@ const consulta = vi.hoisted(() => vi.fn());
 const inserir = vi.hoisted(() => vi.fn());
 const avisos = vi.hoisted(() => vi.fn());
 const resgates = vi.hoisted(() => vi.fn());
+const varredura = vi.hoisted(() => vi.fn());
+const comprovantes = vi.hoisted(() => vi.fn());
+const comunicados = vi.hoisted(() => vi.fn());
+const convites = vi.hoisted(() => vi.fn());
+const exclusao = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/financeiro/cobranca-cliente.server", () => ({
+  stripeDeProducaoBloqueada: () => false,
+}));
+vi.mock("@/lib/financeiro/cobranca-cliente-varredura.server", () => ({
+  varrerCobrancasDoCliente: varredura,
+  clienteStripeDaCobranca: () => ({}),
+}));
+vi.mock("@/lib/financeiro/comprovante-por-email.server", () => ({
+  enviarComprovantesPendentes: comprovantes,
+}));
+vi.mock("@/lib/plataforma/comunicado-por-email.server", () => ({
+  enviarComunicadosPendentes: comunicados,
+}));
+vi.mock("@/lib/atendimento/convite-de-retorno.server", () => ({
+  enviarConvitesDeRetorno: convites,
+}));
+vi.mock("@/lib/plataforma/avisos-de-exclusao.server", () => ({
+  enviarAvisosDeExclusao: exclusao,
+}));
 
 vi.mock("@/integrations/supabase/client.server", () => {
   const cadeia = (tabela: string) => {
@@ -57,6 +81,8 @@ import { Route as insights } from "@/routes/api/public/hooks/sofia-auto-insights
 import { Route as fila } from "@/routes/api/public/hooks/sofia-outbox";
 import { Route as drift } from "@/routes/api/public/hooks/sofia-return-drift-alerts";
 import { Route as semanal } from "@/routes/api/public/hooks/sofia-return-drift-backtest";
+import { Route as avisosExclusao } from "@/routes/api/public/hooks/avisos-de-exclusao";
+import { Route as cobrancas } from "@/routes/api/public/hooks/cobranca-cliente-varredura";
 
 const registrou = async (rota: { options: unknown }) => {
   rpc.mockClear();
@@ -149,6 +175,48 @@ describe("falha por dentro com resposta 200", () => {
       return dosResgates;
     });
     expect(await registrou(avisosDaFila)).toBe(esperado);
+  });
+
+  const contagem = () => rpc.mock.calls.find((c) => c[0] === "brizu_rotina_ok")?.[1]._falhas;
+
+  it.each([
+    ["fila da Sofia", fila, sofia, { claimed: 5, succeeded: 3, retry: 1, dead: 1 }, 2],
+    [
+      "conferência semanal",
+      semanal,
+      backtest,
+      { snapshots_failed: 2, snapshots_created: 3 },
+      2,
+    ],
+    ["agenda", agenda, google, { falhas: 1, renovados: 4, relidos: 0 }, 1],
+    ["alertas", drift, alertas, { status: "computed", alerts: [] }, 0],
+  ])("%s leva a contagem de falhas parciais", async (_caso, rota, trabalho, corpo, falhas) => {
+    trabalho.mockReset().mockResolvedValue(corpo);
+    expect(await registrou(rota)).toBe(true);
+    expect(contagem()).toBe(falhas);
+  });
+
+  it("fila de avisos: soma os avisos desistidos e os resgates que falharam", async () => {
+    avisos.mockReset().mockResolvedValue({ enviados: 2, desistidos: 3, depois: 0 });
+    resgates.mockReset().mockResolvedValue({ mensagens: 1, links: 0, falhas: 1 });
+    expect(await registrou(avisosDaFila)).toBe(true);
+    expect(contagem()).toBe(4);
+  });
+
+  it("varredura de cobranças: soma comprovantes e comunicados desistidos e convites que falharam", async () => {
+    varredura.mockReset().mockResolvedValue({ pendencias: 0 });
+    comprovantes.mockReset().mockResolvedValue({ enviados: 1, desistidos: 1, depois: 0 });
+    comunicados.mockReset().mockResolvedValue({ enviados: 1, desistidos: 2, depois: 0 });
+    // recusa da pessoa entra em naoEnviados e não conta; falha de envio entra em falhas
+    convites.mockReset().mockResolvedValue({ enviados: 1, naoEnviados: 5, depois: 1, falhas: 1 });
+    expect(await registrou(cobrancas)).toBe(true);
+    expect(contagem()).toBe(4);
+  });
+
+  it("e-mails de exclusão: os que não saíram contam", async () => {
+    exclusao.mockReset().mockResolvedValue({ enviado: 2, recusado: 1, falhou: 1, sem_envio: 0 });
+    expect(await registrou(avisosExclusao)).toBe(true);
+    expect(contagem()).toBe(2);
   });
 
   it("sugestões da Sofia: uma que não grava entre outras que gravam não atrasa a rotina", async () => {

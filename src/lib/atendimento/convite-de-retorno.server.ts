@@ -36,7 +36,8 @@ type Convite = {
   codigo: string;
 };
 type Resultado = "tentando" | "enviado" | "incerto" | "devolver" | "nao_enviado";
-type Desfecho = "enviado" | "nao_enviado" | "pare";
+/** "telefone" também encerra o dela; "falhou" também para o estabelecimento. Os dois contam como falha. */
+type Desfecho = "enviado" | "nao_enviado" | "telefone" | "pare" | "falhou";
 
 async function registrar(id: string, resultado: Resultado, motivo?: string): Promise<boolean> {
   const gravar = () =>
@@ -71,7 +72,7 @@ async function enviarUm(c: Convite, hub: Hub): Promise<Desfecho> {
   const destino = paraEnvioWhatsApp(c.telefone);
   if (!destino) {
     await registrar(c.id, "nao_enviado", "telefone");
-    return "nao_enviado";
+    return "telefone";
   }
   try {
     await hub.sendText({
@@ -90,14 +91,14 @@ async function enviarUm(c: Convite, hub: Hub): Promise<Desfecho> {
     const motivo = e instanceof Error ? e.message : "retorno_delivery_failed";
     if (e instanceof OutboxDeliveryUncertainError) {
       await registrar(c.id, "incerto", motivo);
-      return "pare";
+      return "falhou";
     }
     if (motivo === MOTIVO_ENVIO_BLOQUEADO || RECUSA_DA_PESSOA.test(motivo)) {
       await registrar(c.id, "nao_enviado", motivo === MOTIVO_ENVIO_BLOQUEADO ? "aceite" : motivo);
       return "nao_enviado";
     }
     await registrar(c.id, "devolver", motivo);
-    return "pare";
+    return "falhou";
   }
   await registrar(c.id, "enviado");
   return "enviado";
@@ -114,7 +115,8 @@ export async function enviarConvitesDeRetorno() {
   }
   const filas = [...porLoja.values()];
   const hub = await import("@/lib/atendimento/whatsapp-hub.server");
-  const resumo = { enviados: 0, naoEnviados: 0, depois: 0 };
+  // falhas: envio que deu errado ou telefone que não serve; recusa da pessoa e "não pode mais" não contam
+  const resumo = { enviados: 0, naoEnviados: 0, depois: 0, falhas: 0 };
   const limite = Date.now() + TEMPO_DA_RODADA_MS;
 
   // um estabelecimento não espera o outro; dentro de cada um, um por vez e com pausa
@@ -125,14 +127,16 @@ export async function enviarConvitesDeRetorno() {
         try {
           desfecho = await enviarUm(convite, hub);
         } catch (erro) {
+          desfecho = "falhou";
           logger.error("[convite-de-retorno] item falhou", { erro: resumoDoErro(erro) });
         }
       }
-      if (desfecho === "pare") {
+      if (desfecho === "falhou" || desfecho === "telefone") resumo.falhas++;
+      if (desfecho === "pare" || desfecho === "falhou") {
         resumo.depois += fila.length - i;
         return;
       }
-      if (desfecho === "nao_enviado") resumo.naoEnviados++;
+      if (desfecho !== "enviado") resumo.naoEnviados++;
       else {
         resumo.enviados++;
         await new Promise((pronto) => setTimeout(pronto, PAUSA_ENTRE_ENVIOS_DA_LOJA_MS));

@@ -21,8 +21,17 @@ beforeEach(() => {
 describe("rotina vigiada", () => {
   it("registra a resposta 200 com ok, e devolve o corpo ainda legível", async () => {
     const r = await chamar(() => Response.json({ ok: true, n: 2 }));
-    expect(rpc).toHaveBeenCalledWith("brizu_rotina_ok", { _nome: "brizu-blog" });
+    expect(rpc).toHaveBeenCalledWith("brizu_rotina_ok", { _nome: "brizu-blog", _falhas: 0 });
     expect(await r.json()).toEqual({ ok: true, n: 2 });
+  });
+
+  it("terminou com falha parcial: registra o fim e leva a contagem", async () => {
+    const rotina = { nome: "brizu-blog", falhas: (c: Record<string, unknown>) => Number(c.ruins) };
+    await chamar(() => Response.json({ ok: true, ruins: 3 }), rotina);
+    expect(rpc).toHaveBeenCalledWith("brizu_rotina_ok", { _nome: "brizu-blog", _falhas: 3 });
+    // contador que a rota não trouxe não vira NaN no banco
+    await chamar(() => Response.json({ ok: true }), rotina);
+    expect(rpc).toHaveBeenLastCalledWith("brizu_rotina_ok", { _nome: "brizu-blog", _falhas: 0 });
   });
 
   it.each([

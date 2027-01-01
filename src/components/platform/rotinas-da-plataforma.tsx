@@ -13,6 +13,7 @@ export type Rotina = {
   prazo_minutos: number;
   terminou_em: string | null;
   atrasada: boolean;
+  falhas: number;
 };
 
 const VIGIA = "brizu-vigia-das-rotinas";
@@ -30,6 +31,10 @@ const quando = (iso: string) =>
 function situacao(r: Rotina) {
   if (r.atrasada) return { texto: "Atrasada", variante: "destructive" as const };
   if (!r.terminou_em) return { texto: "Aguardando a primeira vez", variante: "secondary" as const };
+  if (r.falhas > 0) {
+    const texto = `Terminou com ${r.falhas} ${r.falhas === 1 ? "falha" : "falhas"}`;
+    return { texto, variante: "secondary" as const };
+  }
   return { texto: "Em dia", variante: "outline" as const };
 }
 

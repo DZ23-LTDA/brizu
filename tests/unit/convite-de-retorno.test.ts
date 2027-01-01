@@ -94,7 +94,7 @@ describe("mensagem e endereço", () => {
 
 describe("rodada de envio", () => {
   it("confere no banco, envia como divulgação e registra", async () => {
-    expect(await rodar()).toEqual({ enviados: 1, naoEnviados: 0, depois: 0 });
+    expect(await rodar()).toEqual({ enviados: 1, naoEnviados: 0, depois: 0, falhas: 0 });
     expect(passos()).toEqual(["r1:tentando", "r1:enviado"]);
     expect(estado.limites).toEqual(["whatsapp-campanha:loja-1"]);
     expect(estado.enviar).toHaveBeenCalledWith(
@@ -111,20 +111,21 @@ describe("rodada de envio", () => {
   it("o banco diz que não pode mais: nada sai, e a fila segue", async () => {
     estado.aindaPode = false;
     estado.fila = [convite("r1"), convite("r2")];
-    expect(await rodar()).toEqual({ enviados: 0, naoEnviados: 2, depois: 0 });
+    // o banco não deixar mais (já atendeu, saiu da lista) não é falha
+    expect(await rodar()).toEqual({ enviados: 0, naoEnviados: 2, depois: 0, falhas: 0 });
     expect(estado.enviar).not.toHaveBeenCalled();
   });
 
   it("limite por minuto esgotado: nem começa", async () => {
     estado.temVez = false;
     estado.fila = [convite("r1"), convite("r2")];
-    expect(await rodar()).toEqual({ enviados: 0, naoEnviados: 0, depois: 2 });
+    expect(await rodar()).toEqual({ enviados: 0, naoEnviados: 0, depois: 2, falhas: 0 });
     expect(estado.registros).toEqual([]);
   });
 
   it("resposta incerta não volta à fila", async () => {
     estado.enviar.mockRejectedValue(new OutboxDeliveryUncertainError("incerto"));
-    await rodar();
+    expect(await rodar()).toMatchObject({ falhas: 1 });
     expect(passos()).toEqual(["r1:tentando", "r1:incerto"]);
   });
 
@@ -135,7 +136,7 @@ describe("rodada de envio", () => {
   ])("recusa da pessoa (%s): encerra o dela e atende a próxima", async (erro, motivo) => {
     estado.fila = [convite("r1"), convite("r2")];
     estado.enviar.mockRejectedValueOnce(new Error(erro));
-    expect(await rodar()).toEqual({ enviados: 1, naoEnviados: 1, depois: 0 });
+    expect(await rodar()).toEqual({ enviados: 1, naoEnviados: 1, depois: 0, falhas: 0 });
     expect(estado.registros[1]).toMatchObject({ _resultado: "nao_enviado", _motivo: motivo });
   });
 
@@ -149,19 +150,19 @@ describe("rodada de envio", () => {
     });
     const resumo = await rodar();
     expect(passos().sort()).toEqual(["r1:devolver", "r1:tentando", "r3:enviado", "r3:tentando"]);
-    expect(resumo).toEqual({ enviados: 1, naoEnviados: 0, depois: 2 });
+    expect(resumo).toEqual({ enviados: 1, naoEnviados: 0, depois: 2, falhas: 1 });
   });
 
   it("telefone que não dá para usar encerra sem enviar", async () => {
     estado.fila = [convite("r1", { telefone: "123" })];
-    await rodar();
+    expect(await rodar()).toEqual({ enviados: 0, naoEnviados: 1, depois: 0, falhas: 1 });
     expect(passos()).toEqual(["r1:tentando", "r1:nao_enviado"]);
     expect(estado.enviar).not.toHaveBeenCalled();
   });
 
   it("queda ao gravar o envio: grava de novo, sem mandar de novo", async () => {
     estado.falhasAoGravar = 1;
-    expect(await rodar()).toEqual({ enviados: 1, naoEnviados: 0, depois: 0 });
+    expect(await rodar()).toEqual({ enviados: 1, naoEnviados: 0, depois: 0, falhas: 0 });
     expect(passos()).toEqual(["r1:tentando", "r1:enviado", "r1:enviado"]);
     expect(estado.enviar).toHaveBeenCalledTimes(1);
   });

@@ -87,7 +87,10 @@ describe("rotas vigiadas", () => {
 
   it("a rota do e-mail da vigia registra o próprio fim", async () => {
     expect((await postar(vigia)).status).toBe(200);
-    expect(rpc).toHaveBeenCalledWith("brizu_rotina_ok", { _nome: "brizu-vigia-aviso" });
+    expect(rpc).toHaveBeenCalledWith("brizu_rotina_ok", {
+      _nome: "brizu-vigia-aviso",
+      _falhas: 0,
+    });
   });
 
   it("e-mail que não saiu vira 503 e não registra o fim", async () => {
