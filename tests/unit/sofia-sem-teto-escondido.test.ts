@@ -98,6 +98,29 @@ describe("retorno e backtest com mais de 200 lojas", () => {
     await runReturnDriftBacktest(90);
     expect(sb.tabelas.sofia_return_drift_snapshots![200]).toMatchObject({ shop_id: "loja-00200" });
   });
+
+  it("backtest: o volume de previsões de uma loja não esconde as outras", async () => {
+    const [modelo] = previsoes(1);
+    const sb = banco({
+      sofia_return_predictions: [
+        ...lista(1500, (i) => ({ ...modelo, id: `a${n(i)}`, shop_id: "loja-a" })),
+        { ...modelo, id: "b", shop_id: "loja-b" },
+        { ...modelo, id: "c", shop_id: "loja-c", created_at: "2026-01-01T12:00:00Z" },
+      ],
+      appointments: [],
+      sofia_return_drift_snapshots: [],
+    });
+    expect(await runReturnDriftBacktest(90)).toMatchObject({
+      status: "computed",
+      shops_processed: 2,
+      shops_deferred: 0,
+    });
+    // mil da loja-a; a loja-b, sem ler o resto da loja-a; e a página vazia
+    const descobertas = sb.chamadas.filter((c) =>
+      c.filtros.some(([op, coluna]) => op === "gt" && coluna === "shop_id"),
+    );
+    expect(descobertas).toHaveLength(3);
+  });
 });
 
 describe("alertas com mais de 1.000 retratos", () => {

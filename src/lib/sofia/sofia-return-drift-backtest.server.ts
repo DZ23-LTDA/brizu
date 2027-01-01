@@ -12,6 +12,7 @@
 import { createSofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import { computeReturnDriftSummary } from "@/lib/sofia/sofia-return-drift.server";
 import { lerTudoPorId } from "@/lib/comum/leitura-paginada";
+import { logger } from "@/lib/infra/logger";
 
 const DAY_MS = 86_400_000;
 const DEFAULT_WINDOW = 90;
@@ -26,6 +27,32 @@ interface DriftBacktestResult {
   duration_ms: number;
   window_days: number;
   status: "computed" | "partial" | "failed";
+}
+
+/**
+ * As lojas com previsão desde `desde`, ou nulo se a leitura falhar. Lê mil previsões por vez na ordem do
+ * índice (shop_id, created_at) e recomeça DEPOIS da última loja vista: muitas lojas pequenas cabem numa
+ * página, e de uma loja enorme só se lê a primeira.
+ */
+async function lojasComPrevisao(desde: string): Promise<string[] | null> {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const lojas = new Set<string>();
+  let ultima = "00000000-0000-0000-0000-000000000000";
+  for (;;) {
+    const { data, error } = await supabaseAdmin
+      .from("sofia_return_predictions")
+      .select("shop_id")
+      .gte("created_at", desde)
+      .gt("shop_id", ultima)
+      .order("shop_id", { ascending: true })
+      .limit(1000);
+    if (error) logger.error("[sofia-backtest] lojas com previsão não lidas", error);
+    if (error || !data) return null;
+    const fim = data.at(-1);
+    if (!fim) return [...lojas];
+    for (const previsao of data) lojas.add(previsao.shop_id);
+    ultima = fim.shop_id;
+  }
 }
 
 export async function runReturnDriftBacktest(
@@ -50,14 +77,8 @@ export async function runReturnDriftBacktest(
     const sinceIso = new Date(Date.now() - windowDays * DAY_MS).toISOString();
 
     // Discover shops with predictions in the window.
-    const { data: predRows } = await lerTudoPorId<{ id: string; shop_id: string | null }>(() =>
-      supabaseAdmin
-        .from("sofia_return_predictions")
-        .select("id, shop_id")
-        .gte("created_at", sinceIso),
-    );
-
-    if (!predRows) {
+    const comPrevisao = await lojasComPrevisao(sinceIso);
+    if (!comPrevisao) {
       result.status = "failed";
       result.duration_ms = Date.now() - startedAt;
       tracer.emit("return_drift_backtest_failed", {
@@ -66,14 +87,6 @@ export async function runReturnDriftBacktest(
       });
       return result;
     }
-
-    const comPrevisao = Array.from(
-      new Set(
-        predRows
-          .map((r) => r.shop_id)
-          .filter((v): v is string => typeof v === "string" && v.length > 0),
-      ),
-    );
 
     // rotação: primeiro quem está há mais tempo sem retrato (ou nunca teve). Assim o que não coube
     // numa rodada entra na seguinte, em vez de serem sempre os mesmos.
