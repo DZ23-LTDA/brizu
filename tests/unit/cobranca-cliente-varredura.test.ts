@@ -393,6 +393,18 @@ describe("varredura da cobrança do cliente final", () => {
     expect(estado.sb!.tabelas.customer_payments![0]).toMatchObject({ updated_at: iso(AGORA) });
   });
 
+  it("pagamento PROCESSING que não foi lido conta como pendência e não libera o horário", async () => {
+    montar({
+      appointments: [agendamento({ payment_hold_until: iso(AGORA - 60_000) })],
+      customer_payments: [rodada({ status: "PROCESSING", updated_at: iso(AGORA - 15 * 60_000) })],
+      erros: { "customer_payments.select": { message: "fora" } },
+    });
+    const r = await varrer(stripeFalso({ status: "complete", pago: true }).stripe);
+    expect(estado.eventos).toEqual([]);
+    expect(r.pendencias).toBeGreaterThan(0);
+    expect(rpcs.filter((c) => c.nome === "liberar")).toEqual([]);
+  });
+
   it("reserva vencida com Pix pago cujo webhook se perdeu: concilia em vez de travar", async () => {
     montar({
       appointments: [agendamento({ payment_hold_until: iso(AGORA - 60_000) })],

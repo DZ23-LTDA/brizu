@@ -365,11 +365,17 @@ async function executar(
   // 2b. PROCESSING (Pix gerado) sem notícia do webhook: confere na Stripe
   for (const p of pend.filter((x) => x.tipo === "conciliar" && x.pagamento_id)) {
     if (!(await manter())) return void resumo.pendencias++;
-    const { data: linha } = await supabaseAdmin
+    const { data: linha, error: eLinha } = await supabaseAdmin
       .from("customer_payments")
       .select("id, status, provider_checkout_session_id, appointment_id")
       .eq("id", p.pagamento_id!)
       .maybeSingle();
+    if (eLinha) {
+      // sem ler o pagamento não se decide nada: fica pendente e o horário não é liberado
+      resumo.pendencias++;
+      if (p.agendamento_id) bloqueados.add(p.agendamento_id);
+      continue;
+    }
     if (!linha || linha.status !== "PROCESSING" || !linha.provider_checkout_session_id) continue;
     const r = await conciliarPagamento(stripe, linha.provider_checkout_session_id, linha);
     if (r === "resolvido") resumo.pagamentosConciliados++;
