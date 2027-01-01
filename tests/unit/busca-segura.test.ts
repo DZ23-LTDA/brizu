@@ -168,8 +168,8 @@ describe("todo .or() com texto da pessoa passa pelo helper (F24)", () => {
 
   it("paleta de busca: clientes e conversas", () => {
     const src = ler("src/components/command-palette.tsx");
-    expect(src).toContain('filtroContemTexto(query, ["name", "phone"])');
-    expect(src).toContain('filtroContemTexto(query, ["contact_name", "phone"])');
+    expect(src).toContain('filtroContemTexto(buscaAtrasada, ["name", "phone"])');
+    expect(src).toContain('filtroContemTexto(buscaAtrasada, ["contact_name", "phone"])');
     expect(src).not.toMatch(/\.or\(`[^`]*\$\{term\}/);
   });
 

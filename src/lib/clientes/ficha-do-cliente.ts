@@ -297,3 +297,10 @@ export async function lerHistorico(
         : null,
   };
 }
+
+// passa pela palavra do ramo (numa clínica é "paciente"): o literal fica DENTRO de doRamo
+export function avisoContatoNaoLido(doRamo: (texto: string) => string): string {
+  return doRamo(
+    "Não conseguimos carregar o telefone, o e-mail e o aniversário desta ficha agora. Entre de novo ou tente de novo antes de editar: salvar sem eles apagaria o e-mail e o aniversário do cliente.",
+  );
+}

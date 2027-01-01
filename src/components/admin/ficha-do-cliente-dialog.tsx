@@ -28,6 +28,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { getStatusDef, toUiStatus } from "@/lib/appointment-status";
 import {
+  avisoContatoNaoLido,
   type ErrosDaFicha,
   type FichaCompleta,
   type FormularioDaFicha,
@@ -64,12 +65,6 @@ const MESES = [
 
 export const AVISO_FICHA_SEM_INTERNET =
   "Sem internet. O que você escreveu continua aqui: salve de novo quando a conexão voltar.";
-// passa pela palavra do ramo (numa clínica é "paciente"): o literal fica DENTRO de doRamo
-export function avisoContatoNaoLido(doRamo: (texto: string) => string): string {
-  return doRamo(
-    "Não conseguimos carregar o telefone, o e-mail e o aniversário desta ficha agora. Entre de novo ou tente de novo antes de editar: salvar sem eles apagaria o e-mail e o aniversário do cliente.",
-  );
-}
 
 export const AVISO_FICHA_ESPERA_INTERNET = "Sem internet. A ficha abre quando a conexão voltar.";
 

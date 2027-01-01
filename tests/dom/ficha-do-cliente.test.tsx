@@ -40,16 +40,12 @@ vi.mock("@/lib/clientes/ficha-do-cliente", async (original) => ({
   lerHistorico: mocks.lerHistorico,
 }));
 
-const {
-  AVISO_FICHA_ESPERA_INTERNET,
-  AVISO_FICHA_SEM_INTERNET,
-  avisoContatoNaoLido,
-  FichaDoClienteDialog,
-} = await import("@/components/admin/ficha-do-cliente-dialog");
+const { AVISO_FICHA_ESPERA_INTERNET, AVISO_FICHA_SEM_INTERNET, FichaDoClienteDialog } =
+  await import("@/components/admin/ficha-do-cliente-dialog");
+const { ANO_NAO_INFORMADO, avisoContatoNaoLido, ERRO_SEM_PERMISSAO_NA_FICHA } =
+  await import("@/lib/clientes/ficha-do-cliente");
 // o teste roda no ramo barbearia (doRamo = identidade para "cliente"): o texto é o mesmo do componente
 const AVISO_CONTATO_NAO_LIDO = avisoContatoNaoLido((s) => s);
-const { ANO_NAO_INFORMADO, ERRO_SEM_PERMISSAO_NA_FICHA } =
-  await import("@/lib/clientes/ficha-do-cliente");
 
 const FICHA = {
   id: "f1",
