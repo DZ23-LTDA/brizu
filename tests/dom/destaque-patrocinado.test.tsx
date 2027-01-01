@@ -312,6 +312,39 @@ describe("painel da plataforma", () => {
     expect(rpc).not.toHaveBeenCalledWith("brizu_destaque_conceder", expect.anything());
   });
 
+  it.each([
+    ["saiu da vitrine", { na_vitrine: false }],
+    ["deixou de ter o ramo escolhido", { ramos: ["barbearia"] }],
+    ["deixou de ser perfil assumido", { assumido: false }],
+  ])("o estabelecimento %s entre a busca e a concessão: não concede", async (_caso, mudanca) => {
+    const antes = {
+      shop_id: "s9",
+      nome: "Salão Nove",
+      ramos: ["salao"],
+      cidade: "Manaus",
+      uf: "AM",
+      assumido: true,
+      na_vitrine: true,
+    };
+    let agora = antes;
+    rpc.mockImplementation(async (nome: string) => ({
+      data: nome === "brizu_destaque_painel" ? painel : agora,
+      error: null,
+    }));
+    render(<Painel />);
+    fireEvent.change(await screen.findByLabelText(/Link do estabelecimento/), {
+      target: { value: "salao-nove" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Buscar" }));
+    const conceder = await screen.findByRole("button", { name: "Conceder destaque" });
+    agora = { ...antes, ...mudanca };
+    fireEvent.click(conceder);
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(expect.stringContaining("mudou desde a busca")),
+    );
+    expect(rpc).not.toHaveBeenCalledWith("brizu_destaque_conceder", expect.anything());
+  });
+
   it("a recusa do banco vira frase, nunca o código", async () => {
     rpc.mockImplementation(async (nome: string) =>
       nome === "brizu_destaque_painel"

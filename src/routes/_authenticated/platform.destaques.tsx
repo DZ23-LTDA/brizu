@@ -287,7 +287,7 @@ function Concessao({ salvo }: { salvo: () => Promise<void> }) {
     e.preventDefault();
     if (!achado) return;
     setOcupado(true);
-    // confere de novo: a vaga vale para a cidade do momento, e é a que a tela mostra que se concede
+    // confere de novo: concede o que a tela mostra (cidade, ramos e situação na vitrine); o banco recusa de todo jeito
     const agora = await supabase.rpc("brizu_destaque_buscar", { _slug: link });
     if (agora.error) {
       setOcupado(false);
@@ -297,10 +297,14 @@ function Concessao({ salvo }: { salvo: () => Promise<void> }) {
     if (
       loja?.shop_id !== achado.shop_id ||
       loja.cidade !== achado.cidade ||
-      loja.uf !== achado.uf
+      loja.uf !== achado.uf ||
+      loja.assumido !== achado.assumido ||
+      loja.na_vitrine !== achado.na_vitrine ||
+      String(loja.ramos) !== String(achado.ramos)
     ) {
       setOcupado(false);
       setAchado(loja);
+      setRamo(ramosDaEmpresa(loja?.ramos)[0]?.id ?? "");
       return void toast.error("O estabelecimento mudou desde a busca. Confira e conceda de novo.");
     }
     const r = await supabase.rpc("brizu_destaque_conceder", {
