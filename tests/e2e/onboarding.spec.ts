@@ -67,11 +67,16 @@ test.describe("cadastro pelo site", () => {
     await page.getByTestId("comecar-slug").fill(slug);
     await page.getByTestId("comecar-criar").click();
 
-    // as três perguntas: responde uma e segue; o painel abre com o passo dela na frente
-    await page
-      .getByRole("group", { name: "Como você agenda hoje?" })
-      .getByText("Outro sistema", { exact: true })
-      .click({ timeout: 40_000 });
+    // as três perguntas respondidas: o painel abre com os passos na ordem das respostas
+    for (const [pergunta, resposta] of [
+      ["Como você agenda hoje?", "Outro sistema"],
+      ["Qual é o seu maior problema?", "Faltas"],
+      ["Quantas pessoas atendem?", "De 2 a 5"],
+    ]) {
+      const grupo = page.getByRole("group", { name: pergunta });
+      await grupo.getByText(resposta, { exact: true }).click({ timeout: 40_000 });
+      await expect(grupo.getByRole("radio", { name: resposta, exact: true })).toBeChecked();
+    }
     await page.getByRole("button", { name: "Continuar", exact: true }).click();
 
     // Criada a empresa, o assistente recebe o dono, e o painel já é dele. Antes da
@@ -84,10 +89,16 @@ test.describe("cadastro pelo site", () => {
     });
     await expect(page).toHaveURL(/\/admin/);
     await expect(
-      page
-        .getByRole("region", { name: "Comece por aqui" })
-        .getByRole("link", { name: /Trazer a lista de clientes/ }),
-    ).toBeVisible({ timeout: 30_000 });
+      page.getByRole("region", { name: "Comece por aqui" }).getByRole("link"),
+    ).toHaveText(
+      [
+        /^Trazer a lista de clientes/,
+        /^Pedir um sinal por Pix/,
+        /^Conferir os lembretes/,
+        /^Cadastrar quem atende/,
+      ],
+      { timeout: 30_000 },
+    );
 
     // Criada não é publicada: até aqui a página pública não abre para ninguém.
     const publica = await page.request.get(`/b/${slug}`);
