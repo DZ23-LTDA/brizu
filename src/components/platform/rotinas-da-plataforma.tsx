@@ -113,7 +113,7 @@ export function ListaDeRotinas({
                 <p className="text-sm">{r.perde}</p>
                 <p className="break-words text-xs text-muted-foreground">
                   {r.terminou_em
-                    ? `Terminou bem pela última vez: ${quando(r.terminou_em)}`
+                    ? `Terminou pela última vez: ${quando(r.terminou_em)}`
                     : "Ainda não terminou nenhuma vez"}{" "}
                   · {r.nome}
                 </p>

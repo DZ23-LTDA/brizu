@@ -51,7 +51,7 @@ describe("aba Rotinas", () => {
     expect(atrasada).toHaveTextContent("Lembretes e confirmações");
     expect(atrasada).toHaveTextContent("Clientes deixam de receber lembretes.");
     expect(atrasada).toHaveTextContent("Atrasada");
-    expect(atrasada).toHaveTextContent("Terminou bem pela última vez: 31/12/2026, 09:10");
+    expect(atrasada).toHaveTextContent("Terminou pela última vez: 31/12/2026, 09:10");
     expect(atrasada).toHaveTextContent("brizu-lembretes");
     expect(emDia).toHaveTextContent("Em dia");
     expect(aguardando).toHaveTextContent("Aguardando a primeira vez");
