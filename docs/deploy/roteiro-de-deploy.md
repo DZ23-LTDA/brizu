@@ -6555,7 +6555,8 @@ PDF" em A4, 80 mm e 58 mm. O da equipe leva só o primeiro nome do cliente; a re
   `[vigia] e-mail não saiu`), desde que outra pessoa da super administração tenha recebido.
 - **Rotina nova:** precisa de linha em `private.brizu_rotinas` e, se chama o app, de `vigiada()` na rota.
 - **ACL do corte:** regerada; entram `brizu_rotina_ok`, `brizu_rotinas_situacao`, `brizu_rotinas_reservar_email`,
-  `brizu_rotinas_email_enviado`, `brizu_rotinas_devolver_email` e `brizu_agendar_vigia_aviso`.
+  `brizu_rotinas_email_enviado`, `brizu_rotinas_devolver_email`, `brizu_agendar_vigia_aviso` e `brizu_notas_sem_arquivo`.
+- **Notas sem arquivo:** nota cujo XML ou PDF não veio depois de 5 tentativas aparece como falha parcial das notas.
 - **Voltar atrás:** o app primeiro, depois `docs/deploy/rollback/20261124003660-desfaz-vigia-das-rotinas.sql`.
 
 ### 1.700 Horário próprio de cada profissional (migração 003700, R62 B1)

@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 const gravacao = vi.hoisted(() => vi.fn());
 vi.mock("@/integrations/supabase/client.server", () => {
   const foto = {
+    id: "foto-1",
     shop_id: "loja",
     computed_at: new Date().toISOString(),
     drift_score: 0,
@@ -21,6 +22,8 @@ vi.mock("@/integrations/supabase/client.server", () => {
     order: () => leitura,
     limit: async () => ({ data: [foto], error: null }),
     insert: gravacao,
+    // a leitura por páginas pede "depois da última": não há próxima
+    gt: () => ({ order: () => ({ limit: async () => ({ data: [], error: null }) }) }),
   };
   return { supabaseAdmin: { from: () => leitura } };
 });
