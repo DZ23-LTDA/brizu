@@ -41,6 +41,10 @@ export async function versaoDoMotor(): Promise<string> {
   return fita.motor;
 }
 export const GRAVANDO = !!AO_VIVO;
+/** Vai no nome do teste: só ao vivo ele prova o motor de hoje e a contagem de notas; na fita, prova o Brizu. */
+export const COMO_FOI = AO_VIVO
+  ? "ao vivo, gravando"
+  : `só a fita: motor ${fita.motor.slice(0, 8)}, gravada em ${fita.gravadaEm}`;
 
 /** O que o motor sorteia para a conta de teste também não entra, nem a assinatura e o certificado (fictício) do XML. */
 const semSegredo = (nome: string, valor: unknown): unknown => {

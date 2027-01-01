@@ -2,6 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest
 import erros from "../fixtures/motor-fiscal/erros.json";
 import {
   cena,
+  COMO_FOI,
   DIA_DA_FITA,
   GRAVANDO,
   guardarFita,
@@ -150,7 +151,7 @@ describe("os erros do motor no cancelamento", () => {
   });
 });
 
-describe("o Brizu conversando com o motor", () => {
+describe(`o Brizu conversando com o motor (${COMO_FOI})`, () => {
   const CNPJ = "11222333000181";
   const CADASTRO = {
     municipio_ibge: "3550308",
