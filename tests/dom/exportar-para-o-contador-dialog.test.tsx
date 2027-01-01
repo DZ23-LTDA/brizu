@@ -278,4 +278,27 @@ describe("ajustes de períodos já enviados", () => {
     expect(pedidos()[0]![1]).toEqual({ _shop_id: "loja", _de: "2026-09-01", _ate: "2026-09-30" });
     expect(mocks.baixar.mock.calls[0]![0]).toBe("contador-2026-09-01-a-2026-09-30.csv");
   });
+
+  it("baixar de novo sem login recente: não baixa arquivo e explica o que fazer", async () => {
+    ajustes = { data: COM_AJUSTES, error: null };
+    exportar = { data: null, error: { code: "P0001", message: "LOGIN_RECENTE_NECESSARIO" } };
+    abrir();
+    await screen.findByText("01/09/2026 a 30/09/2026");
+    fireEvent.click(screen.getAllByRole("button", { name: "Baixar de novo" })[0]!);
+    // explica o que fazer, sem baixar nada
+    expect(
+      await screen.findByText(/Por segurança, exportar pede que você tenha entrado há pouco/),
+    ).toBeTruthy();
+    expect(mocks.baixar).not.toHaveBeenCalled();
+    // e o "Entrar de novo" leva ao login mantendo o Financeiro
+    fireEvent.click(screen.getByRole("button", { name: "Entrar de novo" }));
+    await waitFor(() =>
+      expect(mocks.navegar).toHaveBeenCalledWith({
+        to: "/login",
+        search: { redirect: "/admin/financeiro" },
+      }),
+    );
+    expect(mocks.sair).toHaveBeenCalledWith({ scope: "local" });
+    expect(mocks.baixar).not.toHaveBeenCalled();
+  });
 });

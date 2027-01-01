@@ -394,20 +394,31 @@ BEGIN
                          pg_catalog.left(atendimento_id::text, 8) AS atendimento,
                          pg_catalog.left(comanda_id::text, 8) AS comanda
                     FROM private.brizu_linhas_do_contador(_shop_id, u.de, u.ate)) h
-            FULL JOIN private.brizu_retrato_do_contador r
-              ON r.arquivo_id = u.id AND r.origem = h.origem AND r.registro_id = h.registro_id
-           -- o que invalida o período e pede novo download: o lançamento entrou ou saiu, ou mudou a
-           -- competência (dia), o valor recebido (centavos), a forma de pagamento ou o TIPO
-           -- (receita/despesa/devolução/contestação — que muda os totais do arquivo). Campos só
-           -- informativos (categoria, descrição, nota, profissional) e valores que não alteram o recebido
-           -- não disparam; a comissão que é paga aparece como "entrou" no eixo comissao_paga quando o
-           -- pagamento é lançado (é lá que o caixa muda), não pela situação da comissão em competência.
+            -- o retrato é PRÉ-FILTRADO pelo arquivo deste período (u.id) ANTES do FULL JOIN: num FULL JOIN,
+            -- uma condição de arquivo no ON não filtra — as linhas de retrato de OUTROS arquivos (outras
+            -- lojas, ou um download anterior do mesmo período) apareceriam como "saiu" não-casadas. Filtrando
+            -- antes, só o retrato deste arquivo participa, e o não-casado é "saiu"/"entrou" de verdade.
+            FULL JOIN (SELECT origem, registro_id, dia, tipo, coalesce(forma, '') AS forma, centavos,
+                              atendimento, comanda
+                         FROM private.brizu_retrato_do_contador WHERE arquivo_id = u.id) r
+              -- o TIPO entra na chave de propósito: um lançamento que muda de tipo (receita<->despesa,
+              -- devolução, contestação) NÃO casa, então SAI do tipo enviado (saiu, -r.centavos no lado
+              -- antigo) e ENTRA no tipo de hoje (entrou, +h.centavos no lado novo), em duas linhas, com
+              -- valor e nunca R$ 0. Assim os totais por lado (sum por d.tipo, abaixo) ficam certos mesmo
+              -- quando o valor não muda: hoje-no-tipo-de-hoje menos enviado-no-tipo-enviado.
+              ON r.origem = h.origem AND r.registro_id = h.registro_id
+                 AND r.tipo = h.tipo
+           -- o que invalida o período e pede novo download: o lançamento entrou ou saiu (inclui a troca de
+           -- tipo, que vira saiu+entrou pela chave acima), ou mudou a competência (dia), o valor recebido
+           -- (centavos) ou a forma de pagamento. Campos só informativos (categoria, descrição, nota,
+           -- profissional) e valores que não alteram o recebido não disparam; a comissão que é paga aparece
+           -- como "entrou" no eixo comissao_paga quando o pagamento é lançado (é lá que o caixa muda), não
+           -- pela situação da comissão em competência.
            WHERE h.registro_id IS NULL
               OR r.registro_id IS NULL
               OR h.dia <> r.dia
               OR h.centavos <> r.centavos
               OR h.forma <> r.forma
-              OR h.tipo <> r.tipo
         ) d
       ) aj ON true
   ),

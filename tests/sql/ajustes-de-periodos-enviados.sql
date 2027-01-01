@@ -68,8 +68,12 @@ DECLARE
   v_venda_muda constant uuid := gen_random_uuid();   -- venda que muda de mês (dez -> jan)
   v_venda_corr constant uuid := gen_random_uuid();   -- venda cujo valor é corrigido
   v_venda_cancel constant uuid := gen_random_uuid(); -- venda cancelada (sai)
-  v_venda_tipo constant uuid := gen_random_uuid();   -- receita que vira despesa (muda o tipo, mesmo valor)
+  v_venda_tipo constant uuid := gen_random_uuid();   -- receita que vira despesa (muda o tipo, MESMO valor)
+  v_venda_tipo2 constant uuid := gen_random_uuid();  -- receita que vira despesa (muda o tipo, valor DIFERENTE)
+  v_venda_entra constant uuid := gen_random_uuid();  -- lançamento criado DEPOIS do download (entrou)
   v_pg_lanc constant uuid := gen_random_uuid();
+  v_liv jsonb; v_r_rec bigint; v_r_desp bigint; v_r_com bigint; v_r_compg bigint;
+  v_h_rec bigint; v_h_desp bigint; v_h_com bigint; v_h_compg bigint;
   v_loja uuid; v_loja2 uuid; v_ficha uuid;
   v_env jsonb; v_livro jsonb; v_res jsonb; v_p jsonb; v_aj jsonb;
   v_linhas_fonte int; v_soma_fonte bigint;
@@ -97,7 +101,8 @@ BEGIN
     (v_venda_muda,   v_loja, 'income',  10000, 'Corte fim do mês',  '2026-12-31', 'pix',  v_atend, v_comanda, NULL, NULL),
     (v_venda_corr,   v_loja, 'income',   8000, 'Venda a corrigir',  '2026-12-10', 'cash', NULL, NULL, NULL, NULL),
     (v_venda_cancel, v_loja, 'income',   5000, 'Venda a cancelar',  '2026-12-12', 'pix',  NULL, NULL, NULL, NULL),
-    (v_venda_tipo,   v_loja, 'income',   4000, 'Venda que vira despesa', '2026-12-14', 'pix', NULL, NULL, NULL, NULL),
+    (v_venda_tipo,   v_loja, 'income',   4000, 'Venda que vira despesa (mesmo valor)', '2026-12-14', 'pix', NULL, NULL, NULL, NULL),
+    (v_venda_tipo2,  v_loja, 'income',   6000, 'Venda que vira despesa (outro valor)', '2026-12-16', 'pix', NULL, NULL, NULL, NULL),
     (gen_random_uuid(), v_loja, 'income', 7000, 'Venda estável',    '2026-12-05', 'cash', NULL, NULL, NULL, NULL),
     (gen_random_uuid(), v_loja, 'expense', 3000, 'Aluguel',         '2026-12-20', NULL,   NULL, NULL, NULL, NULL),
     (v_pg_lanc,      v_loja, 'expense',  4050, 'Comissão paga',     '2026-12-22', NULL,   NULL, NULL, NULL, NULL);
@@ -158,7 +163,10 @@ BEGIN
   UPDATE public.finance_entries SET entry_date = '2027-01-03' WHERE id = v_venda_muda;   -- sai de dez
   UPDATE public.finance_entries SET amount_cents = 9500 WHERE id = v_venda_corr;          -- corrigido (+1500)
   DELETE FROM public.finance_entries WHERE id = v_venda_cancel;                           -- cancelado (sai)
-  UPDATE public.finance_entries SET kind = 'expense' WHERE id = v_venda_tipo;             -- vira despesa (muda o tipo, mesmo valor)
+  UPDATE public.finance_entries SET kind = 'expense' WHERE id = v_venda_tipo;             -- vira despesa (muda o tipo, MESMO valor 4000)
+  UPDATE public.finance_entries SET kind = 'expense', amount_cents = 6500 WHERE id = v_venda_tipo2; -- vira despesa E muda o valor (6000 -> 6500)
+  INSERT INTO public.finance_entries (id, shop_id, kind, amount_cents, description, entry_date, payment_method)
+    VALUES (v_venda_entra, v_loja, 'income', 2500, 'Venda lançada tarde', '2026-12-18', 'pix');  -- entrou depois do download
   SET LOCAL session_replication_role = origin;
 
   -- ler os ajustes NÃO pode ter efeito colateral: conta os logs e avisos antes e depois
@@ -186,19 +194,75 @@ BEGIN
   SELECT x INTO v_aj FROM jsonb_array_elements(v_p -> 'ajustes') x
    WHERE x ->> 'motivo' = 'corrigido' AND (x ->> 'centavos')::bigint = 1500;
   IF v_aj IS NULL THEN RAISE EXCEPTION '3690: faltou o ajuste "corrigido" (+1500): %', v_p -> 'ajustes'; END IF;
-  -- a receita que virou despesa (income->expense, mesmo valor): detectada pelo TIPO (corrigido, despesa)
-  SELECT x INTO v_aj FROM jsonb_array_elements(v_p -> 'ajustes') x
-   WHERE x ->> 'motivo' = 'corrigido' AND x ->> 'tipo' = 'despesa';
-  IF v_aj IS NULL THEN
-    RAISE EXCEPTION '3690: a receita que virou despesa (mudança de tipo) não foi detectada: %', v_p -> 'ajustes';
+  -- a receita que virou despesa com o MESMO valor (4000): NÃO pode colapsar em centavos=0. Sai da receita
+  -- (saiu, −4000) e entra na despesa (entrou, +4000) — dois movimentos, com valor, nunca R$ 0.
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_p -> 'ajustes') x
+                  WHERE x ->> 'motivo' = 'saiu' AND x ->> 'tipo' = 'receita' AND (x ->> 'centavos')::bigint = -4000) THEN
+    RAISE EXCEPTION '3690: a troca de tipo (valor igual) devia SAIR da receita em −4000: %', v_p -> 'ajustes';
   END IF;
-  -- nenhum outro lançamento estável deve aparecer (só os quatro que mudaram)
-  IF jsonb_array_length(v_p -> 'ajustes') <> 4 THEN
-    RAISE EXCEPTION '3690: dezembro devia ter exatamente 4 ajustes, veio %: %', jsonb_array_length(v_p -> 'ajustes'), v_p -> 'ajustes';
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_p -> 'ajustes') x
+                  WHERE x ->> 'motivo' = 'entrou' AND x ->> 'tipo' = 'despesa' AND (x ->> 'centavos')::bigint = 4000) THEN
+    RAISE EXCEPTION '3690: a troca de tipo (valor igual) devia ENTRAR na despesa em +4000: %', v_p -> 'ajustes';
   END IF;
-  -- totais dos ajustes: receitas = −5000 −10000 +1500 = −13500
-  IF (v_p -> 'totais_ajustes' ->> 'receitas_centavos')::bigint <> -13500 THEN
-    RAISE EXCEPTION '3690: total de receitas dos ajustes errado: %', v_p -> 'totais_ajustes';
+  -- nenhum ajuste pode vir com centavos = 0 (o bug do colapso de tipo)
+  IF EXISTS (SELECT 1 FROM jsonb_array_elements(v_p -> 'ajustes') x WHERE (x ->> 'centavos')::bigint = 0) THEN
+    RAISE EXCEPTION '3690: nenhum ajuste pode ter centavos = 0: %', v_p -> 'ajustes';
+  END IF;
+  -- a receita que virou despesa com valor DIFERENTE (6000 -> 6500): saiu receita −6000, entrou despesa +6500
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_p -> 'ajustes') x
+                  WHERE x ->> 'motivo' = 'saiu' AND x ->> 'tipo' = 'receita' AND (x ->> 'centavos')::bigint = -6000)
+     OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_p -> 'ajustes') x
+                  WHERE x ->> 'motivo' = 'entrou' AND x ->> 'tipo' = 'despesa' AND (x ->> 'centavos')::bigint = 6500) THEN
+    RAISE EXCEPTION '3690: a troca de tipo (valor diferente) devia dar saiu receita −6000 e entrou despesa +6500: %', v_p -> 'ajustes';
+  END IF;
+  -- o lançamento lançado tarde: entrou receita +2500
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_p -> 'ajustes') x
+                  WHERE x ->> 'motivo' = 'entrou' AND x ->> 'tipo' = 'receita' AND (x ->> 'centavos')::bigint = 2500) THEN
+    RAISE EXCEPTION '3690: o lançamento lançado tarde devia ENTRAR na receita em +2500: %', v_p -> 'ajustes';
+  END IF;
+  -- só os que mudaram: 8 ajustes (saiu −5000, saiu −10000, corrigido +1500, [tipo] saiu −4000 + entrou +4000,
+  -- [tipo2] saiu −6000 + entrou +6500, entrou +2500). Os estáveis (receita 7000, aluguel, comissões, comissão paga) não aparecem.
+  IF jsonb_array_length(v_p -> 'ajustes') <> 8 THEN
+    RAISE EXCEPTION '3690: dezembro devia ter exatamente 8 ajustes, veio %: %', jsonb_array_length(v_p -> 'ajustes'), v_p -> 'ajustes';
+  END IF;
+  -- totais por lado: receitas = −5000 −10000 +1500 −4000 −6000 +2500 = −21000; despesas = +4000 +6500 = +10500
+  IF (v_p -> 'totais_ajustes' ->> 'receitas_centavos')::bigint <> -21000 THEN
+    RAISE EXCEPTION '3690: total de receitas dos ajustes errado (esperado −21000): %', v_p -> 'totais_ajustes';
+  END IF;
+  IF (v_p -> 'totais_ajustes' ->> 'despesas_centavos')::bigint <> 10500 THEN
+    RAISE EXCEPTION '3690: total de despesas dos ajustes errado (esperado +10500): %', v_p -> 'totais_ajustes';
+  END IF;
+
+  -- INVARIANTE GERAL: para o período com retrato, totais do retrato + totais dos ajustes = totais do livro de
+  -- HOJE, por lado. É o que garante que o contador, baixando de novo, some certo — inclusive na troca de tipo.
+  v_liv := private.brizu_livro_do_contador(v_loja, '2026-12-01', '2026-12-31');
+  -- lado do livro de hoje (receita; despesa+devolução+contestação; comissão; comissão paga)
+  SELECT
+    coalesce(sum((x ->> 'centavos')::bigint) FILTER (WHERE x ->> 'tipo' = 'receita'), 0),
+    coalesce(sum((x ->> 'centavos')::bigint) FILTER (WHERE x ->> 'tipo' IN ('despesa','devolucao','contestacao')), 0)
+    INTO v_h_rec, v_h_desp FROM jsonb_array_elements(v_liv -> 'lancamentos') x;
+  SELECT coalesce(sum((x ->> 'centavos')::bigint), 0) INTO v_h_com FROM jsonb_array_elements(v_liv -> 'comissoes') x;
+  -- no livro, a comissão paga leva o líquido na chave 'liquido' (o retrato guarda o mesmo em centavos)
+  SELECT coalesce(sum((x ->> 'liquido')::bigint), 0) INTO v_h_compg FROM jsonb_array_elements(v_liv -> 'comissoes_pagas') x;
+  -- lado do retrato do ÚLTIMO download DESTE período (o mesmo que brizu_ajustes usa: DISTINCT ON (de,ate)
+  -- pelo maior numero), não a soma de todos os arquivos da loja — senão o invariante seria frágil com 2+ downloads
+  SELECT
+    coalesce(sum(r.centavos) FILTER (WHERE r.tipo = 'receita'), 0),
+    coalesce(sum(r.centavos) FILTER (WHERE r.tipo IN ('despesa','devolucao','contestacao')), 0),
+    coalesce(sum(r.centavos) FILTER (WHERE r.tipo = 'comissao'), 0),
+    coalesce(sum(r.centavos) FILTER (WHERE r.tipo = 'comissao_paga'), 0)
+    INTO v_r_rec, v_r_desp, v_r_com, v_r_compg
+    FROM private.brizu_retrato_do_contador r
+   WHERE r.arquivo_id = (
+     SELECT a.id FROM private.brizu_arquivos_do_contador a
+      WHERE a.shop_id = v_loja AND a.de = '2026-12-01' AND a.ate = '2026-12-31'
+      ORDER BY a.numero DESC LIMIT 1);
+  IF v_r_rec + (v_p -> 'totais_ajustes' ->> 'receitas_centavos')::bigint <> v_h_rec
+     OR v_r_desp + (v_p -> 'totais_ajustes' ->> 'despesas_centavos')::bigint <> v_h_desp
+     OR v_r_com + (v_p -> 'totais_ajustes' ->> 'comissoes_centavos')::bigint <> v_h_com
+     OR v_r_compg + (v_p -> 'totais_ajustes' ->> 'comissoes_pagas_centavos')::bigint <> v_h_compg THEN
+    RAISE EXCEPTION '3690: invariante quebrado: retrato + ajustes <> livro de hoje. retrato(rec=% desp=% com=% compg=%) ajustes=% livro(rec=% desp=% com=% compg=%)',
+      v_r_rec, v_r_desp, v_r_com, v_r_compg, v_p -> 'totais_ajustes', v_h_rec, v_h_desp, v_h_com, v_h_compg;
   END IF;
 
   -- efeito colateral nenhum ao ler
@@ -240,6 +304,7 @@ DECLARE
   v_dona constant uuid := gen_random_uuid();
   v_venda_dia constant uuid := gen_random_uuid();  -- muda de dia dentro de dezembro
   v_loja uuid; v_res jsonb; v_p jsonb; v_aj jsonb;
+  v_liv jsonb; v_r_rec bigint; v_h_rec bigint;
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (v_dona, 'prova-3690c-' || v_dona || '@teste.invalid', now());
@@ -272,6 +337,30 @@ BEGIN
     RAISE EXCEPTION '3690: devia acusar mudou_de_dia com dia_novo 2026-12-18 contra o último download: %', v_p -> 'ajustes';
   END IF;
 
+  -- INVARIANTE com DOIS downloads do mesmo período: retrato do ÚLTIMO (valor 1) + ajustes = livro de hoje (6000).
+  -- Prova que a comparação usa o último retrato, não a soma dos dois downloads (retrato velho 6000 não entra).
+  v_liv := private.brizu_livro_do_contador(v_loja, '2026-12-01', '2026-12-31');
+  SELECT coalesce(sum((x ->> 'centavos')::bigint) FILTER (WHERE x ->> 'tipo' = 'receita'), 0)
+    INTO v_h_rec FROM jsonb_array_elements(v_liv -> 'lancamentos') x;
+  SELECT coalesce(sum(r.centavos) FILTER (WHERE r.tipo = 'receita'), 0) INTO v_r_rec
+    FROM private.brizu_retrato_do_contador r
+   WHERE r.arquivo_id = (
+     SELECT a.id FROM private.brizu_arquivos_do_contador a
+      WHERE a.shop_id = v_loja AND a.de = '2026-12-01' AND a.ate = '2026-12-31'
+      ORDER BY a.numero DESC LIMIT 1);
+  IF v_r_rec <> 1 THEN
+    RAISE EXCEPTION '3690: o retrato do último download devia ser 1 (não a soma dos dois), veio %', v_r_rec;
+  END IF;
+  -- e nenhum ajuste pode vir de OUTRA loja ou de um download anterior (isolamento por arquivo do período)
+  IF jsonb_array_length(v_p -> 'ajustes') <> 1 THEN
+    RAISE EXCEPTION '3690: dezembro (loja C) devia ter só 1 ajuste (mudou_de_dia), veio %: %',
+      jsonb_array_length(v_p -> 'ajustes'), v_p -> 'ajustes';
+  END IF;
+  IF v_r_rec + (v_p -> 'totais_ajustes' ->> 'receitas_centavos')::bigint <> v_h_rec THEN
+    RAISE EXCEPTION '3690: invariante (2 downloads) quebrado: retrato(%) + ajustes(%) <> livro(%)',
+      v_r_rec, v_p -> 'totais_ajustes' ->> 'receitas_centavos', v_h_rec;
+  END IF;
+
   -- período baixado ANTES do recurso (só audit_logs, sem arquivo/retrato): comparavel=false
   SET LOCAL session_replication_role = replica;
   INSERT INTO public.audit_logs (shop_id, actor_id, action, entity_type, metadata, created_at)
@@ -285,6 +374,120 @@ BEGIN
   END IF;
 
   RAISE NOTICE 'ajustes-de-periodos-enviados (2x, mudou_de_dia, sem retrato) OK';
+END $$;
+
+-- ==================== isolamento: por loja e por arquivo (item 1.294) ====================
+-- Nenhuma loja vê ajuste de outra (valor, contagem, id ou nome); dona de duas lojas só vê a pedida;
+-- com vários downloads do mesmo período compara SÓ com o último; "saiu e voltou igual" não gera ajuste;
+-- loja sem download não aparece; papéis errados são recusados. Confere a RESPOSTA INTEIRA, não só os totais.
+DO $$
+DECLARE
+  v_dona constant uuid := gen_random_uuid();     -- dona de DUAS lojas (A e B)
+  v_donaC constant uuid := gen_random_uuid();    -- dona de OUTRA loja (C), recusada em A
+  v_estranho constant uuid := gen_random_uuid(); -- sem vínculo
+  v_lA uuid; v_lB uuid; v_lC uuid; v_lSem uuid;
+  v_vA constant uuid := gen_random_uuid();       -- receita da loja A: 11000 -> 11500 (+500)
+  v_vB constant uuid := gen_random_uuid();       -- receita da loja B: 22000 -> 22900 (+900)
+  v_volta constant uuid := gen_random_uuid();    -- loja A: sai de dez e volta IGUAL (sem ajuste)
+  v_v3 constant uuid := gen_random_uuid();       -- loja C: três downloads do mesmo período
+  v_res jsonb; v_resB jsonb; v_resC jsonb; v_p jsonb; v_aj jsonb;
+BEGIN
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO auth.users (id, email, email_confirmed_at)
+  SELECT u, 'iso-3690-' || u || '@teste.invalid', now() FROM unnest(ARRAY[v_dona, v_donaC, v_estranho]) u;
+  INSERT INTO public.shops (owner_id, name, slug, ramos, plan_status, trial_ends_at, timezone)
+  VALUES (v_dona, 'Loja A Iso', 'iso-a-' || replace(v_dona::text,'-',''), ARRAY['salao'],'active',now()+interval '7 days','America/Sao_Paulo') RETURNING id INTO v_lA;
+  INSERT INTO public.shops (owner_id, name, slug, ramos, plan_status, trial_ends_at, timezone)
+  VALUES (v_dona, 'Loja B Iso', 'iso-b-' || replace(v_dona::text,'-',''), ARRAY['salao'],'active',now()+interval '7 days','America/Sao_Paulo') RETURNING id INTO v_lB;
+  INSERT INTO public.shops (owner_id, name, slug, ramos, plan_status, trial_ends_at, timezone)
+  VALUES (v_donaC, 'Loja C Iso', 'iso-c-' || replace(v_donaC::text,'-',''), ARRAY['salao'],'active',now()+interval '7 days','America/Sao_Paulo') RETURNING id INTO v_lC;
+  INSERT INTO public.shops (owner_id, name, slug, ramos, plan_status, trial_ends_at, timezone)
+  VALUES (v_dona, 'Loja Sem Download', 'iso-s-' || replace(v_dona::text,'-',''), ARRAY['salao'],'active',now()+interval '7 days','America/Sao_Paulo') RETURNING id INTO v_lSem;
+  INSERT INTO public.clients (shop_id, name, phone, auth_user_id) VALUES (v_lA, 'Cliente A Secreto', '11944444444', NULL);
+  INSERT INTO public.finance_entries (id, shop_id, kind, amount_cents, entry_date, payment_method) VALUES
+    (v_vA,    v_lA, 'income', 11000, '2026-12-05', 'pix'),
+    (v_volta, v_lA, 'income',  3000, '2026-12-07', 'pix'),
+    (v_vB,    v_lB, 'income', 22000, '2026-12-05', 'pix'),
+    (v_v3,    v_lC, 'income',  5000, '2026-12-05', 'pix'),
+    (gen_random_uuid(), v_lSem, 'income', 9000, '2026-12-09', 'pix'); -- loja sem download: nunca exporta
+  SET LOCAL session_replication_role = origin;
+
+  -- A e B baixam o MESMO período (dezembro); C baixa três vezes
+  PERFORM pg_temp.exporta(v_dona, v_lA, '2026-12-01', '2026-12-31');
+  PERFORM pg_temp.exporta(v_dona, v_lB, '2026-12-01', '2026-12-31');
+  PERFORM pg_temp.exporta(v_donaC, v_lC, '2026-12-01', '2026-12-31');  -- 1º (5000)
+  SET LOCAL session_replication_role = replica;
+  UPDATE public.finance_entries SET amount_cents = 5100 WHERE id = v_v3; SET LOCAL session_replication_role = origin;
+  PERFORM pg_temp.exporta(v_donaC, v_lC, '2026-12-01', '2026-12-31');  -- 2º (5100)
+  SET LOCAL session_replication_role = replica;
+  UPDATE public.finance_entries SET amount_cents = 5200 WHERE id = v_v3; SET LOCAL session_replication_role = origin;
+  PERFORM pg_temp.exporta(v_donaC, v_lC, '2026-12-01', '2026-12-31');  -- 3º e ÚLTIMO (5200)
+
+  -- o mundo muda depois dos downloads
+  SET LOCAL session_replication_role = replica;
+  UPDATE public.finance_entries SET amount_cents = 11500 WHERE id = v_vA;  -- A: +500
+  UPDATE public.finance_entries SET amount_cents = 22900 WHERE id = v_vB;  -- B: +900
+  UPDATE public.finance_entries SET amount_cents = 5900  WHERE id = v_v3;  -- C: +700 contra o ÚLTIMO (5200)
+  UPDATE public.finance_entries SET entry_date = '2027-01-10' WHERE id = v_volta;  -- sai de dez
+  UPDATE public.finance_entries SET entry_date = '2026-12-07' WHERE id = v_volta;  -- volta IGUAL (sem ajuste)
+  SET LOCAL session_replication_role = origin;
+
+  -- CASO 1+4: a loja A não vê nada da B nem da C (valor, contagem, id, nome), e a dona de A e B só vê A
+  v_res := pg_temp.ajustes(v_dona, v_lA);
+  IF v_res ? 'erro' THEN RAISE EXCEPTION '3690 iso: a dona devia ver os ajustes de A: %', v_res; END IF;
+  -- ids internos (registro não sai no JSON), slugs e nomes das outras lojas NUNCA podem aparecer
+  IF v_res::text ~ (v_vB::text || '|' || v_v3::text || '|' || v_lB::text || '|' || v_lC::text || '|Loja B|Loja C|iso-b-|iso-c-') THEN
+    RAISE EXCEPTION '3690 iso: a resposta de A vazou id/nome de B ou C: %', left(v_res::text, 500);
+  END IF;
+  IF jsonb_array_length(v_res -> 'periodos') <> 1 THEN
+    RAISE EXCEPTION '3690 iso: A (dona de A e B) devia ter só 1 período, veio %: %', jsonb_array_length(v_res -> 'periodos'), v_res;
+  END IF;
+  v_p := pg_temp.periodo(v_res, '2026-12-01', '2026-12-31');
+  IF v_p IS NULL OR jsonb_array_length(v_p -> 'ajustes') <> 1 THEN
+    RAISE EXCEPTION '3690 iso: A devia ter só 1 ajuste (v_vA +500; v_volta saiu e voltou igual não conta): %', v_p -> 'ajustes';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_p -> 'ajustes') x WHERE x ->> 'motivo' = 'corrigido' AND (x ->> 'centavos')::bigint = 500) THEN
+    RAISE EXCEPTION '3690 iso: A devia ter corrigido +500: %', v_p -> 'ajustes';
+  END IF;
+
+  -- a loja B não vê nada de A nem de C
+  v_resB := pg_temp.ajustes(v_dona, v_lB);
+  IF v_resB::text ~ (v_vA::text || '|' || v_v3::text || '|' || v_lA::text || '|' || v_lC::text || '|Loja A|Loja C|Cliente A Secreto|iso-a-|iso-c-') THEN
+    RAISE EXCEPTION '3690 iso: a resposta de B vazou id/nome de A ou C: %', left(v_resB::text, 500);
+  END IF;
+  v_p := pg_temp.periodo(v_resB, '2026-12-01', '2026-12-31');
+  IF v_p IS NULL OR jsonb_array_length(v_p -> 'ajustes') <> 1
+     OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_p -> 'ajustes') x WHERE (x ->> 'centavos')::bigint = 900) THEN
+    RAISE EXCEPTION '3690 iso: B devia ter só 1 ajuste (+900): %', v_p -> 'ajustes';
+  END IF;
+
+  -- CASO 2: loja C com TRÊS downloads compara só com o ÚLTIMO (5200) -> um ajuste corrigido +700, sem repetir
+  v_resC := pg_temp.ajustes(v_donaC, v_lC);
+  IF v_resC::text ~ (v_vA::text || '|' || v_vB::text || '|' || v_lA::text || '|' || v_lB::text || '|Loja A|Loja B|Cliente A Secreto|iso-a-|iso-b-') THEN
+    RAISE EXCEPTION '3690 iso: a resposta de C vazou id/nome de A ou B: %', left(v_resC::text, 500);
+  END IF;
+  v_p := pg_temp.periodo(v_resC, '2026-12-01', '2026-12-31');
+  IF v_p IS NULL OR jsonb_array_length(v_p -> 'ajustes') <> 1 THEN
+    RAISE EXCEPTION '3690 iso: C (3 downloads) devia ter 1 ajuste só, sem repetir: %', v_p -> 'ajustes';
+  END IF;
+  SELECT x INTO v_aj FROM jsonb_array_elements(v_p -> 'ajustes') x;
+  IF v_aj ->> 'motivo' IS DISTINCT FROM 'corrigido' OR (v_aj ->> 'centavos')::bigint <> 700 THEN
+    RAISE EXCEPTION '3690 iso: C devia comparar com o ÚLTIMO (5200): corrigido +700, veio %', v_aj;
+  END IF;
+
+  -- CASO 3: loja sem nenhum download não aparece
+  IF jsonb_array_length(pg_temp.ajustes(v_dona, v_lSem) -> 'periodos') <> 0 THEN
+    RAISE EXCEPTION '3690 iso: loja sem download não devia ter período nenhum';
+  END IF;
+
+  -- CASO 5: papéis — estranho e dona de OUTRA loja são recusados; sem sessão também
+  IF pg_temp.ajustes(v_estranho, v_lA) ->> 'erro' IS DISTINCT FROM 'forbidden'
+     OR pg_temp.ajustes(v_donaC, v_lA) ->> 'erro' IS DISTINCT FROM 'forbidden'
+     OR pg_temp.ajustes(NULL, v_lA) ->> 'erro' IS DISTINCT FROM 'forbidden' THEN
+    RAISE EXCEPTION '3690 iso: quem não é dona/sócia de A viu os ajustes de A';
+  END IF;
+
+  RAISE NOTICE 'ajustes-de-periodos-enviados (isolamento por loja e por arquivo) OK';
 END $$;
 
 -- ==================== cupom: o arquivo separa o desconto do recebido; o ajuste compara o

@@ -62,6 +62,13 @@
       "arquivo": "src/components/agenda/quick-booking-dialog.tsx"
     }
   },
+  "brizu_ajustes_do_contador": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/exportar-para-o-contador.ts"
+    }
+  },
   "brizu_assistente_equipe": {
     "papeis": ["authenticated"],
     "chamador": {
