@@ -38,9 +38,11 @@ import { telaDoPlano } from "@/lib/infra/app-nativo";
 
 export const Route = createFileRoute("/_authenticated/comecar")({
   ssr: false,
-  // `?nova=1`: quem já tem estabelecimento pede para cadastrar outra unidade (1.231)
-  validateSearch: (busca: Record<string, unknown>): { nova?: 1 } =>
-    String(busca.nova) === "1" ? { nova: 1 } : {},
+  // `nova=1`: quem já tem estabelecimento cadastra outra unidade (1.231); `indicacao`: o código do link (1.234)
+  validateSearch: (busca: Record<string, unknown>): { nova?: 1; indicacao?: string } => ({
+    ...(String(busca.nova) === "1" ? { nova: 1 as const } : {}),
+    ...(typeof busca.indicacao === "string" ? { indicacao: busca.indicacao } : {}),
+  }),
   component: ComecarPage,
 });
 
@@ -68,7 +70,8 @@ async function informarQuemIndicou(shopId: string, codigo: string): Promise<stri
 function ComecarPage() {
   const navigate = useNavigate();
   const { contexts, loading } = useUserContexts();
-  const pediuOutra = Route.useSearch().nova === 1;
+  const busca = Route.useSearch();
+  const pediuOutra = busca.nova === 1;
   // outra unidade é só de quem já é dona: gerência e recepção continuam indo para o painel
   const outraUnidade = pediuOutra && contexts.some((c) => c.kind === "admin" && c.role === "owner");
   const [nome, setNome] = useState("");
@@ -97,9 +100,7 @@ function ComecarPage() {
   const [pendencias, setPendencias] = useState<{ dados: boolean; indicacao: string | null } | null>(
     null,
   );
-  const [indicacaoDoLink] = useState(
-    () => new URLSearchParams(window.location.search).get("indicacao") ?? "",
-  );
+  const [indicacaoDoLink] = useState(busca.indicacao ?? "");
   const [indicacao, setIndicacao] = useState(indicacaoDoLink);
   useEffect(() => {
     if (cnpjError || cepError) setMaisDados(true);
@@ -139,12 +140,16 @@ function ComecarPage() {
 
   async function cadastrarComEmail() {
     setSaindo(true);
+    // a volta leva o que o link trouxe: sem isso a indicação se perdia na troca de conta
+    const volta = new URLSearchParams();
+    if (pediuOutra) volta.set("nova", "1");
+    if (indicacao.trim()) volta.set("indicacao", indicacao.trim());
     try {
       const { error } = await supabase.auth.signOut({ scope: "local" });
       if (error) throw error;
       await navigate({
         to: "/login",
-        search: { cadastro: true, redirect: pediuOutra ? "/comecar?nova=1" : "/comecar" },
+        search: { cadastro: true, redirect: volta.size > 0 ? `/comecar?${volta}` : "/comecar" },
       });
     } catch {
       toast.error("Não foi possível sair desta conta. Tente de novo.");

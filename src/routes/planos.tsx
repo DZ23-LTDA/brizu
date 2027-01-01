@@ -643,6 +643,6 @@ const FAQ_ITEMS = [
   },
   {
     q: "Uso outro sistema. Consigo trazer meus clientes?",
-    a: "Você traz a lista de clientes do Excel ou em CSV pelo painel e vê o que vai entrar antes de confirmar. Quem já está cadastrado não muda, e dá para desfazer a importação por até 30 dias. Serviços e profissionais você cadastra no painel; o histórico de atendimentos do sistema antigo não é importado.",
+    a: "Você traz a lista de clientes do Excel ou em CSV pelo painel e vê o que vai entrar antes de confirmar. Quem já está cadastrado não muda. Dá para desfazer a importação em até 30 dias: saem os clientes que ainda não foram usados nem alterados. Serviços e profissionais você cadastra no painel; o histórico de atendimentos do sistema antigo não é importado.",
   },
 ];

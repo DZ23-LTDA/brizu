@@ -6,9 +6,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const m = vi.hoisted(() => ({
   rpc: vi.fn(),
   resposta: { data: "registrada", error: null } as { data: string | null; error: unknown },
+  busca: {} as Record<string, unknown>,
 }));
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (opcoes: Record<string, unknown>) => ({ options: opcoes }),
+  createFileRoute: () => (opcoes: { validateSearch: (b: Record<string, unknown>) => unknown }) => ({
+    options: opcoes,
+    // pela regra da própria rota: se ela descartar o código do link, o teste falha
+    useSearch: () => opcoes.validateSearch(m.busca),
+  }),
   useNavigate: () => vi.fn(),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
@@ -43,10 +48,10 @@ let destino = "";
 
 function abrir(busca: string) {
   destino = "";
+  m.busca = Object.fromEntries(new URLSearchParams(busca));
   Object.defineProperty(window, "location", {
     configurable: true,
     value: {
-      search: busca,
       get href() {
         return destino;
       },

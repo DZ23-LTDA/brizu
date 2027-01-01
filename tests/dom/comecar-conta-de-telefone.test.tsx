@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   sessao: null as unknown,
   sair: vi.fn(async () => ({ error: null as unknown })),
   navegar: vi.fn(),
+  busca: {} as { nova?: 1; indicacao?: string },
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -15,7 +16,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (opcoes: object) => ({ options: opcoes, useSearch: () => ({}) }),
+  createFileRoute: () => (opcoes: object) => ({ options: opcoes, useSearch: () => mocks.busca }),
   useNavigate: () => mocks.navegar,
 }));
 vi.mock("@tanstack/react-start", async (original) => ({
@@ -43,7 +44,10 @@ const conta = (
   user: { email, email_confirmed_at },
 });
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.busca = {};
+});
 afterEach(cleanup);
 
 describe("criar estabelecimento com conta só de telefone", () => {
@@ -66,14 +70,23 @@ describe("criar estabelecimento com conta só de telefone", () => {
     expect(mocks.sair).not.toHaveBeenCalled();
   });
 
-  it("o botão sai desta conta e leva ao cadastro, guardando a volta", async () => {
+  it.each([
+    ["sem nada no link", {}, "/comecar"],
+    ["com o código de quem indicou", { indicacao: "BCDFGHJK" }, "/comecar?indicacao=BCDFGHJK"],
+    [
+      "outra unidade, com código",
+      { nova: 1 as const, indicacao: "BCDFGHJK" },
+      "/comecar?nova=1&indicacao=BCDFGHJK",
+    ],
+  ])("o botão sai desta conta e a volta leva o link: %s", async (_nome, busca, volta) => {
+    mocks.busca = busca;
     mocks.sessao = conta("wa_5511977770001@dz23.local");
     render(<Pagina />);
     fireEvent.click(await screen.findByRole("button", { name: "Usar outra conta" }));
     await waitFor(() =>
       expect(mocks.navegar).toHaveBeenCalledWith({
         to: "/login",
-        search: { cadastro: true, redirect: "/comecar" },
+        search: { cadastro: true, redirect: volta },
       }),
     );
     expect(mocks.sair).toHaveBeenCalledWith({ scope: "local" });
