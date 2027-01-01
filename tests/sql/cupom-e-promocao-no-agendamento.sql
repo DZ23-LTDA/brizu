@@ -250,5 +250,44 @@ SELECT pg_temp.igual('K: cancelar apagou a redenção de agendamento do ap3',
 SELECT pg_temp.igual('K: FIX5 teve o uso devolvido (volta a 0)',
   (SELECT used_count::text FROM public.coupons WHERE id = pg_temp.id('fix5')), '0');
 
+-- L) a FALTA (no_show) NÃO devolve o cupom: o horário foi reservado e perdido por culpa do cliente, e "desfazer
+-- falta" reabre o atendimento para concluir COM o desconto; devolver na falta deixaria o cupom voltar ao estoque e
+-- o atendimento concluir com desconto. Só o CANCELAMENTO devolve, de forma idempotente (não fica negativo). FIX5
+-- voltou a 0 na seção K; apL é um atendimento de BARBA (sem a promoção do corte, para o cupom valer de fato).
+DO $semente_L$
+DECLARE v_ap uuid := gen_random_uuid();
+BEGIN
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO public.appointments (id, shop_id, professional_id, client_id, service_id, starts_at, ends_at, status, price)
+  VALUES (v_ap, pg_temp.id('loja'), pg_temp.id('p:ana'), pg_temp.id('c'), pg_temp.id('barba'),
+          now() + interval '8 day', now() + interval '8 day' + interval '30 min', 'pending', 100);
+  SET LOCAL session_replication_role = origin;
+  INSERT INTO ids (nome, id) VALUES ('apL', v_ap);
+END $semente_L$;
+SELECT pg_temp.igual('L: resgatar FIX5 no agendamento do apL (barba, sem promoção)',
+  pg_temp.api('cliente', format($q$SELECT ok::text FROM public.brizu_resgatar_cupom_no_agendamento(%L, 'FIX5')$q$, pg_temp.id('apL'))), 'true');
+SELECT pg_temp.igual('L: FIX5 ficou com 1 uso após o resgate',
+  (SELECT used_count::text FROM public.coupons WHERE id = pg_temp.id('fix5')), '1');
+-- falta: NÃO devolve
+UPDATE public.appointments SET status = 'no_show' WHERE id = pg_temp.id('apL');
+SELECT pg_temp.igual('L: a falta NÃO apagou a redenção de agendamento',
+  (SELECT count(*)::text FROM public.coupon_redemptions WHERE appointment_id = pg_temp.id('apL') AND comanda_id IS NULL), '1');
+SELECT pg_temp.igual('L: a falta NÃO devolveu o uso (segue 1)',
+  (SELECT used_count::text FROM public.coupons WHERE id = pg_temp.id('fix5')), '1');
+-- desfazer falta (reabre o atendimento, status volta a ativo): segue com o cupom, pronto para concluir
+UPDATE public.appointments SET status = 'confirmed' WHERE id = pg_temp.id('apL');
+SELECT pg_temp.igual('L: reabrir (desfazer falta) manteve o uso em 1 (concluiria com desconto)',
+  (SELECT used_count::text FROM public.coupons WHERE id = pg_temp.id('fix5')), '1');
+-- cancelar: devolve o uso e apaga a redenção
+UPDATE public.appointments SET status = 'canceled' WHERE id = pg_temp.id('apL');
+SELECT pg_temp.igual('L: cancelar devolveu o uso (0)',
+  (SELECT used_count::text FROM public.coupons WHERE id = pg_temp.id('fix5')), '0');
+SELECT pg_temp.igual('L: cancelar apagou a redenção de agendamento',
+  (SELECT count(*)::text FROM public.coupon_redemptions WHERE appointment_id = pg_temp.id('apL') AND comanda_id IS NULL), '0');
+-- cancelar de novo (idempotente): não vai abaixo de 0
+UPDATE public.appointments SET status = 'canceled', updated_at = now() WHERE id = pg_temp.id('apL');
+SELECT pg_temp.igual('L: cancelar de novo não deixa o uso negativo',
+  (SELECT used_count::text FROM public.coupons WHERE id = pg_temp.id('fix5')), '0');
+
 SELECT 'PROVA 3625/3626 OK' AS resultado;
 ROLLBACK;

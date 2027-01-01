@@ -201,11 +201,13 @@ COMMENT ON FUNCTION public.brizu_resgatar_cupom_no_agendamento(uuid, text) IS
 REVOKE ALL ON FUNCTION public.brizu_resgatar_cupom_no_agendamento(uuid, text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.brizu_resgatar_cupom_no_agendamento(uuid, text) TO authenticated;
 
--- 5b) atendimento cancelado ou no_show libera o cupom resgatado NO AGENDAMENTO (comanda_id IS NULL): devolve o uso
--- e apaga a redenção, para um cupom limitado não ficar queimado por um horário que não aconteceu (senão dava para
--- drenar o limite resgatando e cancelando em sequência). Não mexe no price do atendimento (cancelado não cobra; o
--- price fica como estava, como em qualquer cancelamento). A redenção do FECHAMENTO (comanda_id NOT NULL) não é
--- tocada — o cancelamento da comanda cuida do cupom dela.
+-- 5b) atendimento CANCELADO libera o cupom resgatado NO AGENDAMENTO (comanda_id IS NULL): devolve o uso e apaga a
+-- redenção, para um cupom limitado não ficar queimado por um horário que não aconteceu (senão dava para drenar o
+-- limite resgatando e cancelando em sequência). A FALTA (no_show) NÃO devolve: o horário foi reservado e perdido por
+-- culpa do cliente, e "desfazer falta" (brizu_desfazer_falta) reabre o atendimento para concluir — devolver na falta
+-- deixaria concluir COM desconto e o cupom de volta ao estoque. O cancelamento é terminal (nada reativa um cancelado),
+-- então não há volta a recontar. Não mexe no price (cancelado não cobra; o price fica como estava). A redenção do
+-- FECHAMENTO (comanda_id NOT NULL) não é tocada — o cancelamento da comanda cuida do cupom dela.
 CREATE FUNCTION private.brizu_libera_cupom_do_agendamento() RETURNS trigger
     LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog' AS $$
 BEGIN
@@ -219,12 +221,12 @@ BEGIN
 END;
 $$;
 COMMENT ON FUNCTION private.brizu_libera_cupom_do_agendamento() IS
-  'Gatilho: atendimento cancelado/no_show devolve o uso e apaga a redenção do cupom resgatado no agendamento.';
+  'Gatilho: atendimento CANCELADO devolve o uso e apaga a redenção do cupom resgatado no agendamento (a falta/no_show não devolve).';
 REVOKE ALL ON FUNCTION private.brizu_libera_cupom_do_agendamento() FROM PUBLIC, anon, authenticated, service_role;
 CREATE TRIGGER brizu_libera_cupom_do_agendamento
   AFTER UPDATE OF status ON public.appointments
   FOR EACH ROW
-  WHEN (OLD.status IS DISTINCT FROM NEW.status AND NEW.status IN ('canceled', 'no_show'))
+  WHEN (OLD.status IS DISTINCT FROM NEW.status AND NEW.status = 'canceled')
   EXECUTE FUNCTION private.brizu_libera_cupom_do_agendamento();
 
 -- 6) vale o maior no fechamento (NÃO acumula): o cupom aplica só o EXCEDENTE sobre o desconto já embutido no

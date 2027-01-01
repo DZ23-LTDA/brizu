@@ -1094,7 +1094,10 @@ function ComandaDetail({
             <p className="text-xs text-muted-foreground">
               O desconto do cupom é calculado no servidor ao fechar a comanda. A comissão do serviço
               que veio do agendamento já foi gerada na conclusão e não é reduzida por este cupom;
-              para o desconto entrar na comissão, use o cupom no agendamento.
+              para o desconto entrar na comissão, use o cupom no agendamento. Se o cliente já usou
+              este cupom ao marcar o horário, aquele uso conta: aqui ele vale só sobre o que foi
+              acrescentado além do serviço, e um cupom de uso único pode aparecer como “limite
+              atingido”.
             </p>
           )}
 
