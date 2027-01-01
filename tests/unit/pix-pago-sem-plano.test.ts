@@ -131,6 +131,24 @@ describe("Pix pago sem o plano ativado", () => {
     },
   );
 
+  it("cobrança a conferir sem data de pagamento também ganha o aviso que faltou", async () => {
+    state.charges = [
+      paga({
+        paid_at: null,
+        ativado_em: "2026-12-30T12:01:00Z",
+        ativacao_resultado: "conferir_manual",
+      }),
+      paga({
+        id: "antiga",
+        paid_at: diasAtras(400),
+        ativado_em: diasAtras(400),
+        ativacao_resultado: "conferir_manual",
+      }),
+    ];
+    await reconcilePendingPixCharges();
+    expect(abertos("pix.pago_a_conferir").map((a) => a.metadata)).toEqual([{ cobranca: "paga-a" }]);
+  });
+
   it("fechamento que falhou é refeito na rodada seguinte", async () => {
     state.travaErro = true;
     await reconcilePendingPixCharges();
@@ -242,10 +260,12 @@ describe("Pix pago sem o plano ativado", () => {
     expect(abertos("pix.pago_sem_plano")).toHaveLength(0);
   });
 
-  it("outra execução ativando a mesma loja não é falha nem vira aviso", async () => {
+  it("outra execução com a trava não vira aviso, mas segue pendente até ativar: ela pode ter caído", async () => {
     state.travaOcupada = true;
-    expect(await reconcilePendingPixCharges()).toMatchObject({ semAtivar: 0 });
+    expect(await reconcilePendingPixCharges()).toMatchObject({ semAtivar: 1 });
     expect(state.avisos).toHaveLength(0);
+    state.travaOcupada = false;
+    expect(await reconcilePendingPixCharges()).toMatchObject({ semAtivar: 0 });
   });
 
   it("a busca dos pagos sem ativação que falha também aparece", async () => {

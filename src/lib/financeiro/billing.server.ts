@@ -1045,7 +1045,8 @@ async function conferirAvisosDoPix(limite: number): Promise<void> {
       .select("id, shop_id, ativacao_resultado")
       .eq("status", "paid")
       .in("ativacao_resultado", Object.keys(MOTIVOS_DA_CONFERENCIA))
-      .gte("paid_at", desde)
+      // sem data de pagamento é justamente um dos casos de conferência: entra junto com o período
+      .or(`paid_at.gte.${desde},paid_at.is.null`)
       .order("id")
       .range(de, ate),
   );
@@ -1082,8 +1083,8 @@ async function conferirAvisosDoPix(limite: number): Promise<void> {
 }
 
 /**
- * Nova tentativa dos Pix pagos sem o plano ativado. Devolve quantos seguem assim: os que falharam e os que não foram
- * tentados (fora do lote, ou sem tempo). O tempo é conferido antes de ler.
+ * Nova tentativa dos Pix pagos sem o plano ativado. Devolve quantos seguem assim: os que falharam, os que outra execução
+ * está ativando e os que não foram tentados (fora do lote, ou sem tempo). O tempo é conferido antes de ler.
  */
 async function retomarPixPagos(limite: number): Promise<number> {
   const pagas = (colunas: string, opcoes?: { count: "exact"; head: true }) =>
@@ -1114,8 +1115,8 @@ async function retomarPixPagos(limite: number): Promise<number> {
     try {
       await ativarPixPago(c);
       ativadas++;
-    } catch (e) {
-      if (outraAtivando(e)) ativadas++;
+    } catch {
+      // com a trava de outra execução também: ela pode ter caído no meio, e só a ativação gravada prova que terminou
       logger.error("[quest.billing] ativação de Pix pago ainda pendente", { id: c.id });
     }
   }
@@ -1134,7 +1135,7 @@ async function todasAsPaginas<T>(
     if (data.length < 500) return tudo;
   }
 }
-/** Outra execução está com a trava da loja: é ela que termina, não é falha. */
+/** Outra execução está com a trava da loja: não vira aviso, mas segue pendente até a ativação ficar gravada. */
 const outraAtivando = (e: unknown) =>
   e instanceof Error && e.message === "PIX_ATIVACAO_EM_ANDAMENTO";
 
