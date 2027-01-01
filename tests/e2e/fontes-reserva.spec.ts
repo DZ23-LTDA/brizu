@@ -53,6 +53,10 @@ const TITULO_HERO_PX: Record<number, number> = { 390: 36, 640: 48, 768: 48, 1280
 // páginas cujo h1 tem de usar a escala: se a classe sumir de uma delas, o caso
 // falha em vez de pular a conferência do tamanho
 const ROTAS_COM_TITULO_HERO = new Set(["/", "/planos", "/funcionalidades"]);
+// na home o h1 é só para leitor de tela; o título que se vê, na mesma escala, é o
+// h2 do destaque ativo do carrossel (src/components/marketing/carrossel-da-home.tsx)
+const tituloVisivel = (rota: string) =>
+  rota === "/" ? 'main [data-estado="ativo"] h2' : "main h1";
 /** Diferença de altura (px) até onde um bloco conta como "mesma linha". */
 const TOLERANCIA_PX = 3;
 const ALTURA_DA_TELA = 900;
@@ -134,6 +138,7 @@ for (const largura of [...LARGURAS, VITRINE_EM_COLUNAS_DESDE]) {
     }) => {
       const comMarca = await abrir(browser, rota, largura, false);
       let marca: Awaited<ReturnType<typeof medir>>;
+      let chaveDoTitulo = "";
       let h1Marca: FolgaDoH1 | null = null;
       let h1Reserva: FolgaDoH1 | null = null;
       try {
@@ -150,21 +155,23 @@ for (const largura of [...LARGURAS, VITRINE_EM_COLUNAS_DESDE]) {
         marca = await medir(comMarca);
         // nas páginas cujo h1 usa a escala de títulos, a largura cai no degrau
         // esperado (sem isso, um breakpoint quebrado passaria com o h1 noutro tamanho)
-        const h1 = await comMarca.evaluate(() => {
-          const e = document.querySelector("main h1");
+        const h1 = await comMarca.evaluate((seletor) => {
+          const e = document.querySelector(seletor);
           return e
             ? {
+                chave: `${e.tagName}:${e.textContent!.replace(/\s+/g, " ").trim()}`,
                 hero: e.classList.contains("titulo-hero"),
                 px: parseFloat(getComputedStyle(e).fontSize),
               }
             : null;
-        });
-        expect(h1, `${rota} em ${largura}px: a página não tem h1 no main`).not.toBeNull();
+        }, tituloVisivel(rota));
+        expect(h1, `${rota} em ${largura}px: a página não tem título no main`).not.toBeNull();
+        chaveDoTitulo = h1!.chave;
         if (ROTAS_COM_TITULO_HERO.has(rota))
           expect(h1!.hero, `${rota} em ${largura}px: o h1 deixou a classe titulo-hero`).toBe(true);
         if (h1!.hero)
           expect(h1!.px, `${rota} em ${largura}px: tamanho do h1`).toBe(TITULO_HERO_PX[largura]);
-        h1Marca = await comMarca.evaluate(medirFolgaDoH1);
+        h1Marca = await comMarca.evaluate(medirFolgaDoH1, tituloVisivel(rota));
         await comMarca.waitForFunction(
           () => ![...document.fonts].some((f) => f.status === "loading"),
         );
@@ -182,7 +189,7 @@ for (const largura of [...LARGURAS, VITRINE_EM_COLUNAS_DESDE]) {
       let reserva: Awaited<ReturnType<typeof medir>>;
       try {
         reserva = await medir(semMarca);
-        h1Reserva = await semMarca.evaluate(medirFolgaDoH1);
+        h1Reserva = await semMarca.evaluate(medirFolgaDoH1, tituloVisivel(rota));
         const estados = await faces(semMarca);
         // a Inter e a Sora não chegaram; as reservas vieram do aparelho: a da
         // Arial (Windows, macOS) ou, sem ela, a da Liberation Sans (Linux, CI).
@@ -234,8 +241,8 @@ for (const largura of [...LARGURAS, VITRINE_EM_COLUNAS_DESDE]) {
       // inclusive): é ele que muda de degrau na escala (36, 48 e 60 px), e sem ele
       // a largura não provaria nada
       expect(
-        naTela.some((b) => b.chave.startsWith("H1:")),
-        `${rota} em ${largura}px: o h1 não está na primeira tela medida`,
+        naTela.some((b) => b.chave === chaveDoTitulo),
+        `${rota} em ${largura}px: o título não está na primeira tela medida`,
       ).toBe(true);
       const mudaram = naTela
         .filter(
