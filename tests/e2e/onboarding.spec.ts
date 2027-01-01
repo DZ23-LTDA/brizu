@@ -67,6 +67,13 @@ test.describe("cadastro pelo site", () => {
     await page.getByTestId("comecar-slug").fill(slug);
     await page.getByTestId("comecar-criar").click();
 
+    // as três perguntas: responde uma e segue; o painel abre com o passo dela na frente
+    await page
+      .getByRole("group", { name: "Como você agenda hoje?" })
+      .getByText("Outro sistema", { exact: true })
+      .click({ timeout: 40_000 });
+    await page.getByRole("button", { name: "Continuar", exact: true }).click();
+
     // Criada a empresa, o assistente recebe o dono, e o painel já é dele. Antes da
     // quest243 ele era devolvido para /app, porque nada escrevia em user_roles.
     await expect(page).toHaveURL(/\/configurar/, { timeout: 40_000 });
@@ -76,6 +83,11 @@ test.describe("cadastro pelo site", () => {
       timeout: 30_000,
     });
     await expect(page).toHaveURL(/\/admin/);
+    await expect(
+      page
+        .getByRole("region", { name: "Comece por aqui" })
+        .getByRole("link", { name: /Trazer a lista de clientes/ }),
+    ).toBeVisible({ timeout: 30_000 });
 
     // Criada não é publicada: até aqui a página pública não abre para ninguém.
     const publica = await page.request.get(`/b/${slug}`);

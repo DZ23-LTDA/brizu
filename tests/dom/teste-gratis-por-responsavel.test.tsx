@@ -184,6 +184,10 @@ describe("depois de criar, vale o que o banco decidiu", () => {
     ["situação não lida: vale o aviso da abertura", true, null, { code: "XX000" }, "/planos"],
   ])("%s", async (_caso, jaUsei, data, error, destino) => {
     const local = await criar(jaUsei, { data, error });
+    // com teste, as três perguntas vêm antes do assistente; sem teste, vai direto aos planos
+    if (destino === "/configurar") {
+      fireEvent.click(await screen.findByRole("button", { name: "Pular" }));
+    }
     await waitFor(() => expect(local.href).toBe(destino));
     expect(m.rpc).toHaveBeenCalledWith("brizu_situacao_do_teste_gratis", {
       _shop_id: "loja-nova",

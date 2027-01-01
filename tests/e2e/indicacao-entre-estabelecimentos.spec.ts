@@ -60,6 +60,7 @@ async function chegar(browser: Browser, entrada: string, nome: string, aoCriar?:
   await page.getByTestId("comecar-slug").fill(`indica-${marca}`);
   await aoCriar?.(page);
   await page.getByTestId("comecar-criar").click();
+  await page.getByRole("button", { name: "Pular", exact: true }).click({ timeout: 40_000 });
   await expect(page).toHaveURL(/\/configurar/, { timeout: 40_000 });
   return page;
 }
