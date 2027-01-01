@@ -50,6 +50,9 @@ COMMENT ON COLUMN public.appointments.preco_cheio_cents IS
   'Preço antes do desconto do agendamento (centavos). Nulo = sem desconto; aí price é o próprio preço.';
 COMMENT ON COLUMN public.appointments.desconto_cents IS
   'Desconto de cupom/promoção dado no agendamento (centavos). price = cheio - desconto. Sai só da receita da loja.';
+-- coluna nova de appointments só sai pela API com GRANT próprio (003460); a política de linha decide quem vê, e
+-- gravar direto continua fechado
+GRANT SELECT (preco_cheio_cents, desconto_cents) ON TABLE public.appointments TO authenticated;
 
 -- 2) idempotência do resgate NO AGENDAMENTO por atendimento. Dois resgates do mesmo cupom no mesmo atendimento
 -- não passam. Parcial em comanda_id IS NULL: cobre SÓ a redenção de agendamento — a do FECHAMENTO
