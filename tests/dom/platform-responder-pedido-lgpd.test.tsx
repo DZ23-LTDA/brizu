@@ -22,6 +22,7 @@ vi.mock("@/lib/lgpd/plataforma-atende.functions", () => ({
   abrirPedidoLgpdNaPlataforma: m.abrir,
   responderPedidoLgpdNaPlataforma: m.responder,
 }));
+vi.mock("@/components/platform/avisos-sem-entrega", () => ({ AvisosSemEntrega: () => null }));
 vi.mock("@/components/platform/prazos-de-retencao", () => ({ PrazosDeRetencao: () => null }));
 vi.mock("@/components/platform/falta-apagar-fora", () => ({ FaltaApagarFora: () => null }));
 vi.mock("@/components/platform/apagar-da-newsletter", () => ({ ApagarDaNewsletter: () => null }));

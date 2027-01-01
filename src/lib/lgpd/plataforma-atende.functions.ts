@@ -93,3 +93,107 @@ export const responderPedidoLgpdNaPlataforma = createServerFn({ method: "POST" }
       );
     return situacao;
   });
+
+const campo = z.enum(["nome", "telefone", "email", "aniversario", "outro"]);
+const correcaoAberta = z.object({
+  situacao: z.literal("aberto"),
+  cliente: z.string().nullable(),
+  final_do_telefone: z.string(),
+  /** pedido da página ainda sem conferência: a plataforma confere pelo documento */
+  falta_conferir: z.boolean(),
+  gestao_mudou_depois: z.boolean(),
+  avisada_que_segue_aberto: z.boolean(),
+  campos: z.array(
+    z.object({
+      campo,
+      situacao: z.enum(["pode", "corrigido", "sem_valor", "com_conta", "da_gestao"]),
+      hoje: z.string().nullable(),
+      pedido: z.string().nullable(),
+    }),
+  ),
+});
+export type CorrecaoNaPlataforma = z.infer<typeof correcaoAberta>;
+
+const resultadoDaCorrecao = z.discriminatedUnion("situacao", [
+  z.object({
+    situacao: z.literal("aberto"),
+    contato: z.object({
+      nome: z.string(),
+      whatsapp: z.string().nullable(),
+      telefone: z.string().nullable(),
+    }),
+  }),
+  z.object({ situacao: z.enum(["corrigido", "atendido", "ja_respondido", "gestao_com_acesso"]) }),
+]);
+export type ResultadoDaCorrecao = z.infer<typeof resultadoDaCorrecao>;
+
+export const abrirCorrecaoNaPlataforma = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) => pedido.parse(d))
+  .handler(async ({ data, context }): Promise<CorrecaoNaPlataforma | z.infer<typeof semAcao>> => {
+    await assertSuperAdmin(context);
+    const { data: r, error } = await supabaseAdmin.rpc("lgpd_plataforma_abrir_correcao", {
+      _ator_id: context.userId,
+      _pedido_id: data.pedidoId,
+    });
+    if (error) falhar("abrir correção", error.code);
+    const lido = z.union([correcaoAberta, semAcao]).safeParse(r);
+    if (!lido.success) throw new Error(FALHA_PEDIDO);
+    return lido.data;
+  });
+
+/** Sem `campo`: nada a corrigir agora; a pessoa é avisada de que o pedido segue aberto, e volta o contato do estabelecimento. */
+export const corrigirNaPlataforma = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) =>
+    pedido
+      .extend({
+        campo: campo.optional(),
+        conferencia: z.literal("documento").optional(),
+        justificativa: texto.optional(),
+      })
+      .parse(d),
+  )
+  .handler(async ({ data, context }): Promise<ResultadoDaCorrecao> => {
+    await assertSuperAdmin(context);
+    const { data: r, error } = await supabaseAdmin.rpc("lgpd_plataforma_corrigir", {
+      _ator_id: context.userId,
+      _pedido_id: data.pedidoId,
+      _campo: data.campo,
+      _conferencia: data.conferencia,
+      _justificativa: data.justificativa,
+    });
+    if (error) falhar("corrigir", error.code);
+    const lido = resultadoDaCorrecao.safeParse(r);
+    if (!lido.success) throw new Error(FALHA_PEDIDO);
+    // dentro do horário a mensagem sai agora; fora dele, a rotina manda depois
+    if (lido.data.situacao === "atendido" || lido.data.situacao === "aberto") {
+      const { enviarAvisosDeCorrecao } = await import("@/lib/lgpd/aviso-de-correcao.server");
+      // poucos: quem clicou não espera a fila inteira
+      await enviarAvisosDeCorrecao((fn, args) => supabaseAdmin.rpc(fn as never, args as never), 3);
+    }
+    return lido.data;
+  });
+
+const semEntrega = z.array(
+  z.object({
+    id: z.string(),
+    loja: z.string(),
+    pedido_em: z.string(),
+    aviso: z.enum(["corrigido", "aberto"]),
+  }),
+);
+export type AvisoSemEntrega = z.infer<typeof semEntrega>[number];
+
+export const listarAvisosDeCorrecaoSemEntrega = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<AvisoSemEntrega[]> => {
+    await assertSuperAdmin(context);
+    const { data: r, error } = await supabaseAdmin.rpc("lgpd_avisos_de_correcao_sem_entrega", {
+      _ator_id: context.userId,
+    });
+    if (error) falhar("avisos sem entrega", error.code);
+    const lido = semEntrega.safeParse(r);
+    if (!lido.success) throw new Error(FALHA_PEDIDO);
+    return lido.data;
+  });

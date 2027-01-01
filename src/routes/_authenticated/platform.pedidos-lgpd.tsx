@@ -14,6 +14,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ApagarDaNewsletter } from "@/components/platform/apagar-da-newsletter";
+import { AvisosSemEntrega } from "@/components/platform/avisos-sem-entrega";
+import { CorrigirPelaPlataforma } from "@/components/platform/corrigir-pela-plataforma";
 import { FaltaApagarFora } from "@/components/platform/falta-apagar-fora";
 import { PrazosDeRetencao } from "@/components/platform/prazos-de-retencao";
 import {
@@ -43,6 +45,8 @@ function PlatformPedidosLgpdPage() {
   const [respondendo, setRespondendo] = useState<{ id: string; acao: AcaoDaPlataforma } | null>(
     null,
   );
+  const [corrigindo, setCorrigindo] = useState<string | null>(null);
+  const [versao, setVersao] = useState(0);
 
   const carregar = useCallback(async () => {
     setEstado({ tipo: "carregando" });
@@ -63,6 +67,8 @@ function PlatformPedidosLgpdPage() {
 
   const aoResponder = useCallback(() => {
     setRespondendo(null);
+    setCorrigindo(null);
+    setVersao((v) => v + 1);
     void carregar();
   }, [carregar]);
 
@@ -136,9 +142,8 @@ function PlatformPedidosLgpdPage() {
                         <div className="w-full space-y-2 border-t pt-3">
                           <Badge variant="outline">Sem ninguém para responder</Badge>
                           <p className="text-sm text-muted-foreground">
-                            {p.tipo === "correcao"
-                              ? "Ninguém da gestão deste estabelecimento consegue entrar. Você não vê nem corrige a ficha: só pode recusar, com motivo."
-                              : "Ninguém da gestão deste estabelecimento consegue entrar. Você pode responder no lugar dele."}
+                            Ninguém da gestão deste estabelecimento consegue entrar. Você pode
+                            responder no lugar dele.
                           </p>
                           <div className="flex flex-col gap-2 sm:flex-row">
                             {p.tipo === "exclusao_na_loja" && (
@@ -148,6 +153,15 @@ function PlatformPedidosLgpdPage() {
                                 onClick={() => setRespondendo({ id: p.id, acao: "apagar" })}
                               >
                                 Apagar os dados
+                              </Button>
+                            )}
+                            {p.tipo === "correcao" && (
+                              <Button
+                                type="button"
+                                className="min-h-11 w-full sm:w-auto"
+                                onClick={() => setCorrigindo(p.id)}
+                              >
+                                Ver o que foi pedido
                               </Button>
                             )}
                             <Button
@@ -177,6 +191,14 @@ function PlatformPedidosLgpdPage() {
           onRespondido={aoResponder}
         />
       )}
+      {corrigindo && (
+        <CorrigirPelaPlataforma
+          pedidoId={corrigindo}
+          onFechar={() => setCorrigindo(null)}
+          onRespondido={aoResponder}
+        />
+      )}
+      <AvisosSemEntrega versao={versao} />
       <FaltaApagarFora />
       <PrazosDeRetencao />
       <ApagarDaNewsletter />

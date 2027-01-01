@@ -1667,6 +1667,8 @@ REVOKE EXECUTE ON ROUTINE public.lgpd_abrir_correcao(uuid,uuid) FROM PUBLIC, ano
 GRANT EXECUTE ON ROUTINE public.lgpd_abrir_correcao(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_anonimizar_ficha(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_anonimizar_ficha(uuid,uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_anotar_valores_do_pedido(text,text,jsonb) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_anotar_valores_do_pedido(text,text,jsonb) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_apagar_da_newsletter(uuid,text,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_apagar_da_newsletter(uuid,text,boolean) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_arquivos_a_apagar(integer) FROM PUBLIC, anon, authenticated, service_role;
@@ -1675,8 +1677,12 @@ REVOKE EXECUTE ON ROUTINE public.lgpd_arquivos_apagados(bigint[]) FROM PUBLIC, a
 GRANT EXECUTE ON ROUTINE public.lgpd_arquivos_apagados(bigint[]) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_atender_correcao(uuid,uuid,jsonb,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_atender_correcao(uuid,uuid,jsonb,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_aviso_de_correcao_entregue(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_aviso_de_correcao_entregue(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_aviso_entregue(uuid,uuid,text[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_aviso_entregue(uuid,uuid,text[]) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_avisos_de_correcao_sem_entrega(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_avisos_de_correcao_sem_entrega(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_cancelar_pedido(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_cancelar_pedido(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_definir_prazo_retencao(uuid,text,integer,boolean) FROM PUBLIC, anon, authenticated, service_role;
@@ -1693,10 +1699,14 @@ REVOKE EXECUTE ON ROUTINE public.lgpd_pedir_exclusao_na_loja(uuid,uuid,text) FRO
 GRANT EXECUTE ON ROUTINE public.lgpd_pedir_exclusao_na_loja(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_pedir_pelo_telefone(text,text,text,text[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_pedir_pelo_telefone(text,text,text,text[]) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_plataforma_abrir_correcao(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_plataforma_abrir_correcao(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_plataforma_abrir_pedido(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_plataforma_abrir_pedido(uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_plataforma_atender(uuid,uuid,text,text,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_plataforma_atender(uuid,uuid,text,text,text,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_plataforma_corrigir(uuid,uuid,text,text,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_plataforma_corrigir(uuid,uuid,text,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_prazo_aprovado(text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_prazo_aprovado(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_prazos_retencao(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -1707,6 +1717,8 @@ REVOKE EXECUTE ON ROUTINE public.lgpd_registrar_conferencia(uuid,uuid,text) FROM
 GRANT EXECUTE ON ROUTINE public.lgpd_registrar_conferencia(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_registrar_pedido_no_balcao(uuid,uuid,text,text,text[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_registrar_pedido_no_balcao(uuid,uuid,text,text,text[]) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.lgpd_reservar_aviso_de_correcao() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.lgpd_reservar_aviso_de_correcao() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.lgpd_reservar_aviso_de_prazo() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.lgpd_reservar_aviso_de_prazo() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.liberar_foto_de_perfil(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;

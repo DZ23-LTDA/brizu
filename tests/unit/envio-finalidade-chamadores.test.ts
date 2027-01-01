@@ -102,15 +102,19 @@ describe("finalidade do envio de WhatsApp", () => {
     const quem = FONTES.filter((f) => !DEFINICOES.has(f.caminho) && usaPrimitiva.test(f.texto)).map(
       (f) => f.caminho,
     );
+    // o aviso da correção (20261124003740) vai ao número da própria pessoa que pediu, pela instância da plataforma
     const avisosDaConta = [
       "src/lib/conta/resgate.server.ts",
       "src/lib/conta/saida-do-fator.server.ts",
+      "src/lib/lgpd/aviso-de-correcao.server.ts",
     ];
-    expect(quem.sort()).toEqual([
-      "src/lib/conta/codigo-de-exclusao.server.ts",
-      "src/lib/conta/codigo-do-whatsapp.server.ts",
-      ...avisosDaConta,
-    ]);
+    expect(quem.sort()).toEqual(
+      [
+        "src/lib/conta/codigo-de-exclusao.server.ts",
+        "src/lib/conta/codigo-do-whatsapp.server.ts",
+        ...avisosDaConta,
+      ].sort(),
+    );
     for (const caminho of avisosDaConta) {
       expect(FONTES.find((f) => f.caminho === caminho)!.texto).toContain(
         "pareceInstanciaDeLoja(instancia)",

@@ -3,7 +3,7 @@
  * Mesmas regras do código de entrada (auth-otp.functions.ts), com finalidade, cota, resumo e texto próprios: um não serve
  * no lugar do outro, e ninguém gasta por aqui a cota de login de outra pessoa.
  */
-import { codigoDeExclusao } from "@/lib/atendimento/mensagens-whatsapp";
+import { codigoDeExclusao, codigoDoNumeroNovo } from "@/lib/atendimento/mensagens-whatsapp";
 import { pareceInstanciaDeLoja } from "@/lib/atendimento/nome-de-instancia-de-loja";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { novoCodigo, resumoDoCodigo } from "@/lib/conta/codigo-com-segredo.server";
@@ -36,6 +36,7 @@ export async function enviarCodigo(
   phone: string,
   turnstileToken: string | undefined,
   ip: string,
+  para: "pedido" | "numero_novo" = "pedido",
 ): Promise<Envio> {
   // limite por IP primeiro (barato): o siteverify é uma chamada externa.
   // O limite por TELEFONE só conta depois do captcha — senão um robô sem
@@ -98,7 +99,11 @@ export async function enviarCodigo(
 
   const { sendText } = await import("@/lib/atendimento/evolution.server");
   try {
-    await sendText(instance, phone, codigoDeExclusao(code));
+    await sendText(
+      instance,
+      phone,
+      para === "numero_novo" ? codigoDoNumeroNovo(code) : codigoDeExclusao(code),
+    );
   } catch (e) {
     logger.error("[otp-exclusao] envio falhou", e);
     return { ok: false, motivo: "envio" };

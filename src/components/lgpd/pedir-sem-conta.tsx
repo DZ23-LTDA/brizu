@@ -1,5 +1,12 @@
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type FormEvent,
+  type InputHTMLAttributes,
+} from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 
 import { EscolhaDoPedido } from "@/components/lgpd/o-que-pedir";
@@ -8,7 +15,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { MENSAGEM_TELEFONE_INVALIDO, telefoneNacional } from "@/lib/comum/phone";
-import { PEDIDO_INICIAL, paraEnviar, pedidoCompleto } from "@/lib/lgpd/correcao";
+import {
+  PEDIDO_INICIAL,
+  paraEnviar,
+  pedidoCompleto,
+  type CampoDaCorrecao,
+} from "@/lib/lgpd/correcao";
+import { PRIMEIRO_ANIVERSARIO, aniversarioPossivel, ultimoAniversario } from "@/lib/lgpd/datas";
 import {
   enviarCodigoDeExclusao,
   pedirExclusaoPeloTelefone,
@@ -28,6 +41,7 @@ const ERRO_DO_ENVIO = {
 };
 const ERRO_DO_PEDIDO = {
   codigo: "Código inválido ou vencido. Peça outro.",
+  codigo_novo: "Código do número novo inválido ou vencido. Volte e peça outro.",
   limite: LIMITE,
   falha: FALHA_PEDIDO,
 };
@@ -41,7 +55,9 @@ export function PedirSemConta({ inicial }: { inicial: EstabelecimentoDoPedido | 
   const [pedido, setPedido] = useState(PEDIDO_INICIAL);
   const [fone, setFone] = useState("");
   const [codigo, setCodigo] = useState("");
-  const [etapa, setEtapa] = useState<"dados" | "codigo" | "feito">("dados");
+  const [etapa, setEtapa] = useState<"dados" | "codigo" | "codigo_novo" | "feito">("dados");
+  const [como, setComo] = useState({ nome: "", aniversario: "", telefone: "" });
+  const [codigoNovo, setCodigoNovo] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -51,10 +67,41 @@ export function PedirSemConta({ inicial }: { inicial: EstabelecimentoDoPedido | 
   const [pronto, setPronto] = useState(false);
   useEffect(() => setPronto(true), []);
 
+  const marcado = (c: CampoDaCorrecao) => pedido.tipo === "correcao" && pedido.campos.includes(c);
+  const numeroNovo = marcado("telefone") ? como.telefone.trim() : "";
+
+  async function aoPedirCodigoNovo(e: FormEvent) {
+    e.preventDefault();
+    if (ocupado) return;
+    if (exigeToken && !token) return setErro(ERRO_DO_ENVIO.robo);
+    setOcupado(true);
+    setErro(null);
+    try {
+      const r = await enviar({
+        data: { phone: numeroNovo, turnstileToken: token ?? undefined, para: "numero_novo" },
+      });
+      if (r.ok) {
+        setCodigoNovo("");
+        setEtapa("codigo_novo");
+      } else {
+        setErro(ERRO_DO_ENVIO[r.motivo]);
+        if (r.motivo === "robo") captcha.current?.recarregar();
+      }
+    } catch {
+      setErro(FALHA_NO_ENVIO);
+    } finally {
+      captcha.current?.reset();
+      setOcupado(false);
+    }
+  }
+
   async function aoEnviarCodigo(e: FormEvent) {
     e.preventDefault();
     if (!loja || ocupado) return;
     if (!telefoneNacional(fone)) return setErro(ERRO_DO_ENVIO.telefone);
+    if (numeroNovo && !telefoneNacional(numeroNovo)) return setErro(ERRO_DO_ENVIO.telefone);
+    if (marcado("aniversario") && como.aniversario && !aniversarioPossivel(como.aniversario))
+      return setErro("Confira a data de aniversário.");
     if (exigeToken && !token) return setErro(ERRO_DO_ENVIO.robo);
     setOcupado(true);
     setErro(null);
@@ -82,8 +129,19 @@ export function PedirSemConta({ inicial }: { inicial: EstabelecimentoDoPedido | 
     setOcupado(true);
     setErro(null);
     try {
+      const comoFicar = {
+        ...(marcado("nome") && como.nome.trim() ? { nome: como.nome.trim() } : {}),
+        ...(marcado("aniversario") && como.aniversario ? { aniversario: como.aniversario } : {}),
+        ...(numeroNovo ? { telefone: numeroNovo, codigoDoTelefone: codigoNovo } : {}),
+      };
       const r = await pedir({
-        data: { slug: loja.slug, phone: fone, code: codigo, pedido: paraEnviar(pedido) },
+        data: {
+          slug: loja.slug,
+          phone: fone,
+          code: codigo,
+          pedido: paraEnviar(pedido),
+          ...(Object.keys(comoFicar).length > 0 ? { comoFicar } : {}),
+        },
       });
       if (r.ok) setEtapa("feito");
       else setErro(ERRO_DO_PEDIDO[r.motivo]);
@@ -115,7 +173,11 @@ export function PedirSemConta({ inicial }: { inicial: EstabelecimentoDoPedido | 
 
   if (etapa === "codigo")
     return (
-      <form onSubmit={(e) => void aoConfirmar(e)} className="grid max-w-md gap-4" noValidate>
+      <form
+        onSubmit={(e) => void (numeroNovo ? aoPedirCodigoNovo(e) : aoConfirmar(e))}
+        className="grid max-w-md gap-4"
+        noValidate
+      >
         <div className="grid gap-2">
           <Label htmlFor={`${id}-codigo`}>Código recebido</Label>
           <Input
@@ -128,8 +190,54 @@ export function PedirSemConta({ inicial }: { inicial: EstabelecimentoDoPedido | 
             onChange={(e) => setCodigo(e.target.value.replace(/\D/g, ""))}
           />
         </div>
+        {numeroNovo && (
+          <TurnstileWidget
+            ref={captcha}
+            acao="pedir_exclusao"
+            onToken={setToken}
+            onAtivo={setExigeToken}
+          />
+        )}
         {aviso}
         <Button type="submit" className="min-h-11" disabled={codigo.length !== 6 || ocupado}>
+          {girando}
+          {numeroNovo ? "Continuar" : "Confirmar pedido"}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          className="min-h-11"
+          disabled={ocupado}
+          onClick={() => {
+            setErro(null);
+            setEtapa("dados");
+          }}
+        >
+          Voltar
+        </Button>
+      </form>
+    );
+
+  if (etapa === "codigo_novo")
+    return (
+      <form onSubmit={(e) => void aoConfirmar(e)} className="grid max-w-md gap-4" noValidate>
+        <p role="status" className="text-sm">
+          Enviamos um código para o número novo.
+        </p>
+        <div className="grid gap-2">
+          <Label htmlFor={`${id}-codigo-novo`}>Código recebido no número novo</Label>
+          <Input
+            id={`${id}-codigo-novo`}
+            className="h-11"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={6}
+            value={codigoNovo}
+            onChange={(e) => setCodigoNovo(e.target.value.replace(/\D/g, ""))}
+          />
+        </div>
+        {aviso}
+        <Button type="submit" className="min-h-11" disabled={codigoNovo.length !== 6 || ocupado}>
           {girando}
           Confirmar pedido
         </Button>
@@ -152,6 +260,44 @@ export function PedirSemConta({ inicial }: { inicial: EstabelecimentoDoPedido | 
     <form onSubmit={(e) => void aoEnviarCodigo(e)} className="max-w-md" noValidate>
       <fieldset disabled={!pronto} className="grid min-w-0 gap-4">
         <EscolhaDoPedido pergunta="O que você quer pedir?" valor={pedido} onMudar={setPedido} />
+        {(marcado("nome") || marcado("telefone") || marcado("aniversario") || marcado("email")) && (
+          <div className="grid gap-3">
+            {marcado("nome") && (
+              <CampoNovo
+                rotulo="Nome: como deve ficar?"
+                autoComplete="name"
+                maxLength={120}
+                valor={como.nome}
+                onMudar={(nome) => setComo((v) => ({ ...v, nome }))}
+              />
+            )}
+            {marcado("telefone") && (
+              <CampoNovo
+                rotulo="Telefone: como deve ficar?"
+                type="tel"
+                autoComplete="tel-national"
+                maxLength={20}
+                valor={como.telefone}
+                onMudar={(telefone) => setComo((v) => ({ ...v, telefone }))}
+              />
+            )}
+            {marcado("aniversario") && (
+              <CampoNovo
+                rotulo="Aniversário: como deve ficar?"
+                type="date"
+                min={PRIMEIRO_ANIVERSARIO}
+                max={ultimoAniversario()}
+                valor={como.aniversario}
+                onMudar={(aniversario) => setComo((v) => ({ ...v, aniversario }))}
+              />
+            )}
+            {marcado("email") && (
+              <p className="text-sm text-muted-foreground">
+                Posso retirar o e-mail errado. Para usar outro, crie sua conta com ele.
+              </p>
+            )}
+          </div>
+        )}
         <EscolhaDoEstabelecimento loja={loja} onEscolher={setLoja} />
         <div className="grid gap-2">
           <Label htmlFor={`${id}-fone`}>Celular com DDD</Label>
@@ -182,6 +328,34 @@ export function PedirSemConta({ inicial }: { inicial: EstabelecimentoDoPedido | 
         </Button>
       </fieldset>
     </form>
+  );
+}
+
+function CampoNovo({
+  rotulo,
+  valor,
+  onMudar,
+  ...props
+}: {
+  rotulo: string;
+  valor: string;
+  onMudar: (v: string) => void;
+} & Pick<
+  InputHTMLAttributes<HTMLInputElement>,
+  "type" | "autoComplete" | "maxLength" | "min" | "max"
+>) {
+  const id = useId();
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>{rotulo}</Label>
+      <Input
+        {...props}
+        id={id}
+        className="h-11"
+        value={valor}
+        onChange={(e) => onMudar(e.target.value)}
+      />
+    </div>
   );
 }
 

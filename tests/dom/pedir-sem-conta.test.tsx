@@ -86,6 +86,49 @@ describe("PedirSemConta", () => {
     });
   });
 
+  it("telefone novo é provado por um código próprio antes de o pedido seguir", async () => {
+    render(<PedirSemConta inicial={LOJA} />);
+    fireEvent.click(screen.getByLabelText("Corrigir um dado"));
+    fireEvent.click(screen.getByLabelText("Nome"));
+    fireEvent.click(screen.getByLabelText("Telefone"));
+    fireEvent.change(screen.getByLabelText("Nome: como deve ficar?"), {
+      target: { value: " Ana Lima " },
+    });
+    fireEvent.change(screen.getByLabelText("Telefone: como deve ficar?"), {
+      target: { value: "(11) 96666-0002" },
+    });
+    await pedirCodigo();
+    fireEvent.change(await screen.findByLabelText("Código recebido"), {
+      target: { value: "123456" },
+    });
+    clicar("Continuar");
+    fireEvent.change(await screen.findByLabelText("Código recebido no número novo"), {
+      target: { value: "654321" },
+    });
+    expect(screen.getByText("Enviamos um código para o número novo.")).toBeTruthy();
+    expect(mocks.enviar.mock.calls[1][0].data).toMatchObject({
+      phone: "(11) 96666-0002",
+      para: "numero_novo",
+    });
+    expect(mocks.pedir).not.toHaveBeenCalled();
+    clicar("Confirmar pedido");
+    await screen.findByText(/Número confirmado/);
+    expect(mocks.pedir.mock.calls[0][0].data).toMatchObject({
+      code: "123456",
+      comoFicar: { nome: "Ana Lima", telefone: "(11) 96666-0002", codigoDoTelefone: "654321" },
+    });
+  });
+
+  it("e-mail não pede valor novo: a página diz que só dá para retirar", () => {
+    render(<PedirSemConta inicial={LOJA} />);
+    fireEvent.click(screen.getByLabelText("Corrigir um dado"));
+    fireEvent.click(screen.getByLabelText("E-mail"));
+    expect(
+      screen.getByText("Posso retirar o e-mail errado. Para usar outro, crie sua conta com ele."),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText(/E-mail: como deve ficar/)).toBeNull();
+  });
+
   it("busca: escolhe da lista, sem perfil que ninguém assumiu", async () => {
     mocks.buscar.mockResolvedValue({
       items: [

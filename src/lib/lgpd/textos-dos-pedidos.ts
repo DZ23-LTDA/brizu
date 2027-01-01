@@ -150,3 +150,6 @@ export function outrasPessoasDoPedido(
     );
   return textos;
 }
+
+/** Texto legal aprovado pela dona em 01/01/2027: não mudar sem ela. */
+export const VI_O_DOCUMENTO = "Vi um documento com foto. Não guarde a foto nem o número.";

@@ -63,10 +63,14 @@ export const Route = createFileRoute("/api/public/hooks/lgpd-arquivos")({
         const avisos = await enviarAvisosDePrazo((fn, args) =>
           supabaseAdmin.rpc(fn as never, args as never),
         );
-        logger.info("[lgpd-arquivos] rodada concluída", { ...r, avisos });
+        const { enviarAvisosDeCorrecao } = await import("@/lib/lgpd/aviso-de-correcao.server");
+        const correcoes = await enviarAvisosDeCorrecao((fn, args) =>
+          supabaseAdmin.rpc(fn as never, args as never),
+        );
+        logger.info("[lgpd-arquivos] rodada concluída", { ...r, avisos, correcoes });
         // fila que não se lê ou que não esvaziou é alerta (503), nunca sucesso
-        const ok = r.ficaram === 0 && !r.falhou && !avisos.falhou;
-        return Response.json({ ok, ...r, avisos }, { status: ok ? 200 : 503 });
+        const ok = r.ficaram === 0 && !r.falhou && !avisos.falhou && !correcoes.falhou;
+        return Response.json({ ok, ...r, avisos, correcoes }, { status: ok ? 200 : 503 });
       },
     },
   },

@@ -26,6 +26,7 @@ import {
   GESTAO_VOLTOU,
   SAI_NA_ANONIMIZACAO,
   outrasPessoasDoPedido,
+  VI_O_DOCUMENTO,
 } from "@/lib/lgpd/textos-dos-pedidos";
 
 export type AcaoDaPlataforma = "apagar" | "recusar";
@@ -196,7 +197,7 @@ export function ResponderPedidoLgpd({
                         disabled={enviando}
                         onChange={(e) => setViDocumento(e.target.checked)}
                       />
-                      Vi um documento com foto. Não guarde a foto nem o número.
+                      {VI_O_DOCUMENTO}
                     </label>
                   )}
                 </>

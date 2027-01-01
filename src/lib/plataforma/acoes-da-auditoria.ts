@@ -102,6 +102,18 @@ export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: bool
     rotulo: "Pedido LGPD respondido pela plataforma",
     sensivel: true,
   },
+  "lgpd.pedido.corrigido_pela_plataforma": {
+    rotulo: "Dado corrigido pela plataforma",
+    sensivel: true,
+  },
+  "lgpd.pedido.contato_do_estabelecimento_visto": {
+    rotulo: "Telefone do estabelecimento consultado num pedido LGPD",
+    sensivel: true,
+  },
+  "lgpd.pedido.deixado_aberto": {
+    rotulo: "Pedido de correção deixado aberto pela plataforma",
+    sensivel: false,
+  },
   "lgpd.pedido.anonimizado": { rotulo: "Ficha anonimizada", sensivel: true },
   "ficha.titular_confirmado": { rotulo: "Identidade da conta confirmada", sensivel: true },
   "termos.publicados": { rotulo: "Versão dos termos publicada", sensivel: true },

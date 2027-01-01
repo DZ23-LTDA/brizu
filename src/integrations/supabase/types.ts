@@ -8031,9 +8031,12 @@ export type Database = {
       }
       lgpd_pedidos_titular: {
         Row: {
+          aviso: string | null
+          aviso_situacao: string | null
           campos: string[] | null
           client_id: string | null
           conferencia: string | null
+          corrigidos: string[] | null
           criado_em: string
           id: string
           loja_nome: string
@@ -8048,12 +8051,16 @@ export type Database = {
           status: string
           tipo: string
           user_id: string | null
+          valores: Json | null
         }
         ComputedFields: never
         Insert: {
+          aviso?: string | null
+          aviso_situacao?: string | null
           campos?: string[] | null
           client_id?: string | null
           conferencia?: string | null
+          corrigidos?: string[] | null
           criado_em?: string
           id?: string
           loja_nome: string
@@ -8068,11 +8075,15 @@ export type Database = {
           status?: string
           tipo?: string
           user_id?: string | null
+          valores?: Json | null
         }
         Update: {
+          aviso?: string | null
+          aviso_situacao?: string | null
           campos?: string[] | null
           client_id?: string | null
           conferencia?: string | null
+          corrigidos?: string[] | null
           criado_em?: string
           id?: string
           loja_nome?: string
@@ -8087,6 +8098,7 @@ export type Database = {
           status?: string
           tipo?: string
           user_id?: string | null
+          valores?: Json | null
         }
         Relationships: [
           {
@@ -18765,10 +18777,6 @@ export type Database = {
         Args: { p_email: string; p_professional: string; p_refresh_enc: string }
         Returns: string
       }
-      brizu_dispensar_comece_por_aqui: {
-        Args: { _shop_id: string }
-        Returns: undefined
-      }
       brizu_desfazer_ausencia: { Args: { _ausencia_id: string }; Returns: Json }
       brizu_desfazer_chegada: {
         Args: { _appointment_id: string; _motivo: string }
@@ -18934,6 +18942,10 @@ export type Database = {
       brizu_dias_especiais_publicos: {
         Args: { _shop_id: string }
         Returns: Json
+      }
+      brizu_dispensar_comece_por_aqui: {
+        Args: { _shop_id: string }
+        Returns: undefined
       }
       brizu_dizer_quem_fez: {
         Args: { _item_id: string; _professional_id: string }
@@ -22309,6 +22321,10 @@ export type Database = {
         Args: { _ator_id: string; _pedido_id: string }
         Returns: Json
       }
+      lgpd_anotar_valores_do_pedido: {
+        Args: { _fone: string; _slug: string; _valores: Json }
+        Returns: undefined
+      }
       lgpd_apagar_da_newsletter: {
         Args: { _ator_id: string; _email: string; _so_contar: boolean }
         Returns: number
@@ -22324,9 +22340,17 @@ export type Database = {
         }
         Returns: string
       }
+      lgpd_aviso_de_correcao_entregue: {
+        Args: { _pedido_id: string }
+        Returns: undefined
+      }
       lgpd_aviso_entregue: {
         Args: { _canais: string[]; _id: string; _reserva: string }
         Returns: boolean
+      }
+      lgpd_avisos_de_correcao_sem_entrega: {
+        Args: { _ator_id: string }
+        Returns: Json
       }
       lgpd_cancelar_pedido: {
         Args: { _pedido_id: string; _user_id: string }
@@ -22367,6 +22391,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      lgpd_plataforma_abrir_correcao: {
+        Args: { _ator_id: string; _pedido_id: string }
+        Returns: Json
+      }
       lgpd_plataforma_abrir_pedido: {
         Args: { _ator_id: string; _pedido_id: string }
         Returns: Json
@@ -22381,6 +22409,16 @@ export type Database = {
           _pedido_id: string
         }
         Returns: string
+      }
+      lgpd_plataforma_corrigir: {
+        Args: {
+          _ator_id: string
+          _campo?: string
+          _conferencia?: string
+          _justificativa?: string
+          _pedido_id: string
+        }
+        Returns: Json
       }
       lgpd_prazo_aprovado: { Args: { _categoria: string }; Returns: number }
       lgpd_prazos_retencao: { Args: { _ator_id: string }; Returns: Json }
@@ -22401,6 +22439,17 @@ export type Database = {
           _tipo?: string
         }
         Returns: Json
+      }
+      lgpd_reservar_aviso_de_correcao: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          aviso: string
+          campos: string[]
+          fone: string | null
+          id: string
+          loja: string
+          slug: string
+        }[]
       }
       lgpd_reservar_aviso_de_prazo: {
         Args: Record<PropertyKey, never>

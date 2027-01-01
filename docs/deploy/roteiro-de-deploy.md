@@ -4265,6 +4265,18 @@ campos marcados, e ele fica respondido. Vale também com o plano vencido, sem li
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003567-desfaz-correcao-pelo-pedido.sql`. Ele PARA se já há
   pedido de correção e diz o que fazer.
 
+### 1.219 A plataforma corrige quando falta gestão (migração 003740)
+
+Sem ninguém da gestão com acesso, a plataforma aplica o que a própria pessoa pediu: nome, telefone (número novo provado por código),
+e-mail (só retirar) e aniversário (se não cruzar os 18 anos). Ela vê só o valor de hoje e o pedido daquele campo. O resto fica aberto.
+
+- **Ordem:** depois da 003567 e antes do app. O app antigo continua funcionando.
+- **Depois da migração:** o passo 740 do `pos-voo-migracoes.sql` responde "ok".
+- **Aviso à pessoa:** sai pela instância `OTP_WA_INSTANCE`, na rotina `brizu-lgpd-arquivos`, das 9h às 21h no relógio do
+  estabelecimento. Sem a instância ou com falha, a tela da plataforma mostra "Não foi possível avisar".
+- **ACL do corte:** muda (seis funções novas); o `reconciliar-acl-funcoes.sql` deste commit já as traz.
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003740-desfaz-plataforma-corrige-pelo-pedido.sql`.
+
 ### 1.221 Avisos de prazo dos Pedidos LGPD (migração 003507)
 
 O pedido só aparecia para quem abrisse a tela. Agora a dona, as sócias e a administração recebem e-mail e aviso no aparelho quando ele

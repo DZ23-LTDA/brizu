@@ -74,6 +74,7 @@ describe("rotina dos arquivos da LGPD: só a fila vazia e lida é sucesso", () =
       ficaram: 0,
       falhou: false,
       avisos: { entregues: 0, sem_entrega: 0, falhou: false },
+      correcoes: { enviados: 0, sem_envio: 0, falhou: false },
     });
   });
 

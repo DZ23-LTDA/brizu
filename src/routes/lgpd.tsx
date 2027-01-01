@@ -64,6 +64,8 @@ function LgpdPage() {
       </div>
 
       <section id="pedir" aria-labelledby="pedir-titulo" className="mt-12 scroll-mt-32">
+        {/* o nome que aparece no link do aviso por WhatsApp */}
+        <span id="apagar-meus-dados" className="block scroll-mt-32" />
         <h2 id="pedir-titulo" className="titulo-bloco">
           Pedir para apagar ou corrigir seus dados sem ter conta
         </h2>

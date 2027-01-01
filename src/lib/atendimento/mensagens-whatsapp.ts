@@ -234,6 +234,22 @@ export function codigoDeAcesso(codigo: string): string {
   return `Seu código de acesso do Brizu é ${codigo}. Ele vale por 5 minutos. Não compartilhe com ninguém.`;
 }
 
+/** Código que prova o número novo de quem pede para corrigir o telefone sem ter conta. */
+export function codigoDoNumeroNovo(codigo: string): string {
+  return `Seu código para confirmar o número novo é ${codigo}. Ele vale por 5 minutos. Se não foi você, ignore esta mensagem.`;
+}
+
+/** A plataforma corrigiu o que a pessoa pediu, no lugar do estabelecimento. `dados`: "nome e telefone". */
+export function correcaoFeita(dados: string, loja: string): string {
+  return `Seu pedido foi atendido: o Brizu corrigiu ${dados} no estabelecimento ${loja}.`;
+}
+
+/** Ninguém do estabelecimento consegue responder, e o que falta a plataforma não pode tratar. Texto legal aprovado pela
+ * dona em 01/01/2027: não mudar sem ela. */
+export function correcaoSegueAberta(link: string): string {
+  return `Não há ninguém do estabelecimento para responder agora. Seu pedido de correção continua aberto. Se preferir, você pode pedir para apagar seus dados em ${link}: isso não depende do estabelecimento.`;
+}
+
 /** Código para pedir a exclusão dos dados sem ter conta: diz para que serve a quem o recebe sem ter pedido. */
 export function codigoDeExclusao(codigo: string): string {
   return `Seu código para pedir a exclusão dos seus dados é ${codigo}. Ele vale por 5 minutos. Se não foi você, ignore esta mensagem.`;

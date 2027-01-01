@@ -1,4 +1,5 @@
 /** Pedido de quem não tem conta, pela página /lgpd: a mesma resposta, no mesmo tempo, com ou sem cadastro. */
+import { aniversarioPossivel, ultimoAniversario } from "@/lib/lgpd/datas";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
@@ -130,6 +131,40 @@ describe("confirmar o pedido", () => {
     expect(m.conferidos).toEqual([]);
   });
 
+  it("como deve ficar é anotado depois do pedido; o número novo só com o código dele", async () => {
+    const data = {
+      ...pedido,
+      pedido: { tipo: "correcao" as const, campos: ["nome" as const, "telefone" as const] },
+      comoFicar: { nome: "Ana Lima", telefone: "(11) 96666-0002", codigoDoTelefone: "654321" },
+    };
+    expect((await cronometrar(pedirExclusaoPeloTelefone({ data }))).resposta).toEqual({ ok: true });
+    // o número novo é conferido antes do código do cadastro
+    expect(m.conferidos.map((c) => c.slice(0, 2))).toEqual([
+      ["5511966660002", "654321"],
+      ["5511977770001", "123456"],
+    ]);
+    expect(m.rpcs.at(-1)).toEqual([
+      "lgpd_anotar_valores_do_pedido",
+      {
+        _slug: "salao-da-ana",
+        _fone: "5511977770001",
+        _valores: { nome: "Ana Lima", telefone: "5511966660002" },
+      },
+    ]);
+    m.rpcs = [];
+    m.codigo = { ok: false, motivo: "invalido" };
+    expect((await cronometrar(pedirExclusaoPeloTelefone({ data }))).resposta).toEqual({
+      ok: false,
+      motivo: "codigo_novo",
+    });
+    expect(m.rpcs).toEqual([]);
+    await expect(
+      pedirExclusaoPeloTelefone({
+        data: { ...data, comoFicar: { telefone: "(11) 96666-0002" } } as never,
+      }),
+    ).rejects.toThrow();
+  });
+
   it.each([
     ["limite", "limite"],
     ["vencido", "codigo"],
@@ -172,4 +207,11 @@ describe("enviar o código", () => {
     m.envio = { ok: false, motivo };
     expect(await enviar("11977770001")).toEqual({ ok: false, motivo: esperado });
   });
+});
+
+it("aniversário fora da faixa que o banco aceita é recusado antes de criar o pedido", () => {
+  expect(aniversarioPossivel("1899-12-31")).toBe(false);
+  expect(aniversarioPossivel("1900-01-01")).toBe(true);
+  expect(aniversarioPossivel(ultimoAniversario())).toBe(true);
+  expect(aniversarioPossivel("2999-01-01")).toBe(false);
 });

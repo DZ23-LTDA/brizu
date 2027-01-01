@@ -11,17 +11,36 @@ import { paraEnvioWhatsApp } from "@/lib/comum/phone";
 import { getClientIp } from "@/lib/infra/rate-limit.server";
 import { logger } from "@/lib/infra/logger";
 import { oQueSePede } from "@/lib/lgpd/correcao";
+import { aniversarioPossivel } from "@/lib/lgpd/datas";
 import { FORMATO_DO_SLUG } from "@/lib/loja/slugs-reservados";
 
 const envio = z
-  .object({ phone: z.string().min(8).max(20), turnstileToken: z.string().max(2048).optional() })
+  .object({
+    phone: z.string().min(8).max(20),
+    turnstileToken: z.string().max(2048).optional(),
+    para: z.enum(["pedido", "numero_novo"]).optional(),
+  })
   .strict();
+/** Como a pessoa diz que o dado deve ficar. O número novo vem com o código mandado para ele. */
+const comoFicar = z
+  .object({
+    nome: z.string().trim().min(1).max(120).optional(),
+    aniversario: z.string().date().refine(aniversarioPossivel).optional(),
+    telefone: z.string().min(8).max(20).optional(),
+    codigoDoTelefone: z
+      .string()
+      .regex(/^\d{6}$/)
+      .optional(),
+  })
+  .strict()
+  .refine((v) => Boolean(v.telefone) === Boolean(v.codigoDoTelefone));
 const confirmacao = z
   .object({
     slug: z.string().regex(FORMATO_DO_SLUG),
     phone: z.string().min(8).max(20),
     code: z.string().regex(/^\d{6}$/),
     pedido: oQueSePede,
+    comoFicar: comoFicar.optional(),
   })
   .strict();
 
@@ -32,7 +51,9 @@ const confirmacao = z
 const PASSO_MS = 2000;
 
 type Envio = { ok: true } | { ok: false; motivo: "telefone" | "limite" | "robo" | "falha" };
-type Confirmacao = { ok: true } | { ok: false; motivo: "codigo" | "limite" | "falha" };
+type Confirmacao =
+  | { ok: true }
+  | { ok: false; motivo: "codigo" | "codigo_novo" | "limite" | "falha" };
 
 export const enviarCodigoDeExclusao = createServerFn({ method: "POST" })
   .validator((d: unknown) => envio.parse(d))
@@ -40,7 +61,7 @@ export const enviarCodigoDeExclusao = createServerFn({ method: "POST" })
     const phone = paraEnvioWhatsApp(data.phone);
     if (!phone) return { ok: false, motivo: "telefone" };
     const { enviarCodigo } = await import("@/lib/conta/codigo-de-exclusao.server");
-    const r = await enviarCodigo(phone, data.turnstileToken, getClientIp(getRequest()));
+    const r = await enviarCodigo(phone, data.turnstileToken, getClientIp(getRequest()), data.para);
     if (r.ok) return { ok: true };
     return {
       ok: false,
@@ -54,7 +75,23 @@ export const pedirExclusaoPeloTelefone = createServerFn({ method: "POST" })
     const phone = paraEnvioWhatsApp(data.phone);
     if (!phone) return { ok: false, motivo: "codigo" };
     const { conferirCodigo } = await import("@/lib/conta/codigo-de-exclusao.server");
-    const codigo = await conferirCodigo(phone, data.code, getClientIp(getRequest()));
+    const ip = getClientIp(getRequest());
+    const valores: Record<string, string> = {};
+    if (data.pedido.tipo === "correcao" && data.comoFicar) {
+      const { nome, aniversario, telefone, codigoDoTelefone } = data.comoFicar;
+      if (nome) valores.nome = nome;
+      if (aniversario) valores.aniversario = aniversario;
+      if (telefone && codigoDoTelefone && data.pedido.campos.includes("telefone")) {
+        // o número novo é conferido primeiro: errando ele, o código do cadastro continua valendo
+        const novo = paraEnvioWhatsApp(telefone);
+        if (!novo) return { ok: false, motivo: "codigo_novo" };
+        const prova = await conferirCodigo(novo, codigoDoTelefone, ip);
+        if (!prova.ok)
+          return { ok: false, motivo: prova.motivo === "limite" ? "limite" : "codigo_novo" };
+        valores.telefone = novo;
+      }
+    }
+    const codigo = await conferirCodigo(phone, data.code, ip);
     if (!codigo.ok) return { ok: false, motivo: codigo.motivo === "limite" ? "limite" : "codigo" };
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -67,7 +104,19 @@ export const pedirExclusaoPeloTelefone = createServerFn({ method: "POST" })
     });
     // nunca o número nem o estabelecimento
     if (error) logger.error("[lgpd-pedidos] pedido pela página falhou", { codigo: error.code });
+    let falhouAoAnotar = false;
+    if (!error && Object.keys(valores).length > 0) {
+      const anotado = await supabaseAdmin.rpc("lgpd_anotar_valores_do_pedido", {
+        _slug: data.slug,
+        _fone: phone,
+        _valores: valores,
+      });
+      if (anotado.error) {
+        falhouAoAnotar = true;
+        logger.error("[lgpd-pedidos] valor pedido não anotado", { codigo: anotado.error.code });
+      }
+    }
     const passou = Date.now() - inicio;
     await new Promise((ok) => setTimeout(ok, PASSO_MS - (passou % PASSO_MS)));
-    return error ? { ok: false, motivo: "falha" } : { ok: true };
+    return error || falhouAoAnotar ? { ok: false, motivo: "falha" } : { ok: true };
   });

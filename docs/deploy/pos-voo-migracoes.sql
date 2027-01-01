@@ -4504,3 +4504,33 @@ select case when count(*) = 2 then 'ok: remover o horário especial devolve o fe
         and p.prosrc like '%RETURNING e.fechado_marca, e.fechado_titulo%')
     or (p.oid = to_regprocedure('public.brizu_dias_especiais(uuid,date,date)')
         and p.prosrc like '%''fica_fechado'', coalesce(%');
+
+-- 740) TRAVA: a plataforma corrige pelo pedido (20261124003740, roteiro item 1.219). Dá ERRO se falta uma rotina, se a API as
+--      executa, se o gatilho que apaga o valor pedido está desligado ou se sobrou valor pedido em pedido fechado. "ok" = certo.
+select case
+         when rotinas = 6 and abertas = 0 and internas = 2 and travas = 3 and gatilho and sobra = 0
+           then 'ok: a plataforma só aplica o que a pessoa pediu, e o valor pedido sai no fechamento'
+         else ('BLOQUEADOR correção pela plataforma: rotinas=' || rotinas || ' abertas=' || abertas || ' internas=' || internas
+               || ' travas=' || travas || ' gatilho=' || gatilho || ' sobra=' || sobra)::int::text
+       end as resultado
+  from (
+    select count(f) as rotinas,
+           count(f) filter (where has_function_privilege('anon', f, 'EXECUTE') or has_function_privilege('authenticated', f, 'EXECUTE')
+                               or not has_function_privilege('service_role', f, 'EXECUTE')) as abertas,
+           (select count(*) from unnest(array['private.lgpd_apagar_valores_pedidos()',
+                    'private.lgpd_situacao_do_campo(public.lgpd_pedidos_titular,public.clients,text)']) i
+             where to_regprocedure(i) is not null and not has_function_privilege('anon', to_regprocedure(i), 'EXECUTE')
+               and not has_function_privilege('authenticated', to_regprocedure(i), 'EXECUTE')
+               and not has_function_privilege('service_role', to_regprocedure(i), 'EXECUTE')) as internas,
+           (select count(*) from pg_constraint c
+             where c.conrelid = 'public.lgpd_pedidos_titular'::regclass and c.convalidated
+               and c.conname in ('lgpd_pedidos_titular_valores_check', 'lgpd_pedidos_titular_corrigidos_check',
+                                 'lgpd_pedidos_titular_aviso_check')) as travas,
+           exists (select 1 from pg_trigger t where t.tgname = 'zzz_lgpd_apagar_valores_pedidos' and t.tgenabled = 'O'
+                      and t.tgrelid = 'public.lgpd_pedidos_titular'::regclass) as gatilho,
+           (select count(*) from public.lgpd_pedidos_titular p where p.status <> 'aberto' and to_jsonb(p)->>'valores' is not null) as sobra
+      from (select to_regprocedure(n)::oid as f
+              from unnest(array['public.lgpd_anotar_valores_do_pedido(text,text,jsonb)', 'public.lgpd_plataforma_abrir_correcao(uuid,uuid)',
+                                'public.lgpd_plataforma_corrigir(uuid,uuid,text,text,text)', 'public.lgpd_reservar_aviso_de_correcao()',
+                                'public.lgpd_aviso_de_correcao_entregue(uuid)', 'public.lgpd_avisos_de_correcao_sem_entrega(uuid)']) n) x
+  ) passo740;
