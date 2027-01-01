@@ -204,6 +204,8 @@ BEGIN
   -- a porta que nasce fora da lista é recusada
   FOR porta IN SELECT * FROM (VALUES
       ('/rpc/dz23_close_comanda', 'POST'), ('/rpc/brizu_cancelar_e_devolver', 'POST'), ('/rpc/brizu_salvar_ficha', 'POST'),
+      ('/rpc/brizu_dominios_da_loja', 'POST'), ('/rpc/brizu_dominio_cadastrar', 'POST'), ('/rpc/brizu_dominio_remover', 'POST'),
+      ('/rpc/brizu_resumo_das_unidades', 'POST'), ('/rpc/brizu_salvar_horario_do_profissional', 'POST'), ('/rpc/brizu_salvar_dia_especial', 'POST'),
       ('/rpc/brizu_vender_pacote', 'POST'), ('/rpc/brizu_passar_o_caixa', 'POST'), ('/rpc/brizu_contar_caixa', 'POST'),
       ('/rpc/graphql', 'POST'), ('/rpc/porta_que_ainda_nao_existe', 'POST'), ('/rpc/porta_que_ainda_nao_existe', 'GET'),
       ('/shop_members', 'DELETE'), ('/services', 'DELETE'), ('/shops', 'PATCH'), ('/clients', 'POST'), ('/shop_secrets', 'PATCH'), ('/', 'GET'),
