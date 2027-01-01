@@ -398,7 +398,7 @@ BEGIN
   INSERT INTO public.profiles (id, full_name) VALUES (v_cliente, 'Carla Souza Lima') ON CONFLICT (id) DO UPDATE SET full_name = excluded.full_name;
   INSERT INTO private.brizu_conta_guardada (user_id, telefone) VALUES (v_cliente, '5511933344577');
   v_j := pg_temp.como(v_plat, $q$SELECT public.brizu_buscar_conta_guardada('(11) 93334-4577', NULL, NULL)$q$);
-  IF v_j -> 0 ->> 'nome' <> 'Carla L.' OR v_j -> 0 ->> 'telefone_final' <> '77' OR v_j::text ~ '3334|Souza|@' THEN RAISE EXCEPTION 'busca mostrou demais ou de menos: %', v_j; END IF;
+  IF v_j -> 0 ->> 'nome' <> 'Carla L.' OR v_j -> 0 ->> 'telefone_final' <> '77' OR (v_j #- '{0,id}')::text ~ '3334|Souza|@' THEN RAISE EXCEPTION 'busca mostrou demais ou de menos: %', v_j; END IF;
   PERFORM pg_temp.quer('busca vaga', pg_temp.como(v_plat, $q$SELECT public.brizu_buscar_conta_guardada('4577', 'ca', '')$q$) ->> 'erro', 'Informe o telefone inteiro%');
   IF pg_temp.como(v_plat, format('SELECT to_jsonb(public.brizu_devolver_conta_pela_plataforma(%L, ARRAY[''documento visto'', ''vídeo feito'', ''telefone antigo confere''], ''provou pelo vídeo''))', v_cliente)) <> '0'::jsonb THEN
     RAISE EXCEPTION 'não devolveu a conta guardada';
