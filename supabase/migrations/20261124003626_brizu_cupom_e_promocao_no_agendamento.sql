@@ -122,7 +122,9 @@ BEGIN
   IF NOT (public.is_shop_member(a.shop_id, auth.uid())
           OR EXISTS (SELECT 1 FROM public.clients cl
                       WHERE cl.id = a.client_id AND cl.shop_id = a.shop_id
-                        AND (cl.auth_user_id = auth.uid() OR cl.user_id = auth.uid()))) THEN
+                        AND (cl.auth_user_id = auth.uid() OR cl.user_id = auth.uid())
+                        -- aparelho a confirmar não alcança horário que a própria tela não mostra
+                        AND public.brizu_horario_mostra(a.id))) THEN
     RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
   END IF;
 

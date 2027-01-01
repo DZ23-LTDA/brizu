@@ -36,6 +36,7 @@ INSERT INTO permitida VALUES
   ('service_packages', 'IUD', 'cadastro genérico: catálogo de pacotes, gestão'),
   ('subscription_plans', 'IU', 'cadastro genérico: planos de assinatura, gestão'),
   ('coupons', 'IU', 'cadastro genérico: cupons, gestão; nasce sem uso'),
+  ('shop_promotions', 'IU', 'Promoções: gestão com plano ativo (20261124003625); desativa em vez de apagar'),
   ('cash_register_sessions', 'I', 'Caixa: abrir'),
   ('cash_movements', 'I', 'Caixa: sangria e suprimento'),
   ('comanda_items', 'I', 'Comandas: incluir item'),

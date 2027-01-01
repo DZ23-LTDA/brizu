@@ -62,6 +62,8 @@ CREATE POLICY "managers update promotions" ON public.shop_promotions
 
 GRANT SELECT, INSERT, UPDATE ON TABLE public.shop_promotions TO authenticated;
 GRANT SELECT, INSERT, DELETE, UPDATE ON TABLE public.shop_promotions TO service_role;
+-- tabela nova nasce fechada à sessão de suporte da plataforma (003453)
+SELECT private.brizu_suporte_fechar_tabelas();
 
 -- 2) o desconto aplicável a um serviço numa data, no relógio da loja. Helper privado: só as rotinas de
 -- agendamento e fechamento chamam (ambas SECURITY DEFINER). Devolve o MAIOR desconto entre as promoções que
