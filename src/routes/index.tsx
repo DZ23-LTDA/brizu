@@ -28,6 +28,7 @@ import { AppPromoSection } from "@/components/marketing/app-promo-section";
 import { VitrineSistema } from "@/components/marketing/vitrine-sistema";
 import { BrizuLogo } from "@/components/ui/BrandIdentity";
 import { CarrosselDaHome } from "@/components/marketing/carrossel-da-home";
+import { CalculadoraDeFaltas } from "@/components/marketing/calculadora-de-faltas";
 
 /*
  * Página inicial do Brizu, a partir do protótipo aprovado (projects/brizu-prototipo/
@@ -481,7 +482,7 @@ function ParaNegocios() {
       aria-labelledby="negocios-titulo"
       className="bg-marinho py-16 text-white sm:py-24"
     >
-      <div className="mx-auto grid w-full max-w-6xl items-center gap-10 px-4 lg:grid-cols-2">
+      <div className="mx-auto grid w-full max-w-6xl items-start gap-10 px-4 lg:grid-cols-2">
         <div>
           <h2 id="negocios-titulo" className="titulo-secao revela-titulo">
             Falta sem aviso custa caro. Seu tempo no WhatsApp também.
@@ -526,14 +527,17 @@ function ParaNegocios() {
             ))}
           </ul>
         </div>
-        <img
-          src={`${IMG}/negocios.webp`}
-          width={1000}
-          height={747}
-          alt="Dona de salão sorrindo enquanto confere a agenda do dia no tablet"
-          loading="lazy"
-          className="revela w-full rounded-2xl object-cover"
-        />
+        <div className="space-y-6">
+          <CalculadoraDeFaltas />
+          <img
+            src={`${IMG}/negocios.webp`}
+            width={1000}
+            height={747}
+            alt="Dona de salão sorrindo enquanto confere a agenda do dia no tablet"
+            loading="lazy"
+            className="revela w-full rounded-2xl object-cover"
+          />
+        </div>
       </div>
     </section>
   );

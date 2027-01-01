@@ -32,7 +32,8 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { ROISlider } from "@/components/roi-calculator";
+import { CamposDasFaltas, ContaDasFaltas } from "@/components/marketing/calculadora-de-faltas";
+import { useCalculadoraDeFaltas } from "@/hooks/use-calculadora-de-faltas";
 import { WhatsappHumano } from "@/components/public/whatsapp-humano";
 
 const reais = (centavos: number) =>
@@ -89,15 +90,9 @@ function PaginaDePlanos() {
 
 function PlansPage() {
   const [cycle, setCycle] = useState<BillingCycle>("yearly");
-  const [missingClients, setMissingClients] = useState(15);
-  const [ticketAverage, setTicketAverage] = useState(50);
-
-  // G3: só a conta do que a falta custa (4 semanas no mês), sem fator de
-  // "recuperação" inventado
-  const custoMensalDasFaltas = useMemo(
-    () => missingClients * ticketAverage * 4,
-    [missingClients, ticketAverage],
-  );
+  // G3: só a conta do que a falta custa, a mesma da home, sem fator de "recuperação"
+  const faltas = useCalculadoraDeFaltas({ faltas: "15", preco: "50,00" });
+  const ticketAverage = (faltas.preco ?? 0) / 100;
   // quantos atendimentos que deixam de faltar pagam o plano de 2 a 5
   // profissionais no mês (preço do catálogo, não número fixo no texto)
   const precoMensalPro = STRIPE_CATALOG.pro.prices.monthly.amountCents / 100;
@@ -355,40 +350,20 @@ function PlansPage() {
                     custa para você?
                   </h2>
                   <p className="text-lg text-muted-foreground mb-10 font-medium">
-                    Cada cliente que não aparece é um horário vago que ninguém mais usa. Ajuste os
-                    controles e veja quanto isso pesa no mês.
+                    Cada cliente que não aparece é um horário vago que ninguém mais usa. Troque
+                    pelos seus números e veja quanto isso pesa no mês e no ano.
                   </p>
 
-                  <div className="space-y-10">
-                    <ROISlider
-                      label="Clientes que faltam por semana"
-                      min={0}
-                      max={50}
-                      step={1}
-                      value={missingClients}
-                      onChange={setMissingClients}
-                      unit=""
-                    />
-                    <ROISlider
-                      label="Ticket médio por cliente"
-                      min={20}
-                      max={200}
-                      step={5}
-                      value={ticketAverage}
-                      onChange={setTicketAverage}
-                      unit="R$"
-                    />
-                  </div>
+                  <CamposDasFaltas calc={faltas} />
                 </div>
 
                 <div className="bg-primary rounded-[24px] p-10 text-primary-foreground flex flex-col justify-center text-center lg:text-left relative overflow-hidden">
                   <div className="absolute top-0 right-0 w-32 h-32 bg-gold/10 blur-[60px] rounded-full" />
-                  <span className="text-primary-foreground/80 text-xs font-bold mb-4">
-                    O que as faltas custam por mês
-                  </span>
-                  <div className="text-6xl md:text-7xl font-bold text-primary-foreground mb-6 tracking-tight tabular-nums">
-                    R$ {custoMensalDasFaltas.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}
-                  </div>
+                  <ContaDasFaltas
+                    calc={faltas}
+                    secundario="text-primary-foreground/80"
+                    className="mb-6"
+                  />
                   <p className="text-primary-foreground/80 text-sm font-medium mb-8">
                     O sinal via Pix e o lembrete no WhatsApp, em que o cliente confirma respondendo
                     1, atacam esse prejuízo: quem marca e não aparece não leva o seu horário de
