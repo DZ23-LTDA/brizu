@@ -11,7 +11,7 @@
 -- tabela não é criada e o esquema volta a ser exatamente o de antes.
 -- Tirar a coluna destaque_posicao exige recriar as duas visões e o que depende delas (barber_ e
 -- beauty_marketplace_shops e a política das avaliações públicas): tudo volta nesta mesma transação, com a mesma
--- definição, dono e permissões.
+-- definição, dono e permissões. A beauty_marketplace_shops saiu na 20261124003731: só volta se ainda existia aqui.
 BEGIN;
 SET LOCAL lock_timeout = '10s';
 -- nenhuma compra ou concessão entra entre a cópia do histórico e a saída das tabelas
@@ -19,7 +19,9 @@ LOCK TABLE private.brizu_destaques IN ACCESS EXCLUSIVE MODE;
 
 DROP POLICY "Public can view published shop reviews" ON public.shop_reviews;
 DROP VIEW public.barber_marketplace_shops;
-DROP VIEW public.beauty_marketplace_shops;
+SELECT set_config('brizu.tinha_visao_do_salao',
+  (to_regclass('public.beauty_marketplace_shops') IS NOT NULL)::text, true);
+DROP VIEW IF EXISTS public.beauty_marketplace_shops;
 DROP VIEW public.marketplace_shops;
 DROP VIEW dz23_public_projection.marketplace_shops;
 
@@ -129,6 +131,9 @@ CREATE VIEW public.barber_marketplace_shops WITH (security_invoker='true', secur
    FROM public.marketplace_shops m
   WHERE (business_type = 'barbearia'::text);
 
+DO $visao_do_salao$
+BEGIN
+  IF current_setting('brizu.tinha_visao_do_salao')::boolean THEN
 CREATE VIEW public.beauty_marketplace_shops WITH (security_invoker='true', security_barrier='true') AS
  SELECT id,
     slug,
@@ -159,12 +164,17 @@ CREATE VIEW public.beauty_marketplace_shops WITH (security_invoker='true', secur
     payment_methods
    FROM public.marketplace_shops m
   WHERE (business_type = ANY (ARRAY['salao'::text, 'estetica'::text]));
+    REVOKE ALL ON TABLE public.beauty_marketplace_shops FROM PUBLIC, anon, authenticated, service_role;
+    GRANT ALL ON TABLE public.beauty_marketplace_shops TO service_role;
+  END IF;
+END
+$visao_do_salao$;
 
 -- visão nova nasce com as permissões padrão do esquema: tira todas e devolve só as que havia
 REVOKE ALL ON TABLE dz23_public_projection.marketplace_shops, public.marketplace_shops,
-  public.barber_marketplace_shops, public.beauty_marketplace_shops FROM PUBLIC, anon, authenticated, service_role;
+  public.barber_marketplace_shops FROM PUBLIC, anon, authenticated, service_role;
 GRANT SELECT ON TABLE dz23_public_projection.marketplace_shops, public.marketplace_shops TO anon, authenticated, service_role;
-GRANT ALL ON TABLE public.barber_marketplace_shops, public.beauty_marketplace_shops TO service_role;
+GRANT ALL ON TABLE public.barber_marketplace_shops TO service_role;
 
 CREATE POLICY "Public can view published shop reviews" ON public.shop_reviews FOR SELECT TO authenticated, anon
   USING ((EXISTS ( SELECT 1
