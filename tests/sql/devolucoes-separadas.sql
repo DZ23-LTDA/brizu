@@ -63,9 +63,9 @@ BEGIN
   INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone)
   VALUES (ARRAY['barbearia'], pg_temp.id('dona'), 'Prova Devoluções A', 'prova-devolucoes-a-' || replace(pg_temp.id('dona')::text, '-', ''),
           'active', now() + interval '10 days', 'America/Manaus') RETURNING id INTO v_loja;
-  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at)
+  INSERT INTO public.shops (ramos, owner_id, name, slug, plan_status, trial_ends_at, timezone)
   VALUES (ARRAY['barbearia'], pg_temp.id('dona_b'), 'Prova Devoluções B', 'prova-devolucoes-b-' || replace(pg_temp.id('dona_b')::text, '-', ''),
-          'active', now() + interval '10 days') RETURNING id INTO v_loja_b;
+          'active', now() + interval '10 days', 'America/Manaus') RETURNING id INTO v_loja_b;
   INSERT INTO public.shop_members (shop_id, user_id, role) VALUES
     (v_loja, pg_temp.id('dona'), 'owner'), (v_loja, pg_temp.id('socia'), 'owner'), (v_loja, pg_temp.id('admin'), 'admin'),
     (v_loja, pg_temp.id('gerente'), 'manager'), (v_loja, pg_temp.id('recepcao'), 'reception'),
