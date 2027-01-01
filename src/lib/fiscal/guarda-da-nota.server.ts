@@ -10,9 +10,9 @@ import { enderecoDoMotor } from "@/lib/fiscal/motor-brizu.server";
 import { logger } from "@/lib/infra/logger";
 import { checkRateLimit } from "@/lib/infra/rate-limit.server";
 
-/** O endereço do motor, só quando já dá para agir: motor ligado e confirmação extra existente. */
+/** O endereço do motor, ou null enquanto a plataforma não o liga. A confirmação extra é de cada ação (acaoRecusada). */
 export async function motorAberto(): Promise<string | null> {
-  return (await confirmacaoExtra()) === "indisponivel" ? null : enderecoDoMotor();
+  return enderecoDoMotor();
 }
 
 /**
@@ -36,7 +36,7 @@ export async function acaoRecusada(
 ): Promise<Recusa | null> {
   const sessao = await sessaoRecusada(context.supabase);
   if (sessao) return sessao;
-  const confirmacao = await confirmacaoExtra();
+  const confirmacao = await confirmacaoExtra(context.supabase);
   if (confirmacao !== "confirmada") return confirmacao;
   const dentro = await checkRateLimit(
     `nota:${limite.nome}:${context.userId}`,

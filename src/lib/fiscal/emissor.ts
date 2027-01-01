@@ -51,7 +51,7 @@ export const RECUSAS = {
 export type Recusa = keyof typeof RECUSAS;
 
 export type EmissorNaTela = {
-  /** falso = ainda não dá para cadastrar chave (sem endereço do motor ou sem a confirmação extra) */
+  /** falso = ainda não dá para cadastrar chave (a plataforma não ligou o motor) */
   aberto: boolean;
   podeRemover: boolean;
   temCnpj: boolean;

@@ -4418,9 +4418,9 @@ estar no ambiente de testes do emissor.
 - **Ordem:** migração antes do app: sem ela, a tela Nota fiscal mostra erro ao abrir. O resto do app não muda.
 - **`MOTOR_FISCAL_URL`:** só a plataforma define. Sem ela, a tela diz que a configuração ainda não está disponível e não aceita chave:
   é o estado certo até o motor estar no ar, com cópia de segurança. Exige `https`.
-- **Confirmação extra:** cadastrar, testar, trocar e remover a chave pedem a confirmação da 003415. O app ainda não está ligado
-  a ela (`src/lib/fiscal/confirmacao-extra.server.ts`): recusa tudo isso, mesmo com `MOTOR_FISCAL_URL`, e a tela mostra o mesmo
-  "ainda não está disponível". Ligar é uma entrega à parte.
+- **Confirmação extra:** cadastrar, testar, trocar e remover a chave, e cancelar nota, pedem entrada de até 15 minutos. Quem confere
+  é o banco (003415), pela sessão de quem pede (`src/lib/fiscal/confirmacao-extra.server.ts`); o suporte nunca passa. Por isso a
+  `MOTOR_FISCAL_URL` é agora o que abre a tela: só a defina com a 003415, a 003433 e a 003453 no banco.
 - **Cofre:** usa a mesma chave mestra das outras credenciais (`QUEST_TOKEN_ENCRYPTION_KEY`, no Vault). Trocá-la sem recifrar
   invalida as chaves cadastradas: a tela passa a pedir que a chave seja cadastrada de novo. Vale também para as que estão nas notas
   em aberto (`private.brizu_notas.chave_cifrada`, item 1.299): sem recifrar, só a chave cadastrada e testada de novo, da mesma
@@ -4501,7 +4501,8 @@ confirma, e o XML e o PDF continuam guardados. Depois disso a comanda aceita out
 depende dela: a comanda só avisa que a nota continua valendo.
 
 - **Ordem:** a 003603 antes; depois a 003604; depois o app. O app antigo funciona com o banco novo.
-- **Enquanto a nota não estiver ligada à confirmação extra (003415),** a tela manda cancelar direto no emissor, e o servidor recusa o pedido.
+- **Sem `MOTOR_FISCAL_URL`,** a tela manda cancelar direto no emissor, e o servidor recusa o pedido. Com ela, cancelar pede entrada
+  de até 15 minutos (003415).
 - **Depois da migração:** o passo 222 do `pos-voo-migracoes.sql` responde `ok`. Regere a ACL do corte (Etapa 4): entram cinco
   funções só para `service_role`.
 - **Sem resposta do emissor:** a rotina `brizu-notas-fiscais` pergunta por 24 horas e para. A tela manda conferir no emissor, a dona

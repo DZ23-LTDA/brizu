@@ -232,6 +232,11 @@ BEGIN
     pg_temp.como(s, d, '/clients', 'GET', exportar, agora) = 'erro P0001 LOGIN_RECENTE_NECESSARIO');
   PERFORM pg_temp.confere('a dona, com login de agora, exporta',
     pg_temp.como(ds, d, '/rpc/brizu_exportar_clientes', 'POST', exportar, agora) = '1');
+  -- a confirmação extra da nota fiscal, das chaves e dos convites: o mesmo login de agora vale para a dona, não para o suporte
+  PERFORM pg_temp.confere('ATAQUE: confirmação extra com o login do suporte',
+    pg_temp.como(s, d, '/clients', 'GET', 'SELECT public.brizu_confirmacao_recente()', agora) = 'false');
+  PERFORM pg_temp.confere('a dona, com login de agora, confirma',
+    pg_temp.como(ds, d, '/rpc/brizu_confirmacao_recente', 'POST', 'SELECT public.brizu_confirmacao_recente()', agora) = 'true');
   PERFORM pg_temp.confere('configuração passa', pg_temp.como(s, d, '/services', 'PATCH', 'SELECT 1') = '1');
 END $$;
 

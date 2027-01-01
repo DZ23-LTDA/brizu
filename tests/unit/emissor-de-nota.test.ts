@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  */
 const m = vi.hoisted(() => ({
   rpc: vi.fn(),
-  confirmacao: "confirmada" as "confirmada" | "entrar_de_novo" | "indisponivel",
+  /** o que o banco responde a brizu_confirmacao_recente */
+  confirmacao: { data: true, error: null } as { data: unknown; error: { code: string } | null },
+  perguntas: [] as string[],
   limite: true,
   sessao: { data: "viva", error: null } as { data: string | null; error: { code: string } | null },
   email: vi.fn(),
@@ -54,9 +56,6 @@ vi.mock("@/integrations/supabase/client.server", () => ({
     },
   },
 }));
-vi.mock("@/lib/fiscal/confirmacao-extra.server", () => ({
-  confirmacaoExtra: async () => m.confirmacao,
-}));
 vi.mock("@/lib/infra/rate-limit.server", () => ({
   checkRateLimit: async () => ({ allowed: m.limite, count: 1, retryAfter: 0 }),
 }));
@@ -88,10 +87,16 @@ const CADASTRO = {
 };
 /** a sessão da pessoa só serve para o banco dizer de quem ela é (20261124003453) */
 const daPessoa = {
-  rpc: async (nome: string) =>
-    nome === "brizu_estado_da_sessao" ? m.sessao : { data: null, error: { code: "PGRST202" } },
+  rpc: async (nome: string) => {
+    m.perguntas.push(nome);
+    if (nome === "brizu_estado_da_sessao") return m.sessao;
+    if (nome === "brizu_confirmacao_recente") return m.confirmacao;
+    return { data: null, error: { code: "PGRST202" } };
+  },
 };
 const SUPORTE = { data: "suporte", error: null };
+const NAO_CONFIRMOU = { data: false, error: null };
+const SEM_RESPOSTA = { data: null, error: { code: "PGRST202" } };
 
 const chamar = <T>(fn: T, data: unknown) =>
   (fn as unknown as (a: unknown) => Promise<Record<string, unknown>>)({
@@ -122,7 +127,8 @@ const motorCerto = (cadastros: unknown = [CADASTRO]) =>
   });
 
 beforeEach(() => {
-  m.confirmacao = "confirmada";
+  m.confirmacao = { data: true, error: null };
+  m.perguntas = [];
   m.limite = true;
   m.sessao = { data: "viva", error: null };
   m.registro = [];
@@ -287,10 +293,18 @@ describe("quem não passa não chega ao banco nem ao emissor", () => {
     "%s: sem a confirmação extra, recusa em vez de deixar passar",
     async (_n, agir) => {
       motorCerto();
-      m.confirmacao = "indisponivel";
-      expect(await agir()).toEqual({ ok: false, porque: "indisponivel" });
-      m.confirmacao = "entrar_de_novo";
-      expect(await agir()).toEqual({ ok: false, porque: "entrar_de_novo" });
+      for (const [confirmacao, porque] of [
+        // nunca confirmou, ou entrou há mais de 15 minutos: o banco responde o mesmo "não"
+        [{ data: false, error: null }, "entrar_de_novo"],
+        [{ data: null, error: null }, "entrar_de_novo"],
+        // só o "sim" de verdade vale
+        [{ data: "true", error: null }, "entrar_de_novo"],
+        [{ data: null, error: { code: "PGRST202" } }, "indisponivel"],
+        [{ data: true, error: { code: "57014" } }, "indisponivel"],
+      ] as const) {
+        m.confirmacao = confirmacao;
+        expect(await agir()).toEqual({ ok: false, porque });
+      }
       expect(m.rpc).not.toHaveBeenCalled();
       expect(pedidos).toEqual([]);
     },
@@ -302,11 +316,24 @@ describe("quem não passa não chega ao banco nem ao emissor", () => {
     expect(m.rpc).not.toHaveBeenCalled();
   });
 
-  it("hoje, a nota ainda não está ligada à confirmação extra: tudo fechado", async () => {
-    const real = await vi.importActual<typeof import("@/lib/fiscal/confirmacao-extra.server")>(
-      "@/lib/fiscal/confirmacao-extra.server",
-    );
-    expect(await real.confirmacaoExtra()).toBe("indisponivel");
+  it.each(acoes)("%s: o suporte não passa nem com a entrada de agora", async (_n, agir) => {
+    m.sessao = SUPORTE;
+    m.confirmacao = { data: true, error: null };
+    expect(await agir()).toEqual({ ok: false, porque: "suporte" });
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it("abrir a tela não pede a confirmação: ela é de cada ação", async () => {
+    m.confirmacao = NAO_CONFIRMOU;
+    m.rpc.mockResolvedValue({
+      data: { pode_remover: true, tem_cnpj: true, emissor: null, historico: [], servicos: [] },
+      error: null,
+    });
+    expect(await chamar(f.verEmissorDeNota, { shopId: LOJA })).toMatchObject({
+      ok: true,
+      emissor: { aberto: true },
+    });
+    expect(m.perguntas).toEqual(["brizu_estado_da_sessao"]);
   });
 
   it("motor desligado: não guarda chave", async () => {
@@ -438,7 +465,7 @@ describe("ver e serviços", () => {
     servicos: [],
   };
 
-  it("fechado sem a confirmação extra ou sem o motor; a situação acompanha o banco", async () => {
+  it("fechado só sem o motor; a situação acompanha o banco", async () => {
     const ver = async (emissor: unknown = LIDO.emissor) => {
       m.rpc.mockResolvedValue({ data: { ...LIDO, emissor }, error: null });
       const r = await chamar(f.verEmissorDeNota, { shopId: LOJA });
@@ -452,9 +479,6 @@ describe("ver e serviços", () => {
     );
     expect((await ver({ ...LIDO.emissor, testada_em: null })).chave?.situacao).toBe("sem_teste");
     expect((await ver(null)).chave).toBeNull();
-    m.confirmacao = "indisponivel";
-    expect((await ver()).aberto).toBe(false);
-    m.confirmacao = "confirmada";
     vi.stubEnv("MOTOR_FISCAL_URL", "");
     expect((await ver()).aberto).toBe(false);
   });
@@ -478,7 +502,7 @@ describe("ver e serviços", () => {
   });
 
   it("serviço: grava sem a confirmação extra, mas nunca pelo suporte", async () => {
-    m.confirmacao = "indisponivel";
+    m.confirmacao = NAO_CONFIRMOU;
     const dados = { shopId: LOJA, servicoId: SERVICO, texto: "Beleza", codigo: "060101" };
     m.sessao = SUPORTE;
     expect(await chamar(f.gravarServicoNaNota, dados)).toEqual({ ok: false, porque: "suporte" });
@@ -531,8 +555,8 @@ describe("cancelar a nota: o que barra antes do banco", () => {
       () => void (m.sessao = { data: null, error: { code: "x" } }),
       "indisponivel",
     ],
-    ["sem a confirmação extra", () => void (m.confirmacao = "entrar_de_novo"), "entrar_de_novo"],
-    ["confirmação ainda não existe", () => void (m.confirmacao = "indisponivel"), "indisponivel"],
+    ["sem a confirmação extra", () => void (m.confirmacao = NAO_CONFIRMOU), "entrar_de_novo"],
+    ["confirmação sem resposta", () => void (m.confirmacao = SEM_RESPOSTA), "indisponivel"],
     ["limite", () => void (m.limite = false), "muitas_tentativas"],
     ["motor desligado", () => void vi.stubEnv("MOTOR_FISCAL_URL", ""), "indisponivel"],
   ])("%s: nada chega ao banco", async (_, preparar, porque) => {
@@ -573,7 +597,7 @@ describe("as respostas sobre nota fiscal", () => {
   const DADOS = { shopId: LOJA, situacao: null, parceiro: false };
 
   it("grava sem a confirmação extra, com a conta de quem respondeu; o suporte não vê nem responde", async () => {
-    m.confirmacao = "indisponivel";
+    m.confirmacao = NAO_CONFIRMOU;
     m.rpc.mockResolvedValue({ data: true, error: null });
     expect(await chamar(f.responderSobreNota, DADOS)).toEqual({ ok: true });
     expect(m.rpc).toHaveBeenCalledExactlyOnceWith("brizu_nota_resposta_gravar", {
