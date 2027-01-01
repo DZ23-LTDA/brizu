@@ -34,7 +34,7 @@ export type ResgateDeCupom = {
 };
 
 const MENSAGENS: Record<string, string> = {
-  nao_encontrado: "Cupom não encontrado nesta loja.",
+  nao_encontrado: "Cupom não encontrado neste estabelecimento.",
   inativo: "Este cupom está desativado.",
   expirado: "Este cupom já venceu.",
   limite_atingido: "Este cupom atingiu o limite de usos.",

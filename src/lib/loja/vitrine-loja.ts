@@ -387,7 +387,7 @@ export function lerVitrine(valor: unknown): VitrineDaLoja {
   return { recompensas, planos, pacotes, promocoes };
 }
 
-/** "15% de desconto" ou "R$ 5,00 de desconto". */
+/** O desconto por extenso, em percentual ou em reais. */
 export function descontoDaPromocao(p: PromocaoPublica): string {
   const quanto = p.tipo === "percent" ? `${p.valor}%` : formatarReais(Math.round(p.valor * 100));
   return `${quanto} de desconto`;

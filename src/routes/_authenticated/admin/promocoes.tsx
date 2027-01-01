@@ -80,7 +80,7 @@ function PromocoesPage() {
       <TabsContent value="promocoes" className="mt-6">
         <SimpleCrud
           title="Promoções de desconto"
-          description="Desconto em serviços e dias escolhidos, numa janela de datas. O desconto sai só da receita da loja e vale o maior entre promoção e cupom."
+          description="Desconto nos serviços, dias e datas que você escolher. Promoção e cupom não se somam: vale o maior. A comissão é calculada sobre o valor com desconto."
           table="shop_promotions"
           // ninguém apaga pela sessão (RLS espelha coupons): desative em vez de apagar
           allowDelete={false}
@@ -90,7 +90,7 @@ function PromocoesPage() {
               label: "Nome da promoção",
               type: "text",
               required: true,
-              placeholder: "Segunda do corte",
+              placeholder: "Segunda com desconto",
             },
             {
               name: "kind",
