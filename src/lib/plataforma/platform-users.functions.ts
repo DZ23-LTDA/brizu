@@ -39,22 +39,38 @@ export const platformListUsers = createServerFn({ method: "POST" })
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    // Lista todos os usuários do auth (paginado, max 1000 por página da API)
-    const perPage = data.pageSize;
-    const page = data.page;
-    const { data: auth, error: authErr } = await supabaseAdmin.auth.admin.listUsers({
-      page,
-      perPage,
-    });
-    if (authErr) throw new Error(authErr.message);
+    // busca, função, página e total saem do banco: filtrar a página lida escondia o resto
+    const achadas = lido(
+      await supabaseAdmin.rpc("brizu_usuarios_da_plataforma", {
+        _busca: data.search?.trim() || undefined,
+        _papel: data.role,
+        _limite: data.pageSize,
+        _deslocamento: (data.page - 1) * data.pageSize,
+      }),
+      "as contas",
+    );
 
-    const ids = auth.users.map((u) => u.id);
+    const ids = achadas.map((u) => u.id);
     if (ids.length === 0) {
-      return { users: [] as PlatformUserRow[], total: auth.users.length };
+      // página além da última (contas saíram desde a contagem): o total vem da primeira
+      const total =
+        data.page > 1
+          ? Number(
+              lido(
+                await supabaseAdmin.rpc("brizu_usuarios_da_plataforma", {
+                  _busca: data.search?.trim() || undefined,
+                  _papel: data.role,
+                  _limite: 1,
+                  _deslocamento: 0,
+                }),
+                "as contas",
+              )[0]?.total ?? 0,
+            )
+          : 0;
+      return { users: [] as PlatformUserRow[], total };
     }
 
-    const [profilesRes, rolesRes, shopsRes] = await Promise.all([
-      supabaseAdmin.from("profiles").select("id, full_name, phone, avatar_url").in("id", ids),
+    const [rolesRes, shopsRes] = await Promise.all([
       supabaseAdmin.from("user_roles").select("user_id, role").in("user_id", ids),
       supabaseAdmin
         .from("shops")
@@ -64,17 +80,6 @@ export const platformListUsers = createServerFn({ method: "POST" })
 
     const acessoDe = await ultimoAcesso(supabaseAdmin);
 
-    const profByid = new Map(
-      lido(profilesRes, "os perfis").map((p) => [
-        p.id,
-        p as {
-          id: string;
-          full_name: string | null;
-          phone: string | null;
-          avatar_url: string | null;
-        },
-      ]),
-    );
     const rolesByUser = new Map<string, string[]>();
     for (const r of lido(rolesRes, "as funções") as Array<{ user_id: string; role: string }>) {
       const arr = rolesByUser.get(r.user_id) ?? [];
@@ -97,37 +102,20 @@ export const platformListUsers = createServerFn({ method: "POST" })
       shopsByOwner.set(s.owner_id, arr);
     }
 
-    let users: PlatformUserRow[] = auth.users.map((u) => {
-      const prof = profByid.get(u.id);
-      return {
-        id: u.id,
-        email: u.email ?? null,
-        full_name: prof?.full_name ?? (u.user_metadata?.full_name as string | undefined) ?? null,
-        phone: prof?.phone ?? null,
-        avatar_url: prof?.avatar_url ?? null,
-        roles: rolesByUser.get(u.id) ?? [],
-        shops: shopsByOwner.get(u.id) ?? [],
-        last_sign_in_at: acessoDe(u),
-        created_at: u.created_at ?? null,
-        banned_until: (u as unknown as { banned_until?: string }).banned_until ?? null,
-      };
-    });
+    const users: PlatformUserRow[] = achadas.map((u) => ({
+      id: u.id,
+      email: u.email,
+      full_name: u.full_name,
+      phone: u.phone,
+      avatar_url: u.avatar_url,
+      roles: rolesByUser.get(u.id) ?? [],
+      shops: shopsByOwner.get(u.id) ?? [],
+      last_sign_in_at: acessoDe({ id: u.id, last_sign_in_at: u.last_sign_in_at ?? undefined }),
+      created_at: u.created_at,
+      banned_until: u.banned_until,
+    }));
 
-    // Filtros server-side em memória (página atual)
-    if (data.search) {
-      const q = data.search.toLowerCase();
-      users = users.filter(
-        (u) =>
-          (u.email?.toLowerCase().includes(q) ?? false) ||
-          (u.full_name?.toLowerCase().includes(q) ?? false) ||
-          (u.phone?.toLowerCase().includes(q) ?? false),
-      );
-    }
-    if (data.role) {
-      users = users.filter((u) => u.roles.includes(data.role!));
-    }
-
-    return { users, total: users.length };
+    return { users, total: Number(achadas[0].total) };
   });
 
 /* ---------------- Reset Password ---------------- */

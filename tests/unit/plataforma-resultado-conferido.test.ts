@@ -285,6 +285,7 @@ describe("leitura que falha nunca vira vazio ou zero", () => {
     brizu_uso_das_licencas: () => [],
     brizu_acessos_sem_o_suporte: () => [],
     brizu_plataforma_numeros_das_lojas: () => [],
+    brizu_usuarios_da_plataforma: () => [{ id: ALVO, email: "a@teste.invalid", total: 1 }],
   };
   const CASOS: Array<[string, unknown, string[], Linha]> = [
     ["Sofia", ops.platformSofiaOverview, ["shops", "sofia_threads", "sofia_actions"], {}],
@@ -299,7 +300,7 @@ describe("leitura que falha nunca vira vazio ou zero", () => {
     ["sucesso do cliente", centers.platformCustomerSuccess, ["shops", "appointments"], {}],
     ["licenças", centers.platformLicenseUsage, ["plan_entitlements"], {}],
     ["auditoria", users.platformListAudit, ["platform_audit_log"], {}],
-    ["usuários", users.platformListUsers, ["profiles", "user_roles", "shops"], {}],
+    ["usuários", users.platformListUsers, ["user_roles", "shops"], {}],
   ];
 
   it.each(CASOS)("%s", async (_nome, fn, tabelas, data) => {
@@ -314,10 +315,13 @@ describe("leitura que falha nunca vira vazio ou zero", () => {
 
   it("último acesso: vale o da pessoa, não a entrada do suporte (item 1.165)", async () => {
     const doSuporte = "2026-12-20T10:00:00Z";
-    paginas = [[{ id: ALVO, email: "a@teste.invalid", last_sign_in_at: doSuporte }]];
+    const contas = () => [
+      { id: ALVO, email: "a@teste.invalid", last_sign_in_at: doSuporte, total: 1 },
+    ];
     const visto = async (daPessoa: string | null) => {
       banco(TABELAS, {
         rpc: {
+          brizu_usuarios_da_plataforma: contas,
           brizu_acessos_sem_o_suporte: () => ({
             data: [{ user_id: ALVO, ultimo_acesso: daPessoa }],
             error: null,
@@ -332,11 +336,33 @@ describe("leitura que falha nunca vira vazio ou zero", () => {
     expect(await visto("2026-11-01T10:00:00Z")).toBe("2026-11-01T10:00:00Z");
     // nunca entrou: a lista diz isso, em vez da hora em que o suporte entrou
     expect(await visto(null)).toBeNull();
-    paginas = [[{ id: ALVO, email: "a@teste.invalid" }]];
     banco(TABELAS, {
-      rpc: { brizu_acessos_sem_o_suporte: () => ({ data: null, error: { message: "caiu" } }) },
+      rpc: {
+        brizu_usuarios_da_plataforma: contas,
+        brizu_acessos_sem_o_suporte: () => ({ data: null, error: { message: "caiu" } }),
+      },
     });
     await expect(chamar(users.platformListUsers, {})).rejects.toThrow("últimos acessos");
+    // a própria busca falhou: erro na tela, não lista vazia
+    banco(TABELAS, {
+      rpc: {
+        brizu_usuarios_da_plataforma: () => ({ data: null, error: { message: "caiu" } }),
+      },
+    });
+    await expect(chamar(users.platformListUsers, {})).rejects.toThrow("as contas");
+  });
+
+  it("página além da última: lista vazia, mas o total continua o da busca", async () => {
+    banco(TABELAS, {
+      rpc: {
+        brizu_usuarios_da_plataforma: (a: unknown) =>
+          (a as { _deslocamento: number })._deslocamento === 0 ? [{ id: ALVO, total: 120 }] : [],
+      },
+    });
+    await expect(chamar(users.platformListUsers, { page: 3 })).resolves.toEqual({
+      users: [],
+      total: 120,
+    });
   });
 
   it("licenças: a contagem do banco falhou", async () => {

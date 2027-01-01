@@ -7,6 +7,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertSuperAdmin } from "@/lib/plataforma/platform-auth.server";
+import { lerTudoPorId } from "@/lib/comum/leitura-paginada";
+import { logger } from "@/lib/infra/logger";
 
 export type QualityBand = "excellent" | "very_good" | "good" | "fair" | "poor";
 export type ExperimentGroup = "guidance_on" | "guidance_off";
@@ -149,18 +151,20 @@ export const getSofiaQualityDashboard = createServerFn({ method: "GET" })
     const since = new Date(Date.now() - data.windowDays * 24 * 60 * 60 * 1000).toISOString();
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: rowsData, error } = await supabaseAdmin
-      .from("sofia_quality_events")
-      .select(
-        "created_at, experiment_group, score, quality_band, repeated_questions_detected, repeated_questions_avoided, unnecessary_questions, estimated_turns_saved, guidance_used, intent, journey_stage",
-      )
-      .eq("event_name", "conversation_quality_finished")
-      .gte("created_at", since)
-      .order("created_at", { ascending: false })
-      .limit(20000);
+    const { data: rows, error } = await lerTudoPorId<Row>(() =>
+      supabaseAdmin
+        .from("sofia_quality_events")
+        .select(
+          "id, created_at, experiment_group, score, quality_band, repeated_questions_detected, repeated_questions_avoided, unnecessary_questions, estimated_turns_saved, guidance_used, intent, journey_stage",
+        )
+        .eq("event_name", "conversation_quality_finished")
+        .gte("created_at", since),
+    );
 
-    if (error) return emptyDashboard(data.windowDays);
-    const rows = (rowsData ?? []) as Row[];
+    if (rows === null) {
+      logger.error("[sofia-qualidade] falha ao ler os eventos", error);
+      return emptyDashboard(data.windowDays);
+    }
     if (rows.length === 0) return emptyDashboard(data.windowDays);
 
     const scores = rows.map((r) => r.score ?? 0);

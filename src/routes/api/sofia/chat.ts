@@ -47,6 +47,11 @@ import { createCacheMetrics } from "@/lib/sofia/sofia-cache-metrics.server";
 import { buildSofiaBriefing } from "@/lib/sofia/sofia-briefing-builder.server";
 import { receitaDosAtendimentos, resumoDosPagamentos } from "@/lib/sofia/sofia-faturamento.server";
 import {
+  clientesDaCategoria,
+  resumoDaAgenda,
+  resumoDaFidelidade,
+} from "@/lib/sofia/sofia-consultas-da-loja.server";
+import {
   validateSofiaBriefing,
   emitBriefingValidationTrace,
 } from "@/lib/sofia/sofia-briefing-validator.server";
@@ -906,25 +911,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
             inputSchema: z.object({ days: z.number().int().min(1).max(90).default(30) }),
             execute: audited("query_agenda", async ({ days }: { days: number }) => {
               if (!shopId) return { error: "Nenhuma empresa selecionada." };
-              const from = new Date(Date.now() - days * 86400000).toISOString();
-              const { data } = await supabase
-                .from("appointments")
-                .select("status, starts_at, price")
-                .eq("shop_id", shopId)
-                .gte("starts_at", from);
-              const rows = data ?? [];
-              const noShows = rows.filter((r) => r.status === "no_show").length;
-              const completed = rows.filter((r) => r.status === "completed").length;
-              const showRate = rows.length
-                ? Math.round(((rows.length - noShows) / rows.length) * 100)
-                : 100;
-              return {
-                period_days: days,
-                total: rows.length,
-                completed,
-                no_shows: noShows,
-                show_rate_pct: showRate,
-              };
+              return resumoDaAgenda(supabase, shopId, days);
             }),
           }),
           query_availability: tool({
@@ -993,50 +980,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
               "query_clients",
               async ({ kind }: { kind: "inactive" | "vip" | "at_risk" }) => {
                 if (!shopId) return { error: "Nenhuma empresa selecionada." };
-                const { data } = await supabase
-                  .from("clients")
-                  .select("id, name, phone, reliability_score, total_no_shows, total_completed")
-                  .eq("shop_id", shopId)
-                  .limit(500);
-                const rows = data ?? [];
-                if (kind === "vip") {
-                  return rows
-                    .sort((a, b) => (b.total_completed ?? 0) - (a.total_completed ?? 0))
-                    .slice(0, 10)
-                    .map((c) => ({
-                      id: c.id,
-                      name: c.name,
-                      visits: c.total_completed,
-                      phone: c.phone,
-                    }));
-                }
-                if (kind === "at_risk") {
-                  return rows
-                    .filter((c) => (c.reliability_score ?? 100) < 60)
-                    .slice(0, 20)
-                    .map((c) => ({
-                      id: c.id,
-                      name: c.name,
-                      reliability_score: c.reliability_score,
-                      total_no_shows: c.total_no_shows,
-                    }));
-                }
-                const since = new Date(Date.now() - 60 * 86400000).toISOString();
-                const { data: recent } = await supabase
-                  .from("appointments")
-                  .select("client_id")
-                  .eq("shop_id", shopId)
-                  .gte("starts_at", since);
-                const activeIds = new Set((recent ?? []).map((r) => r.client_id).filter(Boolean));
-                return rows
-                  .filter((c) => !activeIds.has(c.id) && (c.total_completed ?? 0) > 0)
-                  .slice(0, 20)
-                  .map((c) => ({
-                    id: c.id,
-                    name: c.name,
-                    phone: c.phone,
-                    visits: c.total_completed,
-                  }));
+                return clientesDaCategoria(supabase, shopId, kind);
               },
             ),
             toModelOutput: visaoDoModelo("query_clients"),
@@ -1191,18 +1135,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
             inputSchema: z.object({}),
             execute: audited("query_loyalty", async () => {
               if (!shopId) return { error: "Nenhuma empresa selecionada." };
-              const { data } = await supabase
-                .from("loyalty_accounts")
-                .select("points, cashback_cents")
-                .eq("shop_id", shopId);
-              const rows = data ?? [];
-              const totalPoints = rows.reduce((s, r) => s + (r.points ?? 0), 0);
-              const totalCashbackBRL = rows.reduce((s, r) => s + (r.cashback_cents ?? 0), 0) / 100;
-              return {
-                clients_with_loyalty: rows.length,
-                total_points: totalPoints,
-                total_cashback_brl: Math.round(totalCashbackBRL * 100) / 100,
-              };
+              return resumoDaFidelidade(supabase, shopId);
             }),
           }),
           query_payments: tool({

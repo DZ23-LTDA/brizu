@@ -104,6 +104,8 @@ export type OpcoesSupabaseMock = {
   unicas?: Record<string, string[] | string[][]>;
   /** Valores padrão das colunas por tabela (com `gravar`), como o DEFAULT do banco. */
   padroes?: Record<string, Row>;
+  /** Corta cada resposta em tantas linhas, como o PGRST_DB_MAX_ROWS do servidor. */
+  tetoDeLinhas?: number;
 };
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
@@ -507,6 +509,7 @@ function makeBuilder(
       const total = rows.length;
       if (faixa) rows = rows.slice(faixa[0], faixa[1] + 1);
       if (limit != null) rows = rows.slice(0, limit);
+      if (opcoes.tetoDeLinhas != null) rows = rows.slice(0, opcoes.tetoDeLinhas);
       // estrito: o resultado tem só as colunas pedidas, com o apelido como chave
       // (como o PostgREST); o legado devolve a linha inteira
       if (estrito && projecao) {

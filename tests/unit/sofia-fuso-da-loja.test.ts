@@ -127,9 +127,10 @@ describe("Sofia no relógio da loja", () => {
       results: Array<{ shopId: string; created: number }>;
     };
     // em Manaus ainda é dia 30 (já sugeriu); em Brasília já é dia 1º
+    // a rotina percorre as lojas por id (as páginas da leitura)
     expect(results.map((r) => [r.shopId, r.created])).toEqual([
-      ["loja-m", 0],
       ["loja-b", 1],
+      ["loja-m", 0],
     ]);
     expect(sb.tabelas.sofia_actions!.at(-1)).toMatchObject({
       payload: { message: "Estamos com horários abertos. Quer marcar o seu?" },

@@ -10,6 +10,7 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { OpportunityType } from "@/lib/sofia/sofia-opportunity-engine.server";
 import { isSuperAdmin } from "@/lib/plataforma/platform-auth.server";
+import { lerTudoPorId } from "@/lib/comum/leitura-paginada";
 
 type OpportunityBandKey = "ignore" | "low" | "medium" | "high" | "very_high";
 type OpportunityStatusKey = "detected" | "ignored" | "converted" | "expired";
@@ -99,11 +100,12 @@ export const getSofiaOpportunityDashboard = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
 
-    const { data, error } = await supabaseAdmin
-      .from("sofia_opportunities")
-      .select("opportunity_type, band, status, score, created_at")
-      .gte("created_at", since)
-      .limit(10000);
+    const { data, error } = await lerTudoPorId(() =>
+      supabaseAdmin
+        .from("sofia_opportunities")
+        .select("id, opportunity_type, band, status, score, created_at")
+        .gte("created_at", since),
+    );
 
     if (error || !data) {
       return {
@@ -157,11 +159,12 @@ export const getSofiaOpportunityDashboard = createServerFn({ method: "POST" })
     // PR-027: real persisted aggregates from sales_hint_events.
     let salesHints: SofiaSalesHintsAggregate = { ...emptySalesHints };
     try {
-      const { data: hintRows } = await supabaseAdmin
-        .from("sales_hint_events")
-        .select("event_name, opportunity_type, suggested_moment, should_offer_now, applied")
-        .gte("created_at", since)
-        .limit(20000);
+      const { data: hintRows } = await lerTudoPorId(() =>
+        supabaseAdmin
+          .from("sales_hint_events")
+          .select("id, event_name, opportunity_type, suggested_moment, should_offer_now, applied")
+          .gte("created_at", since),
+      );
 
       if (hintRows && hintRows.length > 0) {
         const rows = hintRows as Array<{

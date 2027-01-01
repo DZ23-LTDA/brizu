@@ -1,7 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Eye, CalendarCheck, TrendingUp, Loader2 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
 import { logger } from "@/lib/infra/logger";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -10,10 +9,24 @@ import { LogoMarca } from "@/components/logo-marca";
 import { SeletorDePeriodo, type Periodo } from "@/components/admin/seletor-de-periodo";
 import { DestaqueDaLoja } from "@/components/admin/destaque-da-loja";
 import { relogioDaLoja } from "@/lib/shop-clock";
+import { contarEventos } from "@/lib/loja/leituras-do-crescimento";
 
-type EventRow = {
-  event_type: "shop_view" | "whatsapp_click" | "book_click" | "search" | "booking_completed";
-  created_at: string;
+const TIPOS = [
+  "shop_view",
+  "whatsapp_click",
+  "book_click",
+  "booking_completed",
+  "search",
+  "city_view",
+] as const;
+type Contagens = Record<(typeof TIPOS)[number], number>;
+const ZERADAS: Contagens = {
+  shop_view: 0,
+  whatsapp_click: 0,
+  book_click: 0,
+  booking_completed: 0,
+  search: 0,
+  city_view: 0,
 };
 
 export const Route = createFileRoute("/_authenticated/admin/marketplace")({
@@ -26,14 +39,14 @@ export const Route = createFileRoute("/_authenticated/admin/marketplace")({
 function MarketplaceAnalyticsPage() {
   const { shop } = useActiveShop({ kind: "admin" });
   const [period, setPeriod] = useState<Periodo>(30);
-  const [rows, setRows] = useState<EventRow[]>([]);
+  const [contados, setContados] = useState<Contagens>(ZERADAS);
   const [loading, setLoading] = useState(true);
 
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
     // na troca de loja, limpa na hora e descarta a resposta atrasada da anterior
-    setRows([]);
+    setContados(ZERADAS);
     setErro(null);
     if (!shop?.id) {
       setLoading(false);
@@ -49,24 +62,19 @@ function MarketplaceAnalyticsPage() {
       // `column "event" does not exist` nunca aparecia em lugar nenhum: o
       // `data` vinha null, o `?? []` transformava em lista vazia e o painel
       // mostrava zero em todos os KPIs, como se a loja não tivesse visita.
-      const { data, error } = await supabase
-        .from("marketplace_analytics")
-        .select("event_type,created_at")
-        .eq("shop_id", shop.id)
-        .gte("created_at", since)
-        .order("created_at", { ascending: false })
-        .limit(5000);
-      if (cancelado) return;
-      if (error) {
+      // contagem no banco, por tipo: somar uma lista lida cortava em 1.000 eventos sem aviso
+      try {
+        const contagens = await Promise.all(
+          TIPOS.map((tipo) => contarEventos(shop.id, since, tipo)),
+        );
+        if (cancelado) return;
+        setContados(Object.fromEntries(TIPOS.map((tipo, i) => [tipo, contagens[i]])) as Contagens);
+      } catch (e) {
+        if (cancelado) return;
         // Falha de leitura é ERRO, não "nenhuma visita".
-        logger.error("[marketplace] falha ao ler analytics", error);
+        logger.error("[marketplace] falha ao ler analytics", e);
         setErro("Não foi possível carregar as métricas.");
-        setRows([]);
-        setLoading(false);
-        return;
       }
-      setErro(null);
-      setRows((data ?? []) as EventRow[]);
       setLoading(false);
     })();
     return () => {
@@ -74,12 +82,15 @@ function MarketplaceAnalyticsPage() {
     };
   }, [shop?.id, period]);
 
-  const kpis = useMemo(() => {
-    const acc = { shop_view: 0, whatsapp_click: 0, book_click: 0, booking_completed: 0, search: 0 };
-    for (const r of rows) acc[r.event_type] = (acc[r.event_type] ?? 0) + 1;
-    const conv = acc.shop_view > 0 ? (acc.booking_completed / acc.shop_view) * 100 : 0;
-    return { ...acc, conversionRate: conv };
-  }, [rows]);
+  const kpis = useMemo(
+    () => ({
+      ...contados,
+      total: TIPOS.reduce((soma, tipo) => soma + contados[tipo], 0),
+      conversionRate:
+        contados.shop_view > 0 ? (contados.booking_completed / contados.shop_view) * 100 : 0,
+    }),
+    [contados],
+  );
 
   return (
     <div className="space-y-6 p-4 md:p-6">
@@ -141,7 +152,7 @@ function MarketplaceAnalyticsPage() {
             <TabsContent value="resumo">
               <Card className="p-5 text-sm space-y-2">
                 <p className="text-muted-foreground">
-                  Últimos {period} dias, {rows.length} eventos totais.
+                  Últimos {period} dias, {kpis.total} eventos totais.
                 </p>
                 <ul className="space-y-1">
                   <li>

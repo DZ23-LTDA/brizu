@@ -5,6 +5,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { lerFusoDaLoja } from "@/lib/loja/fuso-da-loja.server";
+import { lerTudoPorId } from "@/lib/comum/leitura-paginada";
 
 const MINUTOS_POR_AGENDAMENTO_MANUAL = 4;
 
@@ -25,22 +26,22 @@ export const getSofiaImpactMetrics = createServerFn({ method: "POST" })
     const fuso = await lerFusoDaLoja(context.supabase, data.shopId);
 
     // RLS já restringe a leitura aos shops do usuário autenticado.
-    const { data: actions, error } = await context.supabase
-      .from("sofia_actions")
-      .select("id, executed_at, appointment_id, appointments(price)")
-      .eq("shop_id", data.shopId)
-      .eq("kind", "appointment_create")
-      .eq("status", "succeeded")
-      .gte("executed_at", since);
-
-    if (error) throw error;
-
-    const list = (actions ?? []) as Array<{
+    const { data: list, error } = await lerTudoPorId<{
       id: string;
       executed_at: string;
       appointment_id: string | null;
       appointments: { price: number | null } | null;
-    }>;
+    }>(() =>
+      context.supabase
+        .from("sofia_actions")
+        .select("id, executed_at, appointment_id, appointments(price)")
+        .eq("shop_id", data.shopId)
+        .eq("kind", "appointment_create")
+        .eq("status", "succeeded")
+        .gte("executed_at", since),
+    );
+
+    if (list === null) throw error;
 
     const totalAgendamentos = list.length;
     const horasEconomizadas = (totalAgendamentos * MINUTOS_POR_AGENDAMENTO_MANUAL) / 60;

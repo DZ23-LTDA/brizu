@@ -10,6 +10,8 @@
 //  - On error, returns an empty summary instead of throwing.
 
 import type { SofiaTracer } from "@/lib/sofia/sofia-trace.server";
+import { lerTudoPorId, lerTudoPorIdEmLotes } from "@/lib/comum/leitura-paginada";
+import { logger } from "@/lib/infra/logger";
 
 export type ReactivationUrgencyKey = "none" | "low" | "medium" | "high" | "critical";
 
@@ -39,7 +41,6 @@ interface SofiaReactivationSummary {
 const REACTIVATION_WINDOW_DAYS = 30;
 const LOOKBACK_DAYS = 30;
 const DAY_MS = 86_400_000;
-const MAX_HINTS = 5000;
 
 function emptySummary(windowDays: number): SofiaReactivationSummary {
   return {
@@ -107,19 +108,19 @@ export async function computeReactivationSummary(
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const since = new Date(Date.now() - LOOKBACK_DAYS * DAY_MS).toISOString();
 
-    const { data: hints, error: hintsErr } = await supabaseAdmin
-      .from("sofia_relationship_hint_events")
-      .select("shop_id, customer_id, hint_type, priority, created_at, reason_code")
-      .eq("event_name", "relationship_hint_generated")
-      .gte("created_at", since)
-      .order("created_at", { ascending: false })
-      .limit(MAX_HINTS);
+    const { data: rows, error: erroDasDicas } = await lerTudoPorId<HintRow>(() =>
+      supabaseAdmin
+        .from("sofia_relationship_hint_events")
+        .select("id, shop_id, customer_id, hint_type, priority, created_at, reason_code")
+        .eq("event_name", "relationship_hint_generated")
+        .gte("created_at", since),
+    );
 
-    if (hintsErr || !hints || hints.length === 0) {
+    if (erroDasDicas) logger.error("[sofia-reativação] dicas não lidas", erroDasDicas);
+    if (!rows || rows.length === 0) {
       return emptySummary(REACTIVATION_WINDOW_DAYS);
     }
 
-    const rows = hints as HintRow[];
     const summary = emptySummary(REACTIVATION_WINDOW_DAYS);
     summary.hints_generated = rows.length;
 
@@ -137,20 +138,20 @@ export async function computeReactivationSummary(
     const apptSince = new Date(
       Date.now() - (LOOKBACK_DAYS + REACTIVATION_WINDOW_DAYS) * DAY_MS,
     ).toISOString();
-    const shopIds = Array.from(new Set(Array.from(pairs.values()).map((p) => p.shop_id)));
     const customerIds = Array.from(new Set(Array.from(pairs.values()).map((p) => p.customer_id)));
-
-    let appointments: ApptRow[] = [];
-    if (shopIds.length > 0 && customerIds.length > 0) {
-      const { data: apptData, error: apptErr } = await supabaseAdmin
-        .from("appointments")
-        .select("shop_id, client_id, created_at, starts_at")
-        .in("shop_id", shopIds)
-        .in("client_id", customerIds)
-        .gte("created_at", apptSince)
-        .limit(20000);
-      if (!apptErr && apptData) appointments = apptData as ApptRow[];
-    }
+    // em lotes de clientes: a lista inteira num endereço só passa do limite do servidor
+    const { data: appointments, error: erroDasVisitas } = await lerTudoPorIdEmLotes<ApptRow>(
+      customerIds,
+      (lote) =>
+        supabaseAdmin
+          .from("appointments")
+          .select("id, shop_id, client_id, created_at, starts_at")
+          .in("client_id", lote)
+          .gte("created_at", apptSince),
+    );
+    // sem as visitas, a taxa sairia zero: melhor não mostrar número nenhum
+    if (erroDasVisitas) logger.error("[sofia-reativação] visitas não lidas", erroDasVisitas);
+    if (!appointments) return emptySummary(REACTIVATION_WINDOW_DAYS);
 
     // Index appointments by pair for quick lookup.
     const apptIndex = new Map<string, number[]>(); // pair -> sorted booking ms

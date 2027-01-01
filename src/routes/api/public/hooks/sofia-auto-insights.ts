@@ -7,8 +7,18 @@ import { hojeNaLoja, instanteNaLoja } from "@/lib/shop-clock";
 import { createFileRoute } from "@tanstack/react-router";
 import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-limit.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
+import { lerTudoPorId } from "@/lib/comum/leitura-paginada";
+import { logger } from "@/lib/infra/logger";
 
 const FAZ_UM_TEMPO = "Olá! Faz um tempo desde a sua última visita. Quer marcar o próximo horário?";
+
+type Loja = {
+  id: string;
+  owner_id: string;
+  name: string;
+  timezone: string;
+  ramos: string[] | null;
+};
 
 export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
   server: {
@@ -29,11 +39,13 @@ export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-        const { data: shops, error: shopsErr } = await supabaseAdmin
-          .from("shops")
-          .select("id, owner_id, name, timezone, ramos");
-        if (shopsErr) {
-          return new Response(JSON.stringify({ error: shopsErr.message }), {
+        // todas as páginas: uma leitura só parava nas primeiras 1.000 lojas
+        const { data: shops, error: shopsErr } = await lerTudoPorId<Loja>(() =>
+          supabaseAdmin.from("shops").select("id, owner_id, name, timezone, ramos"),
+        );
+        if (shops === null) {
+          logger.error("[sofia-auto-insights] falha ao ler as lojas", shopsErr);
+          return new Response(JSON.stringify({ error: "leitura das lojas falhou" }), {
             status: 500,
             headers: { "Content-Type": "application/json" },
           });
@@ -42,29 +54,32 @@ export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
         let created = 0;
         const results: Array<{ shopId: string; created: number; skipped: string[] }> = [];
 
-        for (const shop of shops ?? []) {
+        for (const shop of shops) {
           const skipped: string[] = [];
           let shopCreated = 0;
           const doRamo = textoDoRamo(shop.ramos);
 
-          // 1) Segmentos
-          const { data: intel } = await supabaseAdmin
-            .from("client_intelligence")
-            .select("segment")
-            .eq("shop_id", shop.id);
-
-          const seg: Record<string, number> = {};
-          for (const r of intel ?? []) {
-            const s = (r as { segment: string }).segment;
-            seg[s] = (seg[s] ?? 0) + 1;
-          }
+          // 1) Segmentos: contados no banco
+          const contarSegmento = async (segmento: string) => {
+            const { count, error } = await supabaseAdmin
+              .from("client_intelligence")
+              .select("client_id", { count: "exact", head: true })
+              .eq("shop_id", shop.id)
+              .eq("segment", segmento);
+            if (error) logger.error("[sofia-auto-insights] falha ao contar segmento", error);
+            return error ? null : (count ?? 0);
+          };
+          const [dormentes, emRisco] = await Promise.all([
+            contarSegmento("dormente"),
+            contarSegmento("em_risco"),
+          ]);
 
           // 2) Forecast próximos 30 dias
           const now = new Date();
           const next30 = new Date(now.getTime() + 30 * 86400000).toISOString();
-          const { data: future } = await supabaseAdmin
+          const { count: futuros, error: erroFuturos } = await supabaseAdmin
             .from("appointments")
-            .select("id")
+            .select("id", { count: "exact", head: true })
             .eq("shop_id", shop.id)
             .gte("starts_at", now.toISOString())
             .lte("starts_at", next30)
@@ -76,21 +91,24 @@ export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
             message: string;
           }> = [];
 
-          if ((seg["dormente"] ?? 0) > 0) {
+          if (dormentes) {
             suggestions.push({
               kind: "campaign_dormant",
-              title: doRamo`Reativar ${seg["dormente"]} clientes dormentes`,
+              title: doRamo`Reativar ${dormentes} clientes dormentes`,
               message: FAZ_UM_TEMPO,
             });
           }
-          if ((seg["em_risco"] ?? 0) > 0) {
+          if (emRisco) {
             suggestions.push({
               kind: "campaign_at_risk",
-              title: doRamo`${seg["em_risco"]} clientes em risco`,
+              title: doRamo`${emRisco} clientes em risco`,
               message: FAZ_UM_TEMPO,
             });
           }
-          if ((future?.length ?? 0) === 0) {
+          if (erroFuturos) {
+            // leitura que falhou não é agenda vazia
+            logger.error("[sofia-auto-insights] falha ao contar a agenda", erroFuturos);
+          } else if (!futuros) {
             suggestions.push({
               kind: "campaign_low_occupancy",
               title: "Agenda vazia próximos 30 dias",
@@ -108,6 +126,10 @@ export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
             .from("sofia_actions")
             .select("kind, created_at")
             .eq("shop_id", shop.id)
+            .in(
+              "kind",
+              suggestions.map((s) => s.kind),
+            )
             .gte("created_at", inicioDoDia);
 
           const existingKinds = new Set((existing ?? []).map((r) => (r as { kind: string }).kind));

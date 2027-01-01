@@ -11,7 +11,7 @@ import {
   buildManagerTrendAnalysis,
   type SofiaManagerTrendAnalysis,
 } from "@/lib/sofia/sofia-manager-trend-analyzer.server";
-import type { ManagerSnapshotRow } from "@/lib/sofia/sofia-manager-timeseries.server";
+import { lerSnapshotsDoGerente } from "@/lib/sofia/sofia-manager-snapshots.server";
 import { isSuperAdmin } from "@/lib/plataforma/platform-auth.server";
 
 export type { SofiaManagerTrendAnalysis } from "@/lib/sofia/sofia-manager-trend-analyzer.server";
@@ -22,7 +22,6 @@ const InputSchema = z.object({
 });
 
 const DEFAULT_WINDOW_DAYS = 30;
-const MAX_ROWS = 2000;
 
 export const getSofiaManagerTrendAnalysis = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -39,43 +38,6 @@ export const getSofiaManagerTrendAnalysis = createServerFn({ method: "POST" })
     const windowDays = data.windowDays ?? DEFAULT_WINDOW_DAYS;
     const since = new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000).toISOString();
 
-    let query = context.supabase
-      .from("sofia_manager_snapshots")
-      .select(
-        [
-          "created_at",
-          "overall_score",
-          "overall_status",
-          "relationship_score",
-          "sales_score",
-          "concierge_score",
-          "ai_score",
-          "booking_score",
-          "conversation_score",
-          "cache_score",
-          "alerts_count",
-        ].join(","),
-      )
-      .gte("created_at", since)
-      .order("created_at", { ascending: true })
-      .limit(MAX_ROWS);
-
-    if (data.shopId) {
-      query = query.eq("shop_id", data.shopId);
-    }
-
-    const { data: rows, error } = await query;
-    if (error) {
-      return buildManagerTrendAnalysis({
-        rows: [],
-        windowDays,
-        shopId: data.shopId ?? null,
-      });
-    }
-
-    return buildManagerTrendAnalysis({
-      rows: (rows ?? []) as unknown as ManagerSnapshotRow[],
-      windowDays,
-      shopId: data.shopId ?? null,
-    });
+    const rows = await lerSnapshotsDoGerente(context.supabase, since, data.shopId);
+    return buildManagerTrendAnalysis({ rows, windowDays, shopId: data.shopId ?? null });
   });

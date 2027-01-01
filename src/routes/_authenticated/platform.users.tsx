@@ -160,7 +160,7 @@ function PlatformUsersPage() {
                 {usersQuery.isLoading
                   ? "Carregando..."
                   : usersQuery.data
-                    ? `${usersQuery.data.users.length} usuário(s)`
+                    ? `${usersQuery.data.total} usuário(s)`
                     : "Usuários"}
               </CardTitle>
             </CardHeader>
@@ -298,7 +298,12 @@ function PlatformUsersPage() {
               Anterior
             </Button>
             <span className="text-sm self-center text-muted-foreground">Página {page}</span>
-            <Button size="sm" variant="outline" onClick={() => setPage((p) => p + 1)}>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={page * 100 >= (usersQuery.data?.total ?? 0)}
+              onClick={() => setPage((p) => p + 1)}
+            >
               Próxima
             </Button>
           </div>

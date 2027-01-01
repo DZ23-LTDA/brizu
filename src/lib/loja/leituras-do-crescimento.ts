@@ -80,7 +80,13 @@ export async function lerNotasDoPeriodo(
 export async function contarEventos(
   shopId: string,
   desde: string,
-  tipo: "shop_view" | "booking_completed" | "whatsapp_click",
+  tipo:
+    | "shop_view"
+    | "booking_completed"
+    | "whatsapp_click"
+    | "book_click"
+    | "search"
+    | "city_view",
   cliente: Cliente = supabase,
 ): Promise<number> {
   const { count, error } = await cliente

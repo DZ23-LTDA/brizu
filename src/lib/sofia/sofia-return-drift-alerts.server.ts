@@ -12,6 +12,8 @@
 //  - Read-only against `sofia_return_drift_snapshots`.
 
 import { createSofiaTracer } from "@/lib/sofia/sofia-trace.server";
+import { lerTudoPorId } from "@/lib/comum/leitura-paginada";
+import { logger } from "@/lib/infra/logger";
 
 const DAY_MS = 86_400_000;
 
@@ -29,8 +31,6 @@ const RETURN_DRIFT_ALERT_THRESHOLDS = {
   min_predictions: 20,
   /** Lookback window for snapshots scan. */
   lookback_days: 30,
-  /** Max snapshots fetched per evaluation run. */
-  max_snapshot_rows: 1000,
 } as const;
 
 type ReturnDriftAlertType =
@@ -153,16 +153,18 @@ export async function evaluateReturnDriftAlerts(): Promise<ReturnDriftAlertEvalu
       startedAt - RETURN_DRIFT_ALERT_THRESHOLDS.lookback_days * DAY_MS,
     ).toISOString();
 
-    const { data, error } = await supabaseAdmin
-      .from("sofia_return_drift_snapshots")
-      .select(
-        "shop_id, computed_at, drift_score, prediction_accuracy, prediction_count, overdue_count, status",
-      )
-      .gte("computed_at", sinceIso)
-      .order("computed_at", { ascending: false })
-      .limit(RETURN_DRIFT_ALERT_THRESHOLDS.max_snapshot_rows);
+    // os 30 dias inteiros: um teto de linhas deixava lojas sem avaliação
+    const { data, error } = await lerTudoPorId<SnapshotRow>(() =>
+      supabaseAdmin
+        .from("sofia_return_drift_snapshots")
+        .select(
+          "id, shop_id, computed_at, drift_score, prediction_accuracy, prediction_count, overdue_count, status",
+        )
+        .gte("computed_at", sinceIso),
+    );
 
-    if (error) {
+    if (!data) {
+      logger.error("[sofia-alertas] retratos não lidos", error);
       out.status = "failed";
       out.duration_ms = Date.now() - startedAt;
       tracer.emit("return_drift_alerts_evaluated", {
@@ -172,7 +174,7 @@ export async function evaluateReturnDriftAlerts(): Promise<ReturnDriftAlertEvalu
       return out;
     }
 
-    const rows = (data ?? []) as SnapshotRow[];
+    const rows = data.sort((a, b) => Date.parse(b.computed_at) - Date.parse(a.computed_at));
     if (rows.length === 0) {
       out.duration_ms = Date.now() - startedAt;
       tracer.emit("return_drift_alerts_evaluated", { status: "no_data" });

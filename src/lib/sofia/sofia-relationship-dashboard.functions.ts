@@ -3,11 +3,13 @@
 // Returns aggregates only. Super_admin gated. No PII, no individual rows.
 
 // painel da plataforma: junta todas as lojas, então o dia é o da plataforma, dito às claras
+import { logger } from "@/lib/infra/logger";
 import { diaNaLoja, FUSO_PLATAFORMA, hojeNaLoja } from "@/lib/shop-clock";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isSuperAdmin } from "@/lib/plataforma/platform-auth.server";
+import { lerTudoPorId } from "@/lib/comum/leitura-paginada";
 
 type RelationshipBandKey = "excellent" | "good" | "regular" | "attention" | "critical";
 
@@ -385,12 +387,12 @@ function bump<K extends string>(rec: Record<K, number>, key: string | null): voi
 async function loadHintFunnel(): Promise<SofiaRelationshipHintFunnel> {
   const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
   const since = new Date(Date.now() - HINTS_WINDOW_DAYS * 24 * 60 * 60_000).toISOString();
-  const { data, error } = await supabaseAdmin
-    .from("sofia_relationship_hint_events")
-    .select("event_name, hint_type, priority, suggested_moment, reason_code, created_at")
-    .gte("created_at", since)
-    .order("created_at", { ascending: false })
-    .limit(10000);
+  const { data, error } = await lerTudoPorId(() =>
+    supabaseAdmin
+      .from("sofia_relationship_hint_events")
+      .select("id, event_name, hint_type, priority, suggested_moment, reason_code, created_at")
+      .gte("created_at", since),
+  );
 
   if (error || !data || data.length === 0) return emptyHints();
 
@@ -440,13 +442,13 @@ export const getSofiaRelationshipDashboard = createServerFn({ method: "POST" })
     if (!isAdmin) throw new Error("Forbidden");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin
-      .from("sofia_relationship_health")
-      .select(
-        "relationship_score, relationship_band, loyalty_strength, engagement_level, recurrence_level, inactivity_risk, churn_risk, recovery_priority, confidence, updated_at",
-      )
-      .order("updated_at", { ascending: false })
-      .limit(5000);
+    const { data, error } = await lerTudoPorId(() =>
+      supabaseAdmin
+        .from("sofia_relationship_health")
+        .select(
+          "id, relationship_score, relationship_band, loyalty_strength, engagement_level, recurrence_level, inactivity_risk, churn_risk, recovery_priority, confidence, updated_at",
+        ),
+    );
 
     const out = emptyDashboard();
     out.hints = await loadHintFunnel();
@@ -463,19 +465,42 @@ export const getSofiaRelationshipDashboard = createServerFn({ method: "POST" })
     // PR-035 — backtest snapshot trend (best-effort).
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-      const { data: snaps } = await supabaseAdmin
-        .from("sofia_return_drift_snapshots")
-        .select("shop_id, computed_at, drift_score, prediction_accuracy, prediction_count, status")
-        .order("computed_at", { ascending: false })
-        .limit(500);
-      const rows = (snaps ?? []) as Array<{
+      // os 30 dias inteiros: um teto de linhas deixava de fora as lojas além dele
+      const desdeRetratos = new Date(Date.now() - 30 * 24 * 60 * 60_000).toISOString();
+      const { data: snaps, error: erroDosRetratos } = await lerTudoPorId<{
         shop_id: string;
         computed_at: string;
         drift_score: number | null;
         prediction_accuracy: number | null;
         prediction_count: number | null;
         status: "computed" | "partial" | "failed" | null;
-      }>;
+      }>(() =>
+        supabaseAdmin
+          .from("sofia_return_drift_snapshots")
+          .select(
+            "id, shop_id, computed_at, drift_score, prediction_accuracy, prediction_count, status",
+          )
+          .gte("computed_at", desdeRetratos),
+      );
+      if (erroDosRetratos) {
+        logger.error("[sofia-painel] falha ao ler os retratos de 30 dias", erroDosRetratos);
+      }
+      const rows = (snaps ?? []).sort(
+        (a, b) => Date.parse(b.computed_at) - Date.parse(a.computed_at),
+      );
+      if (!erroDosRetratos && rows.length === 0) {
+        // nada nos 30 dias: a tela ainda diz quando foi o último cálculo
+        const { data: ultimo } = await supabaseAdmin
+          .from("sofia_return_drift_snapshots")
+          .select("computed_at, status")
+          .order("computed_at", { ascending: false })
+          .limit(1);
+        const antigo = ultimo?.[0] as
+          | { computed_at: string; status: "computed" | "partial" | "failed" | null }
+          | undefined;
+        out.drift.last_snapshot_at = antigo?.computed_at ?? null;
+        out.drift.last_backtest_status = antigo?.status ?? null;
+      }
       if (rows.length > 0) {
         out.drift.last_snapshot_at = rows[0].computed_at;
         out.drift.last_backtest_status = rows[0].status ?? null;
@@ -566,12 +591,12 @@ export const getSofiaRelationshipDashboard = createServerFn({ method: "POST" })
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
       const windowDays = 30;
       const since = new Date(Date.now() - windowDays * 24 * 60 * 60_000).toISOString();
-      const { data: recs } = await supabaseAdmin
-        .from("sofia_action_recommendations")
-        .select("action_type, priority, status, confidence, requires_human, created_at")
-        .gte("created_at", since)
-        .order("created_at", { ascending: false })
-        .limit(10000);
+      const { data: recs } = await lerTudoPorId(() =>
+        supabaseAdmin
+          .from("sofia_action_recommendations")
+          .select("id, action_type, priority, status, confidence, requires_human, created_at")
+          .gte("created_at", since),
+      );
 
       const rows = (recs ?? []) as Array<{
         action_type: string | null;
@@ -639,25 +664,24 @@ export const getSofiaRelationshipDashboard = createServerFn({ method: "POST" })
       const since = new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000).toISOString();
       const todayKey = hojeNaLoja(new Date(), FUSO_PLATAFORMA);
 
-      const [{ data: logs }, { data: pendingRows }] = await Promise.all([
-        supabaseAdmin
-          .from("sofia_action_review_log")
-          .select(
-            "new_status, previous_status, reason_code, reviewed_at, duration_since_recommended_ms",
-          )
-          .gte("reviewed_at", since)
-          .order("reviewed_at", { ascending: false })
-          .limit(5000),
+      const [{ data: logs }, { count: pendentes }] = await Promise.all([
+        lerTudoPorId(() =>
+          supabaseAdmin
+            .from("sofia_action_review_log")
+            .select(
+              "id, new_status, previous_status, reason_code, reviewed_at, duration_since_recommended_ms",
+            )
+            .gte("reviewed_at", since),
+        ),
         supabaseAdmin
           .from("sofia_action_recommendations")
-          .select("status")
-          .eq("status", "recommended")
-          .limit(10000),
+          .select("id", { count: "exact", head: true })
+          .eq("status", "recommended"),
       ]);
 
       const rv = out.review;
       rv.window_days = windowDays;
-      rv.pending = (pendingRows ?? []).length;
+      rv.pending = pendentes ?? 0;
 
       const logRows = (logs ?? []) as Array<{
         new_status: string | null;

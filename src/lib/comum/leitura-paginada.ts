@@ -14,6 +14,8 @@
  * `maxLinhas + 1` é excesso e vira erro, nunca lista cortada.
  */
 
+import { logger } from "@/lib/infra/logger";
+
 export type RespostaDaPagina<T> = { data: T[] | null; error: unknown };
 
 export class LeituraGrandeDemais extends Error {
@@ -21,6 +23,64 @@ export class LeituraGrandeDemais extends Error {
     super(`mais de ${maxLinhas} linhas para mostrar de uma vez`);
     this.name = "LeituraGrandeDemais";
   }
+}
+
+type ConsultaPorId = {
+  gt(coluna: "id", valor: string): ConsultaPorId;
+  order(coluna: "id", opcoes: { ascending: boolean }): ConsultaPorId;
+  limit(tamanho: number): PromiseLike<RespostaDaPagina<unknown>>;
+};
+
+type TudoLido<T> = { data: T[]; error: null } | { data: null; error: unknown };
+
+/**
+ * Todas as linhas de uma consulta, por cursor de `id`, para quem soma ou agrupa (a ordem não importa;
+ * quem precisa de outra ordena depois). `montar()` devolve a consulta nova a cada página, com `id` no
+ * select e SEM `order` nem `limit`. A resposta tem o formato do PostgREST.
+ */
+export async function lerTudoPorId<T>(
+  montar: () => unknown,
+  maxLinhas = 100_000,
+): Promise<TudoLido<T>> {
+  const lido = await lerTodasAsPaginas<T>(
+    (depoisDe, tamanho) => {
+      let consulta = montar() as ConsultaPorId;
+      if (depoisDe) {
+        const { id } = depoisDe as { id?: string };
+        if (!id) throw new Error("a consulta paginada precisa trazer o id");
+        consulta = consulta.gt("id", id);
+      }
+      return consulta.order("id", { ascending: true }).limit(tamanho) as PromiseLike<
+        RespostaDaPagina<T>
+      >;
+    },
+    { maxLinhas },
+  );
+  if (lido.tipo === "ok") return { data: lido.linhas, error: null };
+  // quem trata o erro como "sem dados" não pode esconder que o teto foi passado
+  if (lido.tipo === "erro" && lido.erro instanceof LeituraGrandeDemais) {
+    logger.error("[leitura] teto de proteção passado: nada foi somado", lido.erro);
+  }
+  return { data: null, error: lido.tipo === "erro" ? lido.erro : new Error("leitura cancelada") };
+}
+
+/**
+ * Como `lerTudoPorId`, para um filtro `.in()` com muitos valores: em lotes, para o endereço do pedido
+ * não passar do limite do servidor.
+ */
+export async function lerTudoPorIdEmLotes<T>(
+  valores: string[],
+  montar: (lote: string[]) => unknown,
+  maxLinhas = 100_000,
+): Promise<TudoLido<T>> {
+  const linhas: T[] = [];
+  for (let i = 0; i < valores.length; i += 100) {
+    const lote = valores.slice(i, i + 100);
+    const r = await lerTudoPorId<T>(() => montar(lote), maxLinhas - linhas.length);
+    if (r.data === null) return r;
+    linhas.push(...r.data);
+  }
+  return { data: linhas, error: null };
 }
 
 type ResultadoDaLeitura<T> =

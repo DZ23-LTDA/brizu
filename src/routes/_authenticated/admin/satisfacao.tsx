@@ -9,6 +9,9 @@ import { useActiveShop } from "@/hooks/use-active-shop";
 import { emSuporte } from "@/lib/conta/aba-do-suporte";
 import { lazy, Suspense } from "react";
 import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { lerTudoPorId } from "@/lib/comum/leitura-paginada";
+import { logger } from "@/lib/infra/logger";
 
 // recharts fica atrás de lazy(): import de módulo aqui entraria no grafo da
 // entrada e a home pública baixaria 380 KiB de biblioteca de gráfico.
@@ -18,31 +21,43 @@ export const Route = createFileRoute("/_authenticated/admin/satisfacao")({
   component: SatisfacaoPage,
 });
 
-type Resp = { score: number; created_at: string };
+type Resp = { id: string; score: number };
 
 function SatisfacaoPage() {
   const doRamo = useTextoDoRamo();
   const { shop } = useActiveShop({ kind: "admin" });
   const [data, setData] = useState<Resp[]>([]);
+  const [erro, setErro] = useState(false);
+  const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
     // na troca de loja, limpa na hora e descarta a resposta atrasada da anterior
     setData([]);
+    setErro(false);
     if (!shop) return;
     let cancelado = false;
     (async () => {
-      const since = new Date(Date.now() - 90 * 86_400_000);
-      const { data } = await supabase
-        .from("nps_responses")
-        .select("score, created_at")
-        .eq("shop_id", shop.id)
-        .gte("created_at", since.toISOString());
-      if (!cancelado) setData((data ?? []) as unknown as Resp[]);
+      const since = new Date(Date.now() - 90 * 86_400_000).toISOString();
+      // todas as páginas: uma leitura só cortava em 1.000 respostas e o NPS saía parcial
+      const lido = await lerTudoPorId<Resp>(() =>
+        supabase
+          .from("nps_responses")
+          .select("id, score")
+          .eq("shop_id", shop.id)
+          .gte("created_at", since),
+      );
+      if (cancelado) return;
+      if (lido.data === null) {
+        logger.error("[satisfacao] falha ao ler as respostas", lido.error);
+        setErro(true);
+        return;
+      }
+      setData(lido.data);
     })();
     return () => {
       cancelado = true;
     };
-  }, [shop]);
+  }, [shop, tentativa]);
 
   const total = data.length;
   const promoters = data.filter((d) => d.score >= 9).length;
@@ -65,31 +80,41 @@ function SatisfacaoPage() {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-3 md:grid-cols-4">
-        <KpiCard label="NPS" value={nps} subtitle="últimos 90 dias" big />
-        <KpiCard label="Promotores" value={promoters} subtitle={pct(promoters, total)} />
-        <KpiCard label="Neutros" value={passives} subtitle={pct(passives, total)} />
-        <KpiCard label="Detratores" value={detractors} subtitle={pct(detractors, total)} />
-      </div>
+      {erro ? (
+        // leitura que falha não vira "Sem respostas" nem NPS zero
+        <AvisoDeErro
+          mensagem="Não foi possível carregar as respostas."
+          onTentar={() => setTentativa((n) => n + 1)}
+        />
+      ) : (
+        <>
+          <div className="grid gap-3 md:grid-cols-4">
+            <KpiCard label="NPS" value={nps} subtitle="últimos 90 dias" big />
+            <KpiCard label="Promotores" value={promoters} subtitle={pct(promoters, total)} />
+            <KpiCard label="Neutros" value={passives} subtitle={pct(passives, total)} />
+            <KpiCard label="Detratores" value={detractors} subtitle={pct(detractors, total)} />
+          </div>
 
-      <Card className="p-4">
-        <h3 className="font-semibold text-sm mb-3">Distribuição de notas (0–10)</h3>
-        {total === 0 ? (
-          <p className="text-sm text-muted-foreground py-8 text-center">
-            Sem respostas no período.
-          </p>
-        ) : (
-          <Suspense
-            fallback={
-              <div className="h-[220px] flex items-center justify-center text-sm text-muted-foreground">
-                Carregando gráfico…
-              </div>
-            }
-          >
-            <GraficoDistribuicaoNps distribuicao={distribution} corDaBarra={barColor} />
-          </Suspense>
-        )}
-      </Card>
+          <Card className="p-4">
+            <h3 className="font-semibold text-sm mb-3">Distribuição de notas (0–10)</h3>
+            {total === 0 ? (
+              <p className="text-sm text-muted-foreground py-8 text-center">
+                Sem respostas no período.
+              </p>
+            ) : (
+              <Suspense
+                fallback={
+                  <div className="h-[220px] flex items-center justify-center text-sm text-muted-foreground">
+                    Carregando gráfico…
+                  </div>
+                }
+              >
+                <GraficoDistribuicaoNps distribuicao={distribution} corDaBarra={barColor} />
+              </Suspense>
+            )}
+          </Card>
+        </>
+      )}
 
       <SimpleCrud
         title="Respostas NPS"

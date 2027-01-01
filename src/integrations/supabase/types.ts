@@ -21526,6 +21526,25 @@ export type Database = {
           suspensa_em: string | null
         }[]
       }
+      brizu_usuarios_da_plataforma: {
+        Args: {
+          _busca?: string
+          _deslocamento?: number
+          _limite?: number
+          _papel?: string
+        }
+        Returns: {
+          avatar_url: string | null
+          banned_until: string | null
+          created_at: string
+          email: string | null
+          full_name: string | null
+          id: string
+          last_sign_in_at: string | null
+          phone: string | null
+          total: number
+        }[]
+      }
       brizu_valor_da_falta: {
         Args: { _charge_percent: number; _service_value: number }
         Returns: number

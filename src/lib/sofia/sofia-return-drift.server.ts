@@ -10,6 +10,9 @@
 //  - Returns aggregates only — no individual records.
 //  - Best-effort: any failure returns an empty summary.
 
+import { lerTudoPorId, lerTudoPorIdEmLotes } from "@/lib/comum/leitura-paginada";
+import { logger } from "@/lib/infra/logger";
+
 const DAY_MS = 86_400_000;
 
 interface ReturnDriftSummary {
@@ -91,20 +94,19 @@ export async function computeReturnDriftSummary(
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const sinceIso = new Date(Date.now() - windowDays * DAY_MS).toISOString();
 
-    let query = supabaseAdmin
-      .from("sofia_return_predictions")
-      .select(
-        "shop_id, customer_id, predicted_return_date, return_window_start, return_window_end, prediction_confidence, urgency, overdue, created_at",
-      )
-      .gte("created_at", sinceIso)
-      .order("created_at", { ascending: false })
-      .limit(10000);
-    if (shopId) query = query.eq("shop_id", shopId);
-    const { data: preds, error: predErr } = await query;
+    const { data: rows, error: erroDasPrevisoes } = await lerTudoPorId<PredictionRow>(() => {
+      const q = supabaseAdmin
+        .from("sofia_return_predictions")
+        .select(
+          "id, shop_id, customer_id, predicted_return_date, return_window_start, return_window_end, prediction_confidence, urgency, overdue, created_at",
+        )
+        .gte("created_at", sinceIso);
+      return shopId ? q.eq("shop_id", shopId) : q;
+    });
 
-    if (predErr || !preds || preds.length === 0) return out;
+    if (erroDasPrevisoes) logger.error("[sofia-retorno] previsões não lidas", erroDasPrevisoes);
+    if (!rows || rows.length === 0) return out;
 
-    const rows = preds as PredictionRow[];
     out.total_predictions = rows.length;
 
     // Aggregate urgency + overdue + last_prediction_at — these don't need appointments.
@@ -130,24 +132,30 @@ export async function computeReturnDriftSummary(
     }
     out.last_prediction_at = lastTs ? new Date(lastTs).toISOString() : null;
 
-    // Fetch candidate appointments per shop (bounded — bail out if too many shops).
-    const shopIds = Array.from(customersByShop.keys());
-    if (shopIds.length === 0 || shopIds.length > 200) return out;
+    // sem teto de lojas: as visitas são lidas por cliente, em lotes
+    if (customersByShop.size === 0) return out;
 
     const apptSinceIso = new Date(Date.now() - (windowDays + 180) * DAY_MS).toISOString();
-    const { data: appts, error: apptErr } = await supabaseAdmin
-      .from("appointments")
-      .select("shop_id, client_id, starts_at")
-      .in("shop_id", shopIds)
-      .gte("starts_at", apptSinceIso)
-      .order("starts_at", { ascending: true })
-      .limit(20000);
+    // só os clientes previstos, em lotes: as visitas de todos eles, sem corte
+    const customerIds = Array.from(
+      new Set(Array.from(customersByShop.values()).flatMap((s) => [...s])),
+    );
+    const { data: appts, error: erroDasVisitas } = await lerTudoPorIdEmLotes<ApptRow>(
+      customerIds,
+      (lote) =>
+        supabaseAdmin
+          .from("appointments")
+          .select("id, shop_id, client_id, starts_at")
+          .in("client_id", lote)
+          .gte("starts_at", apptSinceIso),
+    );
 
-    if (apptErr || !appts) return out;
+    if (erroDasVisitas) logger.error("[sofia-retorno] visitas não lidas", erroDasVisitas);
+    if (!appts) return out;
 
     // Index visits by shop+customer (sorted asc).
     const visitsByKey = new Map<string, number[]>();
-    for (const a of appts as ApptRow[]) {
+    for (const a of appts) {
       if (!a.shop_id || !a.client_id || !a.starts_at) continue;
       const ts = Date.parse(a.starts_at);
       if (!Number.isFinite(ts)) continue;
@@ -156,6 +164,7 @@ export async function computeReturnDriftSummary(
       arr.push(ts);
       visitsByKey.set(key, arr);
     }
+    for (const arr of visitsByKey.values()) arr.sort((a, b) => a - b);
 
     const errors: number[] = [];
     let inside = 0;

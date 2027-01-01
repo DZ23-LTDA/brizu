@@ -1383,6 +1383,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_usar_sessao_do_pacote(uuid,uuid,uuid,uuid
 GRANT EXECUTE ON ROUTINE public.brizu_usar_sessao_do_pacote(uuid,uuid,uuid,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_uso_das_licencas(timestamp with time zone) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_uso_das_licencas(timestamp with time zone) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_usuarios_da_plataforma(text,text,integer,integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_usuarios_da_plataforma(text,text,integer,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_valor_da_falta(numeric,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_valor_da_falta(numeric,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_venda_de_pacotes(uuid) FROM PUBLIC, anon, authenticated, service_role;

@@ -11,6 +11,7 @@
 
 import { createSofiaTracer } from "@/lib/sofia/sofia-trace.server";
 import { computeReturnDriftSummary } from "@/lib/sofia/sofia-return-drift.server";
+import { lerTudoPorId } from "@/lib/comum/leitura-paginada";
 
 const DAY_MS = 86_400_000;
 const DEFAULT_WINDOW = 90;
@@ -18,6 +19,8 @@ const MAX_SHOPS_PER_RUN = 200;
 
 interface DriftBacktestResult {
   shops_processed: number;
+  /** ficaram para a próxima rodada */
+  shops_deferred: number;
   snapshots_created: number;
   snapshots_failed: number;
   duration_ms: number;
@@ -34,6 +37,7 @@ export async function runReturnDriftBacktest(
 
   const result: DriftBacktestResult = {
     shops_processed: 0,
+    shops_deferred: 0,
     snapshots_created: 0,
     snapshots_failed: 0,
     duration_ms: 0,
@@ -46,13 +50,14 @@ export async function runReturnDriftBacktest(
     const sinceIso = new Date(Date.now() - windowDays * DAY_MS).toISOString();
 
     // Discover shops with predictions in the window.
-    const { data: predRows, error: predErr } = await supabaseAdmin
-      .from("sofia_return_predictions")
-      .select("shop_id")
-      .gte("created_at", sinceIso)
-      .limit(20000);
+    const { data: predRows } = await lerTudoPorId<{ id: string; shop_id: string | null }>(() =>
+      supabaseAdmin
+        .from("sofia_return_predictions")
+        .select("id, shop_id")
+        .gte("created_at", sinceIso),
+    );
 
-    if (predErr || !predRows) {
+    if (!predRows) {
       result.status = "failed";
       result.duration_ms = Date.now() - startedAt;
       tracer.emit("return_drift_backtest_failed", {
@@ -62,13 +67,35 @@ export async function runReturnDriftBacktest(
       return result;
     }
 
-    const shopIds = Array.from(
+    const comPrevisao = Array.from(
       new Set(
         predRows
-          .map((r) => (r as { shop_id: string | null }).shop_id)
+          .map((r) => r.shop_id)
           .filter((v): v is string => typeof v === "string" && v.length > 0),
       ),
-    ).slice(0, MAX_SHOPS_PER_RUN);
+    );
+
+    // rotação: primeiro quem está há mais tempo sem retrato (ou nunca teve). Assim o que não coube
+    // numa rodada entra na seguinte, em vez de serem sempre os mesmos.
+    const { data: retratos } = await lerTudoPorId<{ shop_id: string; computed_at: string }>(() =>
+      supabaseAdmin
+        .from("sofia_return_drift_snapshots")
+        .select("id, shop_id, computed_at")
+        .gte("computed_at", sinceIso),
+    );
+    if (!retratos) {
+      result.status = "failed";
+      result.duration_ms = Date.now() - startedAt;
+      tracer.emit("return_drift_backtest_failed", { reason: "snapshot_read_failed", ...result });
+      return result;
+    }
+    const ultimo = new Map<string, number>();
+    for (const r of retratos) {
+      ultimo.set(r.shop_id, Math.max(ultimo.get(r.shop_id) ?? 0, Date.parse(r.computed_at)));
+    }
+    comPrevisao.sort((a, b) => (ultimo.get(a) ?? 0) - (ultimo.get(b) ?? 0));
+    const shopIds = comPrevisao.slice(0, MAX_SHOPS_PER_RUN);
+    result.shops_deferred = comPrevisao.length - shopIds.length;
 
     for (const shopId of shopIds) {
       result.shops_processed += 1;

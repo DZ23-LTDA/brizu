@@ -7,6 +7,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { isSuperAdmin } from "@/lib/plataforma/platform-auth.server";
+import { lerTudoPorId } from "@/lib/comum/leitura-paginada";
 
 export type SofiaSalesDashboard = {
   has_data: boolean;
@@ -50,12 +51,13 @@ export const getSofiaSalesDashboard = createServerFn({ method: "POST" })
     if (!isAdmin) throw new Error("Forbidden");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin
-      .from("sofia_customer_profiles")
-      .select(
-        "customer_type, sales_profile, recommendation_profile, estimated_ltv_band, vip_candidate, vip, loyalty_member, confidence, updated_at, created_at",
-      )
-      .limit(50_000);
+    const { data, error } = await lerTudoPorId<Row>(() =>
+      supabaseAdmin
+        .from("sofia_customer_profiles")
+        .select(
+          "id, customer_type, sales_profile, recommendation_profile, estimated_ltv_band, vip_candidate, vip, loyalty_member, confidence, updated_at, created_at",
+        ),
+    );
 
     const empty: SofiaSalesDashboard = {
       has_data: false,
@@ -74,7 +76,7 @@ export const getSofiaSalesDashboard = createServerFn({ method: "POST" })
     };
     if (error || !data || data.length === 0) return empty;
 
-    const rows = data as Row[];
+    const rows = data;
     const out: SofiaSalesDashboard = { ...empty, total_profiles: rows.length, has_data: true };
     let confSum = 0;
     let confCount = 0;
