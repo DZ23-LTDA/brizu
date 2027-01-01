@@ -996,6 +996,20 @@
       "arquivo": "src/components/admin/indicar-estabelecimento.tsx"
     }
   },
+  "brizu_responder_cadastro": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/shop/perguntas-do-comeco.tsx"
+    }
+  },
+  "brizu_dispensar_comece_por_aqui": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/comece-por-aqui.tsx"
+    }
+  },
   "brizu_informar_indicacao": {
     "papeis": ["authenticated"],
     "chamador": {

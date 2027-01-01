@@ -31,6 +31,7 @@ import { gerenciaALoja } from "@/lib/loja/gerencia-da-loja";
 import { getContextualAdminRoles, podeAbrirRotaAdmin } from "@/lib/plataforma/rbac-matrix";
 import type { AppRoleStr } from "@/lib/plataforma/rbac.functions";
 import { AvisoDeProntidao } from "@/components/admin/aviso-de-prontidao";
+import { ComecePorAqui } from "@/components/admin/comece-por-aqui";
 import { ConfirmarRamo } from "@/components/admin/confirmar-ramo";
 import { PublicBookingLink } from "@/components/shop/public-booking-link";
 import { type BackendAvailability } from "@/lib/contracts/backend-contract";
@@ -257,6 +258,9 @@ function AdminDashboard() {
           aparece depois não desloca nada */}
       {aguardaHoje ? null : (
         <>
+          {/* só a dona principal, e depois do AvisoDeProntidao: o que impede agendar vem antes */}
+          {shop && user?.id === shop.owner_id && <ComecePorAqui loja={shop} />}
+
           <QuickAccess />
 
           {/* Grid Principal: "O que importa agora" */}

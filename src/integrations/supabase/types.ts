@@ -18976,6 +18976,10 @@ export type Database = {
         Args: { p_email: string; p_professional: string; p_refresh_enc: string }
         Returns: string
       }
+      brizu_dispensar_comece_por_aqui: {
+        Args: { _shop_id: string }
+        Returns: undefined
+      }
       brizu_desfazer_ausencia: { Args: { _ausencia_id: string }; Returns: Json }
       brizu_desfazer_chegada: {
         Args: { _appointment_id: string; _motivo: string }
@@ -20902,6 +20906,15 @@ export type Database = {
       brizu_responder_aparelho: {
         Args: { _aparelho: string; _fui_eu: boolean }
         Returns: string
+      }
+      brizu_responder_cadastro: {
+        Args: {
+          _agenda: string | null
+          _pessoas: string | null
+          _problema: string | null
+          _shop_id: string
+        }
+        Returns: undefined
       }
       brizu_responder_pedido_de_comissao: {
         Args: { _centavos?: number; _pedido_id: number; _resposta: string }

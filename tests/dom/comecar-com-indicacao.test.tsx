@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ComponentType, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -88,7 +88,8 @@ describe("criar estabelecimento com indicação", () => {
     expect(campo.closest("details")).toBeNull();
     expect(campo).toHaveAccessibleDescription(/vai ver o nome do seu estabelecimento e a data/);
     criar();
-    await waitFor(() => expect(destino).toBe("/configurar"));
+    fireEvent.click(await screen.findByRole("button", { name: "Pular" }));
+    expect(destino).toBe("/configurar");
     expect(informou()).toEqual([
       ["brizu_informar_indicacao", { _shop_id: "loja-nova", _codigo: "BCDFGHJK" }],
     ]);
@@ -98,7 +99,8 @@ describe("criar estabelecimento com indicação", () => {
     abrir("?indicacao=BCDFGHJK");
     fireEvent.change(screen.getByTestId("comecar-indicacao"), { target: { value: "" } });
     criar();
-    await waitFor(() => expect(destino).toBe("/configurar"));
+    fireEvent.click(await screen.findByRole("button", { name: "Pular" }));
+    expect(destino).toBe("/configurar");
     expect(informou()).toEqual([]);
   });
 

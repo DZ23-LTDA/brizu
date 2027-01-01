@@ -4256,6 +4256,23 @@ select papel,
   from medido
   ) passo300;
 
+-- 770) TRAVA: as respostas do cadastro só pela dona principal, fora do suporte (20261124003770). Certo = "ok".
+select case when dona and not fora and travas
+            then 'ok: respostas do cadastro fechadas na dona principal'
+            else ('BLOQUEADOR respostas do cadastro: dona=' || dona || ' fora=' || fora || ' travas=' || travas)::int::text
+       end as resultado
+  from (
+    select (select bool_and(coalesce(has_function_privilege('authenticated', to_regprocedure(f), 'EXECUTE'), false)) from unnest(r.tela) f) as dona,
+           (select bool_or(coalesce(has_function_privilege(p.papel, to_regprocedure(f), 'EXECUTE'), false))
+              from unnest(r.tela) f cross join unnest(array['anon', 'service_role']) as p(papel)) as fora,
+           (select bool_and(coalesce(pg_get_functiondef(to_regprocedure(f)) like '%PERFORM private.brizu_exige_dona_principal_no_comeco(_shop_id)%', false))
+              from unnest(r.tela) f)
+             and coalesce(pg_get_functiondef(to_regprocedure('private.brizu_exige_dona_principal_no_comeco(uuid)'))
+                          like '%private.brizu_em_suporte()%is_shop_primary_owner%', false) as travas
+      from (select array['public.brizu_responder_cadastro(uuid,text,text,text)',
+                         'public.brizu_dispensar_comece_por_aqui(uuid)'] as tela) r
+  ) passo770;
+
 -- 760) TRAVA: indicação entre estabelecimentos no lugar, fechada para quem não é da dona, com a recompensa DESLIGADA
 --      (20261124003760). Certo = "ok". Dá ERRO também se a recompensa estiver ligada: ligar é decisão da dona, depois do deploy.
 select case when tela and not fora and tabelas_fechadas and travas and configurada and not ligada

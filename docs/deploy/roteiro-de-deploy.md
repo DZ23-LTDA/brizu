@@ -6526,3 +6526,15 @@ salvar, e nada é cancelado.
   700 só termina em `ok` com a 003704 aplicada.
 - **Voltar atrás:** volte o app e rode `docs/deploy/rollback/20261124003704-desfaz-tela-do-horario-da-equipe.sql`, ANTES do
   desfazer da 003700. Os horários salvos continuam valendo.
+
+### 1.270 Perguntas do cadastro e "Comece por aqui" (migração 003770)
+
+- **O que muda:** depois de criar o estabelecimento, três perguntas puláveis. A resposta ordena o bloco "Comece por aqui" do
+  início do painel, que só a dona principal vê e pode dispensar.
+- **Dado:** três códigos de listas fechadas e o "dispensado", em `shop_onboarding_state.integrations_state->'primeiras_respostas'`.
+  Sem texto livre e sem dado pessoal. Sai junto com o estabelecimento. A exportação do titular não leva essa tabela.
+- **Ordem:** o banco primeiro, o app depois.
+- **Depois da migração:** o passo 770 do `pos-voo-migracoes.sql` responde "ok".
+- **ACL do corte:** muda (duas rotinas novas para quem tem sessão).
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003770-desfaz-primeiras-respostas.sql`. Apaga só as
+  respostas. Depois, regere a ACL do corte.

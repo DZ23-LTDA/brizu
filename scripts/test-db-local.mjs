@@ -153,6 +153,8 @@ const USUARIO = new Map([
   ["tests/sql/faltas-e-cancelar-do-numero.sql", "supabase_admin"],
   // indicacao-entre-estabelecimentos: a prova entra como authenticator, como a API (20261124003760)
   ["tests/sql/indicacao-entre-estabelecimentos.sql", "supabase_admin"],
+  // primeiras-respostas: a prova entra como authenticator, como a API (20261124003770)
+  ["tests/sql/primeiras-respostas.sql", "supabase_admin"],
   // reivindicacao-aprovada-pela-plataforma: recusas por has_role fora da sessão postgres (20261124003632)
   ["tests/sql/reivindicacao-aprovada-pela-plataforma.sql", "supabase_admin"],
   // unidades-somadas: a regra de dona e o teste grátis só valem fora da sessão postgres (20261124003750)

@@ -10,6 +10,7 @@ import { useUserContexts } from "@/hooks/use-contexts";
 import { setActiveContextKey, buildContextKey } from "@/lib/loja/active-context";
 import { CampoDeIndicacao } from "@/components/shop/campo-de-indicacao";
 import { EscolhaDeRamos } from "@/components/shop/escolha-de-ramos";
+import { PerguntasDoComeco } from "@/components/shop/perguntas-do-comeco";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -67,6 +68,12 @@ async function informarQuemIndicou(shopId: string, codigo: string): Promise<stri
   }
 }
 
+/** Recarga completa para os contextos do usuário já trazerem o estabelecimento novo. */
+function seguirParaOAssistente() {
+  toast.success("Empresa criada! Agora vamos deixar tudo pronto em poucos passos.");
+  window.location.href = "/configurar";
+}
+
 function ComecarPage() {
   const navigate = useNavigate();
   const { contexts, loading } = useUserContexts();
@@ -102,6 +109,8 @@ function ComecarPage() {
   );
   const [indicacaoDoLink] = useState(busca.indicacao ?? "");
   const [indicacao, setIndicacao] = useState(indicacaoDoLink);
+  // criado o estabelecimento, as três perguntas aparecem antes de seguir para o assistente
+  const [perguntasDe, setPerguntasDe] = useState<string | null>(null);
   useEffect(() => {
     if (cnpjError || cepError) setMaisDados(true);
   }, [cnpjError, cepError]);
@@ -160,8 +169,11 @@ function ComecarPage() {
   const jaTemLoja = contexts.some((c) => c.kind === "admin");
 
   useEffect(() => {
-    if (!loading && jaTemLoja && !outraUnidade) navigate({ to: "/admin", replace: true });
-  }, [loading, jaTemLoja, outraUnidade, navigate]);
+    // com as perguntas na tela, o estabelecimento recém-criado não manda a pessoa embora
+    if (!loading && jaTemLoja && !outraUnidade && !perguntasDe) {
+      navigate({ to: "/admin", replace: true });
+    }
+  }, [loading, jaTemLoja, outraUnidade, perguntasDe, navigate]);
 
   useEffect(() => {
     // Sem nome ainda, o campo fica vazio (nada de endereço genérico pré-preenchido).
@@ -352,12 +364,19 @@ function ComecarPage() {
         window.location.href = telaDoPlano();
         return;
       }
-      toast.success("Empresa criada! Agora vamos deixar tudo pronto em poucos passos.");
-      window.location.href = "/configurar";
+      if (shopId) {
+        setPerguntasDe(shopId);
+        return;
+      }
+      seguirParaOAssistente();
       return;
     } finally {
       setSalvando(false);
     }
+  }
+
+  if (perguntasDe) {
+    return <PerguntasDoComeco shopId={perguntasDe} aoSeguir={seguirParaOAssistente} />;
   }
 
   if (pendencias) {

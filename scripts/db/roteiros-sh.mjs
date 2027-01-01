@@ -28,6 +28,8 @@ export const SH_PERMITIDOS = new Map([
   // o desfazer do destaque é tudo ou nada
   ["tests/sql/destaque-desfazer-atomico.sh", "ok: destaque desfazer atômico"],
   ["tests/sql/checkin-janela-concorrencia.sh", "ok: check-in janela concorrência"],
+  // duas respostas do cadastro ao mesmo tempo (20261124003770)
+  ["tests/sql/primeiras-respostas-concorrencia.sh", "ok: primeiras respostas concorrência"],
   // dois códigos de quem indicou ao mesmo tempo (20261124003760)
   [
     "tests/sql/indicacao-entre-estabelecimentos-concorrencia.sh",

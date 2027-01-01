@@ -579,6 +579,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_dias_especiais_publicos(uuid) FROM PUBLIC
 GRANT EXECUTE ON ROUTINE public.brizu_dias_especiais_publicos(uuid) TO anon, authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_dias_especiais(uuid,date,date) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_dias_especiais(uuid,date,date) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_dispensar_comece_por_aqui(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_dispensar_comece_por_aqui(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_dizer_quem_fez(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_dizer_quem_fez(uuid,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_dominio_cadastrar(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
@@ -1165,6 +1167,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_resolver_pedido_de_remocao(uuid,text,text
 GRANT EXECUTE ON ROUTINE public.brizu_resolver_pedido_de_remocao(uuid,text,text,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_responder_aparelho(uuid,boolean) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_responder_aparelho(uuid,boolean) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_responder_cadastro(uuid,text,text,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_responder_cadastro(uuid,text,text,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_responder_pedido_de_comissao(bigint,text,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_responder_pedido_de_comissao(bigint,text,integer) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_resposta_a_conferir(uuid,text,uuid) FROM PUBLIC, anon, authenticated, service_role;
