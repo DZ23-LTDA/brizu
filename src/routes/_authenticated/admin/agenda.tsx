@@ -261,6 +261,50 @@ type Row = {
   } | null;
 };
 
+type LinhaComContato = {
+  client?: { id?: string; phone?: string; birthday?: string | null } | null;
+};
+
+/**
+ * 3661: junta telefone e aniversário às linhas pela função de contato (até 50 ids por chamada,
+ * da própria loja, com teto e registro). Contato indisponível (teto ou falha) não derruba a agenda:
+ * os cartões ficam sem telefone e o selo de aniversário some, mas a grade abre.
+ */
+async function anexarContatos<T extends LinhaComContato>(
+  cliente: typeof supabase,
+  shopId: string,
+  linhas: T[],
+): Promise<T[]> {
+  const ids = Array.from(
+    new Set(linhas.map((l) => l.client?.id).filter((id): id is string => Boolean(id))),
+  );
+  if (ids.length === 0) return linhas;
+  const contato = new Map<string, { phone?: string; birthday?: string | null }>();
+  const lotes: string[][] = [];
+  for (let i = 0; i < ids.length; i += 50) lotes.push(ids.slice(i, i + 50));
+  // lotes em paralelo (até 50 ids cada): a agenda de um dia cheio não espera um lote atrás do outro
+  const respostas = (await Promise.all(
+    lotes.map((lote) => cliente.rpc("brizu_contatos_das_fichas", { _shop_id: shopId, _ids: lote })),
+  )) as unknown as Array<{
+    data: Array<{ id: string; phone: string; birthday: string | null }> | null;
+    error: { message: string } | null;
+  }>;
+  for (const { data, error } of respostas) {
+    // lote indisponível (teto ou falha): mantém os demais, a grade abre sem esse contato
+    if (error || !data) continue;
+    for (const c of data) contato.set(c.id, { phone: c.phone, birthday: c.birthday });
+  }
+  for (const l of linhas) {
+    const id = l.client?.id;
+    const c = id ? contato.get(id) : undefined;
+    if (l.client && c) {
+      l.client.phone = c.phone;
+      l.client.birthday = c.birthday ?? null;
+    }
+  }
+  return linhas;
+}
+
 /** Quais destes clientes têm clube ativo nesta loja (migração 20261124001720). */
 function lerClientesComClube(shopId: string, clientIds: string[]) {
   return supabase.rpc("brizu_clientes_com_clube", { _shop_id: shopId, _client_ids: clientIds });
@@ -713,9 +757,9 @@ function AgendaPage() {
               // consultar() já ordena por starts_at; com o id, a ordem é (starts_at, id),
               // a mesma do cursor
               // o Mês é um mapa de contagem: não paga a observação
-              let q = consultar(
-                view === "week" ? `id, name, phone, ${OBSERVACAO}` : "name, phone",
-              ).order("id", { ascending: true });
+              let q = consultar(view === "week" ? `id, name, ${OBSERVACAO}` : "name").order("id", {
+                ascending: true,
+              });
               if (depoisDe) {
                 // cursor (horário, id): a página começa depois da última linha lida
                 q = q
@@ -738,7 +782,7 @@ function AgendaPage() {
           else data = lida.linhas;
         } else {
           const r = await consultar(
-            `id, name, phone, ${OBSERVACAO}, birthday, total_completed, ultima_visita:appointments(starts_at, status, shop_id)`,
+            `id, name, ${OBSERVACAO}, total_completed, ultima_visita:appointments(starts_at, status, shop_id)`,
           )
             .eq("client.ultima_visita.status", "completed")
             .eq("client.ultima_visita.shop_id", shop.id)
@@ -747,7 +791,16 @@ function AgendaPage() {
           ({ data, error } = r);
           if (error) {
             logger.warn("[agenda] consulta com selos falhou; repetindo sem selos", error);
-            ({ data, error } = await consultar(`id, name, phone, ${OBSERVACAO}`));
+            ({ data, error } = await consultar(`id, name, ${OBSERVACAO}`));
+          }
+          // 3661: telefone e aniversário não vêm mais embutidos (colunas revogadas); busca pela função
+          // de contato (da própria loja, com teto e registro), só na vista Dia, e junta às linhas.
+          if (!error && data) {
+            data = (await anexarContatos(
+              supabase,
+              shop.id,
+              data as unknown as LinhaComContato[],
+            )) as typeof data;
           }
         }
       } catch (e) {

@@ -4578,3 +4578,37 @@ select case
               from unnest(array['public.brizu_plataforma_definir_tarifa_whatsapp(uuid,numeric)',
                                 'public.brizu_plataforma_whatsapp_do_mes(date)']) n) x
   ) passo741;
+||||||| parent of 458bd4bea (feat(clientes): a lista de clientes tem teto e registro de contato (003661))
+
+-- 1192) TRAVA: o contato da lista de clientes sai da leitura direta e passa por função, com teto e registro (20261124003661).
+--       Certo = "ok". authenticated não lê telefone/e-mail/aniversário/conciliação/origem-do-email por coluna; lê o nome;
+--       a view client_intelligence não tem phone; as funções de contato existem e são da equipe (authenticated, nunca anon);
+--       brizu_salvar_ficha é SECURITY DEFINER; o registro de volume existe.
+select case when sem_phone and sem_email and sem_nascimento and sem_conc and sem_orig and le_nome
+                 and view_sem_phone and funcoes and nunca_anon and salvar_definer and registro
+            then 'ok: contato da lista só por função, com teto e registro'
+            else ('BLOQUEADOR lista-clientes: sem_phone=' || sem_phone || ' sem_email=' || sem_email
+                  || ' sem_nascimento=' || sem_nascimento || ' sem_conciliacao=' || sem_conc || ' sem_origem_email=' || sem_orig
+                  || ' le_nome=' || le_nome || ' view_sem_phone=' || view_sem_phone || ' funcoes_equipe=' || funcoes
+                  || ' nunca_anon=' || nunca_anon || ' salvar_ficha_definer=' || salvar_definer
+                  || ' registro=' || registro)::int::text end as resultado
+  from (
+    select
+      not has_column_privilege('authenticated', 'public.clients', 'phone', 'SELECT') as sem_phone,
+      not has_column_privilege('authenticated', 'public.clients', 'email', 'SELECT') as sem_email,
+      not has_column_privilege('authenticated', 'public.clients', 'birthday', 'SELECT') as sem_nascimento,
+      not has_column_privilege('authenticated', 'public.clients', 'telefone_em_conciliacao', 'SELECT') as sem_conc,
+      not has_column_privilege('authenticated', 'public.clients', 'email_informado_pelo_cliente', 'SELECT') as sem_orig,
+      has_column_privilege('authenticated', 'public.clients', 'name', 'SELECT') as le_nome,
+      not exists (select 1 from pg_attribute a
+                   where a.attrelid = to_regclass('public.client_intelligence') and a.attname = 'phone' and a.attnum > 0 and not a.attisdropped) as view_sem_phone,
+      coalesce(has_function_privilege('authenticated', to_regprocedure('public.brizu_lista_de_clientes(uuid,text,text,jsonb,integer)'), 'EXECUTE'), false)
+        and coalesce(has_function_privilege('authenticated', to_regprocedure('public.brizu_contatos_das_fichas(uuid,uuid[])'), 'EXECUTE'), false)
+        and coalesce(has_function_privilege('authenticated', to_regprocedure('public.brizu_meu_contato()'), 'EXECUTE'), false)
+        and coalesce(has_function_privilege('authenticated', to_regprocedure('public.brizu_contas_de_fidelidade(uuid,text,integer)'), 'EXECUTE'), false)
+        and coalesce(has_function_privilege('authenticated', to_regprocedure('public.brizu_ficha_por_telefone(uuid,text)'), 'EXECUTE'), false) as funcoes,
+      not coalesce(has_function_privilege('anon', to_regprocedure('public.brizu_lista_de_clientes(uuid,text,text,jsonb,integer)'), 'EXECUTE'), false)
+        and not coalesce(has_function_privilege('anon', to_regprocedure('public.brizu_contatos_das_fichas(uuid,uuid[])'), 'EXECUTE'), false) as nunca_anon,
+      coalesce((select p.prosecdef from pg_proc p where p.oid = to_regprocedure('public.brizu_salvar_ficha(uuid,timestamptz,text,text,date,text)')), false) as salvar_definer,
+      (to_regclass('private.brizu_leitura_de_contato') is not null and to_regclass('private.brizu_config_leitura_contato') is not null) as registro
+  ) passo1192;

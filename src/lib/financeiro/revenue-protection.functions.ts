@@ -561,7 +561,7 @@ export const listWaitingList = createServerFn({ method: "POST" })
       context.supabase
         .from("barber_waiting_list")
         .select(
-          "id, status, window_start, window_end, offered_at, client:clients(name, phone), service:services(name), professional:professionals(name)",
+          "id, status, window_start, window_end, offered_at, client:clients(id, name), service:services(name), professional:professionals(name)",
         )
         .eq("shop_id", data.shopId)
         .order("created_at", { ascending: false })
@@ -571,7 +571,34 @@ export const listWaitingList = createServerFn({ method: "POST" })
     if (lista.error) throw lista.error;
     if (quem.error) throw quem.error;
     const reservaram = new Set(quem.data);
-    return lista.data.map((linha) => ({ ...linha, reservou: reservaram.has(linha.id) }));
+    // 3661: o telefone dos clientes da lista vem pela função de contato (da própria loja, com teto e registro)
+    const linhas = (lista.data ?? []) as Array<
+      Record<string, unknown> & { id: string; client: { id?: string; name?: string } | null }
+    >;
+    const ids = Array.from(
+      new Set(linhas.map((l) => l.client?.id).filter((x): x is string => Boolean(x))),
+    );
+    const lotes: string[][] = [];
+    for (let i = 0; i < ids.length; i += 50) lotes.push(ids.slice(i, i + 50));
+    const respostasContato = (await Promise.all(
+      lotes.map((lote) =>
+        context.supabase.rpc("brizu_contatos_das_fichas", { _shop_id: data.shopId, _ids: lote }),
+      ),
+    )) as unknown as Array<{ data: Array<{ id: string; phone: string }> | null }>;
+    const fonePorId = new Map<string, string>();
+    for (const { data: contatos } of respostasContato) {
+      for (const c of contatos ?? []) fonePorId.set(c.id, c.phone);
+    }
+    return linhas.map((linha) => ({
+      ...linha,
+      client: linha.client
+        ? {
+            name: linha.client.name ?? null,
+            phone: linha.client.id ? (fonePorId.get(linha.client.id) ?? null) : null,
+          }
+        : null,
+      reservou: reservaram.has(linha.id),
+    }));
   });
 
 // ---------------- Dashboard metrics ----------------

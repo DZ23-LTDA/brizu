@@ -169,19 +169,37 @@ export async function lerFicha(
   const { data, error } = await banco
     .from("clients")
     .select(
-      "id, name, phone, email, birthday, auth_user_id, user_id, updated_at, observacao:brizu_observacoes_da_ficha(texto)",
+      "id, name, auth_user_id, user_id, updated_at, observacao:brizu_observacoes_da_ficha(texto)",
     )
     .eq("shop_id", shopId)
     .eq("id", fichaId)
     .maybeSingle();
   if (error) throw error;
   if (!data) return null;
+  // 3661: telefone, e-mail e aniversário não saem mais pela leitura direta; vêm pela função
+  // de contato (da própria loja, com teto e registro). O nome e a observação seguem diretos.
+  const { data: contatos, error: erroContato } = (await banco.rpc("brizu_contatos_das_fichas", {
+    _shop_id: shopId,
+    _ids: [fichaId],
+  })) as unknown as {
+    data: Array<{
+      id: string;
+      phone: string;
+      email: string | null;
+      birthday: string | null;
+    }> | null;
+    error: { message: string } | null;
+  };
+  // o contato vem por função com teto: se ela recusar (teto de leitura) ou falhar, a ficha ainda abre
+  // com nome e observação e o contato fica vazio (como a agenda degrada), em vez de travar a tela toda.
+  // Só o contato da ficha pedida (nunca o de outra, mesmo que a função devolva algo inesperado).
+  const contato = erroContato ? undefined : contatos?.find((c) => c.id === fichaId);
   return {
     id: data.id,
     name: data.name,
-    phone: data.phone,
-    email: data.email,
-    birthday: data.birthday,
+    phone: contato?.phone ?? "",
+    email: contato?.email ?? null,
+    birthday: contato?.birthday ?? null,
     notes: data.observacao?.texto ?? null,
     temConta: data.auth_user_id !== null || data.user_id !== null,
     versao: data.updated_at,

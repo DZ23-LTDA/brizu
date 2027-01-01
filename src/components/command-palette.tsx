@@ -97,12 +97,14 @@ export function CommandPalette({
     setResults([]);
     (async () => {
       const [clients, pros, appts, convs] = await Promise.all([
-        supabase
-          .from("clients")
-          .select("id,name,phone")
-          .eq("shop_id", shopId)
-          .or(filtroCliente)
-          .limit(5),
+        // 3661: o contato sai por função (com teto e registro); a busca por nome ou telefone é no servidor
+        supabase.rpc("brizu_lista_de_clientes", {
+          _shop_id: shopId,
+          _segmento: null,
+          _busca: query,
+          _cursor: null,
+          _tamanho: 5,
+        }),
         supabase
           .from("professionals")
           .select("id,name")
@@ -128,7 +130,13 @@ export function CommandPalette({
       ]);
       if (ctrl.signal.aborted) return;
       const out: typeof results = [];
-      clients.data?.forEach((c) =>
+      const fichasCliente =
+        (
+          clients.data as unknown as {
+            fichas?: Array<{ id: string; name: string; phone: string | null }>;
+          } | null
+        )?.fichas ?? [];
+      fichasCliente.forEach((c) =>
         out.push({
           type: "client",
           id: c.id,

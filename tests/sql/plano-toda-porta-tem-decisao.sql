@@ -5,6 +5,16 @@
 BEGIN;
 CREATE TEMP TABLE livre(porta text PRIMARY KEY, motivo text NOT NULL CHECK (length(motivo) > 15)) ON COMMIT DROP;
 INSERT INTO livre(porta, motivo) VALUES
+  -- leitura de contato da lista de clientes (20261124003661): grava só o registro de leitura por pessoa/dia (teto),
+  -- que não depende do plano; a loja sem plano ainda atende quem já é cliente
+  ('função brizu_contatos_das_fichas(uuid,uuid[])',
+   'lê o contato das fichas (equipe); grava só o registro de leitura (teto), que não depende do plano'),
+  ('função brizu_lista_de_clientes(uuid,text,text,jsonb,integer)',
+   'lista e busca com contato (equipe); grava só o registro de leitura (teto), que não depende do plano'),
+  ('função brizu_contas_de_fidelidade(uuid,text,integer)',
+   'busca contas de fidelidade com contato; grava só o registro de leitura (teto), que não depende do plano'),
+  ('função brizu_ficha_por_telefone(uuid,text)',
+   'acha a ficha pelo telefone; grava só o registro de leitura (teto), que não depende do plano'),
   ('função brizu_aceitar_termos(integer,text,uuid)',
    'é da conta da pessoa: o aceite dos termos'),
   ('função brizu_apagar_deste_aparelho()',

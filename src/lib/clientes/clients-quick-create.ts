@@ -25,17 +25,23 @@ type QuickCreateClientResult = {
   reused: boolean;
 };
 
-/** Ficha da loja com este telefone (forma canônica), fora as marcadas para conciliação. */
+/**
+ * Ficha da loja com este telefone (forma canônica), fora as marcadas para conciliação.
+ * 3661: o telefone não é mais filtrável na leitura direta (coluna revogada); a busca por
+ * telefone é no servidor (brizu_ficha_por_telefone), que devolve só id e nome. O telefone
+ * da ficha encontrada é o próprio `telefone` procurado.
+ */
 async function fichaPeloTelefone(shopId: string, telefone: string) {
-  const { data, error } = await supabase
-    .from("clients")
-    .select("id, name, phone")
-    .eq("shop_id", shopId)
-    .eq("phone", telefone)
-    .eq("telefone_em_conciliacao", false)
-    .maybeSingle();
-  if (error) throw error;
-  return data as { id: string; name: string; phone: string } | null;
+  const { data, error } = (await supabase.rpc("brizu_ficha_por_telefone", {
+    _shop_id: shopId,
+    _phone: telefone,
+  })) as unknown as {
+    data: Array<{ id: string; name: string }> | null;
+    error: { message: string } | null;
+  };
+  if (error) throw new Error(error.message);
+  const row = (data ?? [])[0];
+  return row ? { id: row.id, name: row.name, phone: telefone } : null;
 }
 
 /**
@@ -64,7 +70,8 @@ export async function findOrCreateClientByPhone(
   const { data: created, error: insErr } = await supabase
     .from("clients")
     .insert({ shop_id: input.shopId, name, phone: telefone })
-    .select("id, name, phone")
+    // 3661: RETURNING não pode trazer phone (coluna revogada); o telefone é o `telefone` inserido
+    .select("id, name")
     .single();
   if (insErr) {
     // outra tela criou a mesma ficha agora: reaproveita
@@ -77,6 +84,6 @@ export async function findOrCreateClientByPhone(
     }
     throw insErr;
   }
-  const row = created as { id: string; name: string; phone: string };
-  return { id: row.id, name: row.name, phone: row.phone, reused: false };
+  const row = created as { id: string; name: string };
+  return { id: row.id, name: row.name, phone: telefone, reused: false };
 }

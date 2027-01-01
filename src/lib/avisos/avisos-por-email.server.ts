@@ -46,6 +46,16 @@ const ClientesExportados = z.object({
   pela_dona: z.boolean().optional(),
 });
 
+// leitura de contato acima do teto de aviso (20261124003661): como a exportação, mas sem "com_arquivados"
+const ClientesLidosEmMassa = z.object({
+  estabelecimento: z.string(),
+  fuso: z.string(),
+  quando: z.string(),
+  quantidade: z.number().int(),
+  quem: z.string().nullable(),
+  pela_dona: z.boolean().optional(),
+});
+
 const EntradaNova = z.object({
   quando: z.string(),
   navegador: z.string().nullish(),
@@ -192,6 +202,36 @@ export function montarAviso(tipo: string, dados: unknown): TextoDeAviso | null {
       ],
       `${PUBLIC_APP_URL}/login`,
       "Entrar com o e-mail",
+    );
+  }
+  if (tipo === "clientes.leitura_em_massa") {
+    const lidoMassa = ClientesLidosEmMassa.safeParse(dados);
+    if (!lidoMassa.success) return null;
+    const m = lidoMassa.data;
+    const quem = limpo(m.quem ?? "") || "Uma pessoa sem nome no perfil";
+    const quantos = `${m.quantidade.toLocaleString("pt-BR")} ${m.quantidade === 1 ? "contato" : "contatos"}`;
+    const dia = dataCurta(diaNaLoja(m.quando, m.fuso), m.fuso);
+    const fato = `de ${limpo(m.estabelecimento)} em ${dia} às ${horarioNaLoja(m.quando, m.fuso)}: ${quantos} no dia.`;
+    if (m.pela_dona) {
+      return montarTexto(
+        "Muitos contatos de clientes foram lidos pela sua conta",
+        [
+          `A sua conta leu muitos contatos de clientes ${fato}`,
+          "Conta a busca, a lista e a exportação do dia juntas. Se foi você, não precisa fazer nada.",
+          SE_NAO_FOI_VOCE,
+        ],
+        `${PUBLIC_APP_URL}/login`,
+        "Abrir a tela de entrada",
+      );
+    }
+    return montarTexto(
+      "Muitos contatos de clientes foram lidos",
+      [
+        `${quem} leu muitos contatos de clientes ${fato}`,
+        "Se vocês combinaram, não precisa fazer nada. Se não, confira quem é da equipe e fale com a pessoa.",
+      ],
+      `${PUBLIC_APP_URL}/escolher-contexto?tela=clientes`,
+      "Ver a lista de clientes",
     );
   }
   if (tipo !== "clientes.exportados") return null;

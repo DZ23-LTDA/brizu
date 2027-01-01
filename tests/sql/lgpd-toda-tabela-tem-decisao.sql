@@ -61,6 +61,7 @@ INSERT INTO excecao (regra, tabela, colunas, tipo, prova, motivo) VALUES
   ('apagar', 'private.lgpd_fichas_descartadas', '{client_id}', 'so_id', NULL, 'prova de que o descarte foi feito'),
   -- só o uuid da pessoa da equipe ou do titular, sem chave estrangeira
   ('apagar', 'private.limpeza_de_fotos_pendente', '{user_id}', 'so_id', NULL, 'fila que apaga as fotos da conta excluída'),
+  ('apagar', 'private.brizu_leitura_de_contato', '{user_id}', 'so_id', NULL, 'quantos contatos a pessoa da equipe leu por dia (teto da 20261124003661): só o id de quem leu, para o limite e a auditoria'),
   ('apagar', 'private.sofia_confirmacoes_acao', '{user_id}', 'so_id', NULL, 'vence em 10 minutos e a limpeza da Sofia apaga'),
   ('apagar', 'private.sofia_confirmacoes_envio', '{user_id}', 'so_id', NULL, 'vence em 10 minutos e a limpeza da Sofia apaga'),
   ('apagar', 'public.account_deletion_requests', '{user_id}', 'so_id', NULL, 'prova de que a exclusão foi atendida'),

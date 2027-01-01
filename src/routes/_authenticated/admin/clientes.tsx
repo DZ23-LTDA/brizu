@@ -99,7 +99,8 @@ function montarLinha(
   return {
     id: c?.id ?? i?.client_id ?? "",
     name: c?.name ?? i?.name ?? doRamo("Cliente"),
-    phone: c?.phone ?? i?.phone ?? "",
+    // 3661: o telefone vem só da ficha (a view de indicadores não o expõe mais)
+    phone: c?.phone ?? "",
     email: c?.email ?? null,
     segment: i?.segment ?? null,
     score: i ? (i.reliability_score ?? 100) : null,
@@ -264,16 +265,15 @@ function ClientsPage() {
   const linhas = useMemo<LinhaCliente[]>(() => {
     const paginas = lista.data?.pages ?? [];
     const todas = paginas.flatMap((p) => {
-      const fichaPorId = new Map(p.fichas.map((c) => [c.id, c]));
+      // 3661: as fichas já vêm na ordem certa (a função ordena por mais novas, ou
+      // por maior gasto no segmento); iteramos as fichas nos dois modos
       const indicadorPorId = new Map(p.indicadores.map((i) => [i.client_id, i]));
-      return segmento
-        ? p.indicadores.map((i) => montarLinha(fichaPorId.get(i.client_id ?? ""), i, doRamo))
-        : p.fichas.map((c) => montarLinha(c, indicadorPorId.get(c.id), doRamo));
+      return p.fichas.map((c) => montarLinha(c, indicadorPorId.get(c.id), doRamo));
     });
     // o cliente cujo gasto mudou entre duas páginas não aparece duas vezes
     const vistos = new Set<string>();
     return todas.filter((l) => !vistos.has(l.id) && vistos.add(l.id));
-  }, [lista.data, segmento, doRamo]);
+  }, [lista.data, doRamo]);
 
   const indicadoresFalharam = (lista.data?.pages ?? []).some((p) => p.indicadoresFalharam);
   const semLoja = !shop && !carregandoLoja;

@@ -59,17 +59,17 @@ export async function clientesDaCategoria(
     // o banco ordena a base inteira; ordenar uma amostra no servidor daria outro "top 10"
     const { data, error } = await db
       .from("clients")
-      .select("id, name, phone, total_completed")
+      .select("id, name, total_completed")
       .eq("shop_id", shopId)
       .order("total_completed", { ascending: false, nullsFirst: false })
       .order("id")
       .limit(10);
     if (error) return falha("clientes", error);
+    // 3661: o telefone não sai pela leitura direta nem é enviado ao modelo (a descrição de query_clients diz isso)
     return (data ?? []).map((c) => ({
       id: c.id,
       name: c.name,
       visits: c.total_completed,
-      phone: c.phone,
     }));
   }
   if (kind === "at_risk") {
@@ -97,12 +97,11 @@ export async function clientesDaCategoria(
     lerTudoPorId<{
       id: string;
       name: string;
-      phone: string | null;
       total_completed: number | null;
     }>(() =>
       db
         .from("clients")
-        .select("id, name, phone, total_completed")
+        .select("id, name, total_completed")
         .eq("shop_id", shopId)
         .gt("total_completed", 0),
     ),
@@ -114,7 +113,7 @@ export async function clientesDaCategoria(
     .filter((c) => !ativos.has(c.id))
     .sort((a, b) => (b.total_completed ?? 0) - (a.total_completed ?? 0))
     .slice(0, 20)
-    .map((c) => ({ id: c.id, name: c.name, phone: c.phone, visits: c.total_completed }));
+    .map((c) => ({ id: c.id, name: c.name, visits: c.total_completed }));
 }
 
 export async function resumoDaFidelidade(db: Leitor, shopId: string) {

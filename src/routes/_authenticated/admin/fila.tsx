@@ -19,7 +19,7 @@ type Opcao = { id: string; name: string };
 function FilaPage() {
   const doRamo = useTextoDoRamo();
   const { shop } = useActiveShop({ kind: "admin" });
-  const [clients, setClients] = useState<Array<{ id: string; name: string; phone: string }>>([]);
+  const [clients, setClients] = useState<Array<{ id: string; name: string }>>([]);
   const [servicos, setServicos] = useState<Opcao[]>([]);
   const [profissionais, setProfissionais] = useState<Opcao[]>([]);
   const [reservaram, setReservaram] = useState<ReadonlySet<string>>(() => new Set());
@@ -55,11 +55,11 @@ function FilaPage() {
         ]);
         const falhou = srv.error ?? pros.error ?? quem.error;
         if (falhou) throw falhou;
-        const all: Array<{ id: string; name: string; phone: string }> = [];
+        const all: Array<{ id: string; name: string }> = [];
         for (let from = 0; ; from += 1000) {
           const { data, error } = await supabase
             .from("clients")
-            .select("id,name,phone")
+            .select("id,name")
             .eq("shop_id", shop.id)
             .order("name", { ascending: true })
             .range(from, from + 999);
@@ -90,7 +90,7 @@ function FilaPage() {
     () =>
       clients.map((client) => ({
         value: client.id,
-        label: `${client.name}, ${client.phone}`,
+        label: client.name,
       })),
     [clients],
   );

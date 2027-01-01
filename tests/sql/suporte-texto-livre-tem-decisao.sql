@@ -35,7 +35,7 @@ INSERT INTO decisao(tabela, colunas, motivo) VALUES
   ('whatsapp_campaign_recipients', 'external_id error', 'identificador ou endereço técnico, sem frase escrita por pessoa'),
   ('appointment_reminders', 'name', 'nome ou contato de quem o suporte está ajudando a atender: a sessão existe para isso'),
   ('appointments', 'atendido_nome', 'nome ou contato de quem o suporte está ajudando a atender: a sessão existe para isso'),
-  ('clients', 'name phone email', 'nome ou contato de quem o suporte está ajudando a atender: a sessão existe para isso'),
+  ('clients', 'name', 'nome de quem o suporte está ajudando a atender: a sessão existe para isso (phone e email fecharam à leitura crua na 20261124003661; vão por função com teto)'),
   ('customer_payments', 'customer_name', 'nome ou contato de quem o suporte está ajudando a atender: a sessão existe para isso'),
   ('professionals', 'name photo_url', 'nome ou contato de quem o suporte está ajudando a atender: a sessão existe para isso'),
   ('profiles', 'full_name phone avatar_url locale foto_profissional_caminho foto_cliente_caminho', 'nome ou contato de quem o suporte está ajudando a atender: a sessão existe para isso'),

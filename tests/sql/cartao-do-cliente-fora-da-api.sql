@@ -119,7 +119,8 @@ DO $$
 DECLARE q text; col text; ataque text; r text;
 BEGIN
   FOREACH q IN ARRAY ARRAY['dona', 'socia', 'admin', 'gerente', 'recepcao', 'prof', 'cliente', 'estranho', 'suporte', 'anon'] LOOP
-    FOREACH col IN ARRAY ARRAY['stripe_customer_id', 'default_payment_method_id', 'archived_by'] LOOP
+    FOREACH col IN ARRAY ARRAY['stripe_customer_id', 'default_payment_method_id', 'archived_by',
+      'phone', 'email', 'birthday', 'telefone_em_conciliacao', 'email_informado_pelo_cliente'] LOOP
       FOREACH ataque IN ARRAY ARRAY[
         'SELECT %1$I::text FROM public.clients WHERE id = %2$L',
         'SELECT count(*)::text FROM public.clients WHERE id = %2$L AND %1$I IS NOT NULL',
@@ -168,7 +169,9 @@ CREATE FUNCTION pg_temp.sem_decisao() RETURNS text LANGUAGE sql AS $f$
     FROM pg_attribute a
    WHERE a.attrelid = 'public.clients'::regclass AND a.attnum > 0 AND NOT a.attisdropped
      AND has_column_privilege('authenticated', a.attrelid, a.attnum, 'SELECT')
-         IS DISTINCT FROM (a.attname NOT IN ('stripe_customer_id', 'default_payment_method_id', 'archived_by'))
+         IS DISTINCT FROM (a.attname NOT IN ('stripe_customer_id', 'default_payment_method_id', 'archived_by',
+           -- contato fechado à leitura crua pela 20261124003661: só por função com teto e registro (lista de clientes)
+           'phone', 'email', 'birthday', 'telefone_em_conciliacao', 'email_informado_pelo_cliente'))
 $f$;
 SELECT pg_temp.confere(pg_temp.sem_decisao() IS NULL,
   'coluna de clients sem decisão de leitura pela API: ' || coalesce(pg_temp.sem_decisao(), ''));

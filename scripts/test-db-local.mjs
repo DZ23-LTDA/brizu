@@ -480,6 +480,8 @@ const USUARIO = new Map([
   ["tests/sql/codigo-do-checkin.sql", "supabase_admin"],
   // cartao-do-cliente-fora-da-api: identificadores da Stripe da ficha e quem a arquivou só pelo servidor (20261124003582); grava em auth
   ["tests/sql/cartao-do-cliente-fora-da-api.sql", "supabase_admin"],
+  // lista-de-clientes-com-teto: contato (telefone/e-mail/aniversário) fora da leitura direta; só por função, com teto e registro (20261124003661); grava em auth/private
+  ["tests/sql/lista-de-clientes-com-teto.sql", "supabase_admin"],
   // cobranca-do-plano-so-da-dona: o Pix do plano só para dona e sócia, sem os códigos (20261124003584); grava em auth
   ["tests/sql/cobranca-do-plano-so-da-dona.sql", "supabase_admin"],
   // dados-internos-do-estabelecimento: CNPJ e controle interno de shops fora da API (20261124003595); grava em auth

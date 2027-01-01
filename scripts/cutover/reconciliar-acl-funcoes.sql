@@ -446,8 +446,12 @@ REVOKE EXECUTE ON ROUTINE public.brizu_contar_passo_do_site(text,text) FROM PUBL
 GRANT EXECUTE ON ROUTINE public.brizu_contar_passo_do_site(text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_contar_passo(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_contar_passo(uuid,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_contas_de_fidelidade(uuid,text,integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_contas_de_fidelidade(uuid,text,integer) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_contato_das_minhas_lojas() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_contato_das_minhas_lojas() TO authenticated, service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_contatos_das_fichas(uuid,uuid[]) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_contatos_das_fichas(uuid,uuid[]) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_contatos_do_encerramento_google(uuid,uuid,text[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_contatos_do_encerramento_google(uuid,uuid,text[]) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_contestacoes_a_conferir(integer) FROM PUBLIC, anon, authenticated, service_role;
@@ -693,6 +697,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_ficha_mostra(uuid,timestamp with time zon
 GRANT EXECUTE ON ROUTINE public.brizu_ficha_mostra(uuid,timestamp with time zone) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_ficha_pelo_whatsapp(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_ficha_pelo_whatsapp(uuid,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_ficha_por_telefone(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_ficha_por_telefone(uuid,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_ficha_sinais(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_ficha_sinais(uuid[]) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_fichas_a_conferir(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
@@ -847,6 +853,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_link_remarcar(text,timestamp with time zo
 GRANT EXECUTE ON ROUTINE public.brizu_link_remarcar(text,timestamp with time zone) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_lista_de_apagamentos() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_lista_de_apagamentos() TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_lista_de_clientes(uuid,text,text,jsonb,integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_lista_de_clientes(uuid,text,text,jsonb,integer) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_lista_do_resgate() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_lista_do_resgate() TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_loja_em_resgate(uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -875,6 +883,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_metas_da_equipe(uuid,date) FROM PUBLIC, a
 GRANT EXECUTE ON ROUTINE public.brizu_metas_da_equipe(uuid,date) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_meu_aparelho() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_meu_aparelho() TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_meu_contato() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_meu_contato() TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_meu_recibo(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_meu_recibo(uuid) TO authenticated, service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_meus_adiantamentos(uuid) FROM PUBLIC, anon, authenticated, service_role;

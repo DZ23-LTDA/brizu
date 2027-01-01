@@ -1039,13 +1039,22 @@ export const Route = createFileRoute("/api/sofia/chat")({
                   // a referência vira telefone aqui, no servidor, pela ficha da loja
                   const lojaId = shopId;
                   const destino = await resolverDestinoDoEnvio({ client_id, to }, async (id) => {
-                    const { data } = await supabase
+                    const { data: nomeRow } = await supabase
                       .from("clients")
-                      .select("name, phone")
+                      .select("name")
                       .eq("id", id)
                       .eq("shop_id", lojaId)
                       .maybeSingle();
-                    return data ?? null;
+                    if (!nomeRow) return null;
+                    // 3661: o telefone vem pela função de contato (da própria loja, com teto e registro)
+                    const { data: contatos } = (await supabase.rpc("brizu_contatos_das_fichas", {
+                      _shop_id: lojaId,
+                      _ids: [id],
+                    })) as unknown as { data: Array<{ phone: string }> | null };
+                    return {
+                      name: (nomeRow as { name: string }).name,
+                      phone: contatos?.[0]?.phone ?? null,
+                    };
                   });
                   if (!destino.ok) return { status: "error", error: destino.erro };
                   // Só a prévia: grava no banco e devolve o nonce do botão. O envio
@@ -1167,22 +1176,35 @@ export const Route = createFileRoute("/api/sofia/chat")({
               }) => {
                 if (!shopId) return { error: "Nenhuma empresa selecionada." };
                 if (!client_id && !phone) return { error: "Informe client_id ou phone." };
-                const q = supabase
+                // 3661: o telefone não sai mais pela leitura direta; resolve o id pela função
+                // (por telefone, F23: forma canônica DDD + número) e lê o resto pelas colunas concedidas.
+                let fichaId = client_id ?? null;
+                if (!fichaId) {
+                  const fone = phone ? telefoneNacional(phone) : null;
+                  if (!fone) return { found: false };
+                  const { data: achadas } = (await supabase.rpc("brizu_ficha_por_telefone", {
+                    _shop_id: shopId,
+                    _phone: fone,
+                  })) as unknown as { data: Array<{ id: string }> | null };
+                  fichaId = achadas?.[0]?.id ?? null;
+                  if (!fichaId) return { found: false };
+                }
+                const { data: clients } = await supabase
                   .from("clients")
                   .select(
-                    "id, name, phone, reliability_score, total_no_shows, total_completed, preferred_professional_id",
+                    "id, name, reliability_score, total_no_shows, total_completed, preferred_professional_id",
                   )
                   .eq("shop_id", shopId)
+                  .eq("id", fichaId)
                   .limit(1);
-                // F23: o telefone da ficha está na forma canônica (DDD + número);
-                // número fora do padrão não é de ficha nenhuma
-                const fone = client_id ? null : telefoneNacional(phone);
-                if (!client_id && !fone) return { found: false };
-                const { data: clients } = client_id
-                  ? await q.eq("id", client_id)
-                  : await q.eq("phone", fone!).eq("telefone_em_conciliacao", false);
                 const client = clients?.[0];
                 if (!client) return { found: false };
+                // o telefone pela função de contato (da própria loja, com teto e registro)
+                const { data: contatos } = (await supabase.rpc("brizu_contatos_das_fichas", {
+                  _shop_id: shopId,
+                  _ids: [client.id],
+                })) as unknown as { data: Array<{ id: string; phone: string }> | null };
+                const telefoneDoContato = contatos?.[0]?.phone ?? null;
                 const { data: history } = await supabase
                   .from("appointments")
                   .select(
@@ -1215,7 +1237,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
                   client: {
                     id: client.id,
                     name: client.name,
-                    phone: client.phone,
+                    phone: telefoneDoContato,
                     reliability_score: client.reliability_score,
                     no_shows: client.total_no_shows,
                     completed: client.total_completed,
@@ -1406,7 +1428,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
               const until = new Date(Date.now() + days_ahead * 86400000).toISOString();
               const { data } = await supabase
                 .from("appointments")
-                .select("starts_at, ends_at, status, services(name), clients(name, phone)")
+                .select("starts_at, ends_at, status, services(name), clients(name)")
                 .eq("shop_id", shopId!)
                 .eq("professional_id", currentProfessionalId)
                 .gte("starts_at", new Date().toISOString())

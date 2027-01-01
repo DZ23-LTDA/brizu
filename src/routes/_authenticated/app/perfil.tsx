@@ -59,12 +59,13 @@ function ProfilePage() {
     async (silencioso = false): Promise<ClientRow | null> => {
       if (!userId) return null;
       if (!silencioso) setLoading(true);
-      const { data, error } = await supabase
-        .from("clients")
-        .select("id, name, phone")
-        .eq("auth_user_id", userId)
-        .limit(1)
-        .maybeSingle();
+      // 3661: o próprio contato vem pela função (o GRANT de coluna vale também para a leitura da própria pessoa);
+      // a função traz as fichas da conta, mais recentes primeiro — a primeira é a ficha a mostrar.
+      const { data: fichas, error } = (await supabase.rpc("brizu_meu_contato")) as unknown as {
+        data: Array<{ id: string; name: string; phone: string }> | null;
+        error: { message: string } | null;
+      };
+      const data = fichas?.[0] ?? null;
       if (error) {
         // falha de leitura não é "sem cadastro": nada do que está na tela muda
         setLoading(false);
@@ -100,11 +101,11 @@ function ProfilePage() {
       // sem a ficha recarregada, o campo ainda mostra o número antigo: não afirma nada
       const ficha = await load(true);
       if (ficha && userId) {
-        const { data, error } = await supabase
-          .from("clients")
-          .select("phone")
-          .eq("auth_user_id", userId);
-        if (!error) fichas = (data as { phone: string | null }[] | null) ?? [];
+        const { data, error } = (await supabase.rpc("brizu_meu_contato")) as unknown as {
+          data: { phone: string | null }[] | null;
+          error: { message: string } | null;
+        };
+        if (!error) fichas = data ?? [];
       }
     } catch {
       fichas = null; // rede caiu: "não conseguimos conferir"
@@ -124,11 +125,11 @@ function ProfilePage() {
       const ficha = await load(true);
       if (ficha) setName((atual) => atual || ficha.name);
       if (userId) {
-        const { data, error } = await supabase
-          .from("clients")
-          .select("phone")
-          .eq("auth_user_id", userId);
-        if (!error) fichas = (data as { phone: string | null }[] | null) ?? [];
+        const { data, error } = (await supabase.rpc("brizu_meu_contato")) as unknown as {
+          data: { phone: string | null }[] | null;
+          error: { message: string } | null;
+        };
+        if (!error) fichas = data ?? [];
         const minhas = await fichasDeClienteDoUsuario(userId);
         fechada = minhas.fichas.some((f) => !f.aberta);
       }

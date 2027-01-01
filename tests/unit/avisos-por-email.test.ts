@@ -87,6 +87,34 @@ describe("aviso de lista de clientes exportada", () => {
   });
 });
 
+describe("aviso de leitura de contato em massa (20261124003661)", () => {
+  const MASSA = {
+    estabelecimento: "Estúdio <Lua> www.golpe.example",
+    fuso: "America/Sao_Paulo",
+    quando: "2026-12-26T02:05:00+00:00",
+    quantidade: 830,
+    quem: "Bia Sócia",
+  };
+  it("vira texto (não é descartado) e diz quem, quando e quantos contatos", () => {
+    const texto = montarAviso("clientes.leitura_em_massa", MASSA)!;
+    expect(texto).not.toBeNull();
+    expect(texto.text).toContain("Bia Sócia leu muitos contatos de clientes de Estúdio");
+    expect(texto.text).toContain("em 25/12/2026 às 23:05: 830 contatos no dia.");
+    expect(texto.text).not.toContain("www.golpe.example");
+  });
+  it("pela conta da própria dona: diz isso e soma busca+lista+exportação", () => {
+    const { subject, text } = montarAviso("clientes.leitura_em_massa", {
+      ...MASSA,
+      pela_dona: true,
+    })!;
+    expect(subject).toBe("Muitos contatos de clientes foram lidos pela sua conta");
+    expect(text).toContain("busca, a lista e a exportação do dia juntas");
+  });
+  it("dado incompleto não vira texto", () => {
+    expect(montarAviso("clientes.leitura_em_massa", { quantidade: 1 })).toBeNull();
+  });
+});
+
 describe("prazo dos termos (20261124003533)", () => {
   const dados = {
     loja: "l1",

@@ -76,7 +76,7 @@ type ApptRow = {
   checked_in_at: string | null;
   price: number;
   preco_a_confirmar: boolean;
-  client: { name: string; phone: string } | null;
+  client: { name: string } | null;
   /** R61: quem é atendido, quando não é o dono da ficha */
   atendido_nome?: string | null;
   professional: { name: string } | null;
@@ -151,7 +151,7 @@ function TodayOperationalPage() {
     const { data, error } = await supabase
       .from("appointments")
       .select(
-        "id, starts_at, ends_at, status, checked_in_at, price, preco_a_confirmar, client_id, atendido_nome, client:clients(name, phone), professional:professionals(name), service:services(name)",
+        "id, starts_at, ends_at, status, checked_in_at, price, preco_a_confirmar, client_id, atendido_nome, client:clients(name), professional:professionals(name), service:services(name)",
       )
       .eq("shop_id", shop.id)
       .gte("starts_at", instanteNaLoja(dia, "00:00", shop.timezone).toISOString())

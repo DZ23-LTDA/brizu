@@ -238,13 +238,12 @@ export function StepClientInfo({
     let vivo = true;
     void (async () => {
       try {
-        const { data, error } = await supabase
-          .from("clients")
-          .select("name, phone, shop_id")
-          .eq("auth_user_id", contaId)
-          .is("anonimizada_em", null)
-          .order("created_at", { ascending: false })
-          .limit(10);
+        // 3661: o contato (nome, telefone) das PRÓPRIAS fichas vem pela função (o GRANT de coluna
+        // vale também para a leitura da própria pessoa); a função já traz as 10 mais recentes da conta.
+        const { data, error } = (await supabase.rpc("brizu_meu_contato")) as unknown as {
+          data: Array<{ name: string | null; phone: string | null; shop_id: string }> | null;
+          error: { message: string } | null;
+        };
         // a ficha desta loja primeiro; sem ela, a mais recente da conta
         const fichas = (data ?? []) as Array<{
           name: string | null;

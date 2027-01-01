@@ -7,7 +7,10 @@ DECLARE
   t text;
   v_faltando text[] := '{}';
   v_da_tela constant text[] := ARRAY['public.brizu_contato_das_minhas_lojas()', 'public.brizu_google_sem_acesso(uuid)',
-    'public.brizu_desligar_google_sem_acesso(uuid,uuid)'];
+    'public.brizu_desligar_google_sem_acesso(uuid,uuid)',
+    -- leitura de contato da lista de clientes (20261124003661): a tela chama com a sessão da pessoa e cada uma
+    -- confere por dentro quem pede (is_shop_staff; a própria ficha) e recusa auth.uid() nulo
+    'public.brizu_contatos_das_fichas(uuid,uuid[])', 'public.brizu_meu_contato()'];
 BEGIN
   FOREACH t IN ARRAY array['client_google_contacts','google_oauth_tentativas','google_envios_em_voo'] LOOP
     -- uma por uma: com a lista junta, bastaria UMA permissão para passar

@@ -16871,7 +16871,6 @@ export type Database = {
           last_visit: string | null
           ltv: number | null
           name: string | null
-          phone: string | null
           reliability_score: number | null
           segment: string | null
           shop_id: string | null
@@ -18236,6 +18235,53 @@ export type Database = {
       brizu_clientes_com_clube: {
         Args: { _client_ids: string[]; _shop_id: string }
         Returns: string[]
+      }
+      brizu_contas_de_fidelidade: {
+        Args: { _busca: string; _quantas: number; _shop_id: string }
+        Returns: {
+          cashback_cents: number
+          client_id: string
+          conta_id: string
+          name: string
+          phone: string
+          points: number
+          tier: string
+        }[]
+      }
+      brizu_contatos_das_fichas: {
+        Args: { _ids: string[]; _shop_id: string }
+        Returns: {
+          birthday: string | null
+          email: string | null
+          id: string
+          phone: string
+        }[]
+      }
+      brizu_ficha_por_telefone: {
+        Args: { _phone: string; _shop_id: string }
+        Returns: {
+          id: string
+          name: string
+        }[]
+      }
+      brizu_lista_de_clientes: {
+        Args: {
+          _busca?: string | null
+          _cursor?: Json | null
+          _segmento?: string | null
+          _shop_id: string
+          _tamanho?: number | null
+        }
+        Returns: Json
+      }
+      brizu_meu_contato: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          name: string
+          phone: string
+          shop_id: string
+        }[]
       }
       brizu_clientes_que_sumiram: {
         Args: {

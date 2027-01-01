@@ -1902,3 +1902,12 @@ achados(onde) as (
 select case when count(*) = 0 then 'APROVADO'
             else 'REPROVADO: ainda usa o que sai: ' || string_agg(onde, ', ' order by onde) end as resultado
   from achados;
+
+-- 1192) Lista de clientes com teto (20261124003661, roteiro item 1.192). SOMENTE LEITURA, não bloqueia.
+--      Informa o tamanho do que passa a vir só por função: depois do deploy o contato (telefone, e-mail, aniversário)
+--      só sai por brizu_lista_de_clientes / brizu_contatos_das_fichas / brizu_meu_contato / brizu_contas_de_fidelidade,
+--      com teto e registro. A lista, a busca, a agenda, a ficha e o resgate seguem pela função; o nome segue direto.
+select count(*) as fichas, count(distinct shop_id) as estabelecimentos,
+       count(*) filter (where phone is not null and phone <> '') as com_telefone,
+       count(*) filter (where email is not null and email <> '') as com_email
+  from public.clients;
