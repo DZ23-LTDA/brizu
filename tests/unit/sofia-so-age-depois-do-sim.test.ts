@@ -341,6 +341,9 @@ function montar(
             (item?.acao === "agendar" && estado.proposta!.usada === p._mensagem_id
               ? null
               : "nenhuma");
+          // o intervalo do pacote é exceção do banco, não linha de recusa
+          if (recusa?.startsWith("intervalo_"))
+            return { data: null, error: { code: "P0001", message: recusa } };
           if (recusa) return [{ ok: false, situacao: "nova", reserva_id: null, erro: recusa }];
           const { profissional, servico, inicio, preco } = item as typeof ITEM_MARCAR;
           return reservarNoBanco({
@@ -1212,6 +1215,25 @@ describe("tudo é conferido de novo na hora de executar", () => {
     await responder();
     expect(estado.enviados[0]).toContain("Não marquei Corte com Carlos");
     expect(estado.enviados[0]).not.toContain("Pronto");
+  });
+
+  it("intervalo entre sessões do pacote: não marca e diz a primeira data", async () => {
+    montar([{ body: "sim" }]);
+    comProposta(ITEM_MARCAR);
+    estado.naHora = "intervalo_sessoes:2026-12-15";
+    await responder();
+    expect(estado.enviados[0]).toContain("Não marquei Corte com Carlos");
+    expect(estado.enviados[0]).toContain("15/12/2026");
+  });
+
+  it("intervalo entre sessões do pacote ao remarcar: não remarca e diz a primeira data", async () => {
+    montar([{ body: "sim" }]);
+    comProposta(ITEM_REMARCAR);
+    estado.naHora = "intervalo_sessoes:2026-12-15";
+    await responder();
+    nadaFeito();
+    expect(estado.enviados[0]).toContain("Não consegui remarcar Corte com Carlos");
+    expect(estado.enviados[0]).toContain("15/12/2026");
   });
 
   it("qualquer profissional: se o escolhido ocupou, propõe o outro em vez de trocar sozinha", async () => {

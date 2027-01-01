@@ -21,8 +21,7 @@ import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import {
   argumentosDoVisto,
-  ehConflitoGoogle,
-  ehForaDoExpediente,
+  avisoDoMover,
   ehConflitoDeGravacaoNaAgenda,
   MENSAGEM_AGENDA_MEXIDA,
   MENSAGEM_OUTRA_PESSOA_MUDOU,
@@ -40,7 +39,7 @@ import { formatDateBR, formatTimeBR } from "@/lib/comum/format";
 import { diaNaLoja, hojeNaLoja } from "@/lib/shop-clock";
 
 /** O que a equipe já respondeu para ESTE pedido. */
-type Confirmados = { google: boolean; expediente: boolean; valor?: Escolha };
+type Confirmados = Record<MotivoDoAviso, boolean> & { valor?: Escolha };
 
 /**
  * Remarcar pelo detalhe do atendimento (A1 da Agenda, G0 de 2026-12-17): dia e
@@ -98,9 +97,11 @@ export function RemarcarAtendimento({
   const [enviando, setEnviando] = useState(false);
   const [recusa, setRecusa] = useState<string | null>(null);
   // o aviso pendente e o que a equipe já confirmou antes dele (expediente e depois Google)
-  const [aviso, setAviso] = useState<{ motivo: MotivoDoAviso; confirmados: Confirmados } | null>(
-    null,
-  );
+  const [aviso, setAviso] = useState<{
+    motivo: MotivoDoAviso;
+    detalhe?: string;
+    confirmados: Confirmados;
+  } | null>(null);
   const [escolha, setEscolha] = useState<{ troca: TrocaDeValor; confirmados: Confirmados } | null>(
     null,
   );
@@ -187,6 +188,7 @@ export function RemarcarAtendimento({
           _starts_at: escolhido.starts_at,
           _confirmar_google: confirmados.google,
           _confirmar_expediente: confirmados.expediente,
+          _confirmar_intervalo: confirmados.intervalo,
           ...argumentosDaEscolha(confirmados.valor),
           ...argumentosDoVisto(visto),
         });
@@ -211,16 +213,10 @@ export function RemarcarAtendimento({
         setEscolha({ troca: r.troca, confirmados });
         return;
       }
-      const motivo: MotivoDoAviso | null = r.ok
-        ? null
-        : ehForaDoExpediente(r.code)
-          ? "expediente"
-          : ehConflitoGoogle(r.code)
-            ? "google"
-            : null;
-      if (motivo && !confirmados[motivo]) {
+      const pedido = avisoDoMover(r);
+      if (pedido && !confirmados[pedido.motivo]) {
         // nada mudou: a equipe decide no aviso (mesmo componente do arraste)
-        setAviso({ motivo, confirmados });
+        setAviso({ ...pedido, confirmados });
         return;
       }
       if (!r.ok && r.code === "OUTRA_PESSOA_MUDOU") {
@@ -427,7 +423,7 @@ export function RemarcarAtendimento({
             <Button
               type="button"
               disabled={!escolhido || enviando}
-              onClick={() => void remarcar({ google: false, expediente: false })}
+              onClick={() => void remarcar({ google: false, expediente: false, intervalo: false })}
             >
               {enviando ? (
                 <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />
@@ -461,6 +457,7 @@ export function RemarcarAtendimento({
         acao="mover"
         motivo={aviso?.motivo}
         lojaId={lojaId}
+        detalhe={aviso?.detalhe}
         onCancelar={() => setAviso(null)}
         onConfirmar={() => {
           const pendente = aviso;

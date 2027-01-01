@@ -20,8 +20,7 @@ import {
   MENSAGEM_SESSAO_EXPIRADA,
   MENSAGEM_TENTE_DE_NOVO,
   argumentosDoVisto,
-  ehConflitoGoogle,
-  ehForaDoExpediente,
+  avisoDoMover,
   erroDeImpasse,
   mensagemDoMover,
   type RespostaMover,
@@ -416,11 +415,13 @@ function AgendaPage() {
   // passos assíncronos de uma mutação
   const lojaVivaRef = useRef<string | null>(shop?.id ?? null);
   lojaVivaRef.current = shop?.id ?? null;
-  // movimento que pede a confirmação de um aviso (agenda do Google ou fora do
-  // expediente): a equipe decide
-  const [moverAviso, setMoverAviso] = useState<{ p: PedidoDeMover; motivo: MotivoDoAviso } | null>(
-    null,
-  );
+  // movimento que pede a confirmação de um aviso (agenda do Google, fora do
+  // expediente ou intervalo do pacote): a equipe decide
+  const [moverAviso, setMoverAviso] = useState<{
+    p: PedidoDeMover;
+    motivo: MotivoDoAviso;
+    detalhe?: string;
+  } | null>(null);
   // troca de profissional com outro valor ou duração: a equipe escolhe
   const [escolhaDoValor, setEscolhaDoValor] = useState<{
     p: PedidoDeMover;
@@ -1237,6 +1238,7 @@ function AgendaPage() {
         _starts_at: p.inicio,
         _confirmar_google: p.confirmados.google,
         _confirmar_expediente: p.confirmados.expediente,
+        _confirmar_intervalo: p.confirmados.intervalo,
         ...argumentosDaEscolha(p.valor),
         ...argumentosDoVisto(p.visto),
       });
@@ -1260,18 +1262,12 @@ function AgendaPage() {
       if (p.tentativa === tentativaDeMoverRef.current) setEscolhaDoValor({ p, troca: r.troca });
       return;
     }
-    const motivo: MotivoDoAviso | null = r.ok
-      ? null
-      : ehForaDoExpediente(r.code)
-        ? "expediente"
-        : ehConflitoGoogle(r.code)
-          ? "google"
-          : null;
-    if (motivo && !p.confirmados[motivo]) {
+    const aviso = avisoDoMover(r);
+    if (aviso && !p.confirmados[aviso.motivo]) {
       // nada mudou: a equipe decide no aviso. Só o arraste mais recente pergunta;
       // o de um arraste anterior que responda atrasado é ignorado (não gravou nada,
       // e recarregar aqui atrapalharia o aviso do mais recente)
-      if (p.tentativa === tentativaDeMoverRef.current) setMoverAviso({ p, motivo });
+      if (p.tentativa === tentativaDeMoverRef.current) setMoverAviso({ p, ...aviso });
       return;
     }
     if (r.ok) toast.success("Agendamento movido");
@@ -1426,6 +1422,7 @@ function AgendaPage() {
         acao="mover"
         motivo={moverAviso?.motivo}
         lojaId={moverAviso?.p.loja}
+        detalhe={moverAviso?.detalhe}
         onCancelar={() => {
           setMoverAviso(null);
           // a grade volta ao que está gravado (o cartão arrastado não ficou lá)
@@ -1792,7 +1789,7 @@ function AgendaPage() {
                       inicio: newStart.toISOString(),
                       loja: lojaDoMovimento,
                       tentativa: tentativaDeMoverRef.current,
-                      confirmados: { google: false, expediente: false },
+                      confirmados: { google: false, expediente: false, intervalo: false },
                       visto: { profissional: appt.professional_id, inicio: appt.starts_at },
                     });
                   }}

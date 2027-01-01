@@ -22,8 +22,7 @@ import { supabase } from "@/integrations/supabase/client";
 import {
   MENSAGEM_TENTE_DE_NOVO,
   argumentosDoVisto,
-  ehConflitoGoogle,
-  ehForaDoExpediente,
+  avisoDoMover,
   erroDeImpasse,
   mensagemDoMover,
   type RespostaMover,
@@ -127,11 +126,12 @@ export function WeekView({
    * logo depois de um arraste é ignorado.
    */
   const fimDoArrasteRef = useRef(0);
-  // movimento que pede a confirmação de um aviso (agenda do Google ou fora do
-  // expediente): a equipe decide
+  // movimento que pede a confirmação de um aviso (agenda do Google, fora do
+  // expediente ou intervalo do pacote): a equipe decide
   const [moverAviso, setMoverAviso] = useState<{
     p: PedidoDeMoverNaSemana;
     motivo: MotivoDoAviso;
+    detalhe?: string;
   } | null>(null);
   // loja em vigor AGORA, conferida antes de repetir um movimento
   const lojaRef = useRef(shopId);
@@ -178,7 +178,7 @@ export function WeekView({
       inicio: newStart.toISOString(),
       loja: shopId,
       tentativa: tentativaRef.current,
-      confirmados: { google: false, expediente: false },
+      confirmados: { google: false, expediente: false, intervalo: false },
       visto: { profissional: apt.professional_id, inicio: apt.starts_at },
     });
   }
@@ -209,6 +209,7 @@ export function WeekView({
         _starts_at: p.inicio,
         _confirmar_google: p.confirmados.google,
         _confirmar_expediente: p.confirmados.expediente,
+        _confirmar_intervalo: p.confirmados.intervalo,
         ...argumentosDoVisto(p.visto),
       });
       if (error || !data) throw error ?? new Error("resposta vazia");
@@ -222,18 +223,12 @@ export function WeekView({
       recarregar();
       return;
     }
-    const motivo: MotivoDoAviso | null = r.ok
-      ? null
-      : ehForaDoExpediente(r.code)
-        ? "expediente"
-        : ehConflitoGoogle(r.code)
-          ? "google"
-          : null;
-    if (motivo && !p.confirmados[motivo]) {
+    const aviso = avisoDoMover(r);
+    if (aviso && !p.confirmados[aviso.motivo]) {
       // nada mudou: a equipe decide no aviso. Só o arraste mais recente pergunta;
       // o de um arraste anterior que responda atrasado é ignorado (não gravou nada,
       // e recarregar aqui desmontaria a Semana e apagaria o aviso do mais recente)
-      if (p.tentativa === tentativaRef.current) setMoverAviso({ p, motivo });
+      if (p.tentativa === tentativaRef.current) setMoverAviso({ p, ...aviso });
       return;
     }
     if (!r.ok) {
@@ -265,6 +260,7 @@ export function WeekView({
         acao="mover"
         motivo={moverAviso?.motivo}
         lojaId={moverAviso?.p.loja}
+        detalhe={moverAviso?.detalhe}
         onCancelar={() => {
           setMoverAviso(null);
           onReload();

@@ -32,16 +32,19 @@ vi.mock("@/components/agenda/confirmar-conflito-google", () => ({
   ConfirmarConflitoGoogle: ({
     aberto,
     motivo,
+    detalhe,
     onCancelar,
     onConfirmar,
   }: {
     aberto: boolean;
     motivo?: string;
+    detalhe?: string;
     onCancelar: () => void;
     onConfirmar: () => void;
   }) =>
     aberto ? (
       <div role="alertdialog" aria-label={`aviso ${motivo}`}>
+        {detalhe}
         <button type="button" onClick={onCancelar}>
           Voltar do aviso
         </button>
@@ -153,6 +156,7 @@ describe("Remarcar no detalhe", () => {
         _starts_at: "2099-01-10T14:00:00.000Z",
         _confirmar_google: false,
         _confirmar_expediente: false,
+        _confirmar_intervalo: false,
         _profissional_visto: "prof-1",
         _inicio_visto: "2099-01-09T13:00:00.000Z",
       }),
@@ -307,6 +311,32 @@ describe("Remarcar no detalhe", () => {
     expect(mocks.rpc.mock.calls[2]![1]).toMatchObject({
       _confirmar_expediente: true,
       _confirmar_google: true,
+    });
+    await waitFor(() => expect(aoRemarcar).toHaveBeenCalledTimes(1));
+  });
+
+  it("sessão de pacote perto de outra: mostra as datas e só grava com a confirmação", async () => {
+    mocks.rpc
+      .mockResolvedValueOnce({
+        data: {
+          ok: false,
+          code: "INTERVALO_SESSOES",
+          sessao: "2099-01-05",
+          primeira_data: "2099-01-15",
+        },
+        error: null,
+      })
+      .mockResolvedValueOnce({ data: { ok: true }, error: null });
+    montar();
+    const dialogo = await escolher("10:00");
+    confirmar(dialogo, "10:00");
+    const aviso = await screen.findByRole("alertdialog", { name: "aviso intervalo", hidden: true });
+    expect(aviso.textContent).toContain("15/01/2099");
+    fireEvent.click(screen.getByRole("button", { name: "Marcar mesmo assim", hidden: true }));
+    await waitFor(() => expect(mocks.rpc).toHaveBeenCalledTimes(2));
+    expect(mocks.rpc.mock.calls[1]![1]).toMatchObject({
+      _confirmar_intervalo: true,
+      _confirmar_expediente: false,
     });
     await waitFor(() => expect(aoRemarcar).toHaveBeenCalledTimes(1));
   });

@@ -32,6 +32,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { avisoDoIntervaloParaEquipe } from "@/lib/agenda/intervalo-entre-sessoes";
 import { listClientPackagesForService } from "@/lib/financeiro/packages.functions";
 import { findOrCreateClientByPhone } from "@/lib/clientes/clients-quick-create";
 import { BuscaDeCliente } from "@/components/agenda/busca-de-cliente";
@@ -159,9 +160,11 @@ export function QuickBookingDialog({
   // o banco pediu a confirmação de um aviso (agenda do Google ou fora do
   // expediente): a equipe decide; o pedido recusado fica guardado para repetir
   // IGUAL, com mais esse aviso confirmado
-  const [pedeAviso, setPedeAviso] = useState<{ p: PedidoRapido; motivo: MotivoDoAviso } | null>(
-    null,
-  );
+  const [pedeAviso, setPedeAviso] = useState<{
+    p: PedidoRapido;
+    motivo: MotivoDoAviso;
+    detalhe?: string;
+  } | null>(null);
   // loja em vigor AGORA, conferida antes de repetir o pedido
   const lojaRef = useRef(shopId);
   lojaRef.current = shopId;
@@ -434,7 +437,7 @@ export function QuickBookingDialog({
       fim: end.toISOString(),
       preco: svc.price,
       pacote: usePackageId || null,
-      confirmados: { google: false, expediente: false },
+      confirmados: { google: false, expediente: false, intervalo: false },
     });
   }
 
@@ -505,6 +508,7 @@ export function QuickBookingDialog({
           _client_package_id: p.pacote,
           _confirmar_google: p.confirmados.google,
           _confirmar_expediente: p.confirmados.expediente,
+          _confirmar_intervalo: p.confirmados.intervalo,
         });
         if (error || !data) throw error ?? new Error("resposta vazia");
         r = data as RespostaAgendarComPacote;
@@ -522,6 +526,14 @@ export function QuickBookingDialog({
       }
       if (!r.ok) {
         setSaving(false);
+        if (r.code === "INTERVALO_SESSOES" && r.sessao && r.primeira_data) {
+          const detalhe = avisoDoIntervaloParaEquipe({
+            sessao: r.sessao,
+            primeira_data: r.primeira_data,
+          });
+          if (p.geracao === geracaoRef.current) setPedeAviso({ p, motivo: "intervalo", detalhe });
+          return;
+        }
         if (pedeConfirmacao(r.code)) return;
         if (ehConflitoDeHorario(r.code)) void sugerir(p, time);
         toast.error(mensagemDoAgendarComPacote(r.code, fuso));
@@ -902,6 +914,7 @@ export function QuickBookingDialog({
         acao="marcar"
         motivo={pedeAviso?.motivo}
         lojaId={pedeAviso?.p.loja}
+        detalhe={pedeAviso?.detalhe}
         onCancelar={() => setPedeAviso(null)}
         onConfirmar={() => {
           const aviso = pedeAviso;

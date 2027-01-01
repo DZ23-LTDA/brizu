@@ -568,11 +568,16 @@ export async function executarAcaoSofia(
       });
       if (!resp.error) {
         // jsonb {ok, code}; aceita também a forma de linha, como as demais
-        const j = primeira<{ ok?: boolean; code?: string }>(resp.data);
+        const j = primeira<{ ok?: boolean; code?: string; primeira_data?: string }>(resp.data);
         if (!j || typeof j.ok !== "boolean") return incerto();
         return terminar({
           ok: j.ok,
-          error: j.ok ? null : (CODIGO_MOVER[j.code ?? ""] ?? "internal_error"),
+          error: j.ok
+            ? null
+            : j.code === "INTERVALO_SESSOES"
+              ? // como o cliente recebe do banco: a Sofia nunca confirma o aviso do pacote pela equipe
+                `intervalo_sessoes:${j.primeira_data ?? ""}`
+              : (CODIGO_MOVER[j.code ?? ""] ?? "internal_error"),
         });
       }
     }

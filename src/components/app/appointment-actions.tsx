@@ -20,6 +20,7 @@
  * Nenhum dos dois botões finge sucesso: as RPCs devolvem `{ok, error}` e o
  * erro é traduzido, não engolido.
  */
+import { recusaDoIntervalo } from "@/lib/agenda/intervalo-entre-sessoes";
 import { MENSAGEM_TENTE_DE_NOVO, erroDeImpasse } from "@/lib/agenda-acoes";
 import { encerrado } from "@/lib/estados-agendamento";
 import { diaNaLoja, hojeNaLoja } from "@/lib/shop-clock";
@@ -98,7 +99,11 @@ const ERROS: Record<string, string> = {
 
 function traduzir(code: string | null | undefined): string {
   if (!code) return ERROS.internal_error;
-  return ERROS[code] ?? mensagemDeErroParaTela(code, ERROS.internal_error, { publico: true });
+  return (
+    ERROS[code] ??
+    recusaDoIntervalo(code) ??
+    mensagemDeErroParaTela(code, ERROS.internal_error, { publico: true })
+  );
 }
 
 // O dia é o da LOJA (relógio da loja, fuso único da plataforma): a lista

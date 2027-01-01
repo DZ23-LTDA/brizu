@@ -4,6 +4,7 @@
  * chegada. `authenticated` só lê
  * appointments; quem decide é o banco, a tela só explica a resposta.
  */
+import { avisoDoIntervaloParaEquipe } from "@/lib/agenda/intervalo-entre-sessoes";
 import type { TrocaDeValor } from "@/lib/agenda/troca-de-valor";
 import { MENSAGEM_LOJA_SOMENTE_LEITURA } from "@/lib/loja/loja-somente-leitura";
 import { horarioNaLoja } from "@/lib/shop-clock";
@@ -19,6 +20,7 @@ export type RespostaMover =
   /**
    * `ate`: até quando vale a reserva de pagamento (HORARIO_RESERVADO_PAGAMENTO). `minutos`: a duração com o novo
    * profissional, quando ela muda e o horário não coube. `troca`: o que perguntar à equipe (VALOR_DIFERENTE).
+   * `sessao` e `primeira_data`: a sessão vizinha do pacote e a data que respeita o intervalo (INTERVALO_SESSOES).
    */
   | {
       ok: false;
@@ -27,6 +29,8 @@ export type RespostaMover =
       ate?: string;
       minutos?: number;
       troca?: TrocaDeValor;
+      sessao?: string;
+      primeira_data?: string;
     };
 
 /**
@@ -93,6 +97,22 @@ export function ehForaDoExpediente(code: string | null | undefined): boolean {
   return code === "fora_do_expediente" || code === "FORA_DO_EXPEDIENTE";
 }
 
+/** A recusa de mover que a equipe pode confirmar, com o texto próprio quando há dados para mostrar; senão null. */
+export function avisoDoMover(
+  r: RespostaMover,
+): { motivo: "expediente" | "google" | "intervalo"; detalhe?: string } | null {
+  if (r.ok) return null;
+  if (ehForaDoExpediente(r.code)) return { motivo: "expediente" };
+  if (ehConflitoGoogle(r.code)) return { motivo: "google" };
+  if (r.code !== "INTERVALO_SESSOES") return null;
+  const { sessao, primeira_data } = r;
+  return {
+    motivo: "intervalo",
+    detalhe:
+      sessao && primeira_data ? avisoDoIntervaloParaEquipe({ sessao, primeira_data }) : undefined,
+  };
+}
+
 /** O que a tela mostrava quando a pessoa decidiu. Se já é outro, o banco recusa em vez de desfazer o que outra pessoa fez. */
 export type VistoNaTela = { profissional: string | null; inicio: string };
 export const argumentosDoVisto = (visto: VistoNaTela) => ({
@@ -153,7 +173,7 @@ export const MENSAGEM_SESSAO_EXPIRADA = "Sua sessão expirou. Entre de novo para
 
 export type RespostaAgendarComPacote =
   | { ok: true; appointment_id: string; sessions_left: number }
-  | { ok: false; code: string };
+  | { ok: false; code: string; sessao?: string; primeira_data?: string };
 
 /**
  * Texto para cada recusa do agendamento rápido: brizu_agendar_com_pacote (com pacote)

@@ -274,6 +274,7 @@ describe("Agenda: arrastar (mover) pela função do banco", () => {
       "_appointment_id",
       "_confirmar_expediente",
       "_confirmar_google",
+      "_confirmar_intervalo",
       "_inicio_visto",
       "_professional_id",
       "_profissional_visto",

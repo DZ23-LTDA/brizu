@@ -2105,6 +2105,7 @@
 "created_at",
 "description",
 "id",
+"intervalo_minimo_dias",
 "name",
 "price_cents",
 "service_ids",

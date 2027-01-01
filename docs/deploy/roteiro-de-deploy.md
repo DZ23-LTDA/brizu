@@ -6468,3 +6468,15 @@ na semana; dia marcado como fechado continua vencendo. Sem nada cadastrado, nada
 - **Depois:** regere a ACL do corte (Etapa 4). O passo 701 do `pos-voo-migracoes.sql` tem de terminar em `ok`.
 - **Voltar atrás:** volte o app e rode `docs/deploy/rollback/20261124003701-desfaz-horario-especial.sql`. Os horários
   especiais se perdem (o arquivo diz como guardar); nenhum atendimento muda.
+
+### 1.702 Intervalo mínimo entre sessões do pacote (migração 003702, R62 B5)
+
+O pacote ganha "intervalo mínimo entre sessões (dias)". Ao marcar ou mover, a equipe é avisada e confirma; o cliente que
+remarca cedo demais, e a Sofia, recebem a recusa com a primeira data possível. Pacote sem número segue sem regra.
+
+- **Ordem:** depois da 003700, com o app parado. O app antigo continua chamando as funções (o parâmetro novo tem padrão),
+  mas não sabe mostrar o aviso: recusaria sem deixar confirmar.
+- **Depois:** regere a ACL do corte (Etapa 4): `brizu_agendar_com_pacote` e `brizu_mover_atendimento` mudam de assinatura.
+  O passo 702 do `pos-voo-migracoes.sql` tem de terminar em `ok`; ele diz o nome de quem marca ou move sem fazer a conta.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003702-desfaz-intervalo-entre-sessoes.sql`, depois de voltar o app. O
+  número configurado em cada pacote é apagado.

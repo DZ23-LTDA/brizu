@@ -221,6 +221,8 @@ const USUARIO = new Map([
   ["tests/sql/horario-do-profissional.sql", "supabase_admin"],
   // horario-especial: o horário de uma data por papel, sem motivo para o visitante, e valendo na régua (20261124003701)
   ["tests/sql/horario-especial.sql", "supabase_admin"],
+  // intervalo-entre-sessoes: marcar, mover, remarcar e a Sofia com o pacote, em cada papel (20261124003702)
+  ["tests/sql/intervalo-entre-sessoes.sql", "supabase_admin"],
   // remove-sync-beauty-onboarding-schedule: saem as funções de onboarding de horário sem chamador (20261124003050)
   ["tests/sql/remove-sync-beauty-onboarding-schedule.sql", "supabase_admin"],
   // remove-onboarding-sem-chamador: saem read_..._schedule_v2 e sync_..._services/team, sem chamador (20261124003070)

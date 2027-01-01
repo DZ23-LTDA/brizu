@@ -6,6 +6,7 @@
  * profissional, agendamento ainda aberto, no mesmo horário e deste telefone). Se
  * algo mudou, nada é feito e a Sofia propõe de novo.
  */
+import { recusaDoIntervalo } from "@/lib/agenda/intervalo-entre-sessoes";
 import {
   MENSAGEM_ENCAMINHADO_PARA_EQUIPE,
   MENSAGEM_LOJA_SEM_AGENDAMENTO,
@@ -327,6 +328,8 @@ async function marcar(
       await respostaLojaSemAgendamento(ctx.shopId, ctx.conversaId);
       return { ok: false, texto: MENSAGEM_LOJA_SEM_AGENDAMENTO };
     }
+    const intervalo = recusaDoIntervalo(motivo ?? "");
+    if (intervalo) return { ok: false, texto: `Não marquei ${oQue}. ${intervalo}` };
     if (reserva.outcome.error === "slot_taken")
       return {
         ok: false,
@@ -356,6 +359,8 @@ function recusaDaAgenda(
       ok: false,
       texto: `Não consegui ${oQue}: a equipe assumiu a conversa e continua com você por aqui.`,
     };
+  const intervalo = recusaDoIntervalo(resposta.error);
+  if (intervalo) return { ok: false, texto: `Não consegui ${oQue}. ${intervalo}` };
   // a frase que manda para a equipe vem entre aspas, para o modelo repetir
   const frase = /"(.+)"$/.exec(resposta.message ?? "")?.[1];
   return {

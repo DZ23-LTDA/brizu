@@ -376,11 +376,15 @@ describe("execução pelo clique", () => {
   });
 
   it.each([
-    ["CONFLITO_GOOGLE", "conflito_google"],
-    ["FORA_DO_EXPEDIENTE", "fora_do_expediente"],
+    [{ code: "CONFLITO_GOOGLE" }, "conflito_google"],
+    [{ code: "FORA_DO_EXPEDIENTE" }, "fora_do_expediente"],
+    [
+      { code: "INTERVALO_SESSOES", sessao: "2026-12-05", primeira_data: "2026-12-15" },
+      "intervalo_sessoes:2026-12-15",
+    ],
   ])(
-    "remarcar pela equipe: %s vira %s e a Sofia nunca confirma o aviso (20261124002320/2370)",
-    async (codigo, erro) => {
+    "remarcar pela equipe: %o vira %s e a Sofia nunca confirma o aviso (20261124002320/2370)",
+    async (recusa, erro) => {
       comAtendimento();
       const pedido = {
         appointment_id: "a1",
@@ -392,10 +396,10 @@ describe("execução pelo clique", () => {
         .mockResolvedValueOnce({ data: true, error: null })
         .mockResolvedValueOnce(consumo("reception", "remarcar", pedido));
       const p = {
-        rpc: vi.fn(async () => ({ data: { ok: false, code: codigo }, error: null })),
+        rpc: vi.fn(async () => ({ data: { ok: false, ...recusa }, error: null })),
       };
       await expect(executar(NONCE, p)).resolves.toMatchObject({ ok: false, error: erro });
-      // igualdade exata: nenhum _confirmar_google/_confirmar_expediente vai ao banco
+      // igualdade exata: nenhum _confirmar_* vai ao banco
       expect(p.rpc).toHaveBeenCalledWith("brizu_mover_atendimento", {
         _appointment_id: "a1",
         _professional_id: "p1",

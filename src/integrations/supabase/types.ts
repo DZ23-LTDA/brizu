@@ -12272,6 +12272,7 @@ export type Database = {
           created_at: string
           description: string | null
           id: string
+          intervalo_minimo_dias: number | null
           name: string
           price_cents: number
           service_ids: string[]
@@ -12286,6 +12287,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
+          intervalo_minimo_dias?: number | null
           name: string
           price_cents?: number
           service_ids?: string[]
@@ -12299,6 +12301,7 @@ export type Database = {
           created_at?: string
           description?: string | null
           id?: string
+          intervalo_minimo_dias?: number | null
           name?: string
           price_cents?: number
           service_ids?: string[]
@@ -17844,6 +17847,7 @@ export type Database = {
           _client_package_id: string
           _confirmar_expediente?: boolean
           _confirmar_google?: boolean
+          _confirmar_intervalo?: boolean
           _ends_at: string
           _professional_id: string
           _service_id: string
@@ -19891,6 +19895,7 @@ export type Database = {
           _appointment_id: string
           _confirmar_expediente?: boolean
           _confirmar_google?: boolean
+          _confirmar_intervalo?: boolean
           _inicio_visto?: string
           _professional_id: string
           _profissional_visto?: string

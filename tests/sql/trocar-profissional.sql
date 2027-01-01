@@ -498,8 +498,8 @@ END $$;
 RESET SESSION AUTHORIZATION;
 DO $$
 BEGIN
-  PERFORM pg_temp.confere(NOT has_function_privilege('anon', 'public.brizu_mover_atendimento(uuid, uuid, timestamptz, boolean, boolean, text, jsonb, uuid, timestamptz)', 'EXECUTE')
-    AND has_function_privilege('authenticated', 'public.brizu_mover_atendimento(uuid, uuid, timestamptz, boolean, boolean, text, jsonb, uuid, timestamptz)', 'EXECUTE'),
+  PERFORM pg_temp.confere(NOT has_function_privilege('anon', 'public.brizu_mover_atendimento(uuid, uuid, timestamptz, boolean, boolean, text, jsonb, uuid, timestamptz, boolean)', 'EXECUTE')
+    AND has_function_privilege('authenticated', 'public.brizu_mover_atendimento(uuid, uuid, timestamptz, boolean, boolean, text, jsonb, uuid, timestamptz, boolean)', 'EXECUTE'),
     'só authenticated executa brizu_mover_atendimento');
   RAISE NOTICE 'OK: trocar o profissional';
 END $$;

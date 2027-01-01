@@ -1873,7 +1873,7 @@ select case when prosrc like '%a_combinar%' and prosrc like '%v_do_profissional%
   from pg_proc where oid = 'private.brizu_item_da_comanda_registra()'::regprocedure;
 
 -- 183) TRAVA: trocar o profissional pergunta antes de mexer no preço (20261124003443, roteiro item 1.183). Tudo certo = "ok".
-select case when count(*) = 1 and bool_and(p.prosrc like '%VALOR_DIFERENTE%' and p.pronargs = 9)
+select case when count(*) = 1 and bool_and(p.prosrc like '%VALOR_DIFERENTE%' and p.pronargs = 10)
               then 'ok: a troca de profissional pergunta o valor'
             else ('BLOQUEADOR: brizu_mover_atendimento sem a pergunta, ou assinaturas demais: ' || count(*))::int::text end as resultado
   from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'brizu_mover_atendimento';
@@ -4351,3 +4351,36 @@ select case when falta is null then 'ok: o horário especial de uma data vale em
             or not has_function_privilege('authenticated', to_regprocedure(f.nome), 'EXECUTE')
       ) o
   ) passo701;
+
+-- 702) TRAVA: o intervalo entre sessões do pacote vale em todo caminho (20261124003702, roteiro item 1.702). Dá ERRO e diz qual
+--      função marca, move ou remarca sem fazer a conta, se sobrou a assinatura antiga ou se a API alcança a conta.
+select case when falta is null then 'ok: o intervalo entre sessões do pacote vale em todo caminho'
+            else ('BLOQUEADOR intervalo entre sessões: ' || falta)::int::text end as resultado
+  from (
+    select string_agg(o.que, ', ') as falta
+      from (
+        select f.nome || ' não faz a conta' as que
+          from (values ('public.brizu_agendar_com_pacote(uuid,uuid,uuid,uuid,timestamptz,timestamptz,uuid,boolean,boolean,boolean)', 'brizu_conflito_de_intervalo'),
+                       ('public.sofia_reservar_por_mensagem(uuid,uuid,uuid,uuid,uuid,uuid,timestamptz,timestamptz,numeric,text,text,boolean)', 'brizu_conflito_de_intervalo'),
+                       ('public.brizu_mover_atendimento(uuid,uuid,timestamptz,boolean,boolean,text,jsonb,uuid,timestamptz,boolean)', 'brizu_intervalo_ao_remarcar'),
+                       ('public.reschedule_appointment_safe(uuid,uuid,timestamptz,timestamptz)', 'brizu_intervalo_ao_remarcar'),
+                       ('private.brizu_remarcar_nucleo(uuid,timestamptz,uuid,uuid,uuid,text)', 'brizu_intervalo_ao_remarcar'),
+                       ('private.brizu_intervalo_ao_remarcar(uuid,timestamptz)', 'brizu_conflito_de_intervalo')) as f(nome, conta)
+         where not coalesce((select p.prosrc like '%private.' || f.conta || '(%' from pg_proc p where p.oid = to_regprocedure(f.nome)), false)
+        union all
+        select p.proname || ' com ' || count(*) || ' assinaturas'
+          from pg_proc p
+         where p.pronamespace = 'public'::regnamespace and p.proname in ('brizu_agendar_com_pacote', 'brizu_mover_atendimento')
+         group by p.proname having count(*) > 1
+        union all
+        select f.nome || ' ausente ou ao alcance de ' || r.papel
+          from (values ('private.brizu_conflito_de_intervalo(uuid,timestamptz,uuid)'),
+                       ('private.brizu_intervalo_ao_remarcar(uuid,timestamptz)')) as f(nome)
+         cross join (values ('anon'), ('authenticated'), ('service_role')) as r(papel)
+         where coalesce(has_function_privilege(r.papel, to_regprocedure(f.nome), 'EXECUTE'), true)
+        union all
+        select 'coluna intervalo_minimo_dias ausente'
+         where not exists (select 1 from pg_attribute a where a.attrelid = 'public.service_packages'::regclass
+                              and a.attname = 'intervalo_minimo_dias' and not a.attisdropped)
+      ) o
+  ) passo702;

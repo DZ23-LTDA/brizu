@@ -21,7 +21,7 @@ const CaminhoDoHorario = lazy(() =>
 );
 
 /** Por que o banco pediu a confirmação da equipe. */
-export type MotivoDoAviso = "google" | "expediente";
+export type MotivoDoAviso = "google" | "expediente" | "intervalo";
 
 const MESMO_ASSIM = {
   marcar: "Marcar mesmo assim",
@@ -32,6 +32,7 @@ const MESMO_ASSIM = {
 const DETALHE: Record<MotivoDoAviso, string> = {
   google: `${MENSAGEM_CONFLITO_GOOGLE} Confira com o profissional antes: o compromisso do Google continua lá.`,
   expediente: `${MENSAGEM_FORA_DO_EXPEDIENTE} Confirme só se for um encaixe combinado com o profissional.`,
+  intervalo: "Este pacote pede um intervalo entre sessões. Confirme só se for o combinado.",
 };
 
 /**
@@ -39,7 +40,8 @@ const DETALHE: Record<MotivoDoAviso, string> = {
  * profissional (decisão E1, migração 20261124002320) ou horário fora do expediente
  * da loja (decisão E2, migração 20261124002370). O banco recusa com o código do
  * motivo quando a equipe ainda não confirmou; aqui ela decide marcar (ou mover) mesmo
- * assim. A Sofia nunca passa por esta tela. Fora do expediente numa loja sem nenhum
+ * assim. O mesmo vale para o intervalo entre sessões do pacote (20261124003702). A Sofia
+ * nunca passa por esta tela. Fora do expediente numa loja sem nenhum
  * dia aberto, o aviso explica que falta cadastrar o horário e leva até lá.
  */
 export function ConfirmarConflitoGoogle({
@@ -47,6 +49,7 @@ export function ConfirmarConflitoGoogle({
   acao,
   motivo = "google",
   lojaId,
+  detalhe,
   onCancelar,
   onConfirmar,
 }: {
@@ -56,6 +59,8 @@ export function ConfirmarConflitoGoogle({
   motivo?: MotivoDoAviso;
   /** loja do pedido: com ela, o aviso do expediente confere se há horário cadastrado */
   lojaId?: string;
+  /** texto com os dados do pedido, no lugar do genérico do motivo */
+  detalhe?: string;
   onCancelar: () => void;
   onConfirmar: () => void;
 }) {
@@ -134,7 +139,7 @@ export function ConfirmarConflitoGoogle({
                 </Suspense>
               </>
             ) : (
-              DETALHE[motivo]
+              (detalhe ?? DETALHE[motivo])
             )}
           </AlertDialogDescription>
         </AlertDialogHeader>

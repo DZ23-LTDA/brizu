@@ -4,6 +4,7 @@
 // conversa abertas) e o servidor consome no banco (uso único) antes de executar
 // o pedido GRAVADO.
 import { useServerFn } from "@tanstack/react-start";
+import { recusaDoIntervalo } from "@/lib/agenda/intervalo-entre-sessoes";
 import { useEffect, useRef, useState } from "react";
 import { CalendarCheck, Loader2 } from "lucide-react";
 
@@ -174,7 +175,9 @@ export function CartaoPreviaAcao({
       setEstado({
         fase: "recusado",
         texto:
-          MOTIVOS[motivo] ?? "Não foi possível concluir. Nada foi feito; peça à Sofia de novo.",
+          MOTIVOS[motivo] ??
+          recusaDoIntervalo(motivo) ??
+          "Não foi possível concluir. Nada foi feito; peça à Sofia de novo.",
       });
     } catch {
       // a resposta não chegou: tentar de novo é seguro (o nonce é de uso único)

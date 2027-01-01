@@ -2,6 +2,7 @@
  * O que a página do link mostra e pede (F27-2 B1). As regras ficam no banco;
  * aqui, só os textos e a chamada à rota pública.
  */
+import { recusaDoIntervalo } from "@/lib/agenda/intervalo-entre-sessoes";
 
 export type MotivoParaNaoCancelar = "janela" | "pago_online" | "iniciado" | "loja_indisponivel";
 
@@ -65,7 +66,11 @@ const RECUSAS_DA_REMARCACAO: Record<string, string> = {
 };
 
 export function porqueNaoRemarcou(motivo: string): string {
-  return RECUSAS_DA_REMARCACAO[motivo] ?? "Não foi possível remarcar. Fale com o estabelecimento.";
+  return (
+    RECUSAS_DA_REMARCACAO[motivo] ??
+    recusaDoIntervalo(motivo) ??
+    "Não foi possível remarcar. Fale com o estabelecimento."
+  );
 }
 
 /** O token vem depois do "#"; nada além dele. */

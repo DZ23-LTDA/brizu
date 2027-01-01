@@ -151,6 +151,7 @@ describe("Semana: arrastar com os avisos da equipe", () => {
       _starts_at: instanteNaLoja(SEGUNDA, "09:00", "America/Sao_Paulo").toISOString(),
       _confirmar_google: false,
       _confirmar_expediente: false,
+      _confirmar_intervalo: false,
       // o que a grade mostrava ao soltar: se outra pessoa já mudou, o banco recusa
       _profissional_visto: "p1",
       _inicio_visto: "2026-12-07T13:00:00.000Z",
@@ -159,6 +160,32 @@ describe("Semana: arrastar com os avisos da equipe", () => {
     expect(terceira).toEqual({ ...primeira, _confirmar_expediente: true, _confirmar_google: true });
     expect(onReload).toHaveBeenCalledTimes(1);
     expect(mocks.erro).not.toHaveBeenCalled();
+  });
+
+  it("sessão de pacote perto de outra: o aviso diz as datas e confirmar repete o MESMO movimento", async () => {
+    moverResponde(
+      {
+        ok: false,
+        code: "INTERVALO_SESSOES",
+        sessao: "2026-12-05",
+        primeira_data: "2026-12-15",
+      },
+      { ok: true },
+    );
+    montar();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "soltar a1" }));
+    });
+    const aviso = await screen.findByText(/Este pacote pede um intervalo entre sessões/);
+    expect(aviso.textContent).toContain("05/12/2026");
+    expect(aviso.textContent).toContain("15/12/2026");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Mover mesmo assim" }));
+    });
+    await waitFor(() => expect(mocks.sucesso).toHaveBeenCalledWith("Reagendado"));
+    const [primeira, segunda] = chamadas();
+    expect(chamadas()).toHaveLength(2);
+    expect(segunda).toEqual({ ...(primeira as object), _confirmar_intervalo: true });
   });
 
   it("fora do expediente, Voltar: não move e a grade volta ao gravado", async () => {

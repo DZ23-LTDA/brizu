@@ -95,6 +95,11 @@ function PacotesPage() {
         { name: "price_cents", label: "Preço (R$)", type: "money_cents", required: true },
         { name: "total_sessions", label: "Sessões inclusas", type: "number", required: true },
         { name: "validity_days", label: "Validade (dias)", type: "number" },
+        {
+          name: "intervalo_minimo_dias",
+          label: "Intervalo mínimo entre sessões (dias, de 1 a 365; vazio não exige)",
+          type: "number",
+        },
         { name: "active", label: "Ativo", type: "boolean" },
       ]}
       columns={[
@@ -107,6 +112,7 @@ function PacotesPage() {
           render: (value) => `${Array.isArray(value) ? value.length : 0} incluído(s)`,
         },
         { key: "validity_days", label: "Validade" },
+        { key: "intervalo_minimo_dias", label: "Intervalo (dias)" },
         { key: "active", label: "Ativo" },
       ]}
     />
