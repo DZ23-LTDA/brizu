@@ -45,7 +45,7 @@ export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
         );
         if (shops === null) {
           logger.error("[sofia-auto-insights] falha ao ler as lojas", shopsErr);
-          return new Response(JSON.stringify({ error: "leitura das lojas falhou" }), {
+          return new Response(JSON.stringify({ error: "leitura dos estabelecimentos falhou" }), {
             status: 500,
             headers: { "Content-Type": "application/json" },
           });
