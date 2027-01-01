@@ -160,6 +160,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_agendar_vigia_aviso() FROM PUBLIC, anon, 
 GRANT EXECUTE ON ROUTINE public.brizu_agendar_vigia_aviso() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_ajustar_retorno(uuid,date) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_ajustar_retorno(uuid,date) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_ajustes_do_contador(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_ajustes_do_contador(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_anotar_aviso_do_atraso(jsonb,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_anotar_aviso_do_atraso(jsonb,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_anotar_avisos(uuid,jsonb) FROM PUBLIC, anon, authenticated, service_role;

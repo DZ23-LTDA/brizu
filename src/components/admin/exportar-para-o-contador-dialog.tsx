@@ -24,8 +24,10 @@ import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { separarDevolucoes } from "@/lib/financeiro/devolucoes";
 import {
   PrecisaEntrarDeNovo,
+  ROTULO_DO_MOTIVO,
   csvDoContador,
   esteMes,
+  lerAjustesDoContador,
   lerExportacoesDoContador,
   lerParaOContador,
   mesPassado,
@@ -33,6 +35,7 @@ import {
   problemaNoPeriodo,
   type ArquivoDoContador,
   type Periodo,
+  type PeriodoComAjustes,
 } from "@/lib/financeiro/exportar-para-o-contador";
 import { diaNaLoja, horarioNaLoja } from "@/lib/shop-clock";
 import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
@@ -70,6 +73,64 @@ function Totais({ totais }: { totais: ArquivoDoContador["totais"] }) {
   );
 }
 
+/** Um período já enviado que mudou: o que mudou (ou "não dá para comparar") e o botão de baixar de novo. */
+function CartaoDePeriodo({
+  p,
+  fuso,
+  baixando,
+  ocupado,
+  onBaixar,
+}: {
+  p: PeriodoComAjustes;
+  fuso: string;
+  baixando: boolean;
+  ocupado: boolean;
+  onBaixar: () => void;
+}) {
+  return (
+    <li className="space-y-2 rounded-md border border-border p-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <p className="font-medium">{doPeriodo(p)}</p>
+          <p className="text-xs text-muted-foreground">
+            Enviado em {dataCurta(diaNaLoja(p.baixado_em, fuso), fuso)}
+          </p>
+        </div>
+        <Button
+          size="sm"
+          variant="outline"
+          className="min-h-11"
+          disabled={ocupado}
+          aria-busy={baixando}
+          onClick={onBaixar}
+        >
+          {baixando ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />}
+          {baixando ? "Baixando…" : "Baixar de novo"}
+        </Button>
+      </div>
+      {p.comparavel ? (
+        <ul className="space-y-1">
+          {p.ajustes.map((a, i) => (
+            <li key={i} className="flex flex-wrap justify-between gap-2">
+              <span>
+                {ROTULO_DO_MOTIVO[a.motivo]}
+                {a.codigo ? ` · ${a.codigo}` : ""}
+                {" · "}
+                {a.motivo === "mudou_de_dia" && a.dia_novo
+                  ? `${dataPuraBR(a.dia)} → ${dataPuraBR(a.dia_novo)}`
+                  : dataPuraBR(a.dia)}
+              </span>
+              <span className="tabular-nums">{brl(a.centavos)}</span>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="text-muted-foreground">Não dá para comparar: baixado antes deste recurso.</p>
+      )}
+    </li>
+  );
+}
+
 /** Botão e janela do arquivo do contador. Só para a dona e a sócia: quem confere é o banco. */
 export function ExportarParaOContadorDialog({ shopId, fuso }: { shopId: string; fuso: string }) {
   const doRamo = useTextoDoRamo();
@@ -77,6 +138,7 @@ export function ExportarParaOContadorDialog({ shopId, fuso }: { shopId: string; 
   const [escolha, setEscolha] = useState<(typeof ESCOLHAS)[number]["valor"]>("passado");
   const [outro, setOutro] = useState<Periodo>(() => mesPassado(new Date(), fuso));
   const [gerando, setGerando] = useState(false);
+  const [baixandoPeriodo, setBaixandoPeriodo] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [entrarDeNovo, setEntrarDeNovo] = useState(false);
   const [gerado, setGerado] = useState<{ periodo: Periodo; arquivo: ArquivoDoContador } | null>(
@@ -85,10 +147,16 @@ export function ExportarParaOContadorDialog({ shopId, fuso }: { shopId: string; 
   const navigate = useNavigate();
   const qc = useQueryClient();
   const chave = ["exportacoes-para-o-contador", shopId];
+  const chaveAjustes = ["ajustes-do-contador", shopId];
   const feitas = useQuery({
     queryKey: chave,
     enabled: aberto,
     queryFn: () => lerExportacoesDoContador(shopId),
+  });
+  const ajustes = useQuery({
+    queryKey: chaveAjustes,
+    enabled: aberto,
+    queryFn: () => lerAjustesDoContador(shopId),
   });
 
   const periodo =
@@ -100,16 +168,21 @@ export function ExportarParaOContadorDialog({ shopId, fuso }: { shopId: string; 
     setGerado(null);
   }
 
-  async function exportar() {
+  /**
+   * Baixa o CSV do período. `marca` diz qual botão gira: "form" (o do formulário) ou a chave de um período
+   * ("de|ate") quando é o "Baixar de novo" de um período já enviado que mudou.
+   */
+  async function baixar(p: Periodo, marca: "form" | string) {
     limpar();
-    const problema = problemaNoPeriodo(periodo);
+    const problema = problemaNoPeriodo(p);
     if (problema) {
       setErro(problema);
       return;
     }
-    setGerando(true);
+    if (marca === "form") setGerando(true);
+    else setBaixandoPeriodo(marca);
     try {
-      const arquivo = await lerParaOContador(shopId, periodo);
+      const arquivo = await lerParaOContador(shopId, p);
       if (
         arquivo.lancamentos.length + arquivo.comissoes.length + arquivo.comissoes_pagas.length ===
         0
@@ -119,15 +192,17 @@ export function ExportarParaOContadorDialog({ shopId, fuso }: { shopId: string; 
         );
         return;
       }
-      baixarCsv(nomeDoArquivoDoContador(periodo), csvDoContador(arquivo));
-      setGerado({ periodo, arquivo });
+      baixarCsv(nomeDoArquivoDoContador(p), csvDoContador(arquivo));
+      setGerado({ periodo: p, arquivo });
       toast.success("Arquivo do contador gerado.");
     } catch (e) {
       if (e instanceof PrecisaEntrarDeNovo) setEntrarDeNovo(true);
       else setErro(mensagemDeErroParaTela(e));
     } finally {
-      setGerando(false);
+      if (marca === "form") setGerando(false);
+      else setBaixandoPeriodo(null);
       void qc.invalidateQueries({ queryKey: chave });
+      void qc.invalidateQueries({ queryKey: chaveAjustes });
     }
   }
 
@@ -239,6 +314,44 @@ export function ExportarParaOContadorDialog({ shopId, fuso }: { shopId: string; 
           </section>
         )}
 
+        <section aria-labelledby="ajustes-periodos-enviados" className="space-y-2">
+          <h3 id="ajustes-periodos-enviados" className="text-sm font-medium">
+            Ajustes de períodos já enviados
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            Períodos que você já baixou e que mudaram depois — uma venda que trocou de mês, um
+            estorno, uma correção. Baixe de novo para o contador ter a versão certa.
+          </p>
+          {ajustes.isPending ? (
+            <p className="text-sm text-muted-foreground">Carregando…</p>
+          ) : ajustes.isError ? (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <span>Não foi possível ver os períodos que mudaram.</span>
+              <Button size="sm" variant="outline" onClick={() => void ajustes.refetch()}>
+                Tentar de novo
+              </Button>
+            </div>
+          ) : ajustes.data.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Nenhum período enviado mudou.</p>
+          ) : (
+            <ul className="space-y-2">
+              {ajustes.data.map((p) => {
+                const marca = `${p.de}|${p.ate}`;
+                return (
+                  <CartaoDePeriodo
+                    key={marca}
+                    p={p}
+                    fuso={fuso}
+                    baixando={baixandoPeriodo === marca}
+                    ocupado={gerando || baixandoPeriodo !== null}
+                    onBaixar={() => void baixar({ de: p.de, ate: p.ate }, marca)}
+                  />
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
         <section aria-labelledby="exportacoes-do-contador" className="space-y-2">
           <h3 id="exportacoes-do-contador" className="text-sm font-medium">
             Últimas exportações
@@ -274,7 +387,7 @@ export function ExportarParaOContadorDialog({ shopId, fuso }: { shopId: string; 
             className="min-h-11"
             disabled={gerando}
             aria-busy={gerando}
-            onClick={() => void exportar()}
+            onClick={() => void baixar(periodo, "form")}
           >
             {gerando ? <Loader2 className="animate-spin" aria-hidden /> : <Download aria-hidden />}
             {gerando ? "Gerando…" : "Baixar arquivo"}

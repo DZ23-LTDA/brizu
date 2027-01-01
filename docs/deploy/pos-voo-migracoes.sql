@@ -2064,8 +2064,12 @@ select case
   from (
     select (select d.prosrc like '%f.desfeita_em IS NULL) THEN ''resolvida_fora''%'
               from pg_proc d where d.oid = 'private.brizu_nota_conta(uuid)'::regprocedure) as conta,
-           (select d.prosrc like '%private.brizu_nota_no_arquivo(_shop_id, l.comanda)%'
-              from pg_proc d where d.oid = 'public.brizu_exportar_para_o_contador(uuid,date,date)'::regprocedure) as arquivo,
+           -- a nota no arquivo do contador: até a 003690 ficava no envelope (l.comanda); a 003690 extraiu o
+           -- cômputo para private.brizu_livro_do_contador (x.comanda_id). Aceita a nota em qualquer um dos dois.
+           (coalesce((select d.prosrc like '%private.brizu_nota_no_arquivo(%'
+              from pg_proc d where d.oid = to_regprocedure('private.brizu_livro_do_contador(uuid, date, date)')), false)
+            or coalesce((select d.prosrc like '%private.brizu_nota_no_arquivo(_shop_id, l.comanda)%'
+              from pg_proc d where d.oid = 'public.brizu_exportar_para_o_contador(uuid,date,date)'::regprocedure), false)) as arquivo,
            bool_and(p.prosrc like '%public.is_shop_owner(_shop_id, _quem) IS NOT TRUE%') as papel,
            count(*) as funcoes,
            bool_and(has_function_privilege('service_role', p.oid, 'EXECUTE')) as servidor,
@@ -4578,7 +4582,6 @@ select case
               from unnest(array['public.brizu_plataforma_definir_tarifa_whatsapp(uuid,numeric)',
                                 'public.brizu_plataforma_whatsapp_do_mes(date)']) n) x
   ) passo741;
-||||||| parent of 458bd4bea (feat(clientes): a lista de clientes tem teto e registro de contato (003661))
 
 -- 1192) TRAVA: o contato da lista de clientes sai da leitura direta e passa por função, com teto e registro (20261124003661).
 --       Certo = "ok". authenticated não lê telefone/e-mail/aniversário/conciliação/origem-do-email por coluna; lê o nome;
@@ -4612,3 +4615,64 @@ select case when sem_phone and sem_email and sem_nascimento and sem_conc and sem
       coalesce((select p.prosecdef from pg_proc p where p.oid = to_regprocedure('public.brizu_salvar_ficha(uuid,timestamptz,text,text,date,text)')), false) as salvar_definer,
       (to_regclass('private.brizu_leitura_de_contato') is not null and to_regclass('private.brizu_config_leitura_contato') is not null) as registro
   ) passo1192;
+
+-- 294) TRAVA: ajustes de períodos já enviados (20261124003690, item 1.294). Dá ERRO se: o envelope
+--      (brizu_exportar_para_o_contador) ou os ajustes (brizu_ajustes_do_contador) não executam por
+--      authenticated, ou executam por anon/PUBLIC; as subfunções internas (brizu_linhas_do_contador,
+--      brizu_livro_do_contador) executam por alguém da API ou PUBLIC; alguma das duas tabelas do retrato
+--      (private.brizu_arquivos_do_contador, private.brizu_retrato_do_contador) tem privilégio de navegador
+--      ou PUBLIC, está sem RLS, tem política ou está numa publicação (realtime); ou existe arquivo sem
+--      nenhuma linha de retrato (órfão). Tudo certo = uma linha "ok".
+with fn(rotulo, oid) as (
+  values
+    ('env', to_regprocedure('public.brizu_exportar_para_o_contador(uuid, date, date)')),
+    ('ajq', to_regprocedure('public.brizu_ajustes_do_contador(uuid)')),
+    ('lin', to_regprocedure('private.brizu_linhas_do_contador(uuid, date, date)')),
+    ('liv', to_regprocedure('private.brizu_livro_do_contador(uuid, date, date)'))
+),
+fn_acl as (
+  select f.rotulo,
+         f.oid is not null as existe,
+         coalesce(f.oid is not null and has_function_privilege('authenticated', f.oid, 'EXECUTE'), false) as auth,
+         coalesce(f.oid is not null and has_function_privilege('anon', f.oid, 'EXECUTE'), false) as anon,
+         coalesce(f.oid is not null and exists (
+           select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+            where p.oid = f.oid and a.grantee = 0 and a.privilege_type = 'EXECUTE'), false) as pub
+    from fn f
+),
+tab as (
+  select c.relname,
+         c.relrowsecurity as rls,
+         (has_any_column_privilege('authenticated', c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')
+           or has_table_privilege('authenticated', c.oid, 'DELETE, TRUNCATE, TRIGGER')
+           or has_any_column_privilege('anon', c.oid, 'SELECT, INSERT, UPDATE, REFERENCES')
+           or has_table_privilege('anon', c.oid, 'DELETE, TRUNCATE, TRIGGER')) as aberta,
+         exists (select 1 from pg_policies p where p.schemaname = 'private' and p.tablename = c.relname) as com_politica,
+         exists (select 1 from aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a where a.grantee = 0) as para_public,
+         exists (select 1 from pg_publication_tables pt where pt.schemaname = 'private' and pt.tablename = c.relname) as realtime
+    from pg_class c
+   where c.relnamespace = 'private'::regnamespace
+     and c.relname in ('brizu_arquivos_do_contador', 'brizu_retrato_do_contador')
+)
+select case
+         when (select bool_and(existe) from fn_acl)
+              and (select auth from fn_acl where rotulo = 'env') and (select auth from fn_acl where rotulo = 'ajq')
+              and not (select bool_or(anon or pub) from fn_acl where rotulo in ('env', 'ajq'))
+              and not (select bool_or(auth or anon or pub) from fn_acl where rotulo in ('lin', 'liv'))
+              and (select count(*) from tab) = 2
+              and (select bool_and(rls) from tab)
+              and not (select bool_or(aberta or com_politica or para_public or realtime) from tab)
+              and not exists (select 1 from private.brizu_arquivos_do_contador a
+                               where not exists (select 1 from private.brizu_retrato_do_contador r where r.arquivo_id = a.id))
+           then 'ok: ajustes de períodos enviados — funções e tabelas do 1.294 no lugar, sem arquivo órfão'
+         else ('BLOQUEADOR contador 1.294: funcoes_existem=' || (select bool_and(existe) from fn_acl)
+               || ' env_auth=' || (select auth from fn_acl where rotulo = 'env')
+               || ' ajq_auth=' || (select auth from fn_acl where rotulo = 'ajq')
+               || ' publicas=env/ajq_anon_ou_pub=' || (select bool_or(anon or pub) from fn_acl where rotulo in ('env', 'ajq'))
+               || ' internas_expostas=' || (select bool_or(auth or anon or pub) from fn_acl where rotulo in ('lin', 'liv'))
+               || ' tabelas=' || (select count(*) from tab)
+               || ' rls=' || (select bool_and(rls) from tab)
+               || ' tab_problema=' || (select bool_or(aberta or com_politica or para_public or realtime) from tab)
+               || ' orfaos=' || (select count(*) from private.brizu_arquivos_do_contador a
+                                  where not exists (select 1 from private.brizu_retrato_do_contador r where r.arquivo_id = a.id)))::int::text
+       end as resultado;

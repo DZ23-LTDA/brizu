@@ -468,6 +468,8 @@ const USUARIO = new Map([
   ["tests/sql/exportar-clientes.sql", "supabase_admin"],
   // exportar-para-o-contador: linhas iguais aos totais do Financeiro, só dona e sócia (20261124003598), via authenticator
   ["tests/sql/exportar-para-o-contador.sql", "supabase_admin"],
+  // ajustes-de-periodos-enviados: o envelope grava e lê o retrato, e os ajustes só para dona e sócia (20261124003690), via authenticator
+  ["tests/sql/ajustes-de-periodos-enviados.sql", "supabase_admin"],
   // importar-clientes: prévia, gravação de uma vez e desfazer, só para a gestão (20261124003597), via authenticator
   ["tests/sql/importar-clientes.sql", "supabase_admin"],
   // ramo-por-papel: quem muda e quem confirma o ramo, nos nove papéis (20261124003451), via authenticator

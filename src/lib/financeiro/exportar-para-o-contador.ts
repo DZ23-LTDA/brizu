@@ -277,3 +277,67 @@ export async function lerExportacoesDoContador(shopId: string) {
   if (error) throw error;
   return data;
 }
+
+/**
+ * Ajustes de períodos já enviados (item 1.294, migração 20261124003690). Depois que a dona baixa o arquivo de um
+ * período, uma venda pode mudar de competência (estorno, correção, cancelamento, lançamento tardio) e deixar o período
+ * DESATUALIZADO sem aviso. Esta leitura compara o retrato do último download de cada período com os lançamentos de
+ * agora e aponta quais períodos mudaram, por qual lançamento e de quanto. Não pede login recente nem grava nada.
+ */
+const MOTIVOS_DE_AJUSTE = ["entrou", "saiu", "mudou_de_dia", "corrigido"] as const;
+export type MotivoDeAjuste = (typeof MOTIVOS_DE_AJUSTE)[number];
+
+export const ROTULO_DO_MOTIVO: Record<MotivoDeAjuste, string> = {
+  entrou: "Entrou depois",
+  saiu: "Saiu do período",
+  mudou_de_dia: "Mudou de dia",
+  corrigido: "Valor corrigido",
+};
+
+const AjusteDeLancamento = z.object({
+  /** de onde vem o lançamento; string aberta para tolerar origens futuras (ex.: 'vale' do vale-presente) sem quebrar a tela */
+  origem: z.string(),
+  /** o código (8 chars) do atendimento ou da comanda, para a dona achar o lançamento; null no lançamento manual */
+  codigo: z.string().nullable(),
+  dia: z.string(),
+  tipo: z.string(),
+  forma: z.string().nullable(),
+  /** a diferença que o ajuste representa, COM sinal: saiu (negativo), entrou/corrigido (a diferença) */
+  centavos: z.number().int(),
+  motivo: z.enum(MOTIVOS_DE_AJUSTE),
+  /** quando mudou de dia, o dia novo; null nos demais motivos */
+  dia_novo: z.string().nullable(),
+});
+
+const TotaisDoAjuste = z.object({
+  receitas_centavos: z.number().int(),
+  despesas_centavos: z.number().int(),
+  comissoes_centavos: z.number().int(),
+  comissoes_pagas_centavos: z.number().int(),
+});
+
+const PeriodoComAjustes = z.object({
+  de: z.string(),
+  ate: z.string(),
+  /** quando o período foi baixado pela última vez (o download que virou o retrato comparado) */
+  baixado_em: z.string(),
+  /** false quando o download é anterior ao recurso (só há registro, sem retrato): "não dá para comparar" */
+  comparavel: z.boolean(),
+  ajustes: z.array(AjusteDeLancamento),
+  totais_ajustes: TotaisDoAjuste.nullable(),
+});
+export type PeriodoComAjustes = z.infer<typeof PeriodoComAjustes>;
+export type AjusteDeLancamento = z.infer<typeof AjusteDeLancamento>;
+
+const Ajustes = z.object({ periodos: z.array(PeriodoComAjustes) });
+
+const ERRO_AO_LER_AJUSTES = "Não foi possível ver os períodos que mudaram. Tente de novo.";
+
+/** Os períodos já enviados que mudaram desde o último download, do mais recente para o mais antigo. */
+export async function lerAjustesDoContador(shopId: string): Promise<PeriodoComAjustes[]> {
+  const { data, error } = await supabase.rpc("brizu_ajustes_do_contador", { _shop_id: shopId });
+  if (error) throw new Error(mensagemDeErroParaTela(error, ERRO_AO_LER_AJUSTES));
+  const lida = Ajustes.safeParse(data);
+  if (!lida.success) throw new Error(ERRO_AO_LER_AJUSTES);
+  return lida.data.periodos;
+}

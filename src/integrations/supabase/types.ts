@@ -17821,6 +17821,10 @@ export type Database = {
         Args: { _appointment_id: string; _data: string | null }
         Returns: Json
       }
+      brizu_ajustes_do_contador: {
+        Args: { _shop_id: string }
+        Returns: Json
+      }
       brizu_anotar_aviso_do_atraso: {
         Args: { _aviso: string; _horarios: Json }
         Returns: undefined

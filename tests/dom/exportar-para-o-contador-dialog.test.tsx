@@ -87,6 +87,54 @@ const VAZIO = {
 };
 let exportar: { data: unknown; error: unknown };
 let feitas: { data: unknown; error: unknown };
+let ajustes: { data: unknown; error: unknown };
+
+const COM_AJUSTES = {
+  periodos: [
+    {
+      de: "2026-09-01",
+      ate: "2026-09-30",
+      baixado_em: "2026-10-05T12:00:00+00:00",
+      comparavel: true,
+      ajustes: [
+        {
+          origem: "livro",
+          codigo: "aaaa1111",
+          dia: "2026-09-30",
+          tipo: "receita",
+          forma: "pix",
+          centavos: -10000,
+          motivo: "saiu",
+          dia_novo: null,
+        },
+        {
+          origem: "livro",
+          codigo: "bbbb2222",
+          dia: "2026-09-10",
+          tipo: "receita",
+          forma: "cash",
+          centavos: 1500,
+          motivo: "corrigido",
+          dia_novo: null,
+        },
+      ],
+      totais_ajustes: {
+        receitas_centavos: -8500,
+        despesas_centavos: 0,
+        comissoes_centavos: 0,
+        comissoes_pagas_centavos: 0,
+      },
+    },
+    {
+      de: "2026-08-01",
+      ate: "2026-08-31",
+      baixado_em: "2026-09-02T12:00:00+00:00",
+      comparavel: false,
+      ajustes: [],
+      totais_ajustes: null,
+    },
+  ],
+};
 
 function abrir() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -106,13 +154,18 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-01T02:00:00Z") });
   exportar = { data: CHEIO, error: null };
   feitas = { data: [], error: null };
+  ajustes = { data: { periodos: [] }, error: null };
   mocks.baixar.mockReset();
   mocks.navegar.mockReset().mockResolvedValue(undefined);
   mocks.sair.mockReset().mockResolvedValue({ error: null });
   mocks.rpc
     .mockReset()
     .mockImplementation(async (nome: string) =>
-      nome === "brizu_exportar_para_o_contador" ? exportar : feitas,
+      nome === "brizu_exportar_para_o_contador"
+        ? exportar
+        : nome === "brizu_ajustes_do_contador"
+          ? ajustes
+          : feitas,
     );
 });
 afterEach(() => {
@@ -192,5 +245,37 @@ describe("exportar para o contador", () => {
     expect((await screen.findByText(/Sócia Teste/)).textContent).toBe(
       "25/11/2026 às 23:05, Sócia Teste: 01/10/2026 a 31/10/2026, 1.506 linhas",
     );
+  });
+});
+
+describe("ajustes de períodos já enviados", () => {
+  it("lista os períodos que mudaram, com o motivo, o lançamento e o botão baixar de novo", async () => {
+    ajustes = { data: COM_AJUSTES, error: null };
+    abrir();
+    expect(await screen.findByText(/Saiu do período.*aaaa1111.*30\/09\/2026/)).toBeTruthy();
+    expect(screen.getByText(/Valor corrigido.*bbbb2222.*10\/09\/2026/)).toBeTruthy();
+    expect(screen.getByText("01/09/2026 a 30/09/2026")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Baixar de novo" }).length).toBe(2);
+  });
+
+  it("período baixado antes do recurso: não dá para comparar", async () => {
+    ajustes = { data: COM_AJUSTES, error: null };
+    abrir();
+    expect(await screen.findByText(/Não dá para comparar/)).toBeTruthy();
+  });
+
+  it("nenhum período enviado mudou", async () => {
+    abrir();
+    expect(await screen.findByText("Nenhum período enviado mudou.")).toBeTruthy();
+  });
+
+  it("baixar de novo reexporta aquele período e baixa o CSV", async () => {
+    ajustes = { data: COM_AJUSTES, error: null };
+    abrir();
+    await screen.findByText("01/09/2026 a 30/09/2026");
+    fireEvent.click(screen.getAllByRole("button", { name: "Baixar de novo" })[0]!);
+    await waitFor(() => expect(mocks.baixar).toHaveBeenCalledTimes(1));
+    expect(pedidos()[0]![1]).toEqual({ _shop_id: "loja", _de: "2026-09-01", _ate: "2026-09-30" });
+    expect(mocks.baixar.mock.calls[0]![0]).toBe("contador-2026-09-01-a-2026-09-30.csv");
   });
 });
