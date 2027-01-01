@@ -53,6 +53,23 @@ afterEach(() => {
 });
 
 describe("retorno e backtest com mais de 200 lojas", () => {
+  it("leitura que falha marca o resumo como incompleto, e o backtest não grava foto dele", async () => {
+    const sb = makeSupabaseMock(
+      {
+        sofia_return_predictions: previsoes(1),
+        appointments: [],
+        sofia_return_drift_snapshots: [],
+      },
+      { gravar: true, erros: { "appointments.select": { message: "fora" } } },
+    );
+    m.sb = sb;
+    expect((await computeReturnDriftSummary(90)).incompleto).toBe(true);
+    expect(await runReturnDriftBacktest(90)).toMatchObject({
+      snapshots_created: 0,
+      snapshots_failed: 1,
+    });
+  });
+
   it("o resumo avalia as 201, não devolve vazio para todas", async () => {
     banco({
       sofia_return_predictions: previsoes(201),

@@ -16,6 +16,8 @@ import { logger } from "@/lib/infra/logger";
 const DAY_MS = 86_400_000;
 
 interface ReturnDriftSummary {
+  /** uma leitura falhou: os números não são o retrato da loja */
+  incompleto?: boolean;
   window_days: number;
   total_predictions: number;
   evaluated_predictions: number;
@@ -105,6 +107,7 @@ export async function computeReturnDriftSummary(
     });
 
     if (erroDasPrevisoes) logger.error("[sofia-retorno] previsões não lidas", erroDasPrevisoes);
+    if (erroDasPrevisoes) out.incompleto = true;
     if (!rows || rows.length === 0) return out;
 
     out.total_predictions = rows.length;
@@ -151,6 +154,7 @@ export async function computeReturnDriftSummary(
     );
 
     if (erroDasVisitas) logger.error("[sofia-retorno] visitas não lidas", erroDasVisitas);
+    if (erroDasVisitas) out.incompleto = true;
     if (!appts) return out;
 
     // Index visits by shop+customer (sorted asc).

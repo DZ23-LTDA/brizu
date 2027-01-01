@@ -43,7 +43,12 @@ vi.mock("@/integrations/supabase/client.server", () => {
     const c: Record<string, unknown> = {
       then: (ok: (v: unknown) => unknown) => Promise.resolve(consulta(tabela)).then(ok),
     };
-    for (const m of ["select", "eq", "gte", "lte", "in"]) c[m] = () => c;
+    for (const m of ["select", "eq", "gte", "lte", "in", "order", "limit"]) c[m] = () => c;
+    // a leitura por páginas pede "depois da última": não há próxima
+    c.gt = () => {
+      c.then = (ok: (v: unknown) => unknown) => Promise.resolve({ data: [] }).then(ok);
+      return c;
+    };
     c.insert = (linha: unknown) => Promise.resolve(inserir(linha));
     return c;
   };
@@ -148,7 +153,8 @@ describe("falha por dentro com resposta 200", () => {
       consulta.mockReset().mockImplementation((tabela: string) => {
         if (tabela === quebrada) return { data: null, error: { code: "x" } };
         if (tabela === "shops") return { data: [{ id: "s", timezone: "America/Sao_Paulo" }] };
-        return { data: [] };
+        // agenda com horário marcado: nenhuma sugestão sai, e a falha não conta como terminou bem
+        return { data: [], count: tabela === "appointments" ? 1 : 0 };
       });
       expect(await registrou(insights)).toBe(false);
     },

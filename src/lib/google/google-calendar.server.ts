@@ -1109,6 +1109,7 @@ export async function renovarCanaisDoGoogle(
         logger.warn("[gcal] releitura apos renovacao falhou; fica pendente", {
           extra: { professionalId: l.professional_id },
         });
+        r.falhas++;
         // Falhou só a releitura (o canal está em dia): tenta de novo em 2 h,
         // não em 6 h — um aviso aceito pode depender dela.
         await liberarRenovacao(l, "falhaReleitura", true);
@@ -1125,6 +1126,7 @@ export async function renovarCanaisDoGoogle(
           logger.warn("[gcal] releitura feita, mas a data da sincronizacao nao foi gravada", {
             extra: { professionalId: l.professional_id },
           });
+          r.falhas++;
           // não dá por concluída: a releitura volta a ficar pendente
           await liberarRenovacao(l, "ok", true);
           continue;

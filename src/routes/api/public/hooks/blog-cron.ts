@@ -20,6 +20,7 @@ import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 const ROTINA = {
   nome: "brizu-blog",
   falhou: (c: Record<string, unknown>) => /"status":"FAILED"/.test(JSON.stringify(c)),
+  falhas: (c: Record<string, unknown>) => Number((c.data as { falhas?: number }).falhas),
 };
 
 export const Route = createFileRoute("/api/public/hooks/blog-cron")({
@@ -45,7 +46,8 @@ export const Route = createFileRoute("/api/public/hooks/blog-cron")({
         const blog = await import("@/lib/conteudo/blog.server");
 
         // 1) Publicar agendados vencidos.
-        const published = await blog.publishScheduledPosts();
+        let falhas = 0;
+        const published = await blog.publishScheduledPosts(() => falhas++);
 
         // 2) Geração diária (habilitada por env; locks = máx 1/dia/brand).
         const generation: Array<Record<string, unknown>> = [];
@@ -61,7 +63,7 @@ export const Route = createFileRoute("/api/public/hooks/blog-cron")({
           }
         }
 
-        return Response.json({ ok: true, data: { published, generation } });
+        return Response.json({ ok: true, data: { published, generation, falhas } });
       }),
     },
   },

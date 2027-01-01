@@ -220,7 +220,8 @@ describe("renovação dos canais do Google Agenda", () => {
     estado.conexoes.p1 = { canal: "dz23-antigo", recurso: "rec-antigo" };
     estado.lotes = [[{ professional_id: "p1", precisa_canal: true }]];
     const r = await renovar();
-    expect(r).toMatchObject({ processados: 1, renovados: 1, falhas: 0 });
+    // esta prova não serve a lista de eventos: o canal troca, e a releitura que falha conta
+    expect(r).toMatchObject({ processados: 1, renovados: 1, falhas: 1 });
     expect(estado.gravacoesCanal[0]).toMatchObject({
       _professional_id: "p1",
       _conexao: "cifra",
@@ -302,6 +303,7 @@ describe("renovação dos canais do Google Agenda", () => {
     estado.lotes = [[{ professional_id: "p1", precisa_canal: true }]];
     const r = await renovar();
     expect(r.relidos).toBe(0);
+    expect(r.falhas).toBe(1);
     expect(estado.liberacoes).toEqual([
       { _professional_id: "p1", _reserva: "r-p1", _espera_s: 7200, _reler_pendente: true },
     ]);

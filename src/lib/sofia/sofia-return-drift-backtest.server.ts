@@ -114,6 +114,8 @@ export async function runReturnDriftBacktest(
       result.shops_processed += 1;
       try {
         const drift = await computeReturnDriftSummary(windowDays, shopId);
+        // foto de leitura que falhou mostraria a loja sem nada: conta como falha
+        if (drift.incompleto) throw new Error("drift_incompleto");
 
         const { error: insErr } = await supabaseAdmin.from("sofia_return_drift_snapshots").insert({
           shop_id: shopId,

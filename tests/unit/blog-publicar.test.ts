@@ -66,7 +66,10 @@ describe("publicar artigo", () => {
       .mockResolvedValueOnce(publicou)
       .mockResolvedValueOnce({ data: [{ ok: false, failures: ["body_too_short"] }], error: null })
       .mockResolvedValueOnce({ data: null, error: { message: "rede" } });
-    expect(await publishScheduledPosts()).toBe(1);
+    const falhou = vi.fn();
+    expect(await publishScheduledPosts(falhou)).toBe(1);
+    // a recusa da régua fica no próprio artigo; a falha de gravação é da rotina
+    expect(falhou).toHaveBeenCalledOnce();
     expect(m.rpc.mock.calls.map((c) => c[1])).toEqual([
       { _post_id: "a" },
       { _post_id: "b" },

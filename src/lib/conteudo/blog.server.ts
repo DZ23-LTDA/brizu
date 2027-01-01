@@ -638,7 +638,9 @@ export async function runBlogGeneration(opts: {
     .select("id")
     .single();
   if (runErr || !runRow) {
-    return { run_id: "", status: "SKIPPED", reason: "run_insert_conflict" };
+    // só a trava do dia (23505) é "já feito"; outro erro é falha
+    const status = !runErr || runErr.code === "23505" ? "SKIPPED" : "FAILED";
+    return { run_id: "", status, reason: "run_insert_conflict" };
   }
   const runId = (runRow as { id: string }).id;
 
@@ -768,7 +770,7 @@ export async function getGenerationStatus(): Promise<BlogGenerationStatus> {
 }
 
 /** Scheduler: publica posts com scheduled_for vencido (idempotente). */
-export async function publishScheduledPosts(): Promise<number> {
+export async function publishScheduledPosts(aoFalhar?: () => void): Promise<number> {
   const { data, error } = await supabaseAdmin
     .from("blog_posts")
     .select("id")
@@ -786,6 +788,7 @@ export async function publishScheduledPosts(): Promise<number> {
       if ((await publicarNoBanco(row.id)).length === 0) published += 1;
     } catch (e) {
       logger.error("[blog] agendado não publicou", e, { postId: row.id });
+      aoFalhar?.();
     }
   }
   return published;
