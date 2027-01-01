@@ -10,9 +10,13 @@ LANGUAGE sql
 STABLE
 SECURITY DEFINER
 SET search_path = pg_catalog
-AS $$ SELECT EXISTS (SELECT 1 FROM private.perfis_escondidos e WHERE e.shop_id = _shop) $$;
+AS $$
+  SELECT EXISTS (SELECT 1 FROM private.perfis_escondidos e WHERE e.shop_id = _shop)
+     AND EXISTS (SELECT 1 FROM public.clients c
+                  WHERE c.shop_id = _shop AND (c.auth_user_id = auth.uid() OR c.user_id = auth.uid()))
+$$;
 COMMENT ON FUNCTION public.brizu_loja_escondida(uuid) IS
-  'Brizu 3692: a plataforma escondeu o perfil deste estabelecimento? Só sim ou não, para a política das notícias.';
+  'Brizu 3692: a plataforma escondeu o perfil deste estabelecimento? Só responde a quem tem ficha nele (para os demais, não), para a política das notícias.';
 REVOKE ALL ON FUNCTION public.brizu_loja_escondida(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.brizu_loja_escondida(uuid) TO authenticated;
 

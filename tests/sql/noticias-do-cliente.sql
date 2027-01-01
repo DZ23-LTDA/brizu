@@ -1,10 +1,21 @@
 -- Notícias do estabelecimento (itens 1.211; 20261124003692), por persona, com estabelecimento fora da vitrine:
 --   * a cliente vê as vigentes de onde é cliente; nunca desligada, vencida, agendada nem de onde não é cliente;
 --   * conta sem ficha e visitante não veem nada;
---   * perfil escondido pela plataforma não entrega notícia nem à cliente.
+--   * perfil escondido pela plataforma não entrega notícia nem à cliente, e quem não é cliente não descobre que ele foi escondido.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste:
 --   npm run test:db-local
 BEGIN;
+
+CREATE FUNCTION pg_temp.escondida(_uid uuid, _loja uuid) RETURNS boolean LANGUAGE plpgsql AS $f$
+DECLARE v boolean;
+BEGIN
+  PERFORM set_config('request.jwt.claims', json_build_object('sub', _uid, 'role', 'authenticated')::text, true);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  v := public.brizu_loja_escondida(_loja);
+  EXECUTE 'RESET ROLE';
+  PERFORM set_config('request.jwt.claims', '', true);
+  RETURN v;
+END $f$;
 
 CREATE FUNCTION pg_temp.titulos(_uid uuid) RETURNS text LANGUAGE plpgsql AS $f$
 DECLARE v text;
@@ -55,6 +66,8 @@ BEGIN
   VALUES (gen_random_uuid(), v_loja, 'teste-3692', false, 'golpe', 'Prova da notícia escondida.', v_dona);
   v := pg_temp.titulos(v_cliente);
   IF v <> '' THEN RAISE EXCEPTION 'cliente viu notícia de perfil escondido: %', v; END IF;
+  IF NOT pg_temp.escondida(v_cliente, v_loja) THEN RAISE EXCEPTION 'para a cliente a função não respondeu sim'; END IF;
+  IF pg_temp.escondida(v_estranho, v_loja) THEN RAISE EXCEPTION 'quem não é cliente descobriu o perfil escondido'; END IF;
 END $$;
 
 ROLLBACK;
