@@ -2,6 +2,11 @@
 -- ver scripts/test-db-local.mjs): dona, sócia, administração, gerência e recepção leem; profissional (mesmo com a conversa
 -- atribuída a ele), cliente da própria conversa, conta sem vínculo, quem saiu da equipe, equipe de outro estabelecimento e
 -- quem não entrou, não.
+-- 20261124003662: o telefone da conversa (whatsapp_conversations.phone) fica FORA do corte por coluna da lista de
+-- clientes (20261124003661) — segue só para a equipe, por esta política (3360). Motivo: é a identidade VISÍVEL do
+-- thread do inbox, lida o tempo todo por várias telas; o teto (anti-cópia-em-massa) brigaria com um inbox. Abaixo,
+-- além dos papéis, a prova confere que o SUPORTE não lê a conversa: a sessão de suporte passaria no is_shop_staff (entra
+-- na conta da dona), mas a política RESTRITIVA brizu_no_suporte (NOT brizu_em_suporte) barra.
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste: npm run test:db-local
 BEGIN;
 
@@ -70,6 +75,48 @@ BEGIN
   END LOOP;
   RESET ROLE;
   IF v_erros <> '' THEN RAISE EXCEPTION 'FALHOU: leitura das conversas:%', v_erros; END IF;
+END $$;
+RESET SESSION AUTHORIZATION;
+
+-- o suporte não lê a conversa (20261124003662): monta uma sessão de suporte de verdade (um super_admin da plataforma
+-- entra na conta da dona, no estabelecimento dela) e confere que ela lê 0 conversas e 0 mensagens, mesmo passando no
+-- is_shop_staff como a dona — a política restritiva brizu_no_suporte barra.
+DO $$
+DECLARE v_plat uuid := gen_random_uuid(); v_plat_s uuid := gen_random_uuid(); v_sup uuid := gen_random_uuid(); v_aberta uuid;
+BEGIN
+  SET LOCAL session_replication_role = replica;
+  INSERT INTO auth.users (id, email) VALUES (v_plat, 'prova-conversas-plataforma-' || v_plat || '@teste.invalid');
+  INSERT INTO public.user_roles (user_id, role) VALUES (v_plat, 'super_admin');
+  -- o suporte só entra numa conta disponível (brizu_suporte_preparar exige e-mail confirmado)
+  UPDATE auth.users SET email_confirmed_at = now() WHERE id = pg_temp.id('dona');
+  INSERT INTO auth.sessions (id, user_id, created_at, updated_at, aal) VALUES (v_plat_s, v_plat, now(), now(), 'aal2');
+  INSERT INTO auth.sessions (id, user_id, created_at, updated_at, aal) VALUES (v_sup, pg_temp.id('dona'), now(), now(), 'aal1');
+  SET LOCAL session_replication_role = origin;
+  v_aberta := (public.brizu_suporte_preparar(v_plat, v_plat_s, pg_temp.id('dona'), current_setting('prova.a')::uuid, 'prova 3662') ->> 'id')::uuid;
+  PERFORM public.brizu_suporte_ligar(v_aberta, v_sup);
+  PERFORM set_config('prova.sup', v_sup::text, true);
+END $$;
+SET LOCAL SESSION AUTHORIZATION authenticator;
+DO $$
+DECLARE v_tabela text; v_n int; v_erros text := '';
+BEGIN
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', pg_temp.id('dona'), 'role', 'authenticated', 'session_id', current_setting('prova.sup'))::text, true);
+  PERFORM set_config('brizu.sem_suporte', '', true);
+  SET LOCAL ROLE authenticated;
+  -- a sessão é mesmo de suporte (senão a prova não valeria)
+  IF public.brizu_estado_da_sessao() <> 'suporte' THEN
+    RESET ROLE;
+    RAISE EXCEPTION 'FALHOU: a sessão montada não é de suporte (brizu_estado_da_sessao = %)', public.brizu_estado_da_sessao();
+  END IF;
+  FOREACH v_tabela IN ARRAY ARRAY['whatsapp_conversations', 'whatsapp_messages'] LOOP
+    EXECUTE format('SELECT count(*) FROM public.%I WHERE shop_id = %L', v_tabela, current_setting('prova.a')) INTO v_n;
+    IF v_n <> 0 THEN
+      v_erros := v_erros || format(E'\n  o suporte leu %s em %s; deveria ler 0', v_n, v_tabela);
+    END IF;
+  END LOOP;
+  RESET ROLE;
+  IF v_erros <> '' THEN RAISE EXCEPTION 'FALHOU: suporte lê conversa:%', v_erros; END IF;
 END $$;
 RESET SESSION AUTHORIZATION;
 

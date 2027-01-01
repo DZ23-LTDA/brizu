@@ -482,6 +482,8 @@ const USUARIO = new Map([
   ["tests/sql/cartao-do-cliente-fora-da-api.sql", "supabase_admin"],
   // lista-de-clientes-com-teto: contato (telefone/e-mail/aniversário) fora da leitura direta; só por função, com teto e registro (20261124003661); grava em auth/private
   ["tests/sql/lista-de-clientes-com-teto.sql", "supabase_admin"],
+  // contato-so-com-teto: toda função que devolve contato de mais de uma pessoa passa pelo teto ou tem motivo (20261124003662); função nova sem decisão reprova
+  ["tests/sql/contato-so-com-teto.sql", "supabase_admin"],
   // cobranca-do-plano-so-da-dona: o Pix do plano só para dona e sócia, sem os códigos (20261124003584); grava em auth
   ["tests/sql/cobranca-do-plano-so-da-dona.sql", "supabase_admin"],
   // dados-internos-do-estabelecimento: CNPJ e controle interno de shops fora da API (20261124003595); grava em auth

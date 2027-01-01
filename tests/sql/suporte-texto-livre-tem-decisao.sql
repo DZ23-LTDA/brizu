@@ -39,7 +39,6 @@ INSERT INTO decisao(tabela, colunas, motivo) VALUES
   ('customer_payments', 'customer_name', 'nome ou contato de quem o suporte está ajudando a atender: a sessão existe para isso'),
   ('professionals', 'name photo_url', 'nome ou contato de quem o suporte está ajudando a atender: a sessão existe para isso'),
   ('profiles', 'full_name phone avatar_url locale foto_profissional_caminho foto_cliente_caminho', 'nome ou contato de quem o suporte está ajudando a atender: a sessão existe para isso'),
-  ('whatsapp_campaign_recipients', 'phone', 'nome ou contato de quem o suporte está ajudando a atender: a sessão existe para isso'),
   ('comanda_items', 'name', 'nome de item do catálogo ou do cadastro do estabelecimento, que o suporte ajuda a arrumar'),
   ('customer_payments', 'service_name', 'nome de item do catálogo ou do cadastro do estabelecimento, que o suporte ajuda a arrumar'),
   ('finance_categories', 'name', 'nome de item do catálogo ou do cadastro do estabelecimento, que o suporte ajuda a arrumar'),

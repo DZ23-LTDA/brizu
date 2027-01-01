@@ -128,8 +128,9 @@ describe("Sofia da loja com mais de 1.000 linhas", () => {
     await expect(clientesDaCategoria(db, "l", "at_risk")).resolves.toEqual([
       { id: "zzz", name: "A melhor", reliability_score: 10, total_no_shows: 9 },
     ]);
+    // 3661: clientesDaCategoria não devolve mais o telefone (a descrição de query_clients diz que ele não vai ao modelo)
     await expect(clientesDaCategoria(db, "l", "inactive")).resolves.toEqual([
-      { id: "zzz", name: "A melhor", phone: null, visits: 50 },
+      { id: "zzz", name: "A melhor", visits: 50 },
     ]);
   });
 

@@ -15,6 +15,8 @@ INSERT INTO livre(porta, motivo) VALUES
    'busca contas de fidelidade com contato; grava só o registro de leitura (teto), que não depende do plano'),
   ('função brizu_ficha_por_telefone(uuid,text)',
    'acha a ficha pelo telefone; grava só o registro de leitura (teto), que não depende do plano'),
+  ('função brizu_clientes_que_sumiram(uuid,date,uuid,integer)',
+   'lista de recuperação (gerência) com contato; entrou no teto em 20261124003662, grava só o registro de leitura, que não depende do plano'),
   ('função brizu_aceitar_termos(integer,text,uuid)',
    'é da conta da pessoa: o aceite dos termos'),
   ('função brizu_apagar_deste_aparelho()',
