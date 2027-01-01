@@ -104,7 +104,7 @@ export const FAQ: { q: string; a: string }[] = [
     a: "Tatuagem e piercing, sim: cada atendimento tem um profissional, um horário e uma duração. Pilates e personal com hora marcada funcionam do mesmo jeito. Academia de acesso livre, turmas, matrículas e cursos o Brizu não atende: ele não controla vagas por aula nem lista de alunos. Além disso, atende salões, barbearias, estética, unhas, cílios, maquiagem, depilação, micropigmentação, clínicas, podologia, massagem e terapias integrativas.",
   },
   {
-    q: "Como funciona a migração de outros sistemas?",
-    a: "Você cadastra seus serviços, profissionais e clientes pelo painel, e os clientes novos entram sozinhos quando agendam. Se tiver muitos dados no sistema antigo, fale com o suporte para combinar a melhor forma de trazer.",
+    q: "Uso outro sistema. Consigo trazer meus clientes?",
+    a: "Você traz a lista de clientes do Excel ou em CSV pelo painel e vê o que vai entrar antes de confirmar. Quem já está cadastrado não muda, e dá para desfazer a importação por até 30 dias. Serviços e profissionais você cadastra no painel; o histórico de atendimentos do sistema antigo não é importado.",
   },
 ];

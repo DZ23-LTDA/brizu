@@ -642,7 +642,7 @@ const FAQ_ITEMS = [
     a: "Não. O Brizu é uma plataforma por assinatura recorrente. Você pode cancelar quando quiser sem multas ou taxas escondidas.",
   },
   {
-    q: "Como funciona a migração de dados?",
-    a: "Você cadastra seus serviços, profissionais e clientes pelo painel, e os clientes novos entram sozinhos quando agendam. Se tiver muitos dados no sistema antigo, fale com o suporte para combinar a melhor forma de trazer.",
+    q: "Uso outro sistema. Consigo trazer meus clientes?",
+    a: "Você traz a lista de clientes do Excel ou em CSV pelo painel e vê o que vai entrar antes de confirmar. Quem já está cadastrado não muda, e dá para desfazer a importação por até 30 dias. Serviços e profissionais você cadastra no painel; o histórico de atendimentos do sistema antigo não é importado.",
   },
 ];
