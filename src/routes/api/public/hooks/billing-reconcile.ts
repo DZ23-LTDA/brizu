@@ -33,6 +33,8 @@ export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
           failed: 0,
           qrsPendentes: 0,
           invalidacaoFalhou: false,
+          semAtivar: 0,
+          retomadaFalhou: false,
         };
         let pixUnavailable = false;
         try {
@@ -148,6 +150,8 @@ export const Route = createFileRoute("/api/public/hooks/billing-reconcile")({
           pix.failed === 0 &&
           pix.qrsPendentes === 0 &&
           !pix.invalidacaoFalhou &&
+          pix.semAtivar === 0 &&
+          !pix.retomadaFalhou &&
           !concessoesIndisponiveis &&
           concessoes.falhas === 0 &&
           !assinaturasIndisponiveis &&

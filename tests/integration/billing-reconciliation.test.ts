@@ -361,6 +361,8 @@ describe("reconciliação autenticada sem falso sucesso", () => {
       failed: 0,
       qrsPendentes: 0,
       invalidacaoFalhou: true,
+      semAtivar: 0,
+      retomadaFalhou: false,
     });
     const response = await run();
     espiao.mockRestore();
@@ -370,6 +372,27 @@ describe("reconciliação autenticada sem falso sucesso", () => {
       pix: { invalidacaoFalhou: true },
     });
   });
+
+  it.each([{ semAtivar: 1 }, { retomadaFalhou: true }])(
+    "Pix pago sem o plano ativado (%o) não é sucesso",
+    async (parte) => {
+      const billing = await import("@/lib/financeiro/billing.server");
+      const espiao = vi.spyOn(billing, "reconcilePendingPixCharges").mockResolvedValue({
+        checked: 0,
+        updated: 0,
+        failed: 0,
+        qrsPendentes: 0,
+        invalidacaoFalhou: false,
+        semAtivar: 0,
+        retomadaFalhou: false,
+        ...parte,
+      });
+      const response = await run();
+      espiao.mockRestore();
+      expect(response.status).toBe(503);
+      expect(await response.json()).toMatchObject({ success: false, pix: parte });
+    },
+  );
 
   it("não trata status desconhecido do provedor como pendente confirmado", async () => {
     state.pending = [pendente()];

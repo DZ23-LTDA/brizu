@@ -16,6 +16,10 @@ import Stripe from "stripe";
 import { logger } from "@/lib/infra/logger";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import {
+  avisarAPlataforma,
+  resolverAvisoDaPlataforma,
+} from "@/lib/plataforma/aviso-da-plataforma.server";
+import {
   DIAS_DO_CICLO,
   PLAN_TIERS,
   nomeComercial,
@@ -953,8 +957,29 @@ function transicaoPermitida(de: string, para: string): boolean {
  * mesmo resultado.
  */
 async function ativarPixPago(c: PixDaLoja): Promise<void> {
-  await comTravaDaLoja(c, (garantirTrava) => ativarPixPagoSemTrava(c, garantirTrava));
+  // dinheiro recebido sem plano: a plataforma fica sabendo na hora, e o aviso fecha quando a ativação sair. Todos os
+  // caminhos (aviso da Woovi, rotina e nova cobrança) passam por aqui
+  try {
+    await comTravaDaLoja(c, (garantirTrava) => ativarPixPagoSemTrava(c, garantirTrava));
+  } catch (e) {
+    if (!outraAtivando(e)) {
+      await avisarAPlataforma({
+        kind: AVISO_PIX_SEM_PLANO,
+        chave: c.id,
+        severity: "critical",
+        title: "Pix pago sem o plano ativado",
+        message: `O pagamento está guardado e o sistema tenta ativar de novo sozinho. Se este aviso seguir aberto no dia seguinte, confira a cobrança ${c.id} do estabelecimento ${c.shop_id}.`,
+      });
+    }
+    throw e;
+  }
+  await resolverAvisoDaPlataforma(AVISO_PIX_SEM_PLANO, c.id);
 }
+
+const AVISO_PIX_SEM_PLANO = "pix.pago_sem_plano";
+/** Outra execução está com a trava da loja: é ela que termina, não é falha. */
+const outraAtivando = (e: unknown) =>
+  e instanceof Error && e.message === "PIX_ATIVACAO_EM_ANDAMENTO";
 
 async function comTravaDaLoja(
   c: { id: string; shop_id: string },
@@ -1008,6 +1033,8 @@ const pixConcedeu = (p: { ativacao_resultado: string | null; ativa_ate: string |
  * pagos; sem nenhum que cubra hoje, o acesso fica restrito. Plano pago no cartão ou concedido pela plataforma não muda.
  */
 async function encerrarPeriodoDoPix(c: PixDaLoja): Promise<void> {
+  // dinheiro devolvido: não há mais plano a ativar
+  await resolverAvisoDaPlataforma(AVISO_PIX_SEM_PLANO, c.id);
   await comTravaDaLoja(c, async (garantirTrava) => {
     const { data: linha, error } = await supabaseAdmin
       .from("pix_charges")
@@ -1522,6 +1549,10 @@ export async function reconcilePendingPixCharges(): Promise<{
   qrsPendentes: number;
   /** A invalidação nem rodou (leitura do banco falhou). */
   invalidacaoFalhou: boolean;
+  /** Pix pagos que esta execução tentou ativar e não conseguiu. */
+  semAtivar: number;
+  /** A busca dos pagos sem ativação nem rodou. */
+  retomadaFalhou: boolean;
 }> {
   wooviConfig();
   // orçamento de tempo da rotina INTEIRA (invalidação, pendências e retomadas):
@@ -1599,10 +1630,12 @@ export async function reconcilePendingPixCharges(): Promise<{
     }
   }
 
-  // melhor esforço: não derruba a varredura principal
+  // não derruba a varredura principal, mas o que não ativar vai na resposta
+  let semAtivar = 0;
+  let retomadaFalhou = false;
   try {
     // Pix pagos cuja ativação do plano falhou: retoma (idempotente por paid_at)
-    const { data: semAtivar, error: erroSemAtivar } = await supabaseAdmin
+    const { data: pagosSemPlano, error: erroSemAtivar } = await supabaseAdmin
       .from("pix_charges")
       .select("id, shop_id, plan_code, paid_at")
       .eq("status", "paid")
@@ -1610,7 +1643,7 @@ export async function reconcilePendingPixCharges(): Promise<{
       .order("paid_at", { ascending: true })
       .limit(50);
     if (erroSemAtivar) throw erroSemAtivar;
-    for (const c of (semAtivar ?? []) as Array<{
+    for (const c of (pagosSemPlano ?? []) as Array<{
       id: string;
       shop_id: string;
       plan_code: string;
@@ -1619,12 +1652,22 @@ export async function reconcilePendingPixCharges(): Promise<{
       if (Date.now() > limite) break;
       try {
         await ativarPixPago(c);
-      } catch {
+      } catch (e) {
+        if (!outraAtivando(e)) semAtivar++;
         logger.error("[quest.billing] ativação de Pix pago ainda pendente", { id: c.id });
       }
     }
   } catch {
+    retomadaFalhou = true;
     logger.error("[quest.billing] retomada de ativações de Pix não rodou");
   }
-  return { checked: rows.length, updated, failed, qrsPendentes, invalidacaoFalhou };
+  return {
+    checked: rows.length,
+    updated,
+    failed,
+    qrsPendentes,
+    invalidacaoFalhou,
+    semAtivar,
+    retomadaFalhou,
+  };
 }

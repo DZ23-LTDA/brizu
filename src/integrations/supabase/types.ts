@@ -20790,7 +20790,10 @@ export type Database = {
         }
         Returns: Json
       }
-      brizu_rotina_ok: { Args: { _nome: string }; Returns: boolean }
+      brizu_rotina_ok: {
+        Args: { _falhas?: number; _nome: string }
+        Returns: boolean
+      }
       brizu_rotinas_devolver_email: {
         Args: { _avisos: string[] }
         Returns: undefined
@@ -20813,6 +20816,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: {
           atrasada: boolean
+          falhas: number
           nome: string
           perde: string
           prazo_minutos: number
