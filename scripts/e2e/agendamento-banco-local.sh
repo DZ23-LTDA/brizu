@@ -422,6 +422,9 @@ no_grupo 1 && $PW test tests/e2e/medidas-admin-cadastros.spec.ts --project=deskt
 # telas de financeiro e relatórios do painel da dona (mesmas fixtures)
 # shellcheck disable=SC2086
 no_grupo 1 && $PW test tests/e2e/medidas-admin-financeiro.spec.ts --project=desktop-chromium --retries=0
+# várias unidades (1.231): a aba em Relatórios e o cadastro de outra
+# shellcheck disable=SC2086
+no_grupo 1 && $PW test tests/e2e/minhas-unidades.spec.ts --project=desktop-chromium --retries=0
 # telas de comunicação e da loja no painel da dona (mesmas fixtures)
 # shellcheck disable=SC2086
 no_grupo 2 && $PW test tests/e2e/medidas-admin-comunicacao.spec.ts --project=desktop-chromium --retries=0

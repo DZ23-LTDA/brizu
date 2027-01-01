@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { MenosReais } from "@/components/financeiro/menos-reais";
+import { MinhasUnidades } from "@/components/financeiro/minhas-unidades";
 import { separarDevolucoes } from "@/lib/financeiro/devolucoes";
 import { lerRelatorio } from "@/lib/financeiro/relatorio";
 import {
@@ -140,13 +141,17 @@ function RelatoriosPage() {
             />
           )}
           <Tabs defaultValue="overview">
-            <TabsList>
+            <TabsList className="h-auto flex-wrap justify-start">
               <TabsTrigger value="overview">Visão geral</TabsTrigger>
               <TabsTrigger value="clients">{doRamo("Clientes")}</TabsTrigger>
               <TabsTrigger value="services">Serviços</TabsTrigger>
               <TabsTrigger value="pros">Profissionais</TabsTrigger>
               <TabsTrigger value="finance">Resultado (DRE)</TabsTrigger>
+              <TabsTrigger value="units">Minhas unidades</TabsTrigger>
             </TabsList>
+            <TabsContent value="units">
+              <MinhasUnidades de={from} ate={to} />
+            </TabsContent>
 
             <TabsContent value="overview" className="space-y-4">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

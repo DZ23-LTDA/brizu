@@ -10,7 +10,10 @@ const m = vi.hoisted(() => ({
 }));
 
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (opcoes: Record<string, unknown>) => ({ options: opcoes }),
+  createFileRoute: () => (opcoes: Record<string, unknown>) => ({
+    options: opcoes,
+    useSearch: () => ({}),
+  }),
   useNavigate: () => vi.fn(),
   Link: ({ to, children }: { to: string; children: React.ReactNode }) => (
     <a href={to}>{children}</a>

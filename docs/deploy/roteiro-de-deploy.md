@@ -6389,6 +6389,17 @@ Pagamento contestado no cartão passa a impedir também o cancelamento pelo link
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003645-desfaz-resposta-automatica-responde.sql`. As regras ficam.
   Depois, regere a ACL do corte.
 
+### 1.231 A dona vê as unidades somadas (migração 003750)
+
+- **O que muda:** em Relatórios, a aba "Minhas unidades" soma atendimentos, receitas e despesas dos estabelecimentos dos quais a pessoa
+  é dona (principal ou sócia), sem nome de cliente nem de profissional, e sem somar clientes entre lojas. Dali se cadastra outra unidade,
+  que paga o próprio plano. Nenhum dado muda.
+- **Desempenho:** medido com 20 lojas de 10 mil atendimentos cada: 3,3 s num ano, 0,7 s num mês (o limite da sessão é 8 s).
+- **Ordem:** o banco primeiro, o app depois.
+- **Depois da migração:** o passo 750 do `pos-voo-migracoes.sql` responde "ok".
+- **ACL do corte:** muda (uma rotina nova, só `authenticated`).
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003750-desfaz-varias-unidades.sql`.
+
 ### 1.630 Confirmação antes de disparar a campanha (migração 003630)
 
 "Disparar" uma campanha **envia**: o cron do outbox entrega a fila (consentimento conferido de novo, 20 por minuto por

@@ -15,7 +15,7 @@ vi.mock("@/integrations/supabase/client", () => ({
   },
 }));
 vi.mock("@tanstack/react-router", () => ({
-  createFileRoute: () => (opcoes: object) => ({ options: opcoes }),
+  createFileRoute: () => (opcoes: object) => ({ options: opcoes, useSearch: () => ({}) }),
   useNavigate: () => mocks.navegar,
 }));
 vi.mock("@tanstack/react-start", async (original) => ({

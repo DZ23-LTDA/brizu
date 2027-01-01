@@ -20742,6 +20742,10 @@ export type Database = {
         Args: { _questionamento_id: number }
         Returns: boolean
       }
+      brizu_resumo_das_unidades: {
+        Args: { _ate: string; _de: string }
+        Returns: Json
+      }
       brizu_retorno_automatico: { Args: { _shop_id: string }; Returns: Json }
       brizu_retorno_do_atendimento: {
         Args: { _appointment_id: string }

@@ -24,6 +24,8 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/hooks/use-active-shop", () => ({
   useActiveShop: () => ({ shop: mocks.loja, shopId: "loja-a", loading: !mocks.loja }),
 }));
+// a aba das unidades tem prova própria (minhas-unidades.test.tsx)
+vi.mock("@/components/financeiro/minhas-unidades", () => ({ MinhasUnidades: () => null }));
 // todas as abas visíveis (o jsdom não troca aba do Radix por clique)
 vi.mock("@/components/ui/tabs", () => {
   const Passa = ({ children }: { children?: ReactNode }) => <div>{children}</div>;

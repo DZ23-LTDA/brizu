@@ -2065,6 +2065,13 @@
       "arquivo": "src/lib/loja/retorno-automatico.ts"
     }
   },
+  "brizu_resumo_das_unidades": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/unidades.ts"
+    }
+  },
   "brizu_retorno_automatico": {
     "papeis": ["authenticated"],
     "chamador": {

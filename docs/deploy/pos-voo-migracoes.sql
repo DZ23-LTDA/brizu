@@ -4282,3 +4282,18 @@ select case when tela and not fora and tabelas_fechadas and travas and configura
                          'public.brizu_tirar_indicacao(uuid)', 'public.brizu_indicacoes_do_estabelecimento(uuid)'] as tela,
                    'public.brizu_plataforma_indicacoes(uuid)' as plataforma) r
   ) passo760;
+
+-- 750) TRAVA: a soma das unidades é da própria pessoa, sem loja no parâmetro, e só para quem entrou (20261124003750).
+--      Certo = "ok".
+select case when usuario and not anonimo and definer and da_propria_pessoa
+            then 'ok: a soma das unidades só mostra as lojas de quem pergunta como dona'
+            else ('BLOQUEADOR unidades: authenticated=' || usuario || ' anon=' || anonimo || ' definer=' || definer
+                  || ' da_propria_pessoa=' || da_propria_pessoa)::int::text end as resultado
+  from (
+    select coalesce(has_function_privilege('authenticated', f, 'EXECUTE'), false) as usuario,
+           coalesce(has_function_privilege('anon', f, 'EXECUTE'), false) as anonimo,
+           coalesce((select p.prosecdef from pg_proc p where p.oid = f), false) as definer,
+           coalesce(pg_get_functiondef(f) like '%v_uid uuid := auth.uid();%'
+                    and pg_get_functiondef(f) like '%AND public.brizu_dona_da_loja(s.id, v_uid)%', false) as da_propria_pessoa
+      from (select to_regprocedure('public.brizu_resumo_das_unidades(date,date)') as f) alvo
+  ) passo750;

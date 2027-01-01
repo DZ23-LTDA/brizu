@@ -38,6 +38,9 @@ import { telaDoPlano } from "@/lib/infra/app-nativo";
 
 export const Route = createFileRoute("/_authenticated/comecar")({
   ssr: false,
+  // `?nova=1`: quem já tem estabelecimento pede para cadastrar outra unidade (1.231)
+  validateSearch: (busca: Record<string, unknown>): { nova?: 1 } =>
+    String(busca.nova) === "1" ? { nova: 1 } : {},
   component: ComecarPage,
 });
 
@@ -65,6 +68,9 @@ async function informarQuemIndicou(shopId: string, codigo: string): Promise<stri
 function ComecarPage() {
   const navigate = useNavigate();
   const { contexts, loading } = useUserContexts();
+  const pediuOutra = Route.useSearch().nova === 1;
+  // outra unidade é só de quem já é dona: gerência e recepção continuam indo para o painel
+  const outraUnidade = pediuOutra && contexts.some((c) => c.kind === "admin" && c.role === "owner");
   const [nome, setNome] = useState("");
   const [slug, setSlug] = useState("");
   const [slugTocado, setSlugTocado] = useState(false);
@@ -136,7 +142,10 @@ function ComecarPage() {
     try {
       const { error } = await supabase.auth.signOut({ scope: "local" });
       if (error) throw error;
-      await navigate({ to: "/login", search: { cadastro: true, redirect: "/comecar" } });
+      await navigate({
+        to: "/login",
+        search: { cadastro: true, redirect: pediuOutra ? "/comecar?nova=1" : "/comecar" },
+      });
     } catch {
       toast.error("Não foi possível sair desta conta. Tente de novo.");
       setSaindo(false);
@@ -146,8 +155,8 @@ function ComecarPage() {
   const jaTemLoja = contexts.some((c) => c.kind === "admin");
 
   useEffect(() => {
-    if (!loading && jaTemLoja) navigate({ to: "/admin", replace: true });
-  }, [loading, jaTemLoja, navigate]);
+    if (!loading && jaTemLoja && !outraUnidade) navigate({ to: "/admin", replace: true });
+  }, [loading, jaTemLoja, outraUnidade, navigate]);
 
   useEffect(() => {
     // Sem nome ainda, o campo fica vazio (nada de endereço genérico pré-preenchido).
@@ -390,7 +399,7 @@ function ComecarPage() {
     );
   }
 
-  if (loading || jaTemLoja) {
+  if (loading || (jaTemLoja && !outraUnidade)) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -445,11 +454,26 @@ function ComecarPage() {
       <Card className="w-full max-w-md p-6 space-y-5">
         <div className="space-y-2 text-center">
           <Store className="mx-auto h-8 w-8 text-primary" aria-hidden="true" />
-          <h1 className="text-2xl font-bold">Crie sua empresa</h1>
+          <h1 className="text-2xl font-bold">
+            {outraUnidade ? "Cadastrar outra unidade" : "Crie sua empresa"}
+          </h1>
           <p className="text-sm text-muted-foreground">
             Leva menos de um minuto. Você pode ajustar tudo depois nas configurações.
           </p>
         </div>
+
+        {outraUnidade && (
+          <p
+            role="note"
+            className="rounded-lg border border-status-aviso/50 bg-status-aviso/10 p-3 text-sm"
+          >
+            Cada unidade paga o próprio plano.
+            {semTeste && " Como você já usou o seu, esta unidade começa sem teste grátis."}{" "}
+            <a href="/admin" className="underline">
+              Voltar ao painel
+            </a>
+          </p>
+        )}
 
         <EscolhaDeRamos
           legenda="Qual é o seu ramo?"
