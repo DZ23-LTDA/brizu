@@ -9,6 +9,10 @@
 -- Roda numa transação e DESFAZ tudo (ROLLBACK): npm run test:db-local
 BEGIN;
 
+-- quem roda precisa poder trocar de sessão (supabase_admin). Sem isso a prova para aqui, em vez de seguir e culpar outra coisa
+SET LOCAL SESSION AUTHORIZATION authenticator;
+RESET SESSION AUTHORIZATION;
+
 CREATE FUNCTION pg_temp.confere(_ok boolean, _msg text) RETURNS void LANGUAGE plpgsql AS $f$
 BEGIN
   IF _ok IS NOT TRUE THEN RAISE EXCEPTION 'FALHOU: %', _msg; END IF;

@@ -4,6 +4,10 @@
 -- Roda numa transação e DESFAZ tudo (ROLLBACK). Só em banco local/de teste: npm run test:db-local
 BEGIN;
 
+-- quem roda precisa poder trocar de sessão (supabase_admin). Sem isso a prova para aqui, em vez de seguir e culpar outra coisa
+SET LOCAL SESSION AUTHORIZATION authenticator;
+RESET SESSION AUTHORIZATION;
+
 CREATE TEMP TABLE pessoas (nome text PRIMARY KEY, id uuid NOT NULL DEFAULT gen_random_uuid()) ON COMMIT DROP;
 INSERT INTO pessoas (nome) VALUES ('dona'), ('socia'), ('admin'), ('gerente'), ('recepcao'), ('profissional'), ('cliente'), ('plataforma');
 

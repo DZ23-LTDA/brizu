@@ -247,16 +247,19 @@ BEGIN
   -- 'dona' é quem abriu o estabelecimento; 'owner' é a sócia
   FOR v_papel, v_pode IN VALUES
     ('dona', true), ('owner', true), ('admin', true), ('manager', true), ('reception', true),
-    ('professional', false), ('cliente', false), ('estranho', false), ('ex_membro', false), ('gerente_de_outro', false) LOOP
-    v_uid := CASE v_papel WHEN 'dona' THEN v_dona ELSE gen_random_uuid() END;
+    ('professional', false), ('cliente', false), ('estranho', false), ('ex_membro', false), ('gerente_de_outro', false),
+    ('dona_de_outro', false) LOOP
+    v_uid := CASE v_papel WHEN 'dona' THEN v_dona WHEN 'dona_de_outro' THEN v_outra_dona ELSE gen_random_uuid() END;
     SET LOCAL session_replication_role = replica;
-    IF v_papel <> 'dona' THEN
+    IF v_papel NOT IN ('dona', 'dona_de_outro') THEN
       INSERT INTO auth.users (id, email) VALUES (v_uid, 'fc-' || v_papel || '-' || v_uid || '@teste.invalid');
     END IF;
     IF v_papel IN ('owner', 'admin', 'manager', 'reception', 'professional') THEN
       INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_loja, v_uid, v_papel::public.member_role);
     ELSIF v_papel = 'gerente_de_outro' THEN
       INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_outra, v_uid, 'manager');
+    ELSIF v_papel = 'dona_de_outro' THEN
+      INSERT INTO public.shop_members (shop_id, user_id, role) VALUES (v_outra, v_uid, 'owner') ON CONFLICT DO NOTHING;
     ELSIF v_papel = 'cliente' THEN
       INSERT INTO public.clients (shop_id, name, phone, auth_user_id) VALUES (v_loja, 'OUTRO CLIENTE', '11955550103', v_uid);
     ELSIF v_papel = 'ex_membro' THEN

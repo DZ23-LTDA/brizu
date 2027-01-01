@@ -90,6 +90,14 @@ BEGIN
   -- o app ainda sabe da ficha (para listar os horários da conta e pedir a confirmação), sem dado dela
   v_r := pg_temp.como(v_b, 'SELECT string_agg(shop_id || '':'' || aberta, '','') FROM public.brizu_minhas_fichas()');
   IF v_r <> v_loja || ':false' THEN RAISE EXCEPTION 'minhas fichas: %', v_r; END IF;
+  -- cada coluna de ligação sozinha também traz a ficha
+  UPDATE public.clients SET auth_user_id = v_b, user_id = NULL WHERE id = v_ficha;
+  v_r := pg_temp.como(v_b, 'SELECT string_agg(shop_id::text, '','') FROM public.brizu_minhas_fichas()');
+  IF v_r IS DISTINCT FROM v_loja::text THEN RAISE EXCEPTION 'só auth_user_id: %', v_r; END IF;
+  UPDATE public.clients SET auth_user_id = NULL, user_id = v_b WHERE id = v_ficha;
+  v_r := pg_temp.como(v_b, 'SELECT string_agg(shop_id::text, '','') FROM public.brizu_minhas_fichas()');
+  IF v_r IS DISTINCT FROM v_loja::text THEN RAISE EXCEPTION 'só user_id: %', v_r; END IF;
+  UPDATE public.clients SET auth_user_id = v_b, user_id = v_b WHERE id = v_ficha;
   -- e não renomeia o cadastro de quem estava antes
   PERFORM pg_temp.como(v_b, 'WITH x AS (UPDATE public.clients SET name = ''NOVA'' RETURNING 1) SELECT count(*) FROM x');
   IF (SELECT name FROM public.clients WHERE id = v_ficha) <> 'ANTIGA' THEN RAISE EXCEPTION 'renomeou'; END IF;

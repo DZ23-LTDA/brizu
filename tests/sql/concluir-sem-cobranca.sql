@@ -10,6 +10,10 @@
 -- Roda numa transação e DESFAZ tudo, como supabase_admin (a prova por papel precisa de authenticator).
 BEGIN;
 
+-- quem roda precisa poder trocar de sessão (supabase_admin). Sem isso a prova para aqui, em vez de seguir e culpar outra coisa
+SET LOCAL SESSION AUTHORIZATION authenticator;
+RESET SESSION AUTHORIZATION;
+
 DO $guarda$
 BEGIN
   IF to_regclass('private.ambiente_local') IS NULL THEN
