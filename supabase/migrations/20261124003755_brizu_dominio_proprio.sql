@@ -168,6 +168,12 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $$
    WHERE d.dominio = private.brizu_dominio_normal(_dominio) AND d.verificado_em IS NOT NULL
 $$;
 
+-- o app guarda a lista por um minuto: nome que ninguém provou não vira consulta
+CREATE FUNCTION public.brizu_dominios_conhecidos() RETURNS text[]
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $$
+  SELECT coalesce(pg_catalog.array_agg(d.dominio), '{}') FROM public.brizu_dominios d WHERE d.verificado_em IS NOT NULL
+$$;
+
 CREATE FUNCTION public.brizu_dominios_a_reconferir(_limite integer) RETURNS TABLE (id uuid, dominio text, codigo text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $$
   SELECT d.id, d.dominio, d.codigo FROM public.brizu_dominios d
@@ -203,14 +209,14 @@ $fn$;
 
 REVOKE ALL ON FUNCTION public.brizu_dominios_da_loja(uuid), public.brizu_dominio_cadastrar(uuid, text),
   public.brizu_dominio_remover(uuid, uuid), public.brizu_dominio_verificado(uuid, uuid, text),
-  public.brizu_dominio_resolver(text), public.brizu_dominios_a_reconferir(integer),
+  public.brizu_dominio_resolver(text), public.brizu_dominios_conhecidos(), public.brizu_dominios_a_reconferir(integer),
   public.brizu_dominio_reconferido(uuid, text, text), public.brizu_agendar_dominios()
   FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.brizu_dominios_da_loja(uuid), public.brizu_dominio_cadastrar(uuid, text),
   public.brizu_dominio_remover(uuid, uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.brizu_dominio_verificado(uuid, uuid, text), public.brizu_dominio_resolver(text),
-  public.brizu_dominios_a_reconferir(integer), public.brizu_dominio_reconferido(uuid, text, text),
-  public.brizu_agendar_dominios() TO service_role;
+  public.brizu_dominios_conhecidos(), public.brizu_dominios_a_reconferir(integer),
+  public.brizu_dominio_reconferido(uuid, text, text), public.brizu_agendar_dominios() TO service_role;
 
 SELECT public.brizu_agendar_dominios();
 

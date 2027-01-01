@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { comprimirResposta } from "@/lib/infra/compressao-http";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/infra/logger";
+import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { isCanonicalHost } from "@/lib/infra/canonical-host";
 import { MARCA } from "@/lib/infra/marca";
 import { registrarNonceDoPedido } from "@/lib/infra/nonce-do-pedido";
@@ -315,7 +316,7 @@ export default {
       if (daLoja) return withHtmlSecurityHeaders(daLoja);
     } catch (error) {
       // falha aqui nunca derruba o site: o pedido segue como qualquer outro
-      logger.error("dominio_proprio_falhou", error);
+      logger.error("dominio_proprio_falhou", { erro: resumoDoErro(error) });
     }
 
     try {

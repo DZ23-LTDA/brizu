@@ -7,7 +7,12 @@ const { admin, limite, txt } = vi.hoisted(() => ({
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { rpc: admin } }));
 vi.mock("@/lib/infra/rate-limit.server", () => ({ checkRateLimit: limite }));
-vi.mock("node:dns/promises", () => ({ resolveTxt: txt }));
+vi.mock("node:dns/promises", () => ({
+  Resolver: class {
+    resolveTxt = txt;
+    cancel = vi.fn();
+  },
+}));
 
 import { conferirDominio } from "@/lib/loja/dominio-proprio.server";
 
@@ -81,9 +86,39 @@ describe("conferir o domínio da loja", () => {
     expect(admin).not.toHaveBeenCalled();
   });
 
-  it("banco que não marca (plano ou loja mudou) não vira sucesso", async () => {
+  it.each([
+    ["o domínio saiu da lista", { no_plano: true, dominios: [] }, "nao_encontrado"],
+    [
+      "o código venceu",
+      { no_plano: true, dominios: [{ ...dominio, vencido: true }] },
+      "codigo_vencido",
+    ],
+    ["o plano deixou de ter o recurso", { no_plano: false, dominios: [dominio] }, "sem_plano"],
+  ])("banco que não marca diz o motivo certo: %s", async (_, depois, esperado) => {
     admin.mockResolvedValue({ data: false, error: null });
-    expect(await conferir(daSessao(lista))).toBe("sem_plano");
+    let leituras = 0;
+    const supabase = {
+      rpc: vi.fn(async (nome: string) => {
+        if (nome === "is_shop_primary_owner") return { data: true, error: null };
+        leituras += 1;
+        return leituras === 1 ? lista : { data: depois, error: null };
+      }),
+    };
+    expect(await conferir(supabase)).toBe(esperado);
+  });
+
+  it("banco que não marca sem motivo conhecido é erro, não culpa do plano", async () => {
+    admin.mockResolvedValue({ data: false, error: null });
+    await expect(conferir(daSessao(lista))).rejects.toThrow("Não conseguimos conferir agora");
+  });
+
+  it("código já vencido nem consulta o DNS", async () => {
+    const vencida = {
+      data: { no_plano: true, dominios: [{ ...dominio, vencido: true }] },
+      error: null,
+    };
+    expect(await conferir(daSessao(vencida))).toBe("codigo_vencido");
+    expect(txt).not.toHaveBeenCalled();
   });
 
   it("falha do banco ao marcar é erro", async () => {

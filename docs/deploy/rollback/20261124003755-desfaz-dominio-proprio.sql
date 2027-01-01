@@ -14,6 +14,7 @@ END $rotina$;
 DROP FUNCTION public.brizu_agendar_dominios();
 DROP FUNCTION public.brizu_dominio_reconferido(uuid, text, text);
 DROP FUNCTION public.brizu_dominios_a_reconferir(integer);
+DROP FUNCTION public.brizu_dominios_conhecidos();
 DROP FUNCTION public.brizu_dominio_resolver(text);
 DROP FUNCTION public.brizu_dominio_verificado(uuid, uuid, text);
 DROP FUNCTION public.brizu_dominio_remover(uuid, uuid);

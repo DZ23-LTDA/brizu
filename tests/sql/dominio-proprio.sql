@@ -116,6 +116,7 @@ BEGIN
   PERFORM pg_temp.confere('resolve A', public.brizu_dominio_resolver('SALAO-PROVA.com.br.'), 'prova-dominio-a');
   PERFORM pg_temp.confere('B prova depois', public.brizu_dominio_verificado(pg_temp.id('dona_b'), (b->>'id')::uuid, b->>'codigo')::text, 'true');
   PERFORM pg_temp.confere('passa a ser de B', public.brizu_dominio_resolver('salao-prova.com.br'), 'prova-dominio-b');
+  PERFORM pg_temp.confere('lista só com o provado, uma vez', (SELECT count(*)::text FROM unnest(public.brizu_dominios_conhecidos()) n WHERE n = 'salao-prova.com.br'), '1');
   PERFORM pg_temp.confere('desconhecido', coalesce(public.brizu_dominio_resolver('nada.com'), 'nada'), 'nada');
   PERFORM pg_temp.confere('A perdeu e não responde por ele', (SELECT count(*)::text FROM public.brizu_dominios_a_reconferir(10) r WHERE r.id = (a->>'id')::uuid), '0');
   PERFORM pg_temp.confere('www resolve o mesmo', public.brizu_dominio_resolver('www.salao-prova.com.br'), 'prova-dominio-b');

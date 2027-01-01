@@ -6414,13 +6414,16 @@ Pagamento contestado no cartão passa a impedir também o cancelamento pelo link
 - **O app precisa:** consultar DNS (TXT) e receber o `Host` original do proxy (padrão `passHostHeader` do Traefik). O
   `X-Forwarded-Host` não é usado para isto.
 - **Do dia do servidor (nada configurado agora):** para cada domínio, apontamento (registro A no domínio raiz ou CNAME),
-  certificado TLS e regra do Traefik para o host novo. A tela só promete o endereço depois disso.
-- **Decisão da dona (não tomada):** como emitir certificado para domínio de cliente. Opções: certificado automático do
-  próprio Traefik (Let's Encrypt, sem custo, uma regra por domínio, com limites de emissão) ou um serviço pago de domínios
-  de clientes (conta nova).
+  certificado e roteador no Traefik. A tela só promete o endereço depois disso.
+- **Certificado (decidido em 01/01):** Let's Encrypt pelo próprio Traefik, sem custo e sem conta nova. A emissão é
+  liberada SÓ para domínio verificado: um roteador com `certresolver` para cada domínio ativo, gerado a partir do banco
+  (`public.brizu_dominio_resolver(dominio)` devolve um apelido não vazio). NUNCA um roteador curinga (`HostRegexp`) com
+  `certresolver`, nem emissão sob demanda: qualquer pessoa apontaria um nome para o servidor e esgotaria a cota de
+  emissão do Let's Encrypt. Domínio que deixou de ser ativo sai da lista de roteadores.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003755-desfaz-dominio-proprio.sql`.
   O desfazer APAGA os domínios cadastrados: exporte `public.brizu_dominios` antes, se já houver lojas usando.
-- **No proxy:** rotear para o app só os nomes do Brizu e os domínios cadastrados, para nome inventado não virar consulta.
+- **No proxy:** rotear para o app só os nomes do Brizu e os domínios cadastrados. O app também se defende: guarda a lista
+  dos domínios provados por 1 minuto, então um domínio recém-conferido pode levar até 1 minuto para responder.
 
 ### 1.630 Confirmação antes de disparar a campanha (migração 003630)
 

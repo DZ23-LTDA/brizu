@@ -37,7 +37,8 @@ const RESPOSTAS: Record<Conferencia, string> = {
   valor_errado: "O registro existe, mas com outro valor. Copie o valor abaixo e tente de novo.",
   nao_consultado: "Não conseguimos consultar o DNS agora. Tente de novo.",
   nao_encontrado: "Esse domínio não está mais na lista. Atualize a tela.",
-  sem_plano: "Não deu para marcar como conferido. Confira o seu plano e atualize a tela.",
+  codigo_vencido: "O código venceu. Adicione o mesmo domínio de novo para gerar outro.",
+  sem_plano: "O domínio próprio não faz parte do seu plano.",
   muitas_tentativas: "Muitas conferências seguidas. Espere um pouco e tente de novo.",
 };
 

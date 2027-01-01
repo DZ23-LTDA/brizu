@@ -1,8 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { rpc, txt } = vi.hoisted(() => ({ rpc: vi.fn(), txt: vi.fn() }));
-vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { rpc } }));
-vi.mock("node:dns/promises", () => ({ resolveTxt: txt }));
+const { rpc, txt, espera } = vi.hoisted(() => ({ rpc: vi.fn(), txt: vi.fn(), espera: vi.fn() }));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: {
+    rpc: (nome: string, args: unknown) => {
+      const resposta = rpc(nome, args) as Promise<unknown>;
+      return {
+        abortSignal: (sinal: AbortSignal) => {
+          espera(nome, sinal);
+          return resposta;
+        },
+      };
+    },
+  },
+}));
+vi.mock("node:dns/promises", () => ({
+  Resolver: class {
+    resolveTxt = txt;
+    cancel = vi.fn();
+  },
+}));
 
 import { reconferirDominios } from "@/lib/loja/reconferir-dominios.server";
 
@@ -36,6 +53,12 @@ describe("reconferência dos domínios", () => {
     ]);
   });
 
+  it("ler a fila e gravar têm prazo", async () => {
+    await reconferirDominios();
+    for (const nome of ["brizu_dominios_a_reconferir", "brizu_dominio_reconferido"])
+      expect(espera).toHaveBeenCalledWith(nome, expect.any(AbortSignal));
+  });
+
   it("gravação que falha é contada, e a fila segue", async () => {
     rpc.mockImplementation(async (nome: string) =>
       nome === "brizu_dominios_a_reconferir"
@@ -43,6 +66,17 @@ describe("reconferência dos domínios", () => {
         : { error: { code: "XX000" } },
     );
     expect(await reconferirDominios()).toEqual({ conferidos: 0, falhas: 3 });
+  });
+
+  it("o lote tem tempo máximo: o que sobra fica para a próxima hora, sem mudar", async () => {
+    vi.useFakeTimers();
+    txt.mockImplementation(async () => {
+      vi.advanceTimersByTime(61_000);
+      return [["brizu-verificacao=a"]];
+    });
+    expect(await reconferirDominios()).toEqual({ conferidos: 1, falhas: 0 });
+    expect(rpc.mock.calls.filter(([n]) => n === "brizu_dominio_reconferido")).toHaveLength(1);
+    vi.useRealTimers();
   });
 
   it("não ler a fila é falha, não é fila vazia", async () => {

@@ -4408,20 +4408,27 @@ select case when count(*) = 2 then 'ok: a tela Horário da equipe tem o que prec
 
 -- 755) TRAVA: domínio próprio sem acesso direto, só o servidor marca e resolve, e a reconferência agendada
 -- (20261124003755). Certo = "ok".
-select case when tabela_fechada and servidor and not api and plano and rotina
+select case when tabela_fechada and servidor and not api and dona and plano and rotina
             then 'ok: domínio próprio fechado, só o servidor confirma a posse, e a reconferência está agendada'
             else ('BLOQUEADOR dominio: tabela_fechada=' || tabela_fechada || ' servidor=' || servidor
-                  || ' api=' || api || ' plano=' || plano || ' rotina=' || rotina)::int::text end as resultado
+                  || ' api=' || api || ' dona=' || dona || ' plano=' || plano || ' rotina=' || rotina)::int::text end as resultado
   from (
     select coalesce((select bool_and(not has_table_privilege(r, to_regclass('public.brizu_dominios'), 'SELECT, INSERT, UPDATE, DELETE'))
                        from unnest(array['anon', 'authenticated', 'service_role']) r), false) as tabela_fechada,
-           count(*) filter (where has_function_privilege('service_role', f, 'EXECUTE')) = 5 as servidor,
+           -- as três da dona: pela sessão sim, visitante não
+           (select count(*) from unnest(array[to_regprocedure('public.brizu_dominios_da_loja(uuid)'),
+                                              to_regprocedure('public.brizu_dominio_cadastrar(uuid,text)'),
+                                              to_regprocedure('public.brizu_dominio_remover(uuid,uuid)')]) p
+             where has_function_privilege('authenticated', p, 'EXECUTE')
+               and not has_function_privilege('anon', p, 'EXECUTE')) = 3 as dona,
+           count(*) filter (where has_function_privilege('service_role', f, 'EXECUTE')) = 6 as servidor,
            coalesce(bool_or(coalesce(has_function_privilege('anon', f, 'EXECUTE') or has_function_privilege('authenticated', f, 'EXECUTE'), true)), true) as api,
            coalesce((select bool_and(not has_table_privilege(r, to_regclass('private.brizu_planos_sem_dominio'), 'SELECT, INSERT, UPDATE, DELETE'))
                        from unnest(array['anon', 'authenticated', 'service_role']) r), false) as plano,
            exists (select 1 from cron.job j where j.jobname = 'brizu-reconferir-dominios' and j.active) as rotina
       from unnest(array[to_regprocedure('public.brizu_dominio_verificado(uuid,uuid,text)'),
                         to_regprocedure('public.brizu_dominio_resolver(text)'),
+                        to_regprocedure('public.brizu_dominios_conhecidos()'),
                         to_regprocedure('public.brizu_dominios_a_reconferir(integer)'),
                         to_regprocedure('public.brizu_dominio_reconferido(uuid,text,text)'),
                         to_regprocedure('public.brizu_agendar_dominios()')]) f

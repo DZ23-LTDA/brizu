@@ -2599,51 +2599,73 @@ export type Database = {
       }
       brizu_dominios: {
         Row: {
-          codigo: string;
-          codigo_expira_em: string;
-          conferido_em: string | null;
-          criado_em: string;
-          dominio: string;
-          falhas: number;
-          id: string;
-          shop_id: string;
-          tentado_em: string | null;
-          verificado_em: string | null;
-        };
+          codigo: string
+          codigo_expira_em: string
+          conferido_em: string | null
+          criado_em: string
+          dominio: string
+          falhas: number
+          id: string
+          shop_id: string
+          tentado_em: string | null
+          verificado_em: string | null
+        }
+        ComputedFields: never
         Insert: {
-          codigo?: string;
-          codigo_expira_em?: string;
-          conferido_em?: string | null;
-          criado_em?: string;
-          dominio: string;
-          falhas?: number;
-          id?: string;
-          shop_id: string;
-          tentado_em?: string | null;
-          verificado_em?: string | null;
-        };
+          codigo?: string
+          codigo_expira_em?: string
+          conferido_em?: string | null
+          criado_em?: string
+          dominio: string
+          falhas?: number
+          id?: string
+          shop_id: string
+          tentado_em?: string | null
+          verificado_em?: string | null
+        }
         Update: {
-          codigo?: string;
-          codigo_expira_em?: string;
-          conferido_em?: string | null;
-          criado_em?: string;
-          dominio?: string;
-          falhas?: number;
-          id?: string;
-          shop_id?: string;
-          tentado_em?: string | null;
-          verificado_em?: string | null;
-        };
+          codigo?: string
+          codigo_expira_em?: string
+          conferido_em?: string | null
+          criado_em?: string
+          dominio?: string
+          falhas?: number
+          id?: string
+          shop_id?: string
+          tentado_em?: string | null
+          verificado_em?: string | null
+        }
         Relationships: [
           {
-            foreignKeyName: "brizu_dominios_shop_id_fkey";
-            columns: ["shop_id"];
-            isOneToOne: false;
-            referencedRelation: "shops";
-            referencedColumns: ["id"];
+            foreignKeyName: "brizu_dominios_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
           },
-        ];
-      };
+          {
+            foreignKeyName: "brizu_dominios_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brizu_dominios_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_dominios_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       brizu_feriados_regionais: {
         Row: {
           ano: number
@@ -17907,7 +17929,10 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: boolean
       }
-      brizu_agendar_dominios: { Args: never; Returns: boolean };
+      brizu_agendar_dominios: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       brizu_agendar_encerramento_de_cobrancas: {
         Args: Record<PropertyKey, never>
         Returns: boolean
@@ -19121,22 +19146,36 @@ export type Database = {
         Args: { _item_id: string; _professional_id: string }
         Returns: Json
       }
-      brizu_dominio_cadastrar: { Args: { _dominio: string; _shop_id: string }; Returns: Json };
+      brizu_dominio_cadastrar: {
+        Args: { _dominio: string; _shop_id: string }
+        Returns: Json
+      }
       brizu_dominio_reconferido: {
-        Args: { _codigo: string; _id: string; _resultado: string };
-        Returns: undefined;
-      };
-      brizu_dominio_remover: { Args: { _id: string; _shop_id: string }; Returns: boolean };
-      brizu_dominio_resolver: { Args: { _dominio: string }; Returns: string | null };
+        Args: { _codigo: string; _id: string; _resultado: string }
+        Returns: undefined
+      }
+      brizu_dominio_remover: {
+        Args: { _id: string; _shop_id: string }
+        Returns: boolean
+      }
+      brizu_dominio_resolver: { Args: { _dominio: string }; Returns: string | null }
       brizu_dominio_verificado: {
-        Args: { _ator: string; _codigo: string; _id: string };
-        Returns: boolean;
-      };
+        Args: { _ator: string; _codigo: string; _id: string }
+        Returns: boolean
+      }
       brizu_dominios_a_reconferir: {
-        Args: { _limite: number };
-        Returns: { codigo: string; dominio: string; id: string }[];
-      };
-      brizu_dominios_da_loja: { Args: { _shop_id: string }; Returns: Json };
+        Args: { _limite: number }
+        Returns: {
+          codigo: string
+          dominio: string
+          id: string
+        }[]
+      }
+      brizu_dominios_conhecidos: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      brizu_dominios_da_loja: { Args: { _shop_id: string }; Returns: Json }
       brizu_dona_da_loja: {
         Args: { _shop_id: string; _user_id: string }
         Returns: boolean

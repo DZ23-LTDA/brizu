@@ -593,6 +593,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_dominio_verificado(uuid,uuid,text) FROM P
 GRANT EXECUTE ON ROUTINE public.brizu_dominio_verificado(uuid,uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_dominios_a_reconferir(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_dominios_a_reconferir(integer) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_dominios_conhecidos() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_dominios_conhecidos() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_dominios_da_loja(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_dominios_da_loja(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_dona_da_loja(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;

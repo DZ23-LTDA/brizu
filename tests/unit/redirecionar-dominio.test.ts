@@ -1,15 +1,40 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
-vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: { rpc } }));
+const { rpc, lista, espera } = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  lista: vi.fn(),
+  espera: vi.fn(),
+}));
+vi.mock("@/integrations/supabase/client.server", () => ({
+  supabaseAdmin: {
+    rpc: (nome: string, args?: unknown) => {
+      const resposta = (
+        nome === "brizu_dominios_conhecidos" ? lista() : rpc(nome, args)
+      ) as Promise<unknown>;
+      return {
+        abortSignal: (sinal: AbortSignal) => {
+          espera(nome, sinal);
+          return resposta;
+        },
+      };
+    },
+  },
+}));
 
-import { redirecionarDominio } from "@/lib/loja/redirecionar-dominio.server";
+const conhecidos = { data: ["salaodaana.com.br"], error: null };
+
+// o módulo guarda a lista de domínios: cada teste começa com ele novo
+let redirecionarDominio: (r: Request) => Promise<Response | null>;
 
 const pedir = (url: string, init?: RequestInit) => redirecionarDominio(new Request(url, init));
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.clearAllMocks();
+  vi.useRealTimers();
+  vi.resetModules();
   rpc.mockResolvedValue({ data: "salao-da-ana", error: null });
+  lista.mockResolvedValue(conhecidos);
+  ({ redirecionarDominio } = await import("@/lib/loja/redirecionar-dominio.server"));
 });
 
 describe("domínio próprio leva à página da loja", () => {
@@ -75,9 +100,54 @@ describe("domínio próprio leva à página da loja", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("desconhecido ou pendente segue como qualquer endereço", async () => {
+  it("nome que ninguém provou segue como qualquer endereço, sem consultar a loja", async () => {
+    for (let i = 0; i < 40; i++) expect(await pedir(`https://inventado${i}.com/`)).toBeNull();
+    expect(rpc).not.toHaveBeenCalled();
+    expect(lista).toHaveBeenCalledTimes(1);
+  });
+
+  it("inventar nomes não atrapalha quem abre o domínio de uma loja", async () => {
+    for (let i = 0; i < 40; i++) await pedir(`https://inventado${i}.com/`);
+    expect((await pedir("https://salaodaana.com.br/"))?.status).toBe(302);
+  });
+
+  it("pedidos juntos leem a lista uma vez só", async () => {
+    await Promise.all([pedir("https://a.com/"), pedir("https://b.com/")]);
+    expect(lista).toHaveBeenCalledTimes(1);
+  });
+
+  it("domínio recém-verificado passa a responder em até um minuto", async () => {
+    vi.useFakeTimers();
+    lista.mockResolvedValueOnce({ data: [], error: null });
+    expect(await pedir("https://salaodaana.com.br/")).toBeNull();
+    vi.advanceTimersByTime(61_000);
+    expect((await pedir("https://salaodaana.com.br/"))?.status).toBe(302);
+    expect(lista).toHaveBeenCalledTimes(2);
+  });
+
+  it("lista que não relê continua valendo, sem insistir a cada pedido", async () => {
+    vi.useFakeTimers();
+    await pedir("https://salaodaana.com.br/");
+    lista.mockResolvedValue({ data: null, error: { code: "XX000" } });
+    vi.advanceTimersByTime(61_000);
+    expect((await pedir("https://salaodaana.com.br/"))?.status).toBe(302);
+    await pedir("https://outro.com/");
+    expect(lista).toHaveBeenCalledTimes(2);
+  });
+
+  it("sem lista nenhuma a resposta é genérica, e a tentativa espera um pouco", async () => {
+    vi.useFakeTimers();
+    lista.mockRejectedValue(new Error("fora"));
+    for (let i = 0; i < 3; i++) expect((await pedir("https://outro.com/"))?.status).toBe(503);
+    expect(lista).toHaveBeenCalledTimes(1);
+    lista.mockResolvedValue(conhecidos);
+    vi.advanceTimersByTime(11_000);
+    expect((await pedir("https://salaodaana.com.br/"))?.status).toBe(302);
+  });
+
+  it("domínio removido depois da leitura segue como qualquer endereço", async () => {
     rpc.mockResolvedValue({ data: null, error: null });
-    expect(await pedir("https://outro.com/")).toBeNull();
+    expect(await pedir("https://salaodaana.com.br/")).toBeNull();
   });
 
   it("conferido e hoje inativo responde genérico, sem dizer nada da loja", async () => {
@@ -88,10 +158,25 @@ describe("domínio próprio leva à página da loja", () => {
     expect(await r?.text()).toBe("Endereço não disponível.");
   });
 
-  it("falha do banco não inventa destino", async () => {
-    rpc.mockResolvedValue({ data: null, error: { code: "XX000" } });
-    expect(await pedir("https://salaodaana.com.br/")).toBeNull();
-    rpc.mockRejectedValue(new Error("fora"));
-    expect(await pedir("https://salaodaana.com.br/")).toBeNull();
+  it("falha do banco não inventa destino: resposta genérica", async () => {
+    for (const falha of [
+      () => rpc.mockResolvedValue({ data: null, error: { code: "XX000" } }),
+      () => rpc.mockRejectedValue(new Error("fora")),
+    ]) {
+      falha();
+      const r = await pedir("https://salaodaana.com.br/");
+      expect(r?.status).toBe(503);
+      expect(r?.headers.get("location")).toBeNull();
+      expect(r?.headers.get("cache-control")).toBe("no-store");
+      expect(await r?.text()).toBe("Endereço não disponível.");
+    }
+    rpc.mockResolvedValue({ data: "salao-da-ana", error: null });
+    expect((await pedir("https://salaodaana.com.br/"))?.status).toBe(302);
+  });
+
+  it("as duas consultas ao banco levam prazo", async () => {
+    await pedir("https://salaodaana.com.br/");
+    for (const nome of ["brizu_dominios_conhecidos", "brizu_dominio_resolver"])
+      expect(espera).toHaveBeenCalledWith(nome, expect.any(AbortSignal));
   });
 });
