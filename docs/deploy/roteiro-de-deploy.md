@@ -6538,7 +6538,8 @@ PDF" em A4, 80 mm e 58 mm. O da equipe leva só o primeiro nome do cliente; a re
   pela rota `vigia-das-rotinas`, de 10 em 10 minutos.
 - **Falha parcial:** rotina que termina com itens que falharam aparece como "Terminou com N falhas". Em 3 rodadas seguidas
   assim, o sino ganha um aviso de atenção (sem e-mail), fechado pela primeira rodada sem falha. Recusa da própria pessoa
-  (não quer receber, sem consentimento) não conta.
+  (não quer receber, sem consentimento) não conta. Vale para as rotinas que terminam com sucesso apesar de itens perdidos;
+  as que já respondem erro quando algo falha (cobrança, notas, faxina) aparecem como atrasadas depois do prazo.
 - **Antes:** os segredos `CRON_SECRET` e `BARBER_HOOK_BASE_URL` no Vault. Sem eles, rode depois
   `select public.brizu_agendar_vigia_aviso();` (tem de devolver `true`).
 - **Ordem:** a migração ANTES do app novo. Até o app novo subir, as rotinas que chamam o app não registram o fim e passam a

@@ -26,8 +26,8 @@ vi.mock("@/integrations/supabase/client.server", async () => {
             ? { "platform_notifications.update": { message: "fora" } }
             : {},
           rpc: {
-            brizu_tomar_ativacao_pix: () =>
-              state.travaErro
+            brizu_tomar_ativacao_pix: (args) =>
+              state.travaErro || (args as { _shop_id: string })._shop_id.startsWith("falha")
                 ? { data: null, error: { message: "fora" } }
                 : { data: !state.travaOcupada, error: null },
             brizu_renovar_ativacao_pix: () => true,
@@ -46,10 +46,8 @@ vi.mock("@/integrations/supabase/client.server", async () => {
             const is = consulta.is.bind(consulta);
             consulta.is = (coluna, valor) => {
               if (coluna !== "ativado_em") return is(coluna, valor);
-              const quebrada = {
-                order: () => quebrada,
-                limit: async () => ({ data: null, error: { message: "fora" } }),
-              };
+              const resposta = async () => ({ data: null, error: { message: "fora" } });
+              const quebrada = { order: () => quebrada, limit: resposta, range: resposta };
               return quebrada;
             };
           }
@@ -62,6 +60,7 @@ vi.mock("@/integrations/supabase/client.server", async () => {
 vi.mock("@/lib/infra/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
 import { reconcilePendingPixCharges } from "@/lib/financeiro/billing.server";
+import { idFixo } from "@/lib/infra/id-fixo.server";
 
 const paga = (extra: Record<string, unknown> = {}) => ({
   id: "paga-a",
@@ -136,6 +135,48 @@ describe("Pix pago sem o plano ativado", () => {
     state.fechamentoErro = false;
     await reconcilePendingPixCharges();
     expect(abertos("pix.pago_sem_plano")).toHaveLength(0);
+  });
+
+  it("muitos pagos que sempre falham não deixam os outros sem tentativa", async () => {
+    state.charges = [
+      ...Array.from({ length: 60 }, (_, i) =>
+        paga({ id: `velha-${i}`, shop_id: `falha-${i}`, paid_at: "2026-12-01T12:00:00Z" }),
+      ),
+      paga(),
+    ];
+    expect(await reconcilePendingPixCharges()).toMatchObject({ semAtivar: 60 });
+    expect(state.charges.at(-1)!.ativado_em).not.toBeNull();
+  });
+
+  it("cobrança manual antiga ganha aviso mesmo com muitas mais novas", async () => {
+    state.charges = Array.from({ length: 120 }, (_, i) =>
+      paga({ id: `m-${i}`, ativado_em: "x", ativacao_resultado: "vencido_manual" }),
+    );
+    await reconcilePendingPixCharges();
+    expect(abertos("pix.pago_a_conferir")).toHaveLength(120);
+  });
+
+  it("aviso que já não vale fecha mesmo atrás de centenas que continuam valendo", async () => {
+    const aviso = (kind: string, cobranca: string) => ({
+      id: `${kind}:${cobranca}`,
+      kind,
+      metadata: { cobranca },
+      resolved_at: null,
+    });
+    state.charges = [
+      ...Array.from({ length: 600 }, (_, i) =>
+        paga({ id: `m-${i}`, ativado_em: "x", ativacao_resultado: "vencido_manual" }),
+      ),
+      paga({ ativado_em: "x", ativacao_resultado: "aplicado" }),
+    ];
+    state.avisos = [
+      ...Array.from({ length: 600 }, (_, i) => aviso("pix.pago_a_conferir", `m-${i}`)),
+      // o id tem de ser o mesmo que o app calcula para conseguir fechar
+      { ...aviso("pix.pago_sem_plano", "paga-a"), id: idFixo("pix.pago_sem_plano:paga-a") },
+    ];
+    await reconcilePendingPixCharges();
+    expect(abertos("pix.pago_sem_plano")).toHaveLength(0);
+    expect(abertos("pix.pago_a_conferir")).toHaveLength(600);
   });
 
   it("outra execução ativando a mesma loja não é falha nem vira aviso", async () => {

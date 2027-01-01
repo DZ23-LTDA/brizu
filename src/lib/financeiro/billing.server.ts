@@ -1008,46 +1008,72 @@ async function avisarConferenciaDoPix(
  * (ativado, devolvido ou conferido), mesmo que o fechamento na hora tenha falhado.
  */
 async function conferirAvisosDoPix(): Promise<void> {
-  const { data: manuais, error: erroManuais } = await supabaseAdmin
-    .from("pix_charges")
-    .select("id, shop_id, ativacao_resultado")
-    .eq("status", "paid")
-    .in("ativacao_resultado", Object.keys(MOTIVOS_DA_CONFERENCIA))
-    .order("paid_at", { ascending: false })
-    .limit(100);
-  if (erroManuais) throw erroManuais;
-  for (const c of manuais ?? []) await avisarConferenciaDoPix(c, c.ativacao_resultado as string);
-
-  const { data: abertos, error: erroAbertos } = await supabaseAdmin
-    .from("platform_notifications")
-    .select("kind, metadata")
-    .in("kind", [AVISO_PIX_SEM_PLANO, AVISO_PIX_A_CONFERIR])
-    .is("resolved_at", null)
-    .limit(200);
-  if (erroAbertos) throw erroAbertos;
-  const avisos = (abertos ?? []).flatMap((a) => {
+  // todos, abertos e fechados: fechado à mão não reabre, e o que já tem aviso não é gravado de novo
+  const avisos = (
+    await todasAsPaginas((de, ate) =>
+      supabaseAdmin
+        .from("platform_notifications")
+        .select("id, kind, metadata, resolved_at")
+        .in("kind", [AVISO_PIX_SEM_PLANO, AVISO_PIX_A_CONFERIR])
+        .order("id")
+        .range(de, ate),
+    )
+  ).flatMap((a) => {
     const cobranca = (a.metadata as { cobranca?: string } | null)?.cobranca;
-    return cobranca ? [{ kind: a.kind, cobranca }] : [];
+    return cobranca ? [{ kind: a.kind, cobranca, aberto: !a.resolved_at }] : [];
   });
-  if (avisos.length === 0) return;
-  const { data: cobrancas, error: erroCobrancas } = await supabaseAdmin
-    .from("pix_charges")
-    .select("id, status, ativado_em, ativacao_resultado")
-    .in(
-      "id",
-      avisos.map((a) => a.cobranca),
-    );
-  if (erroCobrancas) throw erroCobrancas;
-  const porId = new Map((cobrancas ?? []).map((c) => [c.id, c]));
-  for (const aviso of avisos) {
-    const c = porId.get(aviso.cobranca);
-    if (!c) continue;
-    const resolvido =
-      c.status === "refunded" ||
-      (aviso.kind === AVISO_PIX_SEM_PLANO
-        ? !!c.ativado_em
-        : !pedeConferencia(c.ativacao_resultado));
-    if (resolvido) await resolverAvisoDaPlataforma(aviso.kind, aviso.cobranca);
+  const jaAvisadas = new Set(
+    avisos.filter((a) => a.kind === AVISO_PIX_A_CONFERIR).map((a) => a.cobranca),
+  );
+  const manuais = await todasAsPaginas((de, ate) =>
+    supabaseAdmin
+      .from("pix_charges")
+      .select("id, shop_id, ativacao_resultado")
+      .eq("status", "paid")
+      .in("ativacao_resultado", Object.keys(MOTIVOS_DA_CONFERENCIA))
+      .order("id")
+      .range(de, ate),
+  );
+  for (const c of manuais) {
+    if (!jaAvisadas.has(c.id)) await avisarConferenciaDoPix(c, c.ativacao_resultado as string);
+  }
+
+  const abertos = avisos.filter((a) => a.aberto);
+  // em lotes: a lista de ids vai no endereço do pedido
+  for (let i = 0; i < abertos.length; i += 200) {
+    const lote = abertos.slice(i, i + 200);
+    const { data, error } = await supabaseAdmin
+      .from("pix_charges")
+      .select("id, status, ativado_em, ativacao_resultado")
+      .in(
+        "id",
+        lote.map((a) => a.cobranca),
+      );
+    if (error) throw error;
+    const porId = new Map(data.map((c) => [c.id, c]));
+    for (const aviso of lote) {
+      const c = porId.get(aviso.cobranca);
+      if (!c) continue;
+      const resolvido =
+        c.status === "refunded" ||
+        (aviso.kind === AVISO_PIX_SEM_PLANO
+          ? !!c.ativado_em
+          : !pedeConferencia(c.ativacao_resultado));
+      if (resolvido) await resolverAvisoDaPlataforma(aviso.kind, aviso.cobranca);
+    }
+  }
+}
+
+/** Lê tudo, página por página: nenhum limite esconde o resto. */
+async function todasAsPaginas<T>(
+  pagina: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+): Promise<T[]> {
+  const tudo: T[] = [];
+  for (let n = 0; ; n++) {
+    const { data, error } = await pagina(n * 500, n * 500 + 499);
+    if (error || !data) throw new Error("PIX_RECONCILE_QUERY_FAILED");
+    tudo.push(...data);
+    if (data.length < 500) return tudo;
   }
 }
 /** Outra execução está com a trava da loja: é ela que termina, não é falha. */
@@ -1710,20 +1736,20 @@ export async function reconcilePendingPixCharges(): Promise<{
   let retomadaFalhou = false;
   try {
     // Pix pagos cuja ativação do plano falhou: retoma (idempotente por paid_at)
-    const { data: pagosSemPlano, error: erroSemAtivar } = await supabaseAdmin
-      .from("pix_charges")
-      .select("id, shop_id, plan_code, paid_at")
-      .eq("status", "paid")
-      .is("ativado_em", null)
-      .order("paid_at", { ascending: true })
-      .limit(50);
-    if (erroSemAtivar) throw erroSemAtivar;
-    for (const c of (pagosSemPlano ?? []) as Array<{
-      id: string;
-      shop_id: string;
-      plan_code: string;
-      paid_at: string | null;
-    }>) {
+    const pagosSemPlano = await todasAsPaginas((de, ate) =>
+      supabaseAdmin
+        .from("pix_charges")
+        .select("id, shop_id, plan_code, paid_at")
+        .eq("status", "paid")
+        .is("ativado_em", null)
+        .order("id")
+        .range(de, ate),
+    );
+    // ordem sorteada: quando não couber tudo no tempo, nenhum Pix fica sempre para o fim
+    const fila = pagosSemPlano
+      .map((c) => ({ c, ordem: Math.random() }))
+      .sort((a, b) => a.ordem - b.ordem);
+    for (const { c } of fila) {
       if (Date.now() > limite) break;
       try {
         await ativarPixPago(c);
