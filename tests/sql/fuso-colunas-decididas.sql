@@ -79,6 +79,7 @@ INSERT INTO decisoes VALUES
   ('public', 'brizu_bloqueios_semanais', '{encerrada_em}', 'nao', 'registro: o instante em que algo aconteceu'),
   ('public', 'brizu_checkout_intencoes', '{criando_ate}', 'nao', 'fila, reserva e rotina do servidor: instante de máquina'),
   ('public', 'brizu_checkout_meio', '{ate}', 'nao', 'fila, reserva e rotina do servidor: instante de máquina'),
+  ('public', 'brizu_dominios', '{conferido_em,tentado_em,verificado_em}', 'nao', 'registro: o instante em que algo aconteceu'),
   ('public', 'brizu_devolucoes_do_plano', '{periodo_fim,periodo_inicio,plano_em}', 'nao', 'instante dado por fora (Google, provedor de pagamento ou de mensagem)'),
   ('public', 'brizu_lembretes_cobranca', '{entregue_em,vencimento}', 'nao', 'instante dado por fora (Google, provedor de pagamento ou de mensagem)'),
   ('public', 'calendar_busy_blocks', '{end_time,start_time}', 'nao', 'instante dado por fora (Google, provedor de pagamento ou de mensagem)'),
