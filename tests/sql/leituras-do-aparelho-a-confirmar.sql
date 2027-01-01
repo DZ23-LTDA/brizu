@@ -124,6 +124,10 @@ BEGIN
     PERFORM pg_temp.quer('com e-mail: ' || r.nome, pg_temp.como(v_mail, NULL, r.sql), '1');
   END LOOP;
 
+  -- ── cupom no horário (20261124003626): o aparelho a confirmar não mexe no horário dela; ela chega à busca do cupom
+  PERFORM pg_temp.quer('ATAQUE: cupom', pg_temp.como(v_wa, s_dele::text, format('SELECT reason FROM public.brizu_resgatar_cupom_no_agendamento(%L, %L)', v_hora, 'NAO-EXISTE')), 'ERRO forbidden');
+  PERFORM pg_temp.quer('ela: cupom', pg_temp.como(v_wa, s_dela::text, format('SELECT reason FROM public.brizu_resgatar_cupom_no_agendamento(%L, %L)', v_hora, 'NAO-EXISTE')), '%\_%');
+
   -- ── função nova de cliente sem o corte da sessão dá erro aqui. As três de fora: as duas posses, que não devolvem nada, e o gatilho da ficha
   SELECT string_agg(p.proname, ', ' ORDER BY p.proname) INTO v_x FROM pg_proc p
    WHERE p.pronamespace = 'public'::regnamespace AND p.prosrc ~* '(agendado_por|auth_user_id)\s*=\s*\(?\s*(select\s+)?auth\.uid|auth\.uid\(\)\s*\)?\s*(=|in)\s*\(?[a-z_.]*(agendado_por|auth_user_id)'
