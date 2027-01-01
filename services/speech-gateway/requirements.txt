@@ -2,3 +2,34 @@ fastapi==0.116.1
 faster-whisper==1.2.1
 piper-tts==1.7.0
 uvicorn==0.35.0
+
+# Dependências indiretas, travadas na lista exata de uma imagem aprovada no CI: o av 19
+# mudou uma chamada que o faster-whisper usa e a transcrição passou a falhar. Para
+# atualizar, trocar aqui e passar pelo smoke da imagem (job modelos-sofia).
+annotated-types==0.9.0
+anyio==4.17.0
+av==18.1.1
+click==8.5.1
+ctranslate2==4.9.5
+filelock==4.7.0
+flatbuffers==26.12.11
+fsspec==2026.9.0
+h11==0.16.0
+hf-xet==1.8.2
+httpcore2==2.18.4
+httpx2==2.18.4
+huggingface-hub==2.9.0
+idna==3.22
+numpy==2.4.6
+onnxruntime==1.32.0
+pathvalidate==3.3.1
+protobuf==7.37.1
+pydantic==2.14.4
+pydantic-core==2.50.5
+pyyaml==6.0.5
+starlette==0.47.3
+tokenizers==0.23.3
+tqdm==4.70.2
+truststore==0.10.5
+typing-extensions==4.16.0
+typing-inspection==0.4.5
