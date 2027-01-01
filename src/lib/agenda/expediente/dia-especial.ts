@@ -1,0 +1,68 @@
+/**
+ * Horário especial de uma data, do lado da tela: o que as RPCs de 20261124003701 devolvem e o que a
+ * equipe lê em cada caso.
+ */
+
+/** Linha de `brizu_dias_especiais`. Data removida volta só com a versão (`abre` nulo). */
+export type DiaEspecialDaEquipe = {
+  dia: string;
+  versao: number;
+  abre: string | null;
+  fecha: string | null;
+  pausa_inicio: string | null;
+  pausa_fim: string | null;
+  motivo: string | null;
+};
+
+type CodigoSemLista =
+  | "SEM_PERMISSAO"
+  | "SOMENTE_LEITURA"
+  | "DIA_PASSADO"
+  | "HORARIO"
+  | "MUDOU"
+  | "DIA_FECHADO";
+
+/** Resposta de `brizu_salvar_dia_especial`. */
+export type RespostaDoDiaEspecial =
+  | { ok: true; versao: number }
+  | { ok: false; code: CodigoSemLista }
+  | {
+      ok: false;
+      code: "FICAM_DE_FORA";
+      conferencia: string;
+      total: number;
+      atendimentos: Array<{
+        id: string;
+        starts_at: string;
+        cliente: string | null;
+        servico: string | null;
+        profissional: string | null;
+      }>;
+    };
+
+export const MENSAGEM_DO_DIA_ESPECIAL: Record<CodigoSemLista, string> = {
+  SEM_PERMISSAO: "Só a gestão muda o horário de uma data.",
+  SOMENTE_LEITURA: "A conta está em modo de leitura: nada foi alterado.",
+  DIA_PASSADO: "Essa data já passou.",
+  HORARIO:
+    "Confira os horários: abertura, fechamento e, se houver intervalo, o início e o fim dele.",
+  MUDOU: "Este horário mudou em outra tela. Veja o atual e refaça a mudança.",
+  DIA_FECHADO: "Este dia está marcado como fechado. Reabrir já com este horário?",
+};
+
+export function avisoDeQuemFicaDeFora(total: number): string {
+  return total === 1
+    ? "1 atendimento fica fora do novo horário. Nenhum será cancelado."
+    : `${total} atendimentos ficam fora do novo horário. Nenhum será cancelado.`;
+}
+
+/** "quinta-feira, 24/12/2026"; a data é do calendário do estabelecimento, sem fuso. */
+export function dataPorExtenso(dia: string): string {
+  return new Intl.DateTimeFormat("pt-BR", {
+    weekday: "long",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${dia}T12:00:00Z`));
+}

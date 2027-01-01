@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   componente: null as null | (() => ReactNode),
   falharAgendamentos: false,
   falharProfissionais: false,
+  falharDatasEspeciais: false,
   consultas: [] as Array<{ gte?: string; lte?: string }>,
   mes: null as string | null,
   qtdMes: -1,
@@ -200,7 +201,12 @@ vi.mock("@/integrations/supabase/client", () => ({
         Promise.resolve(resposta()).then(ok, erro);
       return q;
     },
-    rpc: () => Promise.resolve({ data: [], error: null }),
+    rpc: () =>
+      Promise.resolve(
+        mocks.falharDatasEspeciais
+          ? { data: null, error: { message: "falhou" } }
+          : { data: [], error: null },
+      ),
   },
 }));
 
@@ -209,6 +215,7 @@ await import("@/routes/_authenticated/admin/agenda");
 beforeEach(() => {
   mocks.falharAgendamentos = false;
   mocks.falharProfissionais = false;
+  mocks.falharDatasEspeciais = false;
   mocks.consultas = [];
   mocks.mes = null;
   mocks.qtdMes = -1;
@@ -261,6 +268,16 @@ describe("Agenda: leitura que falha", () => {
     await waitFor(() =>
       expect(screen.queryByText("Não foi possível carregar os profissionais.")).toBeNull(),
     );
+  });
+});
+
+describe("Agenda: datas com horário diferente", () => {
+  it("sem a leitura, avisa que a grade usa o horário da semana", async () => {
+    mocks.falharDatasEspeciais = true;
+    renderizar();
+    const aviso = await screen.findByText(/não foi possível carregar as datas com horário/i);
+    expect(aviso.closest("[role=alert]")).toBeTruthy();
+    expect(screen.getByText("grade com 0 agendamentos")).toBeTruthy();
   });
 });
 

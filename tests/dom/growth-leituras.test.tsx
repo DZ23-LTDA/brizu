@@ -10,6 +10,8 @@ const mundo = vi.hoisted(() => ({
   atendimentos: vi.fn(),
   notas: vi.fn(),
   eventos: vi.fn(),
+  datasEspeciais: vi.fn(),
+  fechamentos: [] as Array<{ starts_at: string; ends_at: string }>,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -27,11 +29,29 @@ vi.mock("@/lib/loja/leituras-do-crescimento", () => ({
   contarEventos: (...a: unknown[]) => mundo.eventos(...a),
 }));
 vi.mock("@/integrations/supabase/client", () => {
-  const q: Record<string, unknown> = {};
-  q.select = () => q;
-  q.eq = () => q;
-  q.then = (ok: (r: unknown) => unknown) => ok({ data: [], error: null });
-  return { supabase: { from: () => q } };
+  // a semana inteira fechada: só as datas com horário próprio dão capacidade
+  const semana = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+    weekday,
+    opens_at: null,
+    closes_at: null,
+    closed: true,
+  }));
+  const from = (tabela: string) => {
+    const q: Record<string, unknown> = {};
+    for (const m of ["select", "eq", "is", "gte"]) q[m] = () => q;
+    q.then = (ok: (r: unknown) => unknown) =>
+      ok({
+        data:
+          tabela === "business_hours"
+            ? semana
+            : tabela === "barber_schedule_blocks"
+              ? mundo.fechamentos
+              : [],
+        error: null,
+      });
+    return q;
+  };
+  return { supabase: { from, rpc: () => mundo.datasEspeciais() } };
 });
 
 await import("@/routes/_authenticated/admin/growth");
@@ -53,6 +73,8 @@ beforeEach(() => {
   mundo.atendimentos.mockReset().mockResolvedValue([atendimento(1), atendimento(2)]);
   mundo.notas.mockReset().mockResolvedValue([{ rating: 5 }]);
   mundo.eventos.mockReset().mockResolvedValue(0);
+  mundo.datasEspeciais.mockReset().mockResolvedValue({ data: [], error: null });
+  mundo.fechamentos = [];
 });
 afterEach(cleanup);
 
@@ -86,5 +108,57 @@ describe("Consultor de crescimento: leitura incompleta", () => {
     render(<Crescimento />);
     await waitFor(() => expect(screen.getByRole("alert")).toBeTruthy());
     expect(screen.queryByRole("heading", { name: /consultor de crescimento/i })).toBeNull();
+  });
+});
+
+describe("Consultor de crescimento: ocupação nas datas com horário próprio", () => {
+  const umaHora = () => {
+    const inicio = new Date();
+    return {
+      ...atendimento(1),
+      starts_at: inicio.toISOString(),
+      ends_at: new Date(inicio.getTime() + 60 * 60_000).toISOString(),
+    };
+  };
+  const hojeNaLoja = () =>
+    new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
+
+  it("a data aberta por uma hora, com uma hora atendida, está cheia", async () => {
+    mundo.atendimentos.mockResolvedValue([umaHora()]);
+    mundo.datasEspeciais.mockResolvedValue({
+      data: [
+        { dia: hojeNaLoja(), abre: "09:00", fecha: "10:00", pausa_inicio: null, pausa_fim: null },
+        { dia: "2020-01-01", abre: null },
+      ],
+      error: null,
+    });
+    render(<Crescimento />);
+    expect((await screen.findByText("Ocupação")).parentElement?.textContent).toContain("100%");
+  });
+
+  it("dia fechado o dia todo sai da conta, mesmo tendo atendimento: nem divide por zero nem passa de 100%", async () => {
+    mundo.atendimentos.mockResolvedValue([umaHora()]);
+    mundo.datasEspeciais.mockResolvedValue({
+      data: [
+        { dia: hojeNaLoja(), abre: "09:00", fecha: "10:00", pausa_inicio: null, pausa_fim: null },
+      ],
+      error: null,
+    });
+    mundo.fechamentos = [
+      {
+        starts_at: new Date(Date.now() - 48 * 3_600_000).toISOString(),
+        ends_at: new Date(Date.now() + 48 * 3_600_000).toISOString(),
+      },
+    ];
+    render(<Crescimento />);
+    expect((await screen.findByText("Ocupação")).parentElement?.textContent).toContain("0%");
+    expect(screen.queryByText(/NaN|Infinity/)).toBeNull();
+    expect((await screen.findByText("Ocupação")).parentElement?.textContent).not.toContain("100%");
+  });
+
+  it("falha ao ler as datas derruba os números, como as outras leituras", async () => {
+    mundo.datasEspeciais.mockResolvedValue({ data: null, error: { message: "falhou" } });
+    render(<Crescimento />);
+    expect(await screen.findByRole("alert")).toBeTruthy();
   });
 });

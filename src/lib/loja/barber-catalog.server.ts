@@ -35,7 +35,13 @@ const filtersSchema = z.object({
   pageSize: z.number().int().min(1).max(48).default(24),
 });
 
+/** Datas dos próximos 30 dias com horário diferente do da semana (sem motivo). */
+export type DiaEspecialPublico = { dia: string; abre: string; fecha: string };
+
 export type BarberCatalogProfile = {
+  dias_especiais?: DiaEspecialPublico[];
+  /** a leitura das datas falhou: a página avisa em vez de parecer que não há nenhuma */
+  dias_especiais_incertos?: true;
   profile_id: string;
   pre_registration_id: string | null;
   shop_id: string | null;
@@ -224,11 +230,23 @@ export const getBarberCatalogProfile = createServerFn({ method: "GET" })
     if (error) throw new Error("catalog_profile_failed");
     const row = perfilUnico(rows);
     if (!row) return null;
-    const [[perfil], phone] = await Promise.all([
+    const [[perfil], phone, especiais] = await Promise.all([
       signCatalogImages([row as unknown as BarberCatalogProfile]),
       row.shop_id ? telefoneDaVitrine(row.shop_id) : null,
+      row.shop_id ? supabase.rpc("brizu_dias_especiais_publicos", { _shop_id: row.shop_id }) : null,
     ]);
-    return perfil ? { ...perfil, phone } : null;
+    if (!perfil) return null;
+    // Sem esta leitura a página segue com o horário da semana e avisa: quem decide é a agenda.
+    if (especiais?.error) {
+      console.warn("[vitrine] dias especiais indisponíveis", { codigo: especiais.error.code });
+    }
+    const dias = (especiais?.data ?? []) as unknown as DiaEspecialPublico[];
+    return {
+      ...perfil,
+      phone,
+      ...(dias.length ? { dias_especiais: dias } : {}),
+      ...(especiais?.error ? { dias_especiais_incertos: true as const } : {}),
+    };
   });
 
 type IdentidadeDaLojaPublicada = { slug: string; nome: string; podeAgendar: boolean };

@@ -1,5 +1,6 @@
 import { addDays, format } from "date-fns";
 import { hojeNoFuso } from "@/lib/comum/datetime";
+import { lojaNaoAbre } from "@/lib/comum/data-do-rascunho";
 import { DIAS_NA_ETAPA_DE_DATA } from "@/lib/link-de-agendamento";
 
 /**
@@ -100,14 +101,16 @@ export function pedidosAdiantados(entrada: {
   professionals: readonly { id: string }[];
   fuso: string;
   diasFechados: readonly number[];
+  datasAbertas?: readonly string[];
   agora?: Date;
 }): PedidoDeHorarios[] {
-  const { tela, service, professional, professionals, fuso, diasFechados, agora } = entrada;
+  const { tela, service, professional, professionals, fuso, diasFechados, datasAbertas, agora } =
+    entrada;
   const quem = tela === "data" && professional ? [professional] : professionals;
   if (quem.length === 0) return [];
   const quantosDias = tela === "profissional" ? 1 : DIAS_ADIANTADOS;
   // o primeiro dia sempre (até o limite de pedidos); o seguinte só se couber
-  const dias = primeirosDiasAbertos(fuso, diasFechados, quantosDias, agora).filter(
+  const dias = primeirosDiasAbertos(fuso, diasFechados, quantosDias, agora, datasAbertas).filter(
     (_, i) => (i + 1) * quem.length <= MAXIMO_DE_PEDIDOS_ADIANTADOS,
   );
   return dias.flatMap((dateISO) =>
@@ -127,10 +130,11 @@ export function primeirosDiasAbertos(
   diasFechados: readonly number[],
   quantos: number,
   agora: Date = new Date(),
+  datasAbertas: readonly string[] = [],
 ): string[] {
   const hoje = format(hojeNoFuso(fuso, agora), "yyyy-MM-dd");
   return diasOferecidos(hoje)
-    .filter((d) => !diasFechados.includes(d.getDay()))
+    .filter((d) => !lojaNaoAbre(d, diasFechados, datasAbertas))
     .slice(0, quantos)
     .map((d) => format(d, "yyyy-MM-dd"));
 }

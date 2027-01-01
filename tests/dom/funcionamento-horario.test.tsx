@@ -26,6 +26,9 @@ vi.mock("@/hooks/use-active-shop", () => ({
 vi.mock("sonner", () => ({ toast: { error: mocks.toastErro, success: mocks.toastOk } }));
 vi.mock("@/components/admin/copiar-horario", () => ({ CopiarHorario: () => null }));
 vi.mock("@/components/admin/feriados-da-loja", () => ({ FeriadosDaLoja: () => null }));
+// o horário especial tem a prova própria (dias-especiais.test.tsx)
+vi.mock("@/components/admin/dias-especiais", () => ({ DiasEspeciais: () => null }));
+vi.mock("@/hooks/use-contexts", () => ({ useUserContexts: () => ({ contexts: [] }) }));
 vi.mock("@/components/admin/feriados-regionais-da-loja", () => ({
   FeriadosRegionaisDaLoja: () => null,
 }));

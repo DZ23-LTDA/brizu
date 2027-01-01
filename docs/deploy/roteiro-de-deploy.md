@@ -6458,3 +6458,13 @@ chegar, `brizu_horarios_dos_profissionais` e `brizu_salvar_horario_do_profission
   nome qualquer função que ainda pergunte pelo expediente sem dizer o profissional.
 - **Voltar atrás:** volte o app e rode `docs/deploy/rollback/20261124003700-desfaz-horario-do-profissional.sql`. Os horários
   próprios se perdem (o arquivo diz como guardar); nenhum atendimento muda.
+
+### 1.701 Horário especial de uma data (migração 003701, R62 B3)
+
+Véspera, feriado ou plantão: "24/12 das 9h às 14h" vale na página, no link, na Sofia e no banco. Pode abrir um dia fechado
+na semana; dia marcado como fechado continua vencendo. Sem nada cadastrado, nada muda.
+
+- **Ordem:** depois da 003700, e ANTES do app: sem a tabela, o motor responde erro no lugar dos horários.
+- **Depois:** regere a ACL do corte (Etapa 4). O passo 701 do `pos-voo-migracoes.sql` tem de terminar em `ok`.
+- **Voltar atrás:** volte o app e rode `docs/deploy/rollback/20261124003701-desfaz-horario-especial.sql`. Os horários
+  especiais se perdem (o arquivo diz como guardar); nenhum atendimento muda.

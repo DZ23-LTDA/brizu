@@ -8,7 +8,7 @@ import { numeroBloqueado } from "@/lib/atendimento/numero-bloqueado.server";
 import { FILTRO_LIBERA_HORARIO } from "@/lib/estados-agendamento";
 import { formatDateLocal, formatDateTimeLocal, formatTimeLocal } from "@/lib/comum/datetime";
 import { avisoDoFuso } from "@/lib/loja/fuso-da-loja";
-import { diaDaSemana, diaNaLoja, hojeNaLoja } from "@/lib/shop-clock";
+import { diaDaSemana, diaNaLoja, hojeNaLoja, instanteNaLoja } from "@/lib/shop-clock";
 import { logger } from "@/lib/infra/logger";
 import { MARCA } from "@/lib/infra/marca";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
@@ -101,6 +101,7 @@ import {
 } from "./sofia-foto-recebida";
 import { textoBaseDaSofia } from "./sofia-texto-base";
 import { textoDoExpediente } from "@/lib/agenda/expediente/texto-do-expediente";
+import { especiaisDoBanco, type LinhaEspecialDoBanco } from "@/lib/agenda/motor/tempo-da-loja";
 import {
   MENSAGEM_ENCAMINHADO_PARA_EQUIPE,
   MENSAGEM_TENTE_DE_NOVO,
@@ -463,8 +464,9 @@ export async function sofiaBarberReply(
   // 4. Catálogo + agenda
   const now = new Date();
   const horizon = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const ontem = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-  const [svcsR, prosR, hoursR, apptsR, blocksR] = await Promise.all([
+  const [svcsR, prosR, hoursR, apptsR, blocksR, especiaisR] = await Promise.all([
     supabaseAdmin
       .from("services")
       .select(
@@ -496,9 +498,19 @@ export async function sofiaBarberReply(
       .eq("shop_id", shopId)
       .gte("ends_at", now.toISOString())
       .lte("starts_at", horizon.toISOString()),
+    // as datas com horário especial dos próximos dias (sem o motivo, que é só da equipe)
+    supabaseAdmin
+      .from("brizu_horarios_especiais")
+      .select("dia, abre, fecha, pausa_inicio, pausa_fim")
+      .eq("shop_id", shopId)
+      .gte("dia", ontem)
+      .lte("dia", horizon.toISOString().slice(0, 10))
+      .order("dia"),
   ]);
   // sem os serviços e os valores próprios a Sofia informaria o preço errado: a fila tenta de novo
   if (svcsR.error) throw new Error(`servicos_da_loja: ${svcsR.error.message}`);
+  // sem os dias especiais a Sofia informaria o horário da semana numa data que muda
+  if (especiaisR.error) throw new Error(`dias_especiais: ${especiaisR.error.message}`);
 
   const svcs = (svcsR.data ?? []).map(({ professional_services: _, ...sv }) => sv);
   const pros = (prosR.data ?? []) as Array<{ id: string; name: string; specialty: string | null }>;
@@ -563,12 +575,35 @@ export async function sofiaBarberReply(
     ? pros.map((p) => `- ${p.id} · ${p.name}${p.specialty ? ` (${p.specialty})` : ""}`).join("\n")
     : "(nenhum profissional cadastrado)";
 
-  const hoursText = hours.length
+  // dia fechado vence o horário especial, como na página (brizu_dias_especiais_publicos)
+  const fechouODia = (dia: string) =>
+    blocks.some(
+      (b) =>
+        !b.professional_id &&
+        new Date(b.starts_at) <= instanteNaLoja(dia, "00:00", fuso) &&
+        new Date(b.ends_at) >= instanteNaLoja(dia, "23:59", fuso),
+    );
+  const especiais = especiaisDoBanco((especiaisR.data ?? []) as LinhaEspecialDoBanco[])
+    .filter((e) => !fechouODia(e.dia))
+    .map((e) =>
+      textoDoExpediente(
+        {
+          ...e,
+          break_start: e.break_start ?? null,
+          break_end: e.break_end ?? null,
+          closed: false,
+        },
+        `Só em ${e.dia.slice(8, 10)}/${e.dia.slice(5, 7)}`,
+      ),
+    );
+  const semana = hours.length
     ? hours
         .sort((a, b) => a.weekday - b.weekday)
         .map((h) => textoDoExpediente(h, WEEKDAYS_PT[h.weekday] ?? ""))
         .join("\n")
     : "(não cadastrado)";
+  // o horário de uma data vale no lugar do dia da semana
+  const hoursText = especiais.length ? `${semana}\n${especiais.join("\n")}` : semana;
 
   const proName = (id: string | null) => pros.find((p) => p.id === id)?.name ?? "(qualquer)";
   const agendaItems = [

@@ -1,4 +1,5 @@
 import { hojeNoFuso } from "@/lib/comum/datetime";
+import { format } from "date-fns";
 
 /**
  * Data salva no rascunho do agendamento ("AAAA-MM-DD") convertida para Date
@@ -95,11 +96,24 @@ export function rascunhoProntoParaConfirmar(
   draft: { date?: unknown; time?: unknown; duration?: unknown },
   diasFechados: readonly number[],
   fusoDaLoja: string | null | undefined,
+  datasAbertas: readonly string[] = [],
 ): boolean {
   if (!fusoDaLoja || !instanteDoRascunho(draft.time) || !duracaoDoRascunho(draft.duration)) {
     return false;
   }
-  return !rascunhoComDataRuim(draft, diasFechados, fusoDaLoja);
+  return !rascunhoComDataRuim(draft, diasFechados, fusoDaLoja, datasAbertas);
+}
+
+/**
+ * A loja não abre nesse dia do calendário? Dia da semana fechado, salvo a data com horário especial
+ * (domingo de véspera, plantão). `data` é meia-noite local do aparelho, como a das telas.
+ */
+export function lojaNaoAbre(
+  data: Date,
+  diasFechados: readonly number[],
+  datasAbertas: readonly string[] = [],
+): boolean {
+  return diasFechados.includes(data.getDay()) && !datasAbertas.includes(format(data, "yyyy-MM-dd"));
 }
 
 /**
@@ -112,16 +126,17 @@ export function rascunhoComDataRuim(
   draft: { date?: unknown; time?: unknown },
   diasFechados: readonly number[],
   fusoDaLoja: string | null,
+  datasAbertas: readonly string[] = [],
 ): boolean {
   // Com o fuso da loja e um horário válido, o dia que vale é o do instante
   // (dataEfetivaDoRascunho), inclusive para conferir se a loja abre nele.
   if (fusoDaLoja && instanteDoRascunho(draft.time)) {
     const data = dataEfetivaDoRascunho(draft, fusoDaLoja);
-    return data === null || diasFechados.includes(data.getDay());
+    return data === null || lojaNaoAbre(data, diasFechados, datasAbertas);
   }
   // Ausente = sem data (nada a recusar). Qualquer outro valor, inclusive 0,
   // false, objeto ou array, precisa ser uma data real.
   if (draft.date === null || draft.date === undefined) return false;
   const data = dataDoRascunho(draft.date);
-  return data === null || diasFechados.includes(data.getDay());
+  return data === null || lojaNaoAbre(data, diasFechados, datasAbertas);
 }

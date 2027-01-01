@@ -1,3 +1,4 @@
+import { lojaNaoAbre } from "@/lib/comum/data-do-rascunho";
 import type { Slot } from "@/lib/slots";
 
 /**
@@ -42,8 +43,12 @@ export function decidirPedidoDeConfirmacao(estado: {
  * a lista de dias fechados chega DEPOIS da restauração do rascunho: aí a data
  * e o horário saem e a etapa volta à 3 (data e horário).
  */
-export function dataEmDiaFechado(data: Date | null, diasFechados: readonly number[]): boolean {
-  return !!data && diasFechados.includes(data.getDay());
+export function dataEmDiaFechado(
+  data: Date | null,
+  diasFechados: readonly number[],
+  datasAbertas: readonly string[] = [],
+): boolean {
+  return !!data && lojaNaoAbre(data, diasFechados, datasAbertas);
 }
 
 /** A etapa depois de descartar a data: nunca adiante da 3 (data e horário). */

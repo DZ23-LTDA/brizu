@@ -179,12 +179,13 @@ describe("fuso da loja no agendamento (TEC-15)", () => {
     // os dois caminhos de login (logada ao chegar e acabou de entrar) passam pela
     // mesma função, com o fuso da loja; o gancho de sessão chama-a nos dois
     expect(
-      pagina.match(/rascunhoProntoParaConfirmar\(draft, diasFechados, fusoDaLoja\)/g)?.length,
+      pagina.match(/rascunhoProntoParaConfirmar\(draft, diasFechados, fusoDaLoja, datasAbertas\)/g)
+        ?.length,
     ).toBe(1);
     // o login só PEDE a confirmação; quem decide é o efeito com o estado atual de
     // horário, profissional e serviço (a etapa 6 só se desenha com eles)
     expect(pagina).toMatch(
-      /rascunhoProntoParaConfirmar\(draft, diasFechados, fusoDaLoja\)\s*\)\s*\{\s*setPedeConfirmacao\(true\);/,
+      /rascunhoProntoParaConfirmar\(draft, diasFechados, fusoDaLoja, datasAbertas\)\s*\)\s*\{\s*setPedeConfirmacao\(true\);/,
     );
     expect(pagina).toMatch(/useSessaoDoAgendar\(promoverRascunho\)/);
     const gancho = readFileSync("src/components/booking-wizard/sessao-do-agendar.ts", "utf8");
@@ -206,7 +207,7 @@ describe("fuso da loja no agendamento (TEC-15)", () => {
     expect(pagina).not.toMatch(/new Date\(draft\.time\)/);
     // a restauração só promove a etapa 6 com o horário montado e a mesma regra do login
     expect(pagina).toMatch(
-      /slotDoRascunho &&\s*draftProfessional &&\s*rascunhoProntoParaConfirmar\(draft, diasFechadosRef\.current, fusoDoRascunho\)/,
+      /slotDoRascunho &&\s*draftProfessional &&\s*rascunhoProntoParaConfirmar\(\s*draft,\s*diasFechadosRef\.current,\s*fusoDoRascunho,\s*datasAbertasRef\.current,?\s*\)/,
     );
   });
 

@@ -55,7 +55,7 @@ export const CACHE_MS = 60 * 1000;
  * Falha de leitura, cancelamento e tempo esgotado NÃO são guardados. */
 export const CACHE_NEGATIVO_MS = 30 * 1000;
 const CACHE_MAX = 500;
-const cache = new Map<string, { ate: number; dias: number[] }>();
+const cache = new Map<string, { ate: number; dias: number[]; abertas?: string[] }>();
 /** Pedidos simultâneos para a mesma loja esperam a mesma consulta. */
 const emAndamento = new Map<string, Promise<EstadoDiasFechados>>();
 /** Geração da consulta vigente por loja: só ela pode gravar no cache. Uma
@@ -80,10 +80,13 @@ let vivas = 0;
 const VIVAS_MAX = 200;
 const VIVA_APOS_ABORT_MS = 120_000;
 
-function guardar(slug: string, dias: number[], validadeMs: number): number[] {
+/** `abertas` só existe quando há alguma data: resposta sem ela é a de sempre. */
+const comAbertas = (dias: number[], abertas: string[] | undefined) =>
+  abertas?.length ? { dias, abertas } : { dias };
+
+function guardar(slug: string, dias: number[], validadeMs: number, abertas?: string[]): void {
   if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
-  cache.set(slug, { ate: Date.now() + validadeMs, dias });
-  return dias;
+  cache.set(slug, { ate: Date.now() + validadeMs, ...comAbertas(dias, abertas) });
 }
 
 /** Só para testes. */
@@ -97,11 +100,11 @@ export function _limparCacheDiasFechados(): void {
 
 /** Resultado de uma consulta: dias e por quanto tempo valem; null = não guardar
  * (limite por IP estourado, falha de leitura ou consulta cancelada). */
-export type ResultadoConsulta = { dias: number[]; validadeMs: number } | null;
+export type ResultadoConsulta = { dias: number[]; abertas?: string[]; validadeMs: number } | null;
 export type ConsultaDiasFechados = (slug: string, sinal: AbortSignal) => Promise<ResultadoConsulta>;
 
 /** `incerto`: não foi possível confirmar (erro, tempo, limite); `dias` vem vazio. */
-type EstadoDiasFechados = { dias: number[]; incerto: boolean };
+type EstadoDiasFechados = { dias: number[]; abertas?: string[]; incerto: boolean };
 const incerto = (): EstadoDiasFechados => ({ dias: [], incerto: true });
 
 /**
@@ -115,7 +118,9 @@ export async function resolverDiasFechadosComEstado(
   maxMs: number = CONSULTA_MAX_MS,
 ): Promise<EstadoDiasFechados> {
   const noCache = cache.get(slug);
-  if (noCache && Date.now() < noCache.ate) return { dias: noCache.dias, incerto: false };
+  if (noCache && Date.now() < noCache.ate) {
+    return { ...comAbertas(noCache.dias, noCache.abertas), incerto: false };
+  }
   const andamento = emAndamento.get(slug);
   if (andamento) return andamento;
 
@@ -157,8 +162,8 @@ export async function resolverDiasFechadosComEstado(
       (r): EstadoDiasFechados => {
         // null: limite por IP, falha de leitura ou cancelada. Incerto, não guarda.
         if (!r) return incerto();
-        if (vigente()) guardar(slug, r.dias, r.validadeMs);
-        return { dias: r.dias, incerto: false };
+        if (vigente()) guardar(slug, r.dias, r.validadeMs, r.abertas);
+        return { ...comAbertas(r.dias, r.abertas), incerto: false };
       },
       // Falha (banco, rede, import): INCERTO e NÃO guarda: não dá para afirmar
       // que os dias estão abertos. A carga continua contida pela deduplicação,

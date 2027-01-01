@@ -63,6 +63,7 @@ function montar(
   fuso = "America/Sao_Paulo",
   /** a leitura das jornadas falha (a tabela não está no simulador) */
   semJornadas = false,
+  tabelas: Record<string, Array<Record<string, unknown>>> = {},
 ) {
   estado.sb = makeSupabaseMock(
     {
@@ -110,6 +111,7 @@ function montar(
         { id: "bruno", shop_id: "loja-1", name: "Bruno", active: true },
       ],
       professional_services: vinculos.map((v) => ({ shop_id: "loja-1", ...v })),
+      brizu_horarios_especiais: [],
       ...(semJornadas ? {} : { professional_regular_schedule: [] }),
       business_hours: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
         shop_id: "loja-1",
@@ -125,6 +127,7 @@ function montar(
       calendar_busy_blocks: [],
       sofia_audit_log: [],
       whatsapp_message_logs: [],
+      ...tabelas,
     },
     {
       rpc: {
@@ -209,6 +212,45 @@ describe("Sofia: a agenda não foi lida", () => {
       starts_at: `${DIA}T09:00:00-03:00`,
     });
     expect(r).toMatchObject({ ok: false, error: "agenda_nao_lida" });
+  });
+});
+
+describe("Sofia: o horário especial de uma data", () => {
+  const texto = async (bloqueio: Record<string, unknown>) => {
+    montar([{ professional_id: "ana", service_id: "corte" }], "America/Sao_Paulo", false, {
+      brizu_horarios_especiais: [
+        {
+          shop_id: "loja-1",
+          dia: DIA,
+          abre: "10:00",
+          fecha: "14:00",
+          pausa_inicio: null,
+          pausa_fim: null,
+        },
+      ],
+      barber_schedule_blocks: [
+        {
+          shop_id: "loja-1",
+          professional_id: null,
+          starts_at: `${DIA}T00:00:00-03:00`,
+          ends_at: `${DIA}T23:59:00-03:00`,
+          ...bloqueio,
+        },
+      ],
+    });
+    await sofiaBarberReply("loja-1", "conv-1");
+    return (estado.pedidos[0]! as unknown as { system: string }).system;
+  };
+  const SO_EM = `Só em ${DIA.slice(8)}/${DIA.slice(5, 7)}`;
+
+  it("é dito ao cliente, mesmo com parte do dia bloqueada ou alguém de folga", async () => {
+    expect(await texto({ ends_at: `${DIA}T11:00:00-03:00` })).toContain(SO_EM);
+    estado.pedidos.length = 0;
+    expect(await texto({ professional_id: "ana" })).toContain(SO_EM);
+  });
+
+  it("não é dito quando a data foi fechada depois", async () => {
+    expect(await texto({})).not.toContain(SO_EM);
   });
 });
 

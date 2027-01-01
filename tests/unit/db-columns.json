@@ -610,6 +610,15 @@
 "valor_antes_cents",
 "valor_depois_cents"
 ],
+"brizu_horarios_especiais": [
+"abre",
+"dia",
+"fecha",
+"motivo",
+"pausa_fim",
+"pausa_inicio",
+"shop_id"
+],
 "brizu_marcos": [
 "em",
 "nome"

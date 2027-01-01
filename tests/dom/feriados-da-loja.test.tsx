@@ -198,3 +198,15 @@ describe("FeriadosDaLoja", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 });
+
+describe("FeriadosDaLoja: horário especial", () => {
+  it("o atalho leva a data, também no feriado fechado", async () => {
+    mocks.listar.mockResolvedValue(resposta(true));
+    const tocar = vi.fn();
+    render(<FeriadosDaLoja shopId={SHOP} anoInicial={2026} onHorarioEspecial={tocar} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Horário especial em Véspera/ }));
+    expect(tocar).toHaveBeenCalledWith("2026-12-24");
+    fireEvent.click(screen.getByRole("button", { name: /Horário especial em Natal/ }));
+    expect(tocar).toHaveBeenLastCalledWith("2026-12-25");
+  });
+});

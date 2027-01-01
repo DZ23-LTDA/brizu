@@ -121,7 +121,14 @@ describe("R21: ligação na rota", () => {
   });
 
   it("os dias fechados novos rebaixam a etapa pela mesma regra", () => {
-    expect(pagina).toMatch(/if \(!dataEmDiaFechado\(date, diasFechados\)\) return;/);
+    expect(pagina).toMatch(/if \(!dataEmDiaFechado\(date, diasFechados, datasAbertas\)\) return;/);
     expect(pagina).toMatch(/setStep\(\(atual\) => etapaSemData\(atual\)\);/);
+  });
+});
+
+describe("domingo aberto por horário especial", () => {
+  it("só a data com horário especial deixa de contar como fechada", () => {
+    expect(dataEmDiaFechado(new Date(2026, 11, 27), [0], ["2026-12-27"])).toBe(false);
+    expect(dataEmDiaFechado(new Date(2027, 0, 3), [0], ["2026-12-27"])).toBe(true);
   });
 });

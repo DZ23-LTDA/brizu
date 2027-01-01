@@ -6,15 +6,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 
 type Resposta = { data: unknown; error: { code: string } | null };
-const respostas: { loja: Resposta; expediente: Resposta } = {
+const respostas: { loja: Resposta; expediente: Resposta; especiais: Resposta } = {
   loja: { data: { id: "loja-1" }, error: null },
   expediente: { data: [], error: null },
+  especiais: { data: [], error: null },
 };
 
 function consulta(resp: () => Resposta) {
   const q = {
     select: () => q,
     eq: () => q,
+    gte: () => q,
     abortSignal: () => q,
     maybeSingle: () => Promise.resolve(resp()),
     then: (ok: (r: Resposta) => unknown, falha?: (e: unknown) => unknown) =>
@@ -26,7 +28,13 @@ function consulta(resp: () => Resposta) {
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     from: (tabela: string) =>
-      consulta(() => (tabela === "shops" ? respostas.loja : respostas.expediente)),
+      consulta(() =>
+        tabela === "shops"
+          ? respostas.loja
+          : tabela === "business_hours"
+            ? respostas.expediente
+            : respostas.especiais,
+      ),
   },
 }));
 vi.mock("@/lib/infra/rate-limit.server", () => ({
@@ -52,6 +60,23 @@ describe("dias fechados: erro do banco vira incerto", () => {
     _limparCacheDiasFechados();
     respostas.loja = { data: { id: "loja-1" }, error: null };
     respostas.expediente = { data: SEG_A_SEX, error: null };
+    respostas.especiais = { data: [], error: null };
+  });
+
+  it("domingo fechado na semana e aberto numa data: a data vai junto, também no cache", async () => {
+    respostas.especiais = { data: [{ dia: "2026-12-27" }], error: null };
+    const esperado = { dias: [0, 6], abertas: ["2026-12-27"], incerto: false };
+    expect(await resolverDiasFechadosComEstado("loja", consultarDiasFechados)).toEqual(esperado);
+    respostas.especiais = { data: [], error: null };
+    expect(await resolverDiasFechadosComEstado("loja", consultarDiasFechados)).toEqual(esperado);
+  });
+
+  it("erro ao ler os dias especiais é incerto, para não desabilitar um dia que abre", async () => {
+    respostas.especiais = { data: null, error: { code: "57014" } };
+    expect(await resolverDiasFechadosComEstado("loja", consultarDiasFechados)).toEqual({
+      dias: [],
+      incerto: true,
+    });
   });
 
   it("expediente lido: dias confirmados (sábado e domingo fechados)", async () => {

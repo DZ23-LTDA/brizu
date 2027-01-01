@@ -27,10 +27,17 @@ import {
   diaNaLoja,
   hojeNaLoja,
   horaNaLoja,
+  instanteNaLoja,
   somarDias,
   relogioDaLoja,
 } from "@/lib/shop-clock";
 import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
+import {
+  especiaisDoBanco,
+  linhaDoDia,
+  type DiaEspecial,
+  type LinhaExpediente,
+} from "@/lib/agenda/motor/tempo-da-loja";
 
 export const Route = createFileRoute("/_authenticated/admin/growth")({
   head: () => ({
@@ -90,7 +97,7 @@ const REVENUE_SCORE_TARGET = 5000;
 const FALLBACK_OPEN_HOURS = { startHour: 9, endHour: 19, weekdays: [1, 2, 3, 4, 5, 6] };
 
 /** "09:00:00" | "09:00" -> minutos desde a meia-noite. Aceita 00:00 como fechamento à meia-noite. */
-function toMinutes(value: string | null, isClosing = false): number | null {
+function toMinutes(value: string | null | undefined, isClosing = false): number | null {
   if (!value) return null;
   const [h, m] = value.split(":").map(Number);
   if (Number.isNaN(h)) return null;
@@ -99,10 +106,9 @@ function toMinutes(value: string | null, isClosing = false): number | null {
   return total;
 }
 
-/** Minutos abertos em um weekday, já descontando o intervalo cadastrado. */
-function openMinutesForWeekday(rows: BusinessHourRow[], weekday: number): number {
-  const row = rows.find((r) => r.weekday === weekday);
-  if (!row || row.closed) return 0;
+/** Minutos abertos na linha de um dia, já descontando o intervalo cadastrado. */
+function openMinutesOf(row: LinhaExpediente): number {
+  if (row.closed) return 0;
   const opens = toMinutes(row.opens_at);
   const closes = toMinutes(row.closes_at, true);
   if (opens === null || closes === null || closes <= opens) return 0;
@@ -126,6 +132,9 @@ function GrowthAdvisorPage() {
   const [reviews, setReviews] = useState<{ rating: number }[]>([]);
   const [eventos, setEventos] = useState({ views: 0, bookings: 0, waClicks: 0 });
   const [hours, setHours] = useState<BusinessHourRow[]>([]);
+  const [especiais, setEspeciais] = useState<DiaEspecial[]>([]);
+  // feriado e folga geral: bloqueios da loja inteira
+  const [fechamentos, setFechamentos] = useState<Array<{ starts_at: string; ends_at: string }>>([]);
   // loja de onde vieram os números: na troca, os da anterior não aparecem na nova
   const [lojaDosDados, setLojaDosDados] = useState<string | null>(null);
   // alguma leitura falhou: os números abaixo podem estar incompletos (não é "loja sem dados")
@@ -161,7 +170,8 @@ function GrowthAdvisorPage() {
           return vazioDe;
         }
       };
-      const [a, s, p, r, views, bookings, waClicks, bh] = await Promise.all([
+      const hoje = hojeNaLoja(new Date(), fuso);
+      const [a, s, p, r, views, bookings, waClicks, bh, es, bl] = await Promise.all([
         completa(() => lerAtendimentosDoCrescimento(shop.id, sinceHistory), [] as Appt[]),
         ler(supabase.from("services").select("id,name").eq("shop_id", shop.id)),
         ler(supabase.from("professionals").select("id,name,active").eq("shop_id", shop.id)),
@@ -177,14 +187,35 @@ function GrowthAdvisorPage() {
             .select("weekday,opens_at,closes_at,closed,break_start,break_end")
             .eq("shop_id", shop.id),
         ),
+        // as datas do período com horário próprio, que substituem o da semana na capacidade
+        ler(
+          (async () =>
+            supabase.rpc("brizu_dias_especiais", {
+              _shop_id: shop.id,
+              _de: somarDias(hoje, 1 - WINDOW_KPI_DAYS),
+              _ate: hoje,
+            }))(),
+        ),
+        ler(
+          supabase
+            .from("barber_schedule_blocks")
+            .select("starts_at,ends_at")
+            .eq("shop_id", shop.id)
+            .is("professional_id", null)
+            .gte("ends_at", sinceKpi),
+        ),
       ]);
       if (cancelado) return;
+      setEspeciais(
+        especiaisDoBanco((es.data ?? []) as unknown as Parameters<typeof especiaisDoBanco>[0]),
+      );
       setAppts(a);
       setServices((s.data as { id: string; name: string }[]) ?? []);
       setPros((p.data as { id: string; name: string; active: boolean }[]) ?? []);
       setReviews(r);
       setEventos({ views, bookings, waClicks });
       setHours((bh.data as BusinessHourRow[]) ?? []);
+      setFechamentos((bl.data as Array<{ starts_at: string; ends_at: string }>) ?? []);
       setLeituraIncompleta(falhas > 0);
       setLojaDosDados(shop.id);
       setLoading(false);
@@ -192,7 +223,7 @@ function GrowthAdvisorPage() {
     return () => {
       cancelado = true;
     };
-  }, [shop?.id, tentativa]);
+  }, [shop?.id, fuso, tentativa]);
 
   const kpis = useMemo(() => {
     const now = Date.now();
@@ -213,20 +244,33 @@ function GrowthAdvisorPage() {
     const activePros = Math.max(1, pros.filter((p) => p.active).length);
     const usingFallbackHours = hours.length === 0;
     let openMinutes30 = 0;
+    const diasNaConta = new Set<string>();
     const hoje = hojeNaLoja(new Date(now), fuso);
+    // a mesma regra da busca por data: fechado é o bloqueio geral que cobre o dia local inteiro
+    const fechadoODiaTodo = (dia: string) => {
+      const inicio = instanteNaLoja(dia, "00:00", fuso).getTime();
+      const fim = instanteNaLoja(somarDias(dia, 1), "00:00", fuso).getTime();
+      return fechamentos.some(
+        (b) => Date.parse(b.starts_at) <= inicio && Date.parse(b.ends_at) >= fim,
+      );
+    };
     for (let i = 0; i < WINDOW_KPI_DAYS; i++) {
-      const wd = diaDaSemana(somarDias(hoje, -i));
-      openMinutes30 += usingFallbackHours
-        ? FALLBACK_OPEN_HOURS.weekdays.includes(wd)
-          ? (FALLBACK_OPEN_HOURS.endHour - FALLBACK_OPEN_HOURS.startHour) * 60
-          : 0
-        : openMinutesForWeekday(hours, wd);
+      const dia = somarDias(hoje, -i);
+      if (fechadoODiaTodo(dia)) continue;
+      const linha = linhaDoDia(dia, hours, especiais);
+      let minutos = 0;
+      if (linha) minutos = openMinutesOf(linha);
+      else if (usingFallbackHours && FALLBACK_OPEN_HOURS.weekdays.includes(diaDaSemana(dia)))
+        minutos = (FALLBACK_OPEN_HOURS.endHour - FALLBACK_OPEN_HOURS.startHour) * 60;
+      if (minutos > 0) diasNaConta.add(dia);
+      openMinutes30 += minutos;
     }
     const capacityMinutes = Math.max(0, openMinutes30 * activePros);
 
     // Demanda em minutos: duração real de cada atendimento concluído.
+    // o dia fechado sai da conta inteiro, inclusive o que alguém atendeu nele
     const bookedMinutes = completed30.reduce((sum, x) => {
-      if (!x.ends_at) return sum;
+      if (!x.ends_at || !diasNaConta.has(diaNaLoja(x.starts_at, fuso))) return sum;
       const dur = (new Date(x.ends_at).getTime() - new Date(x.starts_at).getTime()) / 60000;
       return sum + (Number.isFinite(dur) && dur > 0 ? dur : 0);
     }, 0);
@@ -344,7 +388,7 @@ function GrowthAdvisorPage() {
       growthScore,
       completed30: completed30.length,
     };
-  }, [appts, services, pros, reviews, eventos, hours, fuso]);
+  }, [appts, services, pros, reviews, eventos, hours, especiais, fechamentos, fuso]);
 
   const insights: Insight[] = useMemo(() => {
     const out: Insight[] = [];
@@ -460,7 +504,7 @@ function GrowthAdvisorPage() {
           hint={
             kpis.occupancyIsEstimate
               ? `Estimativa: estabelecimento sem horário de funcionamento cadastrado, assumindo seg–sáb ${FALLBACK_OPEN_HOURS.startHour}h–${FALLBACK_OPEN_HOURS.endHour}h × ${kpis.activePros} profissional(is).`
-              : `${kpis.bookedHours}h atendidas de ${kpis.capacityHours}h abertas (horário cadastrado × ${kpis.activePros} profissional(is)).`
+              : `${kpis.bookedHours}h atendidas de ${kpis.capacityHours}h abertas (horário cadastrado × ${kpis.activePros} profissional(is)). Dias fechados não entram na conta; bloqueio de parte do dia ainda conta como horário livre.`
           }
         />
         <Kpi

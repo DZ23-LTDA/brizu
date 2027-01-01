@@ -136,9 +136,11 @@ import { listScheduleBlocks } from "@/lib/agenda-v2.functions";
 import { TimelineDay, type TimelineAppt } from "@/components/agenda/timeline-day";
 import {
   computeDayHours,
+  comEspeciais,
   computeWeekHours,
   diaTemExpediente,
 } from "@/lib/agenda/expediente/business-hours";
+import { especiaisDoBanco, type DiaEspecial } from "@/lib/agenda/motor/tempo-da-loja";
 
 import { FichaDoClienteDialog } from "@/components/admin/ficha-do-cliente-dialog";
 import { HorarioDoAviso } from "@/components/agenda/horario-do-aviso";
@@ -268,6 +270,7 @@ function lerClientesComClube(shopId: string, clientIds: string[]) {
 const SEM_LINHAS: Row[] = [];
 const SEM_BLOQUEIOS: Awaited<ReturnType<typeof listScheduleBlocks>> = [];
 const SEM_PROFISSIONAIS: Array<{ id: string; name: string }> = [];
+const SEM_ESPECIAIS: DiaEspecial[] = [];
 const SEM_EXPEDIENTE: Array<{
   weekday: number;
   opens_at: string | null;
@@ -306,6 +309,7 @@ function AgendaPage() {
   const blocosValem = lojaDosBlocos === (shop?.id ?? null);
   const [blocksLidos, setBlocks] = useState<Awaited<ReturnType<typeof listScheduleBlocks>>>([]);
   const [profissionaisLidos, setProfessionals] = useState<Array<{ id: string; name: string }>>([]);
+  const [especiaisLidos, setDiasEspeciais] = useState<DiaEspecial[]>([]);
   const [expedienteLido, setBusinessHours] = useState<
     Array<{
       weekday: number;
@@ -319,6 +323,7 @@ function AgendaPage() {
   const blocks = blocosValem ? blocksLidos : SEM_BLOQUEIOS;
   const professionals = blocosValem ? profissionaisLidos : SEM_PROFISSIONAIS;
   const businessHours = blocosValem ? expedienteLido : SEM_EXPEDIENTE;
+  const diasEspeciais = blocosValem ? especiaisLidos : SEM_ESPECIAIS;
   // o plano da loja inclui o clube de assinatura? (selo de assinante no cartão)
   // plano e clientes com clube ficam AMARRADOS à loja em que foram lidos: um
   // render no meio da troca de loja nunca usa o que veio da loja anterior
@@ -377,6 +382,7 @@ function AgendaPage() {
     profissionais: boolean;
     expediente: boolean;
     bloqueios: boolean;
+    especiais: boolean;
   } | null>(null);
   const cadastroFalhou =
     erroCadastro !== null && erroCadastro.loja === (shop?.id ?? null) ? erroCadastro : null;
@@ -448,11 +454,22 @@ function AgendaPage() {
   // Horário visual da grade vem de business_hours via helper compartilhado
   // (src/lib/agenda/expediente/business-hours.ts). Aba "Dia" usa o weekday da data; aba "Semana"
   // usa a união (min/max) dos dias abertos da semana exibida.
-  const dayHours = computeDayHours(businessHours, diaExibido);
-  const weekHours = computeWeekHours(businessHours, week.weekStartLocal);
+  const horasDoDia = comEspeciais(businessHours, diasEspeciais, [
+    somarDias(diaExibido, -1),
+    diaExibido,
+  ]);
+  const dayHours = computeDayHours(horasDoDia, diaExibido);
+  const weekHours = computeWeekHours(
+    comEspeciais(
+      businessHours,
+      diasEspeciais,
+      [0, 1, 2, 3, 4, 5, 6].map((i) => somarDias(week.weekStartISO, i)),
+    ),
+    week.weekStartLocal,
+  );
 
   // intervalo (almoço) do dia exibido, do expediente da loja
-  const expedienteDoDia = businessHours.find((h) => h.weekday === diaDaSemana(diaExibido));
+  const expedienteDoDia = horasDoDia.find((h) => h.weekday === diaDaSemana(diaExibido));
   const intervaloDoDia =
     expedienteDoDia &&
     !expedienteDoDia.closed &&
@@ -820,6 +837,7 @@ function AgendaPage() {
       setBlocks([]);
       setProfessionals([]);
       setBusinessHours([]);
+      setDiasEspeciais([]);
       setLojaDosBlocos(shop.id);
       // e nenhum agendamento, detalhe ou reserva da loja anterior fica na tela
       setLinhasLidas({ loja: null, rows: SEM_LINHAS });
@@ -829,13 +847,20 @@ function AgendaPage() {
     try {
       // cada leitura vale por si: os bloqueios (server fn) falharem não pode
       // derrubar profissionais e expediente (a grade cairia no horário padrão)
-      const [bsR, profsR, hoursR] = await Promise.allSettled([
+      const [bsR, profsR, hoursR, especiaisR] = await Promise.allSettled([
         blocksFn({ data: { shopId: shop.id } }),
         supabase.from("professionals").select("id, name").eq("shop_id", shop.id),
         supabase
           .from("business_hours")
           .select("weekday, opens_at, closes_at, closed, break_start, break_end")
           .eq("shop_id", shop.id),
+        // só a grade usa: sem esta leitura ela mostra o horário da semana, e avisa
+        (async () =>
+          supabase.rpc("brizu_dias_especiais", {
+            _shop_id: shop.id,
+            _de: somarDias(hojeNaLoja(new Date(), fuso), -90),
+            _ate: somarDias(hojeNaLoja(new Date(), fuso), 400),
+          }))(),
       ]);
       if (!mountedRef.current || requestVersion !== blocksLoadVersionRef.current) return;
       const blocosOk = bsR.status === "fulfilled";
@@ -843,17 +868,33 @@ function AgendaPage() {
       else logger.warn("loadBlocks: bloqueios falharam", bsR.reason);
       const profsOk = profsR.status === "fulfilled" && !profsR.value.error;
       const horasOk = hoursR.status === "fulfilled" && !hoursR.value.error;
+      const especiaisOk = especiaisR.status === "fulfilled" && !especiaisR.value.error;
       // a leitura terminou (com ou sem falha): o atalho do endereço pode seguir
       setCadastroLidoDe(shop.id);
       setErroCadastro(
-        profsOk && horasOk && blocosOk
+        profsOk && horasOk && blocosOk && especiaisOk
           ? null
-          : { loja: shop.id, profissionais: !profsOk, expediente: !horasOk, bloqueios: !blocosOk },
+          : {
+              loja: shop.id,
+              profissionais: !profsOk,
+              expediente: !horasOk,
+              bloqueios: !blocosOk,
+              especiais: !especiaisOk,
+            },
       );
       if (profsOk) {
         setProfessionals((profsR.value.data ?? []) as Array<{ id: string; name: string }>);
       } else {
         logger.warn("loadBlocks: profissionais falharam", profsR);
+      }
+      if (especiaisOk) {
+        setDiasEspeciais(
+          especiaisDoBanco(
+            (especiaisR.value.data ?? []) as unknown as Parameters<typeof especiaisDoBanco>[0],
+          ),
+        );
+      } else {
+        logger.warn("loadBlocks: dias especiais falharam", especiaisR);
       }
       if (!horasOk) {
         logger.warn("loadBlocks: expediente falhou", hoursR);
@@ -872,7 +913,7 @@ function AgendaPage() {
     } catch (e) {
       logger.warn("loadBlocks failed", e);
     }
-  }, [shop, blocksFn]);
+  }, [shop, blocksFn, fuso]);
 
   useEffect(() => {
     void load();
@@ -1527,6 +1568,8 @@ function AgendaPage() {
             cadastroFalhou.expediente &&
               "o horário do estabelecimento (a grade usa o horário padrão)",
             cadastroFalhou.bloqueios && "os bloqueios da agenda (horários bloqueados não aparecem)",
+            cadastroFalhou.especiais &&
+              "as datas com horário diferente (a grade usa o horário da semana)",
           ]
             .filter(Boolean)
             .join(", ")}.`}

@@ -1,5 +1,6 @@
 import { situacaoDoDia } from "@/lib/agenda/expediente/horario-valido";
 import { dataValida, diaDaSemana } from "@/lib/shop-clock";
+import type { DiaEspecial } from "@/lib/agenda/motor/tempo-da-loja";
 // Fonte única para "intervalo visível da grade" (Agenda Dia/Semana, etc).
 // Lê linhas da tabela business_hours (weekday 0=Dom..6=Sáb) e devolve
 // startHour/endHour já normalizados — mesma regra do tISO() em
@@ -14,6 +15,8 @@ export type BusinessHourRow = {
   opens_at: string | null;
   closes_at: string | null;
   closed: boolean;
+  break_start?: string | null;
+  break_end?: string | null;
 };
 
 const DEFAULT_HOURS = { startHour: 9, endHour: 19 } as const;
@@ -68,6 +71,31 @@ function uniao(faixas: Array<Faixa | null>): Faixa | null {
     startHour: Math.min(...ok.map((f) => f.startHour)),
     endHour: Math.max(...ok.map((f) => f.endHour)),
   };
+}
+
+/**
+ * As linhas da semana como valem nas datas exibidas: a data com horário especial troca a linha do dia da
+ * semana dela (e abre um dia fechado). \`datas\` são poucas (o dia e a véspera, ou a semana exibida).
+ */
+export function comEspeciais(
+  rows: BusinessHourRow[],
+  especiais: readonly DiaEspecial[],
+  datas: readonly string[],
+): BusinessHourRow[] {
+  return datas.reduce((linhas, data) => {
+    const e = especiais.find((x) => x.dia === data);
+    if (!e) return linhas;
+    const weekday = diaDaSemana(data);
+    const linha = {
+      weekday,
+      opens_at: e.opens_at,
+      closes_at: e.closes_at,
+      closed: false,
+      break_start: e.break_start ?? null,
+      break_end: e.break_end ?? null,
+    };
+    return [...linhas.filter((r) => r.weekday !== weekday), linha];
+  }, rows);
 }
 
 export function computeDayHours(rows: BusinessHourRow[], dateISO: string): Faixa {

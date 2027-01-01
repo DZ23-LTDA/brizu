@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
 import { CopiarHorario } from "@/components/admin/copiar-horario";
+import { DiasEspeciais } from "@/components/admin/dias-especiais";
 import { FeriadosDaLoja } from "@/components/admin/feriados-da-loja";
 import { FeriadosRegionaisDaLoja } from "@/components/admin/feriados-regionais-da-loja";
 import { HorarioDaSemana } from "@/components/admin/horario-da-semana";
@@ -10,6 +11,7 @@ import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { useActiveShop } from "@/hooks/use-active-shop";
+import { useUserContexts } from "@/hooks/use-contexts";
 import { supabase } from "@/integrations/supabase/client";
 import {
   corpoDoSalvar,
@@ -20,10 +22,14 @@ import {
   type DiaEditavel,
 } from "@/lib/agenda/expediente/expediente-da-semana";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { relogioDaLoja } from "@/lib/shop-clock";
 
 export const Route = createFileRoute("/_authenticated/admin/funcionamento")({
   component: FuncionamentoPage,
 });
+
+// o mesmo que is_shop_manager no banco; papel ainda desconhecido fica só leitura
+const PAPEIS_QUE_EDITAM = new Set(["owner", "admin", "manager"]);
 
 type Leitura =
   | { tipo: "lendo" }
@@ -36,6 +42,17 @@ function FuncionamentoPage() {
   const [leitura, setLeitura] = useState<Leitura>({ tipo: "lendo" });
   const [tentativa, setTentativa] = useState(0);
   const [salvando, setSalvando] = useState(false);
+  const { contexts } = useUserContexts();
+  const [dataEspecial, setDataEspecial] = useState<{
+    loja: string;
+    dia: string;
+    marca: number;
+  }>();
+  // um dia reaberto pelo horário especial: os cartões de feriados leem de novo
+  const [reaberturas, setReaberturas] = useState(0);
+  // trocar de estabelecimento esquece a data tocada: ela não vale no outro
+  if (dataEspecial && dataEspecial.loja !== shopId) setDataEspecial(undefined);
+  const papel = contexts.find((c) => c.kind === "admin" && c.shopId === shopId)?.role;
 
   // lê o horário da loja; trocar de loja ou copiar o horário lê de novo (e descarta o que estava sendo editado)
   useEffect(() => {
@@ -167,8 +184,28 @@ function FuncionamentoPage() {
         )}
       </div>
 
-      {shop?.id && <FeriadosDaLoja shopId={shop.id} />}
-      {shop?.id && <FeriadosRegionaisDaLoja shopId={shop.id} />}
+      {shop?.id && (
+        <DiasEspeciais
+          key={shop.id}
+          shopId={shop.id}
+          fuso={relogioDaLoja(shop)}
+          podeEditar={!!papel && PAPEIS_QUE_EDITAM.has(papel)}
+          dataEscolhida={dataEspecial?.loja === shop.id ? dataEspecial : undefined}
+          onReaberto={() => setReaberturas((n) => n + 1)}
+        />
+      )}
+      {shop?.id && (
+        <FeriadosDaLoja
+          key={`feriados-${shop.id}-${reaberturas}`}
+          shopId={shop.id}
+          onHorarioEspecial={(dia) =>
+            setDataEspecial((d) => ({ loja: shop.id, dia, marca: (d?.marca ?? 0) + 1 }))
+          }
+        />
+      )}
+      {shop?.id && (
+        <FeriadosRegionaisDaLoja key={`regionais-${shop.id}-${reaberturas}`} shopId={shop.id} />
+      )}
 
       <Card className="p-4 bg-muted/30 border-dashed text-xs text-muted-foreground">
         <p>

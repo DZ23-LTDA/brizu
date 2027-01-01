@@ -202,3 +202,25 @@ describe("telefone da vitrine", () => {
     });
   });
 });
+
+describe("datas com horário diferente na página", () => {
+  const comDatas = (resposta: { data: unknown; error: unknown }) => {
+    estado.publico = makeSupabaseMock(
+      { barber_catalog_profiles_scoped: [perfil(LOJA, "loja")] },
+      { rpc: { brizu_dias_especiais_publicos: () => resposta } },
+    );
+    return getBarberCatalogProfile({ data: { slug: "loja" } });
+  };
+
+  it("falha na leitura: a página sabe que não conferiu", async () => {
+    await expect(
+      comDatas({ data: null, error: { message: "falhou", code: "PGRST000" } }),
+    ).resolves.toMatchObject({ name: "loja", dias_especiais_incertos: true });
+  });
+
+  it("nenhuma data: sem aviso", async () => {
+    const pagina = await comDatas({ data: [], error: null });
+    expect(pagina).not.toHaveProperty("dias_especiais_incertos");
+    expect(pagina).not.toHaveProperty("dias_especiais");
+  });
+});

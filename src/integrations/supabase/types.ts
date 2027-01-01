@@ -2775,6 +2775,66 @@ export type Database = {
           },
         ]
       }
+      brizu_horarios_especiais: {
+        Row: {
+          abre: string
+          dia: string
+          fecha: string
+          motivo: string | null
+          pausa_fim: string | null
+          pausa_inicio: string | null
+          shop_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          abre: string
+          dia: string
+          fecha: string
+          motivo?: string | null
+          pausa_fim?: string | null
+          pausa_inicio?: string | null
+          shop_id: string
+        }
+        Update: {
+          abre?: string
+          dia?: string
+          fecha?: string
+          motivo?: string | null
+          pausa_fim?: string | null
+          pausa_inicio?: string | null
+          shop_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "brizu_horarios_especiais_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "business_health_score"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_horarios_especiais_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "client_booked_shops"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "brizu_horarios_especiais_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "marketplace_ranking"
+            referencedColumns: ["shop_id"]
+          },
+          {
+            foreignKeyName: "brizu_horarios_especiais_shop_id_fkey"
+            columns: ["shop_id"]
+            isOneToOne: false
+            referencedRelation: "shops"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       brizu_lembretes_cobranca: {
         Row: {
           canais: string[]
@@ -18997,6 +19057,14 @@ export type Database = {
         Args: { _chaves: string[] }
         Returns: undefined
       }
+      brizu_dias_especiais: {
+        Args: { _ate: string; _de: string; _shop_id: string }
+        Returns: Json
+      }
+      brizu_dias_especiais_publicos: {
+        Args: { _shop_id: string }
+        Returns: Json
+      }
       brizu_dizer_quem_fez: {
         Args: { _item_id: string; _professional_id: string }
         Returns: Json
@@ -20809,6 +20877,16 @@ export type Database = {
           conta: string
           loja_id: string
         }[]
+      }
+      brizu_salvar_dia_especial: {
+        Args: {
+          _dia: string
+          _horario: Json
+          _shop_id: string
+          _versao: number
+          _vistos?: string
+        }
+        Returns: Json
       }
       brizu_salvar_ficha: {
         Args: {

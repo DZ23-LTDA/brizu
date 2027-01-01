@@ -26,8 +26,10 @@ import {
 } from "./agenda/motor/resolver-dia";
 import {
   addLocalDays,
+  especiaisDoBanco,
   isValidTimeZone,
   zonedLocalEpoch,
+  type LinhaEspecialDoBanco,
   type LinhaExpediente,
 } from "./agenda/motor/tempo-da-loja";
 
@@ -242,49 +244,60 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<Result
   // Do mesmo vínculo sai a duração própria de cada um (20261124003200), quando ninguém a fixou.
   const filtrarPeloServico = !!serviceId && !qualquerProfissionalDaLoja;
   const duracaoPorProfissional = !!serviceId && durationMinutes === undefined;
-  const [hoursR, prosR, svcsR, apptsR, blocksR, quemFazR, jornadasR] = await Promise.all([
-    supabaseAdmin
-      .from("business_hours")
-      .select("weekday, opens_at, closes_at, break_start, break_end, closed")
-      .eq("shop_id", shopId),
-    supabaseAdmin.from("professionals").select("id, name").eq("shop_id", shopId).eq("active", true),
-    serviceId
-      ? supabaseAdmin
-          .from("services")
-          .select("id, duration_minutes")
-          .eq("id", serviceId)
-          .eq("shop_id", shopId)
-          .maybeSingle()
-      : Promise.resolve({ data: null, error: null } as const),
-    (() => {
-      const q = supabaseAdmin
-        .from("appointments")
-        .select("professional_id, starts_at, ends_at, status")
+  const [hoursR, prosR, svcsR, apptsR, blocksR, quemFazR, jornadasR, especiaisR] =
+    await Promise.all([
+      supabaseAdmin
+        .from("business_hours")
+        .select("weekday, opens_at, closes_at, break_start, break_end, closed")
+        .eq("shop_id", shopId),
+      supabaseAdmin
+        .from("professionals")
+        .select("id, name")
         .eq("shop_id", shopId)
-        .gt("ends_at", dayStart)
-        .lt("starts_at", dayEnd)
-        .not("status", "in", FILTRO_LIBERA_HORARIO);
-      return excludeAppointmentId ? q.neq("id", excludeAppointmentId) : q;
-    })(),
-    supabaseAdmin
-      .from("barber_schedule_blocks")
-      .select("professional_id, starts_at, ends_at, reason")
-      .eq("shop_id", shopId)
-      // inclusive: o dia fechado de ontem termina exatamente aqui, e fecha também a noite dele
-      .gte("ends_at", dayStart)
-      .lt("starts_at", dayEnd),
-    filtrarPeloServico || duracaoPorProfissional
-      ? supabaseAdmin
-          .from("professional_services")
-          .select("professional_id, duration_minutes")
+        .eq("active", true),
+      serviceId
+        ? supabaseAdmin
+            .from("services")
+            .select("id, duration_minutes")
+            .eq("id", serviceId)
+            .eq("shop_id", shopId)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null } as const),
+      (() => {
+        const q = supabaseAdmin
+          .from("appointments")
+          .select("professional_id, starts_at, ends_at, status")
           .eq("shop_id", shopId)
-          .eq("service_id", serviceId)
-      : Promise.resolve({ data: null, error: null } as const),
-    supabaseAdmin
-      .from("professional_regular_schedule")
-      .select("professional_id, weekday, trabalha, start_time, end_time, pausa_inicio, pausa_fim")
-      .eq("shop_id", shopId),
-  ]);
+          .gt("ends_at", dayStart)
+          .lt("starts_at", dayEnd)
+          .not("status", "in", FILTRO_LIBERA_HORARIO);
+        return excludeAppointmentId ? q.neq("id", excludeAppointmentId) : q;
+      })(),
+      supabaseAdmin
+        .from("barber_schedule_blocks")
+        .select("professional_id, starts_at, ends_at, reason")
+        .eq("shop_id", shopId)
+        // inclusive: o dia fechado de ontem termina exatamente aqui, e fecha também a noite dele
+        .gte("ends_at", dayStart)
+        .lt("starts_at", dayEnd),
+      filtrarPeloServico || duracaoPorProfissional
+        ? supabaseAdmin
+            .from("professional_services")
+            .select("professional_id, duration_minutes")
+            .eq("shop_id", shopId)
+            .eq("service_id", serviceId)
+        : Promise.resolve({ data: null, error: null } as const),
+      supabaseAdmin
+        .from("professional_regular_schedule")
+        .select("professional_id, weekday, trabalha, start_time, end_time, pausa_inicio, pausa_fim")
+        .eq("shop_id", shopId),
+      // a data pedida e a véspera: o horário especial da véspera pode passar da meia-noite
+      supabaseAdmin
+        .from("brizu_horarios_especiais")
+        .select("dia, abre, fecha, pausa_inicio, pausa_fim")
+        .eq("shop_id", shopId)
+        .in("dia", [addLocalDays(dateISO, -1), dateISO]),
+    ]);
 
   if (
     hoursR.error ||
@@ -293,19 +306,21 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<Result
     apptsR.error ||
     blocksR.error ||
     quemFazR.error ||
-    jornadasR.error
+    jornadasR.error ||
+    especiaisR.error
   ) {
     return { slots: [], notes: ["availability_dependency_error"] };
   }
 
   const expediente = (hoursR.data ?? []) as LinhaExpediente[];
   const bloqueios = (blocksR.data ?? []) as BloqueioDoDia[];
+  const especiais = especiaisDoBanco((especiaisR.data ?? []) as LinhaEspecialDoBanco[]);
   const vinculos = (quemFazR.data ?? []) as Array<{
     professional_id: string;
     duration_minutes: number | null;
   }>;
   const aindaAberto = (data: string) => {
-    const janela = janelaDoDia({ timeZone, expediente }, data);
+    const janela = janelaDoDia({ timeZone, expediente, especiais }, data);
     return "fecha" in janela && janela.fecha > agora;
   };
   if (dayEndEpoch <= agora && !aindaAberto(dateISO)) {
@@ -313,6 +328,7 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<Result
   }
   const base = {
     expediente,
+    especiais,
     profissionais: (prosR.data ?? []) as Array<{ id: string; name: string }>,
     quemFaz: filtrarPeloServico ? new Set(vinculos.map((v) => v.professional_id)) : null,
     bloqueios,
@@ -350,6 +366,7 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<Result
   const dia: DiaDaLoja = {
     timeZone,
     expediente,
+    especiais,
     profissionais: triagem.profissionais,
     atendimentos: (apptsR.data ?? []) as Array<{
       professional_id: string;

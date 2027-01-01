@@ -274,6 +274,7 @@ function montar(
         { id: "pro-1", shop_id: "loja-1", name: "Carlos", specialty: null, active: true },
         { id: "pro-2", shop_id: "loja-1", name: "Bia", specialty: null, active: true },
       ],
+      brizu_horarios_especiais: [],
       business_hours: [],
       barber_schedule_blocks: [],
       whatsapp_message_logs: [],

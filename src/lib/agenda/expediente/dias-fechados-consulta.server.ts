@@ -72,5 +72,22 @@ export async function consultarDiasFechados(
     });
     return null;
   }
-  return { dias: diasFechadosDoExpediente(linhas as LinhaExpediente[]), validadeMs: CACHE_MS };
+  const dias = diasFechadosDoExpediente(linhas as LinhaExpediente[]);
+  if (!dias.length) return { dias, validadeMs: CACHE_MS };
+  // data com horário especial abre um dia fechado na semana; desde ontem (UTC) cobre qualquer fuso
+  const { data: especiais, error: erroEspeciais } = await supabaseAdmin
+    .from("brizu_horarios_especiais")
+    .select("dia")
+    .eq("shop_id", (loja as { id: string }).id)
+    .gte("dia", new Date(Date.now() - 24 * 60 * 60_000).toISOString().slice(0, 10))
+    .abortSignal(sinal);
+  if (erroEspeciais || !especiais) {
+    logger.warn("[dias-fechados] falha ao ler os dias especiais; sem dica de dias fechados", {
+      slug,
+      codigo: erroEspeciais?.code ?? null,
+    });
+    return null;
+  }
+  const abertas = (especiais as Array<{ dia: string }>).map((e) => e.dia);
+  return { dias, abertas, validadeMs: CACHE_MS };
 }

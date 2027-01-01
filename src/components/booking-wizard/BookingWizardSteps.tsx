@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { getPublicAvailability } from "@/lib/availability.functions";
 import { NOTA_DE_LIMITE } from "@/lib/disponibilidade-estado";
 import { hojeNoFuso } from "@/lib/comum/datetime";
+import { lojaNaoAbre } from "@/lib/comum/data-do-rascunho";
 import { GRADE_DE_HORARIOS, TOQUE, ENTRADA_DA_ETAPA } from "./passos";
 import { porPeriodo } from "./periodos";
 import { AvatarDoProfissional } from "./AvatarDoProfissional";
@@ -147,6 +148,7 @@ export function StepDate({
   date,
   onPick,
   diasFechados = [],
+  datasAbertas = [],
   diasFechadosIncertos = false,
   tz,
 }: {
@@ -156,6 +158,7 @@ export function StepDate({
   onPick: (date: Date) => void;
   /** Dias da semana (0 = domingo) em que a loja não abre: aparecem desabilitados. */
   diasFechados?: readonly number[];
+  datasAbertas?: readonly string[];
   /** Não deu para confirmar os dias fechados: todos aparecem, com um aviso. */
   diasFechadosIncertos?: boolean;
 }) {
@@ -189,7 +192,7 @@ export function StepDate({
       <div className="flex gap-2 overflow-x-auto pb-2 -mx-4 px-4">
         {days.map((d) => {
           const active = date && d.toDateString() === date.toDateString();
-          const fechado = diasFechados.includes(d.getDay());
+          const fechado = lojaNaoAbre(d, diasFechados, datasAbertas);
           // "date" é o dia de HOJE no conjunto; o dia ESCOLHIDO é o estado de seleção (aria-pressed)
           const ehHoje = format(d, "yyyy-MM-dd") === hojeDaLoja;
           return (
@@ -266,6 +269,7 @@ export function StepTime({
   tz,
   diasFechados = [],
   avisoDeVaga,
+  datasAbertas = [],
 }: {
   /** convite para ser avisado de vaga, mostrado só no dia sem horário */
   avisoDeVaga?: ReactNode;
@@ -275,6 +279,7 @@ export function StepTime({
   onHorariosNaTela?: () => void;
   tz: string;
   diasFechados?: readonly number[];
+  datasAbertas?: readonly string[];
   adiantados?: HorariosAdiantados<RespostaDeHorarios>;
   service: Service;
   professional: Professional | null;
@@ -403,7 +408,7 @@ export function StepTime({
     setSemProximo(null);
     const escolhido = format(date, "yyyy-MM-dd");
     const dias = diasOferecidos(format(hojeNoFuso(tz), "yyyy-MM-dd")).filter(
-      (d) => format(d, "yyyy-MM-dd") > escolhido && !diasFechados.includes(d.getDay()),
+      (d) => format(d, "yyyy-MM-dd") > escolhido && !lojaNaoAbre(d, diasFechados, datasAbertas),
     );
     const profs = professional ? [professional] : professionals;
     let pedidos = 0;

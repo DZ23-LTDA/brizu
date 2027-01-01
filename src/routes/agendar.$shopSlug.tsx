@@ -6,6 +6,7 @@ import {
   dataEfetivaDoRascunho,
   duracaoDoRascunho,
   instanteDoRascunho,
+  lojaNaoAbre,
   rascunhoComDataRuim,
   rascunhoProntoParaConfirmar,
 } from "@/lib/comum/data-do-rascunho";
@@ -159,6 +160,11 @@ export const Route = createFileRoute("/agendar/$shopSlug")({
     const confirmado = !!valor && valor.incerto === false && Array.isArray(valor.dias);
     const diasFechados = confirmado ? valor.dias : [];
     const diasFechadosIncertos = !confirmado;
+    // datas que abrem apesar do dia da semana; o campo só existe quando há alguma
+    const abertas =
+      confirmado && "abertas" in valor && Array.isArray(valor.abertas)
+        ? { datasAbertas: valor.abertas as string[] }
+        : {};
     if (diasFechadosIncertos) {
       logger.warn(
         "[agendar] dias fechados não confirmados no loader",
@@ -174,6 +180,7 @@ export const Route = createFileRoute("/agendar/$shopSlug")({
         telefone: null,
         perfilIncerto: true,
         diasFechados,
+        ...abertas,
         diasFechadosIncertos,
         catalogo,
       };
@@ -186,6 +193,7 @@ export const Route = createFileRoute("/agendar/$shopSlug")({
           telefone: profile.phone,
           perfilIncerto: false,
           diasFechados,
+          ...abertas,
           diasFechadosIncertos,
           catalogo,
         }
@@ -195,6 +203,7 @@ export const Route = createFileRoute("/agendar/$shopSlug")({
           telefone: null,
           perfilIncerto: false,
           diasFechados,
+          ...abertas,
           diasFechadosIncertos,
           catalogo,
         };
@@ -303,6 +312,13 @@ function BookingWizard() {
     () => (chaveDiasFechados ? chaveDiasFechados.split(",").map(Number) : SEM_DIAS_FECHADOS),
     [chaveDiasFechados],
   );
+  const chaveDatasAbertas = (
+    dadosRota && "datasAbertas" in dadosRota ? (dadosRota.datasAbertas ?? []) : []
+  ).join(",");
+  const datasAbertas = useMemo<readonly string[]>(
+    () => (chaveDatasAbertas ? chaveDatasAbertas.split(",") : []),
+    [chaveDatasAbertas],
+  );
   // perfil público da loja (catálogo): existe mesmo quando ela ainda não aparece para agendamento
   const nomePublico = dadosRota?.nome ?? null;
   const telefonePublico = dadosRota?.telefone ?? null;
@@ -328,9 +344,11 @@ function BookingWizard() {
   // Mesmo motivo: dias fechados que mudam numa revalidação (incerto -> confirmado)
   // não podem refazer a carga e apagar a escolha em curso; a etapa de data lê o valor novo.
   const diasFechadosRef = useRef(diasFechados);
+  const datasAbertasRef = useRef(datasAbertas);
   useEffect(() => {
     diasFechadosRef.current = diasFechados;
-  }, [diasFechados]);
+    datasAbertasRef.current = datasAbertas;
+  }, [diasFechados, datasAbertas]);
   // o que veio pronto no HTML; lido só na montagem
   const [doServidor] = useState(() => dadosRota?.catalogo ?? null);
   // vale uma vez: depois de trocar de loja, a mesma loja é relida da rede
@@ -557,13 +575,13 @@ function BookingWizard() {
    * estar fechado: descarta data e horário (também no rascunho) e volta à data.
    */
   useEffect(() => {
-    if (!dataEmDiaFechado(date, diasFechados)) return;
+    if (!dataEmDiaFechado(date, diasFechados, datasAbertas)) return;
     setDate(null);
     setSlot(null);
     setStep((atual) => etapaSemData(atual));
     const rascunho = readBookingDraft(shopSlug);
     if (rascunho) writeBookingDraft({ ...rascunho, date: null, time: null });
-  }, [diasFechados, date, shopSlug]);
+  }, [diasFechados, datasAbertas, date, shopSlug]);
 
   /*
    * Virada do dia NO FUSO DA LOJA com o assistente aberto (ou rascunho antigo):
@@ -631,6 +649,7 @@ function BookingWizard() {
       professionals,
       fuso: fusoDaLoja,
       diasFechados,
+      datasAbertas,
     });
     for (const pedido of pedidos) {
       horariosAdiantados.adiantar(pedido, () => buscarHorarios({ data: pedido }));
@@ -643,6 +662,7 @@ function BookingWizard() {
     professionals,
     fusoDaLoja,
     diasFechados,
+    datasAbertas,
     buscarHorarios,
     horariosAdiantados,
     profissionalPrimeiro,
@@ -678,7 +698,7 @@ function BookingWizard() {
     const dia = lerDiaDoLink(window.location.search, hojeDaLoja);
     if (!dia) return;
     const d = diasOferecidos(hojeDaLoja).find((x) => format(x, "yyyy-MM-dd") === dia);
-    if (!d || diasFechadosRef.current.includes(d.getDay())) return;
+    if (!d || lojaNaoAbre(d, diasFechadosRef.current, datasAbertasRef.current)) return;
     setDate(d);
     setSlot(null);
     writeBookingDraft({
@@ -701,10 +721,10 @@ function BookingWizard() {
   // ele chega, já com o dia do horário no calendário da loja (TEC-15)
   const promoverRascunho = useCallback(() => {
     const draft = readBookingDraft(shopSlug);
-    if (draft && rascunhoProntoParaConfirmar(draft, diasFechados, fusoDaLoja)) {
+    if (draft && rascunhoProntoParaConfirmar(draft, diasFechados, fusoDaLoja, datasAbertas)) {
       setPedeConfirmacao(true);
     }
-  }, [shopSlug, diasFechados, fusoDaLoja]);
+  }, [shopSlug, diasFechados, datasAbertas, fusoDaLoja]);
   const { authResolved, authedUser } = useSessaoDoAgendar(promoverRascunho);
 
   // Atende ao pedido do login com o estado ATUAL (ver decidirPedidoDeConfirmacao):
@@ -1026,7 +1046,14 @@ function BookingWizard() {
         // rascunho antigo, gravado com o dia do navegador, volta no dia certo.
         const fusoDoRascunho = fusoValido(shopRow.timezone);
         const draftDate = dataEfetivaDoRascunho(draft, fusoDoRascunho);
-        if (rascunhoComDataRuim(draft, diasFechadosRef.current, fusoDoRascunho)) {
+        if (
+          rascunhoComDataRuim(
+            draft,
+            diasFechadosRef.current,
+            fusoDoRascunho,
+            datasAbertasRef.current,
+          )
+        ) {
           // Persiste o rascunho sem data/horário: nenhum outro caminho (ex.: o
           // efeito de login) volta a promover a etapa 6 com o dia fechado.
           writeBookingDraft({ ...draft, date: null, time: null });
@@ -1070,7 +1097,12 @@ function BookingWizard() {
         if (
           slotDoRascunho &&
           draftProfessional &&
-          rascunhoProntoParaConfirmar(draft, diasFechadosRef.current, fusoDoRascunho)
+          rascunhoProntoParaConfirmar(
+            draft,
+            diasFechadosRef.current,
+            fusoDoRascunho,
+            datasAbertasRef.current,
+          )
         ) {
           setStep(6);
         } else if (draftDate) setStep(3);
@@ -1518,6 +1550,7 @@ function BookingWizard() {
             date={date}
             tz={fusoValido(shop.timezone)}
             diasFechados={diasFechados}
+            datasAbertas={datasAbertas}
             diasFechadosIncertos={dadosRota?.diasFechadosIncertos === true}
             onPick={escolherData}
           />
@@ -1535,6 +1568,7 @@ function BookingWizard() {
             onHorariosNaTela={adiantarPassoDeDadosQuandoOcioso}
             tz={fusoValido(shop.timezone)}
             diasFechados={diasFechados}
+            datasAbertas={datasAbertas}
             onOutraData={escolherData}
             avisoDeVaga={
               <AvisoDeVaga

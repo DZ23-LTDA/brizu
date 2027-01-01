@@ -26,7 +26,16 @@ function mensagem(erro: unknown, padrao: string): string {
  * gerente) escolhe se a loja fecha; fechar vira um bloqueio da loja inteira no
  * dia, que a agenda pública e a Sofia já respeitam. A recepção só vê.
  */
-export function FeriadosDaLoja({ shopId, anoInicial }: { shopId: string; anoInicial?: number }) {
+export function FeriadosDaLoja({
+  shopId,
+  anoInicial,
+  onHorarioEspecial,
+}: {
+  shopId: string;
+  anoInicial?: number;
+  /** leva a data ao cartão de horário especial */
+  onHorarioEspecial?: (dia: string) => void;
+}) {
   const doRamo = useTextoDoRamo();
   const listar = useServerFn(listarFeriadosDaLoja);
   const definir = useServerFn(definirFeriadosFechados);
@@ -154,7 +163,10 @@ export function FeriadosDaLoja({ shopId, anoInicial }: { shopId: string; anoInic
           {resposta.feriados.map((f) => {
             const rotulo = `${f.nome} (${rotuloData(f.data)})`;
             return (
-              <li key={f.data} className="flex items-center justify-between gap-3 py-2">
+              <li
+                key={f.data}
+                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2"
+              >
                 <div className="min-w-0">
                   <p className={`text-sm font-medium ${f.passado ? "text-muted-foreground" : ""}`}>
                     {f.nome}
@@ -174,10 +186,21 @@ export function FeriadosDaLoja({ shopId, anoInicial }: { shopId: string; anoInic
                     </p>
                   )}
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="ml-auto flex shrink-0 items-center gap-2">
                   <Badge variant={f.fechado ? "destructive" : "outline"}>
                     {f.fechado ? "Fechado" : "Aberto"}
                   </Badge>
+                  {podeEditar && onHorarioEspecial && f.podeFechar && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Horário especial em ${rotulo}`}
+                      onClick={() => onHorarioEspecial(f.data)}
+                    >
+                      Horário especial
+                    </Button>
+                  )}
                   {podeEditar && (
                     <Switch
                       checked={f.fechado}

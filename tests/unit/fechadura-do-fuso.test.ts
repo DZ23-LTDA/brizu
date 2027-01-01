@@ -102,14 +102,10 @@ const EXCECOES: Record<Regra, Record<string, string>> = {
   },
   // getDay(), getDate(), setHours()...: dependem do relógio de quem roda
   "data-de-calendario": {
-    "components/booking-wizard/BookingWizardSteps.tsx": "dias ao meio-dia (hojeNoFuso)",
-    "components/booking-wizard/decisoes-do-assistente.ts": "dias ao meio-dia (hojeNoFuso)",
-    "components/booking-wizard/horarios-adiantados.ts": "dias ao meio-dia (hojeNoFuso)",
     "components/public/public-footer.tsx": "ano do rodapé",
     "lib/comum/data-do-rascunho.ts": "dias ao meio-dia",
     "lib/comum/datetime.ts": "dias ao meio-dia",
     "lib/lgpd/arquivo-do-titular.ts": "nome do arquivo baixado, no dia de quem baixa",
-    "routes/agendar.$shopSlug.tsx": "dias ao meio-dia (hojeNoFuso)",
   },
   // import comum do date-fns, que formata e lê no relógio do aparelho
   "biblioteca-de-data": {
@@ -118,6 +114,8 @@ const EXCECOES: Record<Regra, Record<string, string>> = {
     "components/booking-wizard/BookingWizardSteps.tsx": "dias ao meio-dia (hojeNoFuso)",
     "components/booking-wizard/horarios-adiantados.ts": "dias ao meio-dia (hojeNoFuso)",
     "routes/agendar.$shopSlug.tsx": "dias ao meio-dia (hojeNoFuso)",
+    "lib/comum/data-do-rascunho.ts":
+      "dias ao meio-dia (hojeNoFuso), comparados com as datas abertas",
     "routes/_authenticated/admin/assinaturas.tsx": "vencimento: data pura, ao meio-dia",
   },
   // dayjs, luxon, moment..., ou o date-fns por import(), require() e reexportação: a regra do format() não os alcança

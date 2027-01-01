@@ -180,6 +180,7 @@ function montar(gravadas: Linha[] = [], previa = "bom dia") {
       services: [],
       professionals: [],
       business_hours: [],
+      brizu_horarios_especiais: [],
       barber_schedule_blocks: [],
       whatsapp_message_logs: [],
       integration_logs: [],

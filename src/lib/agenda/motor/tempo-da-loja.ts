@@ -14,6 +14,57 @@ export type LinhaExpediente = {
   closed: boolean;
 };
 
+/** Horário especial de uma data (véspera, feriado): substitui o da semana só naquele dia. */
+export type DiaEspecial = {
+  /** YYYY-MM-DD, local à loja */
+  dia: string;
+  opens_at: string;
+  closes_at: string;
+  break_start?: string | null;
+  break_end?: string | null;
+};
+
+/** A linha de brizu_horarios_especiais como o banco a devolve. */
+export type LinhaEspecialDoBanco = {
+  dia: string;
+  abre: string;
+  fecha: string;
+  pausa_inicio: string | null;
+  pausa_fim: string | null;
+};
+
+/** A leitura da equipe traz também a data removida (sem horário, só com a versão): não conta. */
+export function especiaisDoBanco(
+  linhas: ReadonlyArray<LinhaEspecialDoBanco | { abre: null }>,
+): DiaEspecial[] {
+  return linhas
+    .filter((l): l is LinhaEspecialDoBanco => !!l.abre)
+    .map((l) => ({
+      dia: l.dia,
+      opens_at: l.abre,
+      closes_at: l.fecha,
+      break_start: l.pausa_inicio,
+      break_end: l.pausa_fim,
+    }));
+}
+
+/**
+ * A linha do expediente que vale numa data: o horário especial dela, se houver (abre inclusive um dia
+ * fechado na semana); senão, a da semana. Dia fechado (feriado, "Outro dia fechado") é bloqueio e vence
+ * por fora daqui.
+ */
+export function linhaDoDia(
+  dateISO: string,
+  semana: readonly LinhaExpediente[],
+  especiais: readonly DiaEspecial[] = [],
+): LinhaExpediente | undefined {
+  const weekday = diaDaSemana(dateISO);
+  const especial = especiais.find((e) => e.dia === dateISO);
+  if (!especial) return semana.find((h) => h.weekday === weekday);
+  const { opens_at, closes_at, break_start, break_end } = especial;
+  return { weekday, opens_at, closes_at, break_start, break_end, closed: false };
+}
+
 /**
  * Um formatador por fuso, reaproveitado: criar um Intl.DateTimeFormat custa muito mais que usá-lo,
  * e a remarcação confere cada horário da grade. Fuso inválido lança e não fica guardado.
@@ -122,11 +173,12 @@ export function cabeNoExpediente(
   inicio: number,
   fim: number,
   timeZone: string,
+  especiais: readonly DiaEspecial[] = [],
 ): boolean {
   if (!isValidTimeZone(timeZone) || !(fim > inicio)) return false;
   const diaLocal = dataLocalDoInstante(inicio, timeZone);
   for (const dia of [diaLocal, addLocalDays(diaLocal, -1)]) {
-    const bh = linhas.find((h) => h.weekday === diaDaSemana(dia));
+    const bh = linhaDoDia(dia, linhas, especiais);
     if (!diaTemExpediente(bh)) continue;
     // horário de parede que não existe no fuso (salto do horário de verão): o
     // dia não vale. MESMA lista de horários conferida pelo banco.

@@ -161,6 +161,7 @@ function montar(
       ],
       services: [],
       professionals: [],
+      brizu_horarios_especiais: [],
       business_hours: [],
       barber_schedule_blocks: [],
       whatsapp_message_logs: [],

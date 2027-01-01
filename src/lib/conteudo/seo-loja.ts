@@ -11,6 +11,7 @@ import { situacaoDoDia } from "@/lib/agenda/expediente/horario-valido";
 
 export type PerfilParaSeo = {
   slug: string;
+  dias_especiais?: ReadonlyArray<{ dia: string; abre: string; fecha: string }>;
   name: string;
   description: string | null;
   address: string | null;
@@ -232,6 +233,17 @@ export function dadosEstruturadosDaLoja(perfil: PerfilParaSeo, origem: string): 
         }
       : {}),
     ...(horarios.length ? { openingHoursSpecification: horarios } : {}),
+    ...(perfil.dias_especiais?.length
+      ? {
+          specialOpeningHoursSpecification: perfil.dias_especiais.map((d) => ({
+            "@type": "OpeningHoursSpecification",
+            validFrom: d.dia,
+            validThrough: d.dia,
+            opens: d.abre,
+            closes: d.fecha,
+          })),
+        }
+      : {}),
     ...(precos.length
       ? {
           priceRange:

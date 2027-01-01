@@ -425,6 +425,20 @@
       "arquivo": "src/lib/financeiro/gorjetas.ts"
     }
   },
+  "brizu_dias_especiais": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/dias-especiais.tsx"
+    }
+  },
+  "brizu_dias_especiais_publicos": {
+    "papeis": ["anon", "authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/barber-catalog.server.ts"
+    }
+  },
   "brizu_entregar_gorjetas": {
     "papeis": ["authenticated"],
     "chamador": {
@@ -1109,6 +1123,13 @@
     "chamador": {
       "tipo": "app",
       "arquivo": "src/components/agenda/remarcar-atendimento.tsx"
+    }
+  },
+  "brizu_salvar_dia_especial": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/dias-especiais.tsx"
     }
   },
   "brizu_trocar_servico": {

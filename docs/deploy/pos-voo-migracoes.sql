@@ -4325,3 +4325,29 @@ select case when falta is null then 'ok: o horário do profissional vale em toda
             or has_function_privilege('authenticated', to_regprocedure(f.nome), 'EXECUTE')
       ) o
   ) passo700;
+
+-- 701) TRAVA: o horário especial de uma data vale na régua (20261124003701, roteiro item 1.701). Dá ERRO se as janelas do dia
+--      não leem a tabela, se a tabela ficou aberta à API, ou se as funções faltam ou estão com o papel errado.
+select case when falta is null then 'ok: o horário especial de uma data vale em toda reserva'
+            else ('BLOQUEADOR horário especial: ' || falta)::int::text end as resultado
+  from (
+    select string_agg(o.que, ', ') as falta
+      from (
+        select 'as janelas do dia não leem o horário especial' as que
+         where not coalesce(pg_get_functiondef(to_regprocedure('private.brizu_janelas_do_dia(uuid,date)'))
+                              like '%brizu_horarios_especiais%', false)
+        union all
+        select 'tabela aberta à API ou ausente'
+         where to_regclass('public.brizu_horarios_especiais') is null
+            or has_table_privilege('anon', to_regclass('public.brizu_horarios_especiais'), 'SELECT, INSERT, UPDATE, DELETE')
+            or has_table_privilege('authenticated', to_regclass('public.brizu_horarios_especiais'), 'SELECT, INSERT, UPDATE, DELETE')
+        union all
+        select f.nome || ' com acesso errado ou ausente'
+          from (values ('public.brizu_dias_especiais(uuid,date,date)', false),
+                       ('public.brizu_dias_especiais_publicos(uuid)', true),
+                       ('public.brizu_salvar_dia_especial(uuid,date,jsonb,integer,text)', false)) as f(nome, visitante)
+         where to_regprocedure(f.nome) is null
+            or has_function_privilege('anon', to_regprocedure(f.nome), 'EXECUTE') is distinct from f.visitante
+            or not has_function_privilege('authenticated', to_regprocedure(f.nome), 'EXECUTE')
+      ) o
+  ) passo701;

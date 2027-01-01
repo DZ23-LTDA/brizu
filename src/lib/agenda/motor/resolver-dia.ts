@@ -10,12 +10,13 @@
  */
 import { diaTemExpediente } from "@/lib/agenda/expediente/business-hours";
 import { dataDoDiaFechado } from "@/lib/agenda/expediente/feriados-agenda";
-import { diaDaSemana } from "@/lib/shop-clock";
 import {
   addLocalDays,
   cabeNoExpediente,
   isValidTimeZone,
+  linhaDoDia,
   zonedLocalEpoch,
+  type DiaEspecial,
   type LinhaExpediente,
 } from "./tempo-da-loja";
 
@@ -48,6 +49,8 @@ type OcupacaoDoProfissional = { professional_id: string; starts_at: string; ends
 /** O que a primeira rodada de leituras traz e basta para a triagem. */
 export type BaseDoDia = {
   expediente: readonly LinhaExpediente[];
+  /** horários especiais por data; vazio: só a semana */
+  especiais?: readonly DiaEspecial[];
   /** profissionais ativos da loja */
   profissionais: readonly ProfissionalDoDia[];
   /** quem faz o serviço pedido; nulo: sem filtro pelo serviço */
@@ -60,6 +63,8 @@ export type DiaDaLoja = {
   /** fuso IANA da loja, sem padrão: vazio ou inválido dá shop_timezone_invalid */
   timeZone: string;
   expediente: readonly LinhaExpediente[];
+  /** horários especiais por data; vazio: só a semana */
+  especiais?: readonly DiaEspecial[];
   /** só quem entra no cálculo (a saída da triagem) */
   profissionais: readonly ProfissionalDoDia[];
   atendimentos: readonly OcupacaoDoProfissional[];
@@ -154,7 +159,11 @@ export function triagemDoDia(
     dayEndEpoch: number;
   },
 ): { notes: string[] } | { profissionais: ProfissionalDoDia[] } {
-  if (!base.expediente.some((h) => diaTemExpediente(h))) {
+  // loja sem nenhum dia na semana ainda atende numa data com horário especial
+  if (
+    !base.expediente.some((h) => diaTemExpediente(h)) &&
+    !diaTemExpediente(linhaDoDia(pedido.dateISO, base.expediente, base.especiais))
+  ) {
     return { notes: ["business_hours_not_configured"] };
   }
   if (base.profissionais.length === 0) {
@@ -188,7 +197,7 @@ export function triagemDoDia(
 
 /** Da abertura ao fechamento do dia, com o intervalo; ou por que o dia não tem horário. */
 export function janelaDoDia(
-  dia: Pick<DiaDaLoja, "timeZone" | "expediente">,
+  dia: Pick<DiaDaLoja, "timeZone" | "expediente" | "especiais">,
   dateISO: string,
 ): { notes: string[] } | { abre: number; fecha: number; intervalo: Faixa | null } {
   const { timeZone } = dia;
@@ -197,7 +206,7 @@ export function janelaDoDia(
     return { notes: ["shop_timezone_invalid"] };
   }
   const dayEndEpoch = zonedLocalEpoch(addLocalDays(dateISO, 1), "00:00", timeZone);
-  const bh = dia.expediente.find((h) => h.weekday === diaDaSemana(dateISO));
+  const bh = linhaDoDia(dateISO, dia.expediente, dia.especiais);
   if (!diaTemExpediente(bh)) {
     return { notes: ["shop_closed_this_weekday"] };
   }
@@ -341,7 +350,8 @@ export function resolverDia(dia: DiaDaLoja, pedido: PedidoDoDia, agora: number):
       const slotEnd = cursor + durationMs;
       const conflict =
         busy.some(([bs, be]) => cursor < be && slotEnd > bs) ||
-        (somenteNoExpediente && !cabeNoExpediente(dia.expediente, cursor, slotEnd, timeZone));
+        (somenteNoExpediente &&
+          !cabeNoExpediente(dia.expediente, cursor, slotEnd, timeZone, dia.especiais));
       if (!conflict) {
         const startDate = new Date(cursor);
         out.push({

@@ -15,10 +15,11 @@ vi.mock("@/hooks/use-active-shop", () => {
 });
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    rpc: () => Promise.resolve({ data: [], error: null }),
     from: (tabela: string) => {
       const q: Record<string, unknown> = {};
       let pagina = 1;
-      for (const m of ["select", "eq", "gte", "order", "limit"]) q[m] = () => q;
+      for (const m of ["select", "eq", "is", "gte", "order", "limit"]) q[m] = () => q;
       // o filtro `or` é o cursor da página seguinte: a segunda vem vazia
       q.or = () => {
         pagina = 2;

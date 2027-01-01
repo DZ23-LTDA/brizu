@@ -573,6 +573,10 @@ REVOKE EXECUTE ON ROUTINE public.brizu_devolver_no_balcao(uuid,integer,text,text
 GRANT EXECUTE ON ROUTINE public.brizu_devolver_no_balcao(uuid,integer,text,text,uuid,boolean) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_devolver_tentativa(text[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_devolver_tentativa(text[]) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_dias_especiais_publicos(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_dias_especiais_publicos(uuid) TO anon, authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_dias_especiais(uuid,date,date) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_dias_especiais(uuid,date,date) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_dizer_quem_fez(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_dizer_quem_fez(uuid,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_dona_da_loja(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
@@ -1184,6 +1188,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_saldo_negativo_da_loja(uuid) FROM PUBLIC,
 GRANT EXECUTE ON ROUTINE public.brizu_saldo_negativo_da_loja(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_saldos_a_ler(integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_saldos_a_ler(integer) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_salvar_dia_especial(uuid,date,jsonb,integer,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_salvar_dia_especial(uuid,date,jsonb,integer,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_salvar_ficha(uuid,timestamp with time zone,text,text,date,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_salvar_ficha(uuid,timestamp with time zone,text,text,date,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_salvar_horario_do_profissional(uuid,jsonb,integer,text) FROM PUBLIC, anon, authenticated, service_role;

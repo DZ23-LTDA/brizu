@@ -122,6 +122,7 @@ function montar(c: Cenario) {
       services: [],
       professionals: [],
       business_hours: [],
+      brizu_horarios_especiais: [],
       barber_schedule_blocks: [],
       appointments: [],
       whatsapp_message_logs: [],

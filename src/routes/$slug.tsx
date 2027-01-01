@@ -407,6 +407,25 @@ function BarberCatalogProfilePage({ profile }: { profile: PerfilComVitrine }) {
             ) : (
               <p className="mt-4 text-sm text-muted-foreground">Horários não informados.</p>
             )}
+            {profile.dias_especiais_incertos ? (
+              <p className="mt-4 text-sm text-muted-foreground">
+                Não foi possível conferir se há datas com horário diferente. Ao agendar, só aparecem
+                os horários que existem.
+              </p>
+            ) : null}
+            {profile.dias_especiais?.length ? (
+              <>
+                <h3 className="titulo-item mt-5">Datas com horário diferente</h3>
+                <dl className="mt-2 divide-y divide-border border-y border-border text-sm">
+                  {profile.dias_especiais.map((d) => (
+                    <div key={d.dia} className="flex justify-between gap-4 py-3">
+                      <dt className="font-medium">{`${d.dia.slice(8, 10)}/${d.dia.slice(5, 7)}`}</dt>
+                      <dd className="text-muted-foreground">{`${d.abre} – ${d.fecha}`}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </>
+            ) : null}
           </div>
           {/*
             FORMAS DE PAGAMENTO — o dono marca, o cliente vê.
