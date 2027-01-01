@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
+import { useTextoAtrasado } from "@/hooks/use-texto-atrasado";
 import {
   CommandDialog,
   CommandEmpty,
@@ -47,6 +48,12 @@ export function CommandPalette({
       to: string;
     }[]
   >([]);
+  // a busca de clientes passa pelo teto de leitura (20261124003661); sem atraso, CADA tecla gastaria o
+  // teto. O campo mostra `query` ao vivo, mas a consulta só roda no texto já "descansado".
+  const buscaAtrasada = useTextoAtrasado(query);
+  // o erro da busca de clientes (teto estourado, rede) não pode virar "Nenhum resultado" em silêncio:
+  // os outros resultados aparecem e um aviso diz que os clientes não puderam ser buscados.
+  const [clientesFalharam, setClientesFalharam] = useState(false);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -66,8 +73,9 @@ export function CommandPalette({
   }, []);
 
   useEffect(() => {
-    if (!query || query.length < 2) {
+    if (!buscaAtrasada || buscaAtrasada.length < 2) {
       setResults([]);
+      setClientesFalharam(false);
       return;
     }
     // SEC-006 (P1): a busca global consultava clients, professionals, appointments
@@ -78,17 +86,19 @@ export function CommandPalette({
     const shopId = shop?.id;
     if (!shopId) {
       setResults([]);
+      setClientesFalharam(false);
       return;
     }
 
     // O texto digitado ia cru para dentro do .or() do PostgREST: vírgula quebrava
     // o filtro e parêntese o alterava em silêncio (F24). Agora só passa o termo
     // permitido, e dentro do .or() ele vai entre aspas.
-    const termoSeguro = termoDeBuscaSeguro(query);
-    const filtroCliente = filtroContemTexto(query, ["name", "phone"]);
-    const filtroConversa = filtroContemTexto(query, ["contact_name", "phone"]);
+    const termoSeguro = termoDeBuscaSeguro(buscaAtrasada);
+    const filtroCliente = filtroContemTexto(buscaAtrasada, ["name", "phone"]);
+    const filtroConversa = filtroContemTexto(buscaAtrasada, ["contact_name", "phone"]);
     if (!termoSeguro || !filtroCliente || !filtroConversa) {
       setResults([]);
+      setClientesFalharam(false);
       return;
     }
     const term = `%${termoSeguro}%`;
@@ -101,7 +111,7 @@ export function CommandPalette({
         supabase.rpc("brizu_lista_de_clientes", {
           _shop_id: shopId,
           _segmento: null,
-          _busca: query,
+          _busca: buscaAtrasada,
           _cursor: null,
           _tamanho: 5,
         }),
@@ -129,6 +139,8 @@ export function CommandPalette({
           .limit(5),
       ]);
       if (ctrl.signal.aborted) return;
+      // o erro da busca de clientes não some: aparece como aviso, sem derrubar os outros resultados
+      setClientesFalharam(Boolean(clients.error));
       const out: typeof results = [];
       const fichasCliente =
         (
@@ -171,7 +183,7 @@ export function CommandPalette({
       setResults(out);
     })();
     return () => ctrl.abort();
-  }, [query, shop?.id]);
+  }, [buscaAtrasada, shop?.id]);
 
   const go = (to: string) => {
     setOpen(false);
@@ -226,6 +238,14 @@ export function CommandPalette({
             </CommandItem>
           ))}
         </CommandGroup>
+
+        {clientesFalharam && (
+          <div role="status" className="px-3 py-2 text-xs text-status-aviso-fg">
+            {doRamo(
+              "Não foi possível buscar clientes agora (tente de novo em instantes). Os demais resultados aparecem abaixo.",
+            )}
+          </div>
+        )}
 
         {results.length > 0 && (
           <>

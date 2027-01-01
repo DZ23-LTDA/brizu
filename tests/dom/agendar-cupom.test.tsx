@@ -138,8 +138,11 @@ describe("cupom no agendamento", () => {
     montar(LOGADO);
     await waitFor(() => expect(screen.getByTestId("campo-cupom-agendamento")).toBeTruthy());
     await agendarComCupom("BRIZU20");
-    // 3661: o pré-preenchimento (brizu_meu_contato) roda antes; o resgate do cupom é outra chamada
-    expect(banco.chamadasRpc.some(([n]) => n === "brizu_resgatar_cupom_no_agendamento")).toBe(true);
+    // 3661: o pré-preenchimento (brizu_meu_contato) roda antes; o resgate do cupom é outra chamada.
+    // Resgatado UMA vez (não zero, não repetido): dois resgates cobrariam/dobrariam o desconto.
+    expect(
+      banco.chamadasRpc.filter(([n]) => n === "brizu_resgatar_cupom_no_agendamento"),
+    ).toHaveLength(1);
     expect(ultimoBooked!.agendamento.id).toBe("ag-1");
     expect(ultimoBooked!.avisoDoCupom?.tipo).toBe("ok");
     expect(ultimoBooked!.precoEmTexto).toContain("100");

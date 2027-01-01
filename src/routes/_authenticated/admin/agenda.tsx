@@ -2178,7 +2178,8 @@ function ApptCard({
             {a.service?.name ?? "Serviço"}
           </div>
           <div className="text-sm text-muted-foreground">
-            {a.client?.name ?? doRamo("Cliente")}, {a.client?.phone ?? ""}
+            {a.client?.name ?? doRamo("Cliente")}
+            {a.client?.phone ? `, ${a.client.phone}` : ""}
           </div>
           <AtendidoDoHorario
             nome={a.atendido_nome}

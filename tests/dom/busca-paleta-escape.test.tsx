@@ -27,9 +27,12 @@ vi.mock("@/integrations/supabase/client", () => ({
     // _busca (não interpolado num filtro), então caractere de sintaxe nunca vira condição do PostgREST.
     rpc: (nome: string, args: unknown) => {
       mocks.consultas++;
-      if (nome === "brizu_lista_de_clientes") {
-        mocks.buscasRpc.push(String((args as { _busca?: string } | null)?._busca ?? ""));
+      // recusa nome de função desconhecido: se a paleta passar a chamar outra rpc, o teste acusa em vez de
+      // aceitar em silêncio (a busca de cliente é só brizu_lista_de_clientes).
+      if (nome !== "brizu_lista_de_clientes") {
+        throw new Error(`rpc inesperada na busca da paleta: ${nome}`);
       }
+      mocks.buscasRpc.push(String((args as { _busca?: string } | null)?._busca ?? ""));
       return Promise.resolve({ data: { fichas: [] }, error: null });
     },
   },

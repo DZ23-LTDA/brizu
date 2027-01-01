@@ -145,6 +145,7 @@ describe("validação da ficha", () => {
         birthday: "1990-12-01",
         notes: null,
         temConta: false,
+        contatoNaoLido: false,
         versao: "v1",
       }),
     ).toEqual({ nome: "Ana", email: "", dia: "1", mes: "12", ano: "1990", observacoes: "" });

@@ -82,8 +82,20 @@ vi.mock("@/integrations/supabase/client", () => ({
         mocks.falhar === loja
           ? { data: null, error: { message: "caiu" } }
           : m.brizu_lista_de_clientes!(args);
-      // segurar uma resposta pela busca (telefone/nome) ou, sem busca, pela loja
-      return mocks.segurar === (busca || loja)
+      // segurar uma resposta pela busca (telefone/nome) ou, sem busca, pela loja. O _busca do telefone vem CRU
+      // (pode ter o 55 da colagem internacional), então a comparação normaliza os dois lados: senão um telefone
+      // com 55 nunca casaria com o `segurar` nacional e a prova da resposta atrasada passaria vazia (sem segurar nada).
+      const semDdi = (s: string) => {
+        const d = s.replace(/\D/g, "");
+        return d && (s.startsWith("+55") || (d.startsWith("55") && d.length >= 12))
+          ? d.slice(2)
+          : d || s;
+      };
+      const alvo = busca || loja;
+      const presa =
+        mocks.segurar !== null &&
+        (mocks.segurar === alvo || semDdi(mocks.segurar) === semDdi(alvo));
+      return presa
         ? new Promise((resolve) => mocks.soltar.push(() => resolve(resposta)))
         : Promise.resolve(resposta);
     },
@@ -229,6 +241,8 @@ describe("agendamento rápido: busca de cliente", () => {
     mocks.segurar = "11900000001";
     digitar("11900000001");
     await passar(300);
+    // a resposta do texto antigo ficou MESMO presa (senão esta prova passaria vazia)
+    expect(mocks.soltar.length).toBeGreaterThan(0);
     digitar("11900000002");
     await passar(300);
     expect(nomes()).toEqual([expect.stringContaining("Cliente 002")]);
@@ -411,6 +425,8 @@ describe("agendamento rápido aberto com o telefone do alerta", () => {
     mocks.segurar = "31977776666";
     tela.rerender(comTelefone("5531977776666"));
     await passar(1000);
+    // o telefone veio com 55 (colagem do WhatsApp): a resposta ficou MESMO presa apesar disso
+    expect(mocks.soltar.length).toBeGreaterThan(0);
     // a consulta ainda não respondeu: nada de cadastro
     expect(screen.queryByLabelText("Telefone")).toBeNull();
     await act(async () => mocks.soltar.splice(0).forEach((s) => s()));
@@ -424,6 +440,8 @@ describe("agendamento rápido aberto com o telefone do alerta", () => {
     render(comTelefone("5521988887777"));
     await passar();
     await passar(1000);
+    // a busca do telefone (com 55) ficou MESMO presa — senão a prova abaixo não provaria nada
+    expect(mocks.soltar.length).toBeGreaterThan(0);
     // a pessoa procura outra coisa, não acha, e volta ao telefone
     digitar("zzz");
     await passar(1000);
@@ -438,6 +456,8 @@ describe("agendamento rápido aberto com o telefone do alerta", () => {
     render(comTelefone("5531977776666"));
     await passar();
     await passar(1000);
+    // a busca do telefone (com 55) ficou MESMO presa: o que vem depois é a resposta atrasada, não a inicial
+    expect(mocks.soltar.length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("button", { name: "+ Cadastrar novo" }));
     fireEvent.change(screen.getByLabelText("Telefone"), { target: { value: "11988887777" } });
     const digitado = (screen.getByLabelText("Telefone") as HTMLInputElement).value;

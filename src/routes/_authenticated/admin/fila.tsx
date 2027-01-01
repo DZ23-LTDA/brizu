@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { SimpleCrud } from "@/components/admin/simple-crud";
 import { emSuporte, OBSERVACAO_OCULTA } from "@/lib/conta/aba-do-suporte";
 import { Card } from "@/components/ui/card";
@@ -16,26 +16,66 @@ export const Route = createFileRoute("/_authenticated/admin/fila")({
 
 type Opcao = { id: string; name: string };
 
+// o nome (só o nome) de uma ficha, para a coluna da tabela: buscado por id, cacheado entre células e
+// recargas. NÃO carregamos todas as fichas — o contato sai por função com teto (20261124003661), e o
+// nome segue legível por authenticated. A escolha na hora de criar usa a busca no servidor (campo
+// busca_cliente), que mostra o telefone mascarado para separar duas clientes com o mesmo nome.
+const cacheDeNomes = new Map<string, string>();
+
+function NomeDoCliente({ shopId, clientId }: { shopId: string; clientId: string }) {
+  const doRamo = useTextoDoRamo();
+  const [estado, setEstado] = useState<{ nome: string } | "carregando" | "nao_achou">(() =>
+    cacheDeNomes.has(clientId) ? { nome: cacheDeNomes.get(clientId) as string } : "carregando",
+  );
+  useEffect(() => {
+    if (cacheDeNomes.has(clientId)) {
+      setEstado({ nome: cacheDeNomes.get(clientId) as string });
+      return;
+    }
+    let vivo = true;
+    setEstado("carregando");
+    void supabase
+      .from("clients")
+      .select("name")
+      .eq("shop_id", shopId)
+      .eq("id", clientId)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!vivo) return;
+        if (data?.name) {
+          cacheDeNomes.set(clientId, data.name);
+          setEstado({ nome: data.name });
+        } else {
+          setEstado("nao_achou");
+        }
+      });
+    return () => {
+      vivo = false;
+    };
+  }, [shopId, clientId]);
+  if (estado === "carregando") return <span className="text-muted-foreground">…</span>;
+  if (estado === "nao_achou") return <>{doRamo("Cliente não encontrado")}</>;
+  return <>{estado.nome}</>;
+}
+
 function FilaPage() {
   const doRamo = useTextoDoRamo();
   const { shop } = useActiveShop({ kind: "admin" });
-  const [clients, setClients] = useState<Array<{ id: string; name: string }>>([]);
   const [servicos, setServicos] = useState<Opcao[]>([]);
   const [profissionais, setProfissionais] = useState<Opcao[]>([]);
   const [reservaram, setReservaram] = useState<ReadonlySet<string>>(() => new Set());
-  const [loadingClients, setLoadingClients] = useState(true);
-  const [clientError, setClientError] = useState(false);
+  const [carregando, setCarregando] = useState(true);
+  const [erro, setErro] = useState(false);
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
     if (!shop?.id) {
-      setClients([]);
-      setLoadingClients(false);
+      setCarregando(false);
       return;
     }
     let cancelled = false;
-    setLoadingClients(true);
-    setClientError(false);
+    setCarregando(true);
+    setErro(false);
     void (async () => {
       try {
         const [srv, pros, quem] = await Promise.all([
@@ -55,30 +95,14 @@ function FilaPage() {
         ]);
         const falhou = srv.error ?? pros.error ?? quem.error;
         if (falhou) throw falhou;
-        const all: Array<{ id: string; name: string }> = [];
-        for (let from = 0; ; from += 1000) {
-          const { data, error } = await supabase
-            .from("clients")
-            .select("id,name")
-            .eq("shop_id", shop.id)
-            .order("name", { ascending: true })
-            .range(from, from + 999);
-          if (error) throw error;
-          all.push(...(data ?? []));
-          if ((data?.length ?? 0) < 1000) break;
-        }
         if (cancelled) return;
-        setClients(all);
         setServicos(srv.data ?? []);
         setProfissionais(pros.data ?? []);
         setReservaram(new Set(quem.data ?? []));
       } catch {
-        if (!cancelled) {
-          setClientError(true);
-          setClients([]);
-        }
+        if (!cancelled) setErro(true);
       } finally {
-        if (!cancelled) setLoadingClients(false);
+        if (!cancelled) setCarregando(false);
       }
     })();
     return () => {
@@ -86,20 +110,11 @@ function FilaPage() {
     };
   }, [reload, shop?.id]);
 
-  const clientOptions = useMemo(
-    () =>
-      clients.map((client) => ({
-        value: client.id,
-        label: client.name,
-      })),
-    [clients],
-  );
-
-  if (loadingClients) {
+  if (carregando) {
     return <Skeleton className="h-64 w-full" />;
   }
 
-  if (clientError) {
+  if (erro) {
     return (
       <Card className="p-8 text-center space-y-3" role="alert">
         <p className="text-sm text-muted-foreground">
@@ -126,9 +141,8 @@ function FilaPage() {
         {
           name: "client_id",
           label: doRamo("Cliente"),
-          type: "select",
+          type: "busca_cliente",
           required: true,
-          options: clientOptions,
         },
         {
           name: "service_id",
@@ -166,7 +180,11 @@ function FilaPage() {
           key: "client_id",
           label: doRamo("Cliente"),
           render: (value) =>
-            clients.find((client) => client.id === value)?.name ?? doRamo("Cliente não encontrado"),
+            shop?.id && value ? (
+              <NomeDoCliente shopId={shop.id} clientId={String(value)} />
+            ) : (
+              doRamo("Cliente não encontrado")
+            ),
         },
         {
           key: "status",

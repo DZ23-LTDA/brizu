@@ -1160,7 +1160,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
           }),
           query_client_context: tool({
             description:
-              "FIX E: contexto completo de um cliente: histórico, últimos serviços, profissional favorito, no-shows, pontos de fidelidade. Use antes de sugerir/agendar. O resultado traz client_id e primeiro nome; o telefone não é enviado a você.",
+              "FIX E: contexto completo de um cliente: histórico, últimos serviços, profissional favorito, no-shows, pontos de fidelidade. Use antes de sugerir/agendar. O resultado traz client_id e primeiro nome; o telefone não é enviado a você. Se vier found:false com indisponivel:true, a consulta FALHOU (não é 'cliente não existe'): não crie ficha nova nem afirme que não existe — diga que não deu para consultar agora e tente de novo.",
             inputSchema: z.object({
               client_id: z.string().uuid().nullable().optional(),
               phone: z.string().min(8).nullable().optional(),
@@ -1182,14 +1182,21 @@ export const Route = createFileRoute("/api/sofia/chat")({
                 if (!fichaId) {
                   const fone = phone ? telefoneNacional(phone) : null;
                   if (!fone) return { found: false };
-                  const { data: achadas } = (await supabase.rpc("brizu_ficha_por_telefone", {
-                    _shop_id: shopId,
-                    _phone: fone,
-                  })) as unknown as { data: Array<{ id: string }> | null };
+                  // ERRO (teto, permissão, rede) NÃO é "não existe": se virasse found:false, a Sofia diria
+                  // que a cliente não existe e cairia em ficha duplicada. Separa-se "não achei" (sem erro e
+                  // sem linha) de "não consegui consultar agora" (indisponivel), sem expor o motivo interno.
+                  const { data: achadas, error: erroFone } = (await supabase.rpc(
+                    "brizu_ficha_por_telefone",
+                    { _shop_id: shopId, _phone: fone },
+                  )) as unknown as {
+                    data: Array<{ id: string }> | null;
+                    error: { message: string } | null;
+                  };
+                  if (erroFone) return { found: false, indisponivel: true };
                   fichaId = achadas?.[0]?.id ?? null;
                   if (!fichaId) return { found: false };
                 }
-                const { data: clients } = await supabase
+                const { data: clients, error: erroClients } = await supabase
                   .from("clients")
                   .select(
                     "id, name, reliability_score, total_no_shows, total_completed, preferred_professional_id",
@@ -1197,14 +1204,19 @@ export const Route = createFileRoute("/api/sofia/chat")({
                   .eq("shop_id", shopId)
                   .eq("id", fichaId)
                   .limit(1);
+                if (erroClients) return { found: false, indisponivel: true };
                 const client = clients?.[0];
                 if (!client) return { found: false };
-                // o telefone pela função de contato (da própria loja, com teto e registro)
-                const { data: contatos } = (await supabase.rpc("brizu_contatos_das_fichas", {
-                  _shop_id: shopId,
-                  _ids: [client.id],
-                })) as unknown as { data: Array<{ id: string; phone: string }> | null };
-                const telefoneDoContato = contatos?.[0]?.phone ?? null;
+                // o telefone pela função de contato (da própria loja, com teto e registro). O ERRO aqui não é
+                // "sem telefone": marca telefone_indisponivel para quem usa o número não tratar ausência como certeza.
+                const { data: contatos, error: erroContato } = (await supabase.rpc(
+                  "brizu_contatos_das_fichas",
+                  { _shop_id: shopId, _ids: [client.id] },
+                )) as unknown as {
+                  data: Array<{ id: string; phone: string }> | null;
+                  error: { message: string } | null;
+                };
+                const telefoneDoContato = erroContato ? null : (contatos?.[0]?.phone ?? null);
                 const { data: history } = await supabase
                   .from("appointments")
                   .select(
@@ -1238,6 +1250,7 @@ export const Route = createFileRoute("/api/sofia/chat")({
                     id: client.id,
                     name: client.name,
                     phone: telefoneDoContato,
+                    telefone_indisponivel: Boolean(erroContato),
                     reliability_score: client.reliability_score,
                     no_shows: client.total_no_shows,
                     completed: client.total_completed,

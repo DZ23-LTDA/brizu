@@ -20,7 +20,11 @@ INSERT INTO decisao(funcao, motivo) VALUES
   ('brizu_resgates_da_plataforma()',
    'admin da plataforma: e-mail NOVO dos pedidos de resgate de conta (donos de loja), contexto de plataforma; não é contato de cliente'),
   ('brizu_entrar_na_fila(uuid,date,uuid,uuid)',
-   'usa o telefone da PRÓPRIA conta (auth.uid) para validar a entrada na fila; devolve só ok/code, não o contato de ninguém');
+   'usa o telefone da PRÓPRIA conta (auth.uid) para validar a entrada na fila; devolve só ok/code, não o contato de ninguém'),
+  ('brizu_importar_clientes(uuid,uuid,text,jsonb)',
+   'importa os clientes que o próprio lojista enviou (jsonb); o array_agg(c.phone) é das fichas RECÉM-criadas e serve só para CONTAR (retorna cardinality), nunca devolve o telefone de ninguém'),
+  ('brizu_confirmar_pelo_codigo(uuid,text,boolean)',
+   'confirma o aparelho da PRÓPRIA ficha (por id + código); lê phone só para o UPDATE e a checagem de duplicado (booleano via brizu_cadastro_fone_nacional) e retorna só um status text, nunca contato');
 
 -- devolve contato: o tipo de retorno cita telefone/e-mail, OU o corpo monta um jsonb mencionando contato lendo a coluna.
 -- A detecção é DE PROPÓSITO ampla: uma prova de segurança erra para o lado de pegar demais (nunca de menos). Por isso
@@ -34,9 +38,16 @@ CREATE FUNCTION pg_temp.devolve_contato(_src text, _ret text) RETURNS boolean LA
   SELECT _ret ~* '(\m|_)(phone|email|telefone|celular|whatsapp)(\M|_)'
       OR (_src ~* 'jsonb_build_object' AND _src ~* '''(telefone|phone|email|e-?mail)''' AND _src ~* '\m\w+\.(phone|email)\M')
 $f$;
--- passa pelo teto: o corpo chama brizu_exige_contato ou brizu_somar_contato
+-- tira comentários (-- até o fim da linha; /* ... */) para o texto casado ser só CÓDIGO: assim um comentário que
+-- cita brizu_exige_contato não faz a função parecer que passa pelo teto, nem um string_agg comentado dispara a detecção.
+CREATE FUNCTION pg_temp.sem_comentarios(_src text) RETURNS text LANGUAGE sql IMMUTABLE AS $f$
+  SELECT regexp_replace(
+           regexp_replace(coalesce(_src, ''), '/\*.*?\*/', ' ', 'gs'),
+           '--[^' || chr(10) || ']*', ' ', 'g')
+$f$;
+-- passa pelo teto: o corpo (SEM comentário) chama brizu_exige_contato ou brizu_somar_contato
 CREATE FUNCTION pg_temp.tem_teto(_src text) RETURNS boolean LANGUAGE sql IMMUTABLE AS $f$
-  SELECT _src ~* 'brizu_(exige|somar)_contato\s*\('
+  SELECT pg_temp.sem_comentarios(_src) ~* 'brizu_(exige|somar)_contato\s*\('
 $f$;
 -- devolve contato pela FORMA do retorno: o tipo de retorno é a LINHA de uma tabela/view que tem coluna de
 -- contato (RETURNS clients / RETURNS SETOF clients / composto). O devolve_contato acima só olhava o texto do
@@ -62,16 +73,16 @@ $f$;
 -- tabela de contato recebeu no FROM/JOIN — assim to_jsonb(c) de `FROM clients c` é pego, enquanto to_jsonb(m) de
 -- um agendamento com `JOIN clients c` (join só para o nome) NÃO é, que é o caso da maioria das funções de agenda.
 CREATE FUNCTION pg_temp.jsonb_da_linha_de_contato(_src text) RETURNS boolean LANGUAGE plpgsql IMMUTABLE AS $f$
-DECLARE r record;
+DECLARE s text := pg_temp.sem_comentarios(_src); r record;
 BEGIN
-  IF _src !~* '(to_jsonb|row_to_json)\s*\(' THEN
+  IF s !~* '(to_jsonb|row_to_json)\s*\(' THEN
     RETURN false;
   END IF;
   -- apelido da tabela de contato no FROM/JOIN, depois to_jsonb(apelido)
   FOR r IN
     SELECT m[1] AS apelido
       FROM regexp_matches(
-             _src,
+             s,
              '\m(?:from|join)\s+(?:public\.)?(?:clients|whatsapp_campaign_recipients)\s+(?:as\s+)?([a-z_][a-z0-9_]*)',
              'gi') AS m
   LOOP
@@ -81,13 +92,43 @@ BEGIN
                             'returning','for','loop','into') THEN
       CONTINUE;
     END IF;
-    IF _src ~* ('(to_jsonb|row_to_json)\s*\(\s*' || r.apelido || '\s*\)') THEN
+    IF s ~* ('(to_jsonb|row_to_json)\s*\(\s*' || r.apelido || '\s*\)') THEN
       RETURN true;
     END IF;
   END LOOP;
   -- tabela sem apelido: to_jsonb(clients) / row_to_json(public.whatsapp_campaign_recipients)
-  IF _src ~* '(to_jsonb|row_to_json)\s*\(\s*(public\.)?(clients|whatsapp_campaign_recipients)\s*\)' THEN
+  IF s ~* '(to_jsonb|row_to_json)\s*\(\s*(public\.)?(clients|whatsapp_campaign_recipients)\s*\)' THEN
     RETURN true;
+  END IF;
+  RETURN false;
+END
+$f$;
+-- devolve contato sem citar a coluna no TIPO de retorno: RETURNS SETOF text / text[] / text com o corpo agregando
+-- ou selecionando uma coluna de contato de clients (string_agg(c.phone), array_agg(c.email), SELECT c.phone).
+-- O devolve_contato (tipo de retorno) e o jsonb (to_jsonb) deixavam passar essas formas de texto puro/agregado.
+CREATE FUNCTION pg_temp.texto_de_contato(_src text, _ret text) RETURNS boolean LANGUAGE plpgsql IMMUTABLE AS $f$
+DECLARE s text := pg_temp.sem_comentarios(_src); r record;
+BEGIN
+  -- agrega uma coluna de contato: o resultado (text/array/jsonb) leva o contato de várias pessoas
+  IF s ~* '(string_agg|array_agg|json_agg|jsonb_agg)\s*\(\s*[a-z_][a-z0-9_]*\.(phone|email|telefone|celular|whatsapp)\M'
+     OR s ~* 'array\[[^\]]*\m[a-z_][a-z0-9_]*\.(phone|email|telefone|celular|whatsapp)\M' THEN
+    RETURN true;
+  END IF;
+  -- retorno genérico de texto (text / text[] / SETOF text) com o corpo lendo a coluna de contato do apelido de clients
+  IF _ret ~* '^\s*(setof\s+)?text(\s*\[\s*\])?\s*$' THEN
+    FOR r IN
+      SELECT m[1] AS apelido
+        FROM regexp_matches(s, '\m(?:from|join)\s+(?:public\.)?clients\s+(?:as\s+)?([a-z_][a-z0-9_]*)', 'gi') AS m
+    LOOP
+      IF lower(r.apelido) IN ('where','join','on','using','left','right','inner','outer','full','cross','natural',
+                              'group','order','limit','having','window','union','except','intersect','and','or',
+                              'returning','for','loop','into') THEN
+        CONTINUE;
+      END IF;
+      IF s ~* ('\m' || r.apelido || '\.(phone|email|telefone|celular|whatsapp)\M') THEN
+        RETURN true;
+      END IF;
+    END LOOP;
   END IF;
   RETURN false;
 END
@@ -102,6 +143,7 @@ CREATE FUNCTION pg_temp.catalogo() RETURNS TABLE(assinatura text, tem_teto boole
        pg_temp.devolve_contato(p.prosrc, pg_catalog.pg_get_function_result(p.oid))
        OR pg_temp.retorna_linha_de_contato(p.prorettype)
        OR pg_temp.jsonb_da_linha_de_contato(p.prosrc)
+       OR pg_temp.texto_de_contato(p.prosrc, pg_catalog.pg_get_function_result(p.oid))
      )
 $f$;
 
@@ -144,15 +186,31 @@ BEGIN
     LANGUAGE sql SECURITY DEFINER SET search_path = ''
     AS 'SELECT to_jsonb(c) FROM public.clients c WHERE c.shop_id = _shop LIMIT 1';
   GRANT EXECUTE ON FUNCTION public.prova_jsonb_linha(uuid) TO authenticated;
+  -- SETOF text: o tipo de retorno não cita "phone", mas o corpo seleciona c.phone de clients
+  CREATE FUNCTION public.prova_setof_text(_shop uuid) RETURNS SETOF text
+    LANGUAGE sql SECURITY DEFINER SET search_path = '' AS 'SELECT c.phone FROM public.clients c WHERE c.shop_id = _shop';
+  GRANT EXECUTE ON FUNCTION public.prova_setof_text(uuid) TO authenticated;
+  -- text[]: array_agg de uma coluna de contato
+  CREATE FUNCTION public.prova_array_text(_shop uuid) RETURNS text[]
+    LANGUAGE sql SECURITY DEFINER SET search_path = '' AS 'SELECT array_agg(c.email) FROM public.clients c WHERE c.shop_id = _shop';
+  GRANT EXECUTE ON FUNCTION public.prova_array_text(uuid) TO authenticated;
+  -- string_agg: telefones concatenados num text só (com um comentário citando brizu_exige_contato, que NÃO conta como teto)
+  CREATE FUNCTION public.prova_string_agg(_shop uuid) RETURNS text
+    LANGUAGE sql SECURITY DEFINER SET search_path = ''
+    AS 'SELECT string_agg(c.phone, '','') /* não passa por brizu_exige_contato */ FROM public.clients c WHERE c.shop_id = _shop';
+  GRANT EXECUTE ON FUNCTION public.prova_string_agg(uuid) TO authenticated;
   SELECT string_agg(a.assinatura, ', ' ORDER BY a.assinatura) INTO n_sem
     FROM pg_temp.catalogo() a
    WHERE NOT a.tem_teto AND NOT EXISTS (SELECT 1 FROM decisao d WHERE d.funcao = a.assinatura);
-  IF n_sem IS DISTINCT FROM 'prova_contato_nova(uuid), prova_jsonb_linha(uuid), prova_setof_clientes(uuid)' THEN
-    RAISE EXCEPTION 'FALHOU: a prova não acusa só as funções novas sem decisão (TABLE/phone, SETOF clients e to_jsonb): %', coalesce(n_sem, '(nada)');
+  IF n_sem IS DISTINCT FROM 'prova_array_text(uuid), prova_contato_nova(uuid), prova_jsonb_linha(uuid), prova_setof_clientes(uuid), prova_setof_text(uuid), prova_string_agg(uuid)' THEN
+    RAISE EXCEPTION 'FALHOU: a prova não acusa só as funções novas sem decisão (TABLE/phone, SETOF clients, to_jsonb, SETOF text, text[], string_agg): %', coalesce(n_sem, '(nada)');
   END IF;
   DROP FUNCTION public.prova_contato_nova(uuid);
   DROP FUNCTION public.prova_setof_clientes(uuid);
   DROP FUNCTION public.prova_jsonb_linha(uuid);
+  DROP FUNCTION public.prova_setof_text(uuid);
+  DROP FUNCTION public.prova_array_text(uuid);
+  DROP FUNCTION public.prova_string_agg(uuid);
 END $$;
 
 SELECT 'todo contato de mais de uma pessoa tem teto ou motivo: OK' AS resultado;

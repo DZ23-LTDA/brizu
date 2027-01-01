@@ -61,7 +61,9 @@ function visaoClientes(saida: unknown): unknown {
 
 function visaoContextoDoCliente(saida: unknown): unknown {
   return erroOu(saida, (o) => {
-    if (o.found !== true) return { found: false };
+    // "não consegui consultar agora" (indisponivel) NÃO é "não existe": a Sofia não deve criar ficha nova
+    if (o.found !== true)
+      return o.indisponivel === true ? { found: false, indisponivel: true } : { found: false };
     const c = objeto(o.client) ?? {};
     const fav = objeto(o.favorite_professional);
     const fid = objeto(o.loyalty);
@@ -76,6 +78,7 @@ function visaoContextoDoCliente(saida: unknown): unknown {
           "completed",
           "last_visit_at",
           "preferred_professional_id",
+          "telefone_indisponivel",
         ]),
       },
       favorite_professional: fav ? so(fav, ["id", "name", "n"]) : null,

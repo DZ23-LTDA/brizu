@@ -64,8 +64,12 @@ const MESES = [
 
 export const AVISO_FICHA_SEM_INTERNET =
   "Sem internet. O que você escreveu continua aqui: salve de novo quando a conexão voltar.";
-export const AVISO_CONTATO_NAO_LIDO =
-  "Não conseguimos carregar o telefone, o e-mail e o aniversário desta ficha agora. Entre de novo ou tente de novo antes de editar: salvar sem eles apagaria o e-mail e o aniversário do cliente.";
+// passa pela palavra do ramo (numa clínica é "paciente"): o literal fica DENTRO de doRamo
+export function avisoContatoNaoLido(doRamo: (texto: string) => string): string {
+  return doRamo(
+    "Não conseguimos carregar o telefone, o e-mail e o aniversário desta ficha agora. Entre de novo ou tente de novo antes de editar: salvar sem eles apagaria o e-mail e o aniversário do cliente.",
+  );
+}
 
 export const AVISO_FICHA_ESPERA_INTERNET = "Sem internet. A ficha abre quando a conexão voltar.";
 
@@ -112,6 +116,7 @@ export function FichaDoClienteDialog({
   onSalva?: () => void;
 }) {
   const doRamo = useTextoDoRamo();
+  const avisoNaoLido = avisoContatoNaoLido(doRamo);
   const qc = useQueryClient();
   const id = useId();
   const online = useOnline();
@@ -194,7 +199,7 @@ export function FichaDoClienteDialog({
     // 3661/lote6: contato NÃO lido (a função de contato falhou ou o teto recusou). Gravar agora escreveria
     // e-mail e aniversário vazios por cima — bloqueia e pede para reler. "Sem contato" (leitura OK) grava normal.
     if (carregada.contatoNaoLido) {
-      setErroAoSalvar(AVISO_CONTATO_NAO_LIDO);
+      setErroAoSalvar(avisoNaoLido);
       return;
     }
     const anoAtual = Number(hojeNaLoja(new Date(), fuso).slice(0, 4));
@@ -275,7 +280,7 @@ export function FichaDoClienteDialog({
                   role="alert"
                   className="mb-4 space-y-3 rounded-md border border-destructive/40 p-3 text-sm"
                 >
-                  <p className="text-destructive">{AVISO_CONTATO_NAO_LIDO}</p>
+                  <p className="text-destructive">{avisoNaoLido}</p>
                   <Button type="button" variant="outline" onClick={() => void ficha.refetch()}>
                     Tentar de novo
                   </Button>

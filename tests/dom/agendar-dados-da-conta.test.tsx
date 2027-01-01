@@ -10,10 +10,21 @@ const banco = vi.hoisted(() => ({
   resposta: { data: null, error: null } as { data: unknown; error: unknown },
   rejeita: false,
   chamadasRpc: [] as Array<[string, unknown]>,
+  // espião de leitura direta: deslogado não pode ler NADA da conta, nem por rpc nem por .from()
+  chamadasFrom: [] as string[],
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     auth: { getSession: () => Promise.resolve({ data: { session: null } }) },
+    from: (tabela: string) => {
+      banco.chamadasFrom.push(tabela);
+      const elo: Record<string, unknown> = {};
+      for (const m of ["select", "eq", "order", "limit", "maybeSingle", "range"])
+        elo[m] = () => elo;
+      elo.then = (r: (v: unknown) => unknown) =>
+        Promise.resolve({ data: null, error: null }).then(r);
+      return elo;
+    },
     rpc: (nome: string, args: unknown) => {
       banco.chamadasRpc.push([nome, args]);
       if (banco.rejeita) return Promise.reject(new Error("rede"));
@@ -44,6 +55,7 @@ beforeEach(() => {
   banco.resposta = { data: null, error: null };
   banco.rejeita = false;
   banco.chamadasRpc = [];
+  banco.chamadasFrom = [];
 });
 const leuContato = () => banco.chamadasRpc.some(([n]) => n === "brizu_meu_contato");
 afterEach(cleanup);
@@ -108,9 +120,12 @@ describe("dados da conta no passo de dados", () => {
     expect(banco.chamadasRpc).toContainEqual(["brizu_meu_contato", undefined]);
   });
 
-  it("deslogado: não lê nada da conta e os campos ficam em branco", async () => {
+  it("deslogado: não lê NADA da conta (nem rpc, nem from) e os campos ficam em branco", async () => {
     montar({ authedUser: null });
-    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 30));
+    // nenhuma leitura da conta: nem a função de contato (rpc) nem leitura direta (.from)
+    expect(banco.chamadasRpc).toHaveLength(0);
+    expect(banco.chamadasFrom).toHaveLength(0);
     expect(leuContato()).toBe(false);
     expect(nome()).toBe("");
     expect(telefone()).toBe("");
@@ -118,6 +133,9 @@ describe("dados da conta no passo de dados", () => {
   });
 
   it("conta sem ficha: em branco, sem aviso", async () => {
+    // "sem ficha" é a função devolver LISTA VAZIA (não nulo nem erro): a conta existe, mas não tem ficha
+    // de contato em nenhuma loja. Fica em branco, sem aviso — diferente de erro/indisponível (teste abaixo).
+    banco.resposta = { data: [], error: null };
     montar();
     await waitFor(() => expect(leuContato()).toBe(true));
     await Promise.resolve();

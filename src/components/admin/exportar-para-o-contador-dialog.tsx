@@ -139,6 +139,9 @@ export function ExportarParaOContadorDialog({ shopId, fuso }: { shopId: string; 
   const [outro, setOutro] = useState<Periodo>(() => mesPassado(new Date(), fuso));
   const [gerando, setGerando] = useState(false);
   const [baixandoPeriodo, setBaixandoPeriodo] = useState<string | null>(null);
+  // qualquer download em curso (o do formulário OU um "Baixar de novo" de período): trava os OUTROS gatilhos
+  // para não sair dois downloads ao mesmo tempo. É o mesmo "ocupado" que os cartões de período já usavam.
+  const ocupado = gerando || baixandoPeriodo !== null;
   const [erro, setErro] = useState<string | null>(null);
   const [entrarDeNovo, setEntrarDeNovo] = useState(false);
   const [gerado, setGerado] = useState<{ periodo: Periodo; arquivo: ArquivoDoContador } | null>(
@@ -234,7 +237,7 @@ export function ExportarParaOContadorDialog({ shopId, fuso }: { shopId: string; 
           </DialogDescription>
         </DialogHeader>
 
-        <fieldset className="space-y-3" disabled={gerando}>
+        <fieldset className="space-y-3" disabled={ocupado}>
           <legend className="text-sm font-medium">Qual período</legend>
           <div className="flex flex-wrap gap-2">
             {ESCOLHAS.map((e) => (
@@ -343,7 +346,7 @@ export function ExportarParaOContadorDialog({ shopId, fuso }: { shopId: string; 
                     p={p}
                     fuso={fuso}
                     baixando={baixandoPeriodo === marca}
-                    ocupado={gerando || baixandoPeriodo !== null}
+                    ocupado={ocupado}
                     onBaixar={() => void baixar({ de: p.de, ate: p.ate }, marca)}
                   />
                 );
@@ -385,7 +388,7 @@ export function ExportarParaOContadorDialog({ shopId, fuso }: { shopId: string; 
           </Button>
           <Button
             className="min-h-11"
-            disabled={gerando}
+            disabled={ocupado}
             aria-busy={gerando}
             onClick={() => void baixar(periodo, "form")}
           >

@@ -50,6 +50,7 @@ import {
 } from "@/components/ui/select";
 import { relogioDaLoja } from "@/lib/shop-clock";
 import { missingRequiredFields } from "./campos-obrigatorios";
+import { CampoBuscaCliente } from "./campo-busca-cliente";
 
 /** O Select não aceita opção com valor vazio: a escolha vazia usa esta marca, que nunca é gravada. */
 const ESCOLHA_VAZIA = "__vazio";
@@ -79,7 +80,9 @@ export type FieldDef =
       options: { value: string; label: string }[];
       required?: boolean;
     }
-  | { name: string; label: string; type: "money_cents"; required?: boolean };
+  | { name: string; label: string; type: "money_cents"; required?: boolean }
+  // escolhe um cliente pela busca no servidor (nome/telefone mascarado), sem carregar todas as fichas
+  | { name: string; label: string; type: "busca_cliente"; required?: boolean };
 
 type Column = {
   key: string;
@@ -498,6 +501,19 @@ export function SimpleCrud<T extends Record<string, unknown> = Record<string, un
                           ))}
                         </SelectContent>
                       </Select>
+                    ) : fd.type === "busca_cliente" ? (
+                      <CampoBuscaCliente
+                        shopId={shop?.id}
+                        value={String(form[fd.name] ?? "")}
+                        onChange={(id) => {
+                          setForm({ ...form, [fd.name]: id });
+                          setFieldErrors((current) => {
+                            const next = new Set(current);
+                            next.delete(fd.name);
+                            return next;
+                          });
+                        }}
+                      />
                     ) : fd.type === "multiselect" ? (
                       <div
                         id={`simple-crud-${fd.name}`}

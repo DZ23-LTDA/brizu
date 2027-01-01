@@ -43,9 +43,11 @@ vi.mock("@/lib/clientes/ficha-do-cliente", async (original) => ({
 const {
   AVISO_FICHA_ESPERA_INTERNET,
   AVISO_FICHA_SEM_INTERNET,
-  AVISO_CONTATO_NAO_LIDO,
+  avisoContatoNaoLido,
   FichaDoClienteDialog,
 } = await import("@/components/admin/ficha-do-cliente-dialog");
+// o teste roda no ramo barbearia (doRamo = identidade para "cliente"): o texto é o mesmo do componente
+const AVISO_CONTATO_NAO_LIDO = avisoContatoNaoLido((s) => s);
 const { ANO_NAO_INFORMADO, ERRO_SEM_PERMISSAO_NA_FICHA } =
   await import("@/lib/clientes/ficha-do-cliente");
 
@@ -245,10 +247,14 @@ describe("ficha do cliente (equipe)", () => {
     montar();
     expect(await screen.findByText(AVISO_CONTATO_NAO_LIDO)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeTruthy();
-    // tentar salvar não chama o banco: o contato em branco não vai por cima do que o cliente tem
+    // tentar salvar não chama o banco: o contato em branco não vai por cima do que o cliente tem.
     fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
-    await Promise.resolve();
+    // espera DE VERDADE (não um microtick): se a guarda não existisse, salvarFicha (assíncrono) teria
+    // sido chamado neste intervalo — então este teste falha se alguém remover a guarda do salvar().
+    await new Promise((r) => setTimeout(r, 60));
     expect(mocks.salvarFicha).not.toHaveBeenCalled();
+    // e o aviso continua na tela (a pessoa vê por que não salvou)
+    expect(screen.getAllByText(AVISO_CONTATO_NAO_LIDO).length).toBeGreaterThanOrEqual(1);
   });
 
   it("releitura em segundo plano não troca a versão que a gravação confere", async () => {
