@@ -299,7 +299,9 @@ with esperadas(nome, agenda, md5_comando) as (
     ('brizu-varrer-contatos-google', '17 3 * * *', 'fcb98990e3da936c72ddc2def3e45444'),
     -- vigia das rotinas: a conferência só SQL e o e-mail (20261124003660)
     ('brizu-vigia-das-rotinas', '*/5 * * * *', '5c7c18fb4967b164f2c31c1bff416aff'),
-    ('brizu-vigia-aviso', '*/10 * * * *', '498337182488698057cd9483311ce345')
+    ('brizu-vigia-aviso', '*/10 * * * *', '498337182488698057cd9483311ce345'),
+    -- poda do histórico do pg_cron (20261124003665)
+    ('brizu-podar-historico-do-cron', '47 4 * * *', 'c8f8bafb5af488d821024eec780c71b3')
 ),
 reais as (
   select x.*

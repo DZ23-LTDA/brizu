@@ -6559,6 +6559,16 @@ PDF" em A4, 80 mm e 58 mm. O da equipe leva só o primeiro nome do cliente; a re
 - **Notas sem arquivo:** nota cujo XML ou PDF não veio depois de 5 tentativas aparece como falha parcial das notas.
 - **Voltar atrás:** o app primeiro, depois `docs/deploy/rollback/20261124003660-desfaz-vigia-das-rotinas.sql`.
 
+### 1.665 O histórico das rotinas é podado (migração 003665)
+
+- **O que muda:** uma vez por dia (04:47 UTC) o banco apaga de `cron.job_run_details` o que tem mais de 15 dias, em blocos de
+  5.000 e no máximo 200 mil linhas por execução. A vigia lê 9 dias. Sem a poda a tabela crescia sem parar.
+- **Ordem:** depois da 003660. Só banco: não depende do app.
+- **Depois:** o passo 660 do pós-voo e a trava `deploy-rotinas-agendadas.sql` têm de dar "ok".
+- **Limite conhecido:** só sai o histórico das rotinas agendadas pelo `postgres`; o de outro usuário o `pg_cron` não deixa.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003665-desfaz-poda-do-historico-do-cron.sql`, antes do desfazer da 003660.
+  O que já foi apagado não volta.
+
 ### 1.700 Horário próprio de cada profissional (migração 003700, R62 B1)
 
 Quem começa às 13h deixa de aparecer às 9h na página, no link e na Sofia, e o banco recusa a reserva por qualquer caminho.
