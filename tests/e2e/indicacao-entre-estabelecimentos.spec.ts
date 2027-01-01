@@ -8,6 +8,14 @@ import { assertMutableE2ETarget, requireE2EEnv } from "./support/safety";
  * Uma dona indica, a outra chega pelo link (20261124003760), do cadastro ao que cada uma vê depois. Tudo pelo site: as duas
  * contas e os dois estabelecimentos nascem aqui, como em onboarding.spec.ts.
  *
+ * Fora do CI: o cadastro precisa de um Auth que aceite conta nova já confirmada. Para rodar, sempre em banco descartável (as
+ * duas contas e os dois estabelecimentos ficam nele):
+ *   1. o Auth com GOTRUE_DISABLE_SIGNUP=false e GOTRUE_MAILER_AUTOCONFIRM=true;
+ *   2. o app de produção (npm run build:container) no ar com TURNSTILE_DESLIGADO=1, apontado para esse banco;
+ *   3. E2E_BASE_URL e E2E_SUPABASE_URL (os dois em 127.0.0.1), E2E_MUTATION_TARGET=local, E2E_SUPABASE_PROJECT_REF=local e
+ *      E2E_NEW_USER_PASSWORD (uma senha sorteada na hora, nunca escrita em arquivo);
+ *   4. npx playwright test tests/e2e/indicacao-entre-estabelecimentos.spec.ts --project=desktop-chromium
+ *
  * Sem trace: o cadastro digita a senha no próprio formulário.
  */
 test.use({ trace: "off" });
