@@ -128,6 +128,13 @@ BEGIN
   IF NOT public.brizu_catalogo_atende_no_dia(v_a, v_dia, NULL) THEN
     RAISE EXCEPTION 'sem serviço pedido, o Corte (com vínculo) mantém a loja';
   END IF;
+  -- '%' e '_' digitados são texto: não casam com qualquer serviço
+  IF NOT public.brizu_catalogo_atende_no_dia(v_a, v_dia, 'cort')
+     OR public.brizu_catalogo_atende_no_dia(v_a, v_dia, '50%')
+     OR public.brizu_catalogo_atende_no_dia(v_a, v_dia, '%')
+     OR public.brizu_catalogo_atende_no_dia(v_a, v_dia, 'Cort_') THEN
+    RAISE EXCEPTION 'o filtro de serviço tratou %% ou _ como curinga';
+  END IF;
   -- profissional inativo: o vínculo não vale
   UPDATE public.professionals SET active = false WHERE shop_id = v_a;
   IF public.brizu_catalogo_atende_no_dia(v_a, v_dia, NULL) THEN
@@ -161,6 +168,43 @@ BEGIN
   END IF;
   UPDATE public.shops SET plan_status = 'active', claim_status = 'claimed' WHERE id = v_a;
 END $$;
+
+-- horário especial: abre na busca o dia fechado na semana (a loja B em hoje+2); dia fechado continua vencendo
+DO $$
+DECLARE
+  v_b uuid := current_setting('brizu_teste.b')::uuid;
+  v_dia date := current_setting('brizu_teste.dia')::date;
+BEGIN
+  INSERT INTO public.brizu_horarios_especiais (shop_id, dia, abre, fecha) VALUES (v_b, v_dia, '10:00', '14:00');
+  IF NOT public.brizu_catalogo_atende_no_dia(v_b, v_dia, NULL) THEN
+    RAISE EXCEPTION 'o horário especial deveria abrir o dia na busca';
+  END IF;
+  IF public.brizu_catalogo_atende_no_dia(v_b, v_dia + 7, NULL) THEN
+    RAISE EXCEPTION 'o especial de uma data não vale na semana seguinte';
+  END IF;
+  INSERT INTO public.barber_schedule_blocks (shop_id, professional_id, starts_at, ends_at, reason)
+  VALUES (v_b, NULL, v_dia::timestamp AT TIME ZONE 'America/Sao_Paulo',
+          (v_dia + 1)::timestamp AT TIME ZONE 'America/Sao_Paulo', 'teste: fechado apesar do especial');
+  IF public.brizu_catalogo_atende_no_dia(v_b, v_dia, NULL) THEN
+    RAISE EXCEPTION 'dia fechado vence o horário especial';
+  END IF;
+  DELETE FROM public.barber_schedule_blocks WHERE shop_id = v_b AND reason = 'teste: fechado apesar do especial';
+END $$;
+
+SELECT set_config('request.jwt.claims', '{"role":"anon"}', true);
+SET LOCAL ROLE anon;
+DO $$
+DECLARE
+  v_b uuid := current_setting('brizu_teste.b')::uuid;
+  v_dia date := current_setting('brizu_teste.dia')::date;
+  v_r jsonb;
+BEGIN
+  v_r := public.search_barber_catalog(NULL, 'DF', NULL, NULL, NULL, NULL, 0, 48, v_dia);
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_r->'items') i WHERE (i->>'shop_id')::uuid = v_b) THEN
+    RAISE EXCEPTION 'a busca por data deveria trazer o estabelecimento aberto pelo horário especial';
+  END IF;
+END $$;
+RESET ROLE;
 
 -- ===== a busca perto (só service_role): a caixa não muda o resultado do haversine =====
 SET LOCAL ROLE service_role;

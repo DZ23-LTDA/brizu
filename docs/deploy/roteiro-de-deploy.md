@@ -6480,3 +6480,13 @@ remarca cedo demais, e a Sofia, recebem a recusa com a primeira data possível. 
   O passo 702 do `pos-voo-migracoes.sql` tem de terminar em `ok`; ele diz o nome de quem marca ou move sem fazer a conta.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003702-desfaz-intervalo-entre-sessoes.sql`, depois de voltar o app. O
   número configurado em cada pacote é apagado.
+
+### 1.703 A busca por data respeita o horário especial (migração 003703, R62 B3)
+
+Quem procura um dia na vitrine passa a ver o estabelecimento que só abre naquela data. Procurar "50%" deixa de casar com
+qualquer serviço.
+
+- **Ordem:** depois da 003701. Não exige app novo.
+- **Depois:** o passo 703 do `pos-voo-migracoes.sql` tem de terminar em `ok`.
+- **Voltar atrás:** `docs/deploy/rollback/20261124003703-desfaz-busca-horario-especial.sql`, ANTES do desfazer da 003701.
+  Nenhum dado muda.

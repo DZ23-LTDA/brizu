@@ -76,8 +76,8 @@ describe("busca da vitrine sem acento nem caixa (3115)", () => {
   });
 
   it("a conferência do dia compara o serviço sem acento", () => {
-    expect(dia).toContain(
-      "OR private.brizu_normalizar_busca(sv.name)\n                    LIKE '%' || private.brizu_normalizar_busca(_servico) || '%'",
+    expect(dia).toMatch(
+      /strpos\(private\.brizu_normalizar_busca\(sv\.name\),\s+private\.brizu_normalizar_busca\(_servico\)\) > 0/,
     );
     expect(dia).not.toMatch(/sv\.name ILIKE/);
   });

@@ -4384,3 +4384,13 @@ select case when falta is null then 'ok: o intervalo entre sessões do pacote va
                               and a.attname = 'intervalo_minimo_dias' and not a.attisdropped)
       ) o
   ) passo702;
+
+-- 703) TRAVA: a busca por data respeita o horário especial (20261124003703, roteiro item 1.703). Dá ERRO se a conferência do
+--      dia da vitrine não lê a data especial, ou se a leitura falta ou está ao alcance de anon.
+select case when count(*) = 1 then 'ok: a busca por data respeita o horário especial'
+            else ('BLOQUEADOR busca por data: a conferência do dia não lê o horário especial (' || count(*) || ' de 1)')::int::text
+       end as resultado
+  from pg_proc p
+ where p.oid = to_regprocedure('public.brizu_catalogo_atende_no_dia(uuid,date,text)')
+   and p.prosrc like '%private.brizu_tem_horario_especial(%'
+   and has_function_privilege('anon', to_regprocedure('private.brizu_tem_horario_especial(uuid,date)'), 'EXECUTE') is false;
