@@ -1795,6 +1795,15 @@
       "arquivo": "src/lib/conta/segundo-fator-na-entrada.ts"
     }
   },
+  "brizu_loja_escondida": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "sql",
+      "arquivo": "supabase/migrations/20261124003692_brizu_noticia_de_perfil_escondido.sql",
+      "objeto": "POLICY",
+      "nome": "customers read own shop news"
+    }
+  },
   "brizu_loja_em_resgate": {
     "papeis": ["authenticated"],
     "chamador": {

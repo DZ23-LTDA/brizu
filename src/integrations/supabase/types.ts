@@ -19694,6 +19694,7 @@ export type Database = {
         Args: { _id: string; _professional_id: string; _segundos: number }
         Returns: boolean
       }
+      brizu_loja_escondida: { Args: { _shop: string }; Returns: boolean }
       brizu_marcacao_da_ficha: { Args: { _client: string }; Returns: Json }
       brizu_marcados_sob_bloqueios_da_equipe: {
         Args: { _shop_id: string }

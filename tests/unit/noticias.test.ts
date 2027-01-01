@@ -31,7 +31,10 @@ const ids = (l: { id: string }[]) => l.map((n) => n.id);
 function montar(noticias: Record<string, unknown>[], publicada = true) {
   m.sb = makeSupabaseMock({
     shop_news: noticias,
-    client_booked_shops: [{ id: "loja-1" }, { id: "loja-oculta" }],
+    client_booked_shops: [
+      { id: "loja-1", name: "Estúdio de Prova" },
+      { id: "loja-fora", name: "Fora da Vitrine" },
+    ],
     barber_catalog_profiles_scoped: [
       {
         shop_id: "loja-1",
@@ -54,7 +57,7 @@ describe("notícias do estabelecimento", () => {
       noticia("vencida", { expires_at: dias(-1) }),
       noticia("de-outra", { shop_id: "loja-2" }),
     ]);
-    expect(ids(await lerNoticias(m.sb as never, ["loja-1"]))).toEqual(["vale"]);
+    expect(ids(await lerNoticias(m.sb as never, "loja-1"))).toEqual(["vale"]);
   });
 
   it("sem data na frente, depois da mais nova para a mais antiga, no máximo seis", async () => {
@@ -64,7 +67,7 @@ describe("notícias do estabelecimento", () => {
       noticia("nova", { published_at: dias(-1) }),
       ...[2, 3, 4, 5].map((n) => noticia(`n${n}`, { published_at: dias(-n) })),
     ]);
-    expect(ids(await lerNoticias(m.sb as never, ["loja-1"]))).toEqual([
+    expect(ids(await lerNoticias(m.sb as never, "loja-1"))).toEqual([
       "sem-data",
       "nova",
       "n2",
@@ -74,21 +77,27 @@ describe("notícias do estabelecimento", () => {
     ]);
   });
 
-  it("no aplicativo, estabelecimento sem perfil publicado não aparece", async () => {
-    montar([noticia("vale"), noticia("escondida", { shop_id: "loja-oculta" })]);
-    expect(await noticiasDoCliente()).toEqual([
-      expect.objectContaining({
-        id: "vale",
-        loja: { nome: "Estúdio de Prova", slug: "estudio-de-prova" },
-      }),
+  it("no aplicativo, quem está fora da vitrine também aparece, sem o caminho para a página", async () => {
+    montar([noticia("vale"), noticia("de-fora", { shop_id: "loja-fora" })]);
+    expect((await noticiasDoCliente()).map((n) => [n.id, n.loja])).toEqual([
+      ["vale", { nome: "Estúdio de Prova", slug: "estudio-de-prova" }],
+      ["de-fora", { nome: "Fora da Vitrine", slug: null }],
     ]);
-    montar([noticia("vale")], false);
-    expect(await noticiasDoCliente()).toEqual([]);
+  });
+
+  it("um estabelecimento com muitas notícias não tira a do outro", async () => {
+    montar([
+      ...[1, 2, 3, 4, 5, 6, 7].map((n) => noticia(`n${n}`, { published_at: dias(-n) })),
+      noticia("do-outro", { shop_id: "loja-fora", published_at: dias(-30) }),
+    ]);
+    const lidas = ids(await noticiasDoCliente());
+    expect(lidas).toHaveLength(7);
+    expect(lidas).toContain("do-outro");
   });
 
   it("falha de leitura é erro, não lista vazia", async () => {
     m.sb = makeSupabaseMock(
-      { client_booked_shops: [{ id: "loja-1" }] },
+      { client_booked_shops: [{ id: "loja-1", name: "Estúdio de Prova" }] },
       { erros: { "barber_catalog_profiles_scoped.select": { message: "caiu" } } },
     );
     await expect(noticiasDoCliente()).rejects.toThrow();

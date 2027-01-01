@@ -849,6 +849,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_lista_do_resgate() FROM PUBLIC, anon, aut
 GRANT EXECUTE ON ROUTINE public.brizu_lista_do_resgate() TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_loja_em_resgate(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_loja_em_resgate(uuid) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_loja_escondida(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_loja_escondida(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_loja_fixa_com_grupos() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_loja_fixa_com_grupos() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_manter_comissao(bigint,text) FROM PUBLIC, anon, authenticated, service_role;

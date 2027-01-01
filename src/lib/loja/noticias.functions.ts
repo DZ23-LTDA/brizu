@@ -10,5 +10,5 @@ export const getNoticiasDaLoja = createServerFn({ method: "GET" })
   .validator((value: unknown) => z.object({ shopId: z.string().uuid() }).parse(value))
   .handler(async ({ data }) => {
     const { supabase } = await import("@/integrations/supabase/client");
-    return lerNoticias(supabase, [data.shopId]);
+    return lerNoticias(supabase, data.shopId);
   });

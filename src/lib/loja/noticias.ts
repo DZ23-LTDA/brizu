@@ -6,6 +6,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
+/** Por estabelecimento: o que um publica muito não tira os outros da tela do cliente. */
 const MAXIMO_DE_NOTICIAS = 6;
 
 export type Noticia = {
@@ -19,14 +20,13 @@ export type Noticia = {
 /** Da mais nova para a mais antiga; sem data de publicação é "publicada na hora" e vem na frente. */
 export async function lerNoticias(
   supabase: SupabaseClient<Database>,
-  lojas: readonly string[],
+  loja: string,
 ): Promise<Noticia[]> {
-  if (lojas.length === 0) return [];
   const agora = new Date().toISOString();
   const { data, error } = await supabase
     .from("shop_news")
     .select("id, shop_id, title, body, image_url")
-    .in("shop_id", [...lojas])
+    .eq("shop_id", loja)
     .eq("active", true)
     .or(`published_at.is.null,published_at.lte.${agora}`)
     .or(`expires_at.is.null,expires_at.gt.${agora}`)

@@ -39,14 +39,18 @@ export function NovidadesDosEstabelecimentos() {
       </h2>
       <ListaDeNoticias
         noticias={noticias}
-        rodape={(n) => (
-          <a
-            href={`/${n.loja.slug}`}
-            className="inline-block text-sm font-semibold text-gold-ink hover:underline any-pointer-coarse:min-h-11 any-pointer-coarse:py-2"
-          >
-            {n.loja.nome}
-          </a>
-        )}
+        rodape={(n) =>
+          n.loja.slug ? (
+            <a
+              href={`/${n.loja.slug}`}
+              className="inline-block text-sm font-semibold text-gold-ink hover:underline any-pointer-coarse:min-h-11 any-pointer-coarse:py-2"
+            >
+              {n.loja.nome}
+            </a>
+          ) : (
+            <p className="text-sm font-semibold">{n.loja.nome}</p>
+          )
+        }
       />
     </section>
   );
