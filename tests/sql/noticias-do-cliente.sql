@@ -67,6 +67,9 @@ BEGIN
   v := pg_temp.titulos(NULL);
   IF v <> '' THEN RAISE EXCEPTION 'visitante viu: %', v; END IF;
 
+  v := pg_temp.titulos(v_herdeiro);
+  IF v <> '' THEN RAISE EXCEPTION 'quem herdou o número leu notícia: %', v; END IF;
+
   INSERT INTO private.perfis_escondidos (profile_id, shop_id, slug, bloqueia_agendamento, motivo, o_que_corrigir, escondido_por)
   VALUES (gen_random_uuid(), v_loja, 'teste-3692', false, 'golpe', 'Prova da notícia escondida.', v_dona);
   v := pg_temp.titulos(v_cliente);

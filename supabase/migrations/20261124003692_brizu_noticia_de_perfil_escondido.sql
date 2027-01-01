@@ -24,7 +24,7 @@ GRANT EXECUTE ON FUNCTION public.brizu_loja_escondida(uuid) TO authenticated;
 DROP POLICY "customers read own shop news" ON public.shop_news;
 CREATE POLICY "customers read own shop news" ON public.shop_news FOR SELECT TO authenticated USING ((active AND ((published_at IS NULL) OR (published_at <= now())) AND ((expires_at IS NULL) OR (expires_at > now())) AND (EXISTS ( SELECT 1
    FROM public.clients client
-  WHERE ((client.shop_id = shop_news.shop_id) AND ((client.auth_user_id = ( SELECT auth.uid() AS uid)) OR (client.user_id = ( SELECT auth.uid() AS uid)))))) AND (NOT public.brizu_loja_escondida(shop_id))));
+  WHERE ((client.shop_id = shop_news.shop_id) AND ((client.auth_user_id = ( SELECT auth.uid() AS uid)) OR (client.user_id = ( SELECT auth.uid() AS uid))) AND public.brizu_ficha_mostra(client.id, NULL)))) AND (NOT public.brizu_loja_escondida(shop_id))));
 
 COMMIT;
 
