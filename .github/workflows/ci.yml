@@ -18,7 +18,7 @@ jobs:
   # nossa, e não depende de runner próprio registrado.
   quality-gate:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -60,8 +60,11 @@ jobs:
         run: node scripts/conferir-compressao-assets.mjs
       - name: Built artifact smoke without production credentials
         run: npm run test:artifact
+      # leva uns 25 s; quando o download trava, tenta mais uma vez em vez de gastar o tempo do job (01/01/2027)
       - name: Install browser for isolated service worker regression
-        run: npm exec --no -- playwright install --with-deps chromium
+        run: |
+          instalar() { timeout -k 10 300 npm exec --no -- playwright install --with-deps chromium; }
+          instalar || { sudo pkill -x apt-get || true; sleep 5; instalar; }
       - name: Private cache upgrade and offline regression
         run: npm run test:service-worker -- "$RUNNER_TEMP"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
