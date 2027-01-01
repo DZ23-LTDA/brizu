@@ -157,6 +157,16 @@ SELECT pg_temp.igual('C: CUP20 ainda usado só 1 vez',
   (SELECT used_count::text FROM public.coupons WHERE id = pg_temp.id('cup20')), '1');
 SELECT pg_temp.igual('C: staff (recepcao) também resgata (ap3, FIX5 = R$5)',
   pg_temp.api('recepcao', format('SELECT concat_ws('':'', ok, discount_cents, price) FROM public.brizu_resgatar_cupom_no_agendamento(%L, ''FIX5'')', pg_temp.id('ap3'))), 't:500:95.00');
+-- plano vencido: nem cliente nem equipe resgatam, e nada muda no horário nem no cupom
+SAVEPOINT plano;
+UPDATE public.shops SET trial_ends_at = now() - interval '100 days' WHERE id = (SELECT shop_id FROM public.appointments WHERE id = pg_temp.id('ap1'));
+SELECT pg_temp.igual('C: ATAQUE plano vencido, cliente',
+  pg_temp.api('cliente', format('SELECT concat_ws('':'', ok, reason) FROM public.brizu_resgatar_cupom_no_agendamento(%L, ''CUP20'')', pg_temp.id('ap1'))), 'f:agendamento_nao_ajustavel');
+SELECT pg_temp.igual('C: ATAQUE plano vencido, equipe',
+  pg_temp.api('recepcao', format('SELECT concat_ws('':'', ok, reason) FROM public.brizu_resgatar_cupom_no_agendamento(%L, ''CUP20'')', pg_temp.id('ap1'))), 'f:agendamento_nao_ajustavel');
+SELECT pg_temp.igual('C: plano vencido não mexeu no horário nem no cupom',
+  (SELECT desconto_cents::text FROM public.appointments WHERE id = pg_temp.id('ap1')) || ':' || (SELECT used_count::text FROM public.coupons WHERE id = pg_temp.id('cup20')), '1000:1');
+ROLLBACK TO SAVEPOINT plano;
 -- não acumula: no ap1 (promoção 1000) um cupom menor (FIX5=500) recusa e não consome
 SELECT pg_temp.igual('C: cupom menor que a promoção recusa',
   pg_temp.api('cliente', format('SELECT reason FROM public.brizu_resgatar_cupom_no_agendamento(%L, ''FIX5'')', pg_temp.id('ap1'))), 'desconto_atual_maior');

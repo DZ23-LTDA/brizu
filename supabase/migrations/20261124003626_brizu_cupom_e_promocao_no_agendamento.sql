@@ -128,7 +128,9 @@ BEGIN
     RAISE EXCEPTION 'forbidden' USING ERRCODE = '42501';
   END IF;
 
-  IF a.status IN ('completed', 'canceled', 'no_show') THEN
+  -- sem plano que aceite escrita, nada novo começa; o motivo é o mesmo do horário encerrado, para o cliente não
+  -- ficar sabendo da situação do estabelecimento
+  IF a.status IN ('completed', 'canceled', 'no_show') OR NOT private.brizu_loja_aceita_escrita(a.shop_id) THEN
     RETURN QUERY SELECT false, coalesce(a.desconto_cents, 0), a.price, 'agendamento_nao_ajustavel'; RETURN;
   END IF;
   -- Comanda já aberta/fechada para o atendimento: o cupom vai pelo fechamento (dz23_redeem_coupon),
