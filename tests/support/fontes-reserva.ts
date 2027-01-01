@@ -47,9 +47,9 @@ export type FolgaDoH1 = {
  * quanto a coluna pode ficar mais estreita E mais larga, em passos de 0,5% até
  * 10%, sem as quebras mudarem. É a margem que decide a quebra (a linha mais a
  * próxima palavra contra a coluna), qualquer que seja a linha que está no
- * limite. Autocontida: roda com page.evaluate(medirFolgaDoH1, seletor); sem seletor, o h1 do main.
+ * limite. Autocontida: roda com page.evaluate(medirFolgaDoH1, seletor).
  */
-export function medirFolgaDoH1(seletor = "main h1"): FolgaDoH1 | null {
+export function medirFolgaDoH1(seletor: string): FolgaDoH1 | null {
   const e = document.querySelector<HTMLElement>(seletor);
   if (!e) return null;
   const quebras = () => {

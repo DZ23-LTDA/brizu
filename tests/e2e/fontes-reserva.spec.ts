@@ -314,7 +314,7 @@ for (const [rota, fixo] of Object.entries(TITULOS_FIXOS))
               () => ![...document.fonts].some((f) => f.status === "loading"),
             );
             expect(await page.evaluate(soraDoH1), `${largura}px: Sora do h1`).toBe(!semFontes);
-            medidas[largura] = await page.evaluate(medirFolgaDoH1);
+            medidas[largura] = await page.evaluate(medirFolgaDoH1, tituloVisivel(rota));
           }
           return medidas;
         } finally {
