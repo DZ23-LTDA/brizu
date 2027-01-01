@@ -157,6 +157,8 @@ const USUARIO = new Map([
   ["tests/sql/reivindicacao-aprovada-pela-plataforma.sql", "supabase_admin"],
   // unidades-somadas: a regra de dona e o teste grátis só valem fora da sessão postgres (20261124003750)
   ["tests/sql/unidades-somadas.sql", "supabase_admin"],
+  // dominio-proprio: recusas por papel fora da sessão postgres (20261124003755)
+  ["tests/sql/dominio-proprio.sql", "supabase_admin"],
   ["supabase/verificacoes/estado-assinatura-atomico.sql", "supabase_admin"],
   ["supabase/verificacoes/fila-espera-equipe.sql", "supabase_admin"],
   // vitrine-publica-da-loja: prova como anon e como logado sem vínculo, via authenticator

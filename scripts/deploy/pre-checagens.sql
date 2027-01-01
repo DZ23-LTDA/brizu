@@ -285,6 +285,8 @@ with esperadas(nome, agenda, md5_comando) as (
     -- lista de apagamentos fora do banco (20261124003437)
     ('brizu-lista-de-apagamentos', '7 * * * *', '7fa2492809f6de11f6717f3581e0a4e3'),
     ('brizu-notas-fiscais', '* * * * *', 'c5ff02958c6f3292e2d903f3ede4831a'),
+    -- reconferência do domínio próprio (20261124003755)
+    ('brizu-reconferir-dominios', '17 * * * *', 'f5a0bac62be78d017339f561f2cd3723'),
     ('brizu-religar-cadastros', '*/10 * * * *', '9cb758278b2747fa430b5ebd6fe547da'),
     ('brizu-renovar-canais-google', '15 * * * *', 'be155a1d7cba692f9439de45c39f460c'),
     ('brizu-reavaliar-prontidao', '*/15 * * * *', '6a332f4bd6f0e9d82bc0c4003e2277d2'),

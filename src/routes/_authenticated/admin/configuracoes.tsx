@@ -36,6 +36,7 @@ import { CNPJ_INVALIDO, cnpjValido, normalizarCnpj } from "@/lib/comum/cnpj";
 import { useServerFn } from "@tanstack/react-start";
 import type { TablesInsert } from "@/integrations/supabase/types";
 import { PublicBookingLink } from "@/components/shop/public-booking-link";
+import { DominioProprio } from "@/components/shop/dominio-proprio";
 import { RamosEditor } from "@/components/shop/ramos-editor";
 import { FusoDaLoja, type RespostaDoFuso } from "@/components/admin/fuso-da-loja";
 import { MunicipioDaLoja } from "@/components/admin/municipio-da-loja";
@@ -1303,6 +1304,7 @@ function ConfiguracoesGerais() {
               />
             </div>
           </Card>
+          <DominioProprio shopId={shop.id} />
         </TabsContent>
 
         <TabsContent value="voz" className="space-y-4 pt-4">

@@ -6400,6 +6400,28 @@ Pagamento contestado no cartão passa a impedir também o cancelamento pelo link
 - **ACL do corte:** muda (uma rotina nova, só `authenticated`).
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003750-desfaz-varias-unidades.sql`.
 
+### 1.232 Domínio próprio da loja (migração 003755)
+
+- **O que muda:** em Configurações, aba "Domínio", a dona principal cadastra até 3 domínios e prova a posse com um registro
+  TXT `_brizu.<domínio>` (o código vence em 7 dias). Quem abre o domínio recebe um redirecionamento temporário (302) para
+  `brizu.com.br/<slug>` (`/agendar` vai para o agendamento; dos parâmetros só passam os `utm_*`). Canônica e sitemap não mudam.
+  Todo plano pago tem o recurso; quem fica de fora está em `private.brizu_planos_sem_dominio` (hoje teste e gratuito) e
+  muda sem migração.
+- **Ordem:** o banco primeiro, o app depois.
+- **Depois da migração:** `select public.brizu_agendar_dominios();` devolve true e o passo 755 do `pos-voo-migracoes.sql`
+  responde "ok". Sem a rotina `brizu-reconferir-dominios` (de hora em hora), todo domínio para de responder em 7 dias.
+- **ACL do corte:** muda (3 rotinas para `authenticated`, 5 só para `service_role`).
+- **O app precisa:** consultar DNS (TXT) e receber o `Host` original do proxy (padrão `passHostHeader` do Traefik). O
+  `X-Forwarded-Host` não é usado para isto.
+- **Do dia do servidor (nada configurado agora):** para cada domínio, apontamento (registro A no domínio raiz ou CNAME),
+  certificado TLS e regra do Traefik para o host novo. A tela só promete o endereço depois disso.
+- **Decisão da dona (não tomada):** como emitir certificado para domínio de cliente. Opções: certificado automático do
+  próprio Traefik (Let's Encrypt, sem custo, uma regra por domínio, com limites de emissão) ou um serviço pago de domínios
+  de clientes (conta nova).
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003755-desfaz-dominio-proprio.sql`.
+  O desfazer APAGA os domínios cadastrados: exporte `public.brizu_dominios` antes, se já houver lojas usando.
+- **No proxy:** rotear para o app só os nomes do Brizu e os domínios cadastrados, para nome inventado não virar consulta.
+
 ### 1.630 Confirmação antes de disparar a campanha (migração 003630)
 
 "Disparar" uma campanha **envia**: o cron do outbox entrega a fila (consentimento conferido de novo, 20 por minuto por

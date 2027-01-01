@@ -308,6 +308,16 @@ export default {
     const canonicalRedirect = withCanonicalHostRedirect(request);
     if (canonicalRedirect) return withHtmlSecurityHeaders(canonicalRedirect);
 
+    // domínio próprio de uma loja (1.232): vai para a página dela no Brizu
+    try {
+      const { redirecionarDominio } = await import("@/lib/loja/redirecionar-dominio.server");
+      const daLoja = await redirecionarDominio(request);
+      if (daLoja) return withHtmlSecurityHeaders(daLoja);
+    } catch (error) {
+      // falha aqui nunca derruba o site: o pedido segue como qualquer outro
+      logger.error("dominio_proprio_falhou", error);
+    }
+
     try {
       const handler = await getServerEntry();
       const nonce = randomBytes(16).toString("base64");

@@ -534,6 +534,16 @@ SQL
 fi
 # shellcheck disable=SC2086
 no_grupo 3 && $PW test tests/e2e/axe-publico-com-token.spec.ts --project=desktop-chromium --retries=0
+# domínio próprio (1.232): o da loja A, já conferido, só no banco descartável
+if no_grupo 3; then
+  psql_db <<'SQL' > /dev/null
+DELETE FROM public.brizu_dominios WHERE dominio = 'loja-a.e2e-prova.com';
+INSERT INTO public.brizu_dominios (shop_id, dominio, verificado_em, conferido_em)
+SELECT id, 'loja-a.e2e-prova.com', now(), now() FROM public.shops WHERE slug = 'ci-semente-loja-a';
+SQL
+fi
+# shellcheck disable=SC2086
+no_grupo 3 && $PW test tests/e2e/dominio-proprio.spec.ts --project=desktop-chromium --retries=0
 # fatia 5d: a tela de escolha de contexto só abre para quem tem 2 ou mais contextos. A conta nova
 # ci-semente-multi (profissional da loja B e cliente da loja A), com a senha da semente por stdin
 if no_grupo 3; then

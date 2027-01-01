@@ -442,6 +442,27 @@
       "arquivo": "src/lib/loja/barber-catalog.server.ts"
     }
   },
+  "brizu_dominio_cadastrar": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/dominio-proprio.ts"
+    }
+  },
+  "brizu_dominio_remover": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/dominio-proprio.ts"
+    }
+  },
+  "brizu_dominios_da_loja": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/loja/dominio-proprio.ts"
+    }
+  },
   "brizu_entregar_gorjetas": {
     "papeis": ["authenticated"],
     "chamador": {

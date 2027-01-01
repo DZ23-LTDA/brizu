@@ -223,6 +223,7 @@ import { Route as ApiPublicHooksListaDeApagamentosRouteImport } from './routes/a
 import { Route as ApiPublicHooksLimpezaFotosPerfilRouteImport } from './routes/api/public/hooks/limpeza-fotos-perfil'
 import { Route as ApiPublicHooksNotasFiscaisRouteImport } from './routes/api/public/hooks/notas-fiscais'
 import { Route as ApiPublicHooksPlatformCleanupRouteImport } from './routes/api/public/hooks/platform-cleanup'
+import { Route as ApiPublicHooksReconferirDominiosRouteImport } from './routes/api/public/hooks/reconferir-dominios'
 import { Route as ApiPublicHooksReviewRequestsRouteImport } from './routes/api/public/hooks/review-requests'
 import { Route as ApiPublicHooksSofiaAutoInsightsRouteImport } from './routes/api/public/hooks/sofia-auto-insights'
 import { Route as ApiPublicHooksSofiaContentRouteImport } from './routes/api/public/hooks/sofia-content'
@@ -1455,6 +1456,12 @@ const ApiPublicHooksPlatformCleanupRoute =
     path: '/api/public/hooks/platform-cleanup',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksReconferirDominiosRoute =
+  ApiPublicHooksReconferirDominiosRouteImport.update({
+    id: '/api/public/hooks/reconferir-dominios',
+    path: '/api/public/hooks/reconferir-dominios',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicHooksReviewRequestsRoute =
   ApiPublicHooksReviewRequestsRouteImport.update({
     id: '/api/public/hooks/review-requests',
@@ -1926,6 +1933,7 @@ export interface FileRoutesByFullPath {
   '/api/public/hooks/limpeza-fotos-perfil': typeof ApiPublicHooksLimpezaFotosPerfilRoute
   '/api/public/hooks/notas-fiscais': typeof ApiPublicHooksNotasFiscaisRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
+  '/api/public/hooks/reconferir-dominios': typeof ApiPublicHooksReconferirDominiosRoute
   '/api/public/hooks/review-requests': typeof ApiPublicHooksReviewRequestsRoute
   '/api/public/hooks/sofia-auto-insights': typeof ApiPublicHooksSofiaAutoInsightsRoute
   '/api/public/hooks/sofia-content': typeof ApiPublicHooksSofiaContentRoute
@@ -2179,6 +2187,7 @@ export interface FileRoutesByTo {
   '/api/public/hooks/limpeza-fotos-perfil': typeof ApiPublicHooksLimpezaFotosPerfilRoute
   '/api/public/hooks/notas-fiscais': typeof ApiPublicHooksNotasFiscaisRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
+  '/api/public/hooks/reconferir-dominios': typeof ApiPublicHooksReconferirDominiosRoute
   '/api/public/hooks/review-requests': typeof ApiPublicHooksReviewRequestsRoute
   '/api/public/hooks/sofia-auto-insights': typeof ApiPublicHooksSofiaAutoInsightsRoute
   '/api/public/hooks/sofia-content': typeof ApiPublicHooksSofiaContentRoute
@@ -2440,6 +2449,7 @@ export interface FileRoutesById {
   '/api/public/hooks/limpeza-fotos-perfil': typeof ApiPublicHooksLimpezaFotosPerfilRoute
   '/api/public/hooks/notas-fiscais': typeof ApiPublicHooksNotasFiscaisRoute
   '/api/public/hooks/platform-cleanup': typeof ApiPublicHooksPlatformCleanupRoute
+  '/api/public/hooks/reconferir-dominios': typeof ApiPublicHooksReconferirDominiosRoute
   '/api/public/hooks/review-requests': typeof ApiPublicHooksReviewRequestsRoute
   '/api/public/hooks/sofia-auto-insights': typeof ApiPublicHooksSofiaAutoInsightsRoute
   '/api/public/hooks/sofia-content': typeof ApiPublicHooksSofiaContentRoute
@@ -2701,6 +2711,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/limpeza-fotos-perfil'
     | '/api/public/hooks/notas-fiscais'
     | '/api/public/hooks/platform-cleanup'
+    | '/api/public/hooks/reconferir-dominios'
     | '/api/public/hooks/review-requests'
     | '/api/public/hooks/sofia-auto-insights'
     | '/api/public/hooks/sofia-content'
@@ -2954,6 +2965,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/limpeza-fotos-perfil'
     | '/api/public/hooks/notas-fiscais'
     | '/api/public/hooks/platform-cleanup'
+    | '/api/public/hooks/reconferir-dominios'
     | '/api/public/hooks/review-requests'
     | '/api/public/hooks/sofia-auto-insights'
     | '/api/public/hooks/sofia-content'
@@ -3214,6 +3226,7 @@ export interface FileRouteTypes {
     | '/api/public/hooks/limpeza-fotos-perfil'
     | '/api/public/hooks/notas-fiscais'
     | '/api/public/hooks/platform-cleanup'
+    | '/api/public/hooks/reconferir-dominios'
     | '/api/public/hooks/review-requests'
     | '/api/public/hooks/sofia-auto-insights'
     | '/api/public/hooks/sofia-content'
@@ -3361,6 +3374,7 @@ export interface RootRouteChildren {
   ApiPublicHooksLimpezaFotosPerfilRoute: typeof ApiPublicHooksLimpezaFotosPerfilRoute
   ApiPublicHooksNotasFiscaisRoute: typeof ApiPublicHooksNotasFiscaisRoute
   ApiPublicHooksPlatformCleanupRoute: typeof ApiPublicHooksPlatformCleanupRoute
+  ApiPublicHooksReconferirDominiosRoute: typeof ApiPublicHooksReconferirDominiosRoute
   ApiPublicHooksReviewRequestsRoute: typeof ApiPublicHooksReviewRequestsRoute
   ApiPublicHooksSofiaAutoInsightsRoute: typeof ApiPublicHooksSofiaAutoInsightsRoute
   ApiPublicHooksSofiaContentRoute: typeof ApiPublicHooksSofiaContentRoute
@@ -4907,6 +4921,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicHooksPlatformCleanupRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/reconferir-dominios': {
+      id: '/api/public/hooks/reconferir-dominios'
+      path: '/api/public/hooks/reconferir-dominios'
+      fullPath: '/api/public/hooks/reconferir-dominios'
+      preLoaderRoute: typeof ApiPublicHooksReconferirDominiosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/review-requests': {
       id: '/api/public/hooks/review-requests'
       path: '/api/public/hooks/review-requests'
@@ -5727,6 +5748,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicHooksLimpezaFotosPerfilRoute: ApiPublicHooksLimpezaFotosPerfilRoute,
   ApiPublicHooksNotasFiscaisRoute: ApiPublicHooksNotasFiscaisRoute,
   ApiPublicHooksPlatformCleanupRoute: ApiPublicHooksPlatformCleanupRoute,
+  ApiPublicHooksReconferirDominiosRoute: ApiPublicHooksReconferirDominiosRoute,
   ApiPublicHooksReviewRequestsRoute: ApiPublicHooksReviewRequestsRoute,
   ApiPublicHooksSofiaAutoInsightsRoute: ApiPublicHooksSofiaAutoInsightsRoute,
   ApiPublicHooksSofiaContentRoute: ApiPublicHooksSofiaContentRoute,
