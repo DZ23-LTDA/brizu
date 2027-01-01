@@ -234,6 +234,16 @@ jobs:
         uses: ./.github/actions/banco-descartavel-pronto
         with:
           parte: banco
+      # O pg_cron não dispara rotina no meio das provas do banco, como em
+      # scripts/db/ensaio-descartavel.sh: a batida grava linha que a prova não criou
+      # (a prontidão da loja de teste) e a contagem de sobras reprova. As rotinas
+      # seguem agendadas em cron.job; o disparo volta antes dos e2e.
+      - name: Pause scheduled jobs during the database checks
+        run: |
+          psql_adm() { docker exec brizu-supabase-db psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -qAt "$@"; }
+          psql_adm -c "ALTER SYSTEM SET cron.launch_active_jobs = off" -c "SELECT pg_reload_conf()"
+          for _ in 1 2 3 4 5; do sleep 1; [ "$(psql_adm -c 'SHOW cron.launch_active_jobs')" = off ] && exit 0; done
+          echo "FALHA: o disparo das rotinas agendadas não desligou"; exit 1
       - name: Database contracts (supabase/tests)
         env:
           BRIZU_DB_CONTAINER: brizu-supabase-db
@@ -247,6 +257,13 @@ jobs:
         env:
           BRIZU_DB_CONTAINER: brizu-supabase-db
         run: sh scripts/cutover/conferir-acl-gerado.sh
+      - name: Resume scheduled jobs for the browser tests
+        if: ${{ !cancelled() }}
+        run: |
+          psql_adm() { docker exec brizu-supabase-db psql -U supabase_admin -d postgres -v ON_ERROR_STOP=1 -qAt "$@"; }
+          psql_adm -c "ALTER SYSTEM RESET cron.launch_active_jobs" -c "SELECT pg_reload_conf()"
+          for _ in 1 2 3 4 5; do sleep 1; [ "$(psql_adm -c 'SHOW cron.launch_active_jobs')" = on ] && exit 0; done
+          echo "FALHA: o disparo das rotinas agendadas não voltou"; exit 1
       # O nome do contêiner da CLI de volta (a API e o Auth do stack procuram
       # supabase_db_<project_id>), o Chromium e o build do app contra este banco
       - name: Prepare the e2e app (CLI container name, Chromium, build)
