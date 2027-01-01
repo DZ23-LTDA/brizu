@@ -16,7 +16,7 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --require-hashes --only-binary=:all: -r requirements.txt
 
 # Voz Piper fixada num COMMIT imutável do rhasspy/piper-voices (o da tag v1.0.0,
 # conferido na API de refs do Hugging Face), não em "main": a main trocou os
