@@ -158,6 +158,8 @@ const CONFERE_DEPOIS_DE_LER: Record<string, string> = {
       "o cliente do atendimento passa pela ficha dele; os outros, pela equipe",
     "infra/push.functions.ts#subscribePushFn":
       "sem loja, grava só o aparelho de quem está na sessão",
+    "financeiro/billing/cobrancas-do-plano.functions.ts#cobrancasDoPlano":
+      "lê só as assinaturas da conta da sessão; sem nenhuma, confere a dona",
     "barber-notifications.functions.ts#sendPostServiceSurvey": "a loja vem do atendimento",
     "financeiro/revenue-charges.functions.ts#setupClientPaymentMethod": "a loja vem da ficha",
     "financeiro/revenue-charges.functions.ts#attachClientPaymentMethod": "a loja vem da ficha",

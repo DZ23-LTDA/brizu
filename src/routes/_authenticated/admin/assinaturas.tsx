@@ -1,4 +1,3 @@
-import { formatCents, formatDateBR } from "@/lib/comum/format";
 import { AvisoPlanosNoApp } from "@/components/app-nativo/aviso-planos-no-app";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useActiveShop } from "@/hooks/use-active-shop";
@@ -12,20 +11,13 @@ import {
   type RenovacaoNoCartao,
 } from "@/lib/financeiro/billing/cartao-e-faturas";
 import { cobrancaDaLoja } from "@/lib/financeiro/billing/cartao-e-faturas.functions";
+import { cobrancasDoPlano } from "@/lib/financeiro/billing/cobrancas-do-plano.functions";
+import { HistoricoRecente } from "@/components/assinatura/historico-recente";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import {
-  CreditCard,
-  History,
-  CheckCircle2,
-  AlertCircle,
-  Calendar,
-  Zap,
-  Clock,
-  Loader2,
-} from "lucide-react";
+import { CreditCard, CheckCircle2, AlertCircle, Calendar, Zap, Clock, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -81,22 +73,31 @@ function AssinaturasPage() {
     queryFn: () => lerCobranca({ data: { loja: shop!.id } }),
   });
   const acesso = useEstadoDoPlano(shop?.id)?.access ?? null;
+  const lerCobrancas = useServerFn(cobrancasDoPlano);
+  const cobrancas = useQuery({
+    queryKey: ["cobrancas-do-plano", shop?.id],
+    enabled: !!shop?.id,
+    retry: 1,
+    queryFn: () => lerCobrancas({ data: { loja: shop!.id } }),
+  });
 
-  const { data: pixCharges, isLoading: loadingPix } = useQuery({
+  const pixAntigo = useQuery({
     queryKey: ["pix_charges", shop?.id],
     queryFn: async () => {
       if (!shop?.id) return null;
       // só dona e sócia leem, e os códigos do Pix não saem do servidor (20261124003584)
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from("pix_charges")
         .select("id, plan_code, amount_cents, status, created_at")
         .eq("shop_id", shop.id)
         .order("created_at", { ascending: false })
         .limit(5);
+      if (error) throw error;
       return data;
     },
     enabled: !!shop?.id,
   });
+  const { data: pixCharges, isLoading: loadingPix } = pixAntigo;
 
   /**
    * Cartão, faturas e cancelamento na página do provedor
@@ -306,43 +307,22 @@ function AssinaturasPage() {
 
         {/* Resumo Financeiro / Info Rapida */}
         <div className="space-y-6">
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-lg flex items-center gap-2">
-                <History className="w-4 h-4" /> Histórico Recente
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="space-y-4">
-                {pixCharges?.length ? (
-                  pixCharges.map((tx) => (
-                    <div key={tx.id} className="flex items-center justify-between text-sm">
-                      <div className="flex flex-col">
-                        <span className="font-medium">PIX {tx.plan_code}</span>
-                        <span className="text-xs text-muted-foreground">
-                          {formatDateBR(tx.created_at, relogioDaLoja(shop))}
-                        </span>
-                      </div>
-                      <div className="flex flex-col items-end">
-                        <span className="font-bold">{formatCents(tx.amount_cents)}</span>
-                        <Badge variant="outline" className="text-xs h-5">
-                          {tx.status}
-                        </Badge>
-                      </div>
-                    </div>
-                  ))
-                ) : (
-                  <p className="text-xs text-muted-foreground text-center py-4">
-                    Nenhuma transação encontrada.
-                  </p>
-                )}
-              </div>
-            </CardContent>
-            {/* Não existe tela de histórico completo de cobranças: para Stripe o
-                extrato fica no portal ("Cartão e faturas"), e para
-                PIX a lista abaixo já é tudo o que o servidor guarda. Botão morto
-                removido em vez de mantido sem destino. */}
-          </Card>
+          <HistoricoRecente
+            cartao={cobrancas.data}
+            carregando={cobrancas.isLoading}
+            falhou={cobrancas.isError || pixAntigo.isError}
+            tentando={cobrancas.isFetching || pixAntigo.isFetching}
+            onTentarDeNovo={() => {
+              void cobrancas.refetch();
+              void pixAntigo.refetch();
+            }}
+            pix={pixCharges ?? []}
+            fuso={relogioDaLoja(shop)}
+            onRegularizar={
+              cobranca.data?.situacao === "com_cadastro" ? () => portal.mutate() : undefined
+            }
+            abrindo={portal.isPending}
+          />
 
           <Card className="bg-primary/5 border-primary/20">
             <CardHeader className="pb-3">

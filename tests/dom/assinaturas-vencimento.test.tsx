@@ -34,6 +34,9 @@ vi.mock("@tanstack/react-start", () => ({ useServerFn: (f: unknown) => f }));
 vi.mock("@/lib/financeiro/billing/cartao-e-faturas.functions", () => ({
   cobrancaDaLoja: () => Promise.resolve(mocks.cobranca),
 }));
+vi.mock("@/lib/financeiro/billing/cobrancas-do-plano.functions", () => ({
+  cobrancasDoPlano: () => Promise.resolve({ situacao: "ok", cobrancas: [] }),
+}));
 vi.mock("@/hooks/use-estado-do-plano", () => ({
   useEstadoDoPlano: () => ({ tier: "pro", access: "FULL" }),
 }));

@@ -708,6 +708,15 @@ psql: no editor, não rode o `BEGIN` e o `ROLLBACK` como passos soltos.
   etapa 3.3. Sem ele, o `db push` para na 001600 e não apaga nada.
 - **Voltar atrás:** não se aplica, porque só lê o banco.
 
+### 1.5b Cobranças antigas do gateway Pix (para remover a sobra depois)
+
+- **Fazer:** só leitura, no banco de produção:
+  `select count(*) as cobrancas, count(*) filter (where status = 'pending') as pendentes from public.pix_charges;`
+- **Esperado:** `cobrancas = 0`. Com zero, a remoção da sobra do Pix antigo (webhook, rotinas, tabela) pode entrar
+  numa entrega posterior.
+- **Se der diferente:** nada muda neste deploy; a sobra fica. Anotar os dois números.
+- **Voltar atrás:** não se aplica, porque só lê o banco.
+
 ### 1.6 Tokens de push duplicados (migração 002110)
 
 - **Fazer:** passo 6 de `scripts/deploy/pre-checagens.sql`.
