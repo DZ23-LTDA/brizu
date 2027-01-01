@@ -92,6 +92,7 @@ export const NAV_DADOS: NavEntryDados[] = [
       { to: "/admin/caixa", label: "Abrir e fechar caixa", icone: "Banknote" },
       { to: "/admin/fila", label: "Lista de espera", icone: "ListOrdered" },
       { to: "/admin/funcionamento", label: "Horário de funcionamento", icone: "Clock" },
+      { to: "/admin/horarios-da-equipe", label: "Horário da equipe", icone: "Clock" },
       { to: "/admin/automacoes", label: "Automações", icone: "Bot" },
     ],
   },

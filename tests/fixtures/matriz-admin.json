@@ -1,152 +1,80 @@
 {
   "origem": {
-    "decisao": "Nota fiscal (R66, migrações 003600 a 003606): duas telas novas, /admin/nota-fiscal (decisão da dona, 26/12/2026) e /admin/nota-fiscal/notas (item 1.298, G0 aprovado pelo orquestrador em 28/12/2026), as duas da dona, da sócia e da administração; gerência e recepção não abrem. O banco confere a mesma régua (is_shop_owner). Nenhuma outra célula muda. Decisão anterior (27/12/2026: Clube de assinatura e Pacotes vendidos abrem para a recepção) está no commit e511b6a0b; as mais antigas estão nas fotos dele para trás. Mudar só com aval do orquestrador.",
-    "commit_anterior": "e511b6a0b",
+    "decisao": "Horário da equipe (item 1.704, migração 003704, decisão do orquestrador em 01/01/2027): uma tela nova, /admin/horarios-da-equipe. Dona, sócia e gerente editam; a recepção só vê, e por isso abre a tela, que não mostra a comissão. O banco confere a mesma régua (is_shop_manager para gravar). Nenhuma outra célula muda. Decisão anterior (Nota fiscal, R66) está no commit c5a3d560e; as mais antigas estão nas fotos dele para trás. Mudar só com aval do orquestrador.",
+    "commit_anterior": "c5a3d560e",
     "foto_anterior": "tests/fixtures/matriz-admin.json",
     "como_ler_a_foto_anterior": "git show <commit_anterior>:<foto_anterior> (o conteúdo do arquivo naquele commit, não o atual); é o que tests/unit/menu-admin-matriz.test.ts faz.",
     "arquivo": "src/lib/plataforma/rbac-matrix.ts",
-    "sha256_sem_podeAbrirRotaAdmin": "3a352ac1cc2ec8eae835ef4263235f4e848d7386f36f9993850ee4ca2977e89c",
+    "sha256_sem_podeAbrirRotaAdmin": "315c917be8b4048701e6fe4be62a9c365e07fea260feb85a03b304323eab8cdf",
     "mudancas": [
       {
-        "rota": "/admin/nota-fiscal",
+        "rota": "/admin/horarios-da-equipe",
         "papel": "sem_papel",
         "antes": "(sem)",
         "depois": "->/login"
       },
       {
-        "rota": "/admin/nota-fiscal",
+        "rota": "/admin/horarios-da-equipe",
         "papel": "owner",
         "antes": "(sem)",
         "depois": "ok"
       },
       {
-        "rota": "/admin/nota-fiscal",
+        "rota": "/admin/horarios-da-equipe",
         "papel": "admin",
         "antes": "(sem)",
         "depois": "ok"
       },
       {
-        "rota": "/admin/nota-fiscal",
+        "rota": "/admin/horarios-da-equipe",
         "papel": "manager",
         "antes": "(sem)",
-        "depois": "->/admin"
+        "depois": "ok"
       },
       {
-        "rota": "/admin/nota-fiscal",
+        "rota": "/admin/horarios-da-equipe",
         "papel": "reception",
         "antes": "(sem)",
-        "depois": "->/admin"
+        "depois": "ok"
       },
       {
-        "rota": "/admin/nota-fiscal",
+        "rota": "/admin/horarios-da-equipe",
         "papel": "super_admin",
         "antes": "(sem)",
         "depois": "ok"
       },
       {
-        "rota": "/admin/nota-fiscal",
+        "rota": "/admin/horarios-da-equipe",
         "papel": "super_admin_e_owner",
         "antes": "(sem)",
         "depois": "ok"
       },
       {
-        "rota": "/admin/nota-fiscal",
+        "rota": "/admin/horarios-da-equipe",
         "papel": "super_admin_e_admin",
         "antes": "(sem)",
         "depois": "ok"
       },
       {
-        "rota": "/admin/nota-fiscal",
+        "rota": "/admin/horarios-da-equipe",
         "papel": "super_admin_e_manager",
         "antes": "(sem)",
         "depois": "ok"
       },
       {
-        "rota": "/admin/nota-fiscal",
+        "rota": "/admin/horarios-da-equipe",
         "papel": "super_admin_e_reception",
         "antes": "(sem)",
         "depois": "ok"
       },
       {
-        "rota": "/admin/nota-fiscal",
+        "rota": "/admin/horarios-da-equipe",
         "papel": "professional",
         "antes": "(sem)",
         "depois": "->/app"
       },
       {
-        "rota": "/admin/nota-fiscal",
-        "papel": "client",
-        "antes": "(sem)",
-        "depois": "->/app"
-      },
-      {
-        "rota": "/admin/nota-fiscal/notas",
-        "papel": "sem_papel",
-        "antes": "(sem)",
-        "depois": "->/login"
-      },
-      {
-        "rota": "/admin/nota-fiscal/notas",
-        "papel": "owner",
-        "antes": "(sem)",
-        "depois": "ok"
-      },
-      {
-        "rota": "/admin/nota-fiscal/notas",
-        "papel": "admin",
-        "antes": "(sem)",
-        "depois": "ok"
-      },
-      {
-        "rota": "/admin/nota-fiscal/notas",
-        "papel": "manager",
-        "antes": "(sem)",
-        "depois": "->/admin"
-      },
-      {
-        "rota": "/admin/nota-fiscal/notas",
-        "papel": "reception",
-        "antes": "(sem)",
-        "depois": "->/admin"
-      },
-      {
-        "rota": "/admin/nota-fiscal/notas",
-        "papel": "super_admin",
-        "antes": "(sem)",
-        "depois": "ok"
-      },
-      {
-        "rota": "/admin/nota-fiscal/notas",
-        "papel": "super_admin_e_owner",
-        "antes": "(sem)",
-        "depois": "ok"
-      },
-      {
-        "rota": "/admin/nota-fiscal/notas",
-        "papel": "super_admin_e_admin",
-        "antes": "(sem)",
-        "depois": "ok"
-      },
-      {
-        "rota": "/admin/nota-fiscal/notas",
-        "papel": "super_admin_e_manager",
-        "antes": "(sem)",
-        "depois": "ok"
-      },
-      {
-        "rota": "/admin/nota-fiscal/notas",
-        "papel": "super_admin_e_reception",
-        "antes": "(sem)",
-        "depois": "ok"
-      },
-      {
-        "rota": "/admin/nota-fiscal/notas",
-        "papel": "professional",
-        "antes": "(sem)",
-        "depois": "->/app"
-      },
-      {
-        "rota": "/admin/nota-fiscal/notas",
+        "rota": "/admin/horarios-da-equipe",
         "papel": "client",
         "antes": "(sem)",
         "depois": "->/app"
@@ -547,6 +475,20 @@
       "client": "->/app"
     },
     "/admin/grupos": {
+      "sem_papel": "->/login",
+      "owner": "ok",
+      "admin": "ok",
+      "manager": "ok",
+      "reception": "ok",
+      "super_admin": "ok",
+      "super_admin_e_owner": "ok",
+      "super_admin_e_admin": "ok",
+      "super_admin_e_manager": "ok",
+      "super_admin_e_reception": "ok",
+      "professional": "->/app",
+      "client": "->/app"
+    },
+    "/admin/horarios-da-equipe": {
       "sem_papel": "->/login",
       "owner": "ok",
       "admin": "ok",

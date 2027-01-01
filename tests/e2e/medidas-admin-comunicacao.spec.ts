@@ -27,6 +27,7 @@ const TELAS = [
   "/admin/nota-fiscal",
   "/admin/nota-fiscal/notas",
   "/admin/funcionamento",
+  "/admin/horarios-da-equipe",
   "/admin/protecao",
   "/admin/acessos",
   "/admin/fidelidade",
@@ -38,7 +39,7 @@ for (const tema of TEMAS)
       browser,
       sessaoDaDona,
     }) => {
-      // dezessete telas numa sessão só (axe, medida e Tab em cada)
+      // dezoito telas numa sessão só (axe, medida e Tab em cada)
       test.setTimeout(1_200_000);
       const ctx = await abrirContexto(browser, l, tema, { storageState: sessaoDaDona });
       const page = await ctx.newPage();

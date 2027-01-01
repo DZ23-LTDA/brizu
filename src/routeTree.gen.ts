@@ -87,6 +87,7 @@ import { Route as AuthenticatedAdminFilaRouteImport } from './routes/_authentica
 import { Route as AuthenticatedAdminFinanceiroRouteImport } from './routes/_authenticated/admin/financeiro'
 import { Route as AuthenticatedAdminFornecedoresRouteImport } from './routes/_authenticated/admin/fornecedores'
 import { Route as AuthenticatedAdminFuncionamentoRouteImport } from './routes/_authenticated/admin/funcionamento'
+import { Route as AuthenticatedAdminHorariosDaEquipeRouteImport } from './routes/_authenticated/admin/horarios-da-equipe'
 import { Route as AuthenticatedAdminGaleriaRouteImport } from './routes/_authenticated/admin/galeria'
 import { Route as AuthenticatedAdminGrowthRouteImport } from './routes/_authenticated/admin/growth'
 import { Route as AuthenticatedAdminGruposRouteImport } from './routes/_authenticated/admin/grupos'
@@ -673,6 +674,12 @@ const AuthenticatedAdminFuncionamentoRoute =
   AuthenticatedAdminFuncionamentoRouteImport.update({
     id: '/funcionamento',
     path: '/funcionamento',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminHorariosDaEquipeRoute =
+  AuthenticatedAdminHorariosDaEquipeRouteImport.update({
+    id: '/horarios-da-equipe',
+    path: '/horarios-da-equipe',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
 const AuthenticatedAdminGaleriaRoute =
@@ -1784,6 +1791,7 @@ export interface FileRoutesByFullPath {
   '/admin/financeiro': typeof AuthenticatedAdminFinanceiroRouteWithChildren
   '/admin/fornecedores': typeof AuthenticatedAdminFornecedoresRoute
   '/admin/funcionamento': typeof AuthenticatedAdminFuncionamentoRoute
+  '/admin/horarios-da-equipe': typeof AuthenticatedAdminHorariosDaEquipeRoute
   '/admin/galeria': typeof AuthenticatedAdminGaleriaRoute
   '/admin/growth': typeof AuthenticatedAdminGrowthRoute
   '/admin/grupos': typeof AuthenticatedAdminGruposRoute
@@ -2036,6 +2044,7 @@ export interface FileRoutesByTo {
   '/admin/financeiro': typeof AuthenticatedAdminFinanceiroRouteWithChildren
   '/admin/fornecedores': typeof AuthenticatedAdminFornecedoresRoute
   '/admin/funcionamento': typeof AuthenticatedAdminFuncionamentoRoute
+  '/admin/horarios-da-equipe': typeof AuthenticatedAdminHorariosDaEquipeRoute
   '/admin/galeria': typeof AuthenticatedAdminGaleriaRoute
   '/admin/growth': typeof AuthenticatedAdminGrowthRoute
   '/admin/grupos': typeof AuthenticatedAdminGruposRoute
@@ -2296,6 +2305,7 @@ export interface FileRoutesById {
   '/_authenticated/admin/financeiro': typeof AuthenticatedAdminFinanceiroRouteWithChildren
   '/_authenticated/admin/fornecedores': typeof AuthenticatedAdminFornecedoresRoute
   '/_authenticated/admin/funcionamento': typeof AuthenticatedAdminFuncionamentoRoute
+  '/_authenticated/admin/horarios-da-equipe': typeof AuthenticatedAdminHorariosDaEquipeRoute
   '/_authenticated/admin/galeria': typeof AuthenticatedAdminGaleriaRoute
   '/_authenticated/admin/growth': typeof AuthenticatedAdminGrowthRoute
   '/_authenticated/admin/grupos': typeof AuthenticatedAdminGruposRoute
@@ -2556,6 +2566,7 @@ export interface FileRouteTypes {
     | '/admin/financeiro'
     | '/admin/fornecedores'
     | '/admin/funcionamento'
+    | '/admin/horarios-da-equipe'
     | '/admin/galeria'
     | '/admin/growth'
     | '/admin/grupos'
@@ -2808,6 +2819,7 @@ export interface FileRouteTypes {
     | '/admin/financeiro'
     | '/admin/fornecedores'
     | '/admin/funcionamento'
+    | '/admin/horarios-da-equipe'
     | '/admin/galeria'
     | '/admin/growth'
     | '/admin/grupos'
@@ -3067,6 +3079,7 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/financeiro'
     | '/_authenticated/admin/fornecedores'
     | '/_authenticated/admin/funcionamento'
+    | '/_authenticated/admin/horarios-da-equipe'
     | '/_authenticated/admin/galeria'
     | '/_authenticated/admin/growth'
     | '/_authenticated/admin/grupos'
@@ -3940,6 +3953,13 @@ declare module '@tanstack/react-router' {
       path: '/funcionamento'
       fullPath: '/admin/funcionamento'
       preLoaderRoute: typeof AuthenticatedAdminFuncionamentoRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/horarios-da-equipe': {
+      id: '/_authenticated/admin/horarios-da-equipe'
+      path: '/horarios-da-equipe'
+      fullPath: '/admin/horarios-da-equipe'
+      preLoaderRoute: typeof AuthenticatedAdminHorariosDaEquipeRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
     '/_authenticated/admin/galeria': {
@@ -5284,6 +5304,7 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminFinanceiroRoute: typeof AuthenticatedAdminFinanceiroRouteWithChildren
   AuthenticatedAdminFornecedoresRoute: typeof AuthenticatedAdminFornecedoresRoute
   AuthenticatedAdminFuncionamentoRoute: typeof AuthenticatedAdminFuncionamentoRoute
+  AuthenticatedAdminHorariosDaEquipeRoute: typeof AuthenticatedAdminHorariosDaEquipeRoute
   AuthenticatedAdminGaleriaRoute: typeof AuthenticatedAdminGaleriaRoute
   AuthenticatedAdminGrowthRoute: typeof AuthenticatedAdminGrowthRoute
   AuthenticatedAdminGruposRoute: typeof AuthenticatedAdminGruposRoute
@@ -5336,6 +5357,7 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
       AuthenticatedAdminFinanceiroRouteWithChildren,
     AuthenticatedAdminFornecedoresRoute: AuthenticatedAdminFornecedoresRoute,
     AuthenticatedAdminFuncionamentoRoute: AuthenticatedAdminFuncionamentoRoute,
+    AuthenticatedAdminHorariosDaEquipeRoute: AuthenticatedAdminHorariosDaEquipeRoute,
     AuthenticatedAdminGaleriaRoute: AuthenticatedAdminGaleriaRoute,
     AuthenticatedAdminGrowthRoute: AuthenticatedAdminGrowthRoute,
     AuthenticatedAdminGruposRoute: AuthenticatedAdminGruposRoute,

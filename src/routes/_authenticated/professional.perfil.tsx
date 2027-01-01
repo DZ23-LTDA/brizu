@@ -5,6 +5,7 @@ import { CartaoSairDaEquipe } from "@/components/conta/cartao-sair-da-equipe";
 import { CartaoPasskeys } from "@/components/conta/cartao-passkeys";
 import { CartaoSegundoFator } from "@/components/conta/cartao-segundo-fator";
 import { FotoDePerfil } from "@/components/perfil/foto-de-perfil";
+import { MeuHorario } from "@/components/perfil/meu-horario";
 import { createFileRoute, useSearch } from "@tanstack/react-router";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -38,6 +39,7 @@ export const Route = createFileRoute("/_authenticated/professional/perfil")({
 
 function ProPerfil() {
   const { user } = useAuth();
+  const { shop } = useActiveShop({ kind: "professional" });
   const search = useSearch({ from: "/_authenticated/professional/perfil" });
   const idDoNome = useId();
   const idDoTelefone = useId();
@@ -128,6 +130,8 @@ function ProPerfil() {
           {saving ? "Salvando…" : "Salvar"}
         </Button>
       </Card>
+
+      <MeuHorario shopId={shop?.id ?? null} />
 
       <GoogleCalendarCard />
 

@@ -4300,7 +4300,7 @@ select case when usuario and not anonimo and definer and da_propria_pessoa
 
 -- 700) TRAVA: o horário do profissional vale em toda reserva (20261124003700, roteiro item 1.700). Dá ERRO se alguma função
 --      ainda pergunta à régua sem dizer o profissional (três argumentos), se a reserva pública confere sem a trava, ou se as
---      duas funções da futura tela (B2) faltam ou já estão ao alcance da API. Tudo certo = uma linha "ok".
+--      duas funções da tela Horário da equipe (003704) faltam, estão ao alcance de anon ou fechadas à equipe. Tudo certo = uma linha "ok".
 select case when falta is null then 'ok: o horário do profissional vale em toda reserva'
             else ('BLOQUEADOR horário do profissional: ' || falta)::int::text end as resultado
   from (
@@ -4322,7 +4322,7 @@ select case when falta is null then 'ok: o horário do profissional vale em toda
                        ('public.brizu_salvar_horario_do_profissional(uuid,jsonb,integer,text)')) as f(nome)
          where to_regprocedure(f.nome) is null
             or has_function_privilege('anon', to_regprocedure(f.nome), 'EXECUTE')
-            or has_function_privilege('authenticated', to_regprocedure(f.nome), 'EXECUTE')
+            or not has_function_privilege('authenticated', to_regprocedure(f.nome), 'EXECUTE')
       ) o
   ) passo700;
 
@@ -4394,3 +4394,14 @@ select case when count(*) = 1 then 'ok: a busca por data respeita o horário esp
  where p.oid = to_regprocedure('public.brizu_catalogo_atende_no_dia(uuid,date,text)')
    and p.prosrc like '%private.brizu_tem_horario_especial(%'
    and has_function_privilege('anon', to_regprocedure('private.brizu_tem_horario_especial(uuid,date)'), 'EXECUTE') is false;
+
+-- 704) TRAVA: a gravação do horário do profissional recusa o dia de trás para frente e o intervalo fora do horário, e a
+--      leitura traz o nome que a tela mostra (20261124003704, roteiro item 1.704). Dá ERRO se faltar um dos dois.
+select case when count(*) = 2 then 'ok: a tela Horário da equipe tem o que precisa no banco'
+            else ('BLOQUEADOR horário da equipe: falta a recusa do turno ou o nome na leitura (' || count(*) || ' de 2)')::int::text
+       end as resultado
+  from pg_proc p
+ where (p.oid = to_regprocedure('public.brizu_salvar_horario_do_profissional(uuid,jsonb,integer,text)')
+        and p.prosrc like '%private.brizu_recusa_do_turno(%')
+    or (p.oid = to_regprocedure('public.brizu_horarios_dos_profissionais(uuid)')
+        and p.prosrc like '%''nome'', p.name%');

@@ -1,22 +1,21 @@
 import { Loader2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 
+import { QuemFicaDeFora } from "@/components/admin/quem-fica-de-fora";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useTextoDoRamo } from "@/hooks/use-texto-do-ramo";
 import { supabase } from "@/integrations/supabase/client";
 import {
-  avisoDeQuemFicaDeFora,
   dataPorExtenso,
   MENSAGEM_DO_DIA_ESPECIAL,
   type DiaEspecialDaEquipe,
+  type FicamDeFora,
   type RespostaDoDiaEspecial,
 } from "@/lib/agenda/expediente/dia-especial";
 import { toast } from "sonner";
-import { formatQuando } from "@/lib/comum/datetime";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
 import { hojeNaLoja, somarDias } from "@/lib/shop-clock";
 
@@ -44,10 +43,7 @@ const VAZIO: Formulario = {
 type Horario = Record<string, string | boolean>;
 
 /** O que espera confirmação: a lista de quem fica de fora ou o dia fechado a reabrir. */
-type Pendente = (
-  | Extract<RespostaDoDiaEspecial, { code: "FICAM_DE_FORA" }>
-  | { code: "DIA_FECHADO" }
-) & { dia: string; horario: Horario | null };
+type Pendente = (FicamDeFora | { code: "DIA_FECHADO" }) & { dia: string; horario: Horario | null };
 
 /**
  * Horário de uma data (véspera, feriado, plantão): vale no lugar do dia da semana. A gestão cria e remove;
@@ -68,7 +64,6 @@ export function DiasEspeciais({
   /** um dia fechado foi reaberto: as listas de feriados precisam ler de novo */
   onReaberto?: () => void;
 }) {
-  const doRamo = useTextoDoRamo();
   const hoje = hojeNaLoja(new Date(), fuso);
   const [lidos, setLidos] = useState<DiaEspecialDaEquipe[] | null>(null);
   const [falhou, setFalhou] = useState(false);
@@ -304,22 +299,7 @@ export function DiasEspeciais({
           {pendente.code === "DIA_FECHADO" ? (
             <p className="text-sm font-medium">{MENSAGEM_DO_DIA_ESPECIAL.DIA_FECHADO}</p>
           ) : (
-            <>
-              <p className="text-sm font-medium">{avisoDeQuemFicaDeFora(pendente.total)}</p>
-              <ul className="space-y-1 text-sm">
-                {pendente.atendimentos.map((a) => (
-                  <li key={a.id} className="break-words">
-                    <span className="tabular-nums">{formatQuando(a.starts_at, fuso)}</span>
-                    {` ${a.cliente ?? doRamo("Cliente")}, ${a.servico ?? "serviço"} com ${a.profissional ?? "a equipe"}`}
-                  </li>
-                ))}
-              </ul>
-              {pendente.total > pendente.atendimentos.length && (
-                <p className="text-xs text-muted-foreground">
-                  Mostrando {pendente.atendimentos.length} de {pendente.total}.
-                </p>
-              )}
-            </>
+            <QuemFicaDeFora lista={pendente} fuso={fuso} />
           )}
           <div className="flex flex-wrap gap-2">
             <Button

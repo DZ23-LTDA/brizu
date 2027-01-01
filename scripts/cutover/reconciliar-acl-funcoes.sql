@@ -756,6 +756,7 @@ GRANT EXECUTE ON ROUTINE public.brizu_horarios_da_ficha_a_conferir(uuid) TO auth
 REVOKE EXECUTE ON ROUTINE public.brizu_horarios_de_ausentes(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_horarios_de_ausentes(uuid[]) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_horarios_dos_profissionais(uuid) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_horarios_dos_profissionais(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_idempotencia_renovar(text,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_idempotencia_renovar(text,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_idempotencia_retomar(text,uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
@@ -1193,6 +1194,7 @@ GRANT EXECUTE ON ROUTINE public.brizu_salvar_dia_especial(uuid,date,jsonb,intege
 REVOKE EXECUTE ON ROUTINE public.brizu_salvar_ficha(uuid,timestamp with time zone,text,text,date,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_salvar_ficha(uuid,timestamp with time zone,text,text,date,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_salvar_horario_do_profissional(uuid,jsonb,integer,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_salvar_horario_do_profissional(uuid,jsonb,integer,text) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_saude_da_fila_da_sofia() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_saude_da_fila_da_sofia() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_segundo_fator_da_conta(uuid) FROM PUBLIC, anon, authenticated, service_role;

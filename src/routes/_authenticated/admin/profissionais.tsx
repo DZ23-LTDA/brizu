@@ -264,6 +264,12 @@ function ProfessionalsPage() {
               ? "Cadastre quem atende no seu estabelecimento."
               : "Você pode desativar e reativar profissionais. Cadastrar e editar é com a dona ou a sócia."}
           </p>
+          <Link
+            to="/admin/horarios-da-equipe"
+            className="inline-flex items-center text-sm text-primary underline any-pointer-coarse:min-h-11"
+          >
+            Dias e horas de cada um
+          </Link>
         </div>
         <Dialog
           open={open}

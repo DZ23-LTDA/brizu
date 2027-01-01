@@ -19438,6 +19438,10 @@ export type Database = {
         Args: { _horas: number; _limite: number }
         Returns: string[]
       }
+      brizu_gerar_codigo_de_indicacao: {
+        Args: { _shop_id: string }
+        Returns: string
+      }
       brizu_gerencia_da_loja: {
         Args: { _shop_id: string; _user_id: string }
         Returns: boolean
@@ -19542,10 +19546,6 @@ export type Database = {
       brizu_gravar_saldo: {
         Args: { _negativo_cents: number; _shop_id: string }
         Returns: undefined
-      }
-      brizu_gerar_codigo_de_indicacao: {
-        Args: { _shop_id: string }
-        Returns: string
       }
       brizu_guardar_email_do_pagador: {
         Args: { _email: string; _payment_id: string }
@@ -20816,6 +20816,10 @@ export type Database = {
         Args: { _message_id: string; _shop_id: string }
         Returns: boolean
       }
+      brizu_resumo_das_unidades: {
+        Args: { _ate: string; _de: string }
+        Returns: Json
+      }
       brizu_reter_pagamento_tardio: {
         Args: { _appointment_id: string }
         Returns: boolean
@@ -20827,10 +20831,6 @@ export type Database = {
       brizu_retirar_questionamento: {
         Args: { _questionamento_id: number }
         Returns: boolean
-      }
-      brizu_resumo_das_unidades: {
-        Args: { _ate: string; _de: string }
-        Returns: Json
       }
       brizu_retorno_automatico: { Args: { _shop_id: string }; Returns: Json }
       brizu_retorno_do_atendimento: {

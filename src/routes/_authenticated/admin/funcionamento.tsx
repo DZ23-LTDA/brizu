@@ -217,6 +217,10 @@ function FuncionamentoPage() {
           >
             Bloqueios da Agenda
           </Link>
+          . Para quem trabalha em dias ou horas diferentes, use
+          <Link to="/admin/horarios-da-equipe" className="text-primary underline mx-1">
+            Horário da equipe
+          </Link>
           . O sistema Sofia IA respeita automaticamente estes horários para agendamentos
           automáticos.
         </p>

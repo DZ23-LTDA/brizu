@@ -128,14 +128,18 @@ describe("matriz de acesso das rotas do admin", () => {
     }
   });
 
-  // Decisões anteriores: Clube de assinatura e Pacotes vendidos (27/12/2026, abrem para a recepção) no commit e511b6a0b; Metas
-  // (26/12/2026, só da dona e da sócia) no 9e9b65375; R59 item 15 (24/12/2026, Comissões e Relatórios só da dona) no 8a7ee8a8; I1 F2
-  // (17/12/2026, a recepção perde a conversa da Sofia no painel) no 6a28af03; LGPD fase 2 (15/12/2026) no 87b2f1d1; recepção
-  // (02/12/2026) no a3b3ae7.
-  it("Nota fiscal e Notas do mês: só as duas rotas novas mudam, da dona, da sócia e da administração", () => {
-    const novas = ["/admin/nota-fiscal", "/admin/nota-fiscal/notas"];
-    expect([...new Set(ARQUIVO.origem.mudancas.map((m) => m.rota))].sort()).toEqual(novas);
-    for (const rota of novas) {
+  // Decisões anteriores: Nota fiscal (26/12/2026, da dona, da sócia e da administração) no commit c5a3d560e; Clube de assinatura
+  // e Pacotes vendidos (27/12/2026, abrem para a recepção) no e511b6a0b; Metas (26/12/2026, só da dona e da sócia) no 9e9b65375;
+  // R59 item 15 (24/12/2026, Comissões e Relatórios só da dona) no 8a7ee8a8; I1 F2 (17/12/2026, a recepção perde a conversa da
+  // Sofia no painel) no 6a28af03; LGPD fase 2 (15/12/2026) no 87b2f1d1; recepção (02/12/2026) no a3b3ae7.
+  it("Horário da equipe: só a rota nova muda, e a recepção abre para ver", () => {
+    const rota = "/admin/horarios-da-equipe";
+    expect([...new Set(ARQUIVO.origem.mudancas.map((m) => m.rota))]).toEqual([rota]);
+    expect(FOTO[rota]).toEqual(FOTO["/admin/pacotes-vendidos"]);
+  });
+
+  it("Nota fiscal e Notas do mês continuam da dona, da sócia e da administração", () => {
+    for (const rota of ["/admin/nota-fiscal", "/admin/nota-fiscal/notas"]) {
       const abre = (papel: string) => FOTO[rota]![papel] === "ok";
       expect(["owner", "admin", "manager", "reception"].filter(abre), rota).toEqual([
         "owner",

@@ -22,23 +22,26 @@ type CodigoSemLista =
   | "MUDOU"
   | "DIA_FECHADO";
 
+/** Nada foi gravado: a mudança deixa estes atendimentos fora do horário, e a gestão confirma com a `conferencia`. */
+export type FicamDeFora = {
+  ok: false;
+  code: "FICAM_DE_FORA";
+  conferencia: string;
+  total: number;
+  atendimentos: Array<{
+    id: string;
+    starts_at: string;
+    cliente: string | null;
+    servico: string | null;
+    profissional: string | null;
+  }>;
+};
+
 /** Resposta de `brizu_salvar_dia_especial`. */
 export type RespostaDoDiaEspecial =
   | { ok: true; versao: number }
   | { ok: false; code: CodigoSemLista }
-  | {
-      ok: false;
-      code: "FICAM_DE_FORA";
-      conferencia: string;
-      total: number;
-      atendimentos: Array<{
-        id: string;
-        starts_at: string;
-        cliente: string | null;
-        servico: string | null;
-        profissional: string | null;
-      }>;
-    };
+  | FicamDeFora;
 
 export const MENSAGEM_DO_DIA_ESPECIAL: Record<CodigoSemLista, string> = {
   SEM_PERMISSAO: "Só a gestão muda o horário de uma data.",

@@ -153,8 +153,8 @@ NO_MEIO_EXIGE_SUCESSO=1
 . "$(dirname "$0")/lib/concorrencia-provada.inc"
 TRAVA_DO_PROFISSIONAL=$(trava_advisory "booking-professional:$PROF")
 
-# só a identidade da dona: o papel do navegador ainda não executa a função (a tela é a B2)
-DONA="SELECT set_config('request.jwt.claims','{\"sub\":\"$DONO\",\"role\":\"authenticated\"}',false) \\g /dev/null"
+DONA="SET ROLE authenticated;
+SELECT set_config('request.jwt.claims','{\"sub\":\"$DONO\",\"role\":\"authenticated\"}',false) \\g /dev/null"
 SERVICO="SELECT set_config('request.jwt.claims','{\"role\":\"service_role\"}',false) \\g /dev/null"
 # cada caso usa um dia: hoje + 14 + $1, às 10:00 da loja
 dez() { printf "(((now() at time zone 'America/Sao_Paulo')::date + %s + time '10:00') at time zone 'America/Sao_Paulo')" "$((14 + $1))"; }

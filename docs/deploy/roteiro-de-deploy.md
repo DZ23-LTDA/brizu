@@ -6449,8 +6449,7 @@ PDF" em A4, 80 mm e 58 mm. O da equipe leva só o primeiro nome do cliente; a re
 ### 1.700 Horário próprio de cada profissional (migração 003700, R62 B1)
 
 Quem começa às 13h deixa de aparecer às 9h na página, no link e na Sofia, e o banco recusa a reserva por qualquer caminho.
-Sem horário próprio, a pessoa segue o do estabelecimento, e nada muda. **Falta a tela da gerência (R62 B2):** até ela
-chegar, `brizu_horarios_dos_profissionais` e `brizu_salvar_horario_do_profissional` ficam sem EXECUTE para o navegador.
+Sem horário próprio, a pessoa segue o do estabelecimento, e nada muda. A tela e o acesso às duas funções vêm na 003704.
 
 - **Ordem:** depois da 003256 e da 003389, e ANTES do app: sem as colunas novas, o motor responde erro no lugar dos horários.
 - **Antes:** o passo 700 do `pre-voo-migracoes.sql` lista linhas antigas da tabela. Não bloqueia, e elas não passam a valer.
@@ -6490,3 +6489,15 @@ qualquer serviço.
 - **Depois:** o passo 703 do `pos-voo-migracoes.sql` tem de terminar em `ok`.
 - **Voltar atrás:** `docs/deploy/rollback/20261124003703-desfaz-busca-horario-especial.sql`, ANTES do desfazer da 003701.
   Nenhum dado muda.
+
+### 1.704 Tela Horário da equipe (migração 003704, R62 B2)
+
+A gestão liga ou desliga "Usa o horário do estabelecimento" e define dias, horas e intervalo de cada profissional. A
+recepção só vê, e o profissional vê o dele em Meu perfil. Quem já está marcado fora do novo horário aparece antes de
+salvar, e nada é cancelado.
+
+- **Ordem:** depois da 003700, e ANTES do app: sem o acesso, a tela mostra erro ao carregar.
+- **Depois:** regere a ACL do corte (Etapa 4). Os passos 700 e 704 do `pos-voo-migracoes.sql` têm de terminar em `ok`; o
+  700 só termina em `ok` com a 003704 aplicada.
+- **Voltar atrás:** volte o app e rode `docs/deploy/rollback/20261124003704-desfaz-tela-do-horario-da-equipe.sql`, ANTES do
+  desfazer da 003700. Os horários salvos continuam valendo.

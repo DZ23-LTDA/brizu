@@ -195,15 +195,6 @@ BEGIN
 END $$;
 
 -- ── quem lê, quem salva e a lista de quem fica de fora ──
--- o navegador ainda não chama as duas funções (a tela é a B2); a prova abre o acesso só nesta transação, para conferir os papéis
-DO $$
-BEGIN
-  IF has_function_privilege('authenticated', 'public.brizu_horarios_dos_profissionais(uuid)', 'EXECUTE')
-     OR has_function_privilege('authenticated', 'public.brizu_salvar_horario_do_profissional(uuid,jsonb,integer,text)', 'EXECUTE') THEN
-    RAISE EXCEPTION 'FALHOU: função sem tela aberta ao navegador';
-  END IF;
-END $$;
-GRANT EXECUTE ON FUNCTION public.brizu_horarios_dos_profissionais(uuid), public.brizu_salvar_horario_do_profissional(uuid, jsonb, integer, text) TO authenticated;
 CREATE FUNCTION pg_temp.confere(_ok boolean, _msg text) RETURNS void LANGUAGE plpgsql AS $f$
 BEGIN
   IF _ok IS NOT TRUE THEN RAISE EXCEPTION 'FALHOU: %', _msg; END IF;
@@ -332,7 +323,7 @@ BEGIN
     PERFORM pg_temp.confere(r ->> 'code' = 'HORARIO', 'aceitou ' || s::text || ': ' || r::text);
   END LOOP;
 
-  PERFORM pg_temp.confere(pg_temp.ler('gerente', 'bia') = jsonb_build_object('professional_id', pg_temp.id('bia'), 'proprio', false, 'versao', 0),
+  PERFORM pg_temp.confere(pg_temp.ler('gerente', 'bia') = jsonb_build_object('professional_id', pg_temp.id('bia'), 'nome', 'bia', 'ativo', true, 'eu', false, 'proprio', false, 'versao', 0),
     'antes de tudo: ' || (pg_temp.ler('gerente', 'bia'))::text);
 
   -- das 13:00 às 19:00: só o das 10:00 sai; o encaixe das 22:00, o cancelado e o passado não entram na lista
@@ -374,12 +365,15 @@ BEGIN
       AND r #> '{dias,1}' = '{"weekday":1,"trabalha":true,"inicio":"13:00","fim":"19:00","pausa_inicio":null,"pausa_fim":null}', q || ' leu: ' || coalesce(r::text, 'nada'));
   END LOOP;
   PERFORM pg_temp.confere(pg_temp.ler('colega', 'bia') IS NULL AND pg_temp.ler('prof', 'caio') IS NULL
-    AND pg_temp.ler('colega', 'caio') ->> 'proprio' = 'false', 'o profissional leu o horário do colega, ou não leu o dele');
+    AND pg_temp.ler('colega', 'caio') ->> 'proprio' = 'false' AND pg_temp.ler('colega', 'caio') ->> 'eu' = 'true',
+    'o profissional leu o horário do colega, ou não leu o dele');
   PERFORM pg_temp.confere(pg_temp.ler('recepcao', 'caio') ->> 'proprio' = 'false', 'a recepção não leu o de todos');
 
   -- voltar ao do estabelecimento: ninguém sai, e a versão continua contando
   PERFORM pg_temp.confere(pg_temp.salvar('admin', 'bia', NULL, 1) = '{"ok":true,"versao":2}', 'voltar ao do estabelecimento');
-  PERFORM pg_temp.confere(pg_temp.ler('gerente', 'bia') = jsonb_build_object('professional_id', pg_temp.id('bia'), 'proprio', false, 'versao', 2), 'depois de voltar');
+  PERFORM pg_temp.confere(pg_temp.ler('gerente', 'bia') = jsonb_build_object('professional_id', pg_temp.id('bia'), 'nome', 'bia', 'ativo', true, 'eu', false, 'proprio', false, 'versao', 2), 'depois de voltar');
+  -- só vira a noite quem trabalha onde o estabelecimento também vira (20261124003704)
+  UPDATE public.business_hours SET opens_at = '18:00', closes_at = '02:00', break_start = NULL, break_end = NULL, closed = false WHERE shop_id = pg_temp.id('loja');
   PERFORM pg_temp.confere(pg_temp.salvar('socia', 'caio', pg_temp.semana('18:00', '02:00', '{"pausa_inicio":"23:45","pausa_fim":"00:15"}'), 0) ->> 'ok' = 'true',
     'término no dia seguinte, com intervalo que cruza a meia-noite');
 END $$;
@@ -425,6 +419,44 @@ BEGIN
   PERFORM pg_temp.confere(v = 'atraso FORA_DO_EXPEDIENTE, servico FORA_DO_EXPEDIENTE, agora FORA_DO_EXPEDIENTE', 'quem não trabalha: ' || v);
   v := pg_temp.tres_caminhos('caio', 'colega');
   PERFORM pg_temp.confere(v = 'atraso aceita, servico aceita, agora aceita', 'quem segue o estabelecimento: ' || v);
+END $$;
+
+-- a tela Horário da equipe (20261124003704): o nome na leitura e o que a gravação recusa
+DO $$
+DECLARE
+  c record; r jsonb; v_versao int;
+BEGIN
+  UPDATE public.business_hours SET opens_at = '09:00', closes_at = '19:00', break_start = NULL, break_end = NULL, closed = false
+   WHERE shop_id = pg_temp.id('loja');
+  -- no sábado o estabelecimento passa da meia-noite
+  UPDATE public.business_hours SET opens_at = '18:00', closes_at = '02:00' WHERE shop_id = pg_temp.id('loja') AND weekday = 6;
+  r := pg_temp.ler('recepcao', 'bia');
+  PERFORM pg_temp.confere(r ->> 'nome' = (SELECT p.name FROM public.professionals AS p WHERE p.id = pg_temp.id('bia'))
+                          AND r -> 'ativo' = 'true'::jsonb AND NOT r ? 'commission_pct', 'a leitura da recepção: ' || r::text);
+  v_versao := (r ->> 'versao')::int;
+  FOR c IN SELECT * FROM (VALUES
+      (0, '18:00', '09:00', NULL, NULL, 'FIM_ANTES_DO_INICIO'),
+      (0, '13:00', '19:00', '12:00', '14:00', 'INTERVALO_FORA'),
+      (0, '13:00', '19:00', '15:00', '14:00', 'INTERVALO_FORA'),
+      (0, '13:00', '19:00', '18:00', '20:00', 'INTERVALO_FORA'),
+      (6, '20:00', '02:00', '03:00', '04:00', 'INTERVALO_FORA'),
+      (0, '07:00', '22:00', '12:00', '13:00', NULL),
+      (0, '13:00', '00:00', NULL, NULL, NULL),
+      (6, '20:00', '02:00', '23:30', '00:30', NULL)) AS t(dia, inicio, fim, pausa, volta, certo) LOOP
+    r := pg_temp.salvar('gerente', 'bia', (
+      SELECT jsonb_agg(CASE WHEN d = c.dia
+               THEN jsonb_build_object('weekday', d, 'trabalha', true, 'inicio', c.inicio, 'fim', c.fim, 'pausa_inicio', c.pausa, 'pausa_fim', c.volta)
+               ELSE jsonb_build_object('weekday', d, 'trabalha', false) END)
+        FROM generate_series(0, 6) AS d), v_versao);
+    IF c.certo IS NULL THEN
+      -- a lista de quem fica de fora também é aceite do horário: nada foi recusado pelo turno
+      PERFORM pg_temp.confere((r ->> 'ok')::boolean OR r ->> 'code' = 'FICAM_DE_FORA', format('%s às %s recusado: %s', c.inicio, c.fim, r));
+      v_versao := coalesce((r ->> 'versao')::int, v_versao);
+    ELSE
+      PERFORM pg_temp.confere(r ->> 'code' = c.certo AND (r ->> 'weekday')::int = c.dia,
+                              format('%s às %s, intervalo %s a %s: esperado %s, veio %s', c.inicio, c.fim, c.pausa, c.volta, c.certo, r));
+    END IF;
+  END LOOP;
 END $$;
 
 ROLLBACK;

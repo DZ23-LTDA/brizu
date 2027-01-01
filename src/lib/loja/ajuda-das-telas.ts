@@ -116,6 +116,11 @@ export const AJUDA_DAS_TELAS: Readonly<Record<string, readonly [string, string, 
     "Marque os dias abertos e o horário de cada um.",
     "Salve: o agendamento online só oferece esses horários.",
   ],
+  "/admin/horarios-da-equipe": [
+    "Mostra em que dias e horas cada profissional atende.",
+    "Desligue “Usa o horário do estabelecimento” de quem tem horário próprio.",
+    "Mude os dias e as horas e salve. Nenhum atendimento marcado é cancelado.",
+  ],
   "/admin/automacoes": [
     "Mostra o que o sistema faz sozinho por você.",
     "Veja o que já funciona e o que ainda não está disponível.",

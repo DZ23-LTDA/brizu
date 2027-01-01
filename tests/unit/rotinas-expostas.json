@@ -36,7 +36,10 @@
   },
   "brizu_abrir_caixa": {
     "papeis": ["authenticated"],
-    "chamador": { "tipo": "app", "arquivo": "src/lib/financeiro/caixa-acoes.ts" }
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/caixa-acoes.ts"
+    }
   },
   "brizu_abrir_comanda_do_atendimento": {
     "papeis": ["authenticated"],
@@ -1116,7 +1119,10 @@
   },
   "brizu_movimentar_caixa": {
     "papeis": ["authenticated"],
-    "chamador": { "tipo": "app", "arquivo": "src/lib/financeiro/caixa-acoes.ts" }
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/caixa-acoes.ts"
+    }
   },
   "brizu_mover_atendimento": {
     "papeis": ["authenticated"],
@@ -1366,7 +1372,10 @@
   },
   "brizu_tirar_comissao_devolvida": {
     "papeis": ["authenticated"],
-    "chamador": { "tipo": "app", "arquivo": "src/lib/financeiro/comissao-devolvida.ts" }
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/lib/financeiro/comissao-devolvida.ts"
+    }
   },
   "brizu_titular_da_ficha": {
     "papeis": ["authenticated"],
@@ -2442,5 +2451,19 @@
       "arquivo": "src/lib/financeiro/pagar-comissoes.ts"
     },
     "papeis": ["authenticated"]
+  },
+  "brizu_horarios_dos_profissionais": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/hooks/use-horarios-da-equipe.ts"
+    }
+  },
+  "brizu_salvar_horario_do_profissional": {
+    "papeis": ["authenticated"],
+    "chamador": {
+      "tipo": "app",
+      "arquivo": "src/components/admin/horario-do-profissional.tsx"
+    }
   }
 }

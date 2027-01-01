@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@tanstack/react-router", () => ({
+  Link: ({ children }: { children: ReactNode }) => <a href="/x">{children}</a>,
   createFileRoute: () => (opcoes: { component: () => ReactNode }) => ({
     options: opcoes,
   }),
