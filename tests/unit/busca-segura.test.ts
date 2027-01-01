@@ -170,7 +170,8 @@ describe("todo .or() com texto da pessoa passa pelo helper (F24)", () => {
     const src = ler("src/components/command-palette.tsx");
     expect(src).toContain('filtroContemTexto(buscaAtrasada, ["name", "phone"])');
     expect(src).toContain('filtroContemTexto(buscaAtrasada, ["contact_name", "phone"])');
-    expect(src).not.toMatch(/\.or\(`[^`]*\$\{term\}/);
+    // nenhum .or() monta o filtro com texto interpolado, seja qual for o nome da variável
+    expect(src).not.toMatch(/\.or\(\s*`[^`]*\$\{/);
   });
 
   it("centro da plataforma (nome, slug e CNPJ)", () => {
