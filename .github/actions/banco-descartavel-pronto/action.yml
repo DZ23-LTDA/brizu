@@ -35,13 +35,18 @@ runs:
         exit 1
     # As portas do Supabase (54320 a 54329) ficam na faixa que o Linux sorteia para conexões de saída. A 54324
     # já estava em uso nas quatro tentativas do start (01/01/2027), provavelmente por uma conexão dessas.
-    # Reservadas antes dos downloads, não são mais sorteadas; a que já estiver em uso aparece aqui.
+    # Reservadas antes dos downloads, não são mais sorteadas. A que já estiver em uso continua presa: aqui só
+    # aparece, com a situação e o programa (sem endereço, porque o log é público).
     - name: Reserve the Supabase ports
       if: inputs.parte == 'banco'
       shell: bash
       run: |
-        sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
-        sudo ss -tanp | grep -E ':5432[0-9]\b' || echo "portas do Supabase livres"
+        antes="$(sysctl -n net.ipv4.ip_local_reserved_ports)"
+        sudo sysctl -q -w "net.ipv4.ip_local_reserved_ports=${antes:+$antes,}54320-54329"
+        echo "portas reservadas: $(sysctl -n net.ipv4.ip_local_reserved_ports)"
+        em_uso="$(sudo ss -Htanp 'sport >= :54320 and sport <= :54329' \
+          | awk '{n = split($4, p, ":"); split($6, q, "\""); print p[n], $1, q[2]}')" || em_uso="não foi possível ler"
+        echo "portas do Supabase já em uso: ${em_uso:-nenhuma}"
     - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
       if: inputs.parte == 'banco'
       with:
