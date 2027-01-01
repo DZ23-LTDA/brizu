@@ -151,6 +151,8 @@ const VOLATEIS = new Set([
 const USUARIO = new Map([
   // vigia-das-rotinas: grava em cron.job_run_details para simular a execução de uma rotina só SQL (20261124003660)
   ["tests/sql/vigia-das-rotinas.sql", "supabase_admin"],
+  // poda-do-historico-do-cron: grava e apaga em cron.job_run_details (20261124003665)
+  ["tests/sql/poda-do-historico-do-cron.sql", "supabase_admin"],
   // faltas-e-cancelar-do-numero: por papel e com o plano em somente leitura (20261124003591), via authenticator
   ["tests/sql/faltas-e-cancelar-do-numero.sql", "supabase_admin"],
   // caminho-ate-assinar: a prova entra como authenticator, como a API (20261124003775)
