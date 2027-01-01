@@ -56,7 +56,7 @@ const ROTAS_COM_TITULO_HERO = new Set(["/", "/planos", "/funcionalidades"]);
 // na home o h1 é só para leitor de tela; o título que se vê, na mesma escala, é o
 // h2 do destaque ativo do carrossel (src/components/marketing/carrossel-da-home.tsx)
 const tituloVisivel = (rota: string) =>
-  rota === "/" ? 'main [data-estado="ativo"] h2' : "main h1";
+  rota === "/" ? 'main [data-estado="ativo"] h2.carrossel-peca' : "main h1";
 /** Diferença de altura (px) até onde um bloco conta como "mesma linha". */
 const TOLERANCIA_PX = 3;
 const ALTURA_DA_TELA = 900;
@@ -153,6 +153,8 @@ for (const largura of [...LARGURAS, VITRINE_EM_COLUNAS_DESDE]) {
           ),
         );
         marca = await medir(comMarca);
+        // medindo o h2 na home, o h1 que o leitor de tela usa ainda tem de existir
+        if (rota === "/") await expect(comMarca.locator("main h1")).toHaveCount(1);
         // nas páginas cujo h1 usa a escala de títulos, a largura cai no degrau
         // esperado (sem isso, um breakpoint quebrado passaria com o h1 noutro tamanho)
         const h1 = await comMarca.evaluate((seletor) => {
@@ -168,7 +170,9 @@ for (const largura of [...LARGURAS, VITRINE_EM_COLUNAS_DESDE]) {
         expect(h1, `${rota} em ${largura}px: a página não tem título no main`).not.toBeNull();
         chaveDoTitulo = h1!.chave;
         if (ROTAS_COM_TITULO_HERO.has(rota))
-          expect(h1!.hero, `${rota} em ${largura}px: o h1 deixou a classe titulo-hero`).toBe(true);
+          expect(h1!.hero, `${rota} em ${largura}px: o título deixou a classe titulo-hero`).toBe(
+            true,
+          );
         if (h1!.hero)
           expect(h1!.px, `${rota} em ${largura}px: tamanho do h1`).toBe(TITULO_HERO_PX[largura]);
         h1Marca = await comMarca.evaluate(medirFolgaDoH1, tituloVisivel(rota));

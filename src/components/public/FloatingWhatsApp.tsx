@@ -23,7 +23,7 @@ const ID_DO_CARTAO = "cartao-da-sofia";
 const ID_DO_TITULO = "cartao-da-sofia-titulo";
 /** O que a pessoa alcança com o Tab. */
 const CONTROLE_DO_TECLADO =
-  'a[href], button, input, select, textarea, summary, audio[controls], video[controls], [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex="-1"])';
+  'a[href], area[href], iframe, button, input, select, textarea, summary, audio[controls], video[controls], [contenteditable]:not([contenteditable="false"]), [tabindex]:not([tabindex^="-"])';
 const FOCO_VISIVEL =
   "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
