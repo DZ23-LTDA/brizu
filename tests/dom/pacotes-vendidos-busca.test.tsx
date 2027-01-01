@@ -43,34 +43,38 @@ vi.mock("@/lib/financeiro/packages.functions", () => ({
   consumePackageSession: vi.fn(),
   listSessionOptions: vi.fn(),
 }));
+// 3661: a busca de cliente passa por brizu_lista_de_clientes (o servidor filtra por nome ou
+// telefone e pagina pelo _tamanho; o contato saiu da leitura direta da tabela)
+const semAcento = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    from: () => {
-      let filtro: [string, string, string] | null = null;
-      let limite = 1000;
-      const q: Record<string, unknown> = {
-        select: () => q,
-        eq: () => q,
-        filter: (c: string, op: string, v: string) => {
-          filtro = [c, op, v];
-          mundo.filtros.push(filtro);
-          return q;
-        },
-        order: () => q,
-        limit: (n: number) => {
-          mundo.limites.push(n);
-          limite = Math.min(n, 1000);
-          if (mundo.falha) return Promise.reject(new Error("rede"));
-          let linhas = mundo.clientes;
-          // o filtro `imatch` do servidor: expressão regular sem diferenciar maiúsculas
-          if (filtro) {
-            const re = new RegExp(filtro[2], "i");
-            linhas = linhas.filter((c) => re.test(c.name));
-          }
-          return Promise.resolve({ data: linhas.slice(0, limite), error: null });
-        },
-      };
-      return q;
+    rpc: (nome: string, args: unknown) => {
+      if (nome !== "brizu_lista_de_clientes") return Promise.resolve({ data: null, error: null });
+      const a = (args ?? {}) as { _busca?: string | null; _tamanho?: number | null };
+      const tamanho = a._tamanho ?? 50;
+      mundo.limites.push(tamanho);
+      if (mundo.falha) return Promise.reject(new Error("rede"));
+      const termo = (a._busca ?? "").trim();
+      let linhas = mundo.clientes;
+      if (termo) {
+        const fone = /^[0-9\s()+.-]+$/.test(termo) && /[0-9].*[0-9]/.test(termo);
+        if (fone) {
+          const digitos = termo.replace(/\D/g, "");
+          mundo.filtros.push(["phone", "like", `%${digitos}%`]);
+          linhas = linhas.filter((c) => (c.phone ?? "").includes(digitos));
+        } else {
+          mundo.filtros.push(["name", "imatch", termo]);
+          const alvo = semAcento(termo);
+          linhas = linhas.filter((c) => semAcento(c.name).includes(alvo));
+        }
+      }
+      const fichas = linhas
+        .slice(0, tamanho)
+        .map((c) => ({ id: c.id, name: c.name, phone: c.phone }));
+      return Promise.resolve({
+        data: { fichas, proximo: null, total: linhas.length },
+        error: null,
+      });
     },
   },
 }));

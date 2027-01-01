@@ -63,44 +63,62 @@ vi.mock("@/components/ui/select", () => {
     SelectValue: () => null,
   };
 });
+// 3661: as contas de fidelidade (com o contato) vêm por brizu_contas_de_fidelidade (o servidor
+// filtra por nome ou telefone, ordena por pontos e devolve até _quantas+1); loyalty_rewards segue direto
+const semAcento = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    rpc: (nome: string, args: unknown) => {
+      if (nome !== "brizu_contas_de_fidelidade")
+        return Promise.resolve({ data: null, error: null });
+      if (mocks.falhar) return Promise.resolve({ data: null, error: { message: "caiu" } });
+      const a = (args ?? {}) as { _busca?: string | null; _quantas?: number | null };
+      // 3661: mesma régua do servidor — least(greatest(coalesce(_quantas,20),1),50); devolve
+      // _quantas+1 para a tela saber que há mais. O teto de 50 é REAL (não só provado no SQL):
+      // a tela tem de pedir <=50, senão o aviso "há mais" nunca dispara (vide CONTAS_NA_LISTA).
+      const quantas = Math.min(Math.max(a._quantas ?? 20, 1), 50);
+      const termo = (a._busca ?? "").trim();
+      let linhas = mocks.contas;
+      if (termo) {
+        const fone = /^[0-9\s()+.-]+$/.test(termo) && /[0-9].*[0-9]/.test(termo);
+        const campo = (c: Record<string, unknown>, k: "name" | "phone") =>
+          String((c.clients as Record<string, string>)[k] ?? "");
+        if (fone) {
+          const digitos = termo.replace(/\D/g, "");
+          mocks.filtros.push(["clients.phone", "like", `%${digitos}%`]);
+          linhas = linhas.filter((c) => campo(c, "phone").includes(digitos));
+        } else {
+          mocks.filtros.push(["clients.name", "imatch", termo]);
+          const alvo = semAcento(termo);
+          linhas = linhas.filter((c) => semAcento(campo(c, "name")).includes(alvo));
+        }
+      }
+      const rows = [...linhas]
+        .sort((x, y) => (y.points as number) - (x.points as number))
+        .slice(0, quantas + 1)
+        .map((c) => {
+          const cl = c.clients as Record<string, string>;
+          return {
+            client_id: c.client_id,
+            conta_id: c.id,
+            name: cl.name,
+            phone: cl.phone,
+            points: c.points,
+            cashback_cents: c.cashback_cents,
+            tier: c.tier,
+          };
+        });
+      return Promise.resolve({ data: rows, error: null });
+    },
     from: (tabela: string) => {
-      let filtro: [string, string, string] | null = null;
-      let corte = 1000;
       const q: Record<string, unknown> = {};
-      for (const m of ["select", "eq", "order", "in", "gt"]) q[m] = () => q;
-      q.filter = (coluna: string, operador: string, valor: string) => {
-        filtro = [coluna, operador, valor];
-        mocks.filtros.push(filtro);
-        return q;
-      };
-      q.limit = (n: number) => {
-        corte = n;
-        return q;
-      };
+      for (const m of ["select", "eq", "order", "in", "gt", "filter", "limit"]) q[m] = () => q;
       q.then = (ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) => {
-        let data: unknown[] = [];
-        if (tabela === "loyalty_accounts")
-          data = mocks.contas
-            .filter((c) => {
-              if (!filtro) return true;
-              const campo = filtro[0].split(".")[1] as "name" | "phone";
-              const valor = (c.clients as Record<string, string>)[campo]!;
-              return filtro[1] === "like"
-                ? valor.includes(filtro[2].slice(1, -1))
-                : new RegExp(filtro[2], "i").test(valor);
-            })
-            .slice(0, corte);
-        else if (tabela === "loyalty_rewards")
-          data = [
-            { id: "rw-prod", name: "Pomada", kind: "product", min_tier: "bronze", active: true },
-          ];
-        return Promise.resolve(
-          mocks.falhar && tabela === "loyalty_accounts"
-            ? { data: null, error: { message: "caiu" } }
-            : { data, error: null },
-        ).then(ok, falha);
+        const data =
+          tabela === "loyalty_rewards"
+            ? [{ id: "rw-prod", name: "Pomada", kind: "product", min_tier: "bronze", active: true }]
+            : [];
+        return Promise.resolve({ data, error: null }).then(ok, falha);
       };
       return q;
     },
@@ -173,12 +191,13 @@ beforeEach(preparar);
 afterEach(desfazer);
 
 describe("Fidelidade: mais contas do que a lista mostra", () => {
-  it("lista: 200 por pontos com aviso, e a busca acha o 250º", async () => {
+  it("lista: 50 por pontos (o teto) com aviso, e a busca acha o 250º", async () => {
     montar();
     await passar();
-    expect(screen.getByText("Cliente 200")).toBeTruthy();
-    expect(screen.queryByText("Cliente 201")).toBeNull();
-    expect(screen.getByText(/Mostrando 200, por pontos/)).toBeTruthy();
+    // 3661: a lista pede o teto (50); o 50º por pontos aparece, o 51º não, e o aviso "há mais" dispara
+    expect(screen.getByText("Cliente 050")).toBeTruthy();
+    expect(screen.queryByText("Cliente 051")).toBeNull();
+    expect(screen.getByText(/Mostrando 50, por pontos/)).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("Buscar cliente por nome ou telefone"), {
       target: { value: "cliente 250" },
@@ -188,7 +207,7 @@ describe("Fidelidade: mais contas do que a lista mostra", () => {
     expect(mocks.filtros.at(-1)?.[0]).toBe("clients.name");
     expect(screen.getByText("Cliente 250")).toBeTruthy();
     expect(screen.queryByText("Cliente 001")).toBeNull();
-    expect(screen.queryByText(/Mostrando 200/)).toBeNull();
+    expect(screen.queryByText(/Mostrando 50/)).toBeNull();
   });
 
   it("resgate: acha o 250º pelo telefone e é ele que vai ao servidor", async () => {

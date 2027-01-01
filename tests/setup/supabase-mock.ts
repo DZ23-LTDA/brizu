@@ -69,6 +69,7 @@
  * com cópias profundas: alterar um resultado não altera a tabela.
  */
 import { randomUUID } from "node:crypto";
+import type { Database } from "@/integrations/supabase/types";
 export type TableFixtures = Record<string, Array<Record<string, unknown>>>;
 
 type Row = Record<string, unknown>;
@@ -926,4 +927,44 @@ export function makeSupabaseMock(fixtures: TableFixtures, opcoes: OpcoesSupabase
     /** As fixtures vivas (alteradas pelas gravações quando `gravar: true`). */
     tabelas: fixtures,
   };
+}
+
+/* ------------------------------------------------------------------ */
+/* RPCs de contato (3661): o ÚNICO lugar que conhece o formato REAL    */
+/* das funções do banco, tipado por Database["public"]["Functions"].  */
+/* Cada teste passa só os dados do seu caso.                          */
+/* ------------------------------------------------------------------ */
+type Fns = Database["public"]["Functions"];
+/** Uma ficha de `brizu_meu_contato`: { id, name, phone, shop_id }. */
+export type FichaDeContato = Fns["brizu_meu_contato"]["Returns"][number];
+/** Uma ficha de `brizu_minhas_fichas`: { aberta, id, shop_id }. */
+export type FichaMinha = Fns["brizu_minhas_fichas"]["Returns"][number];
+
+/**
+ * Monta os handlers `rpc` das funções de contato no formato REAL do banco. Cada
+ * fonte é chamada a CADA `rpc`, então o teste pode devolver um valor fixo ou uma
+ * sequência (quando a tela relê, como o perfil). Devolver `null` em
+ * `meuContato`/`minhasFichas`, ou `undefined` em `listaDeClientes`, simula a
+ * função falhando (data null + error). O retorno encaixa direto em
+ * `makeSupabaseMock({...}, { rpc: rpcDeContato({...}) })` ou num handler próprio
+ * do teste: `const m = rpcDeContato({...}); m[nome]?.(args)`.
+ */
+export function rpcDeContato(fontes: {
+  meuContato?: () => Fns["brizu_meu_contato"]["Returns"] | null;
+  minhasFichas?: () => Fns["brizu_minhas_fichas"]["Returns"] | null;
+  listaDeClientes?: (
+    args: Fns["brizu_lista_de_clientes"]["Args"],
+  ) => Fns["brizu_lista_de_clientes"]["Returns"] | undefined;
+}): Record<string, (args: unknown) => { data: unknown; error: ErroMock | null }> {
+  const envelope = (v: unknown) =>
+    v === null || v === undefined
+      ? { data: null, error: { message: "função de contato falhou" } }
+      : { data: v, error: null };
+  const map: Record<string, (args: unknown) => { data: unknown; error: ErroMock | null }> = {};
+  if (fontes.meuContato) map.brizu_meu_contato = () => envelope(fontes.meuContato!());
+  if (fontes.minhasFichas) map.brizu_minhas_fichas = () => envelope(fontes.minhasFichas!());
+  if (fontes.listaDeClientes)
+    map.brizu_lista_de_clientes = (a) =>
+      envelope(fontes.listaDeClientes!(a as Fns["brizu_lista_de_clientes"]["Args"]));
+  return map;
 }

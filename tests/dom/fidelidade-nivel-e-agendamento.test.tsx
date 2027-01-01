@@ -111,6 +111,26 @@ const AGENDAMENTO = {
 
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
+    // 3661: a conta de fidelidade do cliente (com o contato) vem por brizu_contas_de_fidelidade
+    rpc: (nome: string) =>
+      Promise.resolve(
+        nome === "brizu_contas_de_fidelidade"
+          ? {
+              data: [
+                {
+                  client_id: "cli-1",
+                  conta_id: "acc-1",
+                  name: "Ana",
+                  phone: null,
+                  points: 500,
+                  cashback_cents: 0,
+                  tier: "silver",
+                },
+              ],
+              error: null,
+            }
+          : { data: null, error: null },
+      ),
     from: (tabela: string) => {
       const resposta = () =>
         tabela === "loyalty_accounts"

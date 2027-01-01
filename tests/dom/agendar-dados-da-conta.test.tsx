@@ -2,34 +2,29 @@
 // Quem entrou na conta não digita de novo nome e telefone: vêm da ficha da conta.
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { rpcDeContato, type FichaDeContato } from "../setup/supabase-mock";
 
+// 3661: o contato da conta vem por brizu_meu_contato (a função filtra auth.uid() e anonimizada no
+// servidor; o cliente não lê clients direto). banco.resposta é o que a função devolve.
 const banco = vi.hoisted(() => ({
   resposta: { data: null, error: null } as { data: unknown; error: unknown },
   rejeita: false,
-  chamadas: [] as Array<[string, ...unknown[]]>,
+  chamadasRpc: [] as Array<[string, unknown]>,
 }));
-vi.mock("@/integrations/supabase/client", () => {
-  const consulta: Record<string, unknown> = {};
-  for (const m of ["select", "eq", "is", "order"]) {
-    consulta[m] = (...a: unknown[]) => {
-      banco.chamadas.push([m, ...a]);
-      return consulta;
-    };
-  }
-  consulta.limit = (...a: unknown[]) => {
-    banco.chamadas.push(["limit", ...a]);
-    return banco.rejeita ? Promise.reject(new Error("rede")) : Promise.resolve(banco.resposta);
-  };
-  return {
-    supabase: {
-      auth: { getSession: () => Promise.resolve({ data: { session: null } }) },
-      from: (t: string) => {
-        banco.chamadas.push(["from", t]);
-        return consulta;
-      },
+vi.mock("@/integrations/supabase/client", () => ({
+  supabase: {
+    auth: { getSession: () => Promise.resolve({ data: { session: null } }) },
+    rpc: (nome: string, args: unknown) => {
+      banco.chamadasRpc.push([nome, args]);
+      if (banco.rejeita) return Promise.reject(new Error("rede"));
+      if (banco.resposta.error) return Promise.resolve({ data: null, error: banco.resposta.error });
+      const m = rpcDeContato({
+        meuContato: () => banco.resposta.data as FichaDeContato[] | null,
+      });
+      return Promise.resolve(m[nome]?.(args) ?? { data: null, error: null });
     },
-  };
-});
+  },
+}));
 vi.mock("@/components/turnstile-widget", () => ({ TurnstileWidget: () => null }));
 vi.mock("@/lib/financeiro/pagamento-agendamento", async (original) => ({
   ...(await original<object>()),
@@ -48,8 +43,9 @@ const { StepClientInfo } = await import("@/components/booking-wizard/StepClientI
 beforeEach(() => {
   banco.resposta = { data: null, error: null };
   banco.rejeita = false;
-  banco.chamadas = [];
+  banco.chamadasRpc = [];
 });
+const leuContato = () => banco.chamadasRpc.some(([n]) => n === "brizu_meu_contato");
 afterEach(cleanup);
 
 const inicio = new Date("2026-12-20T13:00:00Z");
@@ -107,19 +103,15 @@ describe("dados da conta no passo de dados", () => {
     expect(screen.getByTestId("dados-da-conta").textContent).toBe(
       "Preenchemos com os dados da sua conta. Pode corrigir.",
     );
-    // a ficha da PRÓPRIA conta, sem anonimizada
-    expect(banco.chamadas).toContainEqual([
-      "eq",
-      "auth_user_id",
-      "11111111-2222-4333-8444-555555555555",
-    ]);
-    expect(banco.chamadas).toContainEqual(["is", "anonimizada_em", null]);
+    // 3661: a ficha da PRÓPRIA conta vem por brizu_meu_contato (a função filtra auth.uid() e
+    // anonimizada no servidor — o cliente não lê clients direto). A prova do filtro está no SQL.
+    expect(banco.chamadasRpc).toContainEqual(["brizu_meu_contato", undefined]);
   });
 
   it("deslogado: não lê nada da conta e os campos ficam em branco", async () => {
     montar({ authedUser: null });
     await Promise.resolve();
-    expect(banco.chamadas.some(([m]) => m === "from")).toBe(false);
+    expect(leuContato()).toBe(false);
     expect(nome()).toBe("");
     expect(telefone()).toBe("");
     expect(screen.queryByTestId("dados-da-conta")).toBeNull();
@@ -127,7 +119,7 @@ describe("dados da conta no passo de dados", () => {
 
   it("conta sem ficha: em branco, sem aviso", async () => {
     montar();
-    await waitFor(() => expect(banco.chamadas.some(([m]) => m === "limit")).toBe(true));
+    await waitFor(() => expect(leuContato()).toBe(true));
     await Promise.resolve();
     expect(nome()).toBe("");
     expect(screen.queryByTestId("dados-da-conta")).toBeNull();
@@ -136,7 +128,7 @@ describe("dados da conta no passo de dados", () => {
   it("erro de leitura ou sem rede: em branco, o agendamento segue possível", async () => {
     banco.rejeita = true;
     montar();
-    await waitFor(() => expect(banco.chamadas.some(([m]) => m === "limit")).toBe(true));
+    await waitFor(() => expect(leuContato()).toBe(true));
     await Promise.resolve();
     expect(nome()).toBe("");
     expect(screen.getByRole("button", { name: /agendar|finalizar|confirmar/i })).toBeTruthy();
@@ -148,13 +140,27 @@ describe("dados da conta no passo de dados", () => {
     expect(nome()).toBe("");
   });
 
+  it("a função de contato falha com dados já digitados: mantém o digitado e ainda dá para agendar (3661)", async () => {
+    // brizu_meu_contato indisponível (teto de leitura / sem rede): o StepClientInfo degrada —
+    // não trava, não apaga o que a pessoa digitou, e o agendamento segue possível.
+    banco.rejeita = true;
+    montar({ dadosIniciais: { name: "Outra Pessoa", phone: "(11) 98888-7777" } });
+    await waitFor(() => expect(leuContato()).toBe(true));
+    await Promise.resolve();
+    expect(nome()).toBe("Outra Pessoa");
+    expect(telefone()).toBe("(11) 98888-7777");
+    expect(screen.getByRole("button", { name: /agendar|finalizar|confirmar/i })).toBeTruthy();
+    // sem prefill: não promete ter vindo da conta
+    expect(screen.queryByTestId("dados-da-conta")).toBeNull();
+  });
+
   it("o que a pessoa já tinha digitado nunca é trocado pelo da conta", async () => {
     banco.resposta = {
       data: [{ name: "Maria Souza", phone: "61999990000", shop_id: "outra" }],
       error: null,
     };
     montar({ dadosIniciais: { name: "Outra Pessoa", phone: "(11) 98888-7777" } });
-    await waitFor(() => expect(banco.chamadas.some(([m]) => m === "limit")).toBe(true));
+    await waitFor(() => expect(leuContato()).toBe(true));
     await Promise.resolve();
     expect(nome()).toBe("Outra Pessoa");
     expect(telefone()).toBe("(11) 98888-7777");
@@ -232,13 +238,13 @@ describe("dados da conta no passo de dados", () => {
     it("sem ficha de cliente própria: nada é preenchido, nem o aviso", async () => {
       banco.resposta = { data: [], error: null };
       render(ui(EQUIPE));
-      await waitFor(() => expect(banco.chamadas.some(([m]) => m === "limit")).toBe(true));
+      await waitFor(() => expect(leuContato()).toBe(true));
       await Promise.resolve();
       expect(nome()).toBe("");
       expect(telefone()).toBe("");
       expect(screen.queryByTestId("dados-da-conta")).toBeNull();
-      // a consulta é só pela ficha da PRÓPRIA conta: nada da equipe nem de clientes da loja
-      expect(banco.chamadas).toContainEqual(["eq", "auth_user_id", EQUIPE.id]);
+      // a consulta é só pela ficha da PRÓPRIA conta (brizu_meu_contato filtra auth.uid() no servidor)
+      expect(banco.chamadasRpc).toContainEqual(["brizu_meu_contato", undefined]);
     });
 
     it("com ficha própria entra o dado dela e a frase aparece; trocar pelos do cliente prevalece e nada volta", async () => {

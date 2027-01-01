@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Children, isValidElement, useState, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { rpcDeContato } from "../setup/supabase-mock";
 import type { VendaDePacotes } from "@/lib/financeiro/packages.functions";
 
 // Estoque (preço e custo) e pacotes vendidos (preço pago): dinheiro lido só com inteiros.
@@ -87,18 +88,17 @@ vi.mock("@/lib/financeiro/packages.functions", () => ({
 }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    from: () => {
-      const q = {
-        select: () => q,
-        eq: () => q,
-        filter: () => q,
-        order: () => q,
-        // a busca de cliente (consultarClientes) termina em .limit()
-        limit: () =>
-          Promise.resolve({ data: [{ id: "cli-1", name: "Ana", phone: null }], error: null }),
-      };
-      return q;
-    },
+    // 3661: a busca de cliente passa por brizu_lista_de_clientes (o contato saiu da leitura direta da tabela)
+    rpc: (nome: string, args: unknown) =>
+      Promise.resolve(
+        rpcDeContato({
+          listaDeClientes: () => ({
+            fichas: [{ id: "cli-1", name: "Ana", phone: null }],
+            proximo: null,
+            total: 1,
+          }),
+        })[nome]?.(args) ?? { data: null, error: null },
+      ),
   },
 }));
 // Select do Radix vira <select> nativo (o jsdom não abre o popover)

@@ -9,51 +9,34 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  *   SMS, testado em trocar-telefone.test.tsx). Depois do código, a página
  *   recarrega a ficha e o aviso diz o que a ficha mostra de fato.
  */
+type Ficha = { id: string; name: string; phone: string };
 const estado = vi.hoisted(() => ({
   gravacoes: [] as Array<Record<string, unknown>>,
-  telefones: [] as string[],
-  // todas as fichas da conta, lidas depois da troca (null = a leitura falhou)
-  fichas: null as Array<{ phone: string | null }> | null,
-  // quantas leituras da ficha falham antes de dar certo
-  falhasNaLeitura: 0,
-  semFicha: false,
+  // 3661: perfil lê as próprias fichas por brizu_meu_contato (id, nome, telefone). Uma entrada por CHAMADA
+  // (load relê a cada passo): [0] é a ficha a mostrar; o array inteiro, as fichas para a contagem. null = leitura falhou.
+  contato: [] as Array<Ficha[] | null>,
   trocarPara: "61911112222",
 }));
 
 vi.mock("@/integrations/supabase/client", () => {
-  const leitura = {
-    select: () => leitura,
-    eq: () => leitura,
-    limit: () => leitura,
-    // a lista de fichas (select("phone").eq(...) sem maybeSingle)
-    then: (ok: (r: unknown) => unknown) =>
-      Promise.resolve(
-        estado.fichas
-          ? { data: estado.fichas, error: null }
-          : { data: null, error: { message: "falhou" } },
-      ).then(ok),
-    maybeSingle: async () => {
-      if (estado.falhasNaLeitura > 0) {
-        estado.falhasNaLeitura--;
-        return { data: null, error: { message: "falhou" } };
-      }
-      if (estado.semFicha) return { data: null, error: null };
-      return {
-        data: { id: "c1", name: "Ana", phone: estado.telefones.shift() ?? "61999990000" },
-        error: null,
-      };
-    },
-  };
   return {
     supabase: {
+      // só o UPDATE do nome passa pela tabela (3661); a leitura de contato é por função
       from: () => ({
-        ...leitura,
         update: (patch: Record<string, unknown>) => {
           estado.gravacoes.push(patch);
           return { eq: async () => ({ error: null }) };
         },
       }),
-      rpc: async () => ({ data: 0, error: null }),
+      rpc: async (nome: string) => {
+        if (nome === "brizu_minhas_fichas") return { data: [], error: null };
+        if (nome !== "brizu_meu_contato") return { data: 0, error: null };
+        // uma entrada por chamada; esgotou, repete a última (o estado não muda mais)
+        const fichas = estado.contato.length > 1 ? estado.contato.shift() : estado.contato[0];
+        return fichas === null || fichas === undefined
+          ? { data: null, error: { message: "falhou" } }
+          : { data: fichas, error: null };
+      },
     },
   };
 });
@@ -113,12 +96,11 @@ function renderizar() {
   return render(<Pagina />);
 }
 
+const A_ANTIGO: Ficha = { id: "c1", name: "Ana", phone: "61999990000" };
+const A_NOVO: Ficha = { id: "c1", name: "Ana", phone: "61911112222" };
 beforeEach(() => {
   estado.gravacoes = [];
-  estado.telefones = [];
-  estado.fichas = [{ phone: "61911112222" }];
-  estado.falhasNaLeitura = 0;
-  estado.semFicha = false;
+  estado.contato = [[A_ANTIGO]];
   estado.trocarPara = "61911112222";
 });
 afterEach(cleanup);
@@ -154,7 +136,7 @@ describe("/app/perfil: telefone", () => {
   });
 
   it("depois do código: recarrega a ficha, mostra o número novo e o aviso (R111)", async () => {
-    estado.telefones = ["61999990000", "61911112222"];
+    estado.contato = [[A_ANTIGO], [A_NOVO]];
     renderizar();
     fireEvent.click(await screen.findByRole("button", { name: "Trocar telefone" }));
     await waitFor(() =>
@@ -167,9 +149,9 @@ describe("/app/perfil: telefone", () => {
   });
 
   it("a recarga vem vazia (rede lenta, aparelho ainda não reconhecido): o cadastro fica na tela, sem afirmar nada", async () => {
+    estado.contato = [[A_ANTIGO], []]; // a recarga depois do código vem vazia
     renderizar();
     const botao = await screen.findByRole("button", { name: "Trocar telefone" });
-    estado.semFicha = true;
     fireEvent.click(botao);
     await waitFor(() =>
       expect(screen.getByRole("status").textContent).toBe(avisoDepoisDaTroca(null, "61911112222")),
@@ -178,7 +160,7 @@ describe("/app/perfil: telefone", () => {
   });
 
   it("a recarga depois da troca não apaga o nome que a pessoa está editando", async () => {
-    estado.telefones = ["61999990000", "61911112222"];
+    estado.contato = [[A_ANTIGO], [A_NOVO]];
     renderizar();
     const nome = (await screen.findByLabelText("Nome")) as HTMLInputElement;
     fireEvent.change(nome, { target: { value: "Ana Paula" } });
@@ -191,8 +173,7 @@ describe("/app/perfil: telefone", () => {
 
   it("uma das lojas ficou com o número antigo (conflito): o aviso diz isso", async () => {
     // a ficha mostrada mudou, mas a de outra loja não
-    estado.telefones = ["61999990000", "61911112222"];
-    estado.fichas = [{ phone: "61911112222" }, { phone: "61999990000" }];
+    estado.contato = [[A_ANTIGO], [A_NOVO, { id: "c2", name: "Ana", phone: "61999990000" }]];
     renderizar();
     fireEvent.click(await screen.findByRole("button", { name: "Trocar telefone" }));
     await waitFor(() =>
@@ -203,8 +184,8 @@ describe("/app/perfil: telefone", () => {
   });
 
   it("falha ao ler as fichas depois da troca: não afirma conflito nem sucesso na loja", async () => {
-    estado.telefones = ["61999990000"];
-    estado.fichas = null;
+    // load vai bem (vazio não, ficha antiga), mas a contagem falha
+    estado.contato = [[A_ANTIGO], [A_ANTIGO], null];
     renderizar();
     fireEvent.click(await screen.findByRole("button", { name: "Trocar telefone" }));
     await waitFor(() =>
@@ -215,7 +196,7 @@ describe("/app/perfil: telefone", () => {
   });
 
   it("falha ao carregar o cadastro: diz isso (não 'sem cadastro') e deixa tentar de novo", async () => {
-    estado.falhasNaLeitura = 1;
+    estado.contato = [null, [A_ANTIGO]]; // a 1ª leitura falha; o "Tentar de novo" relê e dá certo
     renderizar();
     expect((await screen.findByRole("alert")).textContent).toContain(
       "Não conseguimos carregar seu cadastro agora.",
@@ -231,7 +212,7 @@ describe("/app/perfil: telefone", () => {
   });
 
   it("reabrir a troca tira o aviso da troca anterior", async () => {
-    estado.telefones = ["61999990000", "61911112222"];
+    estado.contato = [[A_ANTIGO], [A_NOVO]];
     renderizar();
     fireEvent.click(await screen.findByRole("button", { name: "Trocar telefone" }));
     await waitFor(() => expect(screen.getByRole("status").textContent).not.toBe(""));
@@ -240,10 +221,10 @@ describe("/app/perfil: telefone", () => {
   });
 
   it("a recarga da ficha falha depois da troca: não diz 'trocado' com o número antigo no campo", async () => {
-    estado.fichas = [{ phone: "61911112222" }];
+    // load inicial ok; a recarga depois da troca falha
+    estado.contato = [[A_ANTIGO], null];
     renderizar();
     const botao = await screen.findByRole("button", { name: "Trocar telefone" });
-    estado.falhasNaLeitura = 1;
     fireEvent.click(botao);
     await waitFor(() =>
       expect(screen.getByRole("status").textContent).toBe(

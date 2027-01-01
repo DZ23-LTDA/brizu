@@ -270,7 +270,14 @@ describe("Agenda: Remarcar no detalhe", () => {
 
   it("remarcar pelo detalhe chama o banco com o profissional do atendimento e fecha o detalhe", async () => {
     AGENDAMENTO.status = "confirmed";
-    mocks.rpc.mockResolvedValue({ data: { ok: true }, error: null });
+    // 3661: a agenda junta o contato por brizu_contatos_das_fichas (array); mover devolve { ok: true }
+    mocks.rpc.mockImplementation((nome: string) =>
+      Promise.resolve(
+        nome === "brizu_contatos_das_fichas"
+          ? { data: [], error: null }
+          : { data: { ok: true }, error: null },
+      ),
+    );
     const detalhe = await abrirDetalhe();
     fireEvent.click(within(detalhe).getByRole("button", { name: /Remarcar atendimento de Ana/ }));
     const remarcar = await screen.findByRole("dialog", { name: "Remarcar atendimento" });

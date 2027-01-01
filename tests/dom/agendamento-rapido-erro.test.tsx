@@ -54,7 +54,33 @@ vi.mock("@/integrations/supabase/client", () => {
         };
         return q;
       },
-      rpc: () => Promise.resolve({ data: null, error: null }),
+      // 3661: a lista de clientes é no servidor (brizu_lista_de_clientes); o modo mocks.clientes
+      // vale aqui agora. Os serviços seguem por .from (mocks.servicos). Cada leitura conta em leituras.
+      rpc: (nome: string) => {
+        if (nome === "brizu_lista_de_clientes") {
+          mocks.leituras += 1;
+          if (mocks.clientes === "rejeita") return Promise.reject(new Error("rede"));
+          if (mocks.clientes === "segura")
+            return new Promise<unknown>((resolve) =>
+              mocks.soltar.push(() =>
+                resolve({ data: { fichas: [], proximo: null, total: 0 }, error: null }),
+              ),
+            );
+          if (mocks.clientes === "erro")
+            return Promise.resolve({ data: null, error: { message: "falhou" } });
+          const fichas = (dados.clients as Array<{ id: string; name: string }>).map((c) => ({
+            id: c.id,
+            name: c.name,
+            phone: "",
+          }));
+          return Promise.resolve({
+            data: { fichas, proximo: null, total: fichas.length },
+            error: null,
+          });
+        }
+        if (nome === "brizu_meu_contato") return Promise.resolve({ data: [], error: null });
+        return Promise.resolve({ data: null, error: null });
+      },
     },
   };
 });

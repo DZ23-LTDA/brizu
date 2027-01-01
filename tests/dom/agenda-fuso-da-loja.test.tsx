@@ -249,7 +249,16 @@ beforeEach(() => {
   mocks.leituras = [];
   mocks.colunas = [];
   mocks.props = {};
-  mocks.rpc.mockReset().mockResolvedValue({ data: { ok: true }, error: null });
+  // 3661: a agenda junta o telefone pela função de contato (brizu_contatos_das_fichas), que devolve um array
+  mocks.rpc
+    .mockReset()
+    .mockImplementation((nome: string) =>
+      Promise.resolve(
+        nome === "brizu_contatos_das_fichas"
+          ? { data: [{ id: "cli-1", phone: "11999999999", birthday: null }], error: null }
+          : { data: { ok: true }, error: null },
+      ),
+    );
 });
 afterEach(() => {
   cleanup();

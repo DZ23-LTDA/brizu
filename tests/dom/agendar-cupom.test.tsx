@@ -26,6 +26,8 @@ vi.mock("@/integrations/supabase/client", () => {
       rpc: (nome: string, args: unknown) => {
         banco.chamadasRpc.push([nome, args]);
         if (banco.rpcLanca) return Promise.reject(new Error("rede"));
+        // 3661: o StepClientInfo pré-preenche pela função de contato; aqui a conta não tem ficha
+        if (nome === "brizu_meu_contato") return Promise.resolve({ data: [], error: null });
         return Promise.resolve(banco.rpc);
       },
     },
@@ -136,7 +138,8 @@ describe("cupom no agendamento", () => {
     montar(LOGADO);
     await waitFor(() => expect(screen.getByTestId("campo-cupom-agendamento")).toBeTruthy());
     await agendarComCupom("BRIZU20");
-    expect(banco.chamadasRpc[0]?.[0]).toBe("brizu_resgatar_cupom_no_agendamento");
+    // 3661: o pré-preenchimento (brizu_meu_contato) roda antes; o resgate do cupom é outra chamada
+    expect(banco.chamadasRpc.some(([n]) => n === "brizu_resgatar_cupom_no_agendamento")).toBe(true);
     expect(ultimoBooked!.agendamento.id).toBe("ag-1");
     expect(ultimoBooked!.avisoDoCupom?.tipo).toBe("ok");
     expect(ultimoBooked!.precoEmTexto).toContain("100");

@@ -151,16 +151,34 @@ describe("validação da ficha", () => {
   });
 });
 
-/** cliente do Supabase de mentira: guarda a cadeia de chamadas e devolve o resultado combinado */
-function bancoFalso(resultado: { data: unknown; error: unknown }) {
+/**
+ * cliente do Supabase de mentira: guarda a cadeia de chamadas e devolve o resultado combinado.
+ * 3661: o contato (telefone/e-mail/aniversário) da ficha vem por `brizu_contatos_das_fichas`
+ * (array), separado da leitura direta; `contatos` alimenta essa função (vazio por padrão).
+ */
+function bancoFalso(
+  resultado: { data: unknown; error: unknown },
+  contatos: Array<{
+    id: string;
+    phone: string;
+    email: string | null;
+    birthday: string | null;
+  }> = [],
+) {
   const chamadas: Array<[string, unknown[]]> = [];
   const elo: Record<string, unknown> = {};
-  for (const nome of ["from", "select", "eq", "order", "range", "rpc"]) {
+  for (const nome of ["from", "select", "eq", "order", "range"]) {
     elo[nome] = (...args: unknown[]) => {
       chamadas.push([nome, args]);
       return elo;
     };
   }
+  // rpc das funções de contato devolve array; as demais (ex. brizu_salvar_ficha) devolvem o resultado
+  elo.rpc = (nome: string, ...args: unknown[]) => {
+    chamadas.push(["rpc", [nome, ...args]]);
+    const r = nome === "brizu_contatos_das_fichas" ? { data: contatos, error: null } : resultado;
+    return { then: (resolver: (v: unknown) => unknown) => Promise.resolve(r).then(resolver) };
+  };
   elo.maybeSingle = () => Promise.resolve(resultado);
   elo.then = (resolver: (v: unknown) => unknown) => Promise.resolve(resultado).then(resolver);
   return { banco: elo as never, chamadas };
@@ -168,22 +186,32 @@ function bancoFalso(resultado: { data: unknown; error: unknown }) {
 
 describe("leitura e gravação da ficha", () => {
   it("lê a ficha DA LOJA e diz se ela tem conta", async () => {
-    const { banco, chamadas } = bancoFalso({
-      data: {
-        id: "f1",
-        name: "Ana",
-        phone: "61999990000",
-        email: "a@b.co",
-        birthday: null,
-        observacao: { texto: "obs" },
-        auth_user_id: "u1",
-        user_id: null,
-        updated_at: "v1",
+    const { banco, chamadas } = bancoFalso(
+      {
+        data: {
+          id: "f1",
+          name: "Ana",
+          phone: "61999990000",
+          email: "a@b.co",
+          birthday: null,
+          observacao: { texto: "obs" },
+          auth_user_id: "u1",
+          user_id: null,
+          updated_at: "v1",
+        },
+        error: null,
       },
-      error: null,
-    });
+      [{ id: "f1", phone: "61999990000", email: "a@b.co", birthday: null }],
+    );
     const ficha = await lerFicha(banco, "loja-a", "f1");
-    expect(ficha).toMatchObject({ id: "f1", notes: "obs", temConta: true, versao: "v1" });
+    expect(ficha).toMatchObject({
+      id: "f1",
+      phone: "61999990000",
+      email: "a@b.co",
+      notes: "obs",
+      temConta: true,
+      versao: "v1",
+    });
     expect(ficha).not.toHaveProperty("auth_user_id");
     expect(chamadas).toContainEqual(["eq", ["shop_id", "loja-a"]]);
     expect(chamadas).toContainEqual(["eq", ["id", "f1"]]);

@@ -16,13 +16,23 @@ vi.mock("@/integrations/supabase/client", () => {
     const q: Record<string, unknown> = {};
     q.select = () => q;
     q.eq = () => q;
-    q.maybeSingle = async () => ({ data: estado.buscas.shift() ?? null, error: null });
     q.insert = () => ({
       select: () => ({ single: async () => estado.insercao }),
     });
     return q;
   };
-  return { supabase: { from: () => consulta() } };
+  return {
+    supabase: {
+      from: () => consulta(),
+      // 3661: a busca da ficha pelo telefone é no servidor (brizu_ficha_por_telefone), que
+      // devolve só [{id,name}] (o telefone é o procurado). Cada busca vem de estado.buscas.
+      rpc: async (nome: string) => {
+        if (nome !== "brizu_ficha_por_telefone") return { data: null, error: null };
+        const ficha = estado.buscas.shift() ?? null;
+        return { data: ficha ? [{ id: ficha.id, name: ficha.name }] : [], error: null };
+      },
+    },
+  };
 });
 
 import {

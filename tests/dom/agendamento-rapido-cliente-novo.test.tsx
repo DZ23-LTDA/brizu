@@ -96,7 +96,37 @@ vi.mock("@/integrations/supabase/client", () => ({
         Promise.resolve({ data: linhas(), error: null }).then(ok, falha);
       return q;
     },
-    rpc: () => Promise.resolve({ data: null, error: null }),
+    // 3661: a busca e o achar-por-telefone são no servidor (funções), não mais .from("clients").
+    // O insert (ficha nova) segue por .from. Os handlers filtram banco.fichas pela loja, como o banco.
+    rpc: (nome: string, args: Record<string, unknown>) => {
+      const norm = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+      if (nome === "brizu_lista_de_clientes") {
+        banco.lojasConsultadas.push(args._shop_id as string | undefined);
+        const busca = String(args._busca ?? "").trim();
+        const digitos = busca.replace(/\D/g, "");
+        const fichas = banco.fichas
+          .filter((f) => f.shop_id === args._shop_id)
+          .filter(
+            (f) =>
+              !busca ||
+              norm(f.name).includes(norm(busca)) ||
+              (digitos.length > 0 && f.phone.replace(/\D/g, "").includes(digitos)),
+          )
+          .slice(0, (args._tamanho as number) ?? 50)
+          .map((f) => ({ id: f.id, name: f.name, phone: f.phone }));
+        return Promise.resolve({
+          data: { fichas, proximo: null, total: fichas.length },
+          error: null,
+        });
+      }
+      if (nome === "brizu_ficha_por_telefone") {
+        banco.lojasConsultadas.push(args._shop_id as string | undefined);
+        const f = banco.fichas.find((x) => x.shop_id === args._shop_id && x.phone === args._phone);
+        return Promise.resolve({ data: f ? [{ id: f.id, name: f.name }] : [], error: null });
+      }
+      if (nome === "brizu_meu_contato") return Promise.resolve({ data: [], error: null });
+      return Promise.resolve({ data: null, error: null });
+    },
   },
 }));
 const pacotes = vi.hoisted(() => ({ ler: vi.fn<() => Promise<unknown[]>>() }));

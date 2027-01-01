@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Children, isValidElement, useState, type ReactElement, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { rpcDeContato } from "../setup/supabase-mock";
 
 // Agendamento rápido da Agenda com pacote (migração 20261124001940, auditoria rodada 5):
 // o diálogo continua montado entre aberturas; a escolha do pacote de uma reserva NÃO
@@ -87,6 +88,18 @@ vi.mock("@/integrations/supabase/client", () => {
     supabase: {
       from: consulta,
       rpc: (nome: string, args: Record<string, unknown>) => {
+        // 3661: a busca de cliente vem por brizu_lista_de_clientes (não por
+        // .from("clients")); não é o agendamento sob teste, fica fora de mocks.rpcs
+        if (nome === "brizu_lista_de_clientes") {
+          const m = rpcDeContato({
+            listaDeClientes: () => ({
+              fichas: dados.clients as Array<{ id: string; name: string }>,
+              proximo: null,
+              total: dados.clients.length,
+            }),
+          });
+          return Promise.resolve(m.brizu_lista_de_clientes!(args));
+        }
         mocks.rpcs.push({ nome, args });
         return Promise.resolve({
           data: { ok: true, appointment_id: "apt-pacote", sessions_left: 3 },

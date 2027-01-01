@@ -2,19 +2,23 @@
 import { act, cleanup, fireEvent, render, renderHook, screen } from "@testing-library/react";
 import type { ComponentProps, ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { rpcDeContato } from "../setup/supabase-mock";
 
 // Agendamento rápido: loja com muitos clientes. Antes, o seletor trazia os 200
 // primeiros por nome e não havia busca: do 201º em diante não se marcava.
+// 3661: o contato (telefone) não sai mais por leitura direta de `clients`; a
+// busca passa pela função do servidor brizu_lista_de_clientes (filtra por nome
+// ou telefone, pagina, devolve o contato). O mock replica esse filtro.
 
 type Cliente = { id: string; name: string; phone: string };
 const mocks = vi.hoisted(() => ({
   lojas: {} as Record<string, Array<{ id: string; name: string; phone: string }>>,
-  filtros: [] as Array<[string, string, string]>,
+  // cada busca (não vazia) que foi ao servidor, com seus args
+  rpcs: [] as Array<Record<string, unknown>>,
   segurar: null as null | string,
   falhar: null as null | string,
   soltar: [] as Array<() => void>,
   reservar: vi.fn(),
-  tabelas: [] as string[],
 }));
 
 vi.mock("sonner", () => ({
@@ -33,54 +37,56 @@ vi.mock("@/components/ui/dialog", () => {
 });
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
-    from: (tabela: string) => {
-      mocks.tabelas.push(tabela);
-      let loja = "";
-      let filtro: [string, string, string] | null = null;
-      let corte = 1000;
+    // serviço (e demais tabelas) continuam na leitura direta; só o contato mudou
+    from: () => {
       const q: Record<string, unknown> = {};
-      q.select = () => q;
-      q.order = () => q;
-      q.or = () => q;
-      q.eq = (coluna: string, valor: string) => {
-        if (coluna === "shop_id") loja = valor;
-        return q;
-      };
-      q.filter = (coluna: string, operador: string, valor: string) => {
-        filtro = [coluna, operador, valor];
-        mocks.filtros.push(filtro);
-        return q;
-      };
-      q.limit = (n: number) => {
-        corte = n;
-        return q;
-      };
-      q.then = (ok: (v: unknown) => unknown, falha?: (e: unknown) => unknown) => {
-        let data: unknown[] = [];
-        if (tabela === "clients") {
-          data = (mocks.lojas[loja] ?? [])
-            .filter((c) => {
-              if (!filtro) return true;
-              const [coluna, operador, valor] = filtro;
-              return operador === "like"
-                ? c[coluna as "phone"].includes(valor.slice(1, -1))
-                : new RegExp(valor, "i").test(c[coluna as "name"]);
-            })
-            .slice(0, corte);
-        } else data = [{ id: "svc-1", name: "Corte", price: 90, duration_minutes: 60 }];
-        const resposta =
-          tabela === "clients" && mocks.falhar === loja
-            ? { data: null, error: { message: "caiu" } }
-            : { data, error: null };
-        const chega =
-          tabela === "clients" && mocks.segurar === (filtro?.[2] ?? loja)
-            ? new Promise((resolve) => mocks.soltar.push(() => resolve(resposta)))
-            : Promise.resolve(resposta);
-        return chega.then(ok, falha);
-      };
+      for (const m of ["select", "eq", "or", "filter", "order", "limit"]) q[m] = () => q;
+      q.then = (ok: (v: unknown) => unknown) =>
+        Promise.resolve({
+          data: [{ id: "svc-1", name: "Corte", price: 90, duration_minutes: 60 }],
+          error: null,
+        }).then(ok);
       return q;
     },
-    rpc: () => Promise.resolve({ data: null, error: null }),
+    // a busca de cliente passa por brizu_lista_de_clientes (filtra por nome ou
+    // telefone, pagina por _tamanho e devolve o contato); o mock replica isso.
+    rpc: (nome: string, args: Record<string, unknown>) => {
+      if (nome !== "brizu_lista_de_clientes") return Promise.resolve({ data: null, error: null });
+      const loja = String(args._shop_id);
+      const busca = String(args._busca ?? "").trim();
+      if (busca) mocks.rpcs.push(args);
+      const m = rpcDeContato({
+        listaDeClientes: (a) => {
+          const base = mocks.lojas[a._shop_id] ?? [];
+          const tamanho = Number(a._tamanho ?? 21);
+          const t = String(a._busca ?? "").trim();
+          let achados = base;
+          if (t) {
+            if (/^[\d\s()+.-]+$/.test(t)) {
+              // telefone: só dígitos, contains; o 55 de colagem internacional sai
+              let d = t.replace(/\D/g, "");
+              if (t.startsWith("+55") || (d.startsWith("55") && d.length >= 12)) d = d.slice(2);
+              achados = d ? base.filter((c) => c.phone.replace(/\D/g, "").includes(d)) : [];
+            } else {
+              // nome: contains, sem acento e sem caixa
+              const semAcento = (s: string) =>
+                s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+              const alvo = semAcento(t);
+              achados = base.filter((c) => semAcento(c.name).includes(alvo));
+            }
+          }
+          return { fichas: achados.slice(0, tamanho), proximo: null, total: achados.length };
+        },
+      });
+      const resposta =
+        mocks.falhar === loja
+          ? { data: null, error: { message: "caiu" } }
+          : m.brizu_lista_de_clientes!(args);
+      // segurar uma resposta pela busca (telefone/nome) ou, sem busca, pela loja
+      return mocks.segurar === (busca || loja)
+        ? new Promise((resolve) => mocks.soltar.push(() => resolve(resposta)))
+        : Promise.resolve(resposta);
+    },
   },
 }));
 vi.mock("@/lib/financeiro/packages.functions", () => ({
@@ -136,7 +142,7 @@ beforeEach(() => {
   );
   Element.prototype.scrollIntoView = () => {};
   mocks.lojas = { "loja-a": clientes, "loja-b": [{ id: "b1", name: "Bia", phone: "1" }] };
-  mocks.filtros = [];
+  mocks.rpcs = [];
   mocks.segurar = null;
   mocks.falhar = null;
   mocks.soltar = [];
@@ -169,7 +175,7 @@ describe("agendamento rápido: busca de cliente", () => {
 
     digitar("+55 21 98888-7777");
     await passar(300);
-    expect(mocks.filtros.at(-1)).toEqual(["phone", "like", "%21988887777%"]);
+    expect(mocks.rpcs.at(-1)?._busca).toBe("+55 21 98888-7777");
     fireEvent.click(opcoes()[0]!);
     await passar();
     expect(screen.getByText("João Último", { selector: "strong" })).toBeTruthy();
@@ -212,15 +218,15 @@ describe("agendamento rápido: busca de cliente", () => {
       digitar(texto);
       await passar(100);
     }
-    expect(mocks.filtros).toHaveLength(0);
+    expect(mocks.rpcs).toHaveLength(0);
     await passar(300);
-    expect(mocks.filtros).toHaveLength(1);
+    expect(mocks.rpcs).toHaveLength(1);
   });
 
   it("resposta atrasada de um texto antigo não troca a lista do novo", async () => {
     render(dialogo("loja-a"));
     await passar();
-    mocks.segurar = "%11900000001%";
+    mocks.segurar = "11900000001";
     digitar("11900000001");
     await passar(300);
     digitar("11900000002");
@@ -402,7 +408,7 @@ describe("agendamento rápido aberto com o telefone do alerta", () => {
     expect(screen.getByLabelText("Telefone")).toBeTruthy();
     tela.rerender(dialogoFechado);
     mocks.lojas["loja-a"] = [...clientes, { id: "novo", name: "Nova", phone: "31977776666" }];
-    mocks.segurar = "%31977776666%";
+    mocks.segurar = "31977776666";
     tela.rerender(comTelefone("5531977776666"));
     await passar(1000);
     // a consulta ainda não respondeu: nada de cadastro
@@ -414,7 +420,7 @@ describe("agendamento rápido aberto com o telefone do alerta", () => {
   });
 
   it("lista vazia de um texto anterior não abre o cadastro do telefone que tem ficha", async () => {
-    mocks.segurar = "%21988887777%";
+    mocks.segurar = "21988887777";
     render(comTelefone("5521988887777"));
     await passar();
     await passar(1000);
@@ -428,7 +434,7 @@ describe("agendamento rápido aberto com o telefone do alerta", () => {
   });
 
   it("o que a pessoa já digitou no cadastro não é trocado pelo telefone do alerta", async () => {
-    mocks.segurar = "%31977776666%";
+    mocks.segurar = "31977776666";
     render(comTelefone("5531977776666"));
     await passar();
     await passar(1000);
