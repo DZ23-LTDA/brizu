@@ -89,6 +89,11 @@ describe("minhas unidades", () => {
     ]);
     abrir();
     const centro = within(await linha("Centro"));
+    // no celular a tabela rola de lado: o teclado precisa alcançar a rolagem
+    expect(screen.getByRole("region", { name: "Unidades somadas" })).toHaveAttribute(
+      "tabindex",
+      "0",
+    );
     expect(centro.getByText("R$ 100,00")).toBeTruthy();
     expect(centro.getByText("40 (3 novos)")).toBeTruthy();
     expect(within(await linha("Bairro")).getByText("plano vencido")).toBeTruthy();

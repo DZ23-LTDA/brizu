@@ -90,7 +90,7 @@ export function MinhasUnidades({ de, ate }: { de: string; ate: string }) {
             />
           )}
           <Card className="overflow-x-auto p-2">
-            <Table>
+            <Table rotuloDaRolagem="Unidades somadas">
               <caption className="sr-only">Números de cada unidade e o total no período</caption>
               <TableHeader>
                 <TableRow>
