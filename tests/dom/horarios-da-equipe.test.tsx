@@ -49,6 +49,13 @@ vi.mock("@/integrations/supabase/client", () => ({
         return m.falha
           ? { data: null, error: { message: "caiu" } }
           : { data: m.equipe, error: null };
+      if (nome === "brizu_dias_especiais")
+        return {
+          data: [
+            { dia: "2027-12-24", versao: 1, abre: "09:00", fecha: "14:00", motivo: "véspera" },
+          ],
+          error: null,
+        };
       m.gravacoes.push(args);
       return { data: m.respostas.shift() ?? { ok: true, versao: 9 }, error: null };
     },
@@ -117,6 +124,7 @@ describe("Horário da equipe", () => {
       expect(await chave("Ana")).toBeChecked();
       expect(await chave("Bia")).not.toBeChecked();
       expect(screen.queryByText("Saiu")).not.toBeInTheDocument();
+      expect(screen.queryByText("Dias com horário especial")).not.toBeInTheDocument();
     },
   );
 
@@ -125,6 +133,9 @@ describe("Horário da equipe", () => {
     await abrir();
     expect(await screen.findByText("13:00 às 19:00")).toBeInTheDocument();
     expect(screen.getByText("Usa o horário do estabelecimento.")).toBeInTheDocument();
+    // ela não abre Funcionamento: a data com horário especial aparece aqui, só para ler
+    expect(await screen.findByText("09:00 às 14:00")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Data")).not.toBeInTheDocument();
     expect(screen.queryByRole("switch")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });

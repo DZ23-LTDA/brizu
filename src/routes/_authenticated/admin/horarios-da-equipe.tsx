@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { Loader2 } from "lucide-react";
 
+import { DiasEspeciais } from "@/components/admin/dias-especiais";
 import { HorarioDoProfissional } from "@/components/admin/horario-do-profissional";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Card } from "@/components/ui/card";
@@ -69,6 +70,11 @@ function HorariosDaEquipePage() {
             />
           ))}
         </div>
+      )}
+
+      {/* a gestão vê e muda em Horário de funcionamento, que a recepção não abre */}
+      {shopId && papel && !podeEditar && (
+        <DiasEspeciais key={shopId} shopId={shopId} fuso={relogioDaLoja(shop)} podeEditar={false} />
       )}
     </div>
   );
