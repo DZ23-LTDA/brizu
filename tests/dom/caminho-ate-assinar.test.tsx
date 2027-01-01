@@ -64,6 +64,7 @@ describe("caminho até assinar", () => {
     ]);
     expect(empresas.textContent).toContain("os dois quadros não se comparam");
     expect(empresas.textContent).toContain("só para testar também conta");
+    expect(empresas.textContent).toContain("sem nunca ter sido paga também conta como assinada");
   });
 
   it("vazio é dito, sem zero por cento inventado", async () => {

@@ -176,6 +176,9 @@ function NoBrizu({ empresas }: { empresas: CaminhoAteAssinar["empresas"] }) {
             conta: não há como separar. O teste grátis dura {TRIAL_LABEL}, então empresa nova
             costuma ainda não ter assinado.
           </p>
+          <p className="text-muted-foreground">
+            Assinatura no cartão cancelada sem nunca ter sido paga também conta como assinada.
+          </p>
         </>
       )}
     </section>
