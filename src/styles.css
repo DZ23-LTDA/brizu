@@ -462,6 +462,8 @@ html:is([data-fontes="adiadas"], [data-fontes="adiadas-inter"])
 }
 
 :root {
+  /* o que o navegador desenha sozinho (ícone dos campos de data e hora, calendário, lista, barra de rolagem) */
+  color-scheme: light;
   --radius: 1rem;
 
   /* Brizu — marinho e coral (src/lib/infra/marca.ts), tema claro com fundo creme */
@@ -584,6 +586,7 @@ html:is([data-fontes="adiadas"], [data-fontes="adiadas-inter"])
  * (src/routes/__root.tsx) põem no <html> a classe `dark` (usada pelo `dark:` do
  * Tailwind) e o atributo `data-theme` com o tema resolvido. */
 :root[data-theme="dark"] {
+  color-scheme: dark;
   /* Brizu — marinho e coral, tema escuro */
   --background: oklch(0.189 0.028 267.6);
   --foreground: oklch(0.955 0.007 268.5);
@@ -692,6 +695,10 @@ html:is([data-fontes="adiadas"], [data-fontes="adiadas-inter"])
 @layer base {
   * {
     border-color: var(--color-border);
+  }
+  /* quadro de terceiro (verificação de robô, pagamento): no esquema escuro o navegador pintaria um fundo opaco atrás dele */
+  iframe {
+    color-scheme: light;
   }
   /*
    * Foco visível em TODO controle (WCAG 2.4.7, 1.4.11 e 2.4.13): contorno de 2 px na cor do anel,
