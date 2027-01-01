@@ -74,6 +74,7 @@ const paga = (extra: Record<string, unknown> = {}) => ({
   status: "paid",
   // plano que não se reconhece: a ativação grava o resultado sem depender do resto da cobrança
   plan_code: "sem-plano",
+  created_at: diasAtras(2),
   paid_at: diasAtras(2),
   ativado_em: null as string | null,
   ativacao_resultado: null as string | null,
@@ -135,12 +136,13 @@ describe("Pix pago sem o plano ativado", () => {
     state.charges = [
       paga({
         paid_at: null,
-        ativado_em: "2026-12-30T12:01:00Z",
+        ativado_em: diasAtras(1),
         ativacao_resultado: "conferir_manual",
       }),
       paga({
         id: "antiga",
-        paid_at: diasAtras(400),
+        created_at: diasAtras(400),
+        paid_at: null,
         ativado_em: diasAtras(400),
         ativacao_resultado: "conferir_manual",
       }),
@@ -264,8 +266,11 @@ describe("Pix pago sem o plano ativado", () => {
     state.travaOcupada = true;
     expect(await reconcilePendingPixCharges()).toMatchObject({ semAtivar: 1 });
     expect(state.avisos).toHaveLength(0);
+    expect(state.charges[0].ativado_em).toBeNull();
     state.travaOcupada = false;
     expect(await reconcilePendingPixCharges()).toMatchObject({ semAtivar: 0 });
+    expect(state.charges[0].ativado_em).not.toBeNull();
+    expect(abertos("pix.pago_sem_plano")).toHaveLength(0);
   });
 
   it("a busca dos pagos sem ativação que falha também aparece", async () => {

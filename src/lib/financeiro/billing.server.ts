@@ -1045,8 +1045,8 @@ async function conferirAvisosDoPix(limite: number): Promise<void> {
       .select("id, shop_id, ativacao_resultado")
       .eq("status", "paid")
       .in("ativacao_resultado", Object.keys(MOTIVOS_DA_CONFERENCIA))
-      // sem data de pagamento é justamente um dos casos de conferência: entra junto com o período
-      .or(`paid_at.gte.${desde},paid_at.is.null`)
+      // sem data de pagamento (um dos casos de conferência) vale a da criação: fora do período, aviso fechado à mão reabriria
+      .or(`paid_at.gte.${desde},and(paid_at.is.null,created_at.gte.${desde})`)
       .order("id")
       .range(de, ate),
   );
