@@ -1,0 +1,299 @@
+{
+  "motor": "f011ee71dcf4c68fcdf0ac37e9856f2190c6c375",
+  "gravadaEm": "2027-01-01",
+  "cenas": {
+    "chave certa": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/me"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "id": "60980f20-05cc-495c-ac62-f2178a5a626f",
+            "slug": "contrato-1798811053763-com",
+            "nome": "Estúdio Teste",
+            "status": "active",
+            "email_contato": null,
+            "api_key_prefix": "valor-de-teste-trocado-na-gravacao",
+            "webhook_url": null,
+            "created_at": "2027-01-01T13:44:14.139766Z"
+          }
+        }
+      },
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/me/config-fiscal"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": [
+            {
+              "municipio_ibge": "3550308",
+              "municipio_nome": null,
+              "uf": "SP",
+              "aderente_emissor_nacional": false,
+              "provedor": "nacional",
+              "ambiente": "homologacao",
+              "regime_tributario": 1,
+              "simples_nacional": true,
+              "optante_mei": false,
+              "regime_inicio": "2020-01-01",
+              "regimes_anteriores": null,
+              "aliquota_iss": "0.0500",
+              "serie_dps": "1",
+              "proximo_numero_dps": 1,
+              "cnpj_prestador": "11222333000181",
+              "inscricao_municipal": null,
+              "cnae_principal": null,
+              "codigo_tributacao_nacional": "060101",
+              "id": "ef55672e-b187-4fd9-93b0-06af8f82955b",
+              "tenant_id": "60980f20-05cc-495c-ac62-f2178a5a626f",
+              "created_at": "2027-01-01T13:44:15.239364Z",
+              "updated_at": "2027-01-01T13:44:15.239364Z"
+            }
+          ]
+        }
+      }
+    ],
+    "chave que não existe": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/me"
+        },
+        "resposta": {
+          "status": 401,
+          "corpo": {
+            "type": "https://opennotas.dev/errors/http-401",
+            "title": "Erro HTTP 401",
+            "status": 401,
+            "detail": "credencial inválida — ver docs/integrations/README.md",
+            "origem": "INTERNO",
+            "retryable": false
+          }
+        }
+      }
+    ],
+    "conta sem cadastro": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/me"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "id": "329f254c-e375-4fd6-b5d4-097ea69fe8cb",
+            "slug": "contrato-1798811052544-sem",
+            "nome": "Estúdio Teste",
+            "status": "active",
+            "email_contato": null,
+            "api_key_prefix": "valor-de-teste-trocado-na-gravacao",
+            "webhook_url": null,
+            "created_at": "2027-01-01T13:44:13.075845Z"
+          }
+        }
+      },
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/me/config-fiscal"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": []
+        }
+      }
+    ],
+    "CNPJ de outra empresa": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/me"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "id": "60980f20-05cc-495c-ac62-f2178a5a626f",
+            "slug": "contrato-1798811053763-com",
+            "nome": "Estúdio Teste",
+            "status": "active",
+            "email_contato": null,
+            "api_key_prefix": "valor-de-teste-trocado-na-gravacao",
+            "webhook_url": null,
+            "created_at": "2027-01-01T13:44:14.139766Z"
+          }
+        }
+      },
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/me/config-fiscal"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": [
+            {
+              "municipio_ibge": "3550308",
+              "municipio_nome": null,
+              "uf": "SP",
+              "aderente_emissor_nacional": false,
+              "provedor": "nacional",
+              "ambiente": "homologacao",
+              "regime_tributario": 1,
+              "simples_nacional": true,
+              "optante_mei": false,
+              "regime_inicio": "2020-01-01",
+              "regimes_anteriores": null,
+              "aliquota_iss": "0.0500",
+              "serie_dps": "1",
+              "proximo_numero_dps": 1,
+              "cnpj_prestador": "11222333000181",
+              "inscricao_municipal": null,
+              "cnae_principal": null,
+              "codigo_tributacao_nacional": "060101",
+              "id": "ef55672e-b187-4fd9-93b0-06af8f82955b",
+              "tenant_id": "60980f20-05cc-495c-ac62-f2178a5a626f",
+              "created_at": "2027-01-01T13:44:15.239364Z",
+              "updated_at": "2027-01-01T13:44:15.239364Z"
+            }
+          ]
+        }
+      }
+    ],
+    "nota sem cadastro": [
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/integracoes/brizu/atendimentos",
+          "corpo": {
+            "evento_id": "22222222-2222-4222-8222-000000000001",
+            "valor": "72.05",
+            "servico": "Corte",
+            "competencia": "2027-01",
+            "data_competencia": "2027-01-01"
+          }
+        },
+        "resposta": {
+          "status": 422,
+          "corpo": {
+            "type": "https://opennotas.dev/errors/validacao",
+            "title": "Requisição inválida",
+            "status": 422,
+            "detail": "nenhuma configuração fiscal para o ambiente 'homologacao'. Cadastre com PUT /v1/me/config-fiscal antes de emitir.",
+            "origem": "VALIDACAO",
+            "retryable": false,
+            "motivo": "tenant_sem_pre_requisito",
+            "mensagem": "nenhuma configuração fiscal para o ambiente 'homologacao'. Cadastre com PUT /v1/me/config-fiscal antes de emitir."
+          }
+        }
+      }
+    ],
+    "nota sem certificado": [
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/integracoes/brizu/atendimentos",
+          "corpo": {
+            "evento_id": "22222222-2222-4222-8222-000000000002",
+            "valor": "72.05",
+            "servico": "Corte",
+            "competencia": "2027-01",
+            "data_competencia": "2027-01-01"
+          }
+        },
+        "resposta": {
+          "status": 422,
+          "corpo": {
+            "type": "https://opennotas.dev/errors/certificado-ausente",
+            "title": "Certificado digital ausente",
+            "status": 422,
+            "detail": "nenhum certificado A1 ativo. Envie o .pfx em POST /v1/me/certificados.",
+            "origem": "VALIDACAO",
+            "retryable": false,
+            "instance": "/v1/integracoes/brizu/atendimentos",
+            "codigo": "CERTIFICADO_AUSENTE",
+            "proxima_acao": "envie o A1 em POST /v1/me/certificados e ative com POST /v1/me/certificados/{id}/ativar"
+          }
+        }
+      }
+    ],
+    "nota desconhecida": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/emissoes/44444444-4444-4444-8444-444444444444"
+        },
+        "resposta": {
+          "status": 404,
+          "corpo": {
+            "type": "https://opennotas.dev/errors/nao-encontrado",
+            "title": "Recurso não encontrado",
+            "status": 404,
+            "detail": "emissão não encontrada",
+            "origem": "VALIDACAO",
+            "retryable": false
+          }
+        }
+      }
+    ],
+    "cancelar nota desconhecida": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/emissoes/44444444-4444-4444-8444-444444444444"
+        },
+        "resposta": {
+          "status": 404,
+          "corpo": {
+            "type": "https://opennotas.dev/errors/nao-encontrado",
+            "title": "Recurso não encontrado",
+            "status": 404,
+            "detail": "emissão não encontrada",
+            "origem": "VALIDACAO",
+            "retryable": false
+          }
+        }
+      }
+    ],
+    "cadastrar o aviso": [
+      {
+        "pedido": {
+          "metodo": "GET",
+          "caminho": "/v1/me/webhook"
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "url": null,
+            "tem_segredo": false,
+            "segredo": null,
+            "aviso": "o segredo não é recuperável; rotacione se perdeu"
+          }
+        }
+      },
+      {
+        "pedido": {
+          "metodo": "POST",
+          "caminho": "/v1/me/webhook",
+          "corpo": {
+            "url": "https://brizu.teste.invalid/api/public/nota-avisada/55555555-5555-4555-8555-555555555555",
+            "rotacionar_segredo": true
+          }
+        },
+        "resposta": {
+          "status": 200,
+          "corpo": {
+            "url": "https://brizu.teste.invalid/api/public/nota-avisada/55555555-5555-4555-8555-555555555555",
+            "tem_segredo": true,
+            "segredo": "valor-de-teste-trocado-na-gravacao",
+            "aviso": "guarde este segredo agora: ele não será exibido novamente"
+          }
+        }
+      }
+    ]
+  }
+}

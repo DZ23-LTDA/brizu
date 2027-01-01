@@ -59,10 +59,20 @@ const textoDoEmissor = (texto: unknown): string | null =>
     ? texto.replace(CNPJ_NO_TEXTO, "[CNPJ]").replace(CPF_NO_TEXTO, "[CPF]").slice(0, 500)
     : null;
 
+/**
+ * Um campo do erro do motor. Ele responde em problem+json: o motivo e os códigos na raiz, e `detail` em texto
+ * (tests/unit/contrato-do-motor.test.ts). Dentro de `detail` é o formato que ele usava antes.
+ */
+const doErro = (corpo: unknown, nome: string): unknown =>
+  campo(corpo, nome) ?? campo(campo(corpo, "detail"), nome);
+
 const DESFECHO_DO_MOTIVO: Record<string, [DesfechoDaNota["resposta"], MotivoDaNota]> = {
   tenant_sem_pre_requisito: ["falta_configurar", "falta_cadastro"],
   certificado_invalido: ["falta_configurar", "certificado"],
   CERTIFICADO_AUSENTE: ["falta_configurar", "certificado"],
+  CERTIFICADO_VENCIDO: ["falta_configurar", "certificado"],
+  CERTIFICADO_CADEIA_INVALIDA: ["falta_configurar", "certificado"],
+  CERTIFICADO_REVOGADO: ["falta_configurar", "certificado"],
   autenticacao: ["falta_configurar", "certificado"],
   pedido_recusado: ["recusada", "dado_recusado"],
   validacao_local: ["recusada", "dado_recusado"],
@@ -103,13 +113,13 @@ function interpretar(r: RespostaDoMotor | null, p: PedidoDeNota): DesfechoDaNota
   if (r.status === 429 || r.status === 404 || r.status === 405)
     return desfecho("repetir", "sem_resposta");
   if (r.status === 422) {
-    const detail = campo(corpo, "detail");
-    const motivo = campo(detail, "motivo") ?? campo(corpo, "codigo");
+    const motivo = doErro(corpo, "motivo") ?? campo(corpo, "codigo");
     const conhecido =
       typeof motivo === "string" && Object.hasOwn(DESFECHO_DO_MOTIVO, motivo)
         ? DESFECHO_DO_MOTIVO[motivo]
         : undefined;
-    if (conhecido) return desfecho(...conhecido, campo(detail, "mensagem") ?? detail);
+    if (conhecido)
+      return desfecho(...conhecido, doErro(corpo, "mensagem") ?? campo(corpo, "detail"));
     // "ambiguo", "resposta_invalida" e o que não conhecemos: pode ter saído
     return desfecho("incerta", "resposta_estranha");
   }
@@ -298,8 +308,9 @@ export async function cancelarNoMotor(
     case 422:
       return desfecho(r, "recusada", "dado_recusado", detail);
     case 409: {
-      // "outro pedido na rede" vem com código; já cancelada, sem certificado ou impedida, em texto
-      if (typeof detail !== "string") return desfecho(r, "incerta");
+      // "outro pedido na rede" vem com código; já cancelada, sem certificado ou impedida, só em texto
+      if (typeof detail !== "string" || campo(corpo, "codigo") !== undefined)
+        return desfecho(r, "incerta");
       const depois = await perguntar();
       if (depois.situacao === "cancelled") return desfecho(depois.r, "cancelada");
       return depois.situacao === "authorized"
@@ -307,7 +318,7 @@ export async function cancelarNoMotor(
         : desfecho(r, "incerta", "sem_resposta");
     }
     case 502: {
-      const lista = campo(detail, "mensagens");
+      const lista = doErro(corpo, "mensagens");
       const mensagens = Array.isArray(lista) ? lista : [];
       const codigos = mensagens
         .map((m) => campo(m, "codigo"))
@@ -316,9 +327,9 @@ export async function cancelarNoMotor(
         mensagens
           .map((m) => campo(m, "descricao"))
           .filter((d) => typeof d === "string" && d)
-          .join(" ") || campo(detail, "resumo");
-      const tipo = campo(detail, "tipo");
-      if (campo(detail, "pode_ter_sido_processada") === false) {
+          .join(" ") || doErro(corpo, "resumo");
+      const tipo = doErro(corpo, "tipo");
+      if (doErro(corpo, "pode_ter_sido_processada") === false) {
         if (tipo === "rejeicao")
           return codigos.includes(PRAZO_EXPIROU)
             ? desfecho(r, "fora_do_prazo", null, texto, codigos)
