@@ -1597,8 +1597,10 @@ select case when funcoes = 2 and antigas_fechadas = 3 and portas = 2 and tabela_
               left join public.finance_entries f on f.id = p.lancamento_id and f.shop_id = p.shop_id and f.kind = 'expense'
              where p.total_cents > p.devolvida_cents and f.amount_cents is distinct from p.total_cents - p.devolvida_cents) as sem_despesa,
            -- sem o arquivo do contador (003598) no banco, nada a conferir
+           -- desde a 003690 quem separa é a fonte única das linhas, e não mais o corpo da função da tela
            coalesce((select p.prosrc ~ 'brizu_pagamentos_de_comissao' from pg_proc p
-                      where p.oid = to_regprocedure('public.brizu_exportar_para_o_contador(uuid,date,date)')), true) as contador
+                      where p.oid = coalesce(to_regprocedure('private.brizu_linhas_do_contador(uuid,date,date)'),
+                                             to_regprocedure('public.brizu_exportar_para_o_contador(uuid,date,date)'))), true) as contador
   ) passo291;
 
 -- 296) TRAVA: comissão de serviço devolvido (20261124003559, roteiro item 1.296). Dá ERRO se a função da tela falta ou está aberta demais, se
@@ -3641,8 +3643,9 @@ select case when gatilho and remendos = 5 then 'ok: o fuso leva ausência e atra
 
 -- 310) TRAVA: cartão do cliente fora da API (20261124003582, roteiro item 1.310). Dá ERRO se anon ou authenticated lê uma das três
 --      colunas de clients, ou se authenticated perdeu a leitura das que as telas usam. Tudo certo = uma linha "ok".
+--      Telefone e e-mail saíram da leitura direta na 20261124003661: quem os confere é o passo 1192.
 select case
-         when expostas = 0 and das_telas = 5 and servidor then 'ok: cartão do cliente e quem arquivou a ficha só pelo servidor'
+         when expostas = 0 and das_telas = 3 and servidor then 'ok: cartão do cliente e quem arquivou a ficha só pelo servidor'
          else ('BLOQUEADOR cartão do cliente: colunas_expostas=' || expostas || ' das_telas=' || das_telas || ' servidor=' || servidor)::int::text
        end as resultado
   from (
@@ -3650,7 +3653,7 @@ select case
               from unnest(array['anon', 'authenticated']) as r(papel)
               cross join unnest(array['stripe_customer_id', 'default_payment_method_id', 'archived_by']) as c(coluna)
              where has_column_privilege(r.papel, 'public.clients', c.coluna, 'SELECT')) as expostas,
-           (select count(*) from unnest(array['shop_id', 'name', 'phone', 'email', 'auth_user_id']) as t(coluna)
+           (select count(*) from unnest(array['shop_id', 'name', 'auth_user_id']) as t(coluna)
              where has_column_privilege('authenticated', 'public.clients', t.coluna, 'SELECT')) as das_telas,
            has_table_privilege('service_role', 'public.clients', 'SELECT') as servidor
   ) passo310;
@@ -3998,8 +4001,9 @@ select case when gatilhos = 2 and abertas = 0 and provas
             else ('BLOQUEADOR 003579: gatilhos=' || gatilhos || ' contas abertas=' || abertas || ' provas=' || provas)::int::text
        end as resultado
   from (
-    select (select count(*) from pg_trigger where tgenabled in ('O', 'A') and (tgrelid::regclass::text, tgname) in
-             (('auth.users', 'zz_brizu_fechar_troca_de_email'), ('auth.one_time_tokens', 'zz_brizu_descartar_codigo_da_troca'))) as gatilhos,
+    select -- pelo identificador, e não pelo nome: o nome perde o "auth." para quem tem o esquema auth no search_path
+           (select count(*) from pg_trigger where tgenabled in ('O', 'A') and (tgrelid, tgname) in
+             ((to_regclass('auth.users')::oid, 'zz_brizu_fechar_troca_de_email'), (to_regclass('auth.one_time_tokens')::oid, 'zz_brizu_descartar_codigo_da_troca'))) as gatilhos,
            (select count(*) from auth.users where email_change_sent_at is null or email_change_sent_at not in ('2100-01-01 00:00:00+00', '2100-01-02 00:00:00+00')) as abertas,
            coalesce(pg_get_functiondef(to_regprocedure('private.brizu_cadastro_provas_retroativas()')) like '%brizu_troca_de_email_fechada%', false) as provas
   ) passo307;
