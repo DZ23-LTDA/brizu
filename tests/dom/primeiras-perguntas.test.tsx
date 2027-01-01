@@ -111,6 +111,23 @@ describe("Comece por aqui", () => {
     expect(m.rpc).toHaveBeenCalledWith("brizu_dispensar_comece_por_aqui", { _shop_id: "loja" });
   });
 
+  it("dispensado, não volta ao remontar com o mesmo cache", async () => {
+    m.estado = comRespostas({ problema: "faltas" });
+    const cache = new QueryClient();
+    const tela = (
+      <QueryClientProvider client={cache}>
+        <ComecePorAqui loja={loja} />
+      </QueryClientProvider>
+    );
+    const primeira = render(tela);
+    await screen.findByText("Comece por aqui");
+    fireEvent.click(botao(/Dispensar/));
+    await waitFor(() => expect(cache.getQueryData(["comece-por-aqui", "loja"])).toBeNull());
+    primeira.unmount();
+    render(tela);
+    expect(screen.queryByText("Comece por aqui")).toBeNull();
+  });
+
   it("se dispensar falhar, o bloco volta e diz", async () => {
     m.estado = comRespostas({ problema: "faltas" });
     m.rpc.mockResolvedValue({ data: null, error: { code: "XX000" } });

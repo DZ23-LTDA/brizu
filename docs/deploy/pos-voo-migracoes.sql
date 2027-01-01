@@ -4268,7 +4268,9 @@ select case when dona and not fora and travas
            (select bool_and(coalesce(pg_get_functiondef(to_regprocedure(f)) like '%PERFORM private.brizu_exige_dona_principal_no_comeco(_shop_id)%', false))
               from unnest(r.tela) f)
              and coalesce(pg_get_functiondef(to_regprocedure('private.brizu_exige_dona_principal_no_comeco(uuid)'))
-                          like '%private.brizu_em_suporte()%is_shop_primary_owner%', false) as travas
+                          like '%private.brizu_em_suporte()%is_shop_primary_owner%', false)
+             and not exists (select 1 from unnest(array['anon', 'authenticated', 'service_role']) as p(papel)
+                              where has_function_privilege(p.papel, to_regprocedure('private.brizu_exige_dona_principal_no_comeco(uuid)'), 'EXECUTE')) as travas
       from (select array['public.brizu_responder_cadastro(uuid,text,text,text)',
                          'public.brizu_dispensar_comece_por_aqui(uuid)'] as tela) r
   ) passo770;

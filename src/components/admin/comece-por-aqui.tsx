@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -20,10 +20,11 @@ type Loja = {
  * (AvisoDeProntidao) ficam acima dele.
  */
 export function ComecePorAqui({ loja }: { loja: Loja }) {
+  const cache = useQueryClient();
   const [dispensado, setDispensado] = useState(false);
   const [falhou, setFalhou] = useState(false);
 
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: ["comece-por-aqui", loja.id],
     staleTime: 5 * 60 * 1000,
     queryFn: async () => {
@@ -47,11 +48,14 @@ export function ComecePorAqui({ loja }: { loja: Loja }) {
           .select("id", { count: "exact", head: true })
           .eq("shop_id", loja.id),
       ]);
+      // sem a contagem, o bloco não aparece: melhor que pedir o que já foi feito
+      if (clientes.error) throw clientes.error;
+      if (equipe.error) throw equipe.error;
       return { respostas, clientes: clientes.count ?? 0, equipe: equipe.count ?? 0 };
     },
   });
 
-  if (!data || dispensado) return null;
+  if (!data || isError || dispensado) return null;
   const passos = passosDoComeco(data.respostas, {
     temClientes: data.clientes > 0,
     temEquipe: data.equipe > 1,
@@ -67,7 +71,10 @@ export function ComecePorAqui({ loja }: { loja: Loja }) {
     if (error) {
       setDispensado(false);
       setFalhou(true);
+      return;
     }
+    // voltar ao Início antes do staleTime não pode trazer o bloco de volta
+    cache.setQueryData(["comece-por-aqui", loja.id], null);
   }
 
   return (
