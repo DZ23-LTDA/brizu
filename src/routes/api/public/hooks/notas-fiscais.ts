@@ -10,10 +10,16 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
+// arquivo que não baixa não derruba a rodada (200), mas é falha parcial: aparece na aba e avisa se persistir
+const ROTINA = {
+  nome: "brizu-notas-fiscais",
+  falhas: (c: Record<string, unknown>) => Number(c.semArquivo),
+};
+
 export const Route = createFileRoute("/api/public/hooks/notas-fiscais")({
   server: {
     handlers: {
-      POST: vigiada("brizu-notas-fiscais", async ({ request }) => {
+      POST: vigiada(ROTINA, async ({ request }) => {
         if (
           conferirSegredoDoPedido(request, "x-cron-secret", lerAmbiente("CRON_SECRET")) !== "ok"
         ) {

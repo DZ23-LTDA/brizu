@@ -250,6 +250,7 @@ describe("a rotina", () => {
       falhas: 0,
       presas: 0,
       cancelamentosSemDefinicao: 0,
+      semArquivo: 0,
     });
     expect(resultados()).toEqual([
       expect.objectContaining({ _id: NOTA, _reserva: RESERVA, _resposta: "incerta" }),
@@ -275,6 +276,20 @@ describe("a rotina", () => {
     expect((await rodarNotasFiscais()).falhas).toBe(1);
     expect(pedidos).toEqual([]);
     expect(JSON.stringify(m.registro)).toContain("a chave do emissor não abriu");
+  });
+
+  it("arquivo que não veio depois de várias tentativas aparece na contagem, em toda rodada", async () => {
+    motor({});
+    m.rpc.mockImplementation(async (nome: string) => ({
+      data: nome === "brizu_notas_sem_arquivo" ? 3 : null,
+      error: null,
+    }));
+    expect(await rodarNotasFiscais()).toMatchObject({ semArquivo: 3, falhas: 0 });
+    m.rpc.mockImplementation(async (nome: string) => ({
+      data: null,
+      error: nome === "brizu_notas_sem_arquivo" ? { code: "57014" } : null,
+    }));
+    expect(await rodarNotasFiscais()).toMatchObject({ semArquivo: 0, falhas: 1 });
   });
 
   it("XML e PDF: guardados, nada a acusar; o banco não gravou, acusa", async () => {

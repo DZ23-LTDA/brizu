@@ -52,6 +52,7 @@ INSERT INTO private.brizu_rotinas (nome, prazo, pela_rota, perde, titulo) VALUES
   ('brizu-importar-contatos-google', interval '45 minutes', false, 'Contatos do Google deixam de entrar na agenda de clientes.', 'Importação de contatos do Google'),
   ('brizu-religar-cadastros', interval '45 minutes', false, 'Cadastros novos ficam sem ligação com a ficha do cliente.', 'Ligação de cadastros às fichas'),
   ('brizu-reavaliar-prontidao', interval '45 minutes', false, 'A situação de cada loja para receber agendamentos fica desatualizada.', 'Situação das lojas para agendar'),
+  ('brizu-reconferir-dominios', interval '3 hours', true, 'Os domínios próprios deixam de ser conferidos e podem parar de responder.', 'Conferência dos domínios próprios'),
   ('brizu-renovar-canais-google', interval '3 hours', true, 'Mudanças feitas no Google Agenda deixam de chegar.', 'Conexão com o Google Agenda'),
   ('brizu-pedidos-de-avaliacao', interval '3 hours', true, 'Clientes deixam de receber o pedido de avaliação.', 'Pedidos de avaliação'),
   ('brizu-expirar-pedidos-de-midia', interval '3 hours', false, 'Pedidos antigos de foto ou áudio do WhatsApp ficam pendurados.', 'Vencimento de pedidos de mídia'),
@@ -264,5 +265,16 @@ $$;
 REVOKE ALL ON FUNCTION public.brizu_agendar_vigia_aviso() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.brizu_agendar_vigia_aviso() TO service_role;
 SELECT public.brizu_agendar_vigia_aviso();
+
+-- Notas cujo XML ou PDF não veio depois de 5 tentativas (dali em diante a fila só volta a cada 6 h). A rotina das notas
+-- informa este número a cada rodada: sem isto, a falha aparecia numa volta e sumia na seguinte.
+CREATE FUNCTION public.brizu_notas_sem_arquivo()
+RETURNS integer LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO '' AS $$
+  SELECT count(*)::integer FROM private.brizu_nota_arquivos a
+    JOIN private.brizu_notas n ON n.id = a.nota_id
+   WHERE (a.xml IS NULL OR a.pdf IS NULL) AND a.tentativas >= 5 AND n.chave_cifrada IS NOT NULL;
+$$;
+REVOKE ALL ON FUNCTION public.brizu_notas_sem_arquivo() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.brizu_notas_sem_arquivo() TO service_role;
 
 COMMIT;

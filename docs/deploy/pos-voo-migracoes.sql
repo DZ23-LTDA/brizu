@@ -4340,7 +4340,7 @@ select case when cardinality(sem_linha) = 0 and cardinality(sem_agenda) = 0 and 
                       cross join unnest(array['public.brizu_rotina_ok(text,integer)','public.brizu_rotinas_situacao()',
                                               'public.brizu_rotinas_reservar_email()', 'public.brizu_rotinas_devolver_email(uuid[])',
                                               'public.brizu_rotinas_email_enviado(uuid[])',
-                                              'public.brizu_agendar_vigia_aviso()']) as f(nome)), true) as portas
+                                              'public.brizu_agendar_vigia_aviso()', 'public.brizu_notas_sem_arquivo()']) as f(nome)), true) as portas
   ) passo660;
 
 -- 700) TRAVA: o horário do profissional vale em toda reserva (20261124003700, roteiro item 1.700). Dá ERRO se alguma função

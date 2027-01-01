@@ -19,7 +19,7 @@ DECLARE
   v_loja uuid; v_outra_loja uuid; v_corte uuid; v_massagem uuid; v_ficha uuid; p record;
   v_mista uuid; v_aberta uuid; v_produto uuid; v_zero uuid; v_outro_codigo uuid; v_devolvida uuid;
   v_versao uuid; v_ref constant uuid := gen_random_uuid(); v_no_emissor constant uuid := gen_random_uuid();
-  v_j jsonb; n record; v_papel text; v_f text;
+  v_j jsonb; n record; v_papel text; v_f text; v_sem_arquivo integer;
 BEGIN
   SET LOCAL session_replication_role = replica;
   INSERT INTO auth.users (id, email)
@@ -165,10 +165,19 @@ BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.brizu_notas_a_baixar(20) b WHERE b.id = n.id AND b.falta_xml AND b.falta_pdf) THEN
     RAISE EXCEPTION 'FALHOU: os arquivos não entraram na fila';
   END IF;
+  -- parada só depois de 5 tentativas, e sai da conta quando os dois chegam
+  v_sem_arquivo := public.brizu_notas_sem_arquivo();
+  UPDATE private.brizu_nota_arquivos SET tentativas = 5 WHERE nota_id = n.id;
+  IF public.brizu_notas_sem_arquivo() IS DISTINCT FROM v_sem_arquivo + 1 THEN
+    RAISE EXCEPTION 'FALHOU: nota sem arquivo depois de 5 tentativas não foi contada';
+  END IF;
   PERFORM public.brizu_nota_guardar(n.id, '<nota/>', NULL);
   PERFORM public.brizu_nota_guardar(n.id, '<outra/>', encode('%PDF-1.7'::bytea, 'base64'));
   IF (SELECT a.xml || convert_from(a.pdf, 'UTF8') FROM private.brizu_nota_arquivos a WHERE a.nota_id = n.id) IS DISTINCT FROM '<nota/>%PDF-1.7' THEN
     RAISE EXCEPTION 'FALHOU: arquivo guardado foi trocado ou perdido';
+  END IF;
+  IF public.brizu_notas_sem_arquivo() IS DISTINCT FROM v_sem_arquivo THEN
+    RAISE EXCEPTION 'FALHOU: nota com os arquivos guardados ainda conta';
   END IF;
   IF public.brizu_nota_pedir(v_loja, v_mista, v_dona, NULL, NULL) IS DISTINCT FROM 'ja_pedida' THEN
     RAISE EXCEPTION 'FALHOU: nota emitida aceitou outra';

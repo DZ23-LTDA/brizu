@@ -19959,6 +19959,7 @@ export type Database = {
         }
         Returns: Json
       }
+      brizu_notas_sem_arquivo: { Args: never; Returns: number }
       brizu_notas_presas: { Args: Record<PropertyKey, never>; Returns: Json }
       brizu_notas_reservar: {
         Args: { _limite: number }

@@ -207,6 +207,8 @@ export type VoltaDasNotas = {
   falhas: number;
   presas: number;
   cancelamentosSemDefinicao: number;
+  /** notas cujo XML ou PDF não veio depois de várias tentativas */
+  semArquivo: number;
 };
 
 export async function rodarNotasFiscais(): Promise<VoltaDasNotas> {
@@ -222,9 +224,20 @@ export async function rodarNotasFiscais(): Promise<VoltaDasNotas> {
     "brizu_cancelamento_avisado",
     "cancelamento",
   );
+  const { data: semArquivo, error } = origem
+    ? await supabaseAdmin.rpc("brizu_notas_sem_arquivo")
+    : { data: 0, error: null };
+  if (error) logger.error("[nota-fiscal] notas sem arquivo não contadas", { codigo: error.code });
   return {
     feitas: envio.feitas,
-    falhas: envio.falhas + cancelamentos + arquivos + presas.falhas + semDefinicao.falhas,
+    falhas:
+      envio.falhas +
+      cancelamentos +
+      arquivos +
+      presas.falhas +
+      semDefinicao.falhas +
+      (error ? 1 : 0),
+    semArquivo: semArquivo ?? 0,
     presas: presas.quantas,
     cancelamentosSemDefinicao: semDefinicao.quantas,
   };

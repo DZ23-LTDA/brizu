@@ -7,11 +7,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
+import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
 export const Route = createFileRoute("/api/public/hooks/reconferir-dominios")({
   server: {
     handlers: {
-      POST: async ({ request }) => {
+      POST: vigiada("brizu-reconferir-dominios", async ({ request }) => {
         if (
           conferirSegredoDoPedido(request, "x-cron-secret", lerAmbiente("CRON_SECRET")) !== "ok"
         ) {
@@ -21,7 +22,7 @@ export const Route = createFileRoute("/api/public/hooks/reconferir-dominios")({
         const r = await reconferirDominios();
         const ok = r.falhas === 0;
         return Response.json({ ok, ...r }, { status: ok ? 200 : 503 });
-      },
+      }),
     },
   },
 });
