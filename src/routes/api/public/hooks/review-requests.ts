@@ -39,6 +39,12 @@ type Atendimento = {
   clients: { name: string | null; phone: string | null } | null;
 };
 
+const ROTINA = {
+  nome: "brizu-pedidos-de-avaliacao",
+  falhou: (c: Record<string, unknown>) => Number(c.falhas) > 0 && !c.sent,
+  falhas: (c: Record<string, unknown>) => Number(c.falhas),
+};
+
 type Contagem = {
   sent: number;
   skipped: number;
@@ -46,6 +52,8 @@ type Contagem = {
   replayed: number;
   /** atendimentos que ficaram para a próxima execução (orçamento de tempo esgotado) */
   adiados: number;
+  /** nada saiu por falha nossa (portão fora, provedor sem configuração) */
+  falhas: number;
 };
 
 const esperar = (ms: number) => new Promise<void>((resolver) => setTimeout(resolver, ms));
@@ -202,7 +210,8 @@ async function pedirAvaliacao(
             : "portao_indisponivel",
     });
     // número a confirmar também: o pedido parado não segura a fila
-    if (portao !== "indisponivel") await marcarTratado(a, contagem);
+    if (portao === "indisponivel") contagem.falhas++;
+    else await marcarTratado(a, contagem);
     return "nao_enviou";
   }
 
@@ -268,7 +277,8 @@ async function pedirAvaliacao(
       contagem.sent++;
       return "enviou";
     }
-    if (result === "skipped") {
+    if (result === "skipped" || result === "nao_saiu") {
+      if (result === "nao_saiu") contagem.falhas++;
       // nada saiu (instância sem conexão, portão): a reserva volta e o pedido segue na fila
       contagem.skipped++;
       await devolverReserva();
@@ -377,7 +387,7 @@ async function descartarVencidos(agora: number): Promise<{ total: number; falhou
 export const Route = createFileRoute("/api/public/hooks/review-requests")({
   server: {
     handlers: {
-      POST: vigiada("brizu-pedidos-de-avaliacao", async ({ request }) => {
+      POST: vigiada(ROTINA, async ({ request }) => {
         if (
           conferirSegredoDoPedido(request, "x-cron-secret", lerAmbiente("CRON_SECRET")) !== "ok"
         ) {
@@ -417,6 +427,7 @@ export const Route = createFileRoute("/api/public/hooks/review-requests")({
           recoveryRequired: 0,
           replayed: 0,
           adiados: 0,
+          falhas: 0,
         };
         const filas = [...leitura.porLoja.values()];
         const considered = filas.reduce((soma, fila) => soma + fila.length, 0);
@@ -444,6 +455,7 @@ export const Route = createFileRoute("/api/public/hooks/review-requests")({
             replayed: contagem.replayed,
             recoveryRequired: contagem.recoveryRequired,
             adiados: contagem.adiados,
+            falhas: contagem.falhas,
             lojasForaDoHorario: leitura.lojasForaDoHorario,
             leituraNoTeto: leitura.noTeto,
             descartados: descarte.total,

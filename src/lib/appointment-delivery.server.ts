@@ -9,7 +9,14 @@ type AppointmentDeliveryKind =
   | "reminder_24h"
   | "reminder_2h"
   | "custom_reminder";
-export type ResultadoDaEntrega = "sent" | "skipped" | "replayed" | "recovery_required";
+/**
+ * "skipped": não era para sair (escolha da pessoa, loja sem WhatsApp). "nao_saiu": nada saiu por falha NOSSA
+ * (portão do envio fora, provedor sem configuração); a reserva volta, mas quem chama conta como falha.
+ */
+export type ResultadoDaEntrega = "sent" | "skipped" | "replayed" | "recovery_required" | "nao_saiu";
+const falhasNossas = new Set(["provider_not_configured", "portao_indisponivel"]);
+const semEnvio = (motivo: string | undefined) =>
+  falhasNossas.has(motivo ?? "") ? ("nao_saiu" as const) : ("skipped" as const);
 type AppointmentDeliveryResult = ResultadoDaEntrega;
 const scope = "barber_appointment_delivery_v1";
 const noDispatchReasons = new Set([
@@ -48,7 +55,7 @@ export async function entregarPorCanal(input: {
   appointmentId: string;
   kind: "reminder_24h" | "reminder_2h";
   canal: "push" | "email";
-  enviar: () => Promise<"entregue" | "nada_saiu" | "incerto">;
+  enviar: () => Promise<"entregue" | "nada_saiu" | "falhou" | "incerto">;
 }): Promise<ResultadoDaEntrega> {
   const key = chaveDaEntrega(input.shopId, input.appointmentId, input.kind, input.canal);
   const claim = await supabaseAdmin.from("idempotency_keys").insert({
@@ -73,13 +80,13 @@ export async function entregarPorCanal(input: {
       : "recovery_required";
   }
 
-  let desfecho: "entregue" | "nada_saiu" | "incerto";
+  let desfecho: "entregue" | "nada_saiu" | "falhou" | "incerto";
   try {
     desfecho = await input.enviar();
   } catch {
     desfecho = "incerto";
   }
-  if (desfecho === "nada_saiu") {
+  if (desfecho === "nada_saiu" || desfecho === "falhou") {
     const released = await supabaseAdmin
       .from("idempotency_keys")
       .delete()
@@ -88,7 +95,7 @@ export async function entregarPorCanal(input: {
       .select("key")
       .maybeSingle();
     if (released.error || !released.data) throw new Error("appointment_delivery_release_failed");
-    return "skipped";
+    return desfecho === "falhou" ? "nao_saiu" : "skipped";
   }
   const sent = desfecho === "entregue";
   const result = await supabaseAdmin
@@ -294,7 +301,7 @@ export async function deliverAppointmentMessage(input: {
         .select("key")
         .maybeSingle();
       if (released.error || !released.data) throw new Error("appointment_delivery_release_failed");
-      return "skipped";
+      return semEnvio(delivery.skipped);
     }
     await record("delivery_uncertain", 409);
     return "recovery_required";
@@ -490,7 +497,7 @@ export async function deliverSeriesConfirmation(input: {
         .select("key")
         .maybeSingle();
       if (released.error || !released.data) throw new Error("series_delivery_release_failed");
-      return { result: "skipped", cobertos: ids };
+      return { result: semEnvio(delivery.skipped), cobertos: ids };
     }
     await record("delivery_uncertain", 409);
     return { result: "recovery_required", cobertos: ids };

@@ -288,7 +288,21 @@ describe("incerteza, mudança no meio e repetição", () => {
     expect(reservas()).toHaveLength(0);
     montar([aviso({}, { usuario_id: null })]);
     estado.email.mockResolvedValue({ ok: false, semEnvio: true });
-    await expect(entregar(null)).resolves.toBe("skipped");
+    await expect(entregar(null)).resolves.toBe("nao_saiu");
+    expect(reservas()).toHaveLength(0);
+  });
+
+  it("falha nossa (e-mail sem configuração, chave recusada, aparelhos não lidos) não é 'pulado'", async () => {
+    montar([aviso({}, { usuario_id: null })]);
+    estado.email.mockResolvedValue({ ok: false, error: "x", status: 401 });
+    await expect(entregar(null)).resolves.toBe("nao_saiu");
+    montar([aviso({}, { email_destino: null })]);
+    estado.push.mockRejectedValue(new NadaSaiuError("push_subscriptions_read_failed"));
+    await expect(entregar(null)).resolves.toBe("nao_saiu");
+  });
+
+  it("WhatsApp que não saiu por falha nossa ainda tenta o canal seguinte", async () => {
+    await expect(entregar(whatsappQue("nao_saiu"))).resolves.toBe("sent");
   });
 
   it("sem link de saída o e-mail não sai", async () => {

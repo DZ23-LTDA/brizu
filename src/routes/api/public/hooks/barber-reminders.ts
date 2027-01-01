@@ -44,13 +44,19 @@ const LOTE_DA_TROCA = 100;
 /** Quem está na lista não depende da janela: só do começo, que é agora. */
 const SEM_FIM = "9999-12-31T00:00:00.000Z";
 
+const ROTINA = {
+  nome: "brizu-lembretes",
+  falhou: (c: Record<string, unknown>) => Number(c.falhas) > 0 && !c.enviados,
+  falhas: (c: Record<string, unknown>) => Number(c.falhas),
+};
+
 // Cron: roda a cada 15 min e envia lembretes 24h/2h antes + confirmação.
 // Usa Evolution API por shop (whatsapp_instance_name + status='connected').
 // /api/public/* já bypassa auth na borda; rate-limit por IP previne abuso.
 export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
   server: {
     handlers: {
-      POST: vigiada("brizu-lembretes", async ({ request }) => {
+      POST: vigiada(ROTINA, async ({ request }) => {
         if (
           conferirSegredoDoPedido(request, "x-cron-secret", lerAmbiente("CRON_SECRET")) !== "ok"
         ) {
@@ -69,6 +75,8 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
         // começa depois dele; o que sobrar fica para a próxima execução.
         let ate = now;
         let pendentes = false;
+        // o que não saiu por falha nossa: terminar com algumas é falha parcial; sem nada enviado, não terminou bem
+        let falhas = 0;
         const win = (offsetH: number) => ({
           start: new Date(now + (offsetH - 0.5) * 3600 * 1000).toISOString(),
           end: new Date(now + (offsetH + 0.5) * 3600 * 1000).toISOString(),
@@ -303,6 +311,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
               if (result === "sent") sent++;
               else if (result === "skipped") skipped++;
               else if (result === "replayed") replayed++;
+              else if (result === "nao_saiu") falhas++;
               else recoveryRequired++;
             },
             { ate },
@@ -390,6 +399,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                 if (result === "sent") sent++;
                 else if (result === "skipped") skipped++;
                 else if (result === "replayed") replayed++;
+                else if (result === "nao_saiu") falhas++;
                 else recoveryRequired++;
                 return;
               }
@@ -429,6 +439,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
               if (result === "sent") sent++;
               else if (result === "skipped") skipped++;
               else if (result === "replayed") replayed++;
+              else if (result === "nao_saiu") falhas++;
               else recoveryRequired++;
             },
             { ate, ordem: { coluna: "created_at", ascendente: false } },
@@ -522,6 +533,7 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
                 if (result === "sent") sent++;
                 else if (result === "skipped") skipped++;
                 else if (result === "replayed") replayed++;
+                else if (result === "nao_saiu") falhas++;
                 else recoveryRequired++;
               },
               { ate },
@@ -662,6 +674,8 @@ export const Route = createFileRoute("/api/public/hooks/barber-reminders")({
               r2,
               daTroca,
               configured,
+              falhas,
+              enviados: rConf.sent + r24.sent + r2.sent + daTroca.sent + configured.sent,
               // sobrou trabalho para a próxima execução (não é falha de entrega)
               pendentes,
             }),

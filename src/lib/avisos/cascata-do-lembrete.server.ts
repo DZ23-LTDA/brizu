@@ -104,7 +104,8 @@ export type EntradaDoLembrete = {
 };
 
 /** "entregue ou incerto": o canal anterior já pode ter levado o aviso; não cai para o próximo. */
-const jaPodeTerChegado = (r: ResultadoDaEntrega | null) => r !== null && r !== "skipped";
+const jaPodeTerChegado = (r: ResultadoDaEntrega | null) =>
+  r !== null && r !== "skipped" && r !== "nao_saiu";
 
 export const vaiPorEste = (modo: ModoDoCanal, anteriorChegou: boolean) =>
   modo !== "nunca" && (modo === "sempre" || !anteriorChegou);
@@ -130,7 +131,7 @@ async function enviarPush(e: EntradaDoLembrete, usuarioId: string): Promise<Resu
         });
         return r.configured && r.sent > 0 ? "entregue" : "nada_saiu";
       } catch (erro) {
-        const desfecho = erro instanceof NadaSaiuError ? "nada_saiu" : "incerto";
+        const desfecho = erro instanceof NadaSaiuError ? "falhou" : "incerto";
         logger.warn("[lembrete] erro no aviso no aparelho", {
           desfecho,
           erro: erro instanceof Error ? erro.message : "erro",
@@ -152,7 +153,8 @@ async function enviarEmail(e: EntradaDoLembrete, aviso: Aviso): Promise<Resultad
         _appointment_id: e.appointmentId,
       });
       // sem link de saída o e-mail não sai (todo lembrete tem de ter como parar)
-      if (link.error || !link.data) return "nada_saiu";
+      if (link.error) return "falhou";
+      if (!link.data) return "nada_saiu";
       const r = await enviarEmailDeLembrete({
         tipo: e.kind,
         ...e.dados,
@@ -165,7 +167,9 @@ async function enviarEmail(e: EntradaDoLembrete, aviso: Aviso): Promise<Resultad
         appointmentId: e.appointmentId,
       });
       if (r.ok) return "entregue";
-      const recusado = r.semEnvio || (r.status !== undefined && r.status >= 400 && r.status < 500);
+      // sem configuração ou com a chave recusada a falha é nossa; outra recusa 4xx é daquele destinatário
+      if (r.semEnvio || r.status === 401 || r.status === 403) return "falhou";
+      const recusado = r.status !== undefined && r.status >= 400 && r.status < 500;
       return recusado ? "nada_saiu" : "incerto";
     },
   });
@@ -217,5 +221,6 @@ async function naVez(e: EntradaDoLembrete): Promise<ResultadoDaEntrega> {
   if (entregou) await marcarLembreteEnviado(e.shopId, e.appointmentId, e.kind);
   if (resultados.includes("sent")) return "sent";
   if (resultados.includes("recovery_required")) return "recovery_required";
-  return entregou ? "replayed" : "skipped";
+  if (entregou) return "replayed";
+  return resultados.includes("nao_saiu") ? "nao_saiu" : "skipped";
 }

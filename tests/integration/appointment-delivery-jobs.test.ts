@@ -278,6 +278,28 @@ describe("appointment messaging jobs delivery acknowledgement", () => {
     await routes.review(request());
     expect(state.send).toHaveBeenCalledOnce();
   });
+  it.each(["provider_not_configured", "portao_indisponivel"])(
+    "falha nossa no envio (%s) é contada nas duas rotinas, sem ficar reservada",
+    async (motivo) => {
+      state.send.mockResolvedValue({ sent: false, skipped: motivo });
+      expect(await (await routes.review(request())).json()).toMatchObject({ falhas: 1 });
+      montar([appointment("reminder")]);
+      const resposta = await routes.reminder(request());
+      expect(resposta.status).toBe(200);
+      expect((await resposta.json()).falhas).toBeGreaterThan(0);
+      expect(reservas()).toHaveLength(0);
+    },
+  );
+  it("pedido de avaliação com o portão fora do ar conta como falha", async () => {
+    state.portao.mockResolvedValue("indisponivel");
+    expect(await (await routes.review(request())).json()).toMatchObject({ falhas: 1 });
+  });
+  it("loja sem WhatsApp ou pessoa que saiu não são falha", async () => {
+    state.send.mockResolvedValue({ sent: false, skipped: "not_connected" });
+    expect(await (await routes.review(request())).json()).toMatchObject({ falhas: 0 });
+    montar([appointment("reminder")]);
+    expect(await (await routes.reminder(request())).json()).toMatchObject({ falhas: 0 });
+  });
   it("o portão recusa na hora de enviar: libera a reserva, não marca e não conta como falha", async () => {
     state.send.mockResolvedValue({ sent: false, skipped: "envio_bloqueado" });
     await routes.review(request());
