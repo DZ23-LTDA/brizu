@@ -20792,15 +20792,21 @@ export type Database = {
       }
       brizu_rotina_ok: { Args: { _nome: string }; Returns: boolean }
       brizu_rotinas_devolver_email: {
-        Args: { _nomes: string[] }
+        Args: { _avisos: string[] }
+        Returns: undefined
+      }
+      brizu_rotinas_email_enviado: {
+        Args: { _avisos: string[] }
         Returns: undefined
       }
       brizu_rotinas_reservar_email: {
         Args: Record<PropertyKey, never>
         Returns: {
+          aviso_id: string
           nome: string
           perde: string
           terminou_em: string | null
+          titulo: string
         }[]
       }
       brizu_rotinas_situacao: {
@@ -20811,6 +20817,7 @@ export type Database = {
           perde: string
           prazo_minutos: number
           terminou_em: string | null
+          titulo: string
         }[]
       }
       brizu_saida_do_segundo_fator: {

@@ -1205,8 +1205,10 @@ REVOKE EXECUTE ON ROUTINE public.brizu_revogar_override(uuid,text,uuid,text[],te
 GRANT EXECUTE ON ROUTINE public.brizu_revogar_override(uuid,text,uuid,text[],text,text,text,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_rotina_ok(text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_rotina_ok(text) TO service_role;
-REVOKE EXECUTE ON ROUTINE public.brizu_rotinas_devolver_email(text[]) FROM PUBLIC, anon, authenticated, service_role;
-GRANT EXECUTE ON ROUTINE public.brizu_rotinas_devolver_email(text[]) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_rotinas_devolver_email(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_rotinas_devolver_email(uuid[]) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_rotinas_email_enviado(uuid[]) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_rotinas_email_enviado(uuid[]) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_rotinas_reservar_email() FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_rotinas_reservar_email() TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_rotinas_situacao() FROM PUBLIC, anon, authenticated, service_role;

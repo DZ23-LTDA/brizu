@@ -3,7 +3,7 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { logger } from "@/lib/infra/logger";
 import { resumoDoErro } from "@/lib/infra/resumo-do-erro";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
-import { vigiada } from "@/lib/infra/rotina-vigiada.server";
+import { nadaSaiu, vigiada } from "@/lib/infra/rotina-vigiada.server";
 
 /**
  * Varredura da cobrança do cliente final (B11.3), chamada a cada minuto pelo
@@ -13,7 +13,7 @@ import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 const ROTINA = {
   nome: "brizu-varredura-cobranca-cliente",
   falhou: (c: Record<string, unknown>) =>
-    c.comprovantes === null || c.comunicados === null || c.retornos === null,
+    nadaSaiu(c.comprovantes) || nadaSaiu(c.comunicados) || nadaSaiu(c.retornos),
 };
 
 export const Route = createFileRoute("/api/public/hooks/cobranca-cliente-varredura")({

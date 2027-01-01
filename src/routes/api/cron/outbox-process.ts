@@ -11,12 +11,15 @@ import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { createFileRoute } from "@tanstack/react-router";
 import { logger } from "@/lib/infra/logger";
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
-import { vigiada } from "@/lib/infra/rotina-vigiada.server";
+import { nadaSaiu, vigiada } from "@/lib/infra/rotina-vigiada.server";
 
 // ok: true não basta aqui: falha por dentro não conta como terminou bem
 const ROTINA = {
   nome: "barber-outbox-process",
-  falhou: (c: Record<string, unknown>) => c.avisos === null || c.resgates === null,
+  falhou: (c: Record<string, unknown>) => {
+    const r = c.resgates as { mensagens?: number; links?: number; falhas?: number } | null;
+    return nadaSaiu(c.avisos) || r == null || (Number(r.falhas) > 0 && !r.mensagens && !r.links);
+  },
 };
 
 export const Route = createFileRoute("/api/cron/outbox-process")({

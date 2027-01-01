@@ -279,6 +279,20 @@ export const platformNotificationFeed = createServerFn({ method: "GET" })
     };
   });
 
+/** Rotinas automáticas e quando cada uma terminou bem (20261124003660). A leitura também confere os prazos. */
+export const platformRotinas = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertSuperAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.rpc("brizu_rotinas_situacao");
+    if (error) {
+      logger.error("[plataforma] não foi possível ler as rotinas", error);
+      throw new Error("Não foi possível ler as rotinas agora.");
+    }
+    return data;
+  });
+
 export const platformResolveNotification = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .validator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))

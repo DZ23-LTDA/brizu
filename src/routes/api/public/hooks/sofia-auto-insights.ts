@@ -24,7 +24,7 @@ type Loja = {
 // ok: true não basta aqui: falha por dentro não conta como terminou bem
 const ROTINA = {
   nome: "brizu-sofia-insights",
-  falhou: (c: Record<string, unknown>) => Number(c.falhas) > 0,
+  falhou: (c: Record<string, unknown>) => Number(c.falhas) > 0 && !c.totalCreated,
 };
 
 export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
@@ -75,6 +75,7 @@ export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
               .eq("shop_id", shop.id)
               .eq("segment", segmento);
             if (error) logger.error("[sofia-auto-insights] falha ao contar segmento", error);
+            if (error) falhas += 1;
             return error ? null : (count ?? 0);
           };
           const [dormentes, emRisco] = await Promise.all([
@@ -92,7 +93,6 @@ export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
             .gte("starts_at", now.toISOString())
             .lte("starts_at", next30)
             .in("status", [...EM_ABERTO]);
-
           const suggestions: Array<{
             kind: "campaign_dormant" | "campaign_at_risk" | "campaign_low_occupancy";
             title: string;
@@ -114,6 +114,7 @@ export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
             });
           }
           if (erroFuturos) {
+            falhas += 1;
             // leitura que falhou não é agenda vazia
             logger.error("[sofia-auto-insights] falha ao contar a agenda", erroFuturos);
           } else if (!futuros) {
@@ -130,7 +131,7 @@ export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
             "00:00",
             shop.timezone,
           ).toISOString();
-          const { data: existing } = await supabaseAdmin
+          const { data: existing, error: existingErr } = await supabaseAdmin
             .from("sofia_actions")
             .select("kind, created_at")
             .eq("shop_id", shop.id)
@@ -139,6 +140,10 @@ export const Route = createFileRoute("/api/public/hooks/sofia-auto-insights")({
               suggestions.map((s) => s.kind),
             )
             .gte("created_at", inicioDoDia);
+          if (existingErr) {
+            falhas += 1;
+            continue;
+          }
 
           const existingKinds = new Set((existing ?? []).map((r) => (r as { kind: string }).kind));
 

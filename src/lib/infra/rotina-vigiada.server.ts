@@ -17,6 +17,13 @@ async function terminouBem(resposta: Response, rotina: Rotina): Promise<boolean>
   return typeof rotina === "string" || !rotina.falhou(corpo);
 }
 
+/** Havia trabalho e nada saiu (ou o resumo nem veio): a fila está parada. Um item ruim no meio dos que saíram não é. */
+export function nadaSaiu(resumo: unknown): boolean {
+  if (resumo == null) return true;
+  const { enviados, depois } = resumo as { enviados?: number; depois?: number };
+  return Number(depois) > 0 && !enviados;
+}
+
 type Contexto = { request: Request };
 
 export function vigiada(rotina: Rotina, rota: (contexto: Contexto) => Promise<Response>) {

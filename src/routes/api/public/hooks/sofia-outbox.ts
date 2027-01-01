@@ -9,10 +9,16 @@ import {
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
+/** 200 mesmo com item que volta à fila ou morre: pegou trabalho e nada saiu é fila parada. */
+const ROTINA = {
+  nome: "brizu-fila-da-sofia",
+  falhou: (c: Record<string, unknown>) => Number(c.claimed) > 0 && !c.succeeded,
+};
+
 export const Route = createFileRoute("/api/public/hooks/sofia-outbox")({
   server: {
     handlers: {
-      POST: vigiada("brizu-fila-da-sofia", async ({ request }) => {
+      POST: vigiada(ROTINA, async ({ request }) => {
         if (
           conferirSegredoDoPedido(request, "x-cron-secret", lerAmbiente("CRON_SECRET"), {
             aparar: true,

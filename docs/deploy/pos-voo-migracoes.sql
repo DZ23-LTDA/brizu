@@ -4335,10 +4335,11 @@ select case when cardinality(sem_linha) = 0 and cardinality(sem_agenda) = 0 and 
                   where not r.pela_rota and not exists (select 1 from cron.job j where j.jobname = r.nome and j.active)
                   order by 1) as sem_agenda,
            (select count(*) from cron.job j where j.jobname in ('brizu-vigia-das-rotinas', 'brizu-vigia-aviso') and j.active) as vigia,
-           coalesce((select bool_or(has_function_privilege(p.papel, to_regprocedure(f.nome), 'EXECUTE'))
+           coalesce((select bool_or(coalesce(has_function_privilege(p.papel, to_regprocedure(f.nome), 'EXECUTE'), true))
                        from unnest(array['anon', 'authenticated']) as p(papel)
                       cross join unnest(array['public.brizu_rotina_ok(text)', 'public.brizu_rotinas_situacao()',
-                                              'public.brizu_rotinas_reservar_email()', 'public.brizu_rotinas_devolver_email(text[])',
+                                              'public.brizu_rotinas_reservar_email()', 'public.brizu_rotinas_devolver_email(uuid[])',
+                                              'public.brizu_rotinas_email_enviado(uuid[])',
                                               'public.brizu_agendar_vigia_aviso()']) as f(nome)), true) as portas
   ) passo660;
 

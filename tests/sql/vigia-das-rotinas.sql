@@ -25,6 +25,7 @@ DO $$
 DECLARE
   v_nomes text;
   v_job bigint;
+  v_episodio uuid;
 BEGIN
   PERFORM pg_temp.confere(private.brizu_vigiar_rotinas() = 0, 'tudo em dia não avisa');
 
@@ -33,6 +34,11 @@ BEGIN
   PERFORM pg_temp.confere(private.brizu_vigiar_rotinas() = 1, 'rotina parada avisa');
   PERFORM pg_temp.confere(private.brizu_vigiar_rotinas() = 0, 'a conferência seguinte não repete');
   PERFORM pg_temp.confere(pg_temp.avisos('brizu-lembretes', true) = 1, 'um aviso aberto');
+  PERFORM pg_temp.confere(EXISTS (SELECT 1 FROM public.platform_notifications
+                                   WHERE kind = 'rotina.parada' AND title = 'Rotina atrasada: Lembretes e confirmações'),
+                          'o aviso diz o nome em português');
+  PERFORM pg_temp.confere((SELECT titulo = 'Lembretes e confirmações' FROM public.brizu_rotinas_situacao()
+                            WHERE nome = 'brizu-lembretes'), 'a lista traz o nome em português');
 
   -- resolver à mão enquanto continua parada não gera outro
   UPDATE public.platform_notifications SET resolved_at = now() WHERE kind = 'rotina.parada';
@@ -40,15 +46,22 @@ BEGIN
   UPDATE public.platform_notifications SET resolved_at = NULL WHERE kind = 'rotina.parada';
 
   -- e-mail: reservado uma vez; o que não saiu volta à fila
-  SELECT string_agg(nome, ',') INTO v_nomes FROM public.brizu_rotinas_reservar_email();
+  SELECT string_agg(nome, ','), (array_agg(aviso_id))[1] INTO v_nomes, v_episodio FROM public.brizu_rotinas_reservar_email();
   PERFORM pg_temp.confere(v_nomes = 'brizu-lembretes', 'e-mail reservado para a parada: ' || coalesce(v_nomes, 'nenhuma'));
   PERFORM pg_temp.confere(NOT EXISTS (SELECT 1 FROM public.brizu_rotinas_reservar_email()), 'não reserva duas vezes');
-  PERFORM public.brizu_rotinas_devolver_email(ARRAY['brizu-lembretes']);
+  PERFORM public.brizu_rotinas_devolver_email(ARRAY[v_episodio]);
   PERFORM pg_temp.confere(EXISTS (SELECT 1 FROM public.brizu_rotinas_reservar_email()), 'devolvido volta à fila');
+  -- o processo caiu depois de reservar: a reserva vence
+  UPDATE private.brizu_rotinas SET email_em = now() - interval '20 minutes' WHERE nome = 'brizu-lembretes';
+  PERFORM pg_temp.confere(EXISTS (SELECT 1 FROM public.brizu_rotinas_reservar_email()), 'reserva vencida volta à fila');
+  PERFORM public.brizu_rotinas_email_enviado(ARRAY[v_episodio]);
+  UPDATE private.brizu_rotinas SET email_em = now() - interval '20 minutes' WHERE nome = 'brizu-lembretes';
+  PERFORM pg_temp.confere(NOT EXISTS (SELECT 1 FROM public.brizu_rotinas_reservar_email()), 'enviado não volta');
 
-  -- a rotina volta: o aviso fecha sozinho
+  -- a rotina volta: sem e-mail de atraso para quem já voltou, e o aviso fecha sozinho
+  UPDATE private.brizu_rotinas SET email_em = NULL, email_enviado_em = NULL WHERE nome = 'brizu-lembretes';
   PERFORM pg_temp.confere(public.brizu_rotina_ok('brizu-lembretes'), 'a rota registra o fim');
-  PERFORM public.brizu_rotinas_reservar_email();
+  PERFORM pg_temp.confere(NOT EXISTS (SELECT 1 FROM public.brizu_rotinas_reservar_email()), 'voltou antes do e-mail: não reserva');
   PERFORM private.brizu_vigiar_rotinas();
   PERFORM pg_temp.confere(pg_temp.avisos('brizu-lembretes', true) = 0, 'voltou: aviso fechado');
   PERFORM pg_temp.confere(pg_temp.avisos('brizu-lembretes', false) = 1, 'o aviso fica no histórico');
@@ -56,6 +69,10 @@ BEGIN
   -- parou de novo: aviso novo
   UPDATE private.brizu_rotinas SET terminou_em = now() - interval '2 hours' WHERE nome = 'brizu-lembretes';
   PERFORM pg_temp.confere(private.brizu_vigiar_rotinas() = 1, 'parada de novo avisa de novo');
+  -- a confirmação do envio ANTERIOR chega só agora, com o atraso novo já aberto: não vale para ele
+  PERFORM public.brizu_rotinas_email_enviado(ARRAY[v_episodio]);
+  PERFORM pg_temp.confere(EXISTS (SELECT 1 FROM public.brizu_rotinas_reservar_email() WHERE nome = 'brizu-lembretes'),
+                          'a parada nova tem e-mail');
 
   -- nunca terminou desde o registro
   UPDATE private.brizu_rotinas SET terminou_em = NULL, registrada_em = now() - interval '2 hours' WHERE nome = 'barber-outbox-process';
@@ -66,6 +83,8 @@ BEGIN
   -- rotina só SQL: o fim vem do histórico do pg_cron
   SELECT jobid INTO v_job FROM cron.job WHERE jobname = 'brizu-suporte-vencido';
   PERFORM pg_temp.confere(v_job IS NOT NULL, 'a rotina brizu-suporte-vencido está agendada no ensaio');
+  -- sem o histórico de execuções reais, que desfaria o atraso simulado
+  DELETE FROM cron.job_run_details WHERE jobid = v_job;
   UPDATE private.brizu_rotinas SET terminou_em = now() - interval '2 hours' WHERE nome = 'brizu-suporte-vencido';
   PERFORM private.brizu_vigiar_rotinas();
   PERFORM pg_temp.confere(pg_temp.avisos('brizu-suporte-vencido', true) = 1, 'rotina SQL parada avisa');
@@ -97,8 +116,8 @@ BEGIN
   PERFORM pg_temp.confere(NOT has_function_privilege(p, f, 'EXECUTE'), p || ' não executa ' || f)
     FROM unnest(ARRAY['anon', 'authenticated']) AS p,
          unnest(ARRAY['public.brizu_rotina_ok(text)', 'public.brizu_rotinas_situacao()',
-                      'public.brizu_rotinas_reservar_email()', 'public.brizu_rotinas_devolver_email(text[])',
-                      'public.brizu_agendar_vigia_aviso()']) AS f;
+                      'public.brizu_rotinas_reservar_email()', 'public.brizu_rotinas_devolver_email(uuid[])',
+                      'public.brizu_rotinas_email_enviado(uuid[])', 'public.brizu_agendar_vigia_aviso()']) AS f;
   PERFORM pg_temp.confere(NOT has_function_privilege('service_role', 'private.brizu_vigiar_rotinas()', 'EXECUTE')
                           AND NOT has_table_privilege('service_role', 'private.brizu_rotinas', 'SELECT'),
                           'o servidor só entra pelas funções públicas');

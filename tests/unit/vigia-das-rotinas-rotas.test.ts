@@ -61,6 +61,7 @@ beforeEach(() => {
 describe("rotas vigiadas", () => {
   it.each([
     [{ enviado: 2, recusado: 0, falhou: 0, sem_envio: 0 }, true],
+    [{ enviado: 2, recusado: 0, falhou: 1, sem_envio: 0 }, true],
     [{ enviado: 0, recusado: 0, falhou: 1, sem_envio: 0 }, false],
     [{ enviado: 0, recusado: 0, falhou: 0, sem_envio: 1 }, false],
   ])("avisos de exclusão %o registra o fim: %s", async (resumo, registra) => {

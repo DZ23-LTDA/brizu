@@ -6542,10 +6542,16 @@ PDF" em A4, 80 mm e 58 mm. O da equipe leva só o primeiro nome do cliente; a re
   aparecer como atrasadas depois do prazo de cada uma (10 minutos a 8 dias): suba o app na mesma janela.
 - **Depois:** o passo 660 do pós-voo e a trava `deploy-rotinas-agendadas.sql` têm de dar "ok".
 - **Limite conhecido:** se o `pg_cron` inteiro parar, ninguém é avisado sozinho; as atrasadas aparecem quando a plataforma
-  abre a lista das rotinas. Um monitor de fora continua necessário para esse caso.
+  abre a lista das rotinas, que mostra no alto quando foi a última conferência automática. O servidor inteiro fora do ar
+  também não é visto por dentro: na fase de servidor, ligar um monitor de fora (chamada periódica ao `/api/public/health`).
+- **O que conta como falha:** a rota responde erro ou `ok: false`, tem um contador só de falha acima de zero, ou pegou
+  trabalho e nada saiu. Um item que falha no meio dos que saíram não atrasa a rotina. Exceções: no blog, qualquer marca
+  que falhe; e as rotas que já respondiam `ok: false` com falha parcial continuam assim.
+- **E-mail da vigia:** endereço recusado de vez pelo provedor não é tentado de novo naquele atraso (fica no log
+  `[vigia] e-mail não saiu`), desde que outra pessoa da super administração tenha recebido.
 - **Rotina nova:** precisa de linha em `private.brizu_rotinas` e, se chama o app, de `vigiada()` na rota.
 - **ACL do corte:** regerada; entram `brizu_rotina_ok`, `brizu_rotinas_situacao`, `brizu_rotinas_reservar_email`,
-  `brizu_rotinas_devolver_email` e `brizu_agendar_vigia_aviso`.
+  `brizu_rotinas_email_enviado`, `brizu_rotinas_devolver_email` e `brizu_agendar_vigia_aviso`.
 - **Voltar atrás:** o app primeiro, depois `docs/deploy/rollback/20261124003660-desfaz-vigia-das-rotinas.sql`.
 
 ### 1.700 Horário próprio de cada profissional (migração 003700, R62 B1)

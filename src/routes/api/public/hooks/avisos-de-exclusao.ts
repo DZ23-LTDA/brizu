@@ -11,10 +11,10 @@ import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-l
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
-/** A rota responde 200 mesmo com envio perdido (a fila tenta de novo): para a vigia, isso não é terminar bem. */
+/** A rota responde 200 mesmo com envio perdido (a fila tenta de novo): se nada saiu, não é terminar bem. */
 const ROTINA = {
   nome: "brizu-avisos-de-exclusao",
-  falhou: (c: Record<string, unknown>) => Number(c.falhou) > 0 || Number(c.sem_envio) > 0,
+  falhou: (c: Record<string, unknown>) => !(c.falhou === 0 && c.sem_envio === 0) && !c.enviado,
 };
 
 export const Route = createFileRoute("/api/public/hooks/avisos-de-exclusao")({

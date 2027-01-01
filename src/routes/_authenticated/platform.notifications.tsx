@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useServerFn } from "@tanstack/react-start";
+import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,6 +16,7 @@ import {
 } from "@/lib/plataforma/platform-centers.functions";
 import { rotulo, SITUACAO_DO_PLANO } from "@/lib/comum/rotulos";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
+import { RotinasDaPlataforma } from "@/components/platform/rotinas-da-plataforma";
 
 export const Route = createFileRoute("/_authenticated/platform/notifications")({
   component: NotificationsPage,
@@ -25,7 +27,7 @@ function NotificationsPage() {
   const feedFn = useServerFn(platformNotificationFeed);
   const resolveFn = useServerFn(platformResolveNotification);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, refetch } = useQuery({
     queryKey: ["platform-notifications"],
     queryFn: () => feedFn(),
     refetchInterval: 30000,
@@ -77,7 +79,26 @@ function NotificationsPage() {
   });
 
   if (isLoading) return <Card className="p-6 text-sm text-muted-foreground">Carregando…</Card>;
-  if (!data) return null;
+  // sem o feed, a aba Rotinas continua: ela lê outra fonte
+  if (!data) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-2xl font-bold">Notificações da Plataforma</h1>
+        <AvisoDeErro
+          mensagem="Não foi possível ler as notificações."
+          onTentar={() => void refetch()}
+        />
+        <Tabs defaultValue="rotinas">
+          <TabsList>
+            <TabsTrigger value="rotinas">Rotinas</TabsTrigger>
+          </TabsList>
+          <TabsContent value="rotinas">
+            <RotinasDaPlataforma />
+          </TabsContent>
+        </Tabs>
+      </div>
+    );
+  }
 
   const totals = {
     stored: data.stored.length,
@@ -127,13 +148,20 @@ function NotificationsPage() {
         </Card>
       </div>
 
-      <Tabs defaultValue="stored">
-        <TabsList>
+      {/* o e-mail da vigia aponta para #rotinas */}
+      <Tabs defaultValue={window.location.hash === "#rotinas" ? "rotinas" : "stored"}>
+        {/* cinco abas não cabem em 390 px: quebram linha */}
+        <TabsList className="h-auto flex-wrap justify-start">
           <TabsTrigger value="stored">Inbox</TabsTrigger>
           <TabsTrigger value="wh">Webhooks</TabsTrigger>
           <TabsTrigger value="wa">WhatsApp</TabsTrigger>
           <TabsTrigger value="tr">Trials</TabsTrigger>
+          <TabsTrigger value="rotinas">Rotinas</TabsTrigger>
         </TabsList>
+
+        <TabsContent value="rotinas">
+          <RotinasDaPlataforma />
+        </TabsContent>
 
         <TabsContent value="stored">
           <Card className="p-4 divide-y divide-border">

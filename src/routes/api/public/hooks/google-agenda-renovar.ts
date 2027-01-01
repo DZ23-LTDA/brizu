@@ -14,10 +14,16 @@ import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-l
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
+/** Uma conexão que falha é rotina; todas falhando, sem nenhuma renovada nem relida, não é. */
+const ROTINA = {
+  nome: "brizu-renovar-canais-google",
+  falhou: (c: Record<string, unknown>) => Number(c.falhas) > 0 && !c.renovados && !c.relidos,
+};
+
 export const Route = createFileRoute("/api/public/hooks/google-agenda-renovar")({
   server: {
     handlers: {
-      POST: vigiada("brizu-renovar-canais-google", async ({ request }) => {
+      POST: vigiada(ROTINA, async ({ request }) => {
         // Só o esquema Bearer: o segredo puro (sem "Bearer ") ou outro esquema é recusado.
         const segredo = conferirSegredoDoPedido(
           request,

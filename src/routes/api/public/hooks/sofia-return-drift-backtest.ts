@@ -7,10 +7,15 @@ import { checkRateLimit, getClientIp, tooManyRequests } from "@/lib/infra/rate-l
 import { conferirSegredoDoPedido } from "@/lib/seguranca/assinatura.server";
 import { vigiada } from "@/lib/infra/rotina-vigiada.server";
 
+const ROTINA = {
+  nome: "brizu-sofia-backtest-retorno",
+  falhou: (c: Record<string, unknown>) => Number(c.snapshots_failed) > 0 && !c.snapshots_created,
+};
+
 export const Route = createFileRoute("/api/public/hooks/sofia-return-drift-backtest")({
   server: {
     handlers: {
-      POST: vigiada("brizu-sofia-backtest-retorno", async ({ request }) => {
+      POST: vigiada(ROTINA, async ({ request }) => {
         const ip = getClientIp(request);
         const rl = await checkRateLimit(`sofia-return-drift-backtest:${ip}`, 4, 60);
         if (!rl.allowed) return tooManyRequests(rl.retryAfter);
