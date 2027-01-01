@@ -1007,7 +1007,7 @@ async function avisarConferenciaDoPix(
  * Rede dos avisos do Pix: abre o de conferência que faltar (inclusive de cobrança antiga) e fecha o que já não vale
  * (ativado, devolvido ou conferido), mesmo que o fechamento na hora tenha falhado.
  */
-async function conferirAvisosDoPix(): Promise<void> {
+async function conferirAvisosDoPix(limite: number): Promise<void> {
   // todos, abertos e fechados: fechado à mão não reabre, e o que já tem aviso não é gravado de novo
   const avisos = (
     await todasAsPaginas((de, ate) =>
@@ -1034,13 +1034,16 @@ async function conferirAvisosDoPix(): Promise<void> {
       .order("id")
       .range(de, ate),
   );
+  // o tempo é o da rotina inteira; o que sobrar fica para a próxima, e o que já foi avisado não volta
   for (const c of manuais) {
-    if (!jaAvisadas.has(c.id)) await avisarConferenciaDoPix(c, c.ativacao_resultado as string);
+    if (jaAvisadas.has(c.id)) continue;
+    if (Date.now() > limite) return;
+    await avisarConferenciaDoPix(c, c.ativacao_resultado as string);
   }
 
   const abertos = avisos.filter((a) => a.aberto);
   // em lotes: a lista de ids vai no endereço do pedido
-  for (let i = 0; i < abertos.length; i += 200) {
+  for (let i = 0; i < abertos.length && Date.now() <= limite; i += 200) {
     const lote = abertos.slice(i, i + 200);
     const { data, error } = await supabaseAdmin
       .from("pix_charges")
@@ -1050,7 +1053,7 @@ async function conferirAvisosDoPix(): Promise<void> {
         lote.map((a) => a.cobranca),
       );
     if (error) throw error;
-    const porId = new Map(data.map((c) => [c.id, c]));
+    const porId = new Map((data ?? []).map((c) => [c.id, c]));
     for (const aviso of lote) {
       const c = porId.get(aviso.cobranca);
       if (!c) continue;
@@ -1071,7 +1074,7 @@ async function todasAsPaginas<T>(
   const tudo: T[] = [];
   for (let n = 0; ; n++) {
     const { data, error } = await pagina(n * 500, n * 500 + 499);
-    if (error || !data) throw new Error("PIX_RECONCILE_QUERY_FAILED");
+    if (error || !data) throw new Error("PIX_RECONCILE_QUERY_FAILED", { cause: error });
     tudo.push(...data);
     if (data.length < 500) return tudo;
   }
@@ -1749,8 +1752,12 @@ export async function reconcilePendingPixCharges(): Promise<{
     const fila = pagosSemPlano
       .map((c) => ({ c, ordem: Math.random() }))
       .sort((a, b) => a.ordem - b.ordem);
-    for (const { c } of fila) {
-      if (Date.now() > limite) break;
+    for (const [i, { c }] of fila.entries()) {
+      if (Date.now() > limite) {
+        // o que nem foi tentado também está pago e sem plano
+        semAtivar += fila.length - i;
+        break;
+      }
       try {
         await ativarPixPago(c);
       } catch (e) {
@@ -1758,10 +1765,10 @@ export async function reconcilePendingPixCharges(): Promise<{
         logger.error("[quest.billing] ativação de Pix pago ainda pendente", { id: c.id });
       }
     }
-    await conferirAvisosDoPix();
-  } catch {
+    await conferirAvisosDoPix(limite);
+  } catch (e) {
     retomadaFalhou = true;
-    logger.error("[quest.billing] retomada de ativações de Pix não rodou");
+    logger.error("[quest.billing] retomada de ativações de Pix não rodou", e);
   }
   return {
     checked: rows.length,

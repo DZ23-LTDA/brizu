@@ -179,6 +179,33 @@ describe("Pix pago sem o plano ativado", () => {
     expect(abertos("pix.pago_a_conferir")).toHaveLength(600);
   });
 
+  it("sem tempo, a varredura dos avisos para e deixa o resto para a próxima rodada", async () => {
+    state.charges = Array.from({ length: 3 }, (_, i) =>
+      paga({ id: `m-${i}`, ativado_em: "x", ativacao_resultado: "vencido_manual" }),
+    );
+    const agora = Date.now();
+    const relogio = vi
+      .spyOn(Date, "now")
+      .mockReturnValueOnce(agora)
+      .mockReturnValue(agora + 600_000);
+    await reconcilePendingPixCharges();
+    relogio.mockRestore();
+    expect(abertos("pix.pago_a_conferir")).toHaveLength(0);
+    await reconcilePendingPixCharges();
+    expect(abertos("pix.pago_a_conferir")).toHaveLength(3);
+  });
+
+  it("o que o tempo não deixou nem tentar conta como pago sem plano, não como sucesso", async () => {
+    state.charges = [paga({ id: "a" }), paga({ id: "b", shop_id: "shop-b" })];
+    const agora = Date.now();
+    const relogio = vi
+      .spyOn(Date, "now")
+      .mockReturnValueOnce(agora)
+      .mockReturnValue(agora + 600_000);
+    expect(await reconcilePendingPixCharges()).toMatchObject({ semAtivar: 2 });
+    relogio.mockRestore();
+  });
+
   it("outra execução ativando a mesma loja não é falha nem vira aviso", async () => {
     state.travaOcupada = true;
     expect(await reconcilePendingPixCharges()).toMatchObject({ semAtivar: 0 });
