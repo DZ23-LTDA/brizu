@@ -54,6 +54,7 @@ const PEDIDO = {
   documento: null as string | null,
   nome: null as string | null,
   idNoEmissor: null as string | null,
+  emDuvida: false,
 };
 
 type Resposta = { status?: number; corpo?: unknown; cabecalhos?: Record<string, string> } | Error;
@@ -256,6 +257,19 @@ describe("a rotina", () => {
       expect.objectContaining({ _id: NOTA, _reserva: RESERVA, _resposta: "incerta" }),
     ]);
     expect(JSON.stringify(m.registro)).not.toMatch(/onb_teste|52998224725/);
+  });
+
+  it.each([
+    ["enviando", "recusada"],
+    // pode ter saído antes: "recusada" liberaria outra nota para a mesma comanda
+    ["conferindo", "incerta"],
+  ])("o motor não aceita o pedido de uma nota em %s: %s", async (estado, resposta) => {
+    motor({
+      [`POST ${ENVIO}`]: { status: 422, corpo: { motivo: "pedido_recusado", mensagem: "não" } },
+    });
+    banco([{ ...(await linha()), estado }]);
+    await rodarNotasFiscais();
+    expect(resultados()).toEqual([expect.objectContaining({ _resposta: resposta })]);
   });
 
   it("chave de outro estabelecimento não abre: nada sai", async () => {

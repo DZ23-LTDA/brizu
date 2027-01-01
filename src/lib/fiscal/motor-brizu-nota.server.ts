@@ -32,6 +32,8 @@ type PedidoDeNota = {
   nome: string | null;
   /** o id que o motor deu numa tentativa anterior */
   idNoEmissor: string | null;
+  /** uma tentativa anterior pode ter chegado ao órgão */
+  emDuvida: boolean;
 };
 
 export type DesfechoDaNota = {
@@ -118,7 +120,8 @@ function interpretar(r: RespostaDoMotor | null, p: PedidoDeNota): DesfechoDaNota
       typeof motivo === "string" && Object.hasOwn(DESFECHO_DO_MOTIVO, motivo)
         ? DESFECHO_DO_MOTIVO[motivo]
         : undefined;
-    if (conhecido)
+    // ao retomar o que já enviou, o motor responde "pedido_recusado" também quando não sabe o que houve com a nota
+    if (conhecido && !(p.emDuvida && motivo === "pedido_recusado"))
       return desfecho(...conhecido, doErro(corpo, "mensagem") ?? campo(corpo, "detail"));
     // "ambiguo", "resposta_invalida" e o que não conhecemos: pode ter saído
     return desfecho("incerta", "resposta_estranha");

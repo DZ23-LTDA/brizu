@@ -109,12 +109,29 @@ describe("os erros do motor na emissão", () => {
       documento: null,
       nome: null,
       idNoEmissor: null,
+      emDuvida: false,
     });
     expect(d).toMatchObject({ resposta, motivo });
     if (caso === "rejeicao")
       expect(d.detalhe).toBe("a SEFIN respondeu: [E0207] recusa sobre o CPF [CPF]");
     expect(d.detalhe ?? "").not.toContain("111.444.777-35");
   });
+});
+
+it("nota que pode ter saído: o motor não conseguir retomar não é recusa, que liberaria outra", async () => {
+  // ele usa o mesmo motivo para "este pedido não serve" e para "não sei o que houve com o que enviei"
+  motor(erros.emissao.pedido_recusado);
+  const d = await emitirNoMotor(MOTOR, CHAVE, {
+    id: "22222222-2222-4222-8222-222222222222",
+    valorCentavos: 7205,
+    descricao: "Corte",
+    dia: "2026-12-26",
+    documento: null,
+    nome: null,
+    idNoEmissor: null,
+    emDuvida: true,
+  });
+  expect(d).toMatchObject({ resposta: "incerta", motivo: "resposta_estranha" });
 });
 
 describe("os erros do motor no cancelamento", () => {
@@ -158,6 +175,7 @@ describe("o Brizu conversando com o motor", () => {
     documento: null,
     nome: null,
     idNoEmissor: null,
+    emDuvida: false,
     ...mudancas,
   });
 

@@ -74,6 +74,7 @@ async function enviarAsDaVez(origem: string): Promise<{ feitas: number; falhas: 
             documento: n.cpf_ou_cnpj,
             nome: n.nome_na_nota,
             idNoEmissor: n.id_no_emissor,
+            emDuvida: n.estado === "conferindo",
           })
         : // o cofre pode estar só fora do ar: repete, e o prazo de 24 h decide
           sem("sem_resposta");
