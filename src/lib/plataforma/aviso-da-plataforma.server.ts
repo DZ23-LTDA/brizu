@@ -31,13 +31,18 @@ export async function avisarAPlataforma(aviso: {
   severity: "critical" | "warning";
   title: string;
   message: string;
+  /** Só identificadores, para quem confere depois se o aviso ainda vale. */
+  metadata?: Record<string, string>;
 }): Promise<void> {
   const id = idDoAviso(aviso.kind, aviso.chave);
-  const { kind, severity, title, message } = aviso;
+  const { kind, severity, title, message, metadata } = aviso;
   try {
     const { error } = await supabaseAdmin
       .from("platform_notifications")
-      .upsert({ id, kind, severity, title, message }, { onConflict: "id", ignoreDuplicates: true })
+      .upsert(
+        { id, kind, severity, title, message, ...(metadata ? { metadata } : {}) },
+        { onConflict: "id", ignoreDuplicates: true },
+      )
       .abortSignal(AbortSignal.timeout(PRAZO_DO_AVISO_MS));
     if (error) throw new Error(error.message);
   } catch (e) {

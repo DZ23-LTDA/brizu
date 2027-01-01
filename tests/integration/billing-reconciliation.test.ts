@@ -28,6 +28,7 @@ vi.mock("@/integrations/supabase/client.server", async () => {
           pix_charges: state.pending,
           subscription_overrides: [],
           stripe_subscriptions: [],
+          platform_notifications: [],
         },
         {
           gravar: state.gravar,

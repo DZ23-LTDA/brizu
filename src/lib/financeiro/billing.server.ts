@@ -969,6 +969,7 @@ async function ativarPixPago(c: PixDaLoja): Promise<void> {
         severity: "critical",
         title: "Pix pago sem o plano ativado",
         message: `O pagamento está guardado e o sistema tenta ativar de novo sozinho. Se este aviso seguir aberto no dia seguinte, confira a cobrança ${c.id} do estabelecimento ${c.shop_id}.`,
+        metadata: { cobranca: c.id },
       });
     }
     throw e;
@@ -977,6 +978,78 @@ async function ativarPixPago(c: PixDaLoja): Promise<void> {
 }
 
 const AVISO_PIX_SEM_PLANO = "pix.pago_sem_plano";
+const AVISO_PIX_A_CONFERIR = "pix.pago_a_conferir";
+/** Resultados em que o dinheiro entrou e quem decide o destino é uma pessoa. */
+const MOTIVOS_DA_CONFERENCIA: Record<string, string> = {
+  duplicado_manual: "o plano já estava pago: avaliar a devolução",
+  vencido_manual: "o período pago já tinha acabado",
+  conferir_manual: "sem a data do pagamento, com o plano já coberto",
+  plano_invalido_manual: "plano da cobrança não reconhecido",
+};
+const pedeConferencia = (resultado: string | null) =>
+  !!resultado && resultado in MOTIVOS_DA_CONFERENCIA;
+
+async function avisarConferenciaDoPix(
+  c: { id: string; shop_id: string },
+  resultado: string,
+): Promise<void> {
+  await avisarAPlataforma({
+    kind: AVISO_PIX_A_CONFERIR,
+    chave: c.id,
+    severity: "critical",
+    title: "Pix pago esperando conferência",
+    message: `Um Pix foi pago e não virou plano: ${MOTIVOS_DA_CONFERENCIA[resultado]}. Cobrança ${c.id} do estabelecimento ${c.shop_id}.`,
+    metadata: { cobranca: c.id },
+  });
+}
+
+/**
+ * Rede dos avisos do Pix: abre o de conferência que faltar (inclusive de cobrança antiga) e fecha o que já não vale
+ * (ativado, devolvido ou conferido), mesmo que o fechamento na hora tenha falhado.
+ */
+async function conferirAvisosDoPix(): Promise<void> {
+  const { data: manuais, error: erroManuais } = await supabaseAdmin
+    .from("pix_charges")
+    .select("id, shop_id, ativacao_resultado")
+    .eq("status", "paid")
+    .in("ativacao_resultado", Object.keys(MOTIVOS_DA_CONFERENCIA))
+    .order("paid_at", { ascending: false })
+    .limit(100);
+  if (erroManuais) throw erroManuais;
+  for (const c of manuais ?? []) await avisarConferenciaDoPix(c, c.ativacao_resultado as string);
+
+  const { data: abertos, error: erroAbertos } = await supabaseAdmin
+    .from("platform_notifications")
+    .select("kind, metadata")
+    .in("kind", [AVISO_PIX_SEM_PLANO, AVISO_PIX_A_CONFERIR])
+    .is("resolved_at", null)
+    .limit(200);
+  if (erroAbertos) throw erroAbertos;
+  const avisos = (abertos ?? []).flatMap((a) => {
+    const cobranca = (a.metadata as { cobranca?: string } | null)?.cobranca;
+    return cobranca ? [{ kind: a.kind, cobranca }] : [];
+  });
+  if (avisos.length === 0) return;
+  const { data: cobrancas, error: erroCobrancas } = await supabaseAdmin
+    .from("pix_charges")
+    .select("id, status, ativado_em, ativacao_resultado")
+    .in(
+      "id",
+      avisos.map((a) => a.cobranca),
+    );
+  if (erroCobrancas) throw erroCobrancas;
+  const porId = new Map((cobrancas ?? []).map((c) => [c.id, c]));
+  for (const aviso of avisos) {
+    const c = porId.get(aviso.cobranca);
+    if (!c) continue;
+    const resolvido =
+      c.status === "refunded" ||
+      (aviso.kind === AVISO_PIX_SEM_PLANO
+        ? !!c.ativado_em
+        : !pedeConferencia(c.ativacao_resultado));
+    if (resolvido) await resolverAvisoDaPlataforma(aviso.kind, aviso.cobranca);
+  }
+}
 /** Outra execução está com a trava da loja: é ela que termina, não é falha. */
 const outraAtivando = (e: unknown) =>
   e instanceof Error && e.message === "PIX_ATIVACAO_EM_ANDAMENTO";
@@ -1168,6 +1241,7 @@ async function ativarPixPagoSemTrava(
     });
     await garantirTrava();
     await marcarAtivacao(c.id, "plano_invalido_manual");
+    await avisarConferenciaDoPix(c, "plano_invalido_manual");
     return;
   }
   const ativaAte = await vencimentoDoPix(c, plano.cycle, garantirTrava);
@@ -1240,6 +1314,7 @@ async function ativarPixPagoSemTrava(
   }
   await garantirTrava();
   await marcarAtivacao(c.id, resultado);
+  if (pedeConferencia(resultado)) await avisarConferenciaDoPix(c, resultado);
 }
 
 /** A data do pagamento veio da Woovi (e não do relógio local)? */
@@ -1657,6 +1732,7 @@ export async function reconcilePendingPixCharges(): Promise<{
         logger.error("[quest.billing] ativação de Pix pago ainda pendente", { id: c.id });
       }
     }
+    await conferirAvisosDoPix();
   } catch {
     retomadaFalhou = true;
     logger.error("[quest.billing] retomada de ativações de Pix não rodou");
