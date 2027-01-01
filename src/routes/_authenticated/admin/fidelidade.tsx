@@ -305,8 +305,13 @@ function LoyaltyPage() {
   );
 }
 
-/** A lista da aba Clientes mostra até este número; o resto, pela busca. */
-const CONTAS_NA_LISTA = 200;
+/**
+ * A lista da aba Clientes mostra até este número; o resto, pela busca. 3661: a função
+ * `brizu_contas_de_fidelidade` tem teto de contato em massa e devolve no máximo 50 (+1 para
+ * sinalizar que há mais). Pedir mais que isso quebrava o aviso "há mais" (o servidor nunca
+ * devolvia _quantas+1) e truncava a lista em ~50 SEM avisar; por isso a lista pede o próprio teto.
+ */
+const CONTAS_NA_LISTA = 50;
 
 /** Contas de fidelidade da loja com busca no servidor; o resgate relê por invalidação. */
 function useBuscaNaFidelidade(shopId: string | undefined, quantas: number) {
