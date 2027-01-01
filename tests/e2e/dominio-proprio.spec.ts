@@ -10,11 +10,15 @@ const DOMINIO = "loja-a.e2e-prova.com";
 const slug = process.env.E2E_BOOK_SLUG ?? "ci-semente-loja-a";
 
 test("domínio da loja: 302 para a página dela, só com o Host verdadeiro", async ({ request }) => {
-  const doDominio = await request.get("/qualquer?utm_source=cartao&token=abc", {
-    headers: { host: DOMINIO },
-    maxRedirects: 0,
-  });
-  expect(doDominio.status()).toBe(302);
+  test.setTimeout(100_000);
+  const abrir = () =>
+    request.get("/qualquer?utm_source=cartao&token=abc", {
+      headers: { host: DOMINIO },
+      maxRedirects: 0,
+    });
+  // o app guarda a lista de domínios por um minuto: pode tê-la lido antes de este entrar
+  await expect.poll(async () => (await abrir()).status(), { timeout: 75_000 }).toBe(302);
+  const doDominio = await abrir();
   expect(doDominio.headers()["location"]).toBe(`https://brizu.com.br/${slug}?utm_source=cartao`);
 
   const agendar = await request.get("/agendar", { headers: { host: DOMINIO }, maxRedirects: 0 });
