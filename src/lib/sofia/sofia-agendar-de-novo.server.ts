@@ -89,7 +89,7 @@ export async function sugerirDeNovo(entrada: {
     dia: string,
     servicoId: string,
     profissionalId: string,
-  ) => Promise<ReadonlyArray<{ starts_at: string; professional_id: string }>>;
+  ) => Promise<ReadonlyArray<{ starts_at: string; professional_id: string }> | null>;
   agora?: Date;
 }): Promise<SugestaoDeNovo> {
   const agora = entrada.agora ?? new Date();
@@ -130,7 +130,9 @@ export async function sugerirDeNovo(entrada: {
   const { dia, minuto } = costume(historico, entrada.fuso);
   const horarios: Array<{ starts_at: string; label: string }> = [];
   for (const quando of diasAProcurar(hojeNaLoja(agora, entrada.fuso), dia)) {
-    const doDia = (await entrada.livres(quando, servico.id, profissional.id)).filter(
+    const lidos = await entrada.livres(quando, servico.id, profissional.id);
+    if (!lidos) return { ok: false, error: "falha" };
+    const doDia = lidos.filter(
       (s) => s.professional_id === profissional.id && new Date(s.starts_at) > agora,
     );
     const distancia = (s: { starts_at: string }) =>

@@ -188,6 +188,8 @@ export const SH_PERMITIDOS = new Map([
   ["tests/sql/teste-gratis-concorrencia.sh", "ok: teste grátis concorrência"],
   // "a combinar" não guarda valor próprio, com a mudança do tipo e a gravação do preço juntas (20261124003200)
   ["tests/sql/preco-a-combinar-concorrencia.sh", "ok: preço a combinar concorrência"],
+  // salvar o horário do profissional com uma reserva esperando, nos dois sentidos (20261124003700)
+  ["tests/sql/horario-do-profissional-concorrencia.sh", "ok: horário do profissional concorrência"],
   // fechar a comanda e concluir o mesmo atendimento ao mesmo tempo (20261124003148)
   ["tests/sql/receita-do-atendimento-concorrencia.sh", "ok: receita do atendimento concorrência"],
   ["tests/sql/registrar-token-concorrencia.sh", "ok: token concorrência"],

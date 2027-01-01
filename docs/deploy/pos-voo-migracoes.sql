@@ -4297,3 +4297,31 @@ select case when usuario and not anonimo and definer and da_propria_pessoa
                     and pg_get_functiondef(f) like '%AND public.brizu_dona_da_loja(s.id, v_uid)%', false) as da_propria_pessoa
       from (select to_regprocedure('public.brizu_resumo_das_unidades(date,date)') as f) alvo
   ) passo750;
+
+-- 700) TRAVA: o horário do profissional vale em toda reserva (20261124003700, roteiro item 1.700). Dá ERRO se alguma função
+--      ainda pergunta à régua sem dizer o profissional (três argumentos), se a reserva pública confere sem a trava, ou se as
+--      duas funções da futura tela (B2) faltam ou já estão ao alcance da API. Tudo certo = uma linha "ok".
+select case when falta is null then 'ok: o horário do profissional vale em toda reserva'
+            else ('BLOQUEADOR horário do profissional: ' || falta)::int::text end as resultado
+  from (
+    select string_agg(o.que, ', ') as falta
+      from (
+        select 'régua sem o profissional em ' || p.proname as que
+          from pg_proc p
+         where p.prosrc ~ 'brizu_no_expediente\s*\([^,()]+,[^,()]+,[^,()]+\)'
+           and p.oid is distinct from to_regprocedure('private.brizu_no_expediente(uuid,uuid,timestamptz,timestamptz)')
+        union all
+        select 'régua com o profissional ausente' where to_regprocedure('private.brizu_no_expediente(uuid,uuid,timestamptz,timestamptz)') is null
+        union all
+        select 'reserva pública sem a trava'
+         where not exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = 'dz23_validate_public_booking'
+                              and p.prosrc ~ 'trava_profissional\(_professional_id\);\s+IF NOT private\.brizu_no_expediente\(')
+        union all
+        select f.nome || ' com acesso errado ou ausente'
+          from (values ('public.brizu_horarios_dos_profissionais(uuid)'),
+                       ('public.brizu_salvar_horario_do_profissional(uuid,jsonb,integer,text)')) as f(nome)
+         where to_regprocedure(f.nome) is null
+            or has_function_privilege('anon', to_regprocedure(f.nome), 'EXECUTE')
+            or has_function_privilege('authenticated', to_regprocedure(f.nome), 'EXECUTE')
+      ) o
+  ) passo700;

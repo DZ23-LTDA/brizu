@@ -10922,28 +10922,37 @@ export type Database = {
       }
       professional_regular_schedule: {
         Row: {
-          end_time: string
+          end_time: string | null
           id: string
+          pausa_fim: string | null
+          pausa_inicio: string | null
           professional_id: string
           shop_id: string
-          start_time: string
+          start_time: string | null
+          trabalha: boolean | null
           weekday: number
         }
         ComputedFields: never
         Insert: {
-          end_time: string
+          end_time?: string | null
           id?: string
+          pausa_fim?: string | null
+          pausa_inicio?: string | null
           professional_id: string
           shop_id: string
-          start_time: string
+          start_time?: string | null
+          trabalha?: boolean | null
           weekday: number
         }
         Update: {
-          end_time?: string
+          end_time?: string | null
           id?: string
+          pausa_fim?: string | null
+          pausa_inicio?: string | null
           professional_id?: string
           shop_id?: string
-          start_time?: string
+          start_time?: string | null
+          trabalha?: boolean | null
           weekday?: number
         }
         Relationships: [
@@ -19527,6 +19536,10 @@ export type Database = {
         Args: { _ids: string[] }
         Returns: string[]
       }
+      brizu_horarios_dos_profissionais: {
+        Args: { _shop_id: string }
+        Returns: Json
+      }
       brizu_idempotencia_renovar: {
         Args: { _dono: string; _key: string }
         Returns: string
@@ -20807,6 +20820,15 @@ export type Database = {
           _versao: string
         }
         Returns: string
+      }
+      brizu_salvar_horario_do_profissional: {
+        Args: {
+          _dias: Json
+          _professional_id: string
+          _versao: number
+          _vistos?: string
+        }
+        Returns: Json
       }
       brizu_saude_da_fila_da_sofia: {
         Args: Record<PropertyKey, never>

@@ -1877,9 +1877,12 @@
 "professional_regular_schedule": [
 "end_time",
 "id",
+"pausa_fim",
+"pausa_inicio",
 "professional_id",
 "shop_id",
 "start_time",
+"trabalha",
 "weekday"
 ],
 "professional_services": [

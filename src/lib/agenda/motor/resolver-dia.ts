@@ -68,14 +68,12 @@ export type DiaDaLoja = {
   reservas: readonly OcupacaoDoProfissional[];
   agendaExterna: ReadonlyArray<{ professional_id: string; start_time: string; end_time: string }>;
   /**
-   * PONTO DE EXTENSÃO (expediente por profissional): as janelas em que cada profissional atende
-   * NESTE dia, em epoch. Regras:
-   *  - profissional sem chave aqui segue só o expediente da loja (o comportamento de hoje);
-   *  - com chave, só há horário inteiro dentro de UMA janela, e ainda dentro do expediente da loja
-   *    (a janela nunca abre a loja fora de hora);
+   * As janelas em que cada profissional atende, em epoch (jornadasDoDia). Regras:
+   *  - profissional sem chave aqui segue só o expediente da loja;
+   *  - com chave, só há horário dentro das janelas (as que se encostam valem como uma), e ainda
+   *    dentro do expediente da loja (a janela nunca abre a loja fora de hora);
    *  - lista vazia: não atende no dia (entra em `ausentes` quando os tomados são pedidos);
    *  - fora da janela não é horário "tomado": não aparece riscado, como o intervalo da loja.
-   * Quem lê entrega as janelas já no dia certo (o expediente da loja pode passar da meia-noite).
    */
   jornadas?: Readonly<Record<string, readonly Faixa[]>>;
   /** duração própria de cada profissional no serviço pedido, em minutos; sem chave: a do pedido */
@@ -212,7 +210,7 @@ export function janelaDoDia(
   if (dayEndEpoch === null || dayOpen === null || dayClose === null || dayClose <= dayOpen) {
     return { notes: ["shop_timezone_invalid"] };
   }
-  let breakRange: [number, number] | null = null;
+  let breakRange: Faixa | null = null;
   if (bh.break_start && bh.break_end) {
     let breakStart = zonedLocalEpoch(dateISO, bh.break_start, timeZone);
     let breakEnd = zonedLocalEpoch(dateISO, bh.break_end, timeZone);
@@ -228,6 +226,63 @@ export function janelaDoDia(
     breakRange = [breakStart, breakEnd];
   }
   return { abre: dayOpen, fecha: dayClose, intervalo: breakRange };
+}
+
+/** Um dia do horário próprio de um profissional (professional_regular_schedule). */
+export type LinhaDoProfissional = {
+  professional_id: string;
+  weekday: number;
+  trabalha: boolean | null;
+  start_time: string | null;
+  end_time: string | null;
+  pausa_inicio: string | null;
+  pausa_fim: string | null;
+};
+
+/**
+ * As janelas de quem tem horário próprio. A janela é do dia em que abre, mesmo passando da
+ * meia-noite: por isso entram os dias vizinhos do expediente pedido e o da noite de ontem. ESPELHO de
+ * private.brizu_no_expediente com profissional (20261124003700); os casos de
+ * tests/sql/horario-do-profissional.sql valem para os dois.
+ */
+export function jornadasDoDia(
+  linhas: readonly LinhaDoProfissional[],
+  timeZone: string,
+  dateISO: string,
+): Record<string, Faixa[]> {
+  const semanas = new Map<string, LinhaExpediente[]>();
+  for (const l of linhas) {
+    // linha de antes da 20261124003700: sem efeito, como no banco
+    if (l.trabalha === null) continue;
+    const semana = semanas.get(l.professional_id) ?? [];
+    semanas.set(l.professional_id, semana);
+    semana.push({
+      weekday: l.weekday,
+      opens_at: l.start_time,
+      closes_at: l.end_time,
+      break_start: l.pausa_inicio,
+      break_end: l.pausa_fim,
+      closed: !l.trabalha,
+    });
+  }
+  const janelas = (expediente: LinhaExpediente[], data: string): Faixa[] => {
+    const janela = janelaDoDia({ timeZone, expediente }, data);
+    if ("notes" in janela) return [];
+    const { abre, fecha, intervalo } = janela;
+    const partes: Faixa[] = intervalo
+      ? [
+          [abre, Math.min(intervalo[0], fecha)],
+          [Math.max(intervalo[1], abre), fecha],
+        ]
+      : [[abre, fecha]];
+    return partes.filter(([ini, fim]) => fim > ini);
+  };
+  return Object.fromEntries(
+    [...semanas].map(([id, semana]) => [
+      id,
+      [-2, -1, 0, 1].flatMap((dias) => janelas(semana, addLocalDays(dateISO, dias))),
+    ]),
+  );
 }
 
 /** Os horários do dia. `agora` é o instante de quem chama (epoch): nada antes dele é oferecido. */

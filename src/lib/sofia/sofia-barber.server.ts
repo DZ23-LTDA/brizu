@@ -36,6 +36,7 @@ import {
 import {
   gravarProposta,
   juntarPropostas,
+  AGENDA_NAO_LIDA,
   marcarPropostaEnviada,
   nomeParaOResumo,
   quandoPorExtenso,
@@ -46,6 +47,7 @@ import {
 } from "./sofia-proposta.server";
 import { atenderConfirmacao } from "./sofia-proposta-executar.server";
 import { sugerirDeNovo } from "./sofia-agendar-de-novo.server";
+import { NOTA_DE_DEPENDENCIA } from "@/lib/disponibilidade-estado";
 import { saldoSoDepoisDeConferir } from "./sofia-saldo-a-conferir.server";
 import { fichaAConferirDesde } from "@/lib/atendimento/ficha-a-conferir.server";
 import { soDoDonoAtual } from "@/lib/atendimento/conversa-do-dono-atual";
@@ -662,7 +664,7 @@ export async function sofiaBarberReply(
     professionalId: string | null,
     /** o agendamento que está sendo remarcado não ocupa o próprio horário */
     semAgendamento?: string,
-  ): Promise<Livre[]> {
+  ): Promise<Livre[] | null> {
     const { computeShopAvailability } = await import("../availability.server");
     const { slots, notes } = await computeShopAvailability({
       shopId,
@@ -680,6 +682,7 @@ export async function sofiaBarberReply(
       professional_id: s.professional_id,
       professional_name: s.professional_name,
     }));
+    const naoLida = notes.includes(NOTA_DE_DEPENDENCIA);
     await supabaseAdmin.from("sofia_audit_log").insert({
       shop_id: shopId,
       user_id: null,
@@ -693,10 +696,10 @@ export async function sofiaBarberReply(
         professional_id: professionalId,
       },
       result: { count: mapped.length, notes, slots: mapped },
-      status: "success",
-      error_message: null,
+      status: naoLida ? "error" : "success",
+      error_message: naoLida ? NOTA_DE_DEPENDENCIA : null,
     });
-    return mapped;
+    return naoLida ? null : mapped;
   }
 
   const contexto: ContextoDaProposta = {
@@ -878,6 +881,7 @@ export async function sofiaBarberReply(
       }),
       execute: async ({ date, service_id, professional_id }) => {
         const slots = await computeAvailability(date, service_id ?? null, professional_id ?? null);
+        if (!slots) return AGENDA_NAO_LIDA;
         return {
           date,
           count: slots.length,

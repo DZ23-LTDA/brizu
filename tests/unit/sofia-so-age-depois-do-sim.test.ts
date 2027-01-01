@@ -27,6 +27,8 @@ const estado = vi.hoisted(() => ({
   envioFalha: null as string | null,
   livres: [] as Array<{ inicio: string; pro: string }>,
   pediuLivres: [] as Array<Record<string, unknown>>,
+  /** o motor não consegue ler a agenda */
+  agendaNaoLida: false,
   proposta: null as null | {
     itens: Record<string, unknown>[];
     externos: string[];
@@ -118,6 +120,7 @@ vi.mock("@/lib/atendimento/ficha-pelo-whatsapp.server", async (original) => ({
 vi.mock("@/lib/availability.server", () => ({
   computeShopAvailability: vi.fn(async (o: Record<string, unknown>) => {
     estado.pediuLivres.push(o);
+    if (estado.agendaNaoLida) return { notes: ["availability_dependency_error"], slots: [] };
     return {
       notes: [],
       slots: estado.livres
@@ -419,6 +422,7 @@ const comProposta = (...itens: Item[]) => {
 
 beforeEach(() => {
   Object.assign(estado, {
+    agendaNaoLida: false,
     ferramentas: [],
     retornos: [],
     textoDoModelo: "Pronto, marquei!",
@@ -1188,6 +1192,16 @@ describe("tudo é conferido de novo na hora de executar", () => {
     nadaFeito();
     expect(estado.enviados[0]).toContain("Ainda não fiz nada");
     expect(estado.enviados[0]).toContain("15:00 com Carlos");
+  });
+
+  it("agenda não lida na hora do 'sim': não diz que o horário foi ocupado", async () => {
+    montar([{ body: "sim" }]);
+    comProposta(ITEM_MARCAR);
+    estado.agendaNaoLida = true;
+    await responder();
+    nadaFeito();
+    expect(estado.enviados[0]).toContain("não consegui consultar a agenda agora");
+    expect(estado.enviados[0]).not.toContain("não está mais disponível");
   });
 
   it("ocupado entre a conferência e a reserva: diz que não marcou", async () => {

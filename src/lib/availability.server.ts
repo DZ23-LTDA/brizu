@@ -6,7 +6,8 @@
 // - RESOLVER (agenda/motor/resolver-dia.ts): regras puras sobre o dia lido, sem banco.
 //
 // Regras:
-// - Consulta business_hours, appointments e barber_schedule_blocks (inclui feriados fechados).
+// - Consulta business_hours, o horário próprio dos profissionais, appointments e barber_schedule_blocks
+//   (inclui feriados fechados).
 // - Falha fechado quando uma dependência não responde ou não há horário configurado.
 // - Timezone: sempre a configurada na loja; datas YYYY-MM-DD são locais à loja.
 
@@ -14,11 +15,13 @@ import { FILTRO_LIBERA_HORARIO } from "@/lib/estados-agendamento";
 import { dataValida } from "@/lib/shop-clock";
 import {
   janelaDoDia,
+  jornadasDoDia,
   resolverDia,
   triagemDoDia,
   type BloqueioDoDia,
   type DiaDaLoja,
   type OcupadoOut,
+  type LinhaDoProfissional,
   type ResultadoDoDia,
 } from "./agenda/motor/resolver-dia";
 import {
@@ -239,7 +242,7 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<Result
   // Do mesmo vínculo sai a duração própria de cada um (20261124003200), quando ninguém a fixou.
   const filtrarPeloServico = !!serviceId && !qualquerProfissionalDaLoja;
   const duracaoPorProfissional = !!serviceId && durationMinutes === undefined;
-  const [hoursR, prosR, svcsR, apptsR, blocksR, quemFazR] = await Promise.all([
+  const [hoursR, prosR, svcsR, apptsR, blocksR, quemFazR, jornadasR] = await Promise.all([
     supabaseAdmin
       .from("business_hours")
       .select("weekday, opens_at, closes_at, break_start, break_end, closed")
@@ -277,6 +280,10 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<Result
           .eq("shop_id", shopId)
           .eq("service_id", serviceId)
       : Promise.resolve({ data: null, error: null } as const),
+    supabaseAdmin
+      .from("professional_regular_schedule")
+      .select("professional_id, weekday, trabalha, start_time, end_time, pausa_inicio, pausa_fim")
+      .eq("shop_id", shopId),
   ]);
 
   if (
@@ -285,7 +292,8 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<Result
     svcsR.error ||
     apptsR.error ||
     blocksR.error ||
-    quemFazR.error
+    quemFazR.error ||
+    jornadasR.error
   ) {
     return { slots: [], notes: ["availability_dependency_error"] };
   }
@@ -366,6 +374,7 @@ export async function computeShopAvailability(opts: ComputeOpts): Promise<Result
           ),
         )
       : undefined,
+    jornadas: jornadasDoDia((jornadasR.data ?? []) as LinhaDoProfissional[], timeZone, dateISO),
   };
   const resolver = (data: string) =>
     resolverDia(

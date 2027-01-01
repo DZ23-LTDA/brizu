@@ -74,13 +74,13 @@ export type ContextoDaProposta = {
   /** o serviço com o preço e a duração de quem vai atender */
   servicoCom: (servico: ServicoDaLoja, profissional: string) => ServicoDaLoja;
   profissionais: Array<{ id: string; name: string }>;
-  /** horários livres de verdade; `sem` = o agendamento que está sendo remarcado */
+  /** horários livres de verdade (null = a agenda não foi lida); `sem` = o agendamento sendo remarcado */
   livres: (
     dia: string,
     servico: string | null,
     profissional: string | null,
     sem?: string,
-  ) => Promise<Livre[]>;
+  ) => Promise<Livre[] | null>;
   /** a conversa lida nesta resposta (a ficha achada fica nela) */
   conversa: { client_id: string | null };
 };
@@ -91,6 +91,14 @@ type Proposto = { ok: true; item: ItemDaProposta };
 const MAXIMO_DE_ITENS = 4;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NAO_ENCONTRADO: Recusa = { ok: false, error: "appointment_not_found" };
+
+/** Não ler a agenda não é "sem horário": o modelo não pode dizer que está ocupado. */
+export const AGENDA_NAO_LIDA: Recusa = {
+  ok: false,
+  error: "agenda_nao_lida",
+  message:
+    "Não foi possível consultar a agenda agora. Não diga que o horário está ocupado nem que não há horário: peça para tentar de novo daqui a pouco.",
+};
 
 /** "sexta-feira, 26/12/2026 às 14:30 (horário de Manaus)" */
 export function quandoPorExtenso(instante: string, fuso: string): string {
@@ -444,9 +452,13 @@ export function juntarPropostas(ctx: ContextoDaProposta) {
       if (repetido) return { ok: true, item: repetido };
       if (itens.length >= MAXIMO_DE_ITENS) return cheia();
 
-      const livre = (
-        await ctx.livres(diaNaLoja(hora.instante, ctx.fuso), servico.id, p.profissional)
-      ).find(
+      const livres = await ctx.livres(
+        diaNaLoja(hora.instante, ctx.fuso),
+        servico.id,
+        p.profissional,
+      );
+      if (!livres) return AGENDA_NAO_LIDA;
+      const livre = livres.find(
         (l) =>
           mesmoInstante(l.starts_at, inicio) &&
           (!p.profissional || l.professional_id === p.profissional) &&
@@ -476,15 +488,14 @@ export function juntarPropostas(ctx: ContextoDaProposta) {
       const inicio = hora.instante.toISOString();
       const horario = await horarioAberto(agendamento);
       if ("ok" in horario) return horario;
-      const livre = (
-        await ctx.livres(
-          diaNaLoja(hora.instante, ctx.fuso),
-          horario.service_id,
-          horario.professional_id,
-          horario.id,
-        )
-      ).some((l) => mesmoInstante(l.starts_at, inicio));
-      if (!livre) return ocupado(inicio);
+      const livres = await ctx.livres(
+        diaNaLoja(hora.instante, ctx.fuso),
+        horario.service_id,
+        horario.professional_id,
+        horario.id,
+      );
+      if (!livres) return AGENDA_NAO_LIDA;
+      if (!livres.some((l) => mesmoInstante(l.starts_at, inicio))) return ocupado(inicio);
       return guardarDoAgendamento({
         acao: "remarcar",
         agendamento: horario.id,

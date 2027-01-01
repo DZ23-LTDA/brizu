@@ -13,6 +13,7 @@ import { z } from "zod";
 
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { computeShopAvailability, opcoesDaRemarcacao } from "@/lib/availability.server";
+import { NOTA_DE_DEPENDENCIA } from "@/lib/disponibilidade-estado";
 import { lerCorpoAte } from "@/lib/infra/corpo-limitado";
 import { lerAmbiente } from "@/lib/config/ambiente.server";
 import { hashDoToken } from "@/lib/link-do-horario.server";
@@ -68,6 +69,8 @@ async function horariosLivres(hash: string, dia: string): Promise<HorarioLivre[]
   if (!opcoes) return [];
   // sem conta: nenhuma reserva é "a própria" (o banco recusa qualquer uma)
   const livres = await computeShopAvailability({ ...opcoes, ignorarTravasDe: null });
+  // não ler a agenda não é "sem horário": cai na resposta de falha da rota
+  if (livres.notes.includes(NOTA_DE_DEPENDENCIA)) throw new Error(NOTA_DE_DEPENDENCIA);
   return livres.slots.map((s) => ({ inicio: s.starts_at, rotulo: s.label }));
 }
 

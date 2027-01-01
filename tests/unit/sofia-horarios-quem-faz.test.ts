@@ -61,6 +61,8 @@ const DIA = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).
 function montar(
   vinculos: Array<{ professional_id: string; service_id: string }>,
   fuso = "America/Sao_Paulo",
+  /** a leitura das jornadas falha (a tabela não está no simulador) */
+  semJornadas = false,
 ) {
   estado.sb = makeSupabaseMock(
     {
@@ -108,6 +110,7 @@ function montar(
         { id: "bruno", shop_id: "loja-1", name: "Bruno", active: true },
       ],
       professional_services: vinculos.map((v) => ({ shop_id: "loja-1", ...v })),
+      ...(semJornadas ? {} : { professional_regular_schedule: [] }),
       business_hours: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
         shop_id: "loja-1",
         weekday,
@@ -181,6 +184,31 @@ describe("Sofia: horários só de quem faz o serviço", () => {
     montar([]);
     const r = await horarios({ service_id: "corte" });
     expect(r.count).toBe(0);
+  });
+});
+
+describe("Sofia: a agenda não foi lida", () => {
+  const corte = [{ professional_id: "ana", service_id: "corte" }];
+
+  it("a consulta diz que não leu; não devolve zero horários", async () => {
+    montar(corte, "America/Sao_Paulo", true);
+    const r = await horarios({ service_id: "corte" });
+    expect(r).toMatchObject({ ok: false, error: "agenda_nao_lida" });
+    expect(r).not.toHaveProperty("count");
+    expect(estado.sb!.chamadas.filter((c) => c.tabela === "sofia_audit_log")).toEqual([
+      expect.objectContaining({ dados: expect.objectContaining({ status: "error" }) }),
+    ]);
+  });
+
+  it("o pedido de marcar não diz que o horário está ocupado", async () => {
+    montar(corte, "America/Sao_Paulo", true);
+    await sofiaBarberReply("loja-1", "conv-1");
+    const tools = estado.pedidos[0]!.tools as Record<string, { execute(a: unknown): unknown }>;
+    const r = await tools.create_appointment!.execute({
+      service_id: "corte",
+      starts_at: `${DIA}T09:00:00-03:00`,
+    });
+    expect(r).toMatchObject({ ok: false, error: "agenda_nao_lida" });
   });
 });
 

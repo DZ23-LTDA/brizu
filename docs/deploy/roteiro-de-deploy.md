@@ -3577,7 +3577,7 @@ outra pessoa mudou o serviço enquanto a tela estava aberta. Quem não troca: pr
 - **Ordem:** depois da 003443 e da 003486; a migração e o app na mesma janela, com o app parado. Fora dela, com o app novo e sem a
   migração, o botão aparece e responde que não foi possível trocar.
 - **Trava curta:** soma um evento à regra do histórico. Se passar de 5 segundos, a migração desiste sem mudar nada: rode de novo.
-- **Depois da migração:** o passo 162 do `pos-voo-migracoes.sql` responde `ok`. Regere a ACL do corte (uma rotina nova).
+- **Depois da migração:** o passo 702 do `pos-voo-migracoes.sql` responde `ok`. Regere a ACL do corte (uma rotina nova).
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003549-desfaz-trocar-servico.sql`. As trocas feitas ficam.
 
 ### 1.70 Devolução no livro, valor retido e "Cancelar e devolver" numa transação (migração 003156)
@@ -6091,7 +6091,7 @@ O que a troca faz com cada data e hora do banco:
 | Compromisso do Google                                                                           | `google_busy_intervals`, `calendar_busy_blocks` e bloqueio `gcal:`                                                                                  | não muda: é um instante de verdade                          |
 | Prazo que já está correndo                                                                      | `payment_hold_until`, `appointment_holds.expires_at`, `pix_charges`, prazos de prova, de bloqueio e de pausa da Sofia, `client_packages.expires_at` | não muda                                                    |
 | O que já passou                                                                                 | atendimentos encerrados, caixa, comissões, notas, faltas, `domain_events`, `*_at` de registro                                                       | não muda                                                    |
-| Expediente do estabelecimento e horário próprio do profissional (003419)                        | `business_hours`, `professional_regular_schedule`                                                                                                   | não muda: é hora do relógio, e vale no fuso novo            |
+| Expediente do estabelecimento e horário próprio do profissional (003700)                        | `business_hours`, `professional_regular_schedule`                                                                                                   | não muda: é hora do relógio, e vale no fuso novo            |
 | Data sem hora                                                                                   | `finance_entries`, `recommended_returns.recommended_for`, `brizu_bloqueios_semanais` (guarda a hora do relógio)                                     | não muda                                                    |
 | Texto já escrito                                                                                | `whatsapp_delivery_outbox`, `user_messages`                                                                                                         | não muda: já diz a hora combinada                           |
 | Sem tela que grave                                                                              | `campaigns.scheduled_at`, `whatsapp_campaigns.scheduled_at`, `nail_service_records.maintenance_due_at`                                              | não muda; rever se ganharem tela                            |
@@ -6445,3 +6445,16 @@ PDF" em A4, 80 mm e 58 mm. O da equipe leva só o primeiro nome do cliente; a re
   recusas e os códigos. Guarde antes: `\copy private.brizu_codigos_de_indicacao to 'codigos-3760.csv' csv header`, e o mesmo
   com `brizu_indicacoes_entre_estabelecimentos`, `brizu_indicacoes_recusadas` e `brizu_indicacao_config`. Havendo linhas, o
   arquivo só roda com `SET brizu.historico_guardado = 'sim';` antes, na mesma sessão. Depois, regere a ACL do corte.
+
+### 1.700 Horário próprio de cada profissional (migração 003700, R62 B1)
+
+Quem começa às 13h deixa de aparecer às 9h na página, no link e na Sofia, e o banco recusa a reserva por qualquer caminho.
+Sem horário próprio, a pessoa segue o do estabelecimento, e nada muda. **Falta a tela da gerência (R62 B2):** até ela
+chegar, `brizu_horarios_dos_profissionais` e `brizu_salvar_horario_do_profissional` ficam sem EXECUTE para o navegador.
+
+- **Ordem:** depois da 003256 e da 003389, e ANTES do app: sem as colunas novas, o motor responde erro no lugar dos horários.
+- **Antes:** o passo 700 do `pre-voo-migracoes.sql` lista linhas antigas da tabela. Não bloqueia, e elas não passam a valer.
+- **Depois:** regere a ACL do corte (Etapa 4). O passo 700 do `pos-voo-migracoes.sql` tem de terminar em `ok`. Ele acusa pelo
+  nome qualquer função que ainda pergunte pelo expediente sem dizer o profissional.
+- **Voltar atrás:** volte o app e rode `docs/deploy/rollback/20261124003700-desfaz-horario-do-profissional.sql`. Os horários
+  próprios se perdem (o arquivo diz como guardar); nenhum atendimento muda.

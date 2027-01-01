@@ -84,6 +84,8 @@ function pedidoDaReserva(ctx: ContextoDaExecucao, item: Agendar) {
   };
 }
 
+const SEM_AGENDA = "não consegui consultar a agenda agora. Me chame de novo daqui a pouco.";
+
 /** "Nesse dia ainda tenho 15:00 com Ana…", ou o convite para outro dia. */
 async function outrosHorarios(
   ctx: ContextoDaExecucao,
@@ -93,7 +95,9 @@ async function outrosHorarios(
 ): Promise<string> {
   const pedido = new Date(inicio).getTime();
   const vistos = new Set<string>();
-  const perto = (await ctx.livres(diaNaLoja(new Date(inicio), ctx.fuso), servico, null, sem))
+  const perto = (
+    (await ctx.livres(diaNaLoja(new Date(inicio), ctx.fuso), servico, null, sem)) ?? []
+  )
     .sort(
       (a, b) =>
         Math.abs(new Date(a.starts_at).getTime() - pedido) -
@@ -116,13 +120,12 @@ async function conferir(ctx: ContextoDaExecucao, item: ItemDaProposta): Promise<
         estado: "indisponivel",
         motivo: "esse serviço não está mais disponível. Quer escolher outro?",
       };
-    const livres = (
-      await ctx.livres(
-        diaNaLoja(new Date(item.inicio), ctx.fuso),
-        item.servico,
-        item.qualquer ? null : item.profissional,
-      )
-    ).filter((l) => mesmoInstante(l.starts_at, item.inicio));
+    const lidos = await ctx.livres(
+      diaNaLoja(new Date(item.inicio), ctx.fuso),
+      item.servico,
+      item.qualquer ? null : item.profissional,
+    );
+    const livres = (lidos ?? []).filter((l) => mesmoInstante(l.starts_at, item.inicio));
     const mesmo = livres.some((l) => l.professional_id === item.profissional);
     if (!mesmo) {
       // na nova tentativa da fila, quem ocupa o horário é a reserva que ESTE "sim" já fez
@@ -131,6 +134,7 @@ async function conferir(ctx: ContextoDaExecucao, item: ItemDaProposta): Promise<
         soConsultar: true,
       });
       if (marcador.situacao === "ja_processada") return { estado: "feito" };
+      if (!lidos) return { estado: "indisponivel", motivo: SEM_AGENDA };
       if (!livres[0])
         return {
           estado: "indisponivel",
@@ -172,15 +176,14 @@ async function conferir(ctx: ContextoDaExecucao, item: ItemDaProposta): Promise<
 
   if (!horario || !estaAberto(horario)) return naoAberto(ctx, item);
   if (mesmoInstante(horario.starts_at, item.inicio)) return { estado: "feito" };
-  const livre = (
-    await ctx.livres(
-      diaNaLoja(new Date(item.inicio), ctx.fuso),
-      horario.service_id,
-      horario.professional_id,
-      horario.id,
-    )
-  ).some((l) => mesmoInstante(l.starts_at, item.inicio));
-  if (!livre)
+  const livres = await ctx.livres(
+    diaNaLoja(new Date(item.inicio), ctx.fuso),
+    horario.service_id,
+    horario.professional_id,
+    horario.id,
+  );
+  if (!livres) return { estado: "indisponivel", motivo: SEM_AGENDA };
+  if (!livres.some((l) => mesmoInstante(l.starts_at, item.inicio)))
     return {
       estado: "indisponivel",
       motivo: `${quandoPorExtenso(item.inicio, ctx.fuso)} não está mais disponível, e o seu horário atual continua valendo. ${await outrosHorarios(ctx, horario.service_id, item.inicio, horario.id)}`,
