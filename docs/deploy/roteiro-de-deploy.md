@@ -5725,7 +5725,7 @@ recebe um aviso com a conta, sem o endereço. A troca de senha em si ainda avisa
   responde sucesso sem saber se o e-mail saiu, para o link que chegar não estar morto; quem não receber pede outro depois de um minuto. O
   gancho hospedado da Supabase só é provado na conferência acima.
 - **A cada versão nova do Auth:** repita `ENSAIO_AUTH_COM_ENVIO=1 ENSAIO_AUTH_COM_GANCHO=1
-  ENSAIO_PROVA_COM_AUTH=scripts/db/prova-gancho-de-email-no-auth.sh sh scripts/db/ensaio-descartavel.sh`.
+ENSAIO_PROVA_COM_AUTH=scripts/db/prova-gancho-de-email-no-auth.sh sh scripts/db/ensaio-descartavel.sh`.
 - **Voltar atrás, nesta ordem:** desça o limite de e-mails por hora para 1.000 e só depois desligue o gancho no painel. O Auth volta a mandar
   pelo SMTP dele, com os modelos colados. Com o limite em 30.000 e sem o gancho, não há teto para o que sai do nosso domínio.
 
