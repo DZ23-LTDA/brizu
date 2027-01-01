@@ -6544,8 +6544,9 @@ salvar, e nada é cancelado.
 - **O que muda:** a plataforma (Números) mostra dois quadros. Um conta passagens pelo site (parte de negócios, planos, começo do
   cadastro); a origem é só a do mês passado, arredondada. O outro mostra, das empresas criadas no período, quantas já têm
   serviço, agendamento e assinatura.
-- **A contagem no site nasce DESLIGADA.** Liga-se com `VITE_MEDICAO_DO_SITE=true` no build do app, e só depois de publicada a
-  frase sobre ela na `/politica`, que a dona aprova. Os números das empresas não dependem disso.
+- **A contagem no site nasce ligada** (`VITE_MEDICAO_DO_SITE=true`, padrão do `Dockerfile`), junto com a frase sobre ela na
+  seção 7 da `/politica`, aprovada pela dona em 01/01/2027. Para desligar, `false` no build. Os números das empresas não
+  dependem disso. A política não tem aceite com versão (só os Termos de Uso têm): ninguém precisa aceitar de novo.
 - **São números indicativos:** a porta é pública, e o limite de 60 por hora por endereço de rede freia abuso, mas não impede
   que alguém infle a contagem. Ela não serve para cobrança nem para meta.
 - **Prazo:** 13 meses, para as contagens do site e para as do agendamento (`private.brizu_passos_do_agendamento`), que não

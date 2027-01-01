@@ -2,8 +2,8 @@
  * Contagem anônima do caminho da dona no site, até o cadastro (20261124003775).
  *
  * Conta passagens, não pessoas: sem cookie, sem identificador e sem guardar nada no aparelho (a marca de "já contei"
- * vive na memória da página). Nasce DESLIGADA: só liga com VITE_MEDICAO_DO_SITE=true no build, depois de publicada a
- * frase sobre ela na /politica.
+ * vive na memória da página). Só conta com VITE_MEDICAO_DO_SITE=true no build, o padrão do Dockerfile. A
+ * seção 7 da /politica diz o que se conta: passo ou dado novo aqui pede texto novo lá, aprovado pela dona.
  */
 import { agendarNoOcio, enviarSemEsperar } from "@/lib/infra/envio-no-ocio";
 

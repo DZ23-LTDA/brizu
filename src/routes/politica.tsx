@@ -32,7 +32,7 @@ function PolicyPage() {
   return (
     <PublicLayout
       title="Política de Privacidade"
-      subtitle="Última atualização: 28 de dezembro de 2026."
+      subtitle="Última atualização: 1º de janeiro de 2027."
     >
       <div className="texto-de-leitura">
         <ControladorDados />
@@ -139,6 +139,14 @@ function PolicyPage() {
           para quem cuida da empresa saber onde as pessoas desistem. Essa contagem não usa cookie e
           não identifica ninguém: não guardamos IP, navegador nem dado pessoal junto dela. O IP é
           usado só de forma embaralhada e temporária, para barrar abuso.
+        </p>
+        <p>
+          No site, também contamos, por dia, quantas vezes a parte para negócios da página inicial e
+          a página de planos foram vistas, quantas vezes o cadastro de empresa foi começado e,
+          quando a visita vem de um link nosso, de qual rede social ou buscador ela veio. Essa
+          contagem não usa cookie, não guarda nada no seu aparelho e não identifica ninguém. O IP é
+          usado só de forma embaralhada e temporária, para barrar abuso. Os totais são apagados
+          depois de 13 meses.
         </p>
 
         <h2 id="google">8. Integração com o Google (Agenda e Contatos)</h2>
