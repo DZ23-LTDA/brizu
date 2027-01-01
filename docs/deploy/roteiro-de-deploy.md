@@ -6538,3 +6538,22 @@ salvar, e nada é cancelado.
 - **ACL do corte:** muda (duas rotinas novas para quem tem sessão).
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003770-desfaz-primeiras-respostas.sql`. Apaga só as
   respostas. Depois, regere a ACL do corte.
+
+### V4 O caminho da dona até assinar (migração 003775)
+
+- **O que muda:** a plataforma (Números) mostra dois quadros. Um conta passagens pelo site (parte de negócios, planos, começo do
+  cadastro); a origem é só a do mês passado, arredondada. O outro mostra, das empresas criadas no período, quantas já têm
+  serviço, agendamento e assinatura.
+- **A contagem no site nasce DESLIGADA.** Liga-se com `VITE_MEDICAO_DO_SITE=true` no build do app, e só depois de publicada a
+  frase sobre ela na `/politica`, que a dona aprova. Os números das empresas não dependem disso.
+- **São números indicativos:** a porta é pública, e o limite de 60 por hora por endereço de rede freia abuso, mas não impede
+  que alguém infle a contagem. Ela não serve para cobrança nem para meta.
+- **Prazo:** 13 meses, para as contagens do site e para as do agendamento (`private.brizu_passos_do_agendamento`), que não
+  tinham prazo. Rotina diária `brizu-retencao-contagens`.
+- **Ordem:** o banco primeiro, o app depois.
+- **Depois da migração:** o passo 775 do `pos-voo-migracoes.sql` responde "ok".
+- **ACL do corte:** muda (duas rotinas novas, só `service_role`).
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003775-desfaz-caminho-ate-assinar.sql`. Perde as
+  contagens do site. Guarde antes: `\copy private.brizu_passos_do_site to 'passos-do-site-3775.csv' csv header`. Havendo linhas,
+  o arquivo só roda com `SET brizu.historico_guardado = 'sim';` antes, na mesma sessão. Depois, regere a ACL do corte. Volte a
+  003775 antes da 003660 (vigia das rotinas).

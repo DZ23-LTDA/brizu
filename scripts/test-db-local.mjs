@@ -151,6 +151,8 @@ const VOLATEIS = new Set([
 const USUARIO = new Map([
   // faltas-e-cancelar-do-numero: por papel e com o plano em somente leitura (20261124003591), via authenticator
   ["tests/sql/faltas-e-cancelar-do-numero.sql", "supabase_admin"],
+  // caminho-ate-assinar: a prova entra como authenticator, como a API (20261124003775)
+  ["tests/sql/caminho-ate-assinar.sql", "supabase_admin"],
   // indicacao-entre-estabelecimentos: a prova entra como authenticator, como a API (20261124003760)
   ["tests/sql/indicacao-entre-estabelecimentos.sql", "supabase_admin"],
   // primeiras-respostas: a prova entra como authenticator, como a API (20261124003770)

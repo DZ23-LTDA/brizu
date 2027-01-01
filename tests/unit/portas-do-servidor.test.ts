@@ -383,6 +383,7 @@ const CHAVE_SEM_LOJA_NEM_PAPEL: Record<string, string> = {
     "public/google-calendar/invite.ts#POST": "o token do convite é a credencial",
     "public/horario.ts#POST": "o token do link é a credencial",
     "public/marketplace-event.ts#POST": "só conta a visita; nada volta",
+    "public/passo-do-site.ts#POST": "só soma uma passagem sem dizer de quem; nada volta",
     "public/pre-registration/$token.ts#GET": "o token do convite é a credencial",
     "push/register-token.ts#DELETE": "só desativa o aparelho da própria pessoa",
   }),

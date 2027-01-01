@@ -44,6 +44,7 @@ import {
   entradaRecusada,
   erroNaoDependeDaConta,
 } from "@/lib/conta/resposta-igual";
+import { contarPassoDoSite } from "@/lib/medicao/passos-do-site";
 import { MENSAGEM_SENHA_VAZADA, senhaVazada } from "@/lib/conta/senha-vazada";
 import { PRAZO_DA_CONFIRMACAO_MS, resultadoDoErroDeSessao } from "@/lib/conta/erro-de-sessao";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
@@ -571,7 +572,13 @@ function LoginPage() {
     }
   }
 
+  // só quem veio cadastrar o negócio; o toque no formulário conta, o que foi digitado não sai daqui
+  function contarCadastro() {
+    if (search.cadastro && isSignup) contarPassoDoSite("cadastro");
+  }
+
   async function handleOAuth(provider: "google" | "apple") {
+    contarCadastro();
     saindoParaLoginExterno(provider);
     const { data, error } = await supabase.auth.signInWithOAuth({
       provider,
@@ -804,6 +811,7 @@ function LoginPage() {
               <form
                 method="post"
                 onSubmit={handleSubmit(onSubmit)}
+                onInput={contarCadastro}
                 aria-busy={!hydrated || submitting}
                 className="mt-8 grid gap-4"
               >
@@ -965,7 +973,10 @@ function LoginPage() {
                   type="button"
                   variant="outline"
                   className="h-11"
-                  onClick={() => setWaMode("phone")}
+                  onClick={() => {
+                    contarCadastro();
+                    setWaMode("phone");
+                  }}
                 >
                   <LogoMarca marca="whatsapp" className="mr-2" />
                   WhatsApp

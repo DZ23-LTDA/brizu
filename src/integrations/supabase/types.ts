@@ -18750,6 +18750,10 @@ export type Database = {
         Args: { _passo: string; _shop_id: string }
         Returns: undefined
       }
+      brizu_contar_passo_do_site: {
+        Args: { _origem: string; _passo: string }
+        Returns: undefined
+      }
       brizu_contato_das_minhas_lojas: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -20321,6 +20325,10 @@ export type Database = {
         Returns: Json
       }
       brizu_pix_cobre_hoje: { Args: { _shop_id: string }; Returns: boolean }
+      brizu_plataforma_caminho_ate_assinar: {
+        Args: { _ator: string; _dias: number }
+        Returns: Json
+      }
       brizu_plataforma_concluir_loja: {
         Args: { _ator: string; _chave: string; _dono: string }
         Returns: Json

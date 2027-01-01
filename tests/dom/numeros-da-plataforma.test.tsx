@@ -15,6 +15,8 @@ vi.mock("@tanstack/react-router", () => ({
   Link: ({ children }: { children: ReactNode }) => <a href="/x">{children}</a>,
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: <T,>(fn: T) => fn }));
+// quadro com leitura e prova próprias (caminho-ate-assinar.test.tsx)
+vi.mock("@/components/platform/caminho-ate-assinar", () => ({ CaminhoAteAssinar: () => null }));
 vi.mock("@/lib/plataforma/platform-ops.functions", () => ({
   platformAnalyticsOverview: servidor.resumo,
 }));

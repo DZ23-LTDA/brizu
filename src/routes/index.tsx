@@ -22,6 +22,7 @@ import { buscaDaHome } from "@/lib/marketplace/escolha-de-cidade";
 import { listarNovidades } from "@/lib/conteudo/novidades.functions";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { useContarAoVer } from "@/hooks/use-contar-ao-ver";
 import { PublicHeader } from "@/components/public/public-header";
 import { PublicFooter } from "@/components/public/public-footer";
 import { AppPromoSection } from "@/components/marketing/app-promo-section";
@@ -476,8 +477,10 @@ function ComoFunciona() {
 }
 
 function ParaNegocios() {
+  const ref = useContarAoVer<HTMLElement>("negocios");
   return (
     <section
+      ref={ref}
       id="negocios"
       aria-labelledby="negocios-titulo"
       className="bg-marinho py-16 text-white sm:py-24"

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { AvisoDeErro } from "@/components/aviso-de-erro";
+import { CaminhoAteAssinar } from "@/components/platform/caminho-ate-assinar";
 import { ExplicacaoDoNumero } from "@/components/platform/explicacao-do-numero";
 import { Card } from "@/components/ui/card";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
@@ -96,6 +97,8 @@ function AnalyticsPage() {
         </div>
         <ExplicacaoDoNumero linhas={regra.ativos} />
       </Card>
+
+      <CaminhoAteAssinar />
     </div>
   );
 }

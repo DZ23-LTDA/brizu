@@ -167,6 +167,7 @@ import { Route as ApiPublicHorarioRouteImport } from './routes/api/public/horari
 import { Route as ApiPublicLiveRouteImport } from './routes/api/public/live'
 import { Route as ApiPublicMarketplaceEventRouteImport } from './routes/api/public/marketplace-event'
 import { Route as ApiPublicMetaWebhookRouteImport } from './routes/api/public/meta-webhook'
+import { Route as ApiPublicPassoDoSiteRouteImport } from './routes/api/public/passo-do-site'
 import { Route as ApiPublicReadyRouteImport } from './routes/api/public/ready'
 import { Route as ApiPushRegisterTokenRouteImport } from './routes/api/push/register-token'
 import { Route as ApiSofiaChatRouteImport } from './routes/api/sofia/chat'
@@ -1140,6 +1141,11 @@ const ApiPublicMetaWebhookRoute = ApiPublicMetaWebhookRouteImport.update({
   path: '/api/public/meta-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicPassoDoSiteRoute = ApiPublicPassoDoSiteRouteImport.update({
+  id: '/api/public/passo-do-site',
+  path: '/api/public/passo-do-site',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicReadyRoute = ApiPublicReadyRouteImport.update({
   id: '/api/public/ready',
   path: '/api/public/ready',
@@ -1875,6 +1881,7 @@ export interface FileRoutesByFullPath {
   '/api/public/live': typeof ApiPublicLiveRoute
   '/api/public/marketplace-event': typeof ApiPublicMarketplaceEventRoute
   '/api/public/meta-webhook': typeof ApiPublicMetaWebhookRoute
+  '/api/public/passo-do-site': typeof ApiPublicPassoDoSiteRoute
   '/api/public/ready': typeof ApiPublicReadyRoute
   '/api/push/register-token': typeof ApiPushRegisterTokenRoute
   '/api/sofia/chat': typeof ApiSofiaChatRoute
@@ -2129,6 +2136,7 @@ export interface FileRoutesByTo {
   '/api/public/live': typeof ApiPublicLiveRoute
   '/api/public/marketplace-event': typeof ApiPublicMarketplaceEventRoute
   '/api/public/meta-webhook': typeof ApiPublicMetaWebhookRoute
+  '/api/public/passo-do-site': typeof ApiPublicPassoDoSiteRoute
   '/api/public/ready': typeof ApiPublicReadyRoute
   '/api/push/register-token': typeof ApiPushRegisterTokenRoute
   '/api/sofia/chat': typeof ApiSofiaChatRoute
@@ -2391,6 +2399,7 @@ export interface FileRoutesById {
   '/api/public/live': typeof ApiPublicLiveRoute
   '/api/public/marketplace-event': typeof ApiPublicMarketplaceEventRoute
   '/api/public/meta-webhook': typeof ApiPublicMetaWebhookRoute
+  '/api/public/passo-do-site': typeof ApiPublicPassoDoSiteRoute
   '/api/public/ready': typeof ApiPublicReadyRoute
   '/api/push/register-token': typeof ApiPushRegisterTokenRoute
   '/api/sofia/chat': typeof ApiSofiaChatRoute
@@ -2653,6 +2662,7 @@ export interface FileRouteTypes {
     | '/api/public/live'
     | '/api/public/marketplace-event'
     | '/api/public/meta-webhook'
+    | '/api/public/passo-do-site'
     | '/api/public/ready'
     | '/api/push/register-token'
     | '/api/sofia/chat'
@@ -2907,6 +2917,7 @@ export interface FileRouteTypes {
     | '/api/public/live'
     | '/api/public/marketplace-event'
     | '/api/public/meta-webhook'
+    | '/api/public/passo-do-site'
     | '/api/public/ready'
     | '/api/push/register-token'
     | '/api/sofia/chat'
@@ -3168,6 +3179,7 @@ export interface FileRouteTypes {
     | '/api/public/live'
     | '/api/public/marketplace-event'
     | '/api/public/meta-webhook'
+    | '/api/public/passo-do-site'
     | '/api/public/ready'
     | '/api/push/register-token'
     | '/api/sofia/chat'
@@ -3333,6 +3345,7 @@ export interface RootRouteChildren {
   ApiPublicLiveRoute: typeof ApiPublicLiveRoute
   ApiPublicMarketplaceEventRoute: typeof ApiPublicMarketplaceEventRoute
   ApiPublicMetaWebhookRoute: typeof ApiPublicMetaWebhookRoute
+  ApiPublicPassoDoSiteRoute: typeof ApiPublicPassoDoSiteRoute
   ApiPublicReadyRoute: typeof ApiPublicReadyRoute
   ApiPushRegisterTokenRoute: typeof ApiPushRegisterTokenRoute
   ApiSofiaChatRoute: typeof ApiSofiaChatRoute
@@ -4529,6 +4542,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicMetaWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/passo-do-site': {
+      id: '/api/public/passo-do-site'
+      path: '/api/public/passo-do-site'
+      fullPath: '/api/public/passo-do-site'
+      preLoaderRoute: typeof ApiPublicPassoDoSiteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/ready': {
       id: '/api/public/ready'
       path: '/api/public/ready'
@@ -5702,6 +5722,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicLiveRoute: ApiPublicLiveRoute,
   ApiPublicMarketplaceEventRoute: ApiPublicMarketplaceEventRoute,
   ApiPublicMetaWebhookRoute: ApiPublicMetaWebhookRoute,
+  ApiPublicPassoDoSiteRoute: ApiPublicPassoDoSiteRoute,
   ApiPublicReadyRoute: ApiPublicReadyRoute,
   ApiPushRegisterTokenRoute: ApiPushRegisterTokenRoute,
   ApiSofiaChatRoute: ApiSofiaChatRoute,

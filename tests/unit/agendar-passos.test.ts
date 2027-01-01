@@ -130,7 +130,9 @@ describe("contagem anônima dos passos do /agendar", () => {
 
 describe("o /agendar emite os passos sem pesar", () => {
   const rota = readFileSync("src/routes/agendar.$shopSlug.tsx", "utf8");
-  const modulo = readFileSync("src/lib/agendar-passos.ts", "utf8");
+  const modulo = ["src/lib/agendar-passos.ts", "src/lib/infra/envio-no-ocio.ts"]
+    .map((arquivo) => readFileSync(arquivo, "utf8"))
+    .join("\n");
 
   it.each([
     "booking_started",

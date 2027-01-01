@@ -65,6 +65,7 @@ export const ESQUEMA = {
   // Lojas de aplicativo (a regra de host oficial está em lib/mobile/store-links.ts)
   ANDROID_STORE_URL: r("site", url),
   IOS_APP_STORE_URL: r("site", url),
+  VITE_MEDICAO_DO_SITE: doBuild("site", booleano),
   VITE_ANDROID_STORE_URL: doBuild("site"),
   VITE_IOS_APP_STORE_URL: doBuild("site"),
   TRUSTED_IP_HEADER: r("site"),

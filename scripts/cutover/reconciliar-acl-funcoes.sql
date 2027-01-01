@@ -444,6 +444,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_conta_por_email(text) FROM PUBLIC, anon, 
 GRANT EXECUTE ON ROUTINE public.brizu_conta_por_email(text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_contar_caixa(uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_contar_caixa(uuid,integer) TO authenticated;
+REVOKE EXECUTE ON ROUTINE public.brizu_contar_passo_do_site(text,text) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_contar_passo_do_site(text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_contar_passo(uuid,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_contar_passo(uuid,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_contato_das_minhas_lojas() FROM PUBLIC, anon, authenticated, service_role;
@@ -1011,6 +1013,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_perfis_escondidos(timestamp with time zon
 GRANT EXECUTE ON ROUTINE public.brizu_perfis_escondidos(timestamp with time zone,uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_pix_cobre_hoje(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_pix_cobre_hoje(uuid) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_plataforma_caminho_ate_assinar(uuid,integer) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_plataforma_caminho_ate_assinar(uuid,integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_plataforma_concluir_loja(uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_plataforma_concluir_loja(uuid,uuid,uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_plataforma_contestacoes(integer) FROM PUBLIC, anon, authenticated, service_role;

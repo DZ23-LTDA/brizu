@@ -8,7 +8,7 @@ import {
   softwareApplicationJsonLd,
 } from "@/lib/conteudo/discoverability";
 import { MARCA } from "@/lib/infra/marca";
-import { useState, useMemo } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { Check, X, ArrowRight, CreditCard, Gift, LogOut, Unlock } from "lucide-react";
 import { m, AnimatePresence } from "framer-motion";
 import { MovimentoSobDemanda } from "@/components/motion/movimento-sob-demanda";
@@ -34,6 +34,7 @@ import {
 } from "@/components/ui/accordion";
 import { CamposDasFaltas, ContaDasFaltas } from "@/components/marketing/calculadora-de-faltas";
 import { useCalculadoraDeFaltas } from "@/hooks/use-calculadora-de-faltas";
+import { contarPassoDoSite } from "@/lib/medicao/passos-do-site";
 import { WhatsappHumano } from "@/components/public/whatsapp-humano";
 
 const reais = (centavos: number) =>
@@ -93,6 +94,7 @@ function PlansPage() {
   // G3: só a conta do que a falta custa, a mesma da home, sem fator de "recuperação"
   const faltas = useCalculadoraDeFaltas({ faltas: "15", preco: "50,00" });
   const ticketAverage = (faltas.preco ?? 0) / 100;
+  useEffect(() => contarPassoDoSite("planos"), []);
   // quantos atendimentos que deixam de faltar pagam o plano de 2 a 5
   // profissionais no mês (preço do catálogo, não número fixo no texto)
   const precoMensalPro = STRIPE_CATALOG.pro.prices.monthly.amountCents / 100;

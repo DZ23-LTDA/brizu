@@ -12,6 +12,7 @@
  * O servidor só aceita o nome do passo e o id de uma loja pública
  * (`/api/public/marketplace-event`).
  */
+import { agendarNoOcio, enviarSemEsperar } from "@/lib/infra/envio-no-ocio";
 
 type PassoDoAgendamento =
   | "booking_started"
@@ -30,8 +31,6 @@ export interface DependenciasDoContador {
 }
 
 const ENDERECO = "/api/public/marketplace-event";
-/** Se o navegador nunca ficar ocioso, o envio sai mesmo assim depois disto. */
-const LIMITE_DE_ESPERA_MS = 4000;
 
 export function criarContadorDePassos(
   dependencias: DependenciasDoContador,
@@ -64,29 +63,6 @@ export function criarContadorDePassos(
   };
 }
 
-function agendarNoOcio(fn: () => void): void {
-  if (typeof window === "undefined") return;
-  if (typeof window.requestIdleCallback === "function") {
-    window.requestIdleCallback(fn, { timeout: LIMITE_DE_ESPERA_MS });
-    return;
-  }
-  window.setTimeout(fn, 1500);
-}
-
-function enviarSemEsperar(corpo: string): void {
-  if (typeof navigator === "undefined") return;
-  if (typeof navigator.sendBeacon === "function") {
-    const entrou = navigator.sendBeacon(ENDERECO, new Blob([corpo], { type: "application/json" }));
-    if (entrou) return;
-  }
-  void fetch(ENDERECO, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: corpo,
-    keepalive: true,
-  }).catch(() => {});
-}
-
 function armazenamentoDaAba(): Pick<Storage, "getItem" | "setItem"> | null {
   try {
     return typeof window === "undefined" ? null : window.sessionStorage;
@@ -98,6 +74,6 @@ function armazenamentoDaAba(): Pick<Storage, "getItem" | "setItem"> | null {
 /** O contador do navegador: use nos efeitos e nos cliques do /agendar. */
 export const contarPassoDoAgendamento = criarContadorDePassos({
   agendar: agendarNoOcio,
-  enviar: enviarSemEsperar,
+  enviar: (corpo) => enviarSemEsperar(ENDERECO, corpo),
   armazenamento: armazenamentoDaAba,
 });

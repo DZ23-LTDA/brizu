@@ -26,7 +26,7 @@ const PublicEvent = z.object({
   shopId: z.string().uuid().nullish(),
 });
 
-function configured() {
+export function configured() {
   return Boolean(
     lerAmbiente("SUPABASE_URL") &&
     (lerAmbiente("SUPABASE_SERVICE_ROLE_KEY") || lerAmbiente("SB_SERVICE_ROLE_KEY")),
@@ -52,6 +52,21 @@ function chaveDeQuemPede(request: Request): string {
   return pseudonimo(segredo, getClientIp(request));
 }
 
+/** O corpo já conferido, ou null: outra origem, grande demais ou fora do formato. Corpo que não é JSON lança. */
+export async function lerTelemetria<T>(request: Request, formato: z.ZodType<T>): Promise<T | null> {
+  const origin = request.headers.get("origin");
+  if (origin && origin !== new URL(request.url).origin) return null;
+  if (Number(request.headers.get("content-length") ?? 0) > 1024) return null;
+  const text = await request.text();
+  if (text.length > 1024) return null;
+  return formato.safeParse(JSON.parse(text)).data ?? null;
+}
+
+/** Até 60 por hora, por quem pede, em cada contagem. */
+export async function dentroDoLimite(request: Request, contagem: string): Promise<boolean> {
+  return (await checkRateLimit(`${contagem}:${chaveDeQuemPede(request)}`, 60, 3600)).allowed;
+}
+
 /** Soma um na contagem do passo (loja e dia). Nenhum dado de quem passou. */
 async function contarPasso(shopId: string, passo: string): Promise<void> {
   const { error } = await supabaseAdmin.rpc("brizu_contar_passo", {
@@ -68,16 +83,10 @@ async function contarPasso(shopId: string, passo: string): Promise<void> {
 export async function recordMarketplaceEvent(request: Request): Promise<void> {
   if (!configured()) return;
   try {
-    const origin = request.headers.get("origin");
-    if (origin && origin !== new URL(request.url).origin) return;
-    if (Number(request.headers.get("content-length") ?? 0) > 1024) return;
-    const text = await request.text();
-    if (text.length > 1024) return;
-    const parsed = PublicEvent.safeParse(JSON.parse(text));
-    if (!parsed.success) return;
-    const { event, shopId } = parsed.data;
-    const rate = await checkRateLimit(`marketplace-event:${chaveDeQuemPede(request)}`, 60, 3600);
-    if (!rate.allowed) return;
+    const lido = await lerTelemetria(request, PublicEvent);
+    if (!lido) return;
+    const { event, shopId } = lido;
+    if (!(await dentroDoLimite(request, "marketplace-event"))) return;
     if (shopId) {
       const { data, error } = await supabase
         .from("barber_catalog_profiles_scoped")

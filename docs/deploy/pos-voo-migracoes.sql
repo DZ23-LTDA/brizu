@@ -4452,3 +4452,26 @@ select case when tabela_fechada and servidor and not api and dona and plano and 
                         to_regprocedure('public.brizu_dominio_reconferido(uuid,text,text)'),
                         to_regprocedure('public.brizu_agendar_dominios()')]) f
   ) passo755;
+
+-- 775) TRAVA: o caminho até assinar só é contado e lido pelo servidor, a leitura confere o super admin, e a limpeza de 13 meses
+--      está agendada e na lista da vigia, se a vigia existir (20261124003775). Certo = "ok".
+select case when servidor and not fora and tabela_fechada and confere and agendada and vigiada
+            then 'ok: o caminho até assinar está fechado e a limpeza das contagens está agendada'
+            else ('BLOQUEADOR caminho até assinar: servidor=' || servidor || ' fora=' || fora || ' tabela_fechada=' || tabela_fechada
+                  || ' confere=' || confere || ' agendada=' || agendada || ' vigiada=' || vigiada)::int::text end as resultado
+  from (
+    select (select bool_and(coalesce(has_function_privilege('service_role', to_regprocedure(f), 'EXECUTE'), false)) from unnest(r.portas) f) as servidor,
+           (select bool_or(coalesce(has_function_privilege(p.papel, to_regprocedure(f), 'EXECUTE'), false))
+              from unnest(array['anon', 'authenticated']) as p(papel) cross join unnest(r.portas) f)
+             or (select bool_or(coalesce(has_function_privilege(p.papel, to_regprocedure('private.brizu_apagar_contagens_antigas()'), 'EXECUTE'), true))
+                   from unnest(array['anon', 'authenticated', 'service_role']) as p(papel)) as fora,
+           (select bool_and(coalesce(not has_table_privilege(p.papel, to_regclass('private.brizu_passos_do_site'), 'SELECT, INSERT, UPDATE, DELETE'), false))
+              from unnest(array['anon', 'authenticated', 'service_role']) as p(papel)) as tabela_fechada,
+           coalesce(pg_get_functiondef(to_regprocedure(r.portas[2])) like '%IF _ator IS NULL OR NOT coalesce(public.has_role(_ator, ''super_admin''%', false) as confere,
+           (xpath('/table/row/n/text()', query_to_xml(case when to_regclass('cron.job') is null then 'select 0 as n'
+              else $q$select count(*) as n from cron.job where jobname = 'brizu-retencao-contagens' and active and schedule = '57 4 * * *'
+                       and command = 'SELECT private.brizu_apagar_contagens_antigas()'$q$ end, false, false, '')))[1]::text = '1' as agendada,
+           (xpath('/table/row/n/text()', query_to_xml(case when to_regclass('private.brizu_rotinas') is null then 'select 1 as n'
+              else $q$select count(*) as n from private.brizu_rotinas where nome = 'brizu-retencao-contagens'$q$ end, false, false, '')))[1]::text = '1' as vigiada
+      from (select array['public.brizu_contar_passo_do_site(text,text)', 'public.brizu_plataforma_caminho_ate_assinar(uuid,integer)'] as portas) r
+  ) passo775;
