@@ -20,16 +20,23 @@ export async function avisarGastosDeIa(agora = new Date()): Promise<void> {
     const nomeDoMes = rotuloDia(`${mes}-01`, { month: "long", year: "numeric" });
     const avisos = itens
       .filter((i) => i.nivel !== "normal")
-      .map((i) => ({
-        id: idFixo(`${AVISO_DO_GASTO}:${i.id}:${mes}:${i.nivel}`),
-        kind: AVISO_DO_GASTO,
-        severity: i.nivel === "prejuizo" ? "critical" : "warning",
-        title:
-          i.nivel === "prejuizo"
-            ? "Estabelecimento gasta com IA tudo o que paga, ou mais"
-            : "Gasto com IA pede atenção",
-        message: `${i.nome}: ${i.gasto.parcial ? "pelo menos " : ""}${formatCents(i.gasto.centavos)} em ${nomeDoMes}; paga ${formatCents(i.pagaCentavos)} por mês, pelo plano. Veja em Custos de IA.`,
-      }));
+      .map((i) => {
+        // sem tarifa o WhatsApp não entra: o aviso não pode dizer que a soma o inclui
+        const semTarifa = i.whatsapp.centavos === null;
+        const oQue = semTarifa ? "IA" : "IA e WhatsApp";
+        const incompleto = i.gasto.parcial || (semTarifa && i.whatsapp.mensagens > 0);
+        const total = i.gasto.centavos + (i.whatsapp.centavos ?? 0);
+        return {
+          id: idFixo(`${AVISO_DO_GASTO}:${i.id}:${mes}:${i.nivel}`),
+          kind: AVISO_DO_GASTO,
+          severity: i.nivel === "prejuizo" ? "critical" : "warning",
+          title:
+            i.nivel === "prejuizo"
+              ? `Estabelecimento gasta com ${oQue} tudo o que paga, ou mais`
+              : `Gasto com ${oQue} pede atenção`,
+          message: `${i.nome}: ${incompleto ? "pelo menos " : ""}${formatCents(total)} em ${nomeDoMes}; paga ${formatCents(i.pagaCentavos)} por mês, pelo plano.${semTarifa && i.whatsapp.mensagens > 0 ? " O WhatsApp não entrou na conta: tarifa não configurada." : ""} Veja em Custos de IA e WhatsApp.`,
+        };
+      });
     if (avisos.length === 0) continue;
     const { error } = await supabaseAdmin
       .from("platform_notifications")

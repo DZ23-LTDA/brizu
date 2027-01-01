@@ -38,7 +38,7 @@ export const Route = createFileRoute("/_authenticated/platform")({
           { to: "/platform/billing", label: "Cobrança" },
           { to: "/platform/contestacoes", label: "Contestações" },
           { to: "/platform/licenses", label: "Licenças" },
-          { to: "/platform/custos", label: "Custos de IA" },
+          { to: "/platform/custos", label: "Custos de IA e WhatsApp" },
           { to: "/platform/recovery", label: "Recuperação de acesso" },
           { to: "/platform/resgates", label: "Resgate de conta" },
           { to: "/platform/termos", label: "Termos de uso" },

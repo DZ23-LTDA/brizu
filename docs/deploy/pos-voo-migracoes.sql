@@ -145,7 +145,9 @@ with esperado(indice, tabela, definicao) as (
          ('comandas_loja_abertura_idx', 'public.comandas',
           'CREATE INDEX comandas_loja_abertura_idx ON public.comandas USING btree (shop_id, opened_at, id)'),
          ('whatsapp_messages_apagada_em_idx', 'public.whatsapp_messages',
-          'CREATE INDEX whatsapp_messages_apagada_em_idx ON public.whatsapp_messages USING btree (apagada_em) WHERE (apagada_em IS NOT NULL)')
+          'CREATE INDEX whatsapp_messages_apagada_em_idx ON public.whatsapp_messages USING btree (apagada_em) WHERE (apagada_em IS NOT NULL)'),
+         ('whatsapp_messages_saida_created_idx', 'public.whatsapp_messages',
+          'CREATE INDEX whatsapp_messages_saida_created_idx ON public.whatsapp_messages USING btree (created_at) WHERE (direction = ''outbound''::text)')
 ),
 medido as (
   select e.indice,
@@ -182,12 +184,12 @@ select indice,
 
 -- 2b) TRAVA do passo 2: mesmo cálculo; dá ERRO (e, no psql com ON_ERROR_STOP,
 --     código de saída diferente de zero) se algum índice não estiver certo
---     ou se faltar linha (são 4 índices). Tudo certo = uma linha "ok".
+--     ou se faltar linha (são 5 índices). Tudo certo = uma linha "ok".
 select case
-         when count(*) = 4 and bool_and(certo) then 'ok: índices pós-deploy válidos'
+         when count(*) = 5 and bool_and(certo) then 'ok: índices pós-deploy válidos'
          else ('BLOQUEADOR índices: ' ||
                coalesce(string_agg(case when not certo then indice || ' (' || coalesce(motivo, 'sem motivo') || ')' end, ', '),
-                        'esperadas 4 linhas, vieram ' || count(*)))::int::text
+                        'esperadas 5 linhas, vieram ' || count(*)))::int::text
        end as resultado
   from (
 with esperado(indice, tabela, definicao) as (
@@ -198,7 +200,9 @@ with esperado(indice, tabela, definicao) as (
          ('comandas_loja_abertura_idx', 'public.comandas',
           'CREATE INDEX comandas_loja_abertura_idx ON public.comandas USING btree (shop_id, opened_at, id)'),
          ('whatsapp_messages_apagada_em_idx', 'public.whatsapp_messages',
-          'CREATE INDEX whatsapp_messages_apagada_em_idx ON public.whatsapp_messages USING btree (apagada_em) WHERE (apagada_em IS NOT NULL)')
+          'CREATE INDEX whatsapp_messages_apagada_em_idx ON public.whatsapp_messages USING btree (apagada_em) WHERE (apagada_em IS NOT NULL)'),
+         ('whatsapp_messages_saida_created_idx', 'public.whatsapp_messages',
+          'CREATE INDEX whatsapp_messages_saida_created_idx ON public.whatsapp_messages USING btree (created_at) WHERE (direction = ''outbound''::text)')
 ),
 medido as (
   select e.indice,
@@ -4534,3 +4538,21 @@ select case
                                 'public.lgpd_plataforma_corrigir(uuid,uuid,text,text,text)', 'public.lgpd_reservar_aviso_de_correcao()',
                                 'public.lgpd_aviso_de_correcao_entregue(uuid)', 'public.lgpd_avisos_de_correcao_sem_entrega(uuid)']) n) x
   ) passo740;
+
+-- 741) TRAVA: custo de WhatsApp (20261124003741, roteiro item 1.208). Dá ERRO se falta uma rotina, se a API a executa ou se a
+--      tabela da tarifa está aberta. "ok" = certo. O índice é conferido no passo 2.
+select case
+         when rotinas = 2 and abertas = 0 and tabela then 'ok: custo de WhatsApp só do servidor'
+         else ('BLOQUEADOR custo de WhatsApp: rotinas=' || rotinas || ' abertas=' || abertas || ' tabela=' || tabela)::int::text
+       end as resultado
+  from (
+    select count(f) as rotinas,
+           count(f) filter (where has_function_privilege('anon', f, 'EXECUTE') or has_function_privilege('authenticated', f, 'EXECUTE')
+                               or not has_function_privilege('service_role', f, 'EXECUTE')) as abertas,
+           coalesce((select bool_and(not has_table_privilege(papel, to_regclass('private.brizu_tarifa_whatsapp'),
+                                                             'SELECT, INSERT, UPDATE, DELETE'))
+                       from unnest(array['anon', 'authenticated', 'service_role']) papel), false) as tabela
+      from (select to_regprocedure(n)::oid as f
+              from unnest(array['public.brizu_plataforma_definir_tarifa_whatsapp(uuid,numeric)',
+                                'public.brizu_plataforma_whatsapp_do_mes(date)']) n) x
+  ) passo741;

@@ -11,11 +11,17 @@ const estado = vi.hoisted(() => ({
   usos: [] as unknown[],
   mes: null as unknown,
   erroNaSoma: null as null | { message: string },
+  whatsapp: {
+    centavos_por_mensagem: null as number | null,
+    mensagens: {} as Record<string, number>,
+  },
 }));
 vi.mock("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
     from: (t: string) => estado.from(t),
-    rpc: (_nome: string, args: { _mes: string }) => {
+    rpc: (nome: string, args: { _mes: string }) => {
+      if (nome === "brizu_plataforma_whatsapp_do_mes")
+        return Promise.resolve({ data: estado.whatsapp, error: null });
       estado.mes = args._mes;
       const consulta = {
         order: () => consulta,

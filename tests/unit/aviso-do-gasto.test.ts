@@ -20,6 +20,7 @@ const item = (id: string, nivel: string, centavos: number, parcial = false) => (
   nivel,
   pagaCentavos: 10000,
   gasto: { centavos, parcial },
+  whatsapp: { mensagens: 0, centavos: null },
 });
 const avisos = () => estado.sb!.tabelas.platform_notifications!;
 const meses = () => estado.custos.mock.calls.map((c) => c[0]);

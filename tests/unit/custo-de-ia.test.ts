@@ -5,6 +5,7 @@ import {
   gastoDeIa,
   nivelDoGasto,
   type LinhaDeUso,
+  gastoDeWhatsapp,
 } from "@/lib/plataforma/custo-de-ia";
 
 const linha = (mudanca: Partial<LinhaDeUso> = {}): LinhaDeUso => ({
@@ -90,4 +91,12 @@ it("todo preço tem página oficial, dia da consulta e linhas em ordem de data",
     const datas = precos.map((p) => p.desde ?? "");
     expect(datas, modelo).toEqual([...datas].sort());
   }
+});
+
+describe("gasto de WhatsApp", () => {
+  it("sem tarifa não inventa valor; com tarifa arredonda o total, e não cada mensagem", () => {
+    expect(gastoDeWhatsapp(100, null)).toEqual({ mensagens: 100, centavos: null });
+    expect(gastoDeWhatsapp(100, 0)).toEqual({ mensagens: 100, centavos: 0 });
+    expect(gastoDeWhatsapp(101, 4.25)).toEqual({ mensagens: 101, centavos: 429 });
+  });
 });

@@ -69,3 +69,9 @@ CREATE INDEX CONCURRENTLY IF NOT EXISTS comandas_loja_abertura_idx
 CREATE INDEX CONCURRENTLY IF NOT EXISTS whatsapp_messages_apagada_em_idx
   ON public.whatsapp_messages (apagada_em)
   WHERE apagada_em IS NOT NULL;
+
+-- 5) Custo de WhatsApp (migração 20261124003741): a soma do mês conta as mensagens de saída de todos os estabelecimentos
+--    por data. Fora das migrações pelo mesmo motivo do 4).
+CREATE INDEX CONCURRENTLY IF NOT EXISTS whatsapp_messages_saida_created_idx
+  ON public.whatsapp_messages (created_at)
+  WHERE direction = 'outbound';

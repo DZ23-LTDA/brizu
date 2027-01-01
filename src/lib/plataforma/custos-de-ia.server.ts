@@ -8,8 +8,10 @@ import {
 } from "@/lib/financeiro/billing/catalog";
 import {
   gastoDeIa,
+  gastoDeWhatsapp,
   nivelDoGasto,
   type GastoDeIa,
+  type GastoDeWhatsapp,
   type LinhaDeUso,
   type NivelDoGasto,
 } from "@/lib/plataforma/custo-de-ia";
@@ -29,6 +31,7 @@ export type CustoDoEstabelecimento = {
   situacao: string;
   pagaCentavos: number;
   gasto: GastoDeIa;
+  whatsapp: GastoDeWhatsapp;
   margemCentavos: number;
   nivel: NivelDoGasto;
   /** usos contados no teto do mês corrente; nulo em meses passados, em que o contador já não vale */
@@ -40,6 +43,8 @@ export type CustosDeIa = {
   /** o mês é de antes de a transcrição e a voz entrarem na medida */
   semAudioEVoz: boolean;
   itens: CustoDoEstabelecimento[];
+  /** tarifa do mês por mensagem enviada, em centavos; nulo: não configurada */
+  tarifaDoWhatsapp: number | null;
   /** uso da própria plataforma: blog e conversas da super administração */
   daPlataforma: GastoDeIa;
 };
@@ -76,7 +81,7 @@ export async function custosDeIa(mes: string, agora = new Date()): Promise<Custo
             .range(de, ate),
         );
 
-  const [usos, lojas, concessoes, assinaturas, pix, primeiroAudio, respostas, audios] =
+  const [usos, lojas, concessoes, assinaturas, pix, primeiroAudio, respostas, audios, whatsapp] =
     await Promise.all([
       lerTodas<LinhaDeUso>((de, ate) =>
         supabaseAdmin
@@ -127,8 +132,14 @@ export async function custosDeIa(mes: string, agora = new Date()): Promise<Custo
         .limit(1),
       contadores("resposta"),
       contadores("audio"),
+      supabaseAdmin.rpc("brizu_plataforma_whatsapp_do_mes", { _mes: `${mes}-01` }),
     ]);
   if (primeiroAudio.error) throw new Error(primeiroAudio.error.message);
+  if (whatsapp.error) throw new Error(whatsapp.error.message);
+  const doWhatsapp = whatsapp.data as {
+    centavos_por_mensagem: number | null;
+    mensagens: Record<string, number>;
+  };
 
   const vigentes = agrupar(
     concessoes.filter(
@@ -179,6 +190,11 @@ export async function custosDeIa(mes: string, agora = new Date()): Promise<Custo
       .map((l) => {
         const gasto = gastoDeIa(usosDe.get(l.id) ?? [], mes);
         const pagaCentavos = paga(l);
+        const noWhatsapp = gastoDeWhatsapp(
+          doWhatsapp.mensagens[l.id] ?? 0,
+          doWhatsapp.centavos_por_mensagem,
+        );
+        const total = gasto.centavos + (noWhatsapp.centavos ?? 0);
         return {
           id: l.id,
           nome: l.name,
@@ -186,8 +202,9 @@ export async function custosDeIa(mes: string, agora = new Date()): Promise<Custo
           situacao: l.plan_status,
           pagaCentavos,
           gasto,
-          margemCentavos: pagaCentavos - gasto.centavos,
-          nivel: nivelDoGasto(gasto.centavos, pagaCentavos),
+          whatsapp: noWhatsapp,
+          margemCentavos: pagaCentavos - total,
+          nivel: nivelDoGasto(total, pagaCentavos),
           teto:
             mes === mesAtual
               ? {
@@ -199,6 +216,7 @@ export async function custosDeIa(mes: string, agora = new Date()): Promise<Custo
       })
       // quem mais passa do que paga vem primeiro
       .sort((a, b) => a.margemCentavos - b.margemCentavos || a.nome.localeCompare(b.nome, "pt-BR")),
+    tarifaDoWhatsapp: doWhatsapp.centavos_por_mensagem,
     daPlataforma: gastoDeIa(usosDe.get(null) ?? [], mes),
   };
 }

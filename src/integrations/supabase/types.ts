@@ -20169,6 +20169,10 @@ export type Database = {
           shop_id: string
         }[]
       }
+      brizu_plataforma_definir_tarifa_whatsapp: {
+        Args: { _ator_id: string; _centavos: number }
+        Returns: undefined
+      }
       brizu_plataforma_indicacoes: {
         Args: { _ator: string }
         Returns: {
@@ -20261,6 +20265,10 @@ export type Database = {
           sem_medida: number
           shop_id: string
         }[]
+      }
+      brizu_plataforma_whatsapp_do_mes: {
+        Args: { _mes: string }
+        Returns: Json
       }
       brizu_pode_encerrar: { Args: { _shop_id: string }; Returns: boolean }
       brizu_pode_enviar_oferta: {

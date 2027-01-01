@@ -4277,6 +4277,17 @@ e-mail (só retirar) e aniversário (se não cruzar os 18 anos). Ela vê só o v
 - **ACL do corte:** muda (seis funções novas); o `reconciliar-acl-funcoes.sql` deste commit já as traz.
 - **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003740-desfaz-plataforma-corrige-pelo-pedido.sql`.
 
+### 1.208 Custo de WhatsApp na margem (migração 003741)
+
+A tela de custos passa a somar o WhatsApp ao gasto de IA, e o aviso de 30% e 100% da mensalidade usa a soma.
+
+- **Ordem:** depois da 003468 e antes do app. O app antigo continua funcionando.
+- **Depois da migração:** rode o `indices-pos-deploy.sql` (índice 5, sem parar as mensagens). Depois, os passos 2 e 741 do
+  `pos-voo-migracoes.sql` respondem "ok".
+- **Depois do app:** cadastre a tarifa por mensagem em Custos de IA e WhatsApp. Sem ela a tela diz "não configurado". Não há
+  valor de fábrica: use o da fatura do seu provedor (0 se o envio não custa).
+- **Voltar atrás:** primeiro o app, depois `docs/deploy/rollback/20261124003741-desfaz-custo-do-whatsapp.sql`.
+
 ### 1.221 Avisos de prazo dos Pedidos LGPD (migração 003507)
 
 O pedido só aparecia para quem abrisse a tela. Agora a dona, as sócias e a administração recebem e-mail e aviso no aparelho quando ele

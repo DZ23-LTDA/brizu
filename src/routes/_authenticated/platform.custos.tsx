@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -8,6 +8,8 @@ import { AvisoDeErro } from "@/components/aviso-de-erro";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { DOLAR_DA_CONTA } from "@/data/precos-de-ia";
 import { formatCents } from "@/lib/comum/format";
 import { mensagemDeErroParaTela } from "@/lib/comum/mensagem-de-erro";
@@ -19,7 +21,10 @@ import {
   type GastoDeIa,
 } from "@/lib/plataforma/custo-de-ia";
 import type { CustoDoEstabelecimento, CustosDeIa } from "@/lib/plataforma/custos-de-ia.server";
-import { platformCustosDeIa } from "@/lib/plataforma/platform-centers.functions";
+import {
+  platformCustosDeIa,
+  platformDefinirTarifaDoWhatsapp,
+} from "@/lib/plataforma/platform-centers.functions";
 import { inicioDoMes, inicioDoMesSeguinte, rotuloDia, somarDias } from "@/lib/shop-clock";
 import { mesDoTeto, PERTO_DO_TETO, TETOS_DA_IA } from "@/lib/sofia/teto-da-ia";
 
@@ -44,9 +49,10 @@ function CustosPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Custos de IA</h1>
+        <h1 className="text-2xl font-bold">Custos de IA e WhatsApp</h1>
         <p className="text-sm text-muted-foreground">
-          Quanto cada estabelecimento gasta com a Sofia e quanto paga hoje pelo plano.
+          Quanto cada estabelecimento gasta com a Sofia e com o WhatsApp, e quanto paga hoje pelo
+          plano.
         </p>
       </div>
 
@@ -93,7 +99,9 @@ function CustosPage() {
 }
 
 function Custos({ data }: { data: CustosDeIa }) {
-  const comUso = data.itens.filter((i) => i.gasto.chamadas > 0 || i.gasto.perdidos > 0);
+  const comUso = data.itens.filter(
+    (i) => i.gasto.chamadas > 0 || i.gasto.perdidos > 0 || i.whatsapp.mensagens > 0,
+  );
   const semUso = data.itens.length - comUso.length;
   return (
     <div className="space-y-4">
@@ -113,9 +121,15 @@ function Custos({ data }: { data: CustosDeIa }) {
         {data.semAudioEVoz && <p>Neste mês a conta não inclui áudio e voz.</p>}
       </Card>
 
+      <TarifaDoWhatsapp
+        key={`${data.mes}-${data.tarifaDoWhatsapp}`}
+        tarifa={data.tarifaDoWhatsapp}
+        mesCorrente={data.mes === data.mesAtual}
+      />
+
       {comUso.length === 0 ? (
         <Card className="p-6 text-sm text-muted-foreground">
-          Nenhum estabelecimento usou a Sofia neste mês.
+          Nenhum estabelecimento usou a Sofia nem enviou mensagem neste mês.
         </Card>
       ) : (
         <ul className="space-y-3">
@@ -162,11 +176,21 @@ function Linha({ item }: { item: CustoDoEstabelecimento }) {
         )}
         {item.nivel === "atencao" && <Badge>Atenção</Badge>}
       </div>
-      <dl className="grid gap-3 text-sm sm:grid-cols-3">
+      <dl className="grid gap-3 text-sm sm:grid-cols-4">
         <div>
           <dt className="text-muted-foreground">Gasto estimado</dt>
           <dd className="font-semibold tabular-nums">
             <Valor gasto={gasto} />
+          </dd>
+        </div>
+        <div>
+          <dt className="text-muted-foreground">
+            WhatsApp ({plural(item.whatsapp.mensagens, "mensagem", "mensagens")})
+          </dt>
+          <dd className="font-semibold tabular-nums">
+            {item.whatsapp.centavos === null
+              ? "não configurado"
+              : formatCents(item.whatsapp.centavos)}
           </dd>
         </div>
         <div>
@@ -176,7 +200,8 @@ function Linha({ item }: { item: CustoDoEstabelecimento }) {
         <div>
           <dt className="text-muted-foreground">Sobra</dt>
           <dd className="font-semibold tabular-nums">
-            {gasto.parcial && "no máximo "}
+            {(gasto.parcial || (item.whatsapp.centavos === null && item.whatsapp.mensagens > 0)) &&
+              "no máximo "}
             {formatCents(item.margemCentavos)}
           </dd>
         </div>
@@ -188,6 +213,74 @@ function Linha({ item }: { item: CustoDoEstabelecimento }) {
         </p>
       ))}
       <Faltas gasto={gasto} />
+    </Card>
+  );
+}
+
+/** "0,35" (reais) vira 35 (centavos); texto que não é valor vira null. */
+function centavosDeReais(texto: string): number | null {
+  const limpo = texto.trim().replace(",", ".");
+  if (!/^\d{1,2}(\.\d{1,6})?$/.test(limpo)) return null;
+  const centavos = Math.round(Number(limpo) * 1_000_000) / 10_000;
+  return centavos <= 1000 ? centavos : null;
+}
+
+function TarifaDoWhatsapp({
+  tarifa,
+  mesCorrente,
+}: {
+  tarifa: number | null;
+  mesCorrente: boolean;
+}) {
+  const definir = useServerFn(platformDefinirTarifaDoWhatsapp);
+  const consultas = useQueryClient();
+  const [valor, setValor] = useState("");
+  const centavos = centavosDeReais(valor);
+  const salvar = useMutation({
+    mutationFn: (c: number) => definir({ data: { centavos: c } }),
+    onSuccess: () => consultas.invalidateQueries({ queryKey: ["custos-de-ia"] }),
+  });
+  return (
+    <Card className="space-y-3 p-4 text-sm">
+      <h2 className="font-semibold">Tarifa do WhatsApp</h2>
+      <p className="text-muted-foreground">
+        {tarifa === null
+          ? "Não configurada: o WhatsApp fica fora da conta."
+          : `Neste mês: R$ ${(tarifa / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 6 })} por mensagem enviada.`}
+      </p>
+      {mesCorrente && (
+        <form
+          className="flex flex-col gap-2 sm:flex-row sm:items-end"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (centavos !== null) salvar.mutate(centavos);
+          }}
+        >
+          <div className="grid gap-1">
+            <Label htmlFor="tarifa-do-whatsapp">Valor por mensagem enviada, em reais</Label>
+            <Input
+              id="tarifa-do-whatsapp"
+              className="h-11"
+              inputMode="decimal"
+              value={valor}
+              onChange={(e) => setValor(e.target.value)}
+              aria-invalid={valor !== "" && centavos === null}
+            />
+          </div>
+          <Button
+            type="submit"
+            className="min-h-11"
+            disabled={centavos === null || salvar.isPending}
+          >
+            Salvar tarifa
+          </Button>
+        </form>
+      )}
+      {salvar.isError && (
+        <p role="alert" className="text-destructive">
+          {mensagemDeErroParaTela(salvar.error)}
+        </p>
+      )}
     </Card>
   );
 }

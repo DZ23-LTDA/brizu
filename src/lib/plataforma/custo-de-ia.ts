@@ -18,6 +18,19 @@ export const mesMaisAntigo = (atual: string): string =>
 
 export type NivelDoGasto = "normal" | "atencao" | "prejuizo";
 
+/** `centavos` nulo: a plataforma ainda não cadastrou a tarifa, e o WhatsApp fica fora da conta. */
+export type GastoDeWhatsapp = { mensagens: number; centavos: number | null };
+
+export function gastoDeWhatsapp(
+  mensagens: number,
+  centavosPorMensagem: number | null,
+): GastoDeWhatsapp {
+  return {
+    mensagens,
+    centavos: centavosPorMensagem === null ? null : Math.round(mensagens * centavosPorMensagem),
+  };
+}
+
 export function nivelDoGasto(gastoCentavos: number, pagaCentavos: number): NivelDoGasto {
   if (pagaCentavos <= 0)
     return gastoCentavos >= ATENCAO_SEM_MENSALIDADE_CENTAVOS ? "atencao" : "normal";

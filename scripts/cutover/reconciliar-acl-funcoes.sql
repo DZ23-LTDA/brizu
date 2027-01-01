@@ -1019,6 +1019,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_plataforma_contestacoes(integer) FROM PUB
 GRANT EXECUTE ON ROUTINE public.brizu_plataforma_contestacoes(integer) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_plataforma_decidir_reivindicacao(uuid,uuid,text,text,text,text,text,text) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_plataforma_decidir_reivindicacao(uuid,uuid,text,text,text,text,text,text) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_plataforma_definir_tarifa_whatsapp(uuid,numeric) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_plataforma_definir_tarifa_whatsapp(uuid,numeric) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_plataforma_indicacoes(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_plataforma_indicacoes(uuid) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_plataforma_iniciar_loja(uuid,uuid,jsonb) FROM PUBLIC, anon, authenticated, service_role;
@@ -1035,6 +1037,8 @@ REVOKE EXECUTE ON ROUTINE public.brizu_plataforma_trocar_dona(uuid,uuid,uuid,uui
 GRANT EXECUTE ON ROUTINE public.brizu_plataforma_trocar_dona(uuid,uuid,uuid,uuid,text,text,text,text,text) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_plataforma_uso_de_ia(date) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_plataforma_uso_de_ia(date) TO service_role;
+REVOKE EXECUTE ON ROUTINE public.brizu_plataforma_whatsapp_do_mes(date) FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON ROUTINE public.brizu_plataforma_whatsapp_do_mes(date) TO service_role;
 REVOKE EXECUTE ON ROUTINE public.brizu_pode_encerrar(uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON ROUTINE public.brizu_pode_encerrar(uuid) TO authenticated;
 REVOKE EXECUTE ON ROUTINE public.brizu_pode_enviar_oferta(uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;

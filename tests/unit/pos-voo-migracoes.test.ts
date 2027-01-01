@@ -39,9 +39,9 @@ describe("pós-voo das migrações", () => {
   it("a trava transforma bloqueador em ERRO (não só numa linha false)", () => {
     const trava = sql.slice(sql.indexOf("-- 1b) TRAVA"));
     expect(trava).toMatch(/'BLOQUEADOR is_super_admin: '[\s\S]*\)::int::text/);
-    expect(trava).toMatch(/count\(\*\) = 4 and bool_and\(certo\)/);
-    // menos de 4 linhas também é erro (o texto do bloqueador nunca fica nulo)
-    expect(trava).toMatch(/coalesce\(string_agg\([\s\S]*'esperadas 4 linhas, vieram '/);
+    expect(trava).toMatch(/count\(\*\) = 5 and bool_and\(certo\)/);
+    // menos de 5 linhas também é erro (o texto do bloqueador nunca fica nulo)
+    expect(trava).toMatch(/coalesce\(string_agg\([\s\S]*'esperadas 5 linhas, vieram '/);
   });
 
   it("nenhuma trava converte um texto fixo: o banco daria erro ao ler a consulta, mesmo com tudo certo", () => {

@@ -4,12 +4,15 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { CustoDoEstabelecimento, CustosDeIa } from "@/lib/plataforma/custos-de-ia.server";
 
-const estado = vi.hoisted(() => ({ ler: vi.fn() }));
+const estado = vi.hoisted(() => ({ ler: vi.fn(), definir: vi.fn() }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (opcoes: { component: () => ReactNode }) => ({ options: opcoes }),
 }));
 vi.mock("@tanstack/react-start", () => ({ useServerFn: <T,>(fn: T) => fn }));
-vi.mock("@/lib/plataforma/platform-centers.functions", () => ({ platformCustosDeIa: estado.ler }));
+vi.mock("@/lib/plataforma/platform-centers.functions", () => ({
+  platformCustosDeIa: estado.ler,
+  platformDefinirTarifaDoWhatsapp: estado.definir,
+}));
 
 const m = (await import("@/routes/_authenticated/platform.custos")) as unknown as {
   Route: { options: { component: () => ReactNode } };
@@ -33,6 +36,7 @@ const item = (nome: string, mudanca: Partial<CustoDoEstabelecimento>): CustoDoEs
   situacao: "active",
   pagaCentavos: 10990,
   gasto: gasto({ centavos: 1000, chamadas: 5 }),
+  whatsapp: { mensagens: 0, centavos: null },
   margemCentavos: 9990,
   nivel: "normal",
   teto: { resposta: 10, audio: 0 },
@@ -42,6 +46,7 @@ const resposta = (mudanca: Partial<CustosDeIa> = {}): CustosDeIa => ({
   mes: "2026-12",
   mesAtual: "2026-12",
   semAudioEVoz: false,
+  tarifaDoWhatsapp: null,
   itens: [],
   daPlataforma: gasto(),
   ...mudanca,
@@ -126,7 +131,7 @@ it("o que falta aparece por extenso, e o valor vira 'pelo menos'", async () => {
 it("troca de mês e não passa do corrente", async () => {
   estado.ler.mockResolvedValue(resposta());
   abrir();
-  await screen.findByText("Nenhum estabelecimento usou a Sofia neste mês.");
+  await screen.findByText("Nenhum estabelecimento usou a Sofia nem enviou mensagem neste mês.");
   expect(screen.getByRole("button", { name: "Mês seguinte" })).toHaveProperty("disabled", true);
   fireEvent.click(screen.getByRole("button", { name: "Mês anterior" }));
   await vi.waitFor(() =>
@@ -150,5 +155,24 @@ it("leitura que falha diz que falhou e deixa tentar de novo, sem mostrar zero", 
   await screen.findByRole("alert");
   expect(screen.queryByText(/R\$/)).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
-  expect(await screen.findByText("Nenhum estabelecimento usou a Sofia neste mês.")).toBeTruthy();
+  expect(
+    await screen.findByText("Nenhum estabelecimento usou a Sofia nem enviou mensagem neste mês."),
+  ).toBeTruthy();
+});
+
+it("sem tarifa cadastrada diz não configurado; cadastrar salva em centavos", async () => {
+  estado.definir.mockResolvedValue({ ok: true });
+  estado.ler.mockResolvedValue(
+    resposta({ itens: [item("Salão", { whatsapp: { mensagens: 3, centavos: null } })] }),
+  );
+  abrir();
+  expect(await screen.findByText("não configurado")).toBeTruthy();
+  expect(screen.getByText("Não configurada: o WhatsApp fica fora da conta.")).toBeTruthy();
+  const salvar = screen.getByRole("button", { name: "Salvar tarifa" }) as HTMLButtonElement;
+  expect(salvar.disabled).toBe(true);
+  fireEvent.change(screen.getByLabelText("Valor por mensagem enviada, em reais"), {
+    target: { value: "0,0425" },
+  });
+  fireEvent.click(salvar);
+  await vi.waitFor(() => expect(estado.definir).toHaveBeenCalledWith({ data: { centavos: 4.25 } }));
 });

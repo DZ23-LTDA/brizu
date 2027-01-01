@@ -88,6 +88,7 @@ export const ACOES_DA_AUDITORIA: Record<string, { rotulo: string; sensivel: bool
   },
   "ficha.aparelho_aberto": { rotulo: "Ficha aberta num aparelho novo", sensivel: true },
   "ficha.passada_para_outra_conta": { rotulo: "Ficha passada para outra conta", sensivel: true },
+  "plataforma.tarifa_whatsapp": { rotulo: "Tarifa do WhatsApp cadastrada", sensivel: false },
   "lgpd.pedido.criado": { rotulo: "Pedido LGPD criado", sensivel: false },
   "lgpd.pedido.conferido": { rotulo: "Pedido LGPD conferido", sensivel: false },
   "lgpd.pedido.cancelado": { rotulo: "Pedido LGPD cancelado", sensivel: false },

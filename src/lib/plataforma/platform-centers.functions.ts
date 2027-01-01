@@ -324,6 +324,21 @@ export const platformCustosDeIa = createServerFn({ method: "GET" })
     return custosDeIa(data.mes);
   });
 
+/** Tarifa por mensagem de WhatsApp enviada, em centavos, a partir do mês corrente. */
+export const platformDefinirTarifaDoWhatsapp = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((d: unknown) => z.object({ centavos: z.number().min(0).max(1000) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertSuperAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin.rpc("brizu_plataforma_definir_tarifa_whatsapp", {
+      _ator_id: context.userId,
+      _centavos: data.centavos,
+    });
+    if (error) throw new Error("Não foi possível salvar a tarifa. Tente de novo.");
+    return { ok: true };
+  });
+
 /* ============================================================
  * M16 — Health Center
  * ============================================================ */
