@@ -80,7 +80,7 @@ function PromocoesPage() {
       <TabsContent value="promocoes" className="mt-6">
         <SimpleCrud
           title="Promoções de desconto"
-          description="Desconto nos serviços, dias e datas que você escolher. Promoção e cupom não se somam: vale o maior. A comissão é calculada sobre o valor com desconto."
+          description="Desconto nos serviços, dias e datas que você escolher. Promoção e cupom não se somam: vale o maior. A comissão da promoção é calculada sobre o valor com desconto."
           table="shop_promotions"
           // ninguém apaga pela sessão (RLS espelha coupons): desative em vez de apagar
           allowDelete={false}

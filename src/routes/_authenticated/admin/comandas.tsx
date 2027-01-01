@@ -1092,7 +1092,7 @@ function ComandaDetail({
           )}
           {!coberta && couponCode.trim().length > 0 && (
             <p className="text-xs text-muted-foreground">
-              {doRamo`O desconto é calculado ao fechar a comanda e não muda a comissão do serviço que veio do agendamento. Se o cliente já usou este cupom ao marcar, ele só vale para o que foi acrescentado.`}
+              {doRamo`O desconto é calculado ao fechar a comanda e não muda a comissão do serviço que veio do agendamento. Se o cliente já usou este cupom ao marcar, ele só vale para o que foi acrescentado, e o de uso único não vale de novo.`}
             </p>
           )}
 
